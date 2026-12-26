@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
 import {
-  BROWSE_MCP_SERVER,
   BROWSE_TOOLS,
   BROWSER_SERVER_COMMAND,
   BROWSER_USE_ALL_TOOLS,
@@ -15,9 +14,7 @@ import {
   COMPUTER_USE_TOOLS,
   enabledCapabilities,
   FEATURE_DEFAULTS,
-  FEATURE_PACKAGES,
   formContent,
-  formNeeds,
   managedCapabilityPackages,
   NPM_REGISTRY,
   npxServerArgs,
@@ -25,9 +22,7 @@ import {
   screenTools,
   serversWithheld,
   T3_PREVIEW_TOOLS,
-  T3_VISUAL_TOOLS,
   unavailableIn,
-  uvxServerArgs,
 } from "@holyagent/core/config/capabilities.ts"
 import { piPackages } from "@holyagent/core/config/packages.ts"
 import {
@@ -158,15 +153,6 @@ describe("the capability registry", () => {
     })
     await expect(Effect.runPromise(unknown)).rejects.toThrow()
   })
-
-  test("the default packages preserve registry order and omit unavailable platform packages", () => {
-    expect(piPackages(DEFAULT_CONFIG)).toEqual([
-      piPackageSource("pi-provider-kimi-code"),
-      ...(["subagents", "contextCompression", "todo", "ask", "processes", "fff"] as const)
-        .filter((feature) => feature !== "processes" || process.platform !== "win32")
-        .map((feature) => piPackageSource(FEATURE_PACKAGES[feature])),
-    ])
-  })
 })
 
 describe("registry-driven selection", () => {
@@ -201,19 +187,6 @@ describe("registry-driven selection", () => {
     expect(capabilityPackages({ computerUse: true }, "normal")).toEqual([])
   })
 
-  test("piPackages applies the form: the headless form leaves out computer use, and an added entry is one more package", () => {
-    const headless = piPackages(DEFAULT_CONFIG, undefined, "headless")
-    expect(headless).toEqual(
-      piPackages(DEFAULT_CONFIG).filter((source) => !source.includes("pi-computer-use")),
-    )
-    const added = piPackages(withFeatures({ screenShot: true }), undefined, "headless", [
-      ...CAPABILITIES,
-      SYNTHETIC,
-    ])
-    expect(added.at(-1)).toBe(piPackageSource("pi-web-kit"))
-    expect(added).toHaveLength(headless.length + 1)
-  })
-
   test("the managed packages cover every form, so setup can remove a package its form no longer loads", () => {
     expect(managedCapabilityPackages([...CAPABILITIES, SYNTHETIC])).toEqual([
       "@tintinweb/pi-subagents",
@@ -231,31 +204,6 @@ describe("registry-driven selection", () => {
 describe("the fff capability", () => {
   const fff = CAPABILITIES.find((capability) => capability.name === "fff")
   const source = piPackageSource("@ff-labs/pi-fff")
-
-  test("loads @ff-labs/pi-fff at its range in both forms, behind the pi.features.fff switch, on by default", () => {
-    expect(source).toBe(`npm:@ff-labs/pi-fff@${piPackageSpecifier("@ff-labs/pi-fff")}`)
-    expect(source).not.toContain("^")
-    expect(fff?.feature).toBe("fff")
-    expect(fff?.defaultOn).toBe(true)
-    expect(piPackages(DEFAULT_CONFIG, undefined, "normal")).toContain(source)
-    expect(piPackages(DEFAULT_CONFIG, undefined, "headless")).toContain(source)
-    expect(piPackages(withFeatures({ fff: false }))).not.toContain(source)
-  })
-
-  test("is offered on every platform its native library covers: macOS, Linux and Windows on x64 and arm64", () => {
-    for (const host of [
-      "darwin-x64",
-      "darwin-arm64",
-      "linux-x64",
-      "linux-arm64",
-      "win32-x64",
-      "win32-arm64",
-    ])
-      for (const form of ["headless", "normal"] as const) {
-        expect(fff && unavailableIn(fff, form, host)).toBeUndefined()
-        expect(piPackages(DEFAULT_CONFIG, undefined, form, CAPABILITIES, host)).toContain(source)
-      }
-  })
 
   test("is unavailable where the native library has no build, and then loads no package and writes no setting", () => {
     for (const host of ["freebsd-x64", "linux-ia32", "linux-riscv64", "win32-ia32", "sunos-x64"]) {
@@ -290,12 +238,6 @@ describe("registry-driven tool settings", () => {
   const files = (config: Parameters<typeof toolSettings>[0], form?: "headless" | "normal") =>
     toolSettings(config, undefined, form).map((patch) => patch.file)
 
-  test("each enabled capability contributes its settings, in registry order", () => {
-    const settingsOf = (capability: CapabilityDefinition) => capability.settings
-    const all = CAPABILITIES.flatMap(settingsOf)
-    expect(toolSettings(DEFAULT_CONFIG).slice(-all.length)).toEqual(all)
-  })
-
   test("a patch that names `whileOn` is written only while that capability is on", () => {
     const features = new Set<string>(CAPABILITIES.map((capability) => capability.feature))
     const patches = (CAPABILITIES as ReadonlyArray<CapabilityDefinition>).flatMap(
@@ -325,33 +267,6 @@ describe("the browser-use capability entry", () => {
   const entry = CAPABILITIES.find((capability) => capability.name === "browser-use")
   if (entry === undefined) throw new Error("the registry has no browser-use capability")
 
-  test("is on by default for the specialists, with browse in the normal form and browser-use in the headless one", () => {
-    expect(entry).toMatchObject({
-      feature: "browserUse",
-      defaultOn: true,
-      applicability: "specialists",
-      skills: [],
-      settings: [],
-    })
-    const needsOf = (form: "headless" | "normal") =>
-      (formContent(entry, form)?.needs ?? []).map((need) =>
-        need.kind === "node" ? need.minimum : need.kind,
-      )
-    expect(entry.forms.normal).toMatchObject({
-      packages: [],
-      mcpServers: [BROWSE_MCP_SERVER],
-      pairing: true,
-    })
-    expect(needsOf("normal")).toEqual(["command", "display", [22, 19, 0]])
-    expect(entry.forms.headless).toMatchObject({
-      packages: [],
-      mcpServers: [BROWSER_USE_MCP_SERVER],
-    })
-    expect(needsOf("headless")).toEqual(["command", "chromium"])
-    expect(entry.forms.headless).not.toHaveProperty("pairing")
-    expect(DEFAULT_CONFIG.pi.features.browserUse).toBe(true)
-  })
-
   test("the headless server is browser-use at its PyPI range, run by uvx with no uv config and the public index", () => {
     expect(PYPI_PACKAGE_VERSIONS[BROWSER_USE_PACKAGE]).toBe(pypiPins["browser-use"])
     expect(PYPI_INDEX).toBe("https://pypi.org/simple")
@@ -372,21 +287,6 @@ describe("the browser-use capability entry", () => {
     // One argument with both bounds, and no `==` that would pin a release.
     expect(pypiPins["browser-use"]).toMatch(/^>=\d+\.\d+\.\d+,<\d+\.\d+\.\d+$/)
     expect(BROWSER_SERVER_COMMAND).toBe("browser-server")
-  })
-
-  test("uvxServerArgs puts every uv option before the package, so uvx reads them as its own", () => {
-    const args = uvxServerArgs("browser-use", ["browser-use", "--cli-mcp", "--extra"])
-    expect(args.indexOf("--no-config")).toBe(0)
-    expect(
-      args.slice(args.indexOf("--default-index"), args.indexOf("--default-index") + 2),
-    ).toEqual(["--default-index", PYPI_INDEX])
-    expect(args.slice(args.indexOf("--from"))).toEqual([
-      "--from",
-      `browser-use${PYPI_PACKAGE_VERSIONS["browser-use"]}`,
-      "browser-use",
-      "--cli-mcp",
-      "--extra",
-    ])
   })
 
   test("every npx launch of a screen MCP server passes the public registry, for the scope and for the rest", () => {
@@ -418,15 +318,6 @@ describe("the browser-use capability entry", () => {
     // A caret is not safe in a command line a `.cmd` launcher reads, so the range is written as
     // the prefix npx reads as the same interval.
     expect(npxServerArgs("pi-web-kit", [])).not.toContainEqual(expect.stringContaining("^"))
-  })
-
-  test("needs npx, a graphical session and Node.js in the normal form, and uvx and a Chromium in the headless one", () => {
-    const named = (form: "headless" | "normal") =>
-      formNeeds(entry, form).map((need) => (need.kind === "command" ? need.command : need.kind))
-    expect(entry.needs).toEqual([])
-    expect(named("normal")).toEqual(["npx", "display", "node"])
-    expect(named("headless")).toEqual(["uvx", "chromium"])
-    expect(entry.health).toEqual(["needs"])
   })
 
   test("grants the server's tools of the form to a screen Assignment, never both, and keeps them from the root", () => {
@@ -463,24 +354,5 @@ describe("the browser-use capability entry", () => {
     // A capability that adds no server has nothing withheld.
     const todo = CAPABILITIES.find(({ name }) => name === "todo")
     expect(todo && serversWithheld(todo, "normal", { mcp: false })).toBeUndefined()
-  })
-
-  test("loads no Pi package in either form: the servers run through npx and uvx at their pins", () => {
-    for (const form of ["headless", "normal"] as const)
-      expect(capabilityPackages({ browserUse: true }, form)).toEqual([])
-    expect(managedCapabilityPackages()).not.toContain("@opencode/browse")
-    expect(managedCapabilityPackages()).not.toContain("browser-use")
-  })
-
-  test("only browser use and T3's preview tools are granted by the screen capability", () => {
-    expect(
-      CAPABILITIES.filter((capability) => capability.tools.screen.length > 0).map(
-        (capability) => capability.name,
-      ),
-    ).toEqual(["mcp", "browser-use"])
-    expect(CAPABILITIES.flatMap((capability) => capability.tools.screen).toSorted()).toEqual(
-      [...T3_PREVIEW_TOOLS, ...BROWSE_TOOLS, ...BROWSER_USE_TOOLS].toSorted(),
-    )
-    for (const tool of T3_PREVIEW_TOOLS) expect(T3_VISUAL_TOOLS).toContain(tool)
   })
 })

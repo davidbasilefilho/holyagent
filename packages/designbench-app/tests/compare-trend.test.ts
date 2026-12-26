@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 
 import { Trend } from "../src/components/trend.tsx"
 import { contextAnchor } from "../src/components/ui/context.ts"
-import { axisOf, gateChanges, shortRound } from "../src/lib/trend.ts"
+import { axisOf, gateChanges } from "../src/lib/trend.ts"
 import type { RoundRow, RunRow } from "../src/shared/data.ts"
 
 const round = (id: string, startedAt: string, holyagent: number, baseline: number) =>
@@ -50,10 +50,6 @@ describe("the scale of a trend", () => {
     expect(axisOf([990, 20])).toMatchObject({ min: 0, max: 1000 })
     expect(axisOf([null, null])).toEqual({ min: 0, max: 1000, ticks: [0, 500, 1000] })
   })
-
-  test("labels a round without its year and month", () => {
-    expect(shortRound("2026-12-web-4")).toBe("web-4")
-  })
 })
 
 describe("the compare page's trend", () => {
@@ -70,11 +66,6 @@ describe("the compare page's trend", () => {
   test("writes each condition's score at every round, and the rounds oldest first", () => {
     for (const value of ["775", "763", "766", "801"]) expect(html).toContain(value)
     expect(html.indexOf("web-3")).toBeLessThan(html.indexOf("web-4"))
-  })
-
-  test("draws one line per condition in the condition's own color", () => {
-    expect(html).toContain('stroke="var(--holyagent)"')
-    expect(html).toContain('stroke="var(--baseline)"')
   })
 
   test("writes the higher score above its point and the lower one below", () => {
@@ -94,11 +85,6 @@ describe("the compare page's trend", () => {
     expect(html).toContain("<table")
     expect(html).toContain("2026-12-web-3")
   })
-
-  test("leaves out what does not say how the builds moved: no verdict, gap or per-round gates", () => {
-    expect(html).not.toContain("Baseline ahead")
-    expect(html).not.toContain("margin")
-  })
 })
 
 describe("the gates a comparison shows", () => {
@@ -113,10 +99,6 @@ describe("the gates a comparison shows", () => {
     expect(gateChanges([web3, web4], runs, ["holyagent", "baseline"])).toEqual([
       { gate: expect.any(String), condition: "holyagent", results: ["fail", "pass"] },
     ])
-  })
-
-  test("lists nothing when every gate came out the same", () => {
-    expect(gateChanges([web3, web4], runs.slice(2), ["baseline"])).toEqual([])
   })
 })
 

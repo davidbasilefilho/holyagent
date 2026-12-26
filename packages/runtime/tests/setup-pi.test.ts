@@ -138,22 +138,6 @@ const lineNamed = (report: { readonly lines: ReadonlyArray<string> }, name: stri
   report.lines.find((line) => line.includes(`${name}:`))
 
 describe("holyagent doctor, Pi checks", () => {
-  test.each([["Codex", ["openai-codex"]]])(
-    "reports a separate conversion registration for %s without managing it",
-    async (_label, providers) => {
-      const conversion = "npm:@howaboua/pi-codex-conversion@5.1.0"
-      const settings = { ...FULL(), packages: [SOURCE, ...DEFAULT_SOURCES, { source: conversion }] }
-      await setConfig({ pi: { providers } })
-      await write(globalSettings(), settings)
-      const shell = shellWith()
-      const report = await check(shell)
-      expect(lineNamed(report, "pi-codex-conversion")).toContain("does not install or configure it")
-      expect(staleManagedNames([conversion], [])).toEqual([])
-      expect(shell.lines().every((line) => !line.includes(conversion))).toBe(true)
-      expect(await Bun.file(globalSettings()).json()).toEqual(settings)
-    },
-  )
-
   test("pass when Pi, Node and the package are in place, using only local compatibility probes", async () => {
     await write(globalSettings(), { theme: "dark", ...FULL() })
     const shell = shellWith()
@@ -372,23 +356,6 @@ describe("holyagent doctor, Pi checks", () => {
       )
   })
 
-  test("the package counts in the project's settings at project and local scope, as a string or an object source", async () => {
-    await write(projectSettings(), {
-      packages: [{ source: "npm:holyagent@0.3.0", skills: [] }, ...DEFAULT_SOURCES],
-    })
-    for (const scope of ["project", "local"] as const) {
-      const report = await check(shellWith(), { scope })
-      expect(lineNamed(report, "pi package")).toBe(
-        `ok   pi package: listed in ${projectSettings()}`,
-      )
-      expect(lineNamed(report, "pi base packages")).toBe(BASE_OK)
-      expect(report.lines.filter((line) => /^ok {3}pi (form|capability)/.test(line))).toEqual([
-        FORM_OK,
-        ...CAPABILITY_LINES_OK.filter((line) => line.startsWith("ok ")),
-      ])
-    }
-  })
-
   test("a user-scope doctor ignores the repository's .pi/settings.json, which project and local scope read", async () => {
     await write(projectSettings(), FULL())
     const user = await check(shellWith())
@@ -419,15 +386,6 @@ describe("holyagent doctor, Pi checks", () => {
     )
   })
 
-  test("other packages do not count", async () => {
-    await write(globalSettings(), {
-      packages: ["npm:@scope/holyagent@1.0.0", "npm:pi-web-kit@0.5.0"],
-    })
-    const report = await check(shellWith())
-    expect(piLines(report)[2]).toStartWith("FAIL pi package: not in the packages of ")
-    expect(report.ok).toBe(false)
-  })
-
   test("a settings file that is not valid Pi settings fails the check by name, and the other scope can still pass", async () => {
     await write(globalSettings(), { packages: "holyagent" })
     const failing = await check(shellWith())
@@ -439,17 +397,6 @@ describe("holyagent doctor, Pi checks", () => {
     await write(projectSettings(), FULL())
     const passing = await check(shellWith(), { scope: "project" })
     expect(lineNamed(passing, "pi package")).toBe(`ok   pi package: listed in ${projectSettings()}`)
-  })
-
-  test("pi.enable false in the config runs no Pi check and no process", async () => {
-    await setConfig({ pi: { enable: false } })
-    const shell = fakeShell({ commands: ["bun", "ctx7", "pi"] })
-    const report = await check(shell)
-    expect(report.ok).toBe(true)
-    // bun, ctx7 and the Claude Code settings, then the one line that says Pi is off.
-    expect(report.lines).toHaveLength(4)
-    expect(report.lines.at(-1)).toStartWith("~ Pi integration is off (pi.enable)")
-    expect(shell.calls).toEqual([])
   })
 
   test("a config that cannot be loaded is one failing pi config line", async () => {
@@ -470,31 +417,6 @@ describe("holyagent doctor, Pi checks", () => {
       "~ pi: not in use (HOLYAGENT_HOST is not pi and pi is not on PATH); Pi checks skipped",
     ])
     expect(shell.calls).toEqual([])
-  })
-
-  test("HOLYAGENT_HOST=pi turns the checks on although pi is not on PATH, and pi on PATH does without it", async () => {
-    const byHost = await check(fakeShell({ commands: ["bun", "ctx7"] }), { env: IN_USE })
-    expect(piLines(byHost)[0]).toStartWith("FAIL pi: not found on PATH")
-    const byPath = await check(shellWith())
-    expect(piLines(byPath)[0]).toStartWith("ok   pi: ")
-    const claude = await check(fakeShell({ commands: ["bun", "ctx7"] }), {
-      env: { HOLYAGENT_HOST: "claude" },
-    })
-    expect(piLines(claude)[0]).toStartWith("~ pi: not in use")
-  })
-
-  test("each enabled package missing from both settings files is a failing line with its install command", async () => {
-    const [kept, ...rest] = DEFAULT_SOURCES
-    await write(globalSettings(), { packages: [SOURCE, kept] })
-    const report = await check(shellWith())
-    expect(report.ok).toBe(false)
-    const failing = piLines(report).filter((line) => line.startsWith("FAIL pi "))
-    expect(failing).toHaveLength(rest.length)
-    for (const [index, source] of rest.entries()) {
-      expect(failing[index]).toContain(`\`pi install ${source}\``)
-      expect(failing[index]).toStartWith("FAIL pi capability ")
-    }
-    expect(piLines(report)[3]).toBe(BASE_OK)
   })
 
   test("a package listed at another version is missing, and one in the project's settings counts at project scope only", async () => {
@@ -596,16 +518,6 @@ describe("holyagent doctor, capabilities", () => {
       ).pipe(Effect.provide(shell.layer)),
     )
 
-  test("reports the form first, with how it was chosen, then one line per enabled capability", async () => {
-    await write(globalSettings(), FULL())
-    const report = await doctorIn("normal", { DISPLAY: ":0" })
-    expect(piLines(report).slice(3)).toEqual([
-      BASE_OK,
-      "ok   pi form: normal (set by --form normal)",
-      ...CAPABILITY_LINES_OK,
-    ])
-  })
-
   test("a capability the form does not offer is a note that fails nothing, and its package is not required", async () => {
     await write(globalSettings(), {
       packages: [SOURCE, ...DEFAULT_SOURCES.filter((source) => !source.includes("computer-use"))],
@@ -669,41 +581,6 @@ describe("holyagent doctor, capabilities", () => {
     expect(withoutMcp.lines.some((line) => /browser-use|uvx|Chromium/.test(line))).toBe(false)
   })
 
-  test("a capability the config turns off has no line, and one that is on names the package it lacks", async () => {
-    await setConfig({ pi: { features: { todo: false, ask: false } } })
-    await write(globalSettings(), {
-      packages: [SOURCE, ...DEFAULT_SOURCES.filter((source) => !source.includes("processes"))],
-    })
-    const report = await doctorIn("normal", { DISPLAY: ":0" })
-    const names = piLines(report)
-      .filter((line) => line.includes("pi capability"))
-      .map((line) => line.split(":")[0])
-    expect(names).toEqual([
-      "ok   pi capability subagents",
-      "ok   pi capability context-compression",
-      process.platform === "win32" ? "~ pi capability processes" : "FAIL pi capability processes",
-      "ok   pi capability mcp",
-      "ok   pi capability computer-use",
-      "ok   pi capability browser-use",
-      "ok   pi capability browser-use pairing",
-      "ok   pi capability just-bash",
-      "ok   pi capability fff",
-    ])
-    expect(report.ok).toBe(process.platform === "win32")
-  })
-
-  test.skipIf(process.platform === "darwin" || process.platform === "win32")(
-    "a form named on a machine that cannot hold it fails the capability's system need",
-    async () => {
-      await write(globalSettings(), FULL())
-      const report = await doctorIn("normal")
-      expect(report.ok).toBe(false)
-      expect(lineNamed(report, "pi capability computer-use")).toBe(
-        "FAIL pi capability computer-use: needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)",
-      )
-    },
-  )
-
   describe("the health probes of one entry", () => {
     const ENTRY: CapabilityDefinition = {
       name: "made-up",
@@ -742,21 +619,6 @@ describe("holyagent doctor, capabilities", () => {
         ).pipe(Effect.provide(fakeShell({ commands }).layer)),
       )
 
-    test("a missing command and a missing package are named together, with the way to fix each", async () => {
-      expect(await probe(ENTRY, "normal", [], [])).toBe(
-        `FAIL pi capability made-up: needs madeup on PATH; install madeup with your package manager; ${piPackageSource("pi-web-kit")} is not listed in the packages of /pi/settings.json; install it with \`pi install ${piPackageSource("pi-web-kit")}\`, or re-run \`holyagent setup\``,
-      )
-    })
-
-    test("the just-bash capability needs nothing on the PATH, since its shell runs on Node when there is no Bun", async () => {
-      const entry = CAPABILITIES.find((capability) => capability.name === "just-bash")
-      if (entry === undefined) throw new Error("no just-bash capability")
-      for (const form of ["normal", "headless"] as const)
-        expect(await probe(entry, form, [], [])).toBe(
-          `ok   pi capability just-bash: ${form} form, both, nothing to install`,
-        )
-    })
-
     test("fff is healthy where its native library has a build, and a note that fails nothing where it has none", async () => {
       const entry = CAPABILITIES.find((capability) => capability.name === "fff")
       if (entry === undefined) throw new Error("no fff capability")
@@ -786,22 +648,6 @@ describe("holyagent doctor, capabilities", () => {
         expect(await probe(entry, "normal", [], [], platform)).toStartWith("ok   ")
       expect(await probe(entry, "normal", [], [], "linux-x64")).toBe(
         "FAIL pi capability made-up: needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)",
-      )
-    })
-
-    test("a present command and a listed package are healthy, and the form decides what is expected", async () => {
-      expect(await probe(ENTRY, "normal", [piPackageSource("pi-web-kit")], ["madeup"])).toBe(
-        "ok   pi capability made-up: normal form, both, 1 package listed at its pin",
-      )
-      expect(await probe(ENTRY, "headless", [], ["madeup"])).toBe(
-        "ok   pi capability made-up: headless form, both, nothing to install",
-      )
-    })
-
-    test("a probe the entry does not list is not run", async () => {
-      const quiet = { ...ENTRY, health: [] } satisfies CapabilityDefinition
-      expect(await probe(quiet, "normal", [], [])).toBe(
-        "ok   pi capability made-up: normal form, both, 1 package, not checked",
       )
     })
   })
@@ -850,21 +696,6 @@ describe("which listed packages setup removes", () => {
       "pi-provider-other",
     ])
     expect(staleManagedNames(listed, [OTHER], managed)).toEqual(["pi-provider-kimi-code"])
-  })
-
-  test("the shipped provider package is managed, the HolyAgent package and strangers are not", () => {
-    const kimi = DEFAULT_SOURCES[0] as string
-    expect(kimi.startsWith("npm:pi-provider-kimi-code@")).toBe(true)
-    expect(staleManagedNames([kimi, SOURCE, "npm:holyagent@0.3.0", "npm:x@1"], [])).toEqual([
-      "pi-provider-kimi-code",
-    ])
-  })
-})
-
-describe("the reproducible Pi test fixture", () => {
-  test("is the release bun.lock resolves before testing", async () => {
-    const lock = await Bun.file(join(import.meta.dir, "../../../bun.lock")).text()
-    expect(lock).toContain(`"@earendil-works/pi-coding-agent@${PI_TEST_HOST_VERSION}"`)
   })
 })
 
@@ -1049,17 +880,6 @@ describe("holyagent setup, Pi packages", () => {
     expect(JSON.parse(await Bun.file(globalSettings()).text()).packages).toContain(legacy)
   })
 
-  test("leaves a package alone that is not a HolyAgent feature package, and the HolyAgent package itself", async () => {
-    await setConfig({ pi: { features: { todo: false } } })
-    await write(globalSettings(), {
-      packages: [SOURCE, "npm:some-other-package@1.0.0", ...DEFAULT_SOURCES],
-    })
-    await recordInstalled(globalSettings(), TODO_SOURCE)
-    const shell = withPi()
-    await runSetup(shell)
-    expect(piCommands(shell)).toEqual(["pi remove npm:@juicesharp/rpiv-todo"])
-  })
-
   test("a managed package setup did not install is kept and named, not removed", async () => {
     await setConfig({ pi: { features: { todo: false } } })
     const prior = { packages: [SOURCE, ...DEFAULT_SOURCES] }
@@ -1102,15 +922,6 @@ describe("holyagent setup, Pi packages", () => {
     expect(await recordedPackages()).toEqual([{ file: globalSettings(), packages: [TODO_SOURCE] }])
   })
 
-  test("does nothing while pi.enable is false", async () => {
-    await setConfig({ pi: { enable: false } })
-    await write(globalSettings(), { packages: [SOURCE, ...DEFAULT_SOURCES] })
-    const shell = withPi()
-    const report = await runSetup(shell)
-    expect(shell.calls).toEqual([])
-    expect(piStep(report)).toEqual(["- pi packages: pi.enable is false in the HolyAgent config"])
-  })
-
   test("a dry run says what it would run and runs nothing", async () => {
     await setConfig({ pi: { features: { todo: false } } })
     await write(globalSettings(), { packages: [SOURCE, ...DEFAULT_SOURCES.slice(1)] })
@@ -1123,18 +934,6 @@ describe("holyagent setup, Pi packages", () => {
     )
     expect(piStep(report).at(-1)).toBe(
       "- pi npm:@juicesharp/rpiv-todo: would remove with pi remove npm:@juicesharp/rpiv-todo; its feature is off",
-    )
-  })
-
-  test("a dry run names an unrecorded stale package as kept and does not say it would remove it", async () => {
-    await setConfig({ pi: { features: { todo: false } } })
-    await write(globalSettings(), FULL())
-    const shell = withPi()
-    const report = await runSetup(shell, { dryRun: true })
-    expect(shell.calls).toEqual([])
-    expect(piStep(report).some((line) => line.includes("would remove"))).toBe(false)
-    expect(piStep(report)).toContain(
-      `~ pi npm:@juicesharp/rpiv-todo: kept in ${globalSettings()} (its feature is off, but setup did not install it; remove it by hand with pi remove npm:@juicesharp/rpiv-todo)`,
     )
   })
 

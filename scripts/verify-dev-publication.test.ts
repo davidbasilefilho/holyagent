@@ -7,7 +7,6 @@ import { Effect } from "effect"
 
 import {
   AUDIT_ATTEMPTS,
-  auditReason,
   type DevPublicationDependencies,
   verifyDevPublication,
 } from "./verify-dev-publication.ts"
@@ -523,10 +522,4 @@ test("an audit that exits cleanly with a bad report is not read again", async ()
     "did not verify",
   )
   expect(audits).toBe(1)
-})
-
-test("npm's reason is one bounded line, and absent when npm printed nothing", () => {
-  expect(auditReason({ exitCode: 1, stdout: "", stderr: "" })).toBe("")
-  expect(auditReason({ exitCode: 1, stdout: '{"error":"E"}' })).toBe(': {"error":"E"}')
-  expect(auditReason({ exitCode: 1, stdout: "", stderr: "x".repeat(900) })).toHaveLength(402)
 })

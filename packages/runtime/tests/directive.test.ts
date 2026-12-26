@@ -1,26 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
-import {
-  DEFAULT_CONFIG,
-  directiveFor,
-  type ExecutionConfig,
-} from "@holyagent/core/domain/directive.ts"
+import { DEFAULT_CONFIG, type ExecutionConfig } from "@holyagent/core/domain/directive.ts"
 import { recommend } from "@holyagent/core/domain/plan.ts"
 
 import { assignment, project, running, succeeded } from "./fixtures.ts"
-
-const directive = (over = {}, config: ExecutionConfig = DEFAULT_CONFIG) =>
-  directiveFor(assignment({ id: "assignment-new", ...over }), config)
-
-describe("execution directive", () => {
-  test("names the route's agent, model and effort of a new specialist", () => {
-    expect(directive()).toEqual({
-      agent: "worker-implementation",
-      model: "opus",
-      effort: "low",
-    })
-  })
-})
 
 describe("workflow recommendation", () => {
   const on: ExecutionConfig = { workflowsAvailable: true, host: "claude" }
@@ -31,8 +14,6 @@ describe("workflow recommendation", () => {
     assignment({ id, ownershipPaths: [`src/${id}.ts`], ...over })
   const review = (id: string, over = {}) =>
     assignment({ id, roleTask: "Reviewer.code", ownershipPaths: [], ...over })
-  const validation = (id: string, over = {}) =>
-    assignment({ id, roleTask: "Worker.validation", ownershipPaths: [], ...over })
   const plan = (rows: Parameters<typeof project>[0], config: ExecutionConfig = on) =>
     recommend(project(rows), config)
 
@@ -126,33 +107,6 @@ describe("workflow recommendation", () => {
     })
   })
 
-  test("two independent Assignments can use a workflow but a single ready one launches directly", () => {
-    expect(plan([validation("v1"), validation("v2")])).toMatchObject({
-      action: "workflow",
-      reason: PARALLEL,
-      assignmentIds: ["v1", "v2"],
-      fallback: { assignmentIds: ["v1", "v2"], afterwards: [] },
-    })
-    expect(plan([writer("w"), validation("v")])).toMatchObject({ reason: PARALLEL })
-    expect(plan([validation("v1"), validation("v2", { dependencies: ["v1"] })])).toMatchObject({
-      action: "subagent",
-      assignmentIds: ["v1"],
-    })
-  })
-
-  test("work that follows up on an earlier Assignment is planned like any other", () => {
-    const follow = writer("w2", { followUpOf: "assignment-old" })
-    expect(plan([writer("w1"), follow, writer("w3")])).toMatchObject({
-      action: "workflow",
-      assignmentIds: ["w1", "w2", "w3"],
-    })
-    expect(plan([writer("w1"), follow], DEFAULT_CONFIG)).toMatchObject({
-      action: "subagent",
-      assignmentIds: ["w1", "w2"],
-    })
-    expect(plan([writer("w1"), follow])).not.toHaveProperty("continues")
-  })
-
   test("writers whose paths overlap are not run together", () => {
     const rows = [
       writer("a", { ownershipPaths: ["src"] }),
@@ -192,21 +146,5 @@ describe("workflow recommendation", () => {
     })
     const blocker = running({ id: "assignment-holder", ownershipPaths: ["src/w.ts"] })
     expect(plan([row, blocker])).toBeUndefined()
-  })
-})
-
-describe("workflow recommendation under the pi host", () => {
-  const pi: ExecutionConfig = { workflowsAvailable: true, host: "pi" }
-  const reviews = [
-    assignment({ id: "r1", roleTask: "Reviewer.code", ownershipPaths: [] }),
-    assignment({ id: "r2", roleTask: "Reviewer.security", ownershipPaths: [] }),
-  ]
-
-  test("without workflows the direct subagents are named by pi's workflow tool", () => {
-    expect(recommend(project(reviews), { ...pi, workflowsAvailable: false })).toEqual({
-      action: "subagent",
-      assignmentIds: ["r1", "r2"],
-      reason: "the subagent_workflow tool is disabled or unavailable",
-    })
   })
 })

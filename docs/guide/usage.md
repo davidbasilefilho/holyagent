@@ -191,7 +191,7 @@ Setup adds what is missing and keeps every value you already set, with one excep
 | `attribution.commit`, `attribution.pr`                                                       | `""`                                                                                      |
 | `attribution.sessionUrl`                                                                     | `false`                                                                                   |
 | `agent`                                                                                      | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))       |
-| `subagentPromptCacheTtl`                                                                     | `5m`; `--subagent-cache-ttl 1h` only when the key is missing                              |
+| `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                |
 | `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                |
 | `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                    |
 | `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window)) |
@@ -219,7 +219,7 @@ This is the one key a plain run sets again over a different value, and it says s
 - **Change the effort** with `/effort`, or edit `modelSettings`.
 - **Change the model** with `/model`, or [run the root on Sonnet](#run-the-root-on-sonnet).
 - **Complete the other keys and keep your effort** with `--keep-effort`. The session-start repair and the plugin's `doctor --fix` always do that.
-- **Go back to HolyAgent's levels** with a plain `holyagent setup claude`.
+- **Go back to HolyAgent's levels** with a plain `holyagent setup claude`. When HolyAgent changes a level that setup wrote for you, `holyagent doctor` names the old value and this command.
 
 No check reports a different effort, or the entry without a level that `/effort auto` leaves, as a problem. A model that is not in the table keeps Claude Code's own default.
 
@@ -434,7 +434,9 @@ The root creates an Intent before the first commit, push, pull request or deploy
 
 A project that chose nothing behaves as `local`: nothing is created or pushed, even when a `holyagent/state` branch exists. The root asks you once, before the first Intent, whether you want the `holyagent/state` branch, a branch with another name, or no separate branch. It recommends one when [there is a signal](../reference/decisions.md), such as your own words, a repository you do not control, a state branch already on the remote, records already tracked, or a habit of independent pull requests.
 
-In `branch` and `work` mode the records travel with the repository and may be public. Agents are told to write about the task only: paths relative to the repository, no home folders, and no hardware, software or personal details unless the task needs them. The CLI writes your home folder as `~` in reports, evidence and rationales.
+In `branch` and `work` mode the records travel with the repository and may be public. Agents are told to write about the task only: paths relative to the repository, no home folders, and no hardware, software or personal details unless the task needs them. The CLI helps: in Intents, reports, evidence and rationales it writes a path inside the repository relative to it, and your home folder as `~`.
+
+To carry work on in a new session, on any machine, say only that: "continue from the state branch". The records hold what is next, so the agent brings them in, takes the open Intent whose next action can start, and tells you which.
 
 ### Where the choice is saved
 
@@ -510,7 +512,7 @@ Codex compacts at [90% of the window](https://github.com/openai/codex/issues/103
 
 Your repository's conventions, branch protection and merge settings come first, because the pull request has to be mergeable. Where they say nothing:
 
-- **Branches** are named by the repository's habit, read from `AGENTS.md`, `CONTRIBUTING` or the remote's branches, else `exp/<experiment>/<type>/<change>`. The root does not work on a name a platform assigned, such as `claude/<name>`, because it says nothing about the change.
+- **Branches** are named by the repository's habit, read from `AGENTS.md`, `CONTRIBUTING` or the remote's branches, else `<type>/<change>`, such as `fix/empty-cart`. The root does not work on a name a platform assigned, such as `claude/<name>`, because it says nothing about the change.
 - **Commits** hold one logical change that builds and passes the checks on its own, generated files included, with a Conventional Commit message. That keeps review and bisect readable.
 - **Merges** are squashed, with the pull request title as the message, so the base keeps one commit per pull request.
 
@@ -520,10 +522,11 @@ To change any of these, write the rule in `AGENTS.md`, `CLAUDE.md` or `CONTRIBUT
 
 Claude Code has built-in instructions about commits, pull requests and git safety. The root follows them wherever the two agree, and that includes all the safety rules: no git config edits, no skipped hooks or signing, no destructive command without a request, no secrets in commits, no `-i`.
 
-They differ in four places, and there the root's rules win, because you installed HolyAgent to deliver from start to finish:
+They differ in five places, and there the root's rules win, because you installed HolyAgent to deliver from start to finish:
 
 - **How commits are made.** Through `holyagent-cli vcs commit` and `vcs pr`, which check the identity and the message. In a cloud session, `vcs identity` makes you the author ([commit authorship](commit-authorship.md)).
 - **When to commit.** Committing, pushing the work branch and opening its pull request are part of delivering a change you asked for, so the root does not ask each time. Merging, force pushes, and pushes to the base, default or a protected branch still need your approval.
+- **What stays out of production.** A development or preview deploy, a prerelease, and a ready pull request into the development branch of your own repository go ahead without a question. The root judges by where the step lands: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. When that is unclear, it asks.
 - **Pull request text.** Your repository's template, else what changed and why, how it was checked and what remains.
 - **Branch names and worktrees.** The root's rules, not a name the platform assigns.
 
@@ -535,11 +538,11 @@ To drop the built-in text, run `holyagent setup claude --git-instructions apply`
 
 The history should read as your work, because you answer for it. So `attribution.commit` and `attribution.pr` are empty and `attribution.sessionUrl` is `false`: no trailer, no line in the pull request, and no claude.ai link in cloud and Remote Control commits. `vcs commit` and the `commit-msg` hook clean the text either way ([commit authorship](commit-authorship.md)). To bring attribution back, delete the keys or write your own text.
 
-### A five-minute cache for specialists
+### A one-hour cache for specialists
 
-A specialist calls the model back to back, so five minutes of prompt cache is enough. The root waits between wakes and keeps the one-hour cache Claude Code gives the main thread ([how the cache is kept warm](../reference/cache-and-workflows.md)).
+A specialist waits for long commands, such as a test suite. When the wait passes five minutes, a five-minute cache is gone and its whole context is written again, so setup gives specialists the one-hour cache that Claude Code gives the main thread ([how the cache is kept warm](../reference/cache-and-workflows.md)).
 
-It is a matter of price. Writing a one-hour cache costs $8 per million tokens on Opus 5.5, against $5 for the five-minute one ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)). The longer one pays off only when a specialist is resumed after more than five minutes. To change it, set `subagentPromptCacheTtl` to `1h` in your settings. `--subagent-cache-ttl 1h` works only while the key is missing.
+It is a matter of price. Writing a one-hour cache costs $8 per million tokens on Opus 5.5, against $5 for the five-minute one ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)). If your commands are all short, five minutes is cheaper: run `holyagent setup claude --subagent-cache-ttl 5m`, or set `subagentPromptCacheTtl` to `5m` in your settings. A value you chose stays.
 
 ### The marketplace and plugin keys
 

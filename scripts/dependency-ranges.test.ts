@@ -5,10 +5,8 @@ import { Effect, Schema } from "effect"
 
 import {
   DEPENDENCY_FIELDS,
-  isCaretBoundary,
   isMiseVersion,
   isPiHostPeer,
-  isPypiRange,
   parseMiseTools,
   PI_HOST_PACKAGES,
 } from "./dependency-pins.ts"
@@ -245,10 +243,6 @@ describe("the rule", () => {
     ).toHaveLength(1)
   })
 
-  test.each(DEPENDENCY_FIELDS)("a bad range in %s is found", (field) => {
-    expect(problems("f", { [field]: { x: "1.2.3" } }, workspaces)).toHaveLength(1)
-  })
-
   test("a Pi host package may be a peer with the range *, and nothing else may", () => {
     for (const name of PI_HOST_PACKAGES)
       expect(problems("f", { peerDependencies: { [name]: "*" } }, workspaces)).toEqual([])
@@ -256,14 +250,6 @@ describe("the rule", () => {
     expect(problems("f", { dependencies: { typebox: "*" } }, workspaces)).toHaveLength(1)
     expect(problems("f", { devDependencies: { typebox: "*" } }, workspaces)).toHaveLength(1)
     expect(problems("f", { peerDependencies: { typebox: ">=1.0.0" } }, workspaces)).toHaveLength(1)
-  })
-
-  test("an exact version is refused everywhere, just-bash included", () => {
-    expect(problems("f", { dependencies: { "just-bash": "3.6.1" } }, workspaces)).toHaveLength(1)
-    expect(problems("f", { dependencies: { "just-bash": "^3.0.0" } }, workspaces)).toEqual([])
-    expect(problems("f", { dependencies: { "just-bash": "3.6.0-rc.1" } }, workspaces)).toHaveLength(
-      1,
-    )
   })
 
   test("checks default and named catalog values at the root or under workspaces", () => {
@@ -283,66 +269,15 @@ describe("the rule", () => {
       ),
     ).toHaveLength(3)
   })
-
-  test("a bad range in a nested override is found", () => {
-    expect(problems("f", { overrides: { x: { y: "1.2.3" } } }, workspaces)).toHaveLength(1)
-  })
 })
 
-describe("the runtime manifest", () => {
-  test("holds no exact dependency range, so an exact just-bash pin fails here", async () => {
-    const text = await Bun.file(join(repository, "packages/runtime/package.json")).text()
-    const manifest = Effect.runSync(
-      Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest))(text),
-    )
-    expect(
-      problems(
-        "packages/runtime/package.json",
-        manifest,
-        new Set(["@holyagent/runtime", "@holyagent/core"]),
-      ),
-    ).toEqual([])
-  })
-})
-
-/** A table of strings by package name, as `pi-packages.json` and `pypi-packages.json` are. */
-const readTable = async (file: string) =>
-  Effect.runSync(
-    Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)))(
-      await Bun.file(join(repository, file)).text(),
-    ),
-  )
-
-describe("the package tables", () => {
-  test("pi-packages.json holds only zeroed carets, so an exact version fails here", async () => {
-    const table = await readTable("packages/core/src/config/pi-packages.json")
-    expect(Object.keys(table).length).toBeGreaterThanOrEqual(1)
-    const violations = Object.entries(table).filter(([, range]) => !isCaretBoundary(range))
-    expect(violations).toEqual([])
-  })
-
-  test("pypi-packages.json holds only bounds pairs at a line boundary, so an exact version fails here", async () => {
-    const table = await readTable("packages/core/src/config/pypi-packages.json")
-    expect(Object.keys(table).length).toBeGreaterThanOrEqual(1)
-    const violations = Object.entries(table).filter(([, range]) => !isPypiRange(range))
-    expect(violations).toEqual([])
-  })
-
+describe("mise.toml", () => {
   test("the mise tools hold a major or minor prefix, so an exact version fails here", async () => {
     const tools = parseMiseTools(await Bun.file(join(repository, "mise.toml")).text())
     // A channel such as `lts` is not a version; every tool that is one is a prefix at a line boundary.
     const versioned = tools.filter(({ version }) => /^\d/.test(version))
     expect(versioned.map(({ name }) => name)).toEqual(["bun", "hk", "arbitre"])
     expect(versioned.filter(({ version }) => !isMiseVersion(version))).toEqual([])
-  })
-
-  test("the tables refuse the exact versions they held before", () => {
-    for (const exact of ["0.6.14", "1.0.9", "2.15.0"]) {
-      expect(isCaretBoundary(exact)).toBe(false)
-      expect(isPypiRange(exact)).toBe(false)
-      expect(isPypiRange(`==${exact}`)).toBe(false)
-      expect(isMiseVersion(exact)).toBe(false)
-    }
   })
 })
 

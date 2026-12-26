@@ -86,35 +86,3 @@ export const pullsOf = (links: Links, intentId: string): ReadonlyArray<PullRecor
   }
   return [...latest.values()].toSorted((a, b) => a.number - b.number)
 }
-
-/**
- * Branches no catch-up may delete as the clean-up of a task: where work lands and where releases
- * go.
- */
-export const SHARED_BRANCHES: ReadonlyArray<string> = ["main", "master", "dev"]
-
-/**
- * The branches of an Intent that a catch-up which drops it may delete: the ones its own `vcs
- * commit` records name and the heads of the pull requests it created, so a branch the Intent only
- * updated a pull request of (another author's) stays out. Left out as well are the shared branches
- * (`main`, `master`, `dev`), `known` (the repository's default branch, where Git knows it), the
- * base of any recorded pull request of any Intent, since that is where work goes, and the head of a
- * pull request that some Intent only updated and none created.
- */
-export const droppableBranches = (
-  links: Links,
-  intentId: string,
-  known: ReadonlyArray<string> = [],
-): ReadonlyArray<string> => {
-  const created = new Set(links.pulls.filter(({ created }) => created).map(({ number }) => number))
-  const own = links.pulls.filter((record) => record.intentId === intentId && record.created)
-  const kept = new Set([
-    ...SHARED_BRANCHES,
-    ...known,
-    ...links.pulls.flatMap(({ base }) => (base === undefined ? [] : [base])),
-    ...links.pulls.filter(({ number }) => !created.has(number)).map(({ branch }) => branch),
-  ])
-  return [...new Set([...branchesOf(links, intentId), ...own.map(({ branch }) => branch)])].filter(
-    (branch) => !kept.has(branch),
-  )
-}

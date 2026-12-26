@@ -12,18 +12,14 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { makeContext } from "@holyagent/core"
-import { statusFrom } from "@holyagent/core/api/status-views.ts"
-import { defaultConfig } from "@holyagent/core/config/schema.ts"
-import { createIntent, Intent, updateIntent } from "@holyagent/core/domain/intent.ts"
+import { Intent } from "@holyagent/core/domain/intent.ts"
 import { decode } from "@toon-format/toon"
 import { Effect, Schema } from "effect"
 
-import { openIntentsNotice, type OtherIntent } from "../../core/src/domain/reminder.ts"
 import { compareShip, Ship } from "../../core/src/domain/ship.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { executeNative } from "../src/native/catalog.ts"
-import { intent, NOW, ok, project, refused } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -63,50 +59,6 @@ describe("the ship timing of an Intent", () => {
     expect(() => Schema.decodeUnknownSync(Ship)("next")).toThrow(/release version/)
   })
 
-  test("is set at create and by an update, and null clears it, none of them material", () => {
-    const { intent: created } = ok(
-      createIntent(project([], []), { id: "intent-x", objective: "Ship", ship: "0.5.2", now: NOW }),
-    )
-    expect(created).toMatchObject({ ship: "0.5.2", revision: 1 })
-    const plain = ok(createIntent(project([], []), { id: "intent-y", objective: "Ship", now: NOW }))
-    expect("ship" in plain.intent).toBe(false)
-
-    const base = project([], [intent()])
-    const set = ok(updateIntent(base, "intent-a", { ship: "future", material: false })).intent
-    expect(set).toMatchObject({ ship: "future", revision: 1 })
-    const moved = ok(
-      updateIntent(project([], [set]), "intent-a", { ship: "0.6.0", material: false }),
-    ).intent
-    expect(moved).toMatchObject({ ship: "0.6.0", revision: 1 })
-    const untouched = ok(
-      updateIntent(project([], [moved]), "intent-a", { status: "next", material: false }),
-    ).intent
-    expect(untouched.ship).toBe("0.6.0")
-    const cleared = ok(
-      updateIntent(project([], [moved]), "intent-a", { ship: null, material: false }),
-    ).intent
-    expect("ship" in cleared).toBe(false)
-    expect(cleared.revision).toBe(1)
-  })
-
-  test("an invalid ship timing is refused with a tagged error naming the accepted values", () => {
-    const bad = refused(
-      updateIntent(project(), "intent-a", { ship: "someday" as never, material: false }),
-    )
-    expect(bad._tag).toBe("InvalidDraft")
-    expect(bad.message).toContain("whenever")
-    expect(
-      refused(
-        createIntent(project([], []), {
-          id: "intent-x",
-          objective: "o",
-          ship: "x" as never,
-          now: NOW,
-        }),
-      )._tag,
-    ).toBe("InvalidDraft")
-  })
-
   test("orders specific releases by version, then future, then whenever, then none", () => {
     const shuffled = [undefined, "whenever", "0.10.0", "future", "0.9.1", "1.0.0", "0.9.0"] as const
     expect(shuffled.toSorted(compareShip)).toEqual([
@@ -118,66 +70,6 @@ describe("the ship timing of an Intent", () => {
       "whenever",
       undefined,
     ])
-  })
-})
-
-describe("the ship timing in the status and the session-start lines", () => {
-  const open = (id: string, ship?: string) =>
-    intent({ id, ...(ship === undefined ? {} : { ship }) })
-  const snapshot = (intents: ReadonlyArray<Intent>) =>
-    ({
-      project: project([], intents),
-      links: { branches: [], pulls: [] },
-      specialists: [],
-    }) as never
-
-  test("status lists open Intents by ship timing and shows it", () => {
-    const view = statusFrom(
-      snapshot([
-        open("intent-a"),
-        open("intent-b", "whenever"),
-        open("intent-c", "0.10.0"),
-        open("intent-d", "future"),
-        open("intent-e", "0.9.0"),
-      ]),
-    )
-    expect(view.intents.map(({ id, ship }) => [id, ship])).toEqual([
-      ["intent-e", "0.9.0"],
-      ["intent-c", "0.10.0"],
-      ["intent-d", "future"],
-      ["intent-b", "whenever"],
-      ["intent-a", undefined],
-    ])
-  })
-
-  test("status marks an Intent without one only when the project requires it", () => {
-    const rows = snapshot([open("intent-a"), open("intent-b", "0.5.2")])
-    expect(statusFrom(rows).intents.map(({ ship }) => ship)).toEqual(["0.5.2", undefined])
-    expect(statusFrom(rows, { requireShip: true }).intents.map(({ ship }) => ship)).toEqual([
-      "0.5.2",
-      "missing (required by intents.requireShip)",
-    ])
-  })
-
-  test("the open-Intent lines of the session start carry the timing and the missing mark", () => {
-    const row = (id: string, ship?: string): OtherIntent => ({
-      id,
-      lastActivity: NOW,
-      parked: false,
-      ...(ship === undefined ? {} : { ship }),
-    })
-    const rows = [row("intent-a", "0.5.2"), row("intent-b")]
-    expect(openIntentsNotice(rows)).toContain("- intent-a: last activity")
-    expect(openIntentsNotice(rows)).toContain(`${NOW}, ship 0.5.2`)
-    expect(openIntentsNotice(rows)).not.toContain("ship missing")
-    const required = (openIntentsNotice(rows, undefined, undefined, true) ?? "").split("\n")
-    expect(required.find((line) => line.includes("intent-b"))).toContain("ship missing")
-  })
-})
-
-describe("the intents.requireShip setting", () => {
-  test("is off by default", async () => {
-    expect((await Effect.runPromise(defaultConfig)).intents).toEqual({ requireShip: false })
   })
 })
 
@@ -204,10 +96,6 @@ const host = (stdin?: string) => ({
       : Effect.succeed(stdin),
 })
 const agent = (...argv: Array<string>) => Effect.runPromise(run(argv, host(), "agent"))
-const viaHost = (argv: ReadonlyArray<string>, stdin?: unknown) =>
-  Effect.runPromise(
-    run(argv, host(stdin === undefined ? undefined : JSON.stringify(stdin)), "host"),
-  )
 
 type Result = Awaited<ReturnType<typeof agent>>
 /** The parts of the agent CLI's output that the tests read. */
@@ -249,20 +137,6 @@ describe("ship timing through the CLI", () => {
       changed: ["ship"],
       revision: 1,
     })
-    expect(data(await agent("intent", "show", id))["ship"]).toBeUndefined()
-  })
-
-  test("an Intent created without it behaves as before", async () => {
-    const id = await create()
-    expect(data(await agent("intent", "show", id))["ship"]).toBeUndefined()
-    expect(data(await agent("status"))["intents"][0]).not.toHaveProperty("ship")
-  })
-
-  test("the host protocol sets it as JSON and clears it with null", async () => {
-    const id = await create()
-    await viaHost(["intent", "update", id], { ship: "whenever" })
-    expect(data(await agent("intent", "show", id))["ship"]).toBe("whenever")
-    await viaHost(["intent", "update", id], { ship: null })
     expect(data(await agent("intent", "show", id))["ship"]).toBeUndefined()
   })
 

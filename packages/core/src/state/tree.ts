@@ -880,10 +880,12 @@ const ensureWorktree = <E>(
       // may fetch it; starting it from the base here would shadow the remote one for good.
       if (!local && !remote && !options.online) return { kind: "absent" } satisfies Ensured
       const start = local || remote ? undefined : yield* baseStart(top, env)
+      // In a clone of one branch the remote's fetch refspec does not cover the state branch, and git
+      // then refuses `--track`, so the upstream is written to the config once the branch exists.
       const target = local
         ? [path, branch]
         : remote
-          ? ["--track", "-b", branch, path, `origin/${branch}`]
+          ? ["--no-track", "-b", branch, path, `origin/${branch}`]
           : start === undefined
             ? undefined
             : ["--no-track", "-b", branch, path, start]
@@ -900,6 +902,10 @@ const ensureWorktree = <E>(
       yield* io(path, () => mkdir(dirname(path), { recursive: true }))
       yield* authorize
       yield* gitText(top, env, [...add, ...target])
+      if (!local && remote) {
+        yield* gitText(top, env, ["config", `branch.${branch}.remote`, "origin"])
+        yield* gitText(top, env, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`])
+      }
       // Finish marking a completed checkout; an interrupted checkout is recovered on the next run.
       yield* Effect.uninterruptible(
         io(ready, () =>

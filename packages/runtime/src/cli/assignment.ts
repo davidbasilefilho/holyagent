@@ -22,7 +22,7 @@ import { councilView, present } from "./views.ts"
 // Node inside Pi, records launches without loading the commands.
 export { launchTransition, PLUGIN_NAMESPACE } from "./agent-launch.ts"
 
-const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
+const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [text or {text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
 
 const DRAFT_NOTES: ReadonlyArray<string> = [
   "required: roleTask, objective and criteria; unknown fields are refused",
@@ -47,7 +47,7 @@ const EDIT_NOTES: ReadonlyArray<string> = [
 ]
 
 const WORK_TREE_NOTE =
-  "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used"
+  "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own"
 
 const DISPATCH_NOTES: ReadonlyArray<string> = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
@@ -105,7 +105,7 @@ const reportsNotes = (words: HostWords): ReadonlyArray<string> =>
         ...(words.reportsNote === undefined ? [] : [words.reportsNote]),
       ]
 
-const RAISE_USAGE = "assignment raise <id> --reason <text>"
+const RAISE_USAGE = "assignment raise <id...> --reason <text>"
 
 const COUNCIL_USAGE = "assignment council <id> [--input <json>]"
 
@@ -211,19 +211,24 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     ],
     flags: { reason: "string" },
     positionals: 1,
+    repeats: true,
     run: (call) =>
       Effect.gen(function* () {
         const reason = yield* requiredFlag(call.args, "reason", RAISE_USAGE)
-        const id = call.args.positionals[0] ?? ""
-        const { assignment } = yield* call.update((snapshot) =>
-          raiseTier(snapshot.project, id, { reason }),
+        const raised = yield* Effect.forEach(call.args.positionals, (id) =>
+          call
+            .update((snapshot) => raiseTier(snapshot.project, id, { reason }))
+            .pipe(
+              Effect.map(({ assignment }) => ({
+                id: assignment.id,
+                state: assignment.state,
+                dispatchedTier: assignment.specialist?.dispatchedTier,
+                raiseReason: assignment.specialist?.raiseReason,
+              })),
+            ),
         )
-        return present({
-          id: assignment.id,
-          state: assignment.state,
-          dispatchedTier: assignment.specialist?.dispatchedTier,
-          raiseReason: assignment.specialist?.raiseReason,
-        })
+        const [first] = raised
+        return present(raised.length === 1 && first !== undefined ? first : { raised })
       }),
   },
   // Before the bare `assignment council`, whose path is a prefix of it: the first match runs.

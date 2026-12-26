@@ -1,12 +1,13 @@
 import { assignment, intent } from "@holyagent/core"
-import { CriterionInput, IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
+import { Dimension, IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
 import { CouncilStep } from "@holyagent/core/domain/council.ts"
 import { AssignmentId, IntentId } from "@holyagent/core/domain/ids.ts"
+import { problemsOf } from "@holyagent/core/domain/input.ts"
 import { IMMUTABLE_INTENT_FIELDS } from "@holyagent/core/domain/intent.ts"
 import { Text } from "@holyagent/core/domain/primitives.ts"
 import { Effect, Schema } from "effect"
 
-import { type FlagArgs, type FlagShape, readFlags } from "./args.ts"
+import { type FlagArgs, type FlagShape, readFlags, scanFlags } from "./args.ts"
 import { COUNCIL_FLAG_NOTES, COUNCIL_STEP_FLAGS } from "./council-step.ts"
 import { Usage } from "./errors.ts"
 import { readOutcome, readRoleTask } from "./synonyms.ts"
@@ -43,7 +44,7 @@ const SHIP_NOTE =
 
 const GOAL_NOTES = [
   "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
-  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]` or `[<kind>|<threshold>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%] p95 latency of /search'. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
+  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<threshold>]` or `[<kind>|<threshold>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The threshold is the target, which has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
   "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material.",
 ]
 
@@ -59,11 +60,11 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "intent update": {
     usage:
-      "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+      "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
-      "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
-      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
+      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES,
@@ -148,8 +149,8 @@ const readAgentFlags = (
 ) => readFlags(argv, flags, usage).pipe(Effect.mapError((error) => invalid(usage, error.message)))
 
 const decode = <S extends Schema.Decoder<unknown>>(schema: S, input: unknown, usage: string) =>
-  Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" })(input).pipe(
-    Effect.mapError((error) => invalid(usage, error.message)),
+  Schema.decodeUnknownEffect(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(
+    Effect.mapError((error) => invalid(usage, problemsOf(error))),
   )
 
 const withoutPositionals = (args: FlagArgs, usage: string) =>
@@ -157,20 +158,22 @@ const withoutPositionals = (args: FlagArgs, usage: string) =>
     ? Effect.void
     : Effect.fail(invalid(usage, "Unexpected positional arguments. Pass values with named flags."))
 
-/** `[<kind>]` or `[<kind>|<threshold>]` before a criterion's text; no marker means a check. */
-const CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/
+/** `[<kind>|<threshold>|<stretch>]`, the last two optional, before a text; no marker means a check. */
+const CRITERION_MARKER =
+  /^\[(metric|check|rubric|observation)(?:\|([^\]|]*)(?:\|([^\]]*))?)?\]\s*([\s\S]*)$/
 const ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/
 const CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/
 
-/** A criterion as typed: the marker's kind and threshold, and the text after it, verbatim. */
+/** A criterion as typed: the marker's kind, threshold and stretch, and the text after it, verbatim. */
 const criterionSpec = (raw: string) => {
   const parts = CRITERION_MARKER.exec(raw)
   if (parts === null) return { text: raw }
-  const text = parts[3] ?? ""
+  const text = parts[4] ?? ""
   return {
     ...(text.trim() === "" ? {} : { text }),
     kind: parts[1],
     ...(parts[2] === undefined ? {} : { threshold: parts[2].trim() }),
+    ...(parts[3] === undefined ? {} : { stretch: parts[3].trim() }),
   }
 }
 
@@ -201,7 +204,7 @@ const goalFields = (args: FlagArgs, usage: string) =>
       if (parts === null || ((spec.text ?? "").trim() === "" && !("kind" in spec)))
         return yield* invalid(
           usage,
-          "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>]<text>, for example c1=[metric|p95 -20%]",
+          "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>|<stretch>]<text>, for example c1=[metric|p95 -20%]",
         )
       edits.push({ id: parts[1] ?? "", ...spec })
     }
@@ -363,15 +366,19 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     if (create && objective === undefined) return yield* invalid(usage, "Missing --objective")
     if (ship !== undefined && clearShip)
       return yield* invalid(usage, "Use either --ship or --clear-ship")
-    if (clear && requested !== undefined)
-      return yield* invalid(usage, "Use either --requirement or --clear-requirements")
-    const requirements = clear ? [] : requested
-    const requirementEdit = create ? undefined : yield* itemEdit(args, usage, "requirement")
+    const edited = create ? undefined : yield* itemEdit(args, usage, "requirement")
+    // On an update --requirement appends, as --assumption and --criterion do: the list holds what
+    // the user asked for, so only --clear-requirements may drop what is recorded.
+    const requirements = create ? requested : clear ? (requested ?? []) : undefined
+    const requirementEdit =
+      create || clear || requested === undefined
+        ? edited
+        : { ...edited, add: [...requested, ...(edited?.add ?? [])] }
     const assumptionEdit = create ? undefined : yield* itemEdit(args, usage, "assumption")
     if (requirementEdit !== undefined && requirements !== undefined)
       return yield* invalid(
         usage,
-        "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other",
+        "--clear-requirements drops the whole list, so it cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other, or give the new list with --requirement",
       )
     const goal = yield* goalFields(args, usage)
     if (
@@ -429,36 +436,43 @@ const draftFlags = {
   "intent-revision": one,
 }
 
-const decodeCriterion = (raw: string, usage: string) => {
+const CRITERION_SHAPE = `<blocking|advisory>:<dimension>:<text>, for example "blocking:behavior:Reject malformed input" (dimensions: ${Dimension.literals.join(", ")})`
+
+/** A `--criterion` value as the fields of a criterion, or undefined when it lacks one of the parts. */
+const criterionOf = (raw: string) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw)
   return parts === null
-    ? Effect.fail(
-        invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text"),
-      )
-    : decode(
-        CriterionInput,
-        { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] },
-        usage,
-      )
+    ? undefined
+    : { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] }
+}
+
+/** Stands in for a missing required value, so that the rest of the draft is still checked. */
+const STAND_IN = {
+  roleTask: "Worker.implementation",
+  objective: "missing",
+  criterion: { blocking: true, dimension: "behavior", text: "missing" },
 }
 
 const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: string) =>
   Effect.gen(function* () {
     const dispatching = command === "assignment dispatch"
-    const args = yield* readAgentFlags(
-      argv,
-      {
-        ...draftFlags,
-        ...(dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }),
-      },
-      usage,
-    )
-    yield* withoutPositionals(args, usage)
+    const { problems: misread, ...args } = scanFlags(argv, {
+      ...draftFlags,
+      ...(dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }),
+    })
+    // Every problem of a draft is told in one refusal, so it takes one correction and not one each.
+    const problems = [
+      ...misread,
+      ...(args.positionals.length === 0
+        ? []
+        : ["Unexpected positional arguments. Pass values with named flags."]),
+    ]
     const ids = args.values["id"]
     const file = value(args, "file")
     const workTree = value(args, "work-tree")
     const withTree = (input: object) => (workTree === undefined ? input : { ...input, workTree })
     if (ids !== undefined || file !== undefined) {
+      if (problems.length > 0) return yield* invalid(usage, problems.join("; "))
       const named = file === undefined ? "id" : "file"
       const others = Object.keys(args.values).filter(
         (name) => name !== "work-tree" && name !== named,
@@ -493,12 +507,15 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const objective = value(args, "objective")
     const role = value(args, "role")
     const givenCriteria = args.values["criterion"]
-    if (roleTask === undefined) return yield* invalid(usage, "Missing --role-task")
-    if (objective === undefined) return yield* invalid(usage, "Missing --objective")
-    if (givenCriteria === undefined) return yield* invalid(usage, "Missing --criterion")
-    const criteria = yield* Effect.forEach(givenCriteria, (criterion) =>
-      decodeCriterion(criterion, usage),
-    )
+    if (roleTask === undefined) problems.push("Missing --role-task")
+    if (objective === undefined) problems.push("Missing --objective")
+    if (givenCriteria === undefined) problems.push(`Missing --criterion ${CRITERION_SHAPE}`)
+    const criteria = (givenCriteria ?? []).map((given) => {
+      const criterion = criterionOf(given)
+      if (criterion === undefined)
+        problems.push(`--criterion "${given}" expects ${CRITERION_SHAPE}`)
+      return criterion ?? STAND_IN.criterion
+    })
     const operationalPaths = args.values["operational-path"]
     const followUpOf = value(args, "follow-up-of")
     const intentId = value(args, "intent-id")
@@ -507,18 +524,18 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       revision !== undefined &&
       (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision)))
     )
-      return yield* invalid(usage, "--intent-revision expects a positive safe integer")
+      problems.push("--intent-revision expects a positive safe integer")
     const list = (flag: string) => args.values[flag] ?? []
     const serves = (args.values["serves"] ?? []).flatMap((given) =>
       given.split(",").map((part) => part.trim()),
     )
     if (serves.some((part) => part === ""))
-      return yield* invalid(usage, "--serves expects criterion ids such as c1,c3")
+      problems.push("--serves expects criterion ids such as c1,c3")
     const draft = {
-      roleTask,
+      roleTask: roleTask ?? STAND_IN.roleTask,
       ...(role === undefined ? {} : { role }),
-      objective,
-      criteria,
+      objective: objective ?? STAND_IN.objective,
+      criteria: givenCriteria === undefined ? [STAND_IN.criterion] : criteria,
       scope: list("scope"),
       constraints: list("constraint"),
       evidence: list("evidence"),
@@ -539,10 +556,14 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       ...(revision === undefined ? {} : { intentRevision: Number(revision) }),
       ...(args.switches.has("screen") ? { screen: true } : {}),
     }
-    const hint = readRoleTask(roleTask)?.hint
+    const input = yield* decode(assignment.schemas.create, draft, usage).pipe(
+      Effect.mapError((error) => invalid(usage, [...problems, error.message].join("; "))),
+    )
+    if (problems.length > 0) return yield* invalid(usage, problems.join("; "))
+    const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint
     return {
       argv: args.switches.has("id-only") ? ["--id-only"] : [],
-      input: withTree(yield* decode(assignment.schemas.create, draft, usage)),
+      input: withTree(input),
       ...(hint === undefined ? {} : { hints: [hint] }),
     }
   })
@@ -569,19 +590,10 @@ const EDIT_LISTS: ReadonlyArray<{
 ]
 
 const decodeCriterionFlag = (raw: string) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw)
-  return parts === null
-    ? Effect.fail(
-        invalid(
-          "assignment update",
-          "a criterion item expects blocking:dimension:text or advisory:dimension:text",
-        ),
-      )
-    : Effect.succeed({
-        blocking: parts[1]?.toLowerCase() === "blocking",
-        dimension: parts[2],
-        text: parts[3],
-      })
+  const criterion = criterionOf(raw)
+  return criterion === undefined
+    ? Effect.fail(invalid("assignment update", `a criterion item expects ${CRITERION_SHAPE}`))
+    : Effect.succeed(criterion)
 }
 
 const assignmentUpdateInput = (argv: ReadonlyArray<string>, usage: string) =>

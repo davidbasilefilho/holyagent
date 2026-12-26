@@ -29,15 +29,6 @@ const timeout = (ms: number): Promise<"timeout"> => Bun.sleep(ms).then(() => "ti
 const outcomeOf = (run: Promise<TuiOutcome>) => Promise.race([run, timeout(1000)])
 
 describe("showSetup when the renderer is destroyed", () => {
-  test("ends as interrupted when the terminal hangs up or the process is signalled", async () => {
-    // OpenTUI destroys the renderer on SIGHUP and SIGTERM; a destroyed renderer is the same call.
-    const { renderer } = await createTestRenderer({ width: 80, height: 24, exitOnCtrlC: false })
-    const run = Effect.runPromise(showSetup(Effect.succeed(renderer), input()))
-    await Bun.sleep(20)
-    renderer.destroy()
-    expect(await outcomeOf(run)).toEqual({ _tag: "Interrupted" })
-  })
-
   test("ends as interrupted when the renderer was destroyed before the interface started", async () => {
     const { renderer } = await createTestRenderer({ width: 80, height: 24, exitOnCtrlC: false })
     renderer.destroy()

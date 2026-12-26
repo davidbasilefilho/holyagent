@@ -38,7 +38,7 @@ Some behavior is easy to miss:
 
 - `assignment.dispatch` returns `{ assignment, directive, briefPath, prompt, agent, launch }`. `launch` holds the selected model and effort, and the ranking diagnostics when the run is profiled.
 - `assignment.start` starts a Ready Assignment as the root's own direct work, with no brief or launch. It refuses a Reviewer and any Assignment that names `independentFrom`, because an independent specialist judges those.
-- `intent.create` and `intent.update` take a goal's criteria, additions and assumptions, and `intent.baseline` records where the goal started ([the agent CLI](../guide/agent-cli-output.md#goal)). A criterion's `text` is stored as given, with `kind` and `threshold` as fields of their own. The `[kind|threshold]` marker belongs to the CLI's flags. Two criteria whose text is the same after normalization are refused, and so is an edit that changes nothing.
+- `intent.create` and `intent.update` take a goal's criteria, additions and assumptions, and `intent.baseline` records where the goal started ([the agent CLI](../guide/agent-cli-output.md#goal)). A criterion's `text` is stored as given, with `kind`, `threshold` and `stretch` as fields of their own. The `[kind|threshold|stretch]` marker belongs to the CLI's flags. Two criteria whose text is the same after normalization are refused, and so is an edit that changes nothing.
 - An Assignment draft may name the goal criteria it `serves`. Accepting it then records the support for each.
 - `stateMode` and `stateBranch` read a setting, or write it when you pass a `scope` of `user` or `clone`.
 - `handoff` only reads, and it refuses state it is not sure of.

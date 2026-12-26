@@ -60,9 +60,6 @@ const ROOT_RULES_SOURCE = "packages/runtime/src/cli/root-rules-main.ts"
 const HOOK_SOURCE = "packages/runtime/src/cli/hook-main.ts"
 // The entry of the PreToolUse workflow hook: the same answer as the CLI's, with only what it needs.
 const WORKFLOW_HOOK_SOURCE = "packages/runtime/src/cli/workflow-main.ts"
-// The entry of the PreToolUse destructive Git hook, which runs before shell calls that mention git
-// or merge a pull request with gh.
-const DESTRUCTIVE_GIT_SOURCE = "packages/runtime/src/cli/destructive-git-main.ts"
 
 /** The English words for the counts a specialist roster can have, indexed by the count. */
 const COUNT_WORDS: ReadonlyArray<string> = [
@@ -209,34 +206,19 @@ export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
 export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
 
 /**
- * The shell tools the destructive Git hook covers, each with the `if` rules that start it only for
- * a call whose command mentions git or merges with gh (https://code.claude.com/docs/en/hooks,
- * "Common fields"): a rule is a filter on the call, so a command without the words never starts a
- * process. A rule names one tool, so each tool has a group of its own, and a rule holds one
- * pattern, so `gh pr merge --delete-branch`, which never says git, has a rule of its own.
- */
-export const DESTRUCTIVE_GIT_TOOLS: ReadonlyArray<string> = ["Bash", "PowerShell"]
-
-// The command patterns that start the destructive Git hook, one `if` rule each per tool.
-const DESTRUCTIVE_GIT_PATTERNS: ReadonlyArray<string> = ["*git*", "*gh*merge*"]
-
-/**
- * The seven hooks. The session hook adds the state of the project (and, after a resume or
- * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
- * not get the rules at its start (the session hook's output can arrive late or never), adds them
- * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
- * also runs before each tool that can act (the matcher leaves out the read-only ones), through the
- * gate that exits elsewhere without loading the CLI. Specialists already receive the
- * version-control rules in their agent file. The workflow hook runs `onFailure: block`, because a
- * failure there would let an unvetted workflow through unexamined. The PostToolUse hook for Agent
- * records the agent of a dispatched launch and reports its own failures to the root as context,
- * since it authorizes nothing; the one for the host's cloud-session tools notes each child cloud
- * session the root creates, and says nothing, so the Stop hook can wait for it. The Stop hook
- * reminds the root of the Assignments its session left Running, only when the host reports nothing
- * running; it blocks nothing and a failure in it is silent, so it has no `onFailure`. The
- * destructive Git hook asks the user to confirm a shell call that runs `git reset --hard` and the
- * like, or `gh pr merge --delete-branch`, and in auto mode only one that changes a remote; it never
- * denies or allows, and a failure in it lets the call go on to the normal permission flow.
+ * The six hooks. The session hook adds the state of the project (and, after a resume or compaction,
+ * the reconcile result). The rules hook, on the first prompt of a main thread that did not get the
+ * rules at its start (the session hook's output can arrive late or never), adds them once; in a
+ * claude.ai cloud session, where the plugin's hooks can join after the first prompt, it also runs
+ * before each tool that can act (the matcher leaves out the read-only ones), through the gate that
+ * exits elsewhere without loading the CLI. Specialists already receive the version-control rules in
+ * their agent file. The workflow hook runs `onFailure: block`, because a failure there would let an
+ * unvetted workflow through unexamined. The PostToolUse hook for Agent records the agent of a
+ * dispatched launch and reports its own failures to the root as context, since it authorizes
+ * nothing; the one for the host's cloud-session tools notes each child cloud session the root
+ * creates, and says nothing, so the Stop hook can wait for it. The Stop hook reminds the root of
+ * the Assignments its session left Running, only when the host reports nothing running; it blocks
+ * nothing and a failure in it is silent, so it has no `onFailure`.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -258,16 +240,6 @@ const hooks = (): GeneratedFile => ({
           matcher: RULES_GATE_MATCHER,
           hooks: [hookCommand("root-rules", {}, "cloud-gate.js")],
         },
-        ...DESTRUCTIVE_GIT_TOOLS.map((tool) => ({
-          matcher: tool,
-          hooks: DESTRUCTIVE_GIT_PATTERNS.map((pattern) =>
-            hookCommand(
-              "destructive-git",
-              { if: `${tool}(${pattern})` },
-              "destructive-git-hook.js",
-            ),
-          ),
-        })),
       ],
       PostToolUse: [
         { matcher: "Agent", hooks: [hookCommand("agent-launch")] },
@@ -410,10 +382,6 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     { path: inPlugin("scripts/cloud-gate.js"), content: await bundle(CLOUD_GATE_SOURCE) },
     { path: inPlugin("scripts/root-rules.js"), content: await bundle(ROOT_RULES_SOURCE) },
     { path: inPlugin("scripts/workflow-hook.js"), content: await bundle(WORKFLOW_HOOK_SOURCE) },
-    {
-      path: inPlugin("scripts/destructive-git-hook.js"),
-      content: await bundle(DESTRUCTIVE_GIT_SOURCE),
-    },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),
       content: await Effect.runPromise(bundleSetupTui(REPOSITORY, generatedNote(TUI_SOURCE))),

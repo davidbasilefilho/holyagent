@@ -179,6 +179,13 @@ export interface RunRow {
    */
   readonly costUsd: number | null
   /**
+   * What the session took of Claude Max 5x ($100 a month) used in full, by MyPriors' measure;
+   * `null` for a run with no measurements or a model MyPriors does not measure.
+   */
+  readonly maxCostUsd: number | null
+  /** The same of Claude Ultra ($200 a month). */
+  readonly ultraCostUsd: number | null
+  /**
    * The browser capture used and whether a headless launch worked; `null` for a run recorded before
    * the environment was kept.
    */

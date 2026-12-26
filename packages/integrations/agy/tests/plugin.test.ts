@@ -141,10 +141,13 @@ describe("the Antigravity plugin", () => {
     expect(rest?.content.startsWith("## Two\n")).toBe(true)
   })
 
-  test("fits every file in one read and the names and descriptions in half of what agy shares out", () => {
+  test("fits every file but the root's in one read, and the names and descriptions in half of what agy shares out", () => {
     const pages = files.filter(({ path }) => path.endsWith(".md"))
+    const root = "agents/holyagent.md"
     const long = pages.filter(
-      ({ content }) => Buffer.byteLength(content) > 46_080 || content.split("\n").length > 800,
+      ({ path, content }) =>
+        Buffer.byteLength(content) > 46_080 * (path === root ? 2 : 1) ||
+        content.split("\n").length > 800,
     )
     expect(long.map(({ path }) => path)).toEqual([])
     const listed = pages.filter(({ path }) => /^agents\/|\/SKILL\.md$/.test(path))

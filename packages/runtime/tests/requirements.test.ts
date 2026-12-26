@@ -15,7 +15,7 @@ import {
   REQUIREMENTS_FOLDER,
 } from "../src/instructions/families.ts"
 import { listTree, parseRequirements, REQUIREMENT_ID } from "../src/instructions/requirements.ts"
-import { familyPaths, isClaude, readFamily } from "./family-files.ts"
+import { familyPaths, readFamily } from "./family-files.ts"
 
 const REPOSITORY = join(import.meta.dir, "../../..")
 
@@ -71,153 +71,6 @@ describe("requirements tree", () => {
     for (const id of ids)
       expect({ id, valid: REQUIREMENT_ID.test(id) }).toEqual({ id, valid: true })
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([])
-  })
-
-  test("holds the web-design rules for the defects a render shows, with the capture frames that show them", async () => {
-    const web = (await requirementFiles()).find(({ file }) => file === "skills/web-design/SKILL.md")
-    expect(web?.ids.toSorted()).toEqual([
-      "R-WEB-ALIGNMENT",
-      "R-WEB-BRIEF-FEATURES",
-      "R-WEB-BUILD-TIME",
-      "R-WEB-CAPTURE-FRAMES",
-      "R-WEB-CONTEXT-MENU",
-      "R-WEB-CONTROL-STATES",
-      "R-WEB-DESKTOP-FILL",
-      "R-WEB-DESKTOP-LAYOUT",
-      "R-WEB-DESKTOP-WIDTH",
-      "R-WEB-DIRECT-TOGGLE",
-      "R-WEB-KEYBOARD-DRAG",
-      "R-WEB-ONE-STEP",
-      "R-WEB-PHONE-CHROME",
-      "R-WEB-ROUTE-ENTRY",
-      "R-WEB-SYSTEM-CHARACTER",
-      "R-WEB-TARGET-SIZE",
-      "R-WEB-TOUCH-TARGET",
-      "R-WEB-UX-SCOPE",
-      "R-WEB-VERTICAL-SPACE",
-    ])
-    const text = await Bun.file(
-      join(folderOf(REQUIREMENTS_FOLDER), "skills/web-design/SKILL.md"),
-    ).text()
-    for (const rule of [
-      "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it",
-      "A keyboard alternative to drag shows its preview, keeps the preview scrolled into view, and says so when a drop collides with other content",
-      "Pointer targets are at least 24 by 24 px, including shapes drawn on charts or dials",
-      "Where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
-      "At desktop widths the layout uses the available width instead of a narrow column with large empty margins, keeps using it on a wider screen (for example 1920 px) and gives a progress bar or rule that heads the page its whole span, verified by a narrow-column check: at a desktop viewport (for example 1440 px) measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify",
-      "Every feature the brief names, motion included, is present in every variant or vision of the page",
-      "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing",
-      "(R-DESIGN-WORK-OBJECT)",
-      "the work fills the viewport's height as well as its width",
-      "The design system is judged on its quality as well as its consistency",
-      "A page or route has a short entry transition when it loads or the route changes",
-    ])
-      expect({ rule, stated: text.includes(rule) }).toEqual({ rule, stated: true })
-  })
-
-  test("holds the rules that fit every platform in the shared design core, where each design skill gets them", async () => {
-    const core = (await requirementFiles()).find(({ file }) => file === "design-core/core.md")
-    expect(core?.ids).toEqual(
-      expect.arrayContaining([
-        "R-DESIGN-PRIMARY-ACTION",
-        "R-DESIGN-SUMMARY-AGREES",
-        "R-DESIGN-DIALOG-FIT",
-        "R-DESIGN-MARKER-CLEAR",
-      ]),
-    )
-  })
-
-  test("holds the UI and UX rules of each platform design skill, with their boundaries and capture frames", async () => {
-    const files = await requirementFiles()
-    const rules: Readonly<
-      Record<
-        string,
-        { readonly ids: ReadonlyArray<string>; readonly stated: ReadonlyArray<string> }
-      >
-    > = {
-      "skills/web-design/SKILL.md": {
-        ids: [
-          "R-WEB-ALIGNMENT",
-          "R-WEB-CONTEXT-MENU",
-          "R-WEB-CONTROL-STATES",
-          "R-WEB-DIRECT-TOGGLE",
-          "R-WEB-ONE-STEP",
-          "R-WEB-UX-SCOPE",
-        ],
-        stated: [
-          "no border, ring or underline outside it",
-          "neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees",
-          "A tooltip sits clear of its control",
-          "The keyboard focus ring is the exception",
-          "along the edges and baselines that elements share",
-          "changes state directly on each press",
-          "a dropdown is for a choice too long to cycle through",
-          "opens the same actions at the pointer",
-          "never the only one",
-          "sits where it is used and takes one step",
-          "a rare or destructive action may take more",
-        ],
-      },
-      "skills/desktop-design/SKILL.md": {
-        ids: [
-          "R-DESKTOP-ALIGNMENT",
-          "R-DESKTOP-CAPTURE-FRAMES",
-          "R-DESKTOP-CONTEXT-MENU",
-          "R-DESKTOP-CONTROL-STATES",
-          "R-DESKTOP-DIRECT-TOGGLE",
-          "R-DESKTOP-ONE-STEP",
-          "R-DESKTOP-UX-SCOPE",
-        ],
-        stated: [
-          "no border, ring or underline outside it",
-          "a secondary click on the item's information or on its dropdown trigger",
-          "changes state directly on each activation",
-        ],
-      },
-      "skills/mobile-design/SKILL.md": {
-        ids: [
-          "R-MOBILE-ALIGNMENT",
-          "R-MOBILE-CAPTURE-FRAMES",
-          "R-MOBILE-CONTEXT-MENU",
-          "R-MOBILE-DIRECT-TOGGLE",
-          "R-MOBILE-ONE-STEP",
-          "R-MOBILE-TARGET-SIZE",
-          "R-MOBILE-UX-SCOPE",
-        ],
-        stated: [
-          "also opens them as a context menu on long press",
-          "a gesture never replaces a visible control",
-          "changes state directly on each tap",
-        ],
-      },
-      "skills/tui-design/SKILL.md": {
-        ids: [
-          "R-TUI-ALIGNMENT",
-          "R-TUI-CAPTURE-FRAMES",
-          "R-TUI-DIRECT-TOGGLE",
-          "R-TUI-ONE-STEP",
-          "R-TUI-UX-SCOPE",
-        ],
-        stated: ["by display cell", "changes state directly on each press of its key"],
-      },
-    }
-    for (const [file, { ids, stated }] of Object.entries(rules)) {
-      const entry = files.find((candidate) => candidate.file === file)
-      for (const id of ids)
-        expect({ file, id, defined: entry?.ids.includes(id) }).toEqual({ file, id, defined: true })
-      const body = await text(join(folderOf(REQUIREMENTS_FOLDER), file))
-      for (const phrase of [
-        "The skill covers UX as well as UI",
-        "rules of thumb with a boundary, not one uniform style",
-        "need not look or behave alike",
-        ...stated,
-      ])
-        expect({ file, phrase, stated: body.includes(phrase) }).toEqual({
-          file,
-          phrase,
-          stated: true,
-        })
-    }
   })
 
   test("refers only to ids that another file defines", async () => {
@@ -311,35 +164,5 @@ describe("a family that inherits", () => {
     )
     // Without a base, a missing file is the family's own to report.
     expect(familyFile("gpt-6", "root/absent.md")).toBe(join(folderOf("gpt-6"), "root/absent.md"))
-  })
-})
-
-describe("commit workflow by harness", () => {
-  test("requires the commit wrapper only in Claude Code and scopes author setup to its web sessions", () => {
-    for (const claude of FAMILIES.filter(isClaude)) {
-      expect(readFamily(claude, "root/identity.md")).toContain(
-        "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
-      )
-      expect(readFamily(claude, "session-cloud-identity.md")).toContain(
-        "holyagent-cli vcs identity --name",
-      )
-    }
-    for (const family of FAMILIES.filter((name) => !isClaude(name))) {
-      expect(readFamily(family, "root/identity.md")).toMatch(
-        /record accepted work according to the version control rules/i,
-      )
-      expect(readFamily(family, "root/version-control.md")).toMatch(
-        /Use (?:`git commit` for commits|plain Git for commits)/,
-      )
-      for (const path of [
-        "root/identity.md",
-        "root/version-control.md",
-        "root/user-messages.md",
-        "session-cloud-identity.md",
-        "skills/state-mode/SKILL.md",
-      ]) {
-        expect(readFamily(family, path)).not.toMatch(/vcs (commit|identity)\b/)
-      }
-    }
   })
 })

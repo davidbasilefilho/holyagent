@@ -28,8 +28,8 @@ jobs:
             ($pr.base.repo.full_name == "davidbasilefilho/holyagent") and
             ($pr.base.ref == "main") and
             ($pr.head.repo.full_name == "davidbasilefilho/holyagent") and
-            ($pr.head.ref == "dev")
+            ($pr.head.ref == "next")
           ' "${GITHUB_EVENT_PATH:?Missing GitHub event payload}" >/dev/null; then
-            echo 'Only davidbasilefilho/holyagent:dev may target main.'
+            echo 'Only davidbasilefilho/holyagent:next may target main.'
             exit 1
           fi

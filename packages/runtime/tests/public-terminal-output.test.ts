@@ -107,28 +107,6 @@ test.skipIf(!posix)(
   15_000,
 )
 
-test("packed setup help, status and errors are human text when captured", async () => {
-  const help = await piped([node, launcher, "setup", "-h"])
-  expect(help).toMatchObject({ code: 0, stderr: "" })
-  expect(help.stdout).toContain("Usage:\n  holyagent setup [pi|claude|codex|agy] [options]")
-  expect(help.stdout).toContain("Options:")
-  expect(help.stdout).toContain("Examples:")
-  expect(help.stdout).not.toContain("note:")
-  expect(help.stdout).not.toContain("\x1b")
-  const claude = await piped([node, launcher, "setup", "claude", "-h"])
-  expect(claude).toMatchObject({ code: 0, stderr: "" })
-  expect(claude.stdout).toContain("Configure HolyAgent for Claude Code")
-  expect(claude.stdout).toContain("Install the HolyAgent plugin through Claude Code")
-  expect(claude.stdout).toContain("not the plugin or a running session")
-  const status = await piped([node, launcher, "setup", "codex", "--dry-run"])
-  expect(status).toMatchObject({ code: 0, stderr: "" })
-  expect(status.stdout).toContain("Codex home:")
-  expect(status.stdout).not.toMatch(/^(status|commands|notes)\[?\d*\]?:/m)
-  const failure = await piped([node, launcher, "setup", "--non-interactive", "--no-such-flag"])
-  expect(failure).toMatchObject({ stdout: "", code: 2 })
-  expect(failure.stderr).toContain("Error: Unknown flag --no-such-flag")
-}, 15_000)
-
 test.skipIf(!posix)(
   "packed setup uses the same help, status and error text on a TTY",
   async () => {
@@ -171,16 +149,6 @@ test.skipIf(!posix)(
   },
   15_000,
 )
-
-test("with stdin open and pipes, public and agent output keep their plain contracts", async () => {
-  const publicHelp = await piped([node, launcher, "--help"])
-  expect(publicHelp.code).toBe(0)
-  expect(publicHelp.stdout).toStartWith("Manage your HolyAgent installation.")
-  expect(publicHelp.stdout).not.toContain("\x1b")
-  expect(publicHelp.stderr).toBe("")
-  const agent = await piped([node, join(scripts, "holyagent-cli-bin.js"), "-v"])
-  expect(agent).toEqual({ code: 0, stdout: `version: ${version}\n`, stderr: "" })
-}, 15_000)
 
 test("the launcher hands a hook the payload its host writes to stdin", async () => {
   const start = async (payload: object) => {

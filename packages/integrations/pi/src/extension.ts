@@ -93,7 +93,6 @@ import {
 } from "./auto-review.ts"
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
-import { registerDestructiveGit } from "./destructive-git.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
 import { registerSkillReload } from "./hillclimb-reload.ts"
 import { subagentEventsKnown } from "./host-features.ts"
@@ -175,12 +174,11 @@ export const WORKFLOWS_ENV = "HOLYAGENT_WORKFLOWS"
 export const CACHE_RETENTION_ENV = "PI_CACHE_RETENTION"
 
 /**
- * The environment variable that sets the cache retention of the specialists when HolyAgent chose
- * the root's retention: `short` (the default, 5 minutes on Anthropic) or `long`. Specialists call
- * the model back to back, so an hour of retention only costs them the dearer cache write, while the
- * root waits between wakes and keeps the long retention. Pi's retention variable is shared by the
- * whole process, so the extension applies this one to each specialist's own requests. A value the
- * user sets wins, and a `PI_CACHE_RETENTION` the user set applies to every session unchanged.
+ * The environment variable a user sets to `short` to give the specialists the five-minute cache on
+ * Anthropic, whose writes cost less. Without it they keep the root's long retention, because a
+ * specialist waits for long commands and a cache that ends meanwhile is written again whole. Pi's
+ * retention variable is shared by the whole process, so the extension applies this one to each
+ * specialist's own requests.
  */
 export const SUBAGENT_CACHE_RETENTION_ENV = "HOLYAGENT_SUBAGENT_CACHE_RETENTION"
 
@@ -2148,18 +2146,7 @@ export const createExtension =
           collected: Collected | undefined,
         ): BeforeAgentStartEventResult | undefined => {
           if (!child && collected?.environment !== undefined)
-            applyEnvironment(
-              env,
-              {
-                ...collected.environment,
-                [CACHE_RETENTION_ENV]: "long",
-                // Only when the user left the retention to HolyAgent do the specialists get their own.
-                ...(env[CACHE_RETENTION_ENV] === undefined
-                  ? { [SUBAGENT_CACHE_RETENTION_ENV]: "short" }
-                  : {}),
-              },
-              true,
-            )
+            applyEnvironment(env, { ...collected.environment, [CACHE_RETENTION_ENV]: "long" }, true)
           // Select from the live model, including a model the user picked after session start.
           // Without a live model, only the root can fall back to its configured model.
           const family = activePiFamily(
@@ -2224,8 +2211,8 @@ export const createExtension =
         if (held !== undefined) held[slot] = undefined
         return message === undefined ? undefined : { message }
       }
-    // A specialist keeps the five-minute cache while the root keeps the long one: both share the
-    // process's retention variable, so the child's own requests lose the hour.
+    // Root and specialists share the process's retention variable, so a user's short cache for the
+    // specialists alone is applied to the child's own requests.
     pi.on("before_provider_request", (event) =>
       isChild() && env[SUBAGENT_CACHE_RETENTION_ENV] === "short"
         ? shortenCacheTtl(event.payload)
@@ -2416,9 +2403,6 @@ export const createExtension =
 
     // A hillclimb that wrote a skill file is listed by Pi only after a reload, which this starts once the turn ends.
     registerSkillReload(pi, { isChild, off: () => held?.gatesOff === true })
-
-    // Destructive Git asks the user to confirm, as the Claude hook does.
-    registerDestructiveGit(pi, { env, off: () => held?.gatesOff === true })
 
     // The launcher records a dispatched Assignment's specialist, as the Claude hook does.
     registerLaunchRecord(pi, {

@@ -81,6 +81,19 @@ describe("vcs pr", () => {
     })
   })
 
+  test("--body takes the text itself, cleaned like a file, and not together with a file", async () => {
+    const dir = await withOrigin()
+    const gh = prGithub()
+    const args = ["vcs", "pr", "--base", "main", "--title", "Add parser", "--body"]
+    const text = "Adds the parser.\n\n- `parse` reads it\n\nGenerated with Claude Code\n"
+    toon(await vcs(dir, [...args, text], gh.layer))
+    expect(gh.calls.find((call) => call.route.startsWith("POST"))?.body).toMatchObject({
+      body: "Adds the parser.\n\n- `parse` reads it",
+    })
+    const both = await vcs(dir, [...args, text, "--body-file", "body.md"], prGithub().layer)
+    expect(both.code).toBe(2)
+  })
+
   test("--update changes the pull request in place", async () => {
     const dir = await withOrigin()
     const gh = prGithub()
@@ -243,20 +256,5 @@ describe("vcs pr", () => {
     const dir = await withOrigin()
     expect((await vcs(dir, ["vcs", "pr", "--title", "x"], prGithub().layer)).code).toBe(2)
     expect((await vcs(dir, ["vcs", "pr", "--base", "main"], prGithub().layer)).code).toBe(2)
-  })
-
-  test("the commands left are commit, pr and identity: push, branch, ci and detect are gone", async () => {
-    const dir = await withOrigin()
-    for (const gone of ["push", "branch", "ci", "detect"]) {
-      const result = await vcs(dir, ["vcs", gone], prGithub().layer)
-      expect([gone, result.code]).toEqual([gone, 2])
-      expect(result.stderr).toContain("Unknown command")
-    }
-    const help = await vcs(dir, ["vcs", "--help"], prGithub().layer)
-    expect(help.stdout).toContain("vcs commit")
-    expect(help.stdout).toContain("vcs pr")
-    expect(help.stdout).toContain("vcs identity")
-    for (const gone of ["vcs push", "vcs branch", "vcs ci", "vcs detect"])
-      expect(help.stdout).not.toContain(gone)
   })
 })

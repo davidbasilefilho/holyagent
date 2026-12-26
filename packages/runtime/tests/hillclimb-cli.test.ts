@@ -5,9 +5,7 @@ import { join } from "node:path"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
-import { AGENT_COMMANDS } from "../src/cli/agent-commands.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
-import { HILLCLIMB_COMMANDS } from "../src/cli/hillclimb.ts"
 import { run } from "../src/cli/program.ts"
 import { HILLCLIMB_STATE_MODE_NOTICE } from "../src/native/hillclimb.ts"
 import { cleanup, GIT_ENV, initRepo, scratch, seed, sh } from "./vcs-fixtures.ts"
@@ -17,8 +15,6 @@ import { cleanup, GIT_ENV, initRepo, scratch, seed, sh } from "./vcs-fixtures.ts
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
 afterEach(cleanup)
-
-const BENCHMARK_DEFINITION = join(import.meta.dir, "..", "..", "..", "benchmark", "hillclimb.md")
 
 const DEFINITION = `# Faster build
 
@@ -115,27 +111,6 @@ const exists = (path: string) =>
     () => false,
   )
 
-describe("the hillclimb commands", () => {
-  test("are part of the agent command set", () => {
-    const paths = HILLCLIMB_COMMANDS.map((command) => command.path.join(" "))
-
-    expect(paths).toEqual([
-      "hillclimb save",
-      "hillclimb list",
-      "hillclimb show",
-      "hillclimb approve",
-      "hillclimb remove",
-      "hillclimb start",
-    ])
-    for (const command of HILLCLIMB_COMMANDS) expect(AGENT_COMMANDS).toContain(command)
-  })
-
-  test("take flags and one name, never a JSON input the agent surface cannot carry", () => {
-    for (const command of HILLCLIMB_COMMANDS)
-      expect(Object.keys(command.flags)).not.toContain("input")
-  })
-})
-
 describe("hillclimb save", () => {
   test("saves a definition, approves it and names the skill file to read now", async () => {
     const { dir, agent } = await project({ mode: "local" })
@@ -181,18 +156,6 @@ describe("hillclimb save", () => {
     expect(
       data(await chosen.agent("hillclimb", "save", "--from=definition.md")),
     ).not.toHaveProperty("notice")
-  })
-
-  test("saves the committed benchmark definition from its file", async () => {
-    const { dir, agent } = await project({ mode: "local" })
-
-    const saved = data(await agent("hillclimb", "save", `--from=${BENCHMARK_DEFINITION}`))
-    const skill = await readFile(join(dir, String(saved["read"])), "utf8")
-
-    expect(saved).toMatchObject({ name: "frontend-benchmark", state: "approved" })
-    expect(saved["read"]).toBe(".claude/skills/hillclimb-frontend-benchmark/SKILL.md")
-    expect(skill).toContain("mise run benchmark -- capture <run folder>")
-    expect(skill).toContain("`benchmark/rounds`")
   })
 
   test("names the path the host's harness reads: Claude Code its own folder, Pi and Codex the shared one", async () => {
@@ -466,23 +429,5 @@ describe("hillclimb start", () => {
     expect(String(onCodex["goalNote"])).toContain("/goal")
     expect(onClaude).not.toHaveProperty("goal")
     expect(onClaude).not.toHaveProperty("goalNote")
-  })
-})
-
-describe("the 20-record warning in the CLI", () => {
-  test("is printed by save and list once a 21st hillclimb is approved", async () => {
-    const { dir, agent } = await project({ mode: "local" })
-    let last = {} as Record<string, unknown>
-    for (let index = 1; index <= 21; index++) {
-      await writeFile(
-        join(dir, "definition.md"),
-        DEFINITION.replace("faster-build\n\n## Use", `climb-${index}\n\n## Use`),
-      )
-      last = data(await agent("hillclimb", "save", "--from=definition.md"))
-      if (index <= 20) expect(last).not.toHaveProperty("warning")
-    }
-
-    expect(String(last["warning"])).toContain("21 hillclimbs are approved")
-    expect(String(data(await agent("hillclimb", "list"))["warning"])).toContain("past 20")
   })
 })

@@ -37,6 +37,7 @@ const criterionLine = (record: Hillclimb, index: number): string => {
     criterion.source === "user" ? "user" : `addition: ${criterion.why ?? "guardrail"}`,
     criterion.kind,
     ...(criterion.threshold === undefined ? [] : [`threshold: ${flat(criterion.threshold)}`]),
+    ...(criterion.stretch === undefined ? [] : [`stretch: ${flat(criterion.stretch)}`]),
   ].join(", ")
   return `- c${index + 1} (${kind}): ${flat(criterion.text)} Judged by ${criterion.checks.join(", ")}.`
 }

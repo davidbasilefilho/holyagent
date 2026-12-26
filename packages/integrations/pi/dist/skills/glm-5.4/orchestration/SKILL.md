@@ -16,7 +16,7 @@ Criteria cover the mergeability dimensions that apply (behavior, regressions, te
 
 - behavior is wrong, incomplete or untested on its error paths;
 - existing behavior breaks;
-- a change has no test that fails without it, or a test is weakened;
+- a test the project expects or an unseen break needs is missing, a test is weakened, or an added test catches no failure of its own;
 - work goes beyond the Assignment;
 - a gate fails;
 - a stated repository rule is broken.
@@ -71,6 +71,7 @@ The agent, model and effort `assignment dispatch` prints are the launch default,
 
 - Pick the reviewer by what changed: Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
 - A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence. Every review brief names the path of the diff file and the range under review; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree up to HEAD for the whole base or the base up to HEAD for a branch (the code-review reference tells the reviewer how to read it), so the reviewer does not assume a small diff.
+- A reviewer judges the work against what the user asked, not only against your summary: the brief the CLI writes for a reviewer lists the Intent's requirements, so before you dispatch a review, record the request there in the user's own words, with any later correction.
 - Set each review's depth by what a miss would cost, not the size of the diff, and name it in the review brief with what it asks, since the reviewer sees no more than the brief:
   - Exploration, a spike or prototype whose direction is being judged: one read of the change for what would mislead or break it; findings by reading are enough, except that work that renders is judged on captures at any depth.
   - Routine, ordinary work meant to ship: the whole range with its callers and error paths; each blocker backed by a reproduction or a source trace.
@@ -81,6 +82,7 @@ The agent, model and effort `assignment dispatch` prints are the launch default,
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
   3. Repeat repair and review until no supported blocker is open.
+- When the change grows from round to round while new findings keep coming, stop repairing and rethink before the next round: compare it with the request, look for the simpler design that removes the findings, drop what the request does not ask for or split off the part that draws them. Growth the request itself needs goes on.
 
 ## Evidence arbitration
 

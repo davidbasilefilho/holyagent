@@ -30,13 +30,12 @@ When the user asks to go through old work in general (old pull requests, issues,
 
 ## Drop
 
-The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests `intent show` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it still asks the user.
+The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests `intent show` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it needs the user's own request.
 
-1. Run `holyagent-cli intent drop --user-answer "<the user's catch-up request, in their words>"` before the first destructive step. The request is the user's own words, quoted as they wrote them, never a paraphrase, a summary or words of yours, since the mark stands for their ask. It lists the branches the clean-up may touch, frozen at that call: run it again to take in a branch recorded later.
-2. Close each listed pull request that is still open and that the task opened, with a comment saying why and without `--delete-branch` (`gh pr close <number> --comment "<reason and evidence>"`). A pull request the task only took over from someone else belongs to its author: leave it open.
-3. Remove each recorded worktree that holds no uncommitted change (`git worktree list`, then `git worktree remove <path>`); report one with changes and leave it.
-4. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
-5. Settle the Intent with `holyagent-cli intent close --reason "<why it was dropped, with the evidence>"`, adding `--cancel "<reason>"` when Assignments are still open. The mark ends with the close, so delete any branch the user asked for before it.
+1. Close each listed pull request that is still open and that the task opened, with a comment saying why and without `--delete-branch` (`gh pr close <number> --comment "<reason and evidence>"`). A pull request the task only took over from someone else belongs to its author: leave it open.
+2. Remove each recorded worktree that holds no uncommitted change (`git worktree list`, then `git worktree remove <path>`); report one with changes and leave it.
+3. Delete a branch only when the user asked for it, local or remote. Where the work left branches that are worth removing, suggest it with the reason and the risk, as your root rules say, and remove them only on a yes.
+4. Settle the Intent with `holyagent-cli intent close --reason "<why it was dropped, with the evidence>"`, adding `--cancel "<reason>"` when Assignments are still open.
 
 ## Continue
 

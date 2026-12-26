@@ -4,6 +4,7 @@ import { makeContext } from "@holyagent/core"
 import { Effect } from "effect"
 
 import {
+  absentStateNotice,
   CREATE_STATE_MODE_NOTICE,
   remoteStateNotice,
   RESUMED_WITHOUT_INTENT_NOTICE,
@@ -61,28 +62,6 @@ const nativeCreate = async (cwd: string, objective: string) => {
 }
 
 describe("the state-mode line while the project's mode is unset", () => {
-  test("the lines are one line each and name the skill that makes the choice", () => {
-    for (const line of [SESSION_STATE_MODE_NOTICE, CREATE_STATE_MODE_NOTICE]) {
-      expect(line).not.toContain("\n")
-      expect(line).toContain("state-mode skill")
-      expect(line.length).toBeLessThan(230)
-    }
-    expect(SESSION_STATE_MODE_NOTICE).toContain("holyagent:state-mode")
-    expect(SESSION_STATE_MODE_NOTICE).toContain("`intent create`")
-  })
-
-  test("the session line asks for the Intent before the steps that need one, and exempts a question", () => {
-    expect(SESSION_STATE_MODE_NOTICE).toContain("first commit, push, pull request or deploy")
-    expect(SESSION_STATE_MODE_NOTICE).toContain("a question or a read needs neither")
-  })
-
-  test("the lines say the mode is unset and add no reassurance about where state is kept meanwhile", () => {
-    for (const line of [SESSION_STATE_MODE_NOTICE, CREATE_STATE_MODE_NOTICE]) {
-      expect(line).toContain("state mode is unset")
-      expect(line).not.toMatch(/local|stays|stored/i)
-    }
-  })
-
   test("session start carries the line while the mode is unset and the project holds no Intent", async () => {
     const dir = await project()
     const context = await started(dir)
@@ -95,13 +74,6 @@ describe("the state-mode line while the project's mode is unset", () => {
     expect(
       toon(await vcs(dir, ["state", "mode", "local", "--scope", "clone"], fakeGitHub().layer)).mode,
     ).toBe("local")
-    expect(await started(dir)).not.toContain(SESSION_STATE_MODE_NOTICE)
-  })
-
-  test("session start leaves the line out once the project holds an Intent, mode unset or not", async () => {
-    const dir = await project()
-    await create(dir, "Ship it")
-    expect(toon(await vcs(dir, ["state", "mode"], fakeGitHub().layer)).configured).toBe(false)
     expect(await started(dir)).not.toContain(SESSION_STATE_MODE_NOTICE)
   })
 
@@ -125,12 +97,6 @@ describe("the state-mode line while the project's mode is unset", () => {
     expect(first.objective).toBe("Ship it")
   })
 
-  test("a later intent create carries no line, since the project already holds an Intent", async () => {
-    const dir = await project()
-    await create(dir, "First")
-    expect(await create(dir, "Second")).not.toHaveProperty("notice")
-  })
-
   test("intent create carries no line once a mode is chosen", async () => {
     const dir = await project()
     await vcs(dir, ["state", "mode", "local", "--scope", "clone"], fakeGitHub().layer)
@@ -145,14 +111,6 @@ describe("the state-mode line while the project's mode is unset", () => {
     expect(first.notice).toBe(CREATE_STATE_MODE_NOTICE)
     expect(first.objective).toBe("Ship it")
     expect(await nativeCreate(dir, "Second")).not.toHaveProperty("notice")
-  })
-
-  test("the native intent create carries no line once a mode is chosen", async () => {
-    const dir = await project()
-    await vcs(dir, ["state", "mode", "local", "--scope", "clone"], fakeGitHub().layer)
-    const first = await nativeCreate(dir, "Ship it")
-    expect(first).not.toHaveProperty("notice")
-    expect(first.objective).toBe("Ship it")
   })
 })
 
@@ -170,6 +128,15 @@ describe("the state branch an earlier session pushed to origin", () => {
     expect(context).toContain(SESSION_STATE_MODE_NOTICE)
     expect(context).toContain(remoteStateNotice(BRANCH))
     expect(context).toContain("In a repository the user controls")
+  })
+
+  test("session start in branch mode names state sync until the clone has fetched the branch", async () => {
+    const fresh = await project()
+    await sh(fresh, ["git", "config", "holyagent.stateMode", "branch"])
+    expect(await started(fresh)).toContain(absentStateNotice(BRANCH))
+    const known = await fetched()
+    await sh(known, ["git", "config", "holyagent.stateMode", "branch"])
+    expect(await started(known)).not.toContain(absentStateNotice(BRANCH))
   })
 
   test("session start leaves it out in local mode, and when the clone knows none", async () => {

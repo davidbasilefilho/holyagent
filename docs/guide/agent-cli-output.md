@@ -44,7 +44,7 @@ The result holds the specialist's `prompt`, to be decoded before use, and `workT
 
 ### Work in another work tree
 
-By default the specialist works in the checkout you run the command in. To send it elsewhere, pass `--work-tree <path>`, on `assignment start` too. In the JSON input of the internal `scripts/holyagent.js assignment dispatch`, the key is `workTree`.
+By default the specialist works in the checkout you run the command in. To send it elsewhere, pass `--work-tree <path>`, on `assignment start` too. An Assignment that is Ready again, because its launch failed or the machine had no room, goes to the same checkout when you dispatch it by id. In the JSON input of the internal `scripts/holyagent.js assignment dispatch`, the key is `workTree`.
 
 The path can be absolute or relative to the current folder. It must be an existing work tree of the same clone (`git worktree list`). Otherwise `InvalidDraft` lists the ones there are.
 
@@ -115,7 +115,7 @@ holyagent-cli assignment create --role-task Worker.implementation --objective 'A
 
 Each criterion gets an id (`c1`, `c2` and so on) that is never reused in the Intent, and a `source`. It also has a `kind`: `metric`, `check`, `rubric` or `observation`. The default is `check`.
 
-To choose the kind, start the text with `[<kind>]`, or with `[<kind>|<threshold>]` to set a threshold too. That marker is not kept as part of the text. The rest is stored exactly as you wrote it.
+To choose the kind, start the text with `[<kind>]`, or with `[<kind>|<threshold>]` to set the target too, or with `[<kind>|<threshold>|<stretch>]` to add a stretch, as in `[metric|45 fps|50 fps]`. The target has to be met. The stretch is what to try for once it is, and it needs a target. That marker is not kept as part of the text. The rest is stored exactly as you wrote it.
 
 Two criteria that differ only in case, spacing, hyphens, underscores or final punctuation are duplicates, and the second is refused.
 
@@ -134,7 +134,7 @@ holyagent-cli intent update --edit-criterion 'c1=[metric|p95 -20%]' --remove-cri
 holyagent-cli intent update --assumption 'no cold starts'
 ```
 
-On `intent update`, `--criterion` always adds one. `--edit-criterion 'c1=<new text>'` replaces the text. With only a marker, as above, it changes the kind or threshold and leaves the text alone. An edit that changes nothing is refused.
+On `intent update`, `--criterion` always adds one. `--edit-criterion 'c1=<new text>'` replaces the text. With only a marker, as above, it changes the kind, threshold or stretch and leaves the text alone. An edit that changes nothing is refused.
 
 Changing the criteria changes what the work is for, so it needs `--material`. It starts a new revision, makes open work stale and clears the baseline. Without the flag you get `CriterionLocked` when you touch a user's criterion and `CriteriaChangeNotMaterial` for any other change.
 
@@ -148,7 +148,7 @@ To close such an Assignment with `--accept`, the report needs an evidence line f
 
 ### See where it stands
 
-`intent show` prints each criterion with its id, kind, threshold and source (`user` or `addition: <why>`), the assumptions, and the baseline or `no baseline yet`. `status` prints the criteria and the baseline too, but only counts the requirements and assumptions, because those lists grow.
+`intent show` prints each criterion with its id, kind, threshold, stretch and source (`user` or `addition: <why>`), the assumptions, and the baseline or `no baseline yet`. `status` prints the criteria and the baseline too, but only counts the requirements and assumptions, because those lists grow.
 
 ## Say what is next and when it ships
 
@@ -186,7 +186,7 @@ Every list has the same four flags, and each can be repeated:
 
 On `intent update` the lists are `requirement` and `assumption`. On `assignment update` they are `scope`, `constraint`, `criterion`, `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. A criterion is written `<blocking|advisory>:<dimension>:<text>`, as in a dispatch.
 
-`--requirement` and `--clear-requirements` still replace or clear the whole list of requirements. They cannot be mixed with the flags above.
+`--requirement` adds to the list too, the same as `--add-requirement`. `--clear-requirements` empties the list, and together with `--requirement` it replaces the list. It cannot be mixed with the other flags above.
 
 An Assignment can be edited while it is Ready, its `--objective` and `--role` included. Once it is Running or finished, or when it was planned for an older revision of the Intent, `assignment update` exits 3. Some fields never change, such as `--id`, `--slug`, `--state`, `--role-task` and `--acceptance`. Passing one exits 2 with the reason. [state.md](state.md#editing-records) has the full rules.
 

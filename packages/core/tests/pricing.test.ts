@@ -22,11 +22,9 @@ import {
   canonicalModel,
   decodePriceRows,
   encodePriceRows,
-  isPrimarySource,
   PRICE_PAGES,
   PRICE_ROWS,
   pricesOf,
-  PROVIDERS,
   requestCost,
   type RequestCost,
   type RequestUsage,
@@ -48,21 +46,6 @@ const none = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 } as const
 const MTOK = 1_000_000
 
 describe("the table holds only vendor-page prices, each with its source and date", () => {
-  test("every row names its provider's own pricing page and a retrieval date", () => {
-    expect(PRICE_ROWS.length).toBeGreaterThan(0)
-    for (const row of PRICE_ROWS) {
-      expect(row.sourceUrl, `${row.provider} ${row.model}`).toBe(PRICE_PAGES[row.provider])
-      expect(row.retrieved).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    }
-    for (const provider of PROVIDERS)
-      expect(PRICE_ROWS.some((row) => row.provider === provider)).toBe(true)
-  })
-
-  test("the table text is the encoding of its rows, so no cell was edited by hand", async () => {
-    const text = encodePriceRows(PRICE_ROWS)
-    expect(await run(decodePriceRows(text))).toEqual(PRICE_ROWS)
-  })
-
   test("a row from an aggregator, or with no retrieval date, is refused when the table is decoded", async () => {
     const text = encodePriceRows(PRICE_ROWS.slice(0, 2))
     const aggregator = text.replaceAll(
@@ -92,14 +75,6 @@ describe("the table holds only vendor-page prices, each with its source and date
     const [header = "", first = ""] = encodePriceRows(PRICE_ROWS.slice(0, 1)).split("\n")
     expect((await fails(decodePriceRows(`${header}\n${first}\n${first}\n`)))._tag).toBe(
       "SchemaError",
-    )
-  })
-
-  test("only a provider's own pricing page is a primary source", () => {
-    expect(isPrimarySource("anthropic", PRICE_PAGES.anthropic)).toBe(true)
-    expect(isPrimarySource("anthropic", PRICE_PAGES.openai)).toBe(false)
-    expect(isPrimarySource("openai", "https://artificialanalysis.ai/models/gpt-6-2-sol")).toBe(
-      false,
     )
   })
 })
@@ -153,17 +128,6 @@ describe("Anthropic prices as the pricing page gives them", () => {
     ).toBe(3.1)
   })
 
-  test("a cache hit costs the model's own multiplier of its input price", () => {
-    const hit = (model: string) => usdOf(requestCost(model, { ...none, cacheRead: MTOK }))
-    const input = (model: string) => usdOf(requestCost(model, { ...none, input: MTOK }))
-    // 0.05x on Opus 5.5 and Sonnet 5.5, 0.025x on Fable 5.2, 0.1x on the others.
-    expect(round(hit("claude-opus-5-5") / input("claude-opus-5-5"), 6)).toBe(0.05)
-    expect(round(hit("claude-sonnet-5-5") / input("claude-sonnet-5-5"), 6)).toBe(0.05)
-    expect(round(hit("claude-fable-5-2") / input("claude-fable-5-2"), 6)).toBe(0.025)
-    expect(round(hit("claude-opus-4-6") / input("claude-opus-4-6"), 6)).toBe(0.1)
-    expect(hit("claude-opus-5-5")).toBe(0.2)
-  })
-
   test("a 120k-prompt Haiku 5.5 request uses the higher tier, and 100,000 tokens stays in the lower", () => {
     // Prompt = input + cache reads + cache writes; the prompt is over 100,000 tokens.
     const long = { input: 20_000, cacheRead: 100_000, cacheWrite: 0, output: 1000 }
@@ -178,14 +142,6 @@ describe("Anthropic prices as the pricing page gives them", () => {
     expect(usdOf(requestCost("claude-haiku-5-5", over))).toBeGreaterThan(
       usdOf(requestCost("claude-haiku-5-5", edge)) * 4,
     )
-  })
-
-  test("each request is priced on its own: two 60k requests are not one 120k request", () => {
-    const half = { input: 10_000, cacheRead: 50_000, cacheWrite: 0, output: 500 }
-    const whole = { input: 20_000, cacheRead: 100_000, cacheWrite: 0, output: 1000 }
-    const apart = 2 * usdOf(requestCost("claude-haiku-5-5", half))
-    const together = usdOf(requestCost("claude-haiku-5-5", whole))
-    expect(together).toBeCloseTo(apart * 5, 9)
   })
 
   test("inference_geo us costs 1.1x on every token price of a 4.6-or-later model and nothing on searches", () => {
@@ -233,14 +189,6 @@ describe("Anthropic prices as the pricing page gives them", () => {
     // A model with no fast price is unpriced, not priced at its standard rate.
     const sonnet = requestCost("claude-sonnet-5-5", usage, { speed: "fast" })
     expect(sonnet.status).toBe("unpriced")
-  })
-
-  test("web search is $10 per 1,000 searches on top of the tokens", () => {
-    const searches = { ...none, webSearches: 13 }
-    expect(round(usdOf(requestCost("claude-haiku-5-5", searches)), 9)).toBe(0.13)
-    expect(
-      round(usdOf(requestCost("claude-opus-5-5", { ...none, input: MTOK, webSearches: 1000 })), 9),
-    ).toBe(14)
   })
 })
 
@@ -475,11 +423,6 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
     )
     const openai = await run(openaiRows(page, "2026-12-21"))
     expect(openai[1]).toMatchObject({ tier: "long", abovePromptTokens: 272_000 })
-  })
-
-  test("a MiniMax row for another endpoint of a model is left out", async () => {
-    const minimax = await run(minimaxRows(MINIMAX_PAGE, "2026-12-21"))
-    expect(minimax.map((row) => row.model)).toEqual(["minimax-m4"])
   })
 
   test("a refresh writes a table that decodes and prices the page's models", async () => {

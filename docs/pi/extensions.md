@@ -203,7 +203,6 @@ Each file in `agents/` is generated from HolyAgent's shared instructions and nam
 
 - **Only specialists can start.** An `Agent` call for any other name is refused, with the allowed names in the reason. Resuming an existing agent is not checked. A workflow script is checked as well: each `agent()` call has to name a specialist as a plain string in `agentType`, and the script has to come inline, with at most `args` beside it. A `scriptPath` or a saved `name` is refused.
 - **An empty or cut-off report counts as a failure.** The package would call it a success. The root sees `Agent failed: ...` with whatever text there was.
-- **Destructive Git asks you first** ([approval.md](approval.md#decision-for-030)).
 - **The environment.** Before each run of the root the extension sets `HOLYAGENT_HOST=pi`, and `HOLYAGENT_WORKFLOWS` to `1` while `SubagentWorkflow` and `codemode` are both active, else `0`. It also sets `PI_CODEMODE_MAX_WORKERS` and `PI_CACHE_RETENTION` unless you did. The root and all its specialists share these.
 
 A specialist's session id is Pi's own and cannot be worked out from the Assignment, so the Assignment id travels in the call's `name` and `description`. To continue a specialist, the root calls `Agent({ resume })` with the id the first call returned.

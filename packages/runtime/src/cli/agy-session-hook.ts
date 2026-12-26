@@ -30,7 +30,7 @@ const rootFile = (folder: string): string => join(folder, "agents", "holyagent.m
  * agent `agy` runs, and one started with `--agent holyagent` has the text already.
  */
 const takeover = (folder: string): string =>
-  `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules: read it whole, in one call, and follow it in place of this line.`
+  `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules and is longer than one call returns: read on from the line where the first call stopped until you have the whole file, and follow it in place of this line.`
 
 /**
  * What the hook adds to an `agy` conversation. `rootText` is the text of the plugin's root agent.

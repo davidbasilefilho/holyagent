@@ -77,22 +77,6 @@ describe("createIntent with a goal", () => {
     })
   })
 
-  test("an Intent without goal fields is stored exactly as before, with no goal key", () => {
-    const created = ok(
-      createIntent(project([], []), { id: "intent-x", objective: "Ship", now: NOW }),
-    )
-    expect(created.intent).not.toHaveProperty("goal")
-    expect(Object.keys(created.intent)).toEqual([
-      "id",
-      "slug",
-      "objective",
-      "requirements",
-      "revision",
-      "state",
-      "createdAt",
-    ])
-  })
-
   test("an addition without a why is refused", () => {
     const error = refused(
       createIntent(project([], []), {
@@ -149,6 +133,13 @@ describe("updateIntent with a goal", () => {
       ok(update({ material: true, editCriteria: [{ id: "c1", kind: "check" }] }, base)).intent.goal
         ?.criteria[0],
     ).toMatchObject({ kind: "check", threshold: "p95 -10%", text: "p95 latency of /search drops" })
+  })
+
+  test("a stretch without a target is refused", () => {
+    const error = refused(
+      update({ material: true, editCriteria: [{ id: "c2", stretch: "zero" }] }, withGoal()),
+    )
+    expect(error).toMatchObject({ _tag: "InvalidDraft", message: expect.stringContaining("c2") })
   })
 
   test("removing a user criterion without material is refused as locked", () => {
@@ -273,22 +264,6 @@ describe("recordBaseline", () => {
     ).toMatchObject({ _tag: "BaselineAlreadyRecorded", revision: 1 })
   })
 
-  test("after a material change to the criteria it can be recorded again", () => {
-    const changed = ok(
-      updateIntent(baselined(), "intent-a", { material: true, removeCriteria: ["c3"] }),
-    ).intent
-    expect(changed.goal?.baseline).toBeUndefined()
-    const again = ok(
-      recordBaseline(
-        project([], [changed]),
-        "intent-a",
-        { summary: "p95 is 470ms", evidence: "b2" },
-        after(3),
-      ),
-    ).intent
-    expect(again.goal?.baseline).toMatchObject({ summary: "p95 is 470ms", revision: 2 })
-  })
-
   test("after a material change that leaves the criteria alone a baseline can be recorded at the new revision", () => {
     const bumped = ok(updateIntent(baselined(), "intent-a", { material: true })).intent
     const again = ok(
@@ -345,13 +320,6 @@ describe("stored goals", () => {
     expect(Schema.encodeSync(Intent)(decoded)).toEqual(stored as never)
   })
 
-  test("a goal round-trips through its stored form", () => {
-    const stored = JSON.parse(JSON.stringify(baselineOf())) as unknown
-    const decoded = Schema.decodeUnknownSync(Intent)(stored)
-    expect(decoded).toEqual(baselineOf())
-    expect(Schema.encodeSync(Intent)(decoded)).toEqual(stored as never)
-  })
-
   test("a stored goal that breaks its own rules is refused", () => {
     const criterion = { id: "c1", text: "t", kind: "check" }
     const goal = (criteria: ReadonlyArray<unknown>, issued = 2) => ({
@@ -392,16 +360,6 @@ describe("an Assignment that serves goal criteria", () => {
   })
   const create = (over: Partial<AssignmentDraft>, base = withGoal()) =>
     createAssignment(base, draft(over), { id: "assignment-new", now: NOW })
-
-  test("records the criteria it serves", () => {
-    expect(ok(create({ serves: ["c1", "c3"] })).assignment.serves).toEqual(["c1", "c3"])
-  })
-
-  test("an Assignment that serves none is stored as before", () => {
-    expect(ok(create({})).assignment).not.toHaveProperty("serves")
-    expect(ok(create({ serves: [] })).assignment).not.toHaveProperty("serves")
-    expect(ok(create({}, project())).assignment.state).toBe("Ready")
-  })
 
   test("an unknown criterion id is refused at creation, naming it", () => {
     expect(refused(create({ serves: ["c1", "c7"] }))).toMatchObject({

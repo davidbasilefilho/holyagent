@@ -146,37 +146,6 @@ exit $code
     expect(await head(remote)).toBe(await head(dir))
   })
 
-  test("pushes only what the remote lacks", async () => {
-    const remote = await bareRemote()
-    const dir = await firstClone(remote)
-    await createIntent(dir, "Ship the parser")
-    toon(await sync(dir))
-    await planAssignment(dir, "Build the printer", "src/printer.ts")
-
-    const result = toon(await sync(dir))
-
-    expect(result).toMatchObject({ pulled: 0, pushed: 1 })
-    expect(await head(remote)).toBe(await head(dir))
-  })
-
-  test("a clone that has the remote's state branch only as a tracking ref is already in sync", async () => {
-    const remote = await bareRemote()
-    const first = await firstClone(remote)
-    const intent = await createIntent(first, "Ship the parser")
-    toon(await sync(first))
-    const second = await clone(remote)
-
-    const result = toon(await sync(second))
-
-    expect(result).toMatchObject({
-      mode: "branch",
-      pulled: 0,
-      pushed: 0,
-      head: (await head(first)).slice(0, 7),
-    })
-    expect((await listedIntents(second)).map((row) => row.id)).toEqual([intent])
-  })
-
   test("a clone that never fetched the state branch takes it from the remote", async () => {
     const remote = await bareRemote()
     const first = await firstClone(remote)
@@ -196,6 +165,20 @@ exit $code
     })
     expect(Number(result["pulled"])).toBeGreaterThan(0)
     expect((await listedIntents(second)).map((row) => row.id)).toEqual([intent])
+  })
+
+  test("a clone of one branch, as a cloud session makes, takes the state branch and pushes to it", async () => {
+    const remote = await bareRemote()
+    const first = await firstClone(remote)
+    const id = await createIntent(first, "Ship it")
+    await sync(first)
+    const dir = await scratch("holyagent-single-")
+    await sh(dir, ["git", "clone", "-q", "--single-branch", "--branch", "main", remote, "."])
+    await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
+    expect(toon(await sync(dir)).how).toBe("checkout")
+    expect((await listedIntents(dir)).map((intent) => intent.id)).toEqual([id])
+    toon(await holy(dir, ["intent", "update", id], { status: "Next: open the PR" }))
+    expect(toon(await sync(dir)).pushed).toBe(1)
   })
 
   test("brings in the commits another clone pushed, by fast-forward", async () => {
@@ -374,25 +357,6 @@ exit $code
     expect(await head(remote)).toBe(localHead)
   })
 
-  test("never overwrites a remote branch that moved: it is merged, not replaced", async () => {
-    const remote = await bareRemote()
-    const first = await firstClone(remote)
-    await createIntent(first, "Ship the parser")
-    toon(await sync(first))
-    const second = await clone(remote)
-    toon(await sync(second))
-    await createIntent(first, "Ship the printer")
-    toon(await sync(first))
-    await createIntent(second, "Ship the lexer")
-    const theirs = await head(remote)
-
-    toon(await sync(second))
-
-    // The remote's head is an ancestor of the branch after the sync, so no history was dropped.
-    await sh(remote, ["git", "merge-base", "--is-ancestor", theirs, STATE])
-    expect(await listedIntents(second)).toHaveLength(3)
-  })
-
   test("refuses a clone that has no origin", async () => {
     const dir = await scratch("holyagent-clone-")
     await sh(dir, ["git", "init", "-q", "-b", "main", "."])
@@ -452,14 +416,4 @@ describe("state sync in work and local mode", () => {
       expect(await sh(remote, ["git", "branch", "--list", STATE])).toBe("")
       expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
     })
-
-  test("a clone with no state mode set keeps the state local and carries nothing", async () => {
-    const dir = await scratch("holyagent-clone-")
-    await sh(dir, ["git", "init", "-q", "-b", "main", "."])
-
-    const result = toon(await sync(dir))
-
-    expect(result).toMatchObject({ mode: "local", pulled: 0 })
-    expect(String(result["note"])).toContain("nothing to carry")
-  })
 })

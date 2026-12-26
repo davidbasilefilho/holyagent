@@ -1,10 +1,17 @@
 import { tmpdir } from "node:os"
 import { dirname, resolve } from "node:path"
 
+import { heavySlots } from "@holyagent/core/domain/budget.ts"
+import { graphicsCards } from "@holyagent/core/lease/graphics.ts"
 import {
+  giveWay,
+  type HeavyJob,
+  heavyWork,
   isLiveLease,
   type Lease,
   leaseDirectory,
+  minutesSince,
+  readMachine,
   releaseOwnLeasesSync,
   signalGroup,
   withLease,
@@ -83,7 +90,7 @@ export const HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD"
  */
 const inherited = (
   argv: ReadonlyArray<string>,
-  call: { cwd: string; env: Record<string, string> },
+  call: { cwd: string; env: Record<string, string>; onStart: ((pid: number) => void) | undefined },
   group: Group,
 ) =>
   Effect.callback<number>((resume) => {
@@ -97,6 +104,7 @@ const inherited = (
       stderr: "inherit",
       detached: grouped,
     })
+    call.onStart?.(child.pid)
     // SIGTERM for every ending: a command started in the background of a script ignores SIGINT.
     const stop = () => (grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM"))
     group.stop = stop
@@ -115,14 +123,74 @@ const inherited = (
     ),
   )
 
+/** A command line as others see it: on one line and short, since a script can be long. */
+const shortened = (command: string) => {
+  const line = command.replace(/\s+/g, " ")
+  return line.length > 120 ? `${line.slice(0, 119)}…` : line
+}
+
+const jobRow = (job: HeavyJob | undefined) =>
+  job === undefined
+    ? { command: "(not described)" }
+    : { command: job.command, folder: job.folder, minutes: minutesSince(job.since) }
+
+const gib = (mebibytes: number) => Number((mebibytes / 1024).toFixed(1))
+
+const leaseStatus: Command = {
+  path: ["lease", "status"],
+  usage: "lease status",
+  summary:
+    "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
+  notes: [
+    "running and waiting list what goes through `lease run`, with the folder it runs in and the minutes since it started or began to wait; waiting is in the order of service. Other programs show only in the cores, memory and graphics cards",
+    "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card",
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: (call) =>
+    Effect.gen(function* () {
+      const directory = leaseDirectory(call.env, tmpdir())
+      const [work, machine, cards] = yield* Effect.all(
+        [heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))],
+        { concurrency: "unbounded" },
+      )
+      return {
+        running: work.running.map(jobRow),
+        waiting: work.waiting.map((job) => ({ ...jobRow(job), first: job.first })),
+        slots: heavySlots(machine),
+        cores: machine.cores,
+        ...(machine.busyCores === undefined
+          ? { loadAverage: Number(machine.loadAverage.toFixed(1)) }
+          : { busyCores: Number(machine.busyCores.toFixed(1)) }),
+        freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+        ...(cards === undefined
+          ? {}
+          : {
+              graphicsCards: cards.map((card) => ({
+                name: card.name,
+                ...(card.memoryUsedMiB === undefined
+                  ? {}
+                  : { usedMemoryGiB: gib(card.memoryUsedMiB) }),
+                ...(card.memoryTotalMiB === undefined
+                  ? {}
+                  : { totalMemoryGiB: gib(card.memoryTotalMiB) }),
+                ...(card.busyPercent === undefined ? {} : { busyPercent: card.busyPercent }),
+              })),
+            }),
+      }
+    }),
+}
+
 const leaseRun: Command = {
   path: ["lease", "run"],
-  usage: "lease run <command> [arguments…]",
+  usage: "lease run [--first] <command> [arguments…]",
   summary:
-    "Run a heavy check (a full test suite, a build) under the machine's heavy-check lease and return its exit code",
+    "Run heavy work (a full test suite, a build, a job on the graphics card) under the machine's heavy-check lease and return its exit code",
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
-    "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "--first, before the command, goes ahead of the others in line, for work the user is using or waiting for now. Without it the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it",
@@ -133,12 +201,13 @@ const leaseRun: Command = {
   positionals: 0,
   run: (call) =>
     Effect.gen(function* () {
-      const argv =
-        call.args.positionals[0] === "--" ? call.args.positionals.slice(1) : call.args.positionals
+      const first = call.args.positionals[0] === "--first"
+      const rest = first ? call.args.positionals.slice(1) : call.args.positionals
+      const argv = rest[0] === "--" ? rest.slice(1) : rest
       if (argv.length === 0)
         return yield* new Usage({
           message: "lease run needs a command to run",
-          hint: "Usage: holyagent-cli lease run -- <command> [arguments…]",
+          hint: "Usage: holyagent-cli lease run [--first] -- <command> [arguments…]",
         })
       const waited: Array<string> = []
       // Said at once on stderr on every surface, so a caller watching a long wait sees why it waits;
@@ -152,8 +221,13 @@ const leaseRun: Command = {
         const env = definedEnv(
           lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
         )
+        const onStart = first ? undefined : giveWay
         return call.surface === "agent"
-          ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(
+          ? spawn(argv[0] ?? "", argv.slice(1), {
+              cwd: call.cwd,
+              env,
+              ...(onStart === undefined ? {} : { onStart }),
+            }).pipe(
               Effect.map(
                 (result) =>
                   new Verbatim(
@@ -168,7 +242,7 @@ const leaseRun: Command = {
                 ),
               ),
             )
-          : inherited(argv, { cwd: call.cwd, env }, group).pipe(
+          : inherited(argv, { cwd: call.cwd, env, onStart }, group).pipe(
               Effect.map((code) => new Verbatim("", "", code)),
             )
       }
@@ -183,7 +257,11 @@ const leaseRun: Command = {
       const starting = (group: Group) =>
         inside
           ? run(undefined, group)
-          : withLease(directory, (lease) => run(lease, group), { onWait })
+          : withLease(directory, (lease) => run(lease, group), {
+              onWait,
+              first,
+              job: { command: shortened(argv.join(" ")), folder: call.cwd },
+            })
       // The agent CLI returns the command's output and has no group of its own to stop.
       return yield* call.surface === "agent"
         ? starting({ stop: undefined })
@@ -192,4 +270,4 @@ const leaseRun: Command = {
 }
 
 /** The `lease` commands: the heavy-check lease that keeps one machine from running too many at once. */
-export const LEASE_COMMANDS: ReadonlyArray<Command> = [leaseRun]
+export const LEASE_COMMANDS: ReadonlyArray<Command> = [leaseRun, leaseStatus]

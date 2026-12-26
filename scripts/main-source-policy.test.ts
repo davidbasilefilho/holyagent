@@ -58,11 +58,11 @@ test.skipIf(process.platform !== "linux")(
           base: { ref: baseRef, repo: { full_name: repository } },
         },
       })
-      const correct = { ref: "dev", repo: { full_name: repository }, sha: "a".repeat(40) }
+      const correct = { ref: "next", repo: { full_name: repository }, sha: "a".repeat(40) }
       const cases = [
         { name: "protected source", payload: pr(correct), code: 0 },
         {
-          name: "fork named dev at the allowed SHA",
+          name: "fork named next at the allowed SHA",
           payload: pr({ ...correct, repo: { full_name: "fork/holyagent" } }, "main", 2),
           code: 1,
         },

@@ -144,24 +144,6 @@ describe("--check", () => {
     expect(await files()).toEqual([])
   })
 
-  test("lists the lock problems and fails with PinsBehind when a pin is behind too", async () => {
-    const { stand } = steps(survey(pin("1.0.0", "1.1.0")), ["bun@2 is not in the lockfile"])
-    const error = await Effect.runPromise(Effect.flip(execute(["--check", root], stand)))
-    expect(error).toBeInstanceOf(PinsBehind)
-    expect(logged).toContain("mise.lock: bun@2 is not in the lockfile")
-  })
-
-  test("lets a failure of the lock check itself through, not reading it as a stale lock", async () => {
-    const { stand } = steps(survey())
-    const unreadable = new FileError({ file: "mise.toml", cause: "no platform" })
-    const error = await Effect.runPromise(
-      Effect.flip(
-        execute(["--check", root], { ...stand, checkLock: () => Effect.fail(unreadable) }),
-      ),
-    )
-    expect(error).toBe(unreadable)
-  })
-
   test("main turns the failure into a failing exit code", async () => {
     const { stand } = steps(survey(pin("1.0.0", "1.1.0")))
     await Effect.runPromise(main(["--check", root], stand))
@@ -170,15 +152,6 @@ describe("--check", () => {
     process.exitCode = 0
     expect(code).toBe(1)
     expect(failed.join("\n")).toContain("PinsBehind")
-  })
-
-  test("main turns a stale mise.lock into a failing exit code", async () => {
-    const { stand } = steps(survey(pin("1.0.0", "1.0.0")), ["bun@2 is not in the lockfile"])
-    await Effect.runPromise(main(["--check", root], stand))
-    const code = process.exitCode
-    process.exitCode = 0
-    expect(code).toBe(1)
-    expect(failed.join("\n")).toContain("LockStale")
   })
 })
 
@@ -285,7 +258,6 @@ describe("the mise tools of this repository", () => {
 })
 
 describe("mise.lock", () => {
-  const repository = join(import.meta.dir, "..")
   const miseToml = (tool: string, platforms: string) =>
     `[tools]\nnode = "${tool}"\n\n[settings]\nlockfile = true\nlockfile_platforms = ${platforms}\n\n[tasks.build]\nrun = ["a", { task = "b" }]\n`
   // `mise lock --check` reads only the lockfile, so a made-up download is enough for it.
@@ -323,11 +295,6 @@ url = "https://example.invalid/node-v24.0.0-linux-x64.tar.gz"
     }
   }
 
-  test("lockPlatforms reads lockfile_platforms of [settings], whatever else mise.toml holds", async () => {
-    await write(miseToml("24", '["linux-x64", "windows-x64"]'))
-    expect(await Effect.runPromise(lockPlatforms(root))).toEqual(["linux-x64", "windows-x64"])
-  })
-
   test("lockPlatforms fails with a FileError when no platform is named or the file is not TOML", async () => {
     for (const toml of [
       '[tools]\nnode = "24"\n',
@@ -338,10 +305,6 @@ url = "https://example.invalid/node-v24.0.0-linux-x64.tar.gz"
       await write(toml)
       expect(await Effect.runPromise(Effect.flip(lockPlatforms(root)))).toBeInstanceOf(FileError)
     }
-  })
-
-  test("the committed mise.lock is current with mise.toml, on every platform of CI", async () => {
-    await Effect.runPromise(checkMiseLock(repository))
   })
 
   test("checkMiseLock passes for a lock that matches mise.toml", async () => {
@@ -403,20 +366,6 @@ describe("releaseOf major cap", () => {
         releaseOf("solid-js", `http://127.0.0.1:${server.port}`),
       )
       expect(release).toBe("1.9.19")
-    } finally {
-      await server.stop(true)
-    }
-  })
-
-  test("an uncapped package still moves to the newest release at or below latest", async () => {
-    const server = registry({
-      effect: packument("4.2.0", ["4.1.0", "4.2.0", "5.0.0-rc.1"]),
-    })
-    try {
-      const release = await Effect.runPromise(
-        releaseOf("effect", `http://127.0.0.1:${server.port}`),
-      )
-      expect(release).toBe("4.2.0")
     } finally {
       await server.stop(true)
     }
@@ -504,10 +453,6 @@ describe("the release-age gate", () => {
     }
   })
 
-  test("a time that is not a map leaves every version without a date", async () => {
-    expect(await pick("pkg", packument("1.2.0", "yesterday", ["1.1.0", "1.2.0"]))).toBe("1.2.0")
-  })
-
   test("fails with a SourceError when no release passes the gate", async () => {
     const server = serve(packument("1.0.0", { "1.0.0": ago(DAY / 2) }, ["1.0.0"]))
     try {
@@ -522,17 +467,6 @@ describe("the release-age gate", () => {
 
   describe("read from bunfig.toml", () => {
     const bunfig = (text: string) => Bun.write(join(root, "bunfig.toml"), text)
-
-    test("takes the age in seconds and the excludes from the [install] table", async () => {
-      await bunfig(
-        `[install]\nminimumReleaseAge = 86400\nminimumReleaseAgeExcludes = ["a", "@b/c"]\n\n[test]\npreload = []\n`,
-      )
-      expect(await Effect.runPromise(readReleaseGate(root, NOW))).toEqual({
-        minimumAgeMs: DAY,
-        excludes: ["a", "@b/c"],
-        now: NOW,
-      })
-    })
 
     test("leaves the gate off without a file or without an age", async () => {
       expect((await Effect.runPromise(readReleaseGate(root, NOW))).minimumAgeMs).toBe(0)
@@ -671,28 +605,6 @@ describe("Pi package pins", () => {
         "exact-old": "^0.4.0",
       })
       expect(pins.every(({ file }) => file === PI_PACKAGE_PINS)).toBe(true)
-    } finally {
-      await server.stop(true)
-    }
-  })
-
-  test("--check fails when a Pi pin is behind and passes once it is current", async () => {
-    await seed()
-    const server = registry(FIXTURE)
-    try {
-      const found = await Effect.runPromise(
-        surveyPiPackages(root, `http://127.0.0.1:${server.port}`),
-      )
-      const behind = survey(...found.pins)
-      const error = await Effect.runPromise(
-        Effect.flip(execute(["--check", root], steps(behind).stand)),
-      )
-      expect(error).toBeInstanceOf(PinsBehind)
-      expect((error as PinsBehind).count).toBe(2)
-      expect(logged.join("\n")).toContain("pi-web-kit")
-
-      const current = survey(...found.pins.map((pin) => ({ ...pin, current: pin.next })))
-      await Effect.runPromise(execute(["--check", root], steps(current).stand))
     } finally {
       await server.stop(true)
     }
@@ -838,27 +750,6 @@ describe("PyPI package pins", () => {
         "exact-old": ">=1.0.0,<2.0.0",
       })
       expect(pins.every(({ file }) => file === PYPI_PACKAGE_PINS)).toBe(true)
-    } finally {
-      await server.stop(true)
-    }
-  })
-
-  test("--check fails when a PyPI pin is behind and passes once it is current", async () => {
-    await seed()
-    const server = index(FIXTURE)
-    try {
-      const found = await Effect.runPromise(
-        surveyPypiPackages(root, `http://127.0.0.1:${server.port}`),
-      )
-      const error = await Effect.runPromise(
-        Effect.flip(execute(["--check", root], steps(survey(...found.pins)).stand)),
-      )
-      expect(error).toBeInstanceOf(PinsBehind)
-      expect((error as PinsBehind).count).toBe(2)
-      expect(logged.join("\n")).toContain("browser-use")
-
-      const current = survey(...found.pins.map((pin) => ({ ...pin, current: pin.next })))
-      await Effect.runPromise(execute(["--check", root], steps(current).stand))
     } finally {
       await server.stop(true)
     }

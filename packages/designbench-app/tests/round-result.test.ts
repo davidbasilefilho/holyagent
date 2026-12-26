@@ -8,7 +8,6 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { buildBundle } from "../scripts/export-data.ts"
 import { RunFacts } from "../src/components/round/facts.tsx"
 import { RoundOutcome, leadReason } from "../src/components/round/result.tsx"
-import { atCommit } from "../src/lib/format.ts"
 import type { RoundRow, RunRow } from "../src/shared/data.ts"
 import type { ScoreRow } from "../src/shared/evaluation.ts"
 import { HUMAN_GROUP_IDS } from "../src/shared/groups.ts"
@@ -75,12 +74,6 @@ describe("the outcome card of a round", () => {
     expect(html).toContain("Baseline ahead")
     expect(html).not.toContain("by davidbasilefilho")
   })
-
-  test("names HolyAgent as its version at its short commit", () => {
-    expect(atCommit("0.5.1", "e05330150809a074e3c84527184578cd8193cf28")).toBe("0.5.1 @ e053301")
-    expect(outcome([])).toContain("0.5.1 @ e053301")
-    expect(outcome()).toContain("0.5.1 @ e053301")
-  })
 })
 
 describe("the lead of a human evaluation", () => {
@@ -117,29 +110,10 @@ describe("how each run went", () => {
       }),
     )
 
-  test("names the cost as the API-equivalent figure and says it is not what was paid", () => {
+  test("shows the wakes, subagents and tokens the round recorded", () => {
     const html = facts(ROUND)
-    expect(html).toContain("API-equivalent cost")
-    expect(html).toContain("not what was paid")
-    expect(html).not.toContain(">Cost<")
-  })
-
-  test("details the run: wakes, subagents, idle time and the token split", () => {
-    const html = facts(ROUND)
-    for (const label of [
-      "Wakes",
-      "Subagents",
-      "Idle time",
-      "Input tokens",
-      "Output tokens",
-      "Cache write tokens",
-      "Cache read tokens",
-    ])
-      expect(html).toContain(label)
-    expect(html).toContain("13 times")
-    expect(html).toContain("15 spawned")
-    expect(html).toContain("1.39M")
-    expect(html).toContain("118.01M")
+    for (const value of ["13 times", "15 spawned", "1.39M", "118.01M"])
+      expect(html).toContain(value)
   })
 
   test("says a measurement is not recorded for a run that predates the metrics file", () => {

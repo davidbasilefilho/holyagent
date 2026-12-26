@@ -27,7 +27,6 @@ Some skills are **standalone**: they work without the root, the CLI or HolyAgent
 | `version-control`                                             | standalone, `delivery`  | The branch, commit, push and pull request text up to an open pull request, and the merge method                                               |
 | `instruction-writing`                                         | standalone, `prompting` | Writing and reviewing text that a model reads                                                                                                 |
 | `orchestration`                                               | root-internal           | What an Assignment and its brief carry, dispatch, routes and agents, the order of work, review rounds, weighing evidence and workflow scripts |
-| `asking-questions`                                            | root-internal           | Whether a question is needed, how to ask it and how to use the answer                                                                         |
 | `catch-up`                                                    | root-internal           | Picking up earlier work                                                                                                                       |
 | `state-mode`                                                  | root-internal           | Where HolyAgent's state lives and how it is kept                                                                                              |
 | `methods`                                                     | root-internal           | How each kind of Assignment is done well, one reference file for each kind                                                                    |
@@ -38,7 +37,7 @@ A new skill is root-internal until someone gives it a category, so it stays priv
 
 The root and every specialist that can load skills load the matching one before they act, without waiting to be told. When the root knows that a skill applies, it also names it in the specialist's brief. No skill has `disable-model-invocation`, and `plugin.test.ts` fails if one does. You can also name a skill yourself, such as "hillclimb" or "iterate".
 
-`version-control`, `orchestration`, `asking-questions` and `catch-up` hold rules the root needs only at certain moments. They have no roles, so no specialist loads them.
+`version-control`, `orchestration` and `catch-up` hold rules the root needs only at certain moments. They have no roles, so no specialist loads them.
 
 Loading a skill gives an agent no permission. Your own skills, and those of others, keep the host's normal discovery and permissions.
 
@@ -46,11 +45,11 @@ The rules every turn needs are not a skill. How to steer, ask for approval, ask 
 
 ### What a few of them do
 
-**`babysit`** proves the change, opens the pull request and brings it to merge-ready by following CI and review on the exact head. It merges only when the user's words authorize it, then checks that the merge produced what was expected. It can take over someone else's pull request: the original commits stay intact, each correction is a separate commit, and authors and co-authors keep their credit.
+**`babysit`** proves the change, opens the pull request and brings it to merge-ready by following CI and review on the exact head. It merges only when your words authorize it or the merge stays out of production, then checks that the merge produced what was expected. It can take over someone else's pull request: the original commits stay intact, each correction is a separate commit, and authors and co-authors keep their credit.
 
 **`hillclimb`** fixes the criteria first, using yours as you stated them, and keeps only the gains the evidence supports. Most work takes a light path: set a criterion and a check, try, keep or revert, report. Material, risky or noisy work also gets the baseline, noise and evidence procedure. It runs until the objective is reached, or until nothing left has a real chance, and then says so. It covers performance, security, visuals, behavior, factual accuracy, documentation and new projects. Its `references/` files are read only when their case applies. Three of them are techniques: getting stalled work or a missing check unblocked, making test cases from real history, and an exploratory change that is never merged but whose wins are moved into small verified ones. Ordinary building, fixing and writing, or a single change and check, need no loop.
 
-**`catch-up`** first asks whether the old work still matters. Its pull request may be merged or closed, the problem fixed, or someone else further along. If it no longer matters, it is dropped, and only the branches, worktrees and pull requests recorded on its Intent are cleaned up. `intent drop` marks them, so the [destructive-Git prompt](../guide/hooks.md#destructive-git) skips those branches. If you only asked where the work stands, the Claude 5.6 text tells you and asks before it drops anything. If the work still matters, it goes on, brought up to date with its base, with a summary of what it is, where it stands, what is left and the next step.
+**`catch-up`** first asks whether the old work still matters. Its pull request may be merged or closed, the problem fixed, or someone else further along. If it no longer matters, it is dropped, and only the branches, worktrees and pull requests recorded on its Intent are cleaned up. If you only asked where the work stands, the Claude 5.6 text tells you and asks before it drops anything. If the work still matters, it goes on, brought up to date with its base, with a summary of what it is, where it stands, what is left and the next step.
 
 **`methods`** holds one reference for each kind of work: debugging, the code, test and security reviews, mechanical changes and integration, operations and render targets, research, library documentation, visual work and instruction text. A specialist reads the one its brief names. Claude Code briefs name the file by its path, so no agent has to load the list first. On Pi and Codex every role can load it. It ships only inside HolyAgent's own packages.
 

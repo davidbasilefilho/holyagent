@@ -44,7 +44,7 @@ concurrency:
 jobs:
   # Looks for a pull request run of this repository that already validated the tree under test (see
   # scripts/validated-tree.ts): on a push to protected dev or main, on the release pull request from
-  # dev into main, and on an edit of a same-repository pull request that did not change the base,
+  # next into main, and on an edit of a same-repository pull request that did not change the base,
   # which would otherwise report passed jobs it never ran. It holds no write permission, and a
   # lookup that fails or cannot decide leaves `reuse` unset, which makes the jobs below validate in
   # full.
@@ -56,7 +56,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event.action == 'edited' && github.event.changes.base.ref.from == null) ||
       (github.event.action != 'edited' && github.base_ref == 'main' &&
-      github.event.pull_request.head.ref == 'dev'))) }}
+      github.event.pull_request.head.ref == 'next'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Even a crashed lookup must not fail the run: it only means nothing is reused.
@@ -121,8 +121,8 @@ jobs:
             exit 1
           fi
 
-      # Compare the source ref and exact commit to the live protected dev branch before checkout.
-      - name: Require the current protected dev source for main
+      # Compare the source ref and exact commit to the live protected next branch before checkout.
+      - name: Require the current protected next source for main
         if: github.base_ref == 'main'
         shell: bash
         env:
@@ -130,14 +130,14 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [[ "$HEAD_REF" != dev || ! "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]; then
-            echo '::error::Only the current protected dev branch may target main.'
+          if [[ "$HEAD_REF" != next || ! "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+            echo '::error::Only the current protected next branch may target main.'
             exit 1
           fi
-          if ! current=$(gh api --hostname github.com "repos/$GITHUB_REPOSITORY/branches/dev" \
-            --jq 'select(.name == "dev" and .protected == true) | .commit.sha') ||
+          if ! current=$(gh api --hostname github.com "repos/$GITHUB_REPOSITORY/branches/next" \
+            --jq 'select(.name == "next" and .protected == true) | .commit.sha') ||
             [[ "$current" != "$HEAD_SHA" ]]; then
-            echo '::error::The protected dev head moved or could not be verified.'
+            echo '::error::The protected next head moved or could not be verified.'
             exit 1
           fi
 
@@ -169,13 +169,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Require a dev head in this repository
+      - name: Require a next head in this repository
         env:
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          if [[ "$HEAD_REF" != dev || "${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}" ]]; then
-            echo '::error::Only dev from this repository may target main.'
+          if [[ "$HEAD_REF" != next || "${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}" ]]; then
+            echo '::error::Only next from this repository may target main.'
             exit 1
           fi
 
@@ -242,6 +242,7 @@ jobs:
             packages/runtime/src/setup/codex/instructions \
             packages/runtime/src/setup/codex/catalog.generated.json \
             packages/runtime/src/setup/codex/standalone.generated.json \
+            packages/runtime/src/setup/codex/instructions \
             packages/integrations/claude/dist \
             packages/integrations/codex/dist \
             packages/integrations/pi/dist \

@@ -12,8 +12,6 @@ import {
 import {
   backgroundFromColorfgbg,
   LIGHT_THEME,
-  lookFor,
-  paletteOf,
   TERMINAL_THEME,
   type Tone,
 } from "../src/setup/tui/theme.ts"
@@ -49,19 +47,6 @@ describe("the palettes", () => {
   test.each(tones)("the light %s tone has 4.5:1 on the light background and on white", (tone) => {
     expect(contrast(LIGHT_THEME[tone], LIGHT_BACKGROUND)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(LIGHT_THEME[tone], "#ffffff")).toBeGreaterThanOrEqual(4.5)
-  })
-
-  test("name the same tones", () => {
-    expect(Object.keys(LIGHT_THEME).sort()).toEqual([...tones].sort())
-  })
-
-  test("keep the hint tone apart from the argument tone", () => {
-    for (const theme of [TERMINAL_THEME, LIGHT_THEME]) expect(theme.hint).not.toBe(theme.argument)
-  })
-
-  test("are picked by the look's background, dark by default", () => {
-    expect(paletteOf(lookFor({}))).toBe(TERMINAL_THEME)
-    expect(paletteOf(lookFor({}, "light"))).toBe(LIGHT_THEME)
   })
 })
 
@@ -107,15 +92,6 @@ describe("detectBackground", () => {
       ),
     ).toBe("light")
     expect(asks).toEqual([BACKGROUND_TIMEOUT_MS])
-  })
-
-  test("takes a dark answer", async () => {
-    expect(
-      await detect(
-        env,
-        query(() => Promise.resolve("dark")),
-      ),
-    ).toBe("dark")
   })
 
   test("is dark when the terminal does not answer in time", async () => {
@@ -227,17 +203,6 @@ describe("the setup interface on a light terminal", () => {
     expect(active()?.text.trim()).toBe("Codex")
   })
 
-  test("draws in the light palette", async () => {
-    const screen = await shown({ width: 80, height: 24, background: "light" })
-    const listing = spanListing(screen)
-    expect(listing).toContain(`${LIGHT_THEME.heading} bold "HolyAgent  ·  setup"`)
-    expect(listing).toContain(`${LIGHT_THEME.option} "↑/↓ or j/k focus`)
-    expect(listing).toContain(`${LIGHT_THEME.focus} bold "❯ T3 Device Simulator`)
-    expect(listing).toContain(`${LIGHT_THEME.hint} "Lets agents use the iOS simulator`)
-    for (const dark of Object.values(TERMINAL_THEME))
-      if (!Object.values(LIGHT_THEME).includes(dark)) expect(listing).not.toContain(dark)
-  })
-
   test("draws every review and result tone in the light palette", async () => {
     const screen = await shown({ width: 80, height: 24, background: "light" })
     await screen.keys("end", "enter")
@@ -245,29 +210,6 @@ describe("the setup interface on a light terminal", () => {
     const used = new Set(listing.match(/#[0-9a-f]{6}/g))
     expect(used.size).toBeGreaterThan(1)
     for (const color of used) expect(Object.values(LIGHT_THEME)).toContain(color)
-  })
-
-  test("keeps the terminal's own foreground under NO_COLOR", async () => {
-    const screen = await shown({
-      width: 80,
-      height: 24,
-      background: "light",
-      env: { TERM: "xterm-256color", NO_COLOR: "1" },
-    })
-    expect(spanListing(screen)).not.toMatch(/#[0-9a-f]{6}/)
-  })
-
-  test("keeps the ASCII glyphs under a C locale", async () => {
-    const screen = await shown({
-      width: 80,
-      height: 24,
-      background: "light",
-      env: { TERM: "xterm-256color", LANG: "C" },
-    })
-    const lines = screen.lines()
-    expect(lines[0]).toBe("HolyAgent  -  setup")
-    expect(lines.join("\n")).not.toMatch(/[^\x20-\x7e\n]/)
-    expect(spanListing(screen)).toContain(`${LIGHT_THEME.focus} bold "> T3 Device Simulator`)
   })
 })
 

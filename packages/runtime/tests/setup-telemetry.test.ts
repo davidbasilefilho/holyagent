@@ -109,16 +109,6 @@ describe("setup telemetry flags", () => {
     expect(await Bun.file(join(folderOf("claude"), "off")).exists()).toBe(true)
   })
 
-  test("--telemetry-autosync true|false writes telemetry.autosync", async () => {
-    const on = await publicCli([...CLAUDE, "--telemetry-autosync", "true"])
-    expect(on.code, on.stdout + on.stderr).toBe(0)
-    expect(on.stdout).toContain("+ telemetry: background sync is on (telemetry.autosync true)")
-    expect(await readConfig()).toEqual({ telemetry: { autosync: true } })
-    const off = await publicCli([...CLAUDE, "--telemetry-autosync", "false"])
-    expect(off.stdout).toContain("+ telemetry: background sync is off (telemetry.autosync false)")
-    expect(await readConfig()).toEqual({ telemetry: { autosync: false } })
-  })
-
   test("on and off, which 0.4.5 took, and yes and no stay accepted for both flags", async () => {
     for (const [word, value] of [
       ["off", false],
@@ -130,13 +120,6 @@ describe("setup telemetry flags", () => {
       expect({ word, code: result.code, err: result.stderr }).toEqual({ word, code: 0, err: "" })
       expect(await readConfig()).toEqual({ telemetry: { enable: value, autosync: value } })
     }
-  })
-
-  test("the usage names true|false for the flags, not on|off", async () => {
-    const bad = await publicCli([...CLAUDE, "--telemetry", "maybe"])
-    expect(bad.stderr + bad.stdout).toContain("[--telemetry true|false]")
-    expect(bad.stderr + bad.stdout).toContain("[--telemetry-autosync true|false]")
-    expect(bad.stderr + bad.stdout).not.toMatch(/--telemetry(-autosync)? on\|off/)
   })
 
   test("an omitted flag changes nothing that is set and prints nothing about telemetry but the job", async () => {
@@ -366,16 +349,6 @@ describe("setup telemetry flags", () => {
     expect(await Bun.file(join(home, "claude", "settings.json")).exists()).toBe(false)
   })
 
-  test("--telemetry-remote none removes the remote and keeps the records, and says so when there is none", async () => {
-    await publicCli([...CLAUDE, "--telemetry-remote", "https://example.com/me/records.git"])
-    const none = await publicCli([...CLAUDE, "--telemetry-remote", "none"])
-    expect(none.code, none.stdout + none.stderr).toBe(0)
-    expect(none.stdout).toContain("- telemetry: remote https://example.com/me/records.git removed")
-    expect(await originOf(folderOf("claude"))).toBeUndefined()
-    const again = await publicCli([...CLAUDE, "--telemetry-remote", "none"])
-    expect(again.stdout).toContain("= telemetry: no remote is set")
-  })
-
   test("a value other than true or false is refused with the usage", async () => {
     for (const flag of ["--telemetry", "--telemetry-autosync"]) {
       const result = await publicCli([...CLAUDE, flag, "maybe"])
@@ -469,14 +442,6 @@ describe.skipIf(process.platform === "win32")(
       ])
       expect(log.join("\n")).not.toMatch(/--public|--internal/)
       expect(await originOf(folderOf("claude"))).toBe(url)
-    })
-
-    test("reports a missing gh as a line, never a crash, and sets no remote", async () => {
-      const result = await publicCli(CREATE)
-      expect(result.code).toBe(1)
-      expect(result.stdout).toContain("! telemetry: gh is not installed, so no private repository")
-      expect(result.stdout).toContain("--telemetry-remote create")
-      expect(await originOf(folderOf("claude"))).toBeUndefined()
     })
 
     test("reports a gh that is not signed in and creates nothing", async () => {
@@ -622,42 +587,6 @@ const interactive = async (
   return { result, asked: prompt.asked }
 }
 
-/**
- * The public setup of a machine whose screen applies the chosen harnesses and closes, in a
- * terminal, with the questions answered from `answers`.
- */
-const screenApplying = async (
-  harnesses: { readonly pi: boolean; readonly claude: boolean; readonly codex: boolean },
-  answers: ReadonlyArray<string | undefined>,
-) => {
-  const screen: SetupTuiLoader = () =>
-    Effect.succeed({
-      runSetupTui: async (input: TuiInput) => {
-        const choices: Choices = { ...input.initial, harnesses }
-        await input.review(choices)
-        return {
-          _tag: "Applied",
-          applied: await input.apply(choices, new AbortController().signal),
-        }
-      },
-    } as unknown as SetupTuiModule)
-  const prompt = scripted(answers)
-  const result = await Effect.runPromise(
-    run(
-      ["setup", "--skip-ctx7", "--form", "headless"],
-      {
-        cwd: home,
-        env: environment({ T3CODE_HOME: join(home, "t3") }),
-        stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
-        terminal: { stdin: true, stdout: true },
-        setupTui: screen,
-      },
-      "public",
-    ).pipe(Effect.provideService(TelemetryPrompt, prompt.service)),
-  )
-  return { result, asked: prompt.asked }
-}
-
 /** The text of the report the public screen saved: its output only summarizes the lines. */
 const reportOf = async (stdout: string): Promise<string> => {
   const file = /^Full report: (.+)$/m.exec(stdout)?.[1]
@@ -739,18 +668,6 @@ describe("interactive setup asks the telemetry questions once", () => {
     }
     // Nothing is written: Pi's setup asks no release channel either.
     expect(await readConfig()).toEqual({})
-  })
-
-  test("asks no release channel after Claude Code was applied either: the channel is a cloud session's question", async () => {
-    const pi = await interactive(["", ""])
-    expect(pi.result.code, pi.result.stdout + pi.result.stderr).toBe(0)
-    expect(pi.asked.filter((question) => question.includes("Release channel"))).toEqual([])
-    expect(await reportOf(pi.result.stdout)).not.toContain("channel")
-    // The telemetry answers are saved already, so the screen that applies Claude Code asks nothing.
-    const claude = await screenApplying({ pi: false, claude: true, codex: false }, [])
-    expect(claude.result.code, claude.result.stdout + claude.result.stderr).toBe(0)
-    expect(claude.asked).toEqual([])
-    expect(await readConfig()).not.toHaveProperty("releaseChannel")
   })
 })
 

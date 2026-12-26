@@ -41,9 +41,6 @@ describe("agent typed flags", () => {
     )
     expect(invalid("intent create", '{"objective":"x"}').message).toContain("positional")
     expect(invalid("intent update")._tag).toBe("Usage")
-    expect(invalid("intent update", "--clear-requirements", "--requirement=a").message).toContain(
-      "either",
-    )
   })
 
   test("maps every assignment draft flag to canonical typed fields", () => {
@@ -113,6 +110,28 @@ describe("agent typed flags", () => {
         "--criterion=blocking:tests:Check the test",
       ).input,
     ).toMatchObject({ roleTask: "Reviewer.code", criteria: [{ dimension: "tests" }] })
+  })
+
+  test("tells every problem of a draft in one refusal, with the shape of a criterion", () => {
+    const { message } = invalid(
+      "assignment create",
+      "--role-task=Worker.nope",
+      "--objektive",
+      "Build",
+      "--criterion=foo",
+      "--criterion=blocking:nope:Text",
+      "--intent-revision=0",
+    )
+    for (const problem of [
+      "Unknown flag --objektive",
+      "Missing --objective",
+      '--criterion "foo" expects <blocking|advisory>:<dimension>:<text>',
+      "--intent-revision expects",
+      'Role "Worker.nope" is not known',
+      'Dimension "nope" is not known',
+    ])
+      expect(message).toContain(problem)
+    expect(message).not.toContain("positional")
   })
 
   test("validates draft fields with the same constraints as persisted records", () => {

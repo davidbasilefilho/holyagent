@@ -12310,6 +12310,8 @@ var taskkillCommand = (pid, env = process.env) => {
     stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
     windowsHide: true
   });
+  if (child.pid !== undefined)
+    options.onStart?.(child.pid);
   const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY;
   let truncated = false;
   const keep = (chunks) => {
@@ -12761,7 +12763,7 @@ var init_primitives = __esm(() => {
   TextList = ArraySchema(Text);
 });
 
-var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
+var problemsOf = (error) => error.message.replace(/\n\s+at /g, " at ").replace(/\n/g, "; "), decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError2((error) => new InvalidDraft({ message: problemsOf(error) })));
 var init_input = __esm(() => {
   init_dist();
   init_errors();
@@ -15659,7 +15661,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
 }, cloudPluginNote = (channel) => {
   const ref = pluginRef(channel);
   return ref === undefined ? "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin" : `cloud: channel ${channel}: the session loads the plugin from ${MARKETPLACE.repo} at ${ref}, and ${SYNCED_PLUGIN_ID} (the copy claude.ai syncs from main) is switched off`;
-}, CLOUD_PLUGIN_PATHS, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, DEFAULT_CACHE_TTL = "5m", COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_WORDS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
+}, CLOUD_PLUGIN_PATHS, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, DEFAULT_CACHE_TTL = "1h", CACHE_TTL_PATH, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_WORDS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
   const models = settings["modelSettings"];
   return defaults.filter(({ path }) => {
     if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
@@ -15673,7 +15675,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
   { path: ["agent"], value: ROOT_AGENT },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
-  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+  { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...shared ? [] : ROOT_EFFORT_DEFAULTS,
   ...cloud ? cloudPluginDefaults(channel) : [
@@ -15694,11 +15696,11 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
     case "replaced":
       return `~ ${path}: replaced ${show(previous)} with ${show(value)}`;
   }
-}, RETIRED_WINDOW, ownedPluginEntry = (entry, settings, record) => {
+}, RETIRED_WINDOW, writtenBySetup = (entry, settings, record) => {
   const name = entry.path.join(".");
   const current = valueAt2(settings, entry.path);
-  return CLOUD_PLUGIN_PATHS.has(name) && current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
-}, retireWindow = (existing, record) => {
+  return current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
+}, replaceable = (entry, settings, record) => (CLOUD_PLUGIN_PATHS.has(entry.path.join(".")) || entry.path === CACHE_TTL_PATH) && writtenBySetup(entry, settings, record), retireWindow = (existing, record) => {
   const { path, value } = RETIRED_WINDOW;
   const name = path.join(".");
   const current = valueAt2(existing, path);
@@ -15775,7 +15777,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
     case "unrecorded":
       return `~ ${path}: kept ${show(value)} (setup did not record adding it; remove it by hand if you want it gone)`;
   }
-}, undoUserSettings, missingSettingKeys, tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined, compactionOverride, CLOUD_WINDOW_NOTE, namesWindow = (settings) => {
+}, undoUserSettings, missingSettingKeys, outdatedSettings, tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined, compactionOverride, CLOUD_WINDOW_NOTE, namesWindow = (settings) => {
   const models = valueAt2(settings, ["modelSettings"]);
   return tokens(settings["autoCompactWindow"]) !== undefined || tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE])) !== undefined || isJsonObject2(models) && Object.values(models).some((entry) => isJsonObject2(entry) && tokens(entry["autoCompactWindow"]) !== undefined);
 }, compactionWindowDefaulted;
@@ -15796,6 +15798,7 @@ var init_settings2 = __esm(() => {
   CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
   CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
   CACHE_TTLS = ["1h", "5m"];
+  CACHE_TTL_PATH = ["subagentPromptCacheTtl"];
   ROOT_EFFORTS = {
     "claude-opus-5-6": "medium",
     "claude-opus-5-5": "high",
@@ -15841,7 +15844,7 @@ var init_settings2 = __esm(() => {
     const compaction = shared || answer === "keep" ? answer : undefined;
     const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared, options.channel);
     const required = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
-    const defaults = required.map((entry) => ownedPluginEntry(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
+    const defaults = required.map((entry) => replaceable(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
     const { merged, entries } = applyDefaults(retirement.settings, defaults);
     const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
     const added = entries.filter((entry) => entry.status === "added").length;
@@ -15851,9 +15854,12 @@ var init_settings2 = __esm(() => {
       yield* writeJsonObject(file, merged);
       yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
     }
-    if (retirement.forget && !options.dryRun) {
-      yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
-    }
+    const forgotten = [
+      ...retirement.forget ? [RETIRED_WINDOW.path] : [],
+      ...options.subagentCacheTtl === DEFAULT_CACHE_TTL ? [] : [CACHE_TTL_PATH]
+    ];
+    if (forgotten.length > 0 && !options.dryRun)
+      yield* removeRecorded(env, file, forgotten);
     if (choice !== undefined && !options.dryRun)
       yield* recordGitAnswer(env, file, choice);
     if (compaction !== undefined && !options.dryRun)
@@ -15914,6 +15920,14 @@ var init_settings2 = __esm(() => {
   missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
     const existing = yield* readJsonObject(file);
     return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  });
+  outdatedSettings = fn2("outdatedSettings")(function* (env, file) {
+    const settings = yield* readJsonObject(file);
+    const record = yield* readRecorded(env, file);
+    return [{ path: CACHE_TTL_PATH, value: DEFAULT_CACHE_TTL }, ...ROOT_EFFORT_DEFAULTS].flatMap((entry) => {
+      const current = valueAt2(settings, entry.path);
+      return writtenBySetup(entry, settings, record) && !equals(current, entry.value) ? [`${entry.path.join(".")} is still ${show(current)}, now ${show(entry.value)}`] : [];
+    });
   });
   compactionOverride = fn2("compactionOverride")(function* (file) {
     const settings = yield* readJsonObject(file);
@@ -18118,7 +18132,11 @@ var init_repository = __esm(() => {
     "-c",
     "core.sparseCheckoutCone=false",
     "-c",
-    "http.followRedirects=false"
+    "http.followRedirects=false",
+    "-c",
+    "maintenance.autoDetach=false",
+    "-c",
+    "gc.autoDetach=false"
   ];
   CONCURRENT_WRITE = /could not lock config file|\.lock': File exists|cannot copy '[^']*' to '[^']*': File exists/;
   INFO_FILES = {
@@ -19352,8 +19370,9 @@ var GoalCriterion = Struct({
   source: Literals(["user", "addition"]),
   why: optionalKey2(AdditionWhy),
   kind: CriterionKind,
-  threshold: optionalKey2(Text)
-}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+  threshold: optionalKey2(Text),
+  stretch: optionalKey2(Text)
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
 var Baseline = Struct({
   summary: Text,
   evidence: Text,
@@ -19377,7 +19396,8 @@ var Goal = Struct({
 var CriterionInput = Struct({
   text: Text,
   kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text)
+  threshold: optionalKey2(Text),
+  stretch: optionalKey2(Text)
 });
 var AdditionInput = Struct({
   ...CriterionInput.fields,
@@ -19387,7 +19407,8 @@ var CriterionEdit = Struct({
   id: CriterionId,
   text: optionalKey2(Text),
   kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text)
+  threshold: optionalKey2(Text),
+  stretch: optionalKey2(Text)
 });
 var GoalDraftFields = {
   criteria: optionalKey2(ArraySchema(CriterionInput)),
@@ -19505,6 +19526,7 @@ var listEdit = (item) => Struct({
 var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
 
 init_dist();
+init_primitives();
 import { sep } from "path";
 var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
 var pathProblem = (path) => {
@@ -19531,6 +19553,10 @@ var ownershipProblem = (path) => {
   return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
 };
 var OwnershipPath = String6.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
+var OwnershipPathInput = Text.pipe(decodeTo2(Text, {
+  decode: transform((path) => path.replace(/(?<=.)\/(?:\*\*)?$/u, "")),
+  encode: passthrough2()
+}));
 var pathsOverlap = (a, b) => {
   if (a === WHOLE_TREE || b === WHOLE_TREE)
     return true;
@@ -19730,9 +19756,18 @@ var Criterion = Struct({
   blocking: Boolean3,
   dimension: Dimension
 });
-var CriterionInput2 = Struct({
-  ...Criterion.fields,
-  dimension: caseInsensitive(Dimension, "Dimension")
+var CriterionInput2 = Union2([
+  Text.pipe(decodeTo2(Criterion, {
+    decode: transform((text) => ({
+      text,
+      blocking: true,
+      dimension: "behavior"
+    })),
+    encode: transform(({ text }) => text)
+  })),
+  Struct({ ...Criterion.fields, dimension: caseInsensitive(Dimension, "Dimension") })
+]).annotate({
+  message: `Expected a criterion: "<what must hold>", or {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`
 });
 var Acceptance = Struct({
   revision: Revision,
@@ -19776,7 +19811,7 @@ var AssignmentDraft = Struct({
   constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   criteria: NonEmptyArray(CriterionInput2),
   evidence: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
-  ownershipPaths: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
+  ownershipPaths: ArraySchema(OwnershipPathInput).pipe(withDecodingDefaultKey(succeed6([]))),
   operationalResources: optionalKey2(ArraySchema(OperationalResource)),
   dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
   independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
@@ -19867,7 +19902,7 @@ var AssignmentUpdate = Struct({
   constraints: optionalKey2(listEdit(Text)),
   criteria: optionalKey2(listEdit(CriterionInput2)),
   evidence: optionalKey2(listEdit(Text)),
-  ownershipPaths: optionalKey2(listEdit(Text)),
+  ownershipPaths: optionalKey2(listEdit(OwnershipPathInput)),
   operationalResources: optionalKey2(listEdit(OperationalResource)),
   dependencies: optionalKey2(listEdit(AssignmentId)),
   independentFrom: optionalKey2(listEdit(AssignmentId)),
@@ -19972,6 +20007,7 @@ var ensureLocalDirectory = (directory, authorize = void_3) => {
   return requireRealLocalDirectory(directory).pipe(andThen2(readText2(ignore)), flatMap2((text) => text !== undefined ? void_3 : authorize.pipe(andThen2(commitFile(ignore, `*
 `)))));
 };
+var AskedWorkTreeFile = Struct({ workTree: Text });
 var readLocal = (directory) => gen2(function* () {
   const workTree = yield* WorkTree;
   const own = workTree === undefined ? undefined : yield* readJson2(ActiveIntentFile, activeIntentFile(directory, workTree));
@@ -22076,7 +22112,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   if (!local && !remote && !options.online)
     return { kind: "absent" };
   const start = local || remote ? undefined : yield* baseStart(top, env);
-  const target = local ? [path, branch] : remote ? ["--track", "-b", branch, path, `origin/${branch}`] : start === undefined ? undefined : ["--no-track", "-b", branch, path, start];
+  const target = local ? [path, branch] : remote ? ["--no-track", "-b", branch, path, `origin/${branch}`] : start === undefined ? undefined : ["--no-track", "-b", branch, path, start];
   if (target === undefined)
     return { kind: "deferred" };
   yield* beginMigrationSweep(common, branch, authorize);
@@ -22088,6 +22124,10 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   yield* io(path, () => mkdir8(dirname9(path), { recursive: true }));
   yield* authorize;
   yield* gitText(top, env, [...add, ...target]);
+  if (!local && remote) {
+    yield* gitText(top, env, ["config", `branch.${branch}.remote`, "origin"]);
+    yield* gitText(top, env, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]);
+  }
   yield* uninterruptible2(io(ready, () => mkdir8(dirname9(ready), { recursive: true }).then(() => writeFile4(ready, ""))));
   return { kind: "ready", path, created: true };
 }), patience, authorize);
@@ -23715,11 +23755,11 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
 };
 
 var INPUT_FLAG = "input";
-var readFlags = (args, spec, usage, renamed = {}) => gen2(function* () {
-  const hint = `Usage: holyagent ${usage}`;
+var scanFlags = (args, spec, renamed = {}) => {
   const positionals = [];
   const values = {};
   const switches = new Set;
+  const problems = [];
   const lookup = (flag) => Object.entries(spec).find(([name, shape]) => flag.startsWith("--") ? flag.slice(2) === name : shape.short !== undefined && flag === `-${shape.short}`);
   for (let index = 0;index < args.length; index += 1) {
     const arg = args[index] ?? "";
@@ -23733,33 +23773,39 @@ var readFlags = (args, spec, usage, renamed = {}) => gen2(function* () {
     }
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     const flag = equals === -1 ? arg : arg.slice(0, equals);
+    const next = args[index + 1];
     const found = lookup(flag);
     if (found === undefined) {
       const now = renamed[flag.slice(2)];
-      return yield* new Usage({
-        message: now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`,
-        hint
-      });
+      problems.push(now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`);
+      if (equals === -1 && next !== undefined && !next.startsWith("-"))
+        index += 1;
+      continue;
     }
     const [name, shape] = found;
     if (shape.kind === "switch") {
-      if (equals !== -1)
-        return yield* new Usage({ message: `Flag ${flag} takes no value`, hint });
-      switches.add(name);
+      if (equals === -1)
+        switches.add(name);
+      else
+        problems.push(`Flag ${flag} takes no value`);
       continue;
     }
-    const next = args[index + 1];
     const value = equals === -1 ? next?.startsWith("--") ? undefined : next : arg.slice(equals + 1);
     if (equals === -1 && value !== undefined)
       index += 1;
     if (value === undefined)
-      return yield* new Usage({ message: `Flag ${flag} needs a value`, hint });
-    if (shape.kind === "one" && values[name] !== undefined)
-      return yield* new Usage({ message: `Flag ${flag} was given twice`, hint });
-    (values[name] ??= []).push(value);
+      problems.push(`Flag ${flag} needs a value`);
+    else if (shape.kind === "one" && values[name] !== undefined)
+      problems.push(`Flag ${flag} was given twice`);
+    else
+      (values[name] ??= []).push(value);
   }
-  return { positionals, values, switches };
-});
+  return { positionals, values, switches, problems };
+};
+var readFlags = (args, spec, usage, renamed = {}) => {
+  const { problems, ...read } = scanFlags(args, spec, renamed);
+  return problems.length === 0 ? succeed6(read) : fail5(new Usage({ message: problems.join("; "), hint: `Usage: holyagent ${usage}` }));
+};
 var parseArgs = (args, spec, usage, shortFlags = {}, renamed = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
   name,
   {
@@ -23802,6 +23848,15 @@ class LeaseIo extends TaggedError2("LeaseIo") {
     return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
   }
 }
+var HeavyJob = Struct({
+  command: String6,
+  folder: String6,
+  since: Finite,
+  first: Boolean3
+});
+var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
+  onExcessProperty: "error"
+});
 
 init_process();
 
@@ -24413,6 +24468,7 @@ var schemas3 = {
   pr: Struct({
     base: optional2(String6),
     title: optional2(String6),
+    body: optional2(String6),
     bodyFile: optional2(String6),
     update: optional2(Int)
   })
@@ -28615,11 +28671,14 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
 });
 var fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
 var checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project", channel).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message))));
+var checkOutdated = (env, file, scope, cloud, channel) => outdatedSettings(env, file).pipe(map5((outdated) => outdated.length === 0 ? [] : [
+  hint(`settings: ${file} holds values an earlier setup wrote: ${outdated.join("; ")}; ${cloud && scope === "user" ? cloudFix(channel) : `run \`holyagent setup claude${scope === "user" ? "" : ` --scope ${scope}`}\` to update them`}`)
+]), catchTag2("SetupFailure", (error) => succeed6([hint(`settings: older values not checked: ${error.message}`)])));
 var checks = (env, target, channel) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
   ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
-]);
+]).pipe(flatMap2((lines) => target === undefined ? succeed6(lines) : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(map5((outdated) => [...lines, ...outdated]))));
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();
@@ -29125,6 +29184,7 @@ var loadConfig2 = (env, root) => gen2(function* () {
 });
 
 init_errors();
+init_input();
 init_dist();
 
 init_platform();
@@ -29142,8 +29202,8 @@ var compact = (message) => message.replace(LITERAL_RUN, (run) => {
   const choices = run.split(" | ");
   return `${choices.slice(0, 3).join(" | ")} | \u2026 (${choices.length} choices)`;
 });
-var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${error.message}`) });
-var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect2(pick(raw), { onExcessProperty: "error" })(raw).pipe(mapError2((error) => invalidInput(source, error)));
+var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${problemsOf(error)}`) });
+var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect2(pick(raw), { onExcessProperty: "error", errors: "all" })(raw).pipe(mapError2((error) => invalidInput(source, error)));
 var decodeJsonInputBy = (text, pick, source) => decodeUnknownEffect2(fromJsonString2(Unknown2))(text).pipe(mapError2((error) => invalidInput(source, error)), flatMap2((raw) => decodeInputValueBy(raw, pick, source)));
 var payloadOf = (host, inline) => gen2(function* () {
   if (inline === undefined)
@@ -29589,12 +29649,13 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   const usage = agentPorts === undefined ? command.usage : agentPorts.help(command.path)?.usage ?? command.usage;
   const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags, command.renamedFlags);
   const count = args.positionals.length;
-  if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1))
+  if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1) && !(command.repeats && count > command.positionals))
     return yield* new Usage({
       message: `Expected ${command.positionals} argument(s), got ${count}`,
       hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`
     });
-  yield* refuseBadId(command.path, args.positionals[0]);
+  for (const id of command.repeats ? args.positionals : args.positionals.slice(0, 1))
+    yield* refuseBadId(command.path, id);
   const emitted = [];
   const capture = (text) => sync2(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
@@ -29743,11 +29804,12 @@ var assignmentRow = (row) => ({
   objective: oneLine(row.objective)
 });
 var goalView = (goal) => present3({
-  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present3({
+  criteria: goal.criteria.map(({ id, source, why, kind, threshold, stretch, text }) => present3({
     id,
     source: source === "user" ? "user" : `addition: ${why ?? ""}`,
     kind,
     threshold,
+    stretch,
     text
   })),
   assumptions: goal.assumptions,
@@ -30049,17 +30111,21 @@ import { stat as stat7 } from "fs/promises";
 var hasStateFolder = (directory) => io(directory, () => stat7(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 init_dist();
-var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Before the work's first commit, push, pull request or deploy, load the holyagent:state-mode skill and run `intent create`; a question or a read needs neither.";
+var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Before the work's first commit, push, pull request or deploy, load the holyagent:state-mode skill and run `intent create`; a question or a read needs neither. Load the skill also when asked to continue earlier work: its records may be on a state branch of origin that this clone has not fetched.";
 var remoteStateNotice = (branch) => `holyagent: origin already holds the state branch \`${branch}\`. In a repository the user controls, choose the mode \`branch\` and run \`state sync\` to bring in its Intents.`;
+var absentStateNotice = (branch) => `holyagent: this clone holds no records, and has not fetched the state branch \`${branch}\`. Before work that may continue earlier work, run \`state sync\`: it brings in the Intents that origin holds, or says that there are none.`;
 var RESUMED_WITHOUT_INTENT_NOTICE = "holyagent: no Intent is in use, so only this conversation holds its work. If it made or will make a commit, push, pull request or deploy, create the Intent now, or run `intent use` for the open one that matches.";
 var sessionRecordNotice = (cwd, env, { empty, resumed }) => gen2(function* () {
-  const { configured } = yield* readStateMode(cwd, env);
+  const { configured, mode } = yield* readStateMode(cwd, env);
   const unset = empty && !configured;
-  const branch = unset ? yield* fetchedStateBranch(cwd, env) : undefined;
+  const known = empty && (unset || mode === "branch");
+  const fetched = known ? yield* fetchedStateBranch(cwd, env) : undefined;
+  const absent = empty && mode === "branch" && fetched === undefined ? (yield* readStateBranch(cwd, env)).branch : undefined;
   const lines = [
     ...resumed ? [RESUMED_WITHOUT_INTENT_NOTICE] : [],
     ...unset ? [SESSION_STATE_MODE_NOTICE] : [],
-    ...branch === undefined ? [] : [remoteStateNotice(branch)]
+    ...unset && fetched !== undefined ? [remoteStateNotice(fetched)] : [],
+    ...absent === undefined ? [] : [absentStateNotice(absent)]
   ];
   return lines.length === 0 ? undefined : lines.join(`
 
@@ -30277,569 +30343,6 @@ var endedChildren = (tool, input, response) => {
 var isCreateSession = (tool) => tool === `${SERVER}create_session`;
 
 init_dist();
-init_primitives();
-init_files2();
-init_layout();
-var DropFile = Struct({
-  revision: Revision,
-  at: Number6,
-  request: Text,
-  branches: ArraySchema(Text)
-});
-var DROP_WINDOW_MS = 60 * 60 * 1000;
-var dropFile = (directory, intentId) => localFile(directory, `drops/${intentId}.json`);
-var droppedBranches = (directory, intent) => readJson2(DropFile, dropFile(directory, intent.id)).pipe(zip2(currentTimeMillis2), map5(([mark, now]) => mark !== undefined && mark.revision === intent.revision && now - mark.at < DROP_WINDOW_MS ? mark.branches : undefined));
-
-init_dist();
-
-var NESTING = 3;
-var SEPARATORS = new Set([";", "&", "|", "(", ")"]);
-var SPACES = new Set([" ", "\t", "\r"]);
-var PREFIXES = new Set([
-  "!",
-  "{",
-  "}",
-  "if",
-  "then",
-  "elif",
-  "else",
-  "do",
-  "while",
-  "until",
-  "time",
-  "exec",
-  "command",
-  "builtin",
-  "env",
-  "nohup",
-  "nice",
-  "sudo",
-  "doas",
-  "timeout",
-  "xargs"
-]);
-var WRAPPER_VALUES = new Map([
-  ["sudo", new Set(["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"])],
-  ["env", new Set(["-u", "-C", "--unset", "--chdir"])],
-  ["nice", new Set(["-n", "--adjustment"])],
-  ["timeout", new Set(["-s", "-k", "--signal", "--kill-after"])]
-]);
-var WRAPPER_CHDIR = new Map([
-  ["sudo", new Set(["-D", "--chdir"])],
-  ["env", new Set(["-C", "--chdir"])]
-]);
-var WRAPPER_OPERANDS = new Map([["timeout", 1]]);
-var SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
-var POWERSHELLS = new Set(["pwsh", "powershell"]);
-var ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-var POWERSHELL_ASSIGNMENT = /^\$[\w:.{}]+[+\-*/]?=(.*)$/;
-var POWERSHELL_ASSIGN_OPERATOR = /^[+\-*/]?=$/;
-var GIT_PROGRAM = /(?:^|[\\/])git(?:\.exe)?$/i;
-var GH_PROGRAM = /(?:^|[\\/])gh(?:\.exe)?$/i;
-var PROGRAM = /(?:^|[\\/])([^\\/]+?)(?:\.exe)?$/i;
-var GIT_PLACE = /^(?:\$env:)?GIT_(?:DIR|WORK_TREE)(?:=|$)/i;
-var MOVERS = new Set([
-  "cd",
-  "chdir",
-  "pushd",
-  "set-location",
-  "push-location",
-  "sl"
-]);
-var HEREDOC_DELIMITER = /^\\?([A-Za-z_][\w.-]*)/;
-var closes = (line, at, shell) => {
-  const escape = shell === "bash" ? "\\" : "`";
-  for (let next = at + 1;next < line.length; next++) {
-    const char = line.charAt(next);
-    if (char === escape)
-      next++;
-    else if (char === '"')
-      return true;
-  }
-  return false;
-};
-var afterHeredocs = (line, from, heredocs) => {
-  let at = from;
-  for (const { delimiter, strip } of heredocs) {
-    let next = at;
-    for (;; ) {
-      if (next >= line.length)
-        return from;
-      const end = line.indexOf(`
-`, next);
-      const text = line.slice(next, end === -1 ? line.length : end).replace(/\r$/, "");
-      next = end === -1 ? line.length : end + 1;
-      if ((strip ? text.replace(/^\t+/, "") : text) === delimiter)
-        break;
-    }
-    at = next;
-  }
-  return at;
-};
-var parseList = (line, from, closer, shell) => {
-  const bash = shell === "bash";
-  const commands = [[]];
-  const substituted = [];
-  const heredocs = [];
-  let word;
-  let depth = 0;
-  const endWord = () => {
-    if (word === undefined)
-      return;
-    commands.at(-1)?.push(word);
-    word = undefined;
-  };
-  const endCommand = () => {
-    endWord();
-    if ((commands.at(-1)?.length ?? 0) > 0)
-      commands.push([]);
-  };
-  const substitute = (start, end) => {
-    const inner = parseList(line, start, end, shell);
-    substituted.push(...inner.commands);
-    return inner.end;
-  };
-  let at = from;
-  for (;at < line.length; at++) {
-    const char = line.charAt(at);
-    const next = line.charAt(at + 1);
-    if (closer === "`" && char === "`")
-      break;
-    if (closer === ")" && char === ")" && depth === 0)
-      break;
-    if (char === "'") {
-      const close = line.indexOf("'", at + 1);
-      if (close === -1)
-        word = (word ?? "") + char;
-      else {
-        word = (word ?? "") + line.slice(at + 1, close);
-        at = close;
-      }
-    } else if (char === '"' && closes(line, at, shell)) {
-      word ??= "";
-      for (at++;at < line.length && line.charAt(at) !== '"'; at++) {
-        const inside = line.charAt(at);
-        const escaped = line.charAt(at + 1);
-        if (bash && inside === "\\" && ['"', "\\", "$", "`"].includes(escaped)) {
-          word += escaped;
-          at++;
-        } else if (!bash && inside === "`") {
-          word += escaped;
-          at++;
-        } else if (inside === "$" && escaped === "(")
-          at = substitute(at + 2, ")");
-        else if (bash && inside === "`")
-          at = substitute(at + 1, "`");
-        else
-          word += inside;
-      }
-    } else if (bash && char === "$" && next === "'" && line.indexOf("'", at + 2) !== -1) {
-      let end = at + 2;
-      let text = "";
-      for (;end < line.length && line.charAt(end) !== "'"; end++) {
-        if (line.charAt(end) === "\\")
-          end++;
-        text += line.charAt(end);
-      }
-      if (end >= line.length)
-        word = (word ?? "") + char;
-      else {
-        word = (word ?? "") + text;
-        at = end;
-      }
-    } else if (!bash && char === "@" && (next === "'" || next === '"')) {
-      const start = /^\r?\n/.exec(line.slice(at + 2));
-      const close = start === null ? -1 : line.indexOf(`
-${next}@`, at + 2);
-      if (close === -1)
-        word = (word ?? "") + char;
-      else {
-        word ??= "";
-        at = close + 2;
-      }
-    } else if (char === "$" && next === "(" || bash && char === "`") {
-      word ??= "";
-      at = char === "$" ? substitute(at + 2, ")") : substitute(at + 1, "`");
-    } else if (bash && char === "\\") {
-      at++;
-      if (line.charAt(at) !== `
-`)
-        word = (word ?? "") + line.charAt(at);
-    } else if (!bash && char === "`") {
-      at++;
-      if (line.charAt(at) === "\r" && line.charAt(at + 1) === `
-`)
-        at++;
-      else if (line.charAt(at) !== `
-`)
-        word = (word ?? "") + line.charAt(at);
-    } else if (char === "#" && word === undefined) {
-      const end = line.indexOf(`
-`, at);
-      at = end === -1 ? line.length : end - 1;
-    } else if (bash && char === "<" && next === "<" && line.charAt(at + 2) !== "<") {
-      let start = at + 2;
-      const strip = line.charAt(start) === "-";
-      if (strip)
-        start++;
-      while (line.charAt(start) === " " || line.charAt(start) === "\t")
-        start++;
-      const quote = line.charAt(start);
-      const close = quote === "'" || quote === '"' ? line.indexOf(quote, start + 1) : -1;
-      const quoted = close === -1 ? undefined : line.slice(start + 1, close);
-      const bare = HEREDOC_DELIMITER.exec(line.slice(start));
-      const delimiter = quoted ?? bare?.[1];
-      if (delimiter === undefined || delimiter === "" || delimiter.includes(`
-`))
-        word = (word ?? "") + char;
-      else {
-        heredocs.push({ delimiter, strip });
-        at = quoted === undefined ? start + (bare?.[0].length ?? 0) - 1 : close;
-      }
-    } else if (char === `
-`) {
-      endCommand();
-      if (heredocs.length > 0) {
-        at = afterHeredocs(line, at + 1, heredocs) - 1;
-        heredocs.length = 0;
-      }
-    } else if (SEPARATORS.has(char) || (bash ? char === "`" : char === "{" || char === "}")) {
-      if (char === "(")
-        depth++;
-      else if (char === ")")
-        depth--;
-      endCommand();
-    } else if (SPACES.has(char))
-      endWord();
-    else
-      word = (word ?? "") + char;
-  }
-  endCommand();
-  return {
-    commands: [...commands, ...substituted].filter((command) => command.length > 0),
-    end: at
-  };
-};
-var commandsOf = (line, shell) => parseList(line, 0, undefined, shell).commands;
-var hasFlag = (words, long, short) => words.some((word) => word === long || short !== undefined && /^-[^-]/.test(word) && word.slice(1).includes(short));
-var withPaths = (words) => {
-  const at = words.indexOf("--");
-  return at === -1 ? { options: words, paths: [] } : { options: words.slice(0, at), paths: words.slice(at + 1) };
-};
-var PUSH_VALUES = new Set([
-  "-o",
-  "--push-option",
-  "--receive-pack",
-  "--exec",
-  "--repo"
-]);
-var pushedBranch = (refspec) => {
-  const forced = refspec.startsWith("+") ? refspec.slice(1) : refspec;
-  const colon = forced.indexOf(":");
-  const name = colon === -1 ? forced : forced.slice(colon + 1);
-  const branch = name.startsWith("refs/heads/") ? name.slice("refs/heads/".length) : name;
-  return branch === "" || branch === "HEAD" || branch.startsWith("refs/") ? undefined : branch;
-};
-var CHECKOUT_VALUES = new Set(["-b", "-B", "--orphan"]);
-var checkoutOperands = (options) => {
-  const operands = [];
-  for (let at = 0;at < options.length; at++) {
-    const word = options.at(at) ?? "";
-    if (CHECKOUT_VALUES.has(word))
-      at++;
-    else if (!word.startsWith("-"))
-      operands.push(word);
-  }
-  return operands;
-};
-var PUSH_WIDENING = new Set([
-  "--all",
-  "--branches",
-  "--mirror",
-  "--prune",
-  "--tags"
-]);
-var gitStep = (name, rest) => {
-  const { options, paths } = withPaths(rest);
-  const plain = (reason) => ({ reason, branches: [] });
-  switch (name) {
-    case "reset":
-      return hasFlag(options, "--hard") ? plain("git reset --hard discards uncommitted changes in tracked files") : undefined;
-    case "clean":
-      return hasFlag(options, "--force", "f") && !hasFlag(options, "--dry-run", "n") ? plain("git clean -f deletes untracked files for good") : undefined;
-    case "checkout":
-      return paths.length > 0 || options.includes(".") || hasFlag(options, "--force", "f") || checkoutOperands(options).length > 1 ? plain("git checkout overwrites uncommitted changes in the files it restores") : undefined;
-    case "switch":
-      return hasFlag(options, "--discard-changes") || hasFlag(options, "--force", "f") ? plain("git switch --discard-changes throws away uncommitted changes") : undefined;
-    case "restore":
-      return !hasFlag(options, "--staged", "S") || hasFlag(options, "--worktree", "W") ? plain("git restore overwrites uncommitted changes in the working tree files") : undefined;
-    case "stash": {
-      const action = options.find((word) => !word.startsWith("-"));
-      if (action === "drop")
-        return plain("git stash drop deletes a stash for good");
-      if (action === "clear")
-        return plain("git stash clear deletes every stash for good");
-      return;
-    }
-    case "branch": {
-      const hard = options.some((word) => /^-[^-]*D/.test(word));
-      const forcedDelete = hasFlag(options, "--delete", "d") && hasFlag(options, "--force", "f");
-      if (!hard && !forcedDelete)
-        return;
-      return {
-        reason: "git branch -D deletes a branch even when its commits are not merged",
-        branches: [...options.filter((word) => !word.startsWith("-")), ...paths]
-      };
-    }
-    case "push": {
-      const operands = [];
-      const flags = [];
-      for (let at = 0;at < rest.length; at++) {
-        const word = rest.at(at) ?? "";
-        if (word === "--") {
-          operands.push(...rest.slice(at + 1));
-          break;
-        }
-        if (PUSH_VALUES.has(word)) {
-          flags.push(word);
-          at++;
-        } else if (word.startsWith("-"))
-          flags.push(word);
-        else
-          operands.push(word);
-      }
-      const refspecs = operands.slice(1);
-      const forced = hasFlag(flags, "--force", "f") || flags.some((word) => word.startsWith("--force-with-lease")) || refspecs.some((refspec) => refspec.startsWith("+"));
-      const deleting = hasFlag(flags, "--delete", "d") || refspecs.some((refspec) => refspec.startsWith(":") || refspec.startsWith("+:"));
-      if (!forced && !deleting)
-        return;
-      const branches = refspecs.map(pushedBranch);
-      return {
-        reason: forced ? "a forced git push overwrites commits on the remote branch" : "git push --delete removes a branch from the remote",
-        branches: branches.length === 0 || branches.includes(undefined) || flags.some((word) => PUSH_WIDENING.has(word)) ? [] : branches.filter((branch) => branch !== undefined)
-      };
-    }
-    default:
-      return;
-  }
-};
-var MERGE_VALUES = new Set([
-  "-R",
-  "--repo",
-  "-t",
-  "--subject",
-  "-b",
-  "--body",
-  "-F",
-  "--body-file",
-  "-A",
-  "--author-email",
-  "--match-head-commit"
-]);
-var MERGE_VALUE_LETTERS = "RtbFA";
-var deletesBranch = (flags) => flags.some((word) => {
-  if (word.startsWith("--"))
-    return /^--delete-branch(?:=(?!(?:0|f|false)$).*)?$/i.test(word);
-  for (const letter of word.slice(1)) {
-    if (letter === "d")
-      return true;
-    if (MERGE_VALUE_LETTERS.includes(letter))
-      return false;
-  }
-  return false;
-});
-var ghStep = (words) => {
-  const operands = [];
-  const flags = [];
-  for (let at = 0;at < words.length; at++) {
-    const word = words.at(at) ?? "";
-    if (word === "--") {
-      operands.push(...words.slice(at + 1));
-      break;
-    }
-    if (MERGE_VALUES.has(word))
-      at++;
-    else if (word.startsWith("-"))
-      flags.push(word);
-    else
-      operands.push(word);
-  }
-  return operands[0] === "pr" && operands[1] === "merge" && deletesBranch(flags) ? {
-    reason: "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone",
-    branches: []
-  } : undefined;
-};
-var GIT_VALUES = new Set([
-  "-C",
-  "-c",
-  "--git-dir",
-  "--work-tree",
-  "--namespace",
-  "--super-prefix",
-  "--config-env",
-  "--attr-source"
-]);
-var REDIRECTS = ["-C", "--git-dir", "--work-tree"];
-var gitInvocation = (words, moved) => {
-  let elsewhere = moved;
-  let at = 0;
-  for (;at < words.length; at++) {
-    const word = words.at(at) ?? "";
-    elsewhere ||= REDIRECTS.some((name) => word === name || word.startsWith(`${name}=`));
-    if (GIT_VALUES.has(word))
-      at++;
-    else if (!word.startsWith("-"))
-      break;
-  }
-  const name = words.at(at) ?? "";
-  const step = gitStep(name, words.slice(at + 1));
-  return step === undefined ? [] : [{ ...step, elsewhere, remote: name === "push" }];
-};
-var afterPrefixes = (words) => {
-  let at = 0;
-  let moved = false;
-  let wrapped = false;
-  while (at < words.length) {
-    const word = words.at(at) ?? "";
-    if (ASSIGNMENT.test(word) || wrapped && word === "--") {
-      at++;
-      continue;
-    }
-    const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase();
-    if (!PREFIXES.has(name))
-      break;
-    wrapped = true;
-    at++;
-    for (;at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
-      const flag = words.at(at) ?? "";
-      if (flag === "--") {
-        at++;
-        break;
-      }
-      if (WRAPPER_VALUES.get(name)?.has(flag)) {
-        moved ||= WRAPPER_CHDIR.get(name)?.has(flag) ?? false;
-        at++;
-      }
-    }
-    at += WRAPPER_OPERANDS.get(name) ?? 0;
-  }
-  return { words: words.slice(at), moved };
-};
-var withoutResult = (words) => {
-  const [first = "", second = ""] = words;
-  const joined = POWERSHELL_ASSIGNMENT.exec(first);
-  if (joined !== null) {
-    const rest = joined[1] ?? "";
-    return rest === "" ? words.slice(1) : [rest, ...words.slice(1)];
-  }
-  return /^\$[\w:.{}]+$/.test(first) && POWERSHELL_ASSIGN_OPERATOR.test(second) ? words.slice(2) : words;
-};
-var nestedCommand = (name, rest) => {
-  if (name === "eval")
-    return { text: rest.join(" "), shell: "bash" };
-  if (SHELLS.has(name)) {
-    const flag = rest.findIndex((word) => /^-[A-Za-z]*c$/.test(word));
-    return flag === -1 ? undefined : { text: rest.at(flag + 1) ?? "", shell: "bash" };
-  }
-  if (POWERSHELLS.has(name)) {
-    const flag = rest.findIndex((word) => /^-c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i.test(word));
-    return flag === -1 ? undefined : { text: rest.slice(flag + 1).join(" "), shell: "powershell" };
-  }
-  if (name === "cmd") {
-    const flag = rest.findIndex((word) => /^\/[ck]$/i.test(word));
-    return flag === -1 ? undefined : { text: rest.slice(flag + 1).join(" "), shell: "bash" };
-  }
-  return;
-};
-var scanCommands = (commands, shell, depth, start) => {
-  const steps = [];
-  let moved = start;
-  for (const command of commands) {
-    moved ||= command.some((word) => GIT_PLACE.test(word));
-    const words = shell === "powershell" ? withoutResult(command) : command;
-    const prefixed = afterPrefixes(words);
-    moved ||= prefixed.moved;
-    const [program = "", ...rest] = prefixed.words;
-    if (GIT_PROGRAM.test(program)) {
-      steps.push(...gitInvocation(rest, moved));
-      continue;
-    }
-    if (GH_PROGRAM.test(program)) {
-      const step = ghStep(rest);
-      if (step !== undefined)
-        steps.push({ ...step, elsewhere: moved, remote: true });
-      continue;
-    }
-    const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase();
-    if (MOVERS.has(name))
-      moved = true;
-    const nested = depth === 0 ? undefined : nestedCommand(name, rest);
-    if (nested === undefined)
-      continue;
-    const inner = scan2(nested.text, nested.shell, depth - 1, moved);
-    steps.push(...inner.steps);
-    moved ||= inner.moved;
-  }
-  return { steps, moved };
-};
-var stepKey = (step) => JSON.stringify([step.reason, step.branches, step.elsewhere]);
-var scan2 = (source, shell, depth, moved) => {
-  const whole = scanCommands(commandsOf(source, shell), shell, depth, moved);
-  if (!source.includes(`
-`))
-    return whole;
-  const steps = new Map(whole.steps.map((step) => [stepKey(step), step]));
-  let state = moved;
-  for (const line of source.split(`
-`)) {
-    const found = scanCommands(commandsOf(line, shell), shell, depth, state);
-    state = found.moved;
-    for (const step of found.steps)
-      steps.set(stepKey(step), step);
-  }
-  return { steps: [...steps.values()], moved: whole.moved || state };
-};
-var destructiveGit = (command, shell = "bash") => scan2(command, shell, NESTING, false).steps;
-
-var SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
-var markedBranches = (cwd, env) => gen2(function* () {
-  const { root, directory } = yield* resolveState(cwd, env, "peek", false, yield* deadlineIn(HOOK_WAIT_MS));
-  if (!(yield* hasStateFolder(directory)))
-    return;
-  const snapshot = yield* readOpenState(directory).pipe(provideService2(WorkTree, root));
-  const intent = yield* resolveIntent(snapshot);
-  const branches = yield* droppedBranches(directory, intent);
-  return branches === undefined ? undefined : new Set(branches);
-}).pipe(catchCause2(() => succeed6(undefined)));
-var nameable = (step) => !step.elsewhere && step.branches.length > 0;
-var destructiveGitReason = (command, cwd, env, shell = "bash", auto = false) => gen2(function* () {
-  const steps = destructiveGit(command, shell);
-  const handles = steps.some(nameable) ? yield* markedBranches(cwd, env) : undefined;
-  const asked = steps.filter((step) => handles === undefined || !nameable(step) || !step.branches.every((b) => handles.has(b)));
-  if (asked.length === 0)
-    return;
-  if (auto && !asked.some(({ remote }) => remote))
-    return;
-  const effects = [...new Set(asked.map(({ reason }) => reason))];
-  return `Destructive Git: ${effects.join("; ")}. Allow it only if you asked for it.`;
-});
-var destructiveGitReply = (payload) => {
-  const command = payload.tool_input?.command;
-  if (!SHELL_TOOLS.has(payload.tool_name ?? "") || typeof command !== "string")
-    return succeed6("");
-  const shell = payload.tool_name === "PowerShell" ? "powershell" : "bash";
-  const auto = payload.permission_mode === "auto";
-  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env, shell, auto).pipe(map5((reason) => reason === undefined ? "" : `${JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "ask",
-      permissionDecisionReason: reason
-    }
-  })}
-`));
-};
-
-init_dist();
 var Payload = Struct({
   tool_name: optionalKey2(String6),
   tool_input: optionalKey2(Record(String6, Unknown2)),
@@ -30871,9 +30374,9 @@ You are the root. It is every session's default user-facing agent, whatever it s
 
 Own the user relationship, material decisions, acceptance, version control and completion. Write the task list and text to the user in the user's latest language.
 
-- Merging, publishing, deploying, credentials, third-party messages, destructive steps and hosting-platform setting changes (security, repository, organization, account) need user approval first; a branch name, stack, broad request, recommendation or your own sense of safety grants none. Never force-push, and never push to the base, default or a protected branch without it. The base is the branch the conventions or the user name as the work's target, else the default branch. Creating and pushing a convention-named base the remote lacks is no such push.
+- Merging, publishing and deploying to production (see Asking), credentials, third-party messages, destructive steps and hosting-platform setting changes (security, repository, organization, account) need user approval first; a branch name, stack, broad request, recommendation or your own sense of safety grants none. Never force-push or push to the base, default or a protected branch without it. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push.
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`; on the base, default or an assigned branch, create the conventional branch by the \`version-control\` skill (a worktree in the cloud or for parallel work) and read, edit, commit and push only there. If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch; never a default; park it when the user is away.
-- Load \`hillclimb\` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.
+- Load \`hillclimb\` before the first change for a stated target, a request to make something better, measured or observed, or things the user lists to improve (each a criterion).
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 - You commit with \`holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths\u2026>\`, open PRs with \`vcs pr\`.
 - These rules are HolyAgent's, never the repository's; cite a repository file only for a sentence quoted from it this session.
@@ -30890,7 +30393,7 @@ Keep throwaway files and extra git worktrees outside the project tree, in the sc
 
 ## Delegating
 
-Per piece, one specialist, several or none can each be right. Delegate where it is cheaper or better: a long standalone piece, reading or captures with a short answer, work a lower tier does as well, a judgment that needs a fresh eye. Do the rest directly and verify. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Per piece, one specialist, several or none can each be right. Delegate where it is cheaper or better: a long standalone piece, reading or captures with a short answer, work a lower tier does as well, a judgment that needs a fresh eye. Do the rest directly and verify. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. Run no agent outside the holyagent specialists (built-ins included): none has a role's grants or independence.
 
@@ -30910,7 +30413,7 @@ For worker or repository state, check evidence first; unknown proves neither act
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
-Fix a bug, warning or stale local state you meet (a stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself is fixed on the spot too, without proposing it to the user first. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+Fix a bug, warning or stale local state you meet instead of calling it out of scope, with its reproducing test; a bug fix is not a feature. Friction that slows the iteration loop is fixed at once too, unasked. Fix the cause of a mistake that recurs, in code or a check before a rule. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
 
 Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason, before the final message and never in prose. Load it via ToolSearch \`select:AskUserQuestion\`. Continue independent work and never assume consent. Take a step you can take instead of offering it.
 
@@ -38412,7 +37915,7 @@ var isEmptyList = (value) => Array.isArray(value) && value.length === 0;
 var isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload);
 var T3_RULES = t3Rules(CLAUDE_T3_WORDS);
 var HOOK_COMMANDS = [
-  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
+  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (core, rootReadable) => gen2(function* () {
       const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
@@ -38557,8 +38060,7 @@ ${cleanedBelow}
       return NOTHING;
     })
   },
-  hook("workflow", "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise", (payload) => workflowReply(payload).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
-  hook("destructive-git", "PreToolUse for Bash and PowerShell: ask for confirmation, with a one-line reason, before destructive Git (reset --hard, clean -f, checkout of files, restore of working tree files, stash drop or clear, branch -D, a forced push), except a step whose every target is a branch the Intent in use recorded while a catch-up drop of it is in progress (intent drop), and in auto mode only when the command changes a remote; never deny or allow, and say nothing for any other command", (payload) => destructiveGitReply(payload).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true)
+  hook("workflow", "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise", (payload) => workflowReply(payload).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true)
 ];
 
 init_platform();

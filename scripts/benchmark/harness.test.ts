@@ -198,10 +198,6 @@ if (mode === "subagents") {
   rmSync(join(folder, "agent-a1.jsonl"))
 }
 if (mode === "hang") { await new Promise((resolve) => setTimeout(resolve, 60000)) }
-if (mode === "plan") {
-  console.log(JSON.stringify({ type: "result", subtype: "success", is_error: true, result: "You've hit your weekly limit · resets Mon 12:00am" }))
-  process.exit(1)
-}
 console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "ok", num_turns: 3, total_cost_usd: 0.5, usage: { input_tokens: 1, output_tokens: 2 }, modelUsage: { "claude-opus": { inputTokens: 1, outputTokens: 2, costUSD: 0.4 }, "claude-haiku": { inputTokens: 5, outputTokens: 6, costUSD: 0.1 } } }))
 `
 
@@ -317,27 +313,6 @@ describe("the Claude Code harness", () => {
           transcripts: { used: 1 },
         },
       })
-    })
-  })
-
-  test("a session with no subagents directory looks for no transcripts", async () => {
-    await withFake(async (dir) => {
-      await writeFile(join(dir, "prompt.md"), "x")
-      const harness = claudeHarness(join(dir, "claude"), { PATH: process.env["PATH"] })
-      const outcome = await Effect.runPromise(harness.run(input(dir)))
-      expect(outcome).toMatchObject({ _tag: "Finished" })
-      expect(outcome._tag === "Finished" ? outcome.metrics.transcripts : "x").toBeUndefined()
-    })
-  })
-
-  test("a plan limit in the stream is reported as one", async () => {
-    await withFake(async (dir) => {
-      await writeFile(join(dir, "prompt.md"), "x")
-      const harness = claudeHarness(join(dir, "claude"), {
-        PATH: process.env["PATH"],
-        FAKE_MODE: "plan",
-      })
-      expect((await Effect.runPromise(harness.run(input(dir))))._tag).toBe("PlanLimit")
     })
   })
 

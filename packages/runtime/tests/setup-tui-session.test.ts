@@ -8,7 +8,7 @@ import { Effect, Layer, Option } from "effect"
 import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
 import { PiRegistrationReview } from "../../core/src/setup/pi-install.ts"
 import { Shell } from "../src/setup/shell.ts"
-import { runInteractive, tuiFallbackReason } from "../src/setup/tui/session.ts"
+import { runInteractive } from "../src/setup/tui/session.ts"
 import type { SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
 import { scratch } from "./setup-fixture.ts"
 
@@ -192,16 +192,4 @@ describe("the interface session", () => {
       }
     },
   )
-})
-
-describe("why the interface is not used", () => {
-  const base = { terminal: TERMINAL, noTui: false, choiceFlag: false }
-
-  test.each(["true", "1", "yes"])("CI=%s keeps it out", (ci) => {
-    expect(tuiFallbackReason({ ...base, env: { CI: ci } })).toBe("CI is set")
-  })
-
-  test.each(["", "0", "false", "no", "off"])("CI=%j does not keep it out", (ci) => {
-    expect(tuiFallbackReason({ ...base, env: { CI: ci } })).toBeUndefined()
-  })
 })

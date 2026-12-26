@@ -10,10 +10,10 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises"
-import { availableParallelism, cpus, freemem, loadavg } from "node:os"
+import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "node:os"
 import { basename, dirname, join } from "node:path"
 
-import { Data, Effect } from "effect"
+import { Data, Effect, Option, Schema } from "effect"
 
 import { heavySlots, type MachineReading } from "../domain/budget.ts"
 import { hasCode } from "../state/files.ts"
@@ -39,6 +39,9 @@ export const STALE_MS = 30_000
 const FALLBACK_MS = 10_000
 
 const FILE = /^heavy-\d+\.lease$/
+
+/** A contender in line for a slot: one file per wait, named by the process that waits. */
+const WAITING = /^waiting-\d+-\d+\.wait$/
 
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new LeaseIo({ path, cause }) })
@@ -106,21 +109,94 @@ export const leaseDirectory = (
     `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`,
   )
 
-/** The number of heavy checks holding the lease now (a lease file of a dead holder is not one). */
-export const liveLeases = (directory: string) =>
+/** The names of the files in `directory` that `pattern` matches and that a live process holds. */
+const liveFiles = (directory: string, pattern: RegExp) =>
   io(directory, () => readdir(directory)).pipe(
     Effect.catchIf(
       (error) => hasCode(error.cause, "ENOENT"),
       () => Effect.succeed([] as ReadonlyArray<string>),
     ),
     Effect.flatMap((names) =>
-      Effect.forEach(
-        names.filter((name) => FILE.test(name)),
-        (name) => holder(join(directory, name)),
+      Effect.filter(
+        names.filter((name) => pattern.test(name)),
+        (name) => holder(join(directory, name)).pipe(Effect.map((state) => state === "live")),
       ),
     ),
-    Effect.map((states) => states.filter((state) => state === "live").length),
   )
+
+/** The number of heavy checks holding the lease now (a lease file of a dead holder is not one). */
+export const liveLeases = (directory: string) =>
+  liveFiles(directory, FILE).pipe(Effect.map((names) => names.length))
+
+/** A heavy check as its lease or waiting file describes it to every other session of the machine. */
+export const HeavyJob = Schema.Struct({
+  command: Schema.String,
+  folder: Schema.String,
+  /** When it took its slot or began to wait, in epoch milliseconds. */
+  since: Schema.Finite,
+  /** Whether it goes before the others in line, because the user is waiting for it. */
+  first: Schema.Boolean,
+})
+/** A decoded description of a heavy check. */
+export type HeavyJob = typeof HeavyJob.Type
+
+const decodeJob = Schema.decodeUnknownOption(Schema.fromJsonString(HeavyJob), {
+  onExcessProperty: "error",
+})
+
+/**
+ * The live files that `pattern` matches with the job each one describes, which is absent in a file
+ * written by a version that described none or described it in another way.
+ */
+const liveJobs = (directory: string, pattern: RegExp) =>
+  liveFiles(directory, pattern).pipe(
+    Effect.flatMap((names) =>
+      Effect.forEach(names, (name) =>
+        io(join(directory, name), () => readFile(join(directory, name), "utf8")).pipe(
+          Effect.orElseSucceed(() => ""),
+          Effect.map((text) => ({
+            name,
+            job: Option.getOrUndefined(decodeJob(text.slice(text.indexOf("\n") + 1))),
+          })),
+        ),
+      ),
+    ),
+  )
+
+/** Whether `a` is served before `b`: what the user waits for first, then who came first. */
+const goesBefore = (
+  a: { readonly name: string; readonly job: HeavyJob },
+  b: { readonly name: string; readonly job: HeavyJob },
+): boolean =>
+  a.job.first === b.job.first
+    ? a.job.since === b.job.since
+      ? a.name < b.name
+      : a.job.since < b.job.since
+    : a.job.first
+
+/** The heavy checks of every session of this user on the machine, for a caller to weigh its own. */
+export interface HeavyWork {
+  /** The checks that hold a slot; undefined for one whose file does not describe it. */
+  readonly running: ReadonlyArray<HeavyJob | undefined>
+  /** The checks in line, in the order in which they are served. */
+  readonly waiting: ReadonlyArray<HeavyJob>
+}
+
+const queue = (directory: string) =>
+  liveJobs(directory, WAITING).pipe(
+    Effect.map((rows) =>
+      rows
+        .flatMap(({ name, job }) => (job === undefined ? [] : [{ name, job }]))
+        .toSorted((a, b) => (goesBefore(a, b) ? -1 : 1)),
+    ),
+  )
+
+/** Reads which heavy checks run and wait under the lease in `directory` now. */
+export const heavyWork = (directory: string): Effect.Effect<HeavyWork, LeaseIo> =>
+  Effect.all({
+    running: liveJobs(directory, FILE).pipe(Effect.map((rows) => rows.map(({ job }) => job))),
+    waiting: queue(directory).pipe(Effect.map((rows) => rows.map(({ job }) => job))),
+  })
 
 /** CPU time summed over every core, in milliseconds since boot: what was idle, and all of it. */
 export interface CpuTimes {
@@ -223,18 +299,19 @@ let drafts = 0
 const draftOf = (path: string) =>
   join(dirname(path), `.${basename(path)}.${process.pid}.${(drafts += 1)}.draft`)
 
-const DRAFT = /^\.heavy-\d+\.lease(?:\.cleanup)?\.(\d+)\.\d+\.draft$/
+const DRAFT = /^\.(?:heavy-\d+\.lease(?:\.cleanup)?|waiting-\d+-\d+\.wait)\.(\d+)\.\d+\.draft$/
 
 /**
- * Creates `path` holding this process's id, only when it is missing. The id is written to a private
- * draft first and the draft is hard-linked to `path`, which fails on an existing file, so the file
- * never exists without its id: a signal that comes between creating an empty file and writing the
- * id would leave a lease that {@link releaseOwnLeasesSync} cannot tell is its own.
+ * Creates `path` holding this process's id, and the job it describes below it, only when it is
+ * missing. The id is written to a private draft first and the draft is hard-linked to `path`, which
+ * fails on an existing file, so the file never exists without its id: a signal that comes between
+ * creating an empty file and writing the id would leave a lease that {@link releaseOwnLeasesSync}
+ * cannot tell is its own.
  */
-const created = (path: string) => {
+const created = (path: string, job?: HeavyJob) => {
   const draft = draftOf(path)
   return io(path, () =>
-    writeFile(draft, `${process.pid}\n`).then(() =>
+    writeFile(draft, `${process.pid}\n${job === undefined ? "" : JSON.stringify(job)}`).then(() =>
       link(draft, path).then(
         () => unlink(draft).then(() => true),
         (error: unknown) => unlink(draft).then(() => Promise.reject(error)),
@@ -291,7 +368,7 @@ const lockCleanup = (lock: string): Effect.Effect<boolean, LeaseIo> =>
  * its own, so a file created by the winner is never removed as if it were the stale one. Plain
  * creation (`created`) needs no lock, since it only ever succeeds on a missing file.
  */
-const takeOver = (path: string) => {
+const takeOver = (path: string, job?: HeavyJob) => {
   const lock = `${path}.cleanup`
   return Effect.acquireUseRelease(
     lockCleanup(lock),
@@ -302,7 +379,7 @@ const takeOver = (path: string) => {
               state === "live"
                 ? Effect.succeed(false)
                 : (state === "stale" ? unlinked(path) : Effect.void).pipe(
-                    Effect.andThen(created(path)),
+                    Effect.andThen(created(path, job)),
                   ),
             ),
           )
@@ -312,13 +389,13 @@ const takeOver = (path: string) => {
 }
 
 /** Takes the first free slot below `slots`, clearing the file of a dead holder, or undefined. */
-const tryAcquire = (directory: string, slots: number) =>
+const tryAcquire = (directory: string, slots: number, job?: HeavyJob) =>
   Effect.gen(function* () {
     for (let slot = 0; slot < slots; slot++) {
       const path = join(directory, `heavy-${slot}.lease`)
-      if (yield* created(path)) return { slot, path } satisfies Lease
+      if (yield* created(path, job)) return { slot, path } satisfies Lease
       if ((yield* holder(path)) === "live") continue
-      if (yield* takeOver(path)) return { slot, path } satisfies Lease
+      if (yield* takeOver(path, job)) return { slot, path } satisfies Lease
     }
     return undefined
   })
@@ -369,40 +446,91 @@ export interface LeaseOptions {
   readonly onWait?: (text: string) => Effect.Effect<void>
   /** The number of slots for a reading of the machine; {@link heavySlots} when absent. */
   readonly slots?: (reading: MachineReading) => number
+  /** What the check is, for the other sessions of the machine to see. */
+  readonly job?: Pick<HeavyJob, "command" | "folder">
+  /** Goes before the others in line, for work the user is using or waiting for. */
+  readonly first?: boolean
 }
+
+const MINUTE_MS = 60_000
+
+/** How long ago `since` was, in whole minutes. */
+export const minutesSince = (since: number): number =>
+  Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS))
+
+let waits = 0
 
 /**
  * Waits for a free slot of the heavy-check lease and takes it. The number of slots is derived from
  * the machine at each attempt (see `heavySlots`). A waiter sleeps until the folder changes, with a
  * timer only to notice a holder that died, so it never polls; `onWait` runs once with the reason
  * when the first attempt fails.
+ *
+ * Contenders are served in the order they came, those with `first` before the others: one that has
+ * to wait leaves a file in the folder that says so, and a contender with a live one before it does
+ * not try for a slot.
  */
 export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
   Effect.gen(function* () {
     yield* io(directory, () => mkdir(directory, { recursive: true, mode: 0o700 }))
     const watching = yield* openWatch(directory)
-    return yield* Effect.gen(function* () {
+    const described = (since: number): HeavyJob => ({
+      command: options.job?.command ?? "",
+      folder: options.job?.folder ?? "",
+      since,
+      first: options.first === true,
+    })
+    const place = {
+      name: `waiting-${process.pid}-${(waits += 1)}.wait`,
+      job: described(Date.now()),
+    }
+    const placeFile = join(directory, place.name)
+    const attempts = Effect.gen(function* () {
       let announced = false
       while (true) {
         // The slot count asks for cores and memory only, so no CPU sample delays the attempt.
         const reading = yield* readMachine(directory, { sampleMs: 0 })
         const slots = (options.slots ?? heavySlots)(reading)
-        const lease = yield* tryAcquire(directory, slots)
+        const ahead = (yield* queue(directory)).filter((row) => goesBefore(row, place)).length
+        const lease =
+          ahead > 0
+            ? undefined
+            : yield* tryAcquire(
+                directory,
+                slots,
+                options.job === undefined ? undefined : described(Date.now()),
+              )
         if (lease !== undefined) return lease
         if (!announced) {
           announced = true
+          yield* created(placeFile, place.job)
           // Counted again after the failed attempt: a contender that took a slot in between would
           // otherwise leave the message with the count from before it.
-          const inUse = yield* liveLeases(directory).pipe(
-            Effect.orElseSucceed(() => reading.heavyChecks),
+          const running = yield* heavyWork(directory).pipe(
+            Effect.map((work) => work.running),
+            Effect.orElseSucceed(() => []),
+          )
+          const holders = running.flatMap((job) =>
+            job === undefined
+              ? []
+              : [`${job.command} (${basename(job.folder)}, ${minutesSince(job.since)} min)`],
           )
           yield* (options.onWait ?? (() => Effect.void))(
-            `waiting for a heavy-check slot: ${inUse} of ${slots} in use on ${reading.cores} cores`,
+            [
+              `waiting for a heavy-check slot: ${running.length} of ${slots} in use on ${reading.cores} cores`,
+              ...(holders.length === 0 ? [] : [`running: ${holders.join(", ")}`]),
+              ...(ahead === 0 ? [] : [`${ahead} ahead in line`]),
+            ].join("; "),
           )
         }
         yield* watching.wait
       }
-    }).pipe(Effect.ensuring(watching.close))
+    })
+    return yield* attempts.pipe(
+      Effect.raceFirst(heartbeat(placeFile)),
+      Effect.ensuring(Effect.ignore(unlinked(placeFile))),
+      Effect.ensuring(watching.close),
+    )
   })
 
 /** Removes the lease file when this process still holds it (it may have been cleared as stale). */
@@ -419,10 +547,10 @@ export const releaseLease = (lease: Lease) =>
   )
 
 /**
- * Removes every lease file in `directory` that names this process, for a signal handler that must
- * finish before the process exits. It needs no record of the lease, so it also covers one taken a
- * moment ago whose acquisition has not returned yet. A file that names another process, or that is
- * gone, is left alone, and no failure escapes.
+ * Removes every lease and waiting file in `directory` that names this process, for a signal handler
+ * that must finish before the process exits. It needs no record of the lease, so it also covers one
+ * taken a moment ago whose acquisition has not returned yet. A file that names another process, or
+ * that is gone, is left alone, and no failure escapes.
  */
 export const releaseOwnLeasesSync = (directory: string): void => {
   let names: ReadonlyArray<string> = []
@@ -431,7 +559,7 @@ export const releaseOwnLeasesSync = (directory: string): void => {
   } catch {
     // No lease folder, so no lease to release.
   }
-  for (const name of names.filter((name) => FILE.test(name))) {
+  for (const name of names.filter((name) => FILE.test(name) || WAITING.test(name))) {
     const path = join(directory, name)
     try {
       if (Number.parseInt(readFileSync(path, "utf8"), 10) === process.pid) unlinkSync(path)
@@ -466,11 +594,24 @@ export const signalGroup = (pid: number, signal: NodeJS.Signals): void => {
   }
 }
 
-/** Shows the holder is alive for as long as it runs; never completes. */
-const heartbeat = (lease: Lease) =>
+/**
+ * Lowers the processor priority of a process that has just started, and so of everything it starts,
+ * so that heavy work gives way to the programs the user is using. A system that refuses, or a
+ * process that already ended, leaves it as it is.
+ */
+export const giveWay = (pid: number): void => {
+  try {
+    if (getPriority(pid) < 10) setPriority(pid, 10)
+  } catch {
+    // Runs at the normal priority.
+  }
+}
+
+/** Shows that the process behind a lease or waiting file is alive while it runs; never completes. */
+const heartbeat = (path: string) =>
   Effect.forever(
     Effect.sleep(HEARTBEAT_MS).pipe(
-      Effect.andThen(io(lease.path, () => utimes(lease.path, new Date(), new Date()))),
+      Effect.andThen(io(path, () => utimes(path, new Date(), new Date()))),
       Effect.ignore,
     ),
   )
@@ -489,6 +630,6 @@ export const withLease = <A, E, R>(
 ) =>
   Effect.acquireUseRelease(
     acquireLease(directory, options),
-    (lease) => use(lease).pipe(Effect.raceFirst(heartbeat(lease))),
+    (lease) => use(lease).pipe(Effect.raceFirst(heartbeat(lease.path))),
     releaseLease,
   )

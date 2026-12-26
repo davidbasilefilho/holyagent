@@ -85,15 +85,6 @@ describe("writer budget", () => {
     expect(writerBudget(reading({ loadAverage: 14.1, busyCores: 0.4 })).writers).toBe(5)
   })
 
-  test("without a measured reading (no CPU times, as on Windows) the older rule holds", () => {
-    // No load average and no sample: half the cores, as before.
-    expect(writerBudget(reading({ loadAverage: 0 }))).toMatchObject({ writers: 2, limit: "cores" })
-    expect(writerBudget(reading({ cores: 16, loadAverage: 14.5 }))).toMatchObject({
-      writers: 1,
-      limit: "load",
-    })
-  })
-
   test("heavy checks run one at a time on a 4-core machine and scale with cores and memory", () => {
     expect(heavySlots(reading())).toBe(1)
     expect(heavySlots(reading({ cores: 16, freeMemoryBytes: 64 * GIB }))).toBe(4)

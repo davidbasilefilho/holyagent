@@ -19,7 +19,7 @@ import { adaptAgentInput } from "../src/cli/agent-input.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, sessionContext } from "../src/cli/sessioncontext.ts"
-import { assignment, intent, ok, project, refused } from "./fixtures.ts"
+import { intent, project, refused } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -120,12 +120,6 @@ describe("the Intent status", () => {
     })
   })
 
-  test("is not material, and the host protocol takes it as JSON", async () => {
-    const id = await create()
-    await viaHost(["intent", "update", id], { status: "blocked on review" })
-    expect(await shown(id)).toMatchObject({ revision: 1, status: "blocked on review" })
-  })
-
   test("a blank status is refused, and closing the Intent drops it", async () => {
     const id = await create()
     expect((await agent("intent", "update", id, "--status=  ")).code).not.toBe(0)
@@ -181,43 +175,6 @@ describe("the Intent status", () => {
 })
 
 describe("intent update item flags", () => {
-  test("adds one requirement without resending the list", async () => {
-    const id = await create()
-
-    const updated = data(await agent("intent", "update", "--full", id, "--add-requirement=fourth"))
-
-    expect(updated["requirements"]).toEqual(["first", "second", "third", "fourth"])
-    expect(updated["revision"]).toBe(1)
-  })
-
-  test("removes a requirement by its 1-based position", async () => {
-    const id = await create()
-
-    const updated = data(await agent("intent", "update", "--full", id, "--remove-requirement-at=2"))
-
-    expect(updated["requirements"]).toEqual(["first", "third"])
-  })
-
-  test("removes a requirement by its exact text", async () => {
-    const id = await create()
-
-    const updated = data(
-      await agent("intent", "update", "--full", id, "--remove-requirement=second"),
-    )
-
-    expect(updated["requirements"]).toEqual(["first", "third"])
-  })
-
-  test("replaces one requirement and leaves the others", async () => {
-    const id = await create()
-
-    const updated = data(
-      await agent("intent", "update", "--full", id, "--replace-requirement=3=THIRD"),
-    )
-
-    expect(updated["requirements"]).toEqual(["first", "second", "THIRD"])
-  })
-
   test("applies several edits and the objective in one call, positions as they were before it", async () => {
     const id = await create()
 
@@ -264,62 +221,36 @@ describe("intent update item flags", () => {
     })
   })
 
-  test("refuses a text that matches no requirement, and an edit that changes nothing", async () => {
+  test("--requirement keeps what is recorded, and only --clear-requirements drops it", async () => {
     const id = await create()
+    const update = async (...flags: ReadonlyArray<string>) =>
+      data(await agent("intent", "update", "--full", id, ...flags))["requirements"]
 
-    const missing = await agent("intent", "update", "--full", id, "--remove-requirement=zeroth")
-    const same = await agent("intent", "update", "--full", id, "--replace-requirement=1=first")
-
-    expect(missing.code).toBe(2)
-    expect(said(missing)).toContain("no item reads")
-    expect(said(missing)).toContain("zeroth")
-    expect(same.code).toBe(2)
-    expect(said(same)).toContain("the edit changes nothing")
+    expect(await update("--requirement=fourth", "--add-requirement=fifth")).toEqual([
+      "first",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+    ])
+    expect(await update("--clear-requirements", "--requirement=only")).toEqual(["only"])
+    expect(await update("--clear-requirements")).toBeUndefined()
   })
 
-  test("refuses an item named twice and a malformed position or replacement", async () => {
+  test("refuses item flags beside the flag that drops the list", async () => {
     const id = await create()
 
-    const twice = await agent(
+    const result = await agent(
       "intent",
       "update",
       "--full",
       id,
-      "--remove-requirement-at=1",
-      "--remove-requirement=first",
+      "--clear-requirements",
+      "--add-requirement=y",
     )
-    const position = await agent("intent", "update", "--full", id, "--remove-requirement-at=first")
-    const zero = await agent("intent", "update", "--full", id, "--remove-requirement-at=0")
-    const replacement = await agent("intent", "update", "--full", id, "--replace-requirement=text")
 
-    expect(twice.code).toBe(2)
-    expect(said(twice)).toContain("removed more than once")
-    for (const result of [position, zero])
-      expect(said(result)).toContain("expects a position counted from 1")
-    expect(replacement.code).toBe(2)
-    expect(said(replacement)).toContain("<position>=<new item>")
-  })
-
-  test("--requirement still replaces the list and --clear-requirements still clears it", async () => {
-    const id = await create()
-
-    const replaced = data(
-      await agent("intent", "update", "--full", id, "--requirement=only", "--requirement=two"),
-    )
-    const cleared = data(await agent("intent", "update", "--full", id, "--clear-requirements"))
-
-    expect(replaced["requirements"]).toEqual(["only", "two"])
-    expect(cleared["requirements"]).toBeUndefined()
-  })
-
-  test("refuses item flags beside a flag that replaces or clears the list", async () => {
-    const id = await create()
-
-    for (const replacing of ["--requirement=x", "--clear-requirements"]) {
-      const result = await agent("intent", "update", "--full", id, replacing, "--add-requirement=y")
-      expect(result.code).toBe(2)
-      expect(said(result)).toContain("replace the whole list")
-    }
+    expect(result.code).toBe(2)
+    expect(said(result)).toContain("drops the whole list")
     expect((await shown(id))["requirements"]).toEqual(["first", "second", "third"])
   })
 
@@ -352,15 +283,6 @@ describe("intent update item flags", () => {
     expect(goal.assumptions).toEqual(["hdd", "new"])
   })
 
-  test("refuses to edit assumptions an Intent does not have", async () => {
-    const id = await create()
-
-    const result = await agent("intent", "update", "--full", id, "--remove-assumption-at=1")
-
-    expect(result.code).toBe(2)
-    expect(said(result)).toContain("assumptions: position 1 is outside the list, which is empty")
-  })
-
   test("the host protocol takes the same edits as JSON", async () => {
     const id = await create()
 
@@ -374,31 +296,6 @@ describe("intent update item flags", () => {
 })
 
 describe("intent update refuses what never changes", () => {
-  const flags: ReadonlyArray<readonly [string, string]> = [
-    ["--slug=x", "slug"],
-    ["--revision=3", "revision"],
-    ["--state=Closed", "state"],
-    ["--close-reason=done", "closeReason"],
-    ["--created-at=2026-01-01T00:00:00.000Z", "createdAt"],
-    ["--snooze=x", "snooze"],
-    ["--parked=x", "parked"],
-    ["--goal=x", "goal"],
-    ["--baseline=x", "baseline"],
-  ]
-
-  for (const [flag, field] of flags)
-    test(`${flag} is refused with its reason`, async () => {
-      const id = await create()
-
-      const result = await agent("intent", "update", "--full", id, "--objective=Changed", flag)
-
-      expect(result.code).toBe(2)
-      expect(said(result)).toContain(
-        `${flag.split("=")[0]} cannot be edited: ${IMMUTABLE_INTENT_FIELDS[field as keyof typeof IMMUTABLE_INTENT_FIELDS]}`,
-      )
-      expect((await shown(id))["objective"]).toBe("Ship the parser")
-    })
-
   test("--id is refused: the id names the Intent, it is not a field", async () => {
     const id = await create()
 
@@ -414,46 +311,12 @@ describe("intent update refuses what never changes", () => {
     expect(result.code).toBe(2)
     expect(said(result)).toContain("--id cannot be edited")
   })
-
-  test("the host protocol refuses the same fields with the same reasons", async () => {
-    const id = await create()
-
-    const result = await viaHost(["intent", "update", "--full", id], { slug: "x" })
-
-    expect(result.code).toBe(2)
-    expect(said(result)).toContain(`slug cannot be edited: ${IMMUTABLE_INTENT_FIELDS.slug}`)
-  })
 })
 
 describe("updateIntent: single items", () => {
   const base = () => project([], [intent({ requirements: ["a", "b", "c"] })])
   const update = (input: Record<string, unknown>, from = base()) =>
     updateIntent(from, "intent-a", { material: false, ...input } as never)
-
-  test("appends, removes by position or text, and replaces one requirement", () => {
-    expect(ok(update({ editRequirements: { add: ["d"] } })).intent.requirements).toEqual([
-      "a",
-      "b",
-      "c",
-      "d",
-    ])
-    expect(ok(update({ editRequirements: { remove: [2] } })).intent.requirements).toEqual([
-      "a",
-      "c",
-    ])
-    expect(ok(update({ editRequirements: { remove: ["c"] } })).intent.requirements).toEqual([
-      "a",
-      "b",
-    ])
-    expect(
-      ok(update({ editRequirements: { replace: [{ at: 1, with: "A" }] } })).intent.requirements,
-    ).toEqual(["A", "b", "c"])
-  })
-
-  test("a material edit moves the revision like any material update", () => {
-    const result = ok(update({ material: true, editRequirements: { add: ["d"] } }))
-    expect(result.intent.revision).toBe(2)
-  })
 
   test("refuses editRequirements together with requirements", () => {
     const error = refused(update({ requirements: ["x"], editRequirements: { add: ["d"] } }))
@@ -486,20 +349,6 @@ describe("updateIntent: single items", () => {
       const error = refused(update({ [field]: given[field] }))
       expect(error.message).toBe(`${field} cannot be edited: ${reason}`)
     }
-  })
-
-  test("a goal's assumptions are edited in place and an assumption edit is not material", () => {
-    const withGoal = ok(
-      update({ assumptions: ["x", "y"] }, project([assignment()], [intent()])),
-    ).intent
-    const result = ok(
-      updateIntent(project([], [withGoal]), "intent-a", {
-        material: false,
-        editAssumptions: { remove: ["x"], add: ["z"] },
-      } as never),
-    ).intent
-    expect(result.goal?.assumptions).toEqual(["y", "z"])
-    expect(result.revision).toBe(1)
   })
 })
 

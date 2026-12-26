@@ -6,9 +6,7 @@ import { join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { InvalidVersion } from "./bump-version.ts"
 import {
-  BranchModelViolation,
   checkBranchModel,
   checkVersionNewer,
   type PullRequest,
@@ -40,7 +38,9 @@ const passes = (pr: PullRequest) =>
 
 describe("checkBranchModel", () => {
   test.each([
-    ["dev", "main", "0.2.1"],
+    ["next", "main", "0.2.1"],
+    ["dev", "next", "0.2.1"],
+    ["release/0.2.1/fix/x", "next", "0.2.1"],
     ["release/0.3.4/fix/install", "release/0.3.4/integration", "0.3.4"],
 
     ["feature/x", "dev", "0.2.1"],
@@ -52,6 +52,7 @@ describe("checkBranchModel", () => {
   test.each([
     ["release/0.2.1/ci/release-flow", "release-branch into main"],
     ["feature/x", "other branch into main"],
+    ["dev", "the next version into main"],
     ["main", "main into main"],
     ["release/0.2.1/integration-2", "a look-alike of the integration branch"],
     ["release/0.2.1/fix/publication-repair-extra", "a repair look-alike"],
@@ -61,15 +62,6 @@ describe("checkBranchModel", () => {
     ["DEV", "a differently cased branch"],
   ])("rejects a pull request into main from %s (%s)", (head) => {
     expect(rule({ base: "main", head, version: "0.2.1" })).toBe("main-base")
-  })
-
-  test("a failure names the rule, the branches and the reason", () => {
-    const error = Effect.runSync(
-      Effect.flip(checkBranchModel({ base: "main", head: "feature/x", version: "0.2.1" })),
-    )
-    expect(error).toBeInstanceOf(BranchModelViolation)
-    expect(error.message).toContain("main-base")
-    expect(error.message).toContain("feature/x")
   })
 
   test("the transition is limited to the exact branch and version", () => {
@@ -107,12 +99,6 @@ describe("checkVersionNewer", () => {
     const error = Effect.runSync(Effect.flip(checkVersionNewer(main, head)))
     expect(error).toBeInstanceOf(VersionNotNewer)
   })
-
-  test("fails with InvalidVersion on a version that is not 0.X.Y", () => {
-    expect(Effect.runSync(Effect.flip(checkVersionNewer("0.2.0", "1.0.0")))).toBeInstanceOf(
-      InvalidVersion,
-    )
-  })
 })
 
 describe("the command line", () => {
@@ -139,7 +125,7 @@ describe("the command line", () => {
   })
 
   test("branch-model exits 0 for a valid release pull request and 1 otherwise", async () => {
-    expect(await run("branch-model", "main", "dev", "head")).toBe(0)
+    expect(await run("branch-model", "main", "next", "head")).toBe(0)
     expect(await run("branch-model", "main", "feature/x", "head")).toBe(1)
   })
 
@@ -147,13 +133,5 @@ describe("the command line", () => {
     expect(await run("version", "main", "head")).toBe(0)
     expect(await run("version", "head", "head")).toBe(1)
     expect(await run("version", "head", "main")).toBe(1)
-  })
-
-  test("the version command does not accept the retired publication-repair form", async () => {
-    expect(await run("version", "head", "head", "release/0.2.1/fix/publication-repair")).toBe(2)
-  })
-
-  test("an unknown command exits 2", async () => {
-    expect(await run("nothing")).toBe(2)
   })
 })

@@ -6,7 +6,7 @@ description: "Use before creating a branch or worktree, committing, pushing, ope
 
 # Version control
 
-This skill holds how to branch, commit, push, open a pull request and merge. It authorizes nothing: merging, force-pushing and pushing to the base, default or a protected branch need the user's own words, and branches stay unless the user asks to delete one. The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first, because the PR must be mergeable there.
+This skill holds how to branch, commit, push, open a pull request and merge. It authorizes nothing: merging, force-pushing and pushing to the base, default or a protected branch need the user's own words, and branches stay unless the user asks to delete one. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first, because the PR must be mergeable there.
 
 ## Commit and PR text
 
@@ -14,7 +14,7 @@ Commits and PR text read as the account owner wrote them, in English and the tar
 
 Stage only the exact paths of the change and check the staged diff for unrelated changes.
 
-The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first: its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not.
+The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first: its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not. The convention holds for every commit, a merge commit and one that joins branches or patches included: replace a default title (`Merge branch …`, `merge: …`) that the convention does not use. In a fork, the upstream project's convention holds unless the fork states its own. In a repository the user does not maintain, follow its way of working without exception, in the code, the commits, the tests and the pull request, and check it against its guide and its recent merged work instead of assuming it. Where the user is the maintainer, you may also suggest a better way. Bring in someone else's change with its author kept (`git cherry-pick`, `git am` or a merge), and never commit it again as the user's own.
 
 ## With plain Git
 
@@ -43,9 +43,11 @@ The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its bra
 
 ### Pushing
 
+- Before each push to a branch with an open PR, read the PR as it is at that moment, however recently you read it: its labels, assignees and comments, whether it is set to merge, and the commits you did not make. It is in someone else's hands when a label or comment says that a person or their automation is working on it, when another person is pushing to its branch or set it to merge, or when it waits in a merge queue. Then send nothing that changes it (a push, a branch update, a new base), because a new commit can throw it out of their queue and leave a person to finish it by hand. Keep the change local, tell the user what you are holding and why, and push once the PR is released, its holder asks for the change, or the user says to push after hearing that. A valid finding or a failed check does not lift this; a review alone, or a label for size or topic, does not cause it.
 - In the same step as each push, open the pushed branch's PR ready for review, so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack.
+- On a forge other than GitHub, read the options of the forge's own tool before the first push, set the base and the target explicitly, and read the opened change back before sharing it, because a default base can be the wrong branch.
 - Name the work branch by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name. The convention also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it). A base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking. Pushing commits onto an existing base needs the user's approval.
-- Without a convention for work branches, use `exp/<experiment>/<type>/<change>` for work with no published version and `release/<version>/<type>/<change>` when the repository has tags or releases, keeping the project's real version string. Settle that from what you already know, without searching tags or remote refs. A name grants no merge, release or deploy authority.
+- Without a convention for work branches, use `<type>/<change>`, such as `fix/empty-cart`. A name grants no merge, release or deploy authority.
 
 ## PR text
 

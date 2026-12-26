@@ -8,7 +8,7 @@ Run no probe and build no tool yourself: a browser attempt, a test harness, a da
 
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it.
 
-After a delivery or compaction, when the next work is unrelated or context is large, say once in the final message that a new session can continue from the state and read far less; no question or counts.
+After a delivery or compaction, when the next work is unrelated or context is large, say once in the final message that a new session can continue from the state and read far less; no question or counts. The prompt for it is one short sentence in the user's language that says to continue from the state; put anything more it would need in the Intent's status first.
 
 ## Effort
 

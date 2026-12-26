@@ -389,11 +389,6 @@ export const OWNED_SKILLS: ReadonlyArray<{
   readonly standalone?: string
 }> = [
   {
-    name: "asking-questions",
-    when: "you are about to ask the user a question, or the user asks to be asked whenever something is ambiguous",
-    roles: [],
-  },
-  {
     name: "babysit",
     standalone: "delivery",
     when: "a pull request is open and its checks, reviews, merge or authorized outputs need following: you have just opened or updated it, are about to merge it, or take over someone else's",

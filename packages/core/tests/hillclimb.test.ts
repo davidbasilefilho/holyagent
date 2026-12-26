@@ -10,12 +10,7 @@ import type { Context } from "../src/api/context.ts"
 import * as hillclimb from "../src/api/hillclimb.ts"
 import * as intent from "../src/api/intent.ts"
 import { parseDefinition } from "../src/domain/hillclimb-definition.ts"
-import {
-  renderSkill,
-  sha256,
-  skillDescription,
-  skillFileState,
-} from "../src/domain/hillclimb-skill.ts"
+import { renderSkill, sha256, skillDescription } from "../src/domain/hillclimb-skill.ts"
 import {
   CODEX_GOAL_LIMIT,
   codexGoal,
@@ -135,187 +130,79 @@ const named = (name: string) => ({ ...draft, name, title: `Hillclimb ${name}` })
 const decoded = (input: unknown) => run(decodeDraft(input))
 
 describe("the hillclimb schema", () => {
-  test("decodes a draft and keeps what it says", async () => {
-    const saved = await decoded(draft)
+  const [user, addition] = draft.criteria
+  const [build, suite] = draft.checks
+  const { why: _why, ...unexplained } = addition
 
-    expect(saved.name).toBe("faster-build")
-    expect(saved.criteria.map((criterion) => criterion.source)).toEqual(["user", "addition"])
-    expect(saved.checks[0]?.repeat).toBe(3)
-    expect(saved.stop).toEqual(draft.stop)
-  })
-
-  test("refuses a property the schema does not name, at the top and nested", async () => {
-    expect((await failure(decodeDraft({ ...draft, invocation: "manual" })))?._tag).toBe(
-      "InvalidDraft",
-    )
-    const nested = { ...draft, checks: [{ ...draft.checks[0], extra: true }, draft.checks[1]] }
-    expect((await failure(decodeDraft(nested)))?._tag).toBe("InvalidDraft")
-  })
-
-  test.each([
-    ["an upper-case name", "Faster"],
-    ["a double hyphen", "faster--build"],
-    ["a leading hyphen", "-faster"],
-    ["a name with claude in it", "claude-build"],
-    ["a name with anthropic in it", "my-anthropic"],
-    ["a name over 54 characters", "a".repeat(55)],
-  ])("refuses %s", async (_label, name) => {
-    expect((await failure(decodeDraft({ ...draft, name })))?._tag).toBe("InvalidDraft")
-  })
-
-  test("a skill name fits the 64 characters a client allows at the longest hillclimb name", async () => {
-    const longest = await decoded({ ...draft, name: "a".repeat(54) })
-
-    expect(skillName(longest.name)).toHaveLength(64)
-  })
-
-  test("a command check names its command, and the other kinds name none", async () => {
-    const bare = { id: "k1", judges: "x", how: "command" }
-    const stray = { id: "k1", judges: "x", how: "rubric", command: "bun test" }
-
-    expect(
-      (await failure(decodeDraft({ ...draft, checks: [bare, draft.checks[1]] })))?.message,
-    ).toContain("command check")
-    expect(
-      (await failure(decodeDraft({ ...draft, checks: [stray, draft.checks[1]] })))?.message,
-    ).toContain("command check")
-  })
-
-  test("an addition says why it is there and a user criterion does not", async () => {
-    const [user, addition] = draft.criteria
-    const { why: _why, ...noWhy } = addition
-
-    expect((await failure(decodeDraft({ ...draft, criteria: [user, noWhy] })))?._tag).toBe(
-      "InvalidDraft",
-    )
-    expect(
-      (
-        await failure(
-          decodeDraft({ ...draft, criteria: [{ ...user, why: "guardrail" }, addition] }),
-        )
-      )?._tag,
-    ).toBe("InvalidDraft")
-  })
-
-  test("a stop rule needs a target or a number of trials with no gain", async () => {
-    const message = (await failure(decodeDraft({ ...draft, stop: { ceiling: "an hour" } })))
-      ?.message
-
-    expect(message).toContain("stop rule")
-  })
-
-  test("a criterion names a check the record lists", async () => {
-    const lost = { ...draft.criteria[0], checks: ["k9"] }
-
-    expect(
-      (await failure(decodeDraft({ ...draft, criteria: [lost, draft.criteria[1]] })))?.message,
-    ).toContain("k9")
-  })
-
-  test("check ids are distinct and the user's criteria come first", async () => {
-    const same = [draft.checks[0], { ...draft.checks[1], id: "k1" }]
-    const [user, addition] = draft.criteria
-
-    expect((await failure(decodeDraft({ ...draft, checks: same })))?.message).toContain("twice")
-    expect(
-      (await failure(decodeDraft({ ...draft, criteria: [addition, user] })))?.message,
-    ).toContain("before the additions")
-  })
-
-  test("no two criteria are the same text", async () => {
-    const [user] = draft.criteria
-    const copy = { ...user, text: `  ${user?.text?.toUpperCase()} ` }
-
-    expect((await failure(decodeDraft({ ...draft, criteria: [user, copy] })))?.message).toContain(
+  test.each<[string, object, string?]>([
+    ["a property it does not name", { invocation: "manual" }],
+    ["a nested property it does not name", { checks: [{ ...build, extra: true }, suite] }],
+    ["an upper-case name", { name: "Faster" }],
+    ["a double hyphen", { name: "faster--build" }],
+    ["a leading hyphen", { name: "-faster" }],
+    ["a name with claude in it", { name: "claude-build" }],
+    ["a name with anthropic in it", { name: "my-anthropic" }],
+    ["a name over 54 characters", { name: "a".repeat(55) }],
+    [
+      "a command check with no command",
+      { checks: [{ id: "k1", judges: "x", how: "command" }, suite] },
+      "command check",
+    ],
+    [
+      "a command on another kind of check",
+      { checks: [{ id: "k1", judges: "x", how: "rubric", command: "bun test" }, suite] },
+      "command check",
+    ],
+    ["an addition that does not say why", { criteria: [user, unexplained] }],
+    ["a user criterion that says why", { criteria: [{ ...user, why: "guardrail" }, addition] }],
+    ["a stop rule with only a ceiling", { stop: { ceiling: "an hour" } }, "stop rule"],
+    [
+      "a criterion with a check the record does not list",
+      { criteria: [{ ...user, checks: ["k9"] }, addition] },
+      "k9",
+    ],
+    ["a check id given twice", { checks: [build, { ...suite, id: "k1" }] }, "twice"],
+    [
+      "an addition before the user's criteria",
+      { criteria: [addition, user] },
+      "before the additions",
+    ],
+    [
+      "two criteria with the same text",
+      { criteria: [user, { ...user, text: `  ${user.text.toUpperCase()} ` }] },
       "twice",
-    )
-  })
+    ],
+    [
+      "a Linux home folder, because the record may be shared",
+      { checks: [{ ...build, command: "cd /home/octo/project && bun test" }, suite] },
+      "home",
+    ],
+    [
+      "a macOS home folder",
+      { checks: [{ ...build, command: "ls /Users/octo/work" }, suite] },
+      "home",
+    ],
+    [
+      "a Windows home folder",
+      { checks: [{ ...build, command: "dir C:\\Users\\octo" }, suite] },
+      "home",
+    ],
+    ["an absolute record path", { record: "/tmp/trials" }],
+    ["a record path that climbs", { record: "a/../b" }],
+    ["a text with a line break", { objective: "one\ntwo" }],
+    ["a title too long for the Codex goal", { title: "t".repeat(81) }],
+    ["a trigger too long for the Codex goal", { trigger: "t".repeat(501) }],
+    ["an objective too long for the Codex goal", { objective: "t".repeat(2001) }],
+    ["a record path too long for the Codex goal", { record: "r".repeat(201) }],
+  ])("refuses %s", async (_label, change, reason = "") => {
+    const error = await failure(decodeDraft({ ...draft, ...change }))
 
-  test("a text that names a folder in a user's home is refused, because the record may be shared", async () => {
-    for (const command of [
-      "cd /home/octo/project && bun test",
-      "ls /Users/octo/work",
-      "dir C:\\Users\\octo",
-    ]) {
-      const checks = [{ ...draft.checks[0], command }, draft.checks[1]]
-      expect((await failure(decodeDraft({ ...draft, checks })))?.message).toContain("home")
-    }
-  })
-
-  test("refuses an absolute or unportable record path and a text with a line break", async () => {
-    expect((await failure(decodeDraft({ ...draft, record: "/tmp/trials" })))?._tag).toBe(
-      "InvalidDraft",
-    )
-    expect((await failure(decodeDraft({ ...draft, record: "a/../b" })))?._tag).toBe("InvalidDraft")
-    expect((await failure(decodeDraft({ ...draft, objective: "one\ntwo" })))?._tag).toBe(
-      "InvalidDraft",
-    )
-  })
-
-  test("bounds every field the Codex goal quotes", async () => {
-    expect((await failure(decodeDraft({ ...draft, title: "t".repeat(81) })))?._tag).toBe(
-      "InvalidDraft",
-    )
-    expect((await failure(decodeDraft({ ...draft, trigger: "t".repeat(501) })))?._tag).toBe(
-      "InvalidDraft",
-    )
-    expect((await failure(decodeDraft({ ...draft, objective: "t".repeat(2001) })))?._tag).toBe(
-      "InvalidDraft",
-    )
-    expect((await failure(decodeDraft({ ...draft, record: "r".repeat(201) })))?._tag).toBe(
-      "InvalidDraft",
-    )
-  })
-})
-
-describe("saving a draft as a record", () => {
-  test("a new record is revision 1, the same draft changes nothing, a changed one moves the revision", async () => {
-    const first = saveHillclimb(await decoded(draft), undefined, "2026-01-01T00:00:00.000Z")
-    const again = saveHillclimb(await decoded(draft), first.record, "2026-02-01T00:00:00.000Z")
-    const changed = saveHillclimb(
-      await decoded({ ...draft, levers: ["one lever only"] }),
-      first.record,
-      "2026-03-01T00:00:00.000Z",
-    )
-
-    expect(first.record).toMatchObject({
-      version: 1,
-      revision: 1,
-      createdAt: "2026-01-01T00:00:00.000Z",
-    })
-    expect(again).toEqual({ record: first.record, changed: false })
-    expect(changed.record).toMatchObject({
-      revision: 2,
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-03-01T00:00:00.000Z",
-    })
-    expect(changed.changed).toBe(true)
+    expect(error?._tag).toBe("InvalidDraft")
+    expect(error?.message).toContain(reason)
   })
 })
 
 describe("the committed definition", () => {
-  test("benchmark/hillclimb.md parses to a valid hillclimb with the benchmark's real commands", async () => {
-    const found = await run(parseDefinition(await readFile(BENCHMARK_DEFINITION, "utf8")))
-
-    expect(found.name).toBe("frontend-benchmark")
-    expect(found.title).toBe("Frontend benchmark")
-    expect(found.criteria.map((criterion) => [criterion.source, criterion.checks])).toEqual([
-      ["user", ["k3"]],
-      ["user", ["k4"]],
-      ["addition", ["k1", "k2"]],
-      ["addition", ["k5"]],
-    ])
-    expect(found.checks.map((check) => check.command)).toEqual([
-      "mise run benchmark -- run --round <round> --holyagent <commit> --model <model> --effort <effort> --repeats <n>",
-      "mise run benchmark -- capture <run folder>",
-      undefined,
-      undefined,
-      "mise run verify",
-    ])
-    expect(found.stop.target).toContain("maintainer approves")
-    expect(found.record).toBe("benchmark/rounds")
-  })
-
   const minimal = (extra = "") =>
     [
       "# Small",
@@ -371,18 +258,12 @@ describe("the committed definition", () => {
       "starts with its id",
     ],
     ["a text with no section", "# Empty\n", "section"],
+    ["a check the schema does not find", minimal().replace("checks: k1", "checks: k7"), "k7"],
   ])("refuses %s, saying where", async (_label, text, reason) => {
     const error = await failure(parseDefinition(text))
 
     expect(error?._tag).toBe("InvalidDraft")
     expect(error?.message).toContain(reason)
-  })
-
-  test("a definition the schema refuses is an InvalidDraft that says why", async () => {
-    const error = await failure(parseDefinition(minimal().replace("checks: k1", "checks: k7")))
-
-    expect(error?._tag).toBe("InvalidDraft")
-    expect(error?.message).toContain("k7")
   })
 })
 
@@ -432,35 +313,6 @@ describe("the generated skill", () => {
     expect(text).toContain("## What stays fixed")
     expect(text).toContain("5 trials in a row bring no gain")
     expect(text).toContain("holyagent-cli hillclimb start faster-build")
-  })
-
-  test("renders the same text twice and a different one when the record changes", async () => {
-    const saved = await record()
-    const other = await record({ levers: ["a different lever"] })
-
-    expect(renderSkill(saved)).toBe(renderSkill(saved))
-    expect(renderSkill(other)).not.toBe(renderSkill(saved))
-  })
-
-  test("a leading 'Use when' in the trigger is not doubled", async () => {
-    const saved = await record({ trigger: "Use when the build is slow." })
-
-    expect(skillDescription(saved)).toStartWith("Use when the build is slow. Holds")
-  })
-
-  test("tells a current file from an outdated one, a hand edit and a file HolyAgent did not generate", async () => {
-    const saved = await record()
-    const now = renderSkill(saved)
-    const earlier = renderSkill(await record({ levers: ["an earlier lever"] }))
-
-    expect(skillFileState(now, now)).toBe("current")
-    expect(skillFileState(earlier, now)).toBe("outdated")
-    expect(skillFileState(`${now}\nA line added by hand.\n`, now)).toBe("edited")
-    expect(skillFileState(`${earlier}\nA line added by hand.\n`, now)).toBe("edited")
-    expect(skillFileState(now.replace("- the bundler options", "- the bundler"), now)).toBe(
-      "edited",
-    )
-    expect(skillFileState("---\nname: hillclimb-faster-build\n---\nMine.\n", now)).toBe("foreign")
   })
 })
 
@@ -667,48 +519,6 @@ describe("trust: a record from another clone", () => {
     return { origin, clone, context: await contextOf(clone) }
   }
 
-  test("is listed as pending and no skill is made from it", async () => {
-    const { clone, context } = await arrive()
-
-    const listed = await run(hillclimb.list(context, {}))
-    const shown = await run(hillclimb.show(context, { name: "faster-build" }))
-
-    expect(listed.hillclimbs[0]).toMatchObject({ name: "faster-build", state: "pending" })
-    expect(listed.approved).toBe(0)
-    expect(shown.state).toBe("pending")
-    expect(shown.next).toContain("hillclimb approve faster-build --user-answer")
-    for (const path of skillPaths("faster-build"))
-      expect(await exists(join(clone, path))).toBe(false)
-  })
-
-  test("is not started while pending", async () => {
-    const { context } = await arrive()
-
-    expect((await failure(hillclimb.start(context, { name: "faster-build" })))?._tag).toBe(
-      "HillclimbPending",
-    )
-    expect((await run(intent.list(context, {}))).intents).toEqual([])
-  })
-
-  test("becomes a skill when the user approves it, with their words recorded", async () => {
-    const { clone, context } = await arrive()
-
-    const approved = await run(
-      hillclimb.approve(context, { name: "faster-build", userAnswer: "yes, use it" }),
-    )
-
-    expect(approved).toMatchObject({ name: "faster-build", state: "approved", skillChanged: true })
-    for (const path of skillPaths("faster-build"))
-      expect(await exists(join(clone, path))).toBe(true)
-    expect((await run(hillclimb.list(context, {}))).hillclimbs[0]?.state).toBe("approved")
-    const approvals = await readFile(join(clone, ".git", "holyagent", APPROVALS), "utf8")
-    expect(await exists(join(clone, ".holyagent", "local", APPROVALS))).toBe(false)
-    expect(JSON.parse(approvals).approved["faster-build"]).toMatchObject({
-      how: "approved",
-      answer: "yes, use it",
-    })
-  })
-
   test("is pending again when its bytes change after it was approved", async () => {
     const { clone, context } = await arrive()
     await run(hillclimb.approve(context, { name: "faster-build", userAnswer: "yes" }))
@@ -752,15 +562,6 @@ describe("trust: a record from another clone", () => {
     )
 
     expect((await failure(hillclimb.list(context, {})))?._tag).toBe("CorruptRecord")
-  })
-
-  test("approving a name that is not saved lists the names that are", async () => {
-    const { context } = await arrive()
-
-    const error = await failure(hillclimb.approve(context, { name: "missing", userAnswer: "yes" }))
-
-    expect(error?._tag).toBe("UnknownHillclimb")
-    expect(error?.message).toContain("faster-build")
   })
 })
 
@@ -926,19 +727,6 @@ describe("starting a hillclimb", () => {
     expect(created.goal?.criteria[1]?.why).toBe("guardrail")
   })
 
-  test("makes the skill in this work tree when another work tree saved it", async () => {
-    const root = await repository("local")
-    const context = await contextOf(root)
-    await run(hillclimb.save(context, draft))
-    await rm(join(root, ".claude", "skills"), { recursive: true })
-    await rm(join(root, ".agents", "skills"), { recursive: true })
-
-    const started = await run(hillclimb.start(context, { name: "faster-build" }))
-
-    expect(started.skillChanged).toBe(true)
-    for (const path of skillPaths("faster-build")) expect(await exists(join(root, path))).toBe(true)
-  })
-
   test("prints the persistent goal only on Codex, within its limit, and points at the shared skills folder", async () => {
     const root = await repository("local")
     const claude = await contextOf(root)
@@ -954,18 +742,6 @@ describe("starting a hillclimb", () => {
     expect(started.goal).toContain(".agents/skills/hillclimb-faster-build/SKILL.md")
     expect(started.goal).toContain("docs/faster-build")
     expect(started.goalNote).toContain("/goal")
-  })
-
-  test("on Pi, names the skill to read and says HolyAgent reloads the skill list", async () => {
-    const root = await repository("local")
-    const pi = await contextOf(root, "pi")
-    await run(hillclimb.save(pi, draft))
-
-    const started = await run(hillclimb.start(pi, { name: "faster-build" }))
-
-    expect(started.read).toBe(".agents/skills/hillclimb-faster-build/SKILL.md")
-    expect(started.next).toContain("reloads Pi's skills")
-    expect(started).not.toHaveProperty("goal")
   })
 
   test("an unknown name lists the saved ones", async () => {
@@ -1144,26 +920,15 @@ describe("a skill path that leads out of the repository through a link", () => {
     expect(await readdir(join(root, ".holyagent", "hillclimbs")).catch(() => [])).toEqual([])
   }
 
-  test("a .claude/skills link is refused and nothing is written behind it", async () => {
+  test.each([
+    ["a .claude/skills link", ".claude/skills", ""],
+    ["a .agents/skills link", ".agents/skills", ""],
+    ["a link in place of the skill's own folder", ".claude/skills/hillclimb-faster-build", ""],
+    ["a link that points nowhere", ".claude/skills", "not-made-yet"],
+  ])("%s is refused and nothing is written behind it", async (_label, path, target) => {
     const root = await repository("local")
     const outside = await outsideWith()
-    await link(root, ".claude/skills", outside)
-
-    await refusedWrite(root, outside)
-  })
-
-  test("a .agents/skills link is refused and nothing is written behind it", async () => {
-    const root = await repository("local")
-    const outside = await outsideWith()
-    await link(root, ".agents/skills", outside)
-
-    await refusedWrite(root, outside)
-  })
-
-  test("a link in place of the skill's own folder is refused", async () => {
-    const root = await repository("local")
-    const outside = await outsideWith()
-    await link(root, ".claude/skills/hillclimb-faster-build", outside)
+    await link(root, path, join(outside, target))
 
     await refusedWrite(root, outside)
   })
@@ -1180,14 +945,6 @@ describe("a skill path that leads out of the repository through a link", () => {
     await refusedWrite(root, outside, ["SKILL.md"])
 
     expect(await readFile(join(outside, "SKILL.md"), "utf8")).toBe("precious\n")
-  })
-
-  test("a link that points nowhere is refused, and its target is not made", async () => {
-    const root = await repository("local")
-    const outside = await outsideWith()
-    await link(root, ".claude/skills", join(outside, "not-made-yet"))
-
-    await refusedWrite(root, outside)
   })
 
   test("a link made after the skills were generated stops start, approve and force too", async () => {

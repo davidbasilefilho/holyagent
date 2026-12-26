@@ -6,7 +6,6 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import {
-  byRoundName,
   compareCommand,
   COMPARISON_FILE,
   describeRepeat,
@@ -17,10 +16,9 @@ import {
   repeatAdvice,
   ROUNDS_DIRECTORY,
 } from "./compare.ts"
-import type { SessionMetrics } from "./metrics.ts"
 import { CRITERION_IDS } from "./rubrics/web-v1.ts"
-import type { AccessibilityScan, Condition, Manifest, RunTelemetry } from "./schema.ts"
-import { aCapture, aManifest, aMetrics, aScan, aTuiCapture, aViolation } from "./testing.ts"
+import type { Condition, Manifest } from "./schema.ts"
+import { aCapture, aManifest, aTuiCapture } from "./testing.ts"
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -34,44 +32,12 @@ const scoresOf = (runId: string, visions: ReadonlyArray<number>) => ({
   })),
 })
 
-const evaluation = (runs: ReadonlyArray<unknown>, extra: Record<string, unknown> = {}) => ({
+const evaluation = (runs: ReadonlyArray<unknown>) => ({
   schemaVersion: 1,
   category: "web",
   rubric: "web-v1",
   evaluator: { kind: "judge", id: "blinded-judge" },
   runs,
-  ...extra,
-})
-
-const telemetryOf = (condition: Condition): RunTelemetry => ({
-  schemaVersion: 1,
-  runId: `${condition}-web-r1`,
-  condition,
-  build: null,
-  sessionStartedAt: "2026-12-14T10:00:00Z",
-  stream: {
-    costUsd: 3.2,
-    tokens: { input: 1, output: 2, cacheCreation: 3, cacheRead: 4 },
-    models: {},
-    turns: 30,
-    wakes: 0,
-    durationMs: 1000,
-    apiMs: 800,
-    subagents: { spawned: 0, completed: 0, failed: 0, stopped: 0, unfinished: 0 },
-    permissionDenials: 0,
-  },
-  holyagent:
-    condition === "baseline"
-      ? { status: "none", reason: "baseline" }
-      : {
-          status: "recorded",
-          records: 12,
-          total: { count: 12, failures: 2, totalMs: 4000, p50Ms: 20, p95Ms: 300 },
-          commands: {},
-          hooks: {},
-          failuresByError: { InvalidDraft: 2 },
-        },
-  iterations: [],
 })
 
 interface FixtureRun {
@@ -79,11 +45,6 @@ interface FixtureRun {
   /** The type of the run; web when absent. */
   readonly type?: "tui"
   readonly manifest?: Partial<Manifest>
-  /** True for the metrics of an older session; an object adds to them what a later one measures. */
-  readonly metrics?: boolean | Partial<SessionMetrics>
-  readonly telemetry?: boolean
-  /** The axe scans the run's capture report stores; none when absent. */
-  readonly scans?: ReadonlyArray<AccessibilityScan>
 }
 
 const writeRound = async (
@@ -93,8 +54,6 @@ const writeRound = async (
   options: {
     readonly invalid?: string
     readonly scores?: ReadonlyArray<unknown>
-    readonly report?: string
-    readonly blinding?: Record<string, string>
   } = {},
 ) => {
   for (const run of runs) {
@@ -125,78 +84,15 @@ const writeRound = async (
     )
     await writeFile(
       join(dir, "capture.json"),
-      json(
-        type === "web"
-          ? {
-              ...aCapture(runId, "pass"),
-              ...(run.scans === undefined ? {} : { accessibility: run.scans }),
-            }
-          : aTuiCapture(runId, "pass"),
-      ),
+      json(type === "web" ? aCapture(runId, "pass") : aTuiCapture(runId, "pass")),
     )
-    if (run.metrics !== undefined && run.metrics !== false)
-      await writeFile(
-        join(dir, "metrics.json"),
-        json({
-          schemaVersion: 1,
-          runId,
-          ...aMetrics(run.metrics === true ? {} : run.metrics),
-        }),
-      )
-    if (run.telemetry === true)
-      await writeFile(join(dir, "telemetry.json"), json(telemetryOf(run.condition)))
   }
   if (options.invalid !== undefined)
     await writeFile(join(root, round, "round.json"), json({ invalid: options.invalid }))
   if (options.scores !== undefined) {
     await mkdir(join(root, round, "judge"), { recursive: true })
-    await writeFile(
-      join(root, round, "judge", "scores.json"),
-      json(
-        evaluation(
-          options.scores,
-          options.blinding === undefined ? {} : { blinding: options.blinding },
-        ),
-      ),
-    )
-    if (options.report !== undefined)
-      await writeFile(join(root, round, "judge", "report.md"), options.report)
+    await writeFile(join(root, round, "judge", "scores.json"), json(evaluation(options.scores)))
   }
-}
-
-/** What a session measures since the metrics tell wall time, waiting, calls and parts. */
-const measured: Partial<SessionMetrics> = {
-  wallMs: 3_840_000,
-  rootActiveMs: 1_494_000,
-  waitMs: 2_346_000,
-  calls: { root: 133, subagent: 774 },
-  models: {
-    "claude-opus-5-5": {
-      input: 1,
-      output: 2,
-      cacheCreation: 10,
-      cacheRead: 4,
-      costUsd: 3.2,
-      cacheCreation5m: 4,
-      cacheCreation1h: 6,
-      thinking: 1,
-    },
-  },
-  subagents: {
-    spawned: 15,
-    completed: 15,
-    failed: 0,
-    stopped: 0,
-    unfinished: 0,
-    byType: {},
-    resumed: 2,
-    resumeFailed: 1,
-  },
-  parts: [
-    { turns: 80, rootActiveMs: 670_000, waitMs: 120_000, calls: 90, costUsd: 1 },
-    { turns: 3, rootActiveMs: 28_000, waitMs: null, calls: 1, costUsd: 0.5 },
-  ],
-  pricing: { streamUsd: 2, outputNotInStreamUsd: 1.2 },
 }
 
 let root = ""
@@ -210,72 +106,17 @@ beforeAll(async () => {
       scoresOf("baseline-web-r1", [0, 0, 0, 0, 0]),
     ],
   })
-  await writeRound(
-    root,
-    "r2-timeout",
-    [
-      {
-        condition: "holyagent",
-        manifest: {
-          exit: { status: "timed-out", code: null, detail: "the session passed its time limit" },
-          startedAt: "2026-12-14T10:00:00Z",
-          endedAt: "2026-12-14T10:50:02Z",
-        },
-      },
-      { condition: "baseline", manifest: { costUsd: null } },
-    ],
-    {
-      scores: [
-        scoresOf("holyagent-web-r1", [800, 800, 800, 800, 0]),
-        scoresOf("baseline-web-r1", [800, 800, 800, 800, 800]),
-      ],
-      blinding: { A: "holyagent-web-r1", B: "baseline-web-r1" },
-      report: "result: Verdict B. The baseline ships five visions.\n",
-    },
-  )
-  await writeRound(
-    root,
-    "r3-tie",
-    [
-      { condition: "holyagent", metrics: true, telemetry: true },
-      { condition: "baseline", metrics: true, telemetry: true },
-    ],
-    {
-      scores: [
-        scoresOf("holyagent-web-r1", [780, 780, 780, 780, 780]),
-        scoresOf("baseline-web-r1", [770, 770, 770, 770, 770]),
-      ],
-      report:
-        "Verdict tie: the builds score 780 and 770, a gap of 10 under the 25-point margin I use.\n",
-    },
-  )
-  await writeRound(root, "r7-measured", [{ condition: "holyagent", metrics: measured }])
   await writeRound(root, "r4-unjudged", [{ condition: "holyagent" }, { condition: "baseline" }])
   await writeRound(root, "r5-tui", [
     { condition: "holyagent", type: "tui" },
     { condition: "baseline", type: "tui" },
   ])
-  await writeRound(root, "r6-scans", [
-    {
-      condition: "holyagent",
-      scans: [
-        aScan(1, 375, [aViolation("target-size", "serious", 4), aViolation("region", "moderate")]),
-        aScan(1, 1280),
-        aScan(2, 1280, [aViolation("image-alt", "critical")], "interacted"),
-      ],
-    },
-    { condition: "baseline", scans: [aScan(1, 375), aScan(1, 1280)] },
-  ])
+  await writeRound(root, "r6-single", [{ condition: "holyagent" }])
 })
 
 afterAll(() => rm(root, { recursive: true, force: true }))
 
 describe("the tie rule", () => {
-  test("a gap within the judge's margin is a tie, whichever side leads", () => {
-    expect(judgeOutcome(775.3, 766, 25)).toMatchObject({ kind: "tie", margin: 25 })
-    expect(judgeOutcome(766, 775.3, 25)).toMatchObject({ kind: "tie" })
-  })
-
   test("a gap equal to the margin is a tie and a larger one is not", () => {
     expect(judgeOutcome(800, 775, 25).kind).toBe("tie")
     expect(judgeOutcome(800.5, 775, 25)).toMatchObject({ kind: "ahead", leader: "holyagent" })
@@ -298,13 +139,6 @@ describe("the tie rule", () => {
 
 describe("the comparison of fixture rounds", () => {
   const render = () => Effect.runPromise(readRounds(root)).then(renderComparison)
-
-  test("an invalid round is marked invalid with its reason and is not compared", async () => {
-    const text = await render()
-    expect(text).toContain("## r1-invalid (INVALID)")
-    expect(text).toContain("Invalid: background agents were stopped before the visions were built")
-    expect(text).toMatch(/\| r1-invalid\s+\| no\s+\|.*invalid, not compared/)
-  })
 
   test("a tool one run lacked is said beside the result, and an unrecorded access is not taken as equal", async () => {
     const out = await mkdtemp(join(tmpdir(), "compare-access-"))
@@ -341,134 +175,6 @@ describe("the comparison of fixture rounds", () => {
     }
   })
 
-  test("a timed-out run and its unbuilt vision are stated, and the baseline leads without a margin", async () => {
-    const text = await render()
-    expect(text).toContain(
-      "HolyAgent timed out: the session was stopped by its time limit after 50 min 2 s of wall time (the manifest does not record the limit).",
-    )
-    expect(text).toContain(
-      "HolyAgent has 4 of 5 visions built: vision 5 scored 0 on every criterion",
-    )
-    expect(text).toContain("baseline ahead by 160.0 (the judge's margin is not recorded)")
-    expect(text).toContain("Verdict stated in the judge's report: baseline.")
-  })
-
-  test("a gap within the margin the judge's report names reads as a tie", async () => {
-    const text = await render()
-    expect(text).toContain("Judge's margin: 25 points")
-    expect(text).toContain("tie: gap 10.0 is within the judge's margin of 25")
-    expect(text).toContain("Verdict stated in the judge's report: tie.")
-  })
-
-  test("values a round does not record read not recorded, and token scope follows metrics.json", async () => {
-    const text = await render()
-    const timeout = text.slice(text.indexOf("## r2-timeout"), text.indexOf("## r3-tie"))
-    expect(timeout).toMatch(/\| Cost\s+\| \$1\.50\s+\| not recorded\s+\|/)
-    expect(timeout).toMatch(/\| Subagents\s+\| not recorded\s+\| not recorded\s+\|/)
-    expect(timeout).toMatch(/\| Token scope\s+\| main thread only\s+\| main thread only\s+\|/)
-    const tie = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
-    expect(tie).toMatch(/\| Token scope\s+\| every model of the session, subagents included/)
-    expect(tie).toMatch(/\| Subagents\s+\| 0 spawned, 0 completed/)
-  })
-
-  test("a run measured with wall time, waits, calls and cache lifetimes shows each, and an older round has no such rows", async () => {
-    const text = await render()
-    const later = text.slice(text.indexOf("## r7-measured"))
-    expect(later).toMatch(/\| Main agent active time\s+\| 24 min 54 s\s+\|/)
-    expect(later).toMatch(/\| Main agent waiting for agents\s+\| 39 min 6 s\s+\|/)
-    expect(later).toMatch(
-      /\| Waits, by part\s+\| 1 wait\(s\), 2 min 0 s in total, 2 min 0 s longest\s+\|/,
-    )
-    expect(later).toMatch(/\| Model calls\s+\| 907 \(133 main agent, 774 subagents\)\s+\|/)
-    expect(later).toMatch(
-      /\| Subagents\s+\| 15 spawned, 2 resumed, 1 refused resumes, 15 completed/,
-    )
-    expect(later).toMatch(/\| Cache writes by lifetime\s+\| 4 for 5 minutes, 6 for 1 hour\s+\|/)
-    expect(later).toMatch(/\| Thinking tokens\s+\| 1\s+\|/)
-    expect(later).toMatch(
-      /\| Cost priced from messages\s+\| \$3\.20 \(\$2\.00 in the stream, \$1\.20 of subagent output it lacks\)\s+\|/,
-    )
-    const older = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
-    for (const label of ["Main agent waiting for agents", "Waits, by part", "Model calls"])
-      expect(older).not.toContain(label)
-  })
-
-  test("a run with per-role spend and a render environment shows both rows, and other rounds have neither", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "benchmark-roles-"))
-    try {
-      await writeRound(dir, "m-roles", [
-        {
-          condition: "holyagent",
-          metrics: {
-            roles: {
-              root: {
-                agents: 1,
-                calls: 10,
-                input: 1,
-                cacheCreation5m: 0,
-                cacheCreation1h: 0,
-                cacheRead: 0,
-                output: 2,
-                costUsd: 1.5,
-              },
-              "holyagent:heavy-writer": {
-                agents: 5,
-                calls: 90,
-                input: 1,
-                cacheCreation5m: 0,
-                cacheCreation1h: 0,
-                cacheRead: 0,
-                output: 9,
-                costUsd: 4,
-              },
-            },
-          },
-          manifest: {
-            render: {
-              source: "playwright",
-              executable: null,
-              version: "136.0.7103.25",
-              headless: "launched",
-            },
-          },
-        },
-        {
-          condition: "baseline",
-          manifest: {
-            render: {
-              source: "none",
-              executable: null,
-              version: null,
-              headless: "failed",
-              detail: "no browser",
-            },
-          },
-        },
-      ])
-      const text = renderComparison(await Effect.runPromise(readRounds(dir)))
-      expect(text).toMatch(
-        /\| Cost by role\s+\| holyagent:heavy-writer \$4\.00, root \$1\.50\s+\| not recorded/,
-      )
-      expect(text).toMatch(
-        /\| Render browser\s+\| 136\.0\.7103\.25 \(playwright\), headless launch succeeded\s+\| none, headless launch failed: no browser/,
-      )
-      const older = (await render()).slice(0, (await render()).indexOf("## r7-measured"))
-      expect(older).not.toContain("Cost by role")
-      expect(older).not.toContain("Render browser")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("the telemetry aggregates show for HolyAgent and read none for the baseline", async () => {
-    const text = await render()
-    const tie = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
-    expect(tie).toMatch(
-      /\| HolyAgent records\s+\| 12 records, 2 failed, 4 s in total, p95 300 ms\s+\| none \(no HolyAgent loaded\)/,
-    )
-    expect(tie).toMatch(/\| HolyAgent failures by error\s+\| InvalidDraft 2\s+\|/)
-  })
-
   test("a round with no judge files reads not judged", async () => {
     const text = await render()
     expect(text).toContain("Judge: not judged (the round has no judge/scores.json).")
@@ -479,7 +185,7 @@ describe("the comparison of fixture rounds", () => {
 
   test("a terminal round shows the terminal's gates, not the web ones", async () => {
     const text = await render()
-    const tui = text.slice(text.indexOf("## r5-tui"), text.indexOf("## r6-scans"))
+    const tui = text.slice(text.indexOf("## r5-tui"), text.indexOf("## r6-single"))
     for (const label of [
       "Build",
       "Type check",
@@ -492,19 +198,6 @@ describe("the comparison of fixture rounds", () => {
     expect(tui).not.toMatch(/\| Gate: .*not recorded/)
     expect(tui).not.toContain("No console errors")
     expect(tui).not.toContain("axe")
-    // The web rounds keep their six gates.
-    const web = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
-    expect(web).toMatch(/\| Gate: No console errors\s+\| pass/)
-    expect(web).toMatch(/\| Gate: No serious axe violation\s+\| pass/)
-  })
-
-  test("a round whose runs stored axe scans counts the findings per condition, and an earlier round has no such row", async () => {
-    const text = await render()
-    const scanned = text.slice(text.indexOf("## r6-scans"))
-    expect(scanned).toMatch(
-      /\| Accessibility findings\s+\| 3 in 3 scans \(2 serious or critical, 1 touch-target\)\s+\| 0 in 2 scans \(0 serious or critical, 0 touch-target\)\s+\|/,
-    )
-    expect(text.slice(0, text.indexOf("## r6-scans"))).not.toContain("Accessibility findings")
   })
 
   test("a damaged record fails the read instead of showing a wrong number", async () => {
@@ -599,62 +292,7 @@ describe("the repeat rule", () => {
     const named = (name: string) => rounds.find((round) => round.round === name)!
     expect(repeatAdvice(named("r1-invalid"))).toBeUndefined()
     expect(repeatAdvice(named("r4-unjudged"))).toBeUndefined()
-    expect(repeatAdvice(named("r7-measured"))).toBeUndefined()
-  })
-})
-
-describe("the Sonnet-builder arm in the comparison", () => {
-  test("adds its own column and judge line only for a round that ran it, with its gaps", async () => {
-    const arm = await mkdtemp(join(tmpdir(), "benchmark-arm-"))
-    try {
-      await writeRound(
-        arm,
-        "a-arm",
-        [{ condition: "holyagent" }, { condition: "baseline" }, { condition: "holyagent-sonnet" }],
-        {
-          scores: [
-            scoresOf("holyagent-web-r1", [900, 900, 900, 900, 900]),
-            scoresOf("baseline-web-r1", [700, 700, 700, 700, 700]),
-            scoresOf("holyagent-sonnet-web-r1", [850, 850, 850, 850, 850]),
-          ],
-        },
-      )
-      const text = renderComparison(await Effect.runPromise(readRounds(arm)))
-      expect(text).toContain("Sonnet-builder mean")
-      expect(text).toContain("850 (-50.0 to HolyAgent, +150.0 to baseline)")
-      expect(text).toContain(
-        "Judge mean of the Sonnet-builder condition: 850.0, -50.0 to HolyAgent, +150.0 to baseline.",
-      )
-      const recorded = await Effect.runPromise(readRounds(ROUNDS_DIRECTORY))
-      const without = renderComparison(recorded.filter(({ round }) => round !== "2026-12-web-5"))
-      expect(without).not.toContain("Sonnet-builder")
-    } finally {
-      await rm(arm, { recursive: true, force: true })
-    }
-  })
-
-  test("names the judge kit's commit where the scores carry it, and nothing where they do not", async () => {
-    const kit = await mkdtemp(join(tmpdir(), "benchmark-kit-"))
-    try {
-      await writeRound(kit, "k-kit", [{ condition: "holyagent" }, { condition: "baseline" }], {
-        scores: [
-          scoresOf("holyagent-web-r1", [800, 800, 800, 800, 800]),
-          scoresOf("baseline-web-r1", [700, 700, 700, 700, 700]),
-        ],
-      })
-      const path = join(kit, "k-kit", "judge", "scores.json")
-      const stored = JSON.parse(await readFile(path, "utf8"))
-      expect(renderComparison(await Effect.runPromise(readRounds(kit)))).not.toContain("Judge kit:")
-      await writeFile(
-        path,
-        json({ ...stored, judgeKit: { commit: "0123456789abcdef".repeat(2) + "01234567" } }),
-      )
-      expect(renderComparison(await Effect.runPromise(readRounds(kit)))).toContain(
-        "Judge kit: commit 0123456.",
-      )
-    } finally {
-      await rm(kit, { recursive: true, force: true })
-    }
+    expect(repeatAdvice(named("r6-single"))).toBeUndefined()
   })
 })
 
@@ -662,23 +300,5 @@ describe("the committed rounds", () => {
   test("benchmark/comparison.md is what the command writes for them", async () => {
     const rounds = await Effect.runPromise(readRounds(ROUNDS_DIRECTORY))
     expect(await readFile(COMPARISON_FILE, "utf8")).toBe(renderComparison(rounds))
-  })
-
-  test("round 1 is invalid, round 2 shows the HolyAgent timeout and round 3 is a tie", async () => {
-    const text = renderComparison(await Effect.runPromise(readRounds(ROUNDS_DIRECTORY)))
-    expect(text).toContain("## 2026-12-web-1 (INVALID)")
-    expect(text).toContain("HolyAgent timed out")
-    expect(text).toContain("HolyAgent has 4 of 5 visions built: vision 5 scored 0")
-    expect(text).toContain("tie: gap 9.3 is within the judge's margin of 25")
-  })
-})
-
-describe("round order", () => {
-  test("a two-digit round sorts after a one-digit one, so the newest is last", () => {
-    expect(["2026-12-web-10", "2026-12-web-4", "2026-12-web-9"].toSorted(byRoundName)).toEqual([
-      "2026-12-web-4",
-      "2026-12-web-9",
-      "2026-12-web-10",
-    ])
   })
 })

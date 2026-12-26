@@ -31,7 +31,13 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log).
+
+Someone with only a fresh clone resumes from an Intent, so name work in it by pushed branch or commit and a path inside the repository, never by a worktree, a sibling folder or a `~` path, and write in it what a local file says when the work needs that.
+
+An Intent holds what anyone who continues the work needs: what the project should become, the limits on that work, the decisions taken and where it stands, with the user's requirements for it in their words. A request about the user or this session and not the project, such as turning their computer off once the work ends or when they are free to answer, is followed and stays in the session's own task list: a record would show it to others, and a later session could act on it again.
+
+Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
 
 ## Text and consistency
 
@@ -45,11 +51,15 @@ Run steps in one shell call when the next needs only the previous step's result,
 
 Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Give a call of several steps a description of what it does, where the tool takes one, and a short comment on its own line above each part; a simple call needs neither. Write files and edit code with the host's own tools for that, not through the shell, so each edit shows as a diff. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
-In a repository the user does not control (a fork, another owner, no push access, or you cannot tell), a change carries only what that project needs. Nothing of HolyAgent or of the user's own setup goes into its files, its `.gitignore`, its commits or its pull requests: state, settings, agent instructions and scratch files stay on the machine, hidden through the clone's own `.git/info/exclude` when git would show them.
+In a repository the user does not control (a fork, another owner, no push access, or you cannot tell), a change carries only what that project needs. Nothing of HolyAgent or of the user's own setup goes into its files, its `.gitignore`, its commits or its pull requests: state, settings, agent instructions and scratch files stay on the machine, hidden through the clone's own `.git/info/exclude` when git would show them. A rule meant for the user alone, in any repository, goes where it loads beside the project's `AGENTS.md`: for Claude Code a file in `.claude/rules/`, hidden the same way. A new `CLAUDE.md` or `CLAUDE.local.md` stops it from reading `AGENTS.md`.
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own `.gitignore` holding `*` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as `holyagent-cli lease run -- <command>`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read `holyagent-cli lease status`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. `lease run --first` goes ahead of the line and is only for what the user is using or waiting for now. While they play or present, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -67,7 +77,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -78,7 +88,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: `git status`, `diff`, `log`, `show`, `blame` and `ls-remote`, and `holyagent-cli status`, `plan`, `assignment show` and `assignment list`.
+Open to you, for read-only operations: `git status`, `diff`, `log`, `show`, `blame` and `ls-remote`, and `holyagent-cli status`, `plan`, `assignment show`, `assignment list` and `lease`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with `checkout`, `switch`, `stash`, `reset`, `restore`, `clean`, `add`, `commit`, `merge`, `rebase` or `cherry-pick`: they would find their tree changed under them. To read or test a commit, use `git show <sha>:<path>`, `git diff`, or `git archive <sha>` extracted into the system temp area.
 
@@ -88,7 +98,7 @@ Search through the shell with `rg` and `fd`, or system `grep` and `find` if thos
 
 ## Working
 
-- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite and the slow checks to CI, so report them as left to CI. With or without CI, use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Check in proportion: run the tests of what changed once, on the final code, without benchmarks, old-against-new comparisons or a second run of tests that passed on the same code unless the task or the user asks for them (a hillclimb asks for its measurement). A bug that is hard to reproduce or a risky change such as a migration gets as much checking as it needs, and a new test is still seen failing before it passes.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with `&&`, never with echo separators.
 - Read the ranges you need, not whole large files.
@@ -137,7 +147,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
-- A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
+- A bug you meet while working is not an extra: fix it inside your ownership paths with the test that reproduces it, unless the fix needs a decision that goes to the root.
 - End by saving `git diff -- <ownership paths>` to a file in the system temp area, appending `git diff --no-index -- /dev/null <file>` for each new file (exit 1 is expected), so a reviewer can read the change from that file.
 
 User and third-party skills remain available.

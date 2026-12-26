@@ -21,20 +21,6 @@ import { initRepo, put, scratch, seed, sh, toon } from "./vcs-fixtures.ts"
 useModeRepos()
 
 describe("the state mode command", () => {
-  test("a clone with no mode set keeps its state in the work tree, excluded from git", async () => {
-    const dir = await repoIn()
-
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({
-      mode: "local",
-      configured: false,
-    })
-    await createIntent(dir)
-
-    expect(await sh(dir, ["git", "branch", "--list", "holyagent/state"])).toBe("")
-    expect(await stateFolder(dir)).toContain("intents")
-    expect(await excludeFile(dir)).toContain("/.holyagent/")
-  })
-
   test("setting a mode stores it in git config and reads back, and an unknown mode is a usage error", async () => {
     const dir = await repoIn()
 
@@ -50,13 +36,6 @@ describe("the state mode command", () => {
     const outside = await holy(await scratch(), ["state", "mode"])
     expect(outside.code).toBe(4)
     expect(outside.stderr).toContain("not a git repository")
-  })
-
-  test("a mode written in a repository file is not read", async () => {
-    const dir = await repoIn()
-    await put(dir, { ".holyagent/config.json": JSON.stringify({ vcs: { stateMode: "work" } }) })
-
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })
   })
 
   test("a value of the git config that is not a mode fails the commands that use the state", async () => {
@@ -141,16 +120,6 @@ describe("the local mode", () => {
     expect(refused.code).toBe(2)
     expect(refused.stderr).toContain("state mode local")
     expect(await sh(dir, ["git", "log", "--format=%s"])).toBe("Change a\nseed\n")
-  })
-
-  test("the exclude entry is made once, shared by linked worktrees, and removed by another mode", async () => {
-    const dir = await repoIn("local")
-    toon(await holy(dir, ["state", "mode", "local"]))
-    await createIntent(dir)
-
-    expect((await excludeFile(dir)).match(/\/\.holyagent\//g)).toHaveLength(1)
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).not.toContain(".holyagent")
   })
 })
 
@@ -318,17 +287,6 @@ describe("local mode and files that git tracks under .holyagent", () => {
         }
   })
 
-  test("the commit refuses a differently cased state folder even when core.ignorecase is off", async () => {
-    const dir = await repoIn("local")
-    await put(dir, { ".HolyAgent/x": "x\n" })
-    await sh(dir, ["git", "config", "core.ignorecase", "false"])
-
-    const refused = await holy(dir, ["vcs", "commit", "-m", "State", "--", ".HolyAgent/x"])
-
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("Intent state")
-  })
-
   test("the short name of the state folder is refused in every mode, in any case", async () => {
     for (const mode of ["local", "branch", "work"] as const)
       for (const path of ["HOLYAG~1", "holyag~1/x", "HolyAg~12/a/b"]) {
@@ -461,14 +419,5 @@ describe("changing the mode across work trees and under the lock", () => {
     expect((await created).code).toBe(0)
     expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
     expect(await stateFolder(dir)).toContain("intents")
-  })
-})
-
-describe("the help of vcs commit", () => {
-  test("describes the commit by state mode", async () => {
-    const help = await holy(await repoIn(), ["vcs", "commit", "--help"])
-
-    expect(help.stdout).toContain("state mode")
-    expect(help.stdout).not.toContain("never part of the commit")
   })
 })

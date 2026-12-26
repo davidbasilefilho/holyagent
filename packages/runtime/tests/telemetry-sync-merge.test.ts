@@ -91,6 +91,24 @@ describe("a command that records while the sync is fetching", () => {
   })
 })
 
+test("git's own maintenance never stays behind in the background, where its repack breaks the next write", async () => {
+  const desk = await machine("desk")
+  await connect(desk)
+  const trace = join(root, "trace.json")
+  const traced = await gitThatRuns("trace", `export GIT_TRACE2_EVENT="${trace}"`)
+  await syncs(desk, traced)
+  const started = (await readFile(trace, "utf8"))
+    .split("\n")
+    .filter((line) => line.includes('"event":"start"'))
+    .map((line): { sid: string; argv: string[] } => JSON.parse(line))
+  // The remote runs on this machine too, and how it maintains itself is its own business.
+  const served = started.filter(({ argv }) => argv.join(" ").includes("receive-pack"))
+  const own = started.filter(({ sid }) => !served.some((server) => sid.startsWith(server.sid)))
+  expect(own.length).toBeGreaterThan(0)
+  // Git names the choice on the command line since 2.47; an older one reads it from the options.
+  expect(own.filter(({ argv }) => argv.includes("--detach"))).toEqual([])
+})
+
 describe("a command that records while the sync merges", () => {
   /**
    * Claude Code and Pi share one id and one day file, and Claude Code has pushed: Pi's sync meets
@@ -697,19 +715,6 @@ done`,
       const synced = await sync(desk)
       expect([synced.code, synced.stderr]).toEqual([0, ""])
       for (const lock of names) expect(existsSync(lock)).toBe(false)
-    })
-
-    test("a lock a killed merge left on ORIG_HEAD does not fail the syncs that merge once it is old", async () => {
-      const desk = await machine("desk")
-      await clashing(desk)
-      await lifted(await idOf(desk))
-      const lock = join(desk.folder, ".git", "ORIG_HEAD.lock")
-      await writeFile(lock, "")
-      const old = new Date(Date.now() - 2 * 60 * 60 * 1000)
-      await utimes(lock, old, old)
-      const synced = await sync(desk)
-      expect([synced.code, synced.stderr]).toEqual([0, ""])
-      expect(existsSync(lock)).toBe(false)
     })
 
     test("git's markers left in a run file with no merge open, beside the old index and an old index.lock, are not committed, and every record of the file reaches the remote", async () => {

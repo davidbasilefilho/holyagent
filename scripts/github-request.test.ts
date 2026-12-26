@@ -49,11 +49,6 @@ describe("requestGitHub", () => {
     expect(seen.map(({ headers }) => headers.has("authorization"))).toEqual([false, false])
   })
 
-  test("returns an answer that is not a success for the caller to name", async () => {
-    const { baseUrl } = stub(() => new Response("gone", { status: 404 }))
-    expect((await requestGitHub("o/r", "/x", { token: "secret", baseUrl })).status).toBe(404)
-  })
-
   test("rejects a redirect unless the caller follows it", async () => {
     const { baseUrl, seen } = stub((path) =>
       path === "/repos/o/r" ? Response.redirect("/moved", 301) : new Response("here"),

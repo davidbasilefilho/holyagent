@@ -81,17 +81,20 @@ describe("the exclude file edge cases", () => {
     expect(await excludeFile(dir)).toBe("*.log\n/.holyagent/\n")
   })
 
-  test("a leading space makes another pattern: the entry is added and only it is removed", async () => {
+  test.each([
+    ["a leading space", " /.holyagent/\n"],
+    ["a trailing tab", "/.holyagent/\t\n/.holyagent/\r \n"],
+  ])("%s makes another pattern: the entry is added and only it is removed", async (_name, text) => {
     const dir = await repoIn()
-    await writeExclude(dir, " /.holyagent/\n")
+    await writeExclude(dir, text)
 
     toon(await holy(dir, ["state", "mode", "local"]))
 
-    expect(await excludeFile(dir)).toBe(` /.holyagent/\n${MARK}\n/.holyagent/\n`)
+    expect(await excludeFile(dir)).toBe(`${text}${MARK}\n/.holyagent/\n`)
     await put(dir, { ".holyagent/x": "x\n" })
     expect(await sh(dir, ["git", "status", "--porcelain", "--", ".holyagent"])).toBe("")
     toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe(" /.holyagent/\n")
+    expect(await excludeFile(dir)).toBe(text)
   })
 
   test("a line with trailing whitespace or a carriage return still counts as the entry", async () => {
@@ -102,19 +105,6 @@ describe("the exclude file edge cases", () => {
     toon(await holy(dir, ["state", "mode", "work"]))
 
     expect(await excludeFile(dir)).toBe("/.holyagent/ \r\n")
-  })
-
-  test("a trailing tab is part of the pattern, so the entry is added and only it is removed", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, "/.holyagent/\t\n/.holyagent/\r \n")
-
-    toon(await holy(dir, ["state", "mode", "local"]))
-
-    expect(await excludeFile(dir)).toBe(`/.holyagent/\t\n/.holyagent/\r \n${MARK}\n/.holyagent/\n`)
-    await put(dir, { ".holyagent/x": "x\n" })
-    expect(await sh(dir, ["git", "status", "--porcelain", "--", ".holyagent"])).toBe("")
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe("/.holyagent/\t\n/.holyagent/\r \n")
   })
 
   // The exclude file read fine, but the temporary file next to it has a name too long to create,
@@ -191,19 +181,6 @@ describe("the exclude file edge cases", () => {
 
     expect(toon(await change)).toMatchObject({ mode: "local" })
     expect(await excludeFile(dir)).toContain("/.holyagent/")
-  })
-
-  test("a line the user had before local stays when the clone leaves it, and a line from branch stays", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, "/.holyagent/\n")
-
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe("/.holyagent/\n")
-    toon(await holy(dir, ["state", "mode", "local"]))
-    toon(await holy(dir, ["state", "mode", "local"]))
-    toon(await holy(dir, ["state", "mode", "branch"]))
-
-    expect(await excludeFile(dir)).toBe("/.holyagent/\n")
   })
 
   test("a marker comment whose line was deleted gets the line back instead of a second pair", async () => {

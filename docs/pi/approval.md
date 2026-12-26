@@ -10,7 +10,6 @@ HolyAgent has no auto-mode on Pi, and full access is the default ([auto-mode.md]
 
 | Check                 | What happens                                                                                                                                |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Destructive Git       | You are asked to confirm. Without a UI to ask in, the call is blocked.                                                                      |
 | Codex auto-review     | Off by default. When you turn it on, a Codex model judges risky calls and can block them ([providers.md](providers.md#codex-openai-codex)). |
 | Launching an agent    | Only HolyAgent's own specialists can be launched. Any other agent is refused, from a direct call or from a workflow script.                 |
 | The root's tools      | The root is refused the tools that belong to specialists, such as desktop control. It is told to delegate instead.                          |

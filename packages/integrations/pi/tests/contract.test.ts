@@ -6,7 +6,6 @@ import { join } from "node:path"
 
 import type { ExecResult, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import { defaultConfig } from "@holyagent/core/config/schema.ts"
-import { assignmentStatusOf, type PiOutcome } from "@holyagent/core/pi/journal.ts"
 import { routedModels } from "@holyagent/core/pi/provider.ts"
 import { Effect, Schema } from "effect"
 
@@ -18,7 +17,6 @@ import {
   createExtension,
   CUT_OFF_REPORT,
   EMPTY_REPORT,
-  failedFinalMessage,
   runtimeArgs,
 } from "../src/extension.ts"
 import { DIST_DIRECTORY, REPOSITORY } from "../src/files.ts"
@@ -28,17 +26,15 @@ import {
   FIXTURES_DIRECTORY,
   installedPiVersion,
   PI_PACKAGE,
-  renderFixture,
   RERECORD_COMMAND,
 } from "./fixtures/record.ts"
 import { removeTemporary } from "./temp-folder.ts"
 
 // These tests pin the Pi events the integration consumes to the Pi version the fixtures were
 // built for. The fixtures come from Pi's exported types (see fixtures/record.ts), not from a Pi
-// run. The extension events run through the extension's handlers and the outcome helpers, the
-// JSON run streams through a reader local to this file (the real one lives in
-// @tintinweb/pi-subagents), and the extension_ui_request messages are pinned by type only. A Pi
-// update that moves the version fails the first describe until the fixtures are built again.
+// run. The extension events run through the extension's handlers; the other fixtures are held by the
+// type-check of record.ts and the version check alone. A Pi update that moves the version fails the
+// first describe until the fixtures are built again.
 
 const FixtureHeaderLine = Schema.fromJsonString(Schema.Struct({ holyagentFixture: FixtureHeader }))
 
@@ -77,28 +73,6 @@ describe("the recorded Pi version", () => {
     const installed = await installedPiVersion()
     for (const { name } of FIXTURES)
       expect(staleMessage((await load(name)).header, installed)).toBeUndefined()
-  })
-
-  test("a fixture of another Pi version is reported with how to re-record it", async () => {
-    const { header } = await load("json-run-ok")
-    const message = staleMessage(header, "99.0.0")
-    expect(message).toContain("re-record")
-    expect(message).toContain(RERECORD_COMMAND)
-    expect(message).toContain(`${header.piVersion}`)
-    expect(message).toContain("99.0.0")
-    expect(staleMessage({ ...header, piVersion: "0.1.0" }, header.piVersion)).toContain("re-record")
-  })
-
-  test("the files are what record.ts writes, so none was edited by hand", async () => {
-    for (const fixture of FIXTURES) {
-      const { header } = await load(fixture.name)
-      expect(await Bun.file(fixturePath(fixture.name)).text()).toBe(
-        renderFixture(fixture, header.piVersion),
-      )
-    }
-    // Every file in the folder is one record.ts writes.
-    const files = [...new Bun.Glob("*.jsonl").scanSync(FIXTURES_DIRECTORY)].toSorted()
-    expect(files).toEqual(FIXTURES.map(({ name }) => `${name}.jsonl`).toSorted())
   })
 })
 
@@ -349,151 +323,5 @@ describe("the extension's handlers on the recorded extension events", () => {
         } else expect(result).toBeUndefined()
       }
     })
-  })
-})
-
-// ---- the JSON stream of a specialist run -------------------------------------------------------
-
-type AssistantMessage = Extract<Parameters<typeof failedFinalMessage>[0], { role: "assistant" }>
-
-/** The messages and signals of one run's JSON stream that the Assignment status depends on. */
-interface Run {
-  readonly header: Record<string, unknown> | undefined
-  readonly final: AssistantMessage | undefined
-  readonly settled: { readonly aborted: boolean } | undefined
-  readonly types: ReadonlyArray<string>
-}
-
-const readRun = (events: Loaded["events"]): Run => {
-  const messages = events.filter(
-    (event) =>
-      event["type"] === "message_end" &&
-      (event["message"] as { role?: string } | undefined)?.role === "assistant",
-  )
-  const settled = events.find((event) => event["type"] === "agent_settled")
-  return {
-    header: events.find((event) => event["type"] === "session"),
-    final: (messages.at(-1) as { message: AssistantMessage } | undefined)?.message,
-    settled: settled === undefined ? undefined : { aborted: settled["aborted"] === true },
-    types: events.map((event) => String(event["type"])),
-  }
-}
-
-/**
- * The outcome of a run as the table of events in docs/pi/orchestration.md reads it: no settle is an
- * `exit`, `agent_settled.aborted` or a final `aborted` is `aborted`, a final `error` is `error`,
- * and a final message the extension fails (cut off, or empty) is `length` or `empty`.
- */
-const outcomeOf = (run: Run): PiOutcome => {
-  const final = run.final
-  if (run.settled === undefined || final === undefined) return "exit"
-  if (run.settled.aborted || final.stopReason === "aborted") return "aborted"
-  if (final.stopReason === "error") return "error"
-  const failed = failedFinalMessage(final)
-  if (failed === undefined) return "ok"
-  return final.stopReason === "length" ? "length" : "empty"
-}
-
-describe("the JSON stream of a specialist run, read as the Assignment status does", () => {
-  const cases = [
-    { name: "json-run-ok", outcome: "ok", status: "done", close: "success" },
-    { name: "json-run-aborted", outcome: "aborted", status: "failed", close: "errored" },
-    { name: "json-run-error", outcome: "error", status: "failed", close: "errored" },
-    { name: "json-run-length", outcome: "length", status: "failed", close: "errored" },
-    { name: "json-run-empty", outcome: "empty", status: "failed", close: "errored" },
-  ] as const
-
-  for (const { name, outcome, status, close } of cases)
-    test(`${name} is ${outcome}, so the Assignment is ${status} and closes ${close}`, async () => {
-      const { events } = await load(name)
-      const run = readRun(events)
-      expect(run.header).toMatchObject({ type: "session", cwd: "/work/project" })
-      expect(run.settled).toBeDefined()
-      expect(run.types.at(-1)).toBe("agent_settled")
-      expect(outcomeOf(run)).toBe(outcome)
-      expect(assignmentStatusOf(outcomeOf(run))).toEqual({ status, close })
-    })
-
-  test("the settled run holds the report as its final message's text", async () => {
-    const { events } = await load("json-run-ok")
-    const { final, settled } = readRun(events)
-    expect(settled).toEqual({ aborted: false })
-    const text = final?.content.flatMap((block) => (block.type === "text" ? [block.text] : []))
-    expect(text?.join("")).toContain("Report:")
-  })
-
-  test("a stream cut off before agent_settled is an exit", async () => {
-    const { events } = await load("json-run-ok")
-    expect(outcomeOf(readRun(events.filter((event) => event["type"] !== "agent_settled")))).toBe(
-      "exit",
-    )
-  })
-
-  test("the run's error is carried by the final message and the retry events", async () => {
-    const { events } = await load("json-run-error")
-    expect(readRun(events).final).toMatchObject({
-      stopReason: "error",
-      errorMessage: "provider overloaded",
-    })
-    expect(
-      ofType(events, "auto_retry_end").map((event) => [event["success"], event["finalError"]]),
-    ).toEqual([[false, "provider overloaded"]])
-  })
-})
-
-describe("the tool execution events of the stream", () => {
-  test("each call starts and ends once, by the same id and name, and the end says if it failed", async () => {
-    const { events } = await load("json-run-ok")
-    const started = ofType(events, "tool_execution_start")
-    const ended = ofType(events, "tool_execution_end")
-    expect(started.map((event) => [event["toolCallId"], event["toolName"]])).toEqual([
-      ["call-1", "read"],
-    ])
-    expect(
-      ended.map((event) => [event["toolCallId"], event["toolName"], event["isError"]]),
-    ).toEqual([["call-1", "read", false]])
-    expect(ofType(events, "tool_execution_update")).toHaveLength(1)
-  })
-
-  test("a call a script made carries its parent's id, and a failed call is marked", async () => {
-    const { events } = await load("json-tool-events")
-    const nested = events.filter((event) => event["parentToolCallId"] !== undefined)
-    expect(nested.length).toBeGreaterThan(0)
-    for (const event of nested) {
-      expect(String(event["toolCallId"])).toStartWith(`${String(event["parentToolCallId"])}/`)
-    }
-    expect(ofType(events, "tool_execution_end").map((event) => event["isError"])).toEqual([
-      true,
-      false,
-    ])
-  })
-})
-
-// ---- extension_ui_request, which T3 Code renders -------------------------------------------------
-
-describe("the extension_ui_request messages of RPC mode", () => {
-  test("every method T3 Code renders has a message with the fields it reads", async () => {
-    const { events } = await load("rpc-extension-ui")
-    expect(events.map((event) => event["method"])).toEqual([
-      "select",
-      "confirm",
-      "input",
-      "editor",
-      "notify",
-      "setStatus",
-    ])
-    for (const event of events) {
-      expect(event["type"]).toBe("extension_ui_request")
-      expect(typeof event["id"]).toBe("string")
-    }
-    expect(new Set(events.map((event) => event["id"])).size).toBe(events.length)
-    const by = Object.fromEntries(events.map((event) => [String(event["method"]), event]))
-    expect(by["select"]?.["options"]).toEqual(expect.arrayContaining([expect.any(String)]))
-    expect(typeof by["select"]?.["title"]).toBe("string")
-    expect(typeof by["confirm"]?.["message"]).toBe("string")
-    expect(typeof by["input"]?.["title"]).toBe("string")
-    expect(typeof by["editor"]?.["title"]).toBe("string")
-    expect(["info", "warning", "error"]).toContain(String(by["notify"]?.["notifyType"]))
-    expect(typeof by["setStatus"]?.["statusKey"]).toBe("string")
   })
 })

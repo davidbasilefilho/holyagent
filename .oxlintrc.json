@@ -161,7 +161,6 @@
         "packages/integrations/pi/tests/pi.test.ts",
         "packages/integrations/pi/tests/routing.test.ts",
         "packages/integrations/pi/tests/scoped-skills.test.ts",
-        "packages/integrations/pi/tests/session-context.test.ts",
         "packages/integrations/pi/tests/tool-aliases.test.ts",
         "packages/integrations/pi/tests/wait-for-agents.test.ts",
         "packages/runtime/tests/agent-cli-state.test.ts",

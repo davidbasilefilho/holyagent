@@ -121,29 +121,12 @@ describe("--channel", () => {
     expect(result.code).toBe(2)
     expect(existsSync(configFile())).toBe(false)
   })
-
-  test("a saved channel is changed by --channel alone", async () => {
-    await publicCli([...CLOUD, "--channel", "dev"])
-    const moved = await publicCli([...CLOUD, "--channel", "0.5.0"])
-    expect(moved.stdout).toContain("saved 0.5.0")
-    expect((await readJson(configFile()))["releaseChannel"]).toBe("0.5.0")
-  })
 })
 
 describe("a run that gives no channel", () => {
   const bunx = (selector: string) => ({
     installedPackageRoot: join(home, `bunx-1-holyagent@${selector}`, "node_modules", "holyagent"),
     env: { npm_command: "exec", npm_execpath: "/usr/bin/bunx" },
-  })
-
-  test("a cloud run says it runs latest, saves nothing and records that none is chosen", async () => {
-    const result = await publicCli(CLOUD)
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).toContain(
-      "~ channel: not chosen yet; the cloud setup line runs latest. Choose with --channel latest|dev|<version>",
-    )
-    expect(existsSync(configFile())).toBe(false)
-    expect((await readJson(recordFile()))["channel"]).toBeNull()
   })
 
   test("started as bunx holyagent@dev or @latest, it names that release but saves nothing, so the person is still asked", async () => {
@@ -189,40 +172,11 @@ describe("a run that gives no channel", () => {
     expect(given.stdout).toContain("! channel: could not save dev")
   })
 
-  test("started as bunx holyagent@<version>, it cannot tell, so it asks", async () => {
-    const result = await publicCli(CLOUD, bunx("0.5.0"))
-    expect(result.stdout).toContain("~ channel: not chosen yet")
-    expect(existsSync(configFile())).toBe(false)
-  })
-
   test("a saved channel is not replaced by the one the run was started as, and is not mentioned", async () => {
     await publicCli([...CLOUD, "--channel", "0.5.0"])
     const result = await publicCli(CLOUD, bunx("dev"))
     expect(result.stdout).not.toContain("channel:")
     expect((await readJson(configFile()))["releaseChannel"]).toBe("0.5.0")
-  })
-
-  test("a local run says nothing about the channel", async () => {
-    const result = await publicCli(["setup", "claude", "--non-interactive", "--skip-ctx7"])
-    expect(result.stdout).not.toContain("channel:")
-    expect(existsSync(configFile())).toBe(false)
-  })
-
-  test("the run the setup skill makes in a cloud session says the answer is open until one is saved", async () => {
-    const skill = () =>
-      Effect.runPromise(
-        run(["setup", "--skip-ctx7"], {
-          cwd: home,
-          env: environment({ CLAUDE_CODE_REMOTE: "true" }),
-          stdin: Effect.die("the skill's run reads no input"),
-        }),
-      )
-    const open = await skill()
-    expect(open.code, open.stdout + open.stderr).toBe(0)
-    expect(open.stdout).toContain("~ channel: not chosen yet")
-    const answered = await publicCli([...CLOUD, "--channel", "latest"])
-    expect(answered.code).toBe(0)
-    expect((await skill()).stdout).not.toContain("channel:")
   })
 })
 

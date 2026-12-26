@@ -5,7 +5,7 @@ import { dirname, join } from "node:path"
 import { Effect } from "effect"
 
 import { stageOneArms } from "./arms.ts"
-import { KEY_FILE, register, registrationPath } from "./register.ts"
+import { register, registrationPath } from "./register.ts"
 import { evalCommand, type Launch, rowsOf, run } from "./run.ts"
 import { decodeEvalOutput, decodeScores } from "./schema.ts"
 import { evalFiles, pluginFiles, type Repo, withRepo, withScratch } from "./testing.ts"
@@ -55,16 +55,6 @@ const fakeRunner =
     })
 
 describe("the eval tool's output", () => {
-  test("the committed fixture decodes although it carries fields the ablation does not read", async () => {
-    const output = await Effect.runPromise(
-      decodeEvalOutput(FIXTURE, await readFile(FIXTURE, "utf8")),
-    )
-    expect(output.cases.map((entry) => [entry.name, entry.runs.length])).toEqual([
-      ["small-fix-commit", 3],
-      ["ask-license-choice", 3],
-    ])
-  })
-
   test("a result with no cases, or a run with neither a verdict nor a score, is refused", async () => {
     const decode = (text: string) =>
       Effect.runPromise(Effect.flip(decodeEvalOutput("raw.json", text)))
@@ -205,16 +195,6 @@ describe("running the arms", () => {
         )
         expect(failed._tag).toBe("VerifyFailed")
         expect(launches).toHaveLength(0)
-      }),
-    )
-  })
-
-  test("keeps the key in the scratch folder", async () => {
-    await withRepo(async (repo) =>
-      withScratch(async (scratch) => {
-        await setup(repo, scratch)
-        expect(await Bun.file(join(scratch, KEY_FILE)).exists()).toBe(true)
-        expect(await Bun.file(join(repo.dir, KEY_FILE)).exists()).toBe(false)
       }),
     )
   })

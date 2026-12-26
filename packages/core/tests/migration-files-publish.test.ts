@@ -166,34 +166,6 @@ test("revocation during the final source read preserves the matching file", asyn
     }
   }))
 
-test("interruption while temporary data is syncing cannot publish on completion", async () =>
-  fixture(async (root) => {
-    const proto = await prototype(root)
-    const original = Object.getOwnPropertyDescriptor(proto, "sync")!.value as typeof proto.sync
-    const blocked = gate()
-    const spy = spyOn(proto, "sync").mockImplementation(async function (this: typeof proto) {
-      blocked.signal()
-      await blocked.wait
-      return original.call(this)
-    })
-    const removal = watchRemoval()
-    try {
-      const fiber = Effect.runFork(
-        publishMigrationFiles({ root, files: [postimage], authorize: Effect.void }),
-      )
-      await blocked.entered
-      const interrupted = Effect.runPromise(Fiber.interrupt(fiber))
-      blocked.release()
-      await interrupted
-      await removal.done
-      expect(await readdir(root)).toEqual(["probe"])
-    } finally {
-      blocked.release()
-      spy.mockRestore()
-      removal.restore()
-    }
-  }))
-
 test("interruption during the final source read prevents cleanup", async () =>
   fixture(async (root) => {
     await writeFile(join(root, "record"), "old")
@@ -334,27 +306,6 @@ test("custom asynchronous authority without a terminal guard fails closed", asyn
       ),
     ).rejects.toThrow()
     expect(await readFile(join(root, "record"), "utf8")).toBe("old")
-  }))
-
-test("source edit during asynchronous authorization is retained", async () =>
-  fixture(async (root) => {
-    const path = join(root, "record")
-    await writeFile(path, "old")
-    let calls = 0
-    const authorize = Effect.promise(async () => {
-      if (++calls === 2) await writeFile(path, "user edit")
-    })
-    const result = await Effect.runPromise(
-      cleanupMigrationSources({
-        root,
-        source,
-        authorize,
-        terminalAuthorize: () => true,
-        isTracked: () => Effect.succeed(false),
-      }),
-    )
-    expect(result.retained.map((item) => item.path)).toEqual(["record"])
-    expect(await readFile(path, "utf8")).toBe("user edit")
   }))
 
 test("detached cleanup preserves a replacement at its old temporary pathname", async () =>

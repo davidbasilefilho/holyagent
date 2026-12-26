@@ -25,8 +25,10 @@ let main: string
 let other: string
 let home: string
 let linked: string
+let writers: string
 
 beforeEach(async () => {
+  writers = "8"
   const base = async (prefix: string) => realpath(await mkdtemp(join(tmpdir(), prefix)))
   main = await base("holyagent-wt-main-")
   other = await base("holyagent-wt-other-")
@@ -50,7 +52,7 @@ afterEach(() =>
 
 const host = (stdin?: unknown) => ({
   cwd: main,
-  env: { HOME: home },
+  env: { HOME: home, HOLYAGENT_WRITER_BUDGET: writers },
   stdin:
     stdin === undefined
       ? Effect.fail(new StdinMissing({ reason: "no stdin in this test" }))
@@ -131,6 +133,30 @@ describe("the work tree of a dispatch", () => {
       `--work-tree=${relative}`,
     )
     expect(data(viaAgent)).toMatchObject({ workTree: `${linked} (branch feature)` })
+  })
+
+  test("a dispatch again by id keeps the work tree that was asked for", async () => {
+    await createIntent()
+    const again = async (id: string) => {
+      const result = await cli(["assignment", "dispatch"], { id })
+      expect(data(result)).toMatchObject({ id, workTree: `${linked} (branch feature)` })
+      expect(await briefOf(result)).toContain(`Work tree: ${linked} (branch feature).`)
+    }
+    // A launch that failed.
+    const failed = String(
+      data(await cli(["assignment", "dispatch"], writer({ workTree: linked }))).id,
+    )
+    data(await cli(["assignment", "record", failed, "--failed"]))
+    await again(failed)
+    // A draft kept Ready because the machine had no room for it.
+    writers = "1"
+    const refused = await cli(
+      ["assignment", "dispatch"],
+      writer({ ownershipPaths: ["src/lexer.ts"], workTree: linked }),
+    )
+    const kept = /(assignment-\S+) stays Ready/.exec(refused.stderr)?.[1] ?? ""
+    writers = "8"
+    await again(kept)
   })
 
   test("without the parameter the brief names the checkout the command ran in", async () => {

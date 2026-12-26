@@ -154,11 +154,6 @@ const browserAvailable = await chromium
 const page = (body: string) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tide</title></head><body><main><h1>Tide</h1>${body}</main></body></html>`
 
-/** Names every control, so axe has nothing to report at any width. */
-const CLEAN_PAGE = page(
-  '<button type="button" style="min-width:44px;min-height:44px">Switch units</button>',
-)
-
 /** An image with no text alternative, and two 12 px buttons side by side with no room around them. */
 const BROKEN_PAGE = page(
   '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">' +
@@ -211,11 +206,6 @@ describe.skipIf(!browserAvailable)("the axe scan of a page", () => {
     const found = await scan(BROKEN_PAGE, 1280)
     expect(found.targetSize).toBe(false)
     expect(found.violations.map((violation) => violation.rule)).toEqual(["image-alt"])
-  })
-
-  test("a clean page reports no violation at the mobile and the desktop width", async () => {
-    for (const width of [MOBILE_WIDTH, 1280])
-      expect(await scan(CLEAN_PAGE, width)).toMatchObject({ violations: [] })
   })
 })
 

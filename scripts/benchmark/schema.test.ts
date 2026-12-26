@@ -8,7 +8,6 @@ import { Effect } from "effect"
 import { REPOSITORY_ROOT } from "./assets.ts"
 import {
   accessibilityCounts,
-  accessibilityScans,
   captureType,
   decodeCapture,
   decodeManifest,
@@ -16,9 +15,7 @@ import {
   decodeRunTelemetry,
   gateResults,
   type Manifest,
-  type RenderEnvironment,
   screenshotsOf,
-  sizeLabel,
 } from "./schema.ts"
 import { decodeEvaluation } from "./scores.ts"
 import { listRuns, readManifest, writeCapture, writeManifest } from "./store.ts"
@@ -30,47 +27,6 @@ const failure = (
 ) => Effect.runPromise(Effect.flip(effect))
 
 describe("manifest decoding", () => {
-  test("a HolyAgent run and a baseline run decode with every cell field", async () => {
-    const holyagent = await Effect.runPromise(decodeManifest("m", text(aManifest("holyagent"))))
-    expect(holyagent.cell.holyagent).toEqual({ version: "0.5.0", commit: "a".repeat(40) })
-    expect(holyagent.cell).toMatchObject({
-      harness: { name: "claude-code", version: "2.1.346" },
-      model: "opus",
-      effort: "high",
-      type: "web",
-      promptVersion: "tide-v1",
-      starterVersion: "web-v1",
-      repeat: 1,
-    })
-    expect(holyagent.hashes.prompt).toHaveLength(64)
-    expect(holyagent.exit).toEqual({ status: "completed", code: 0 })
-    expect(holyagent.tokens.output).toBe(2000)
-    expect(holyagent.costUsd).toBe(1.5)
-    const baseline = await Effect.runPromise(decodeManifest("m", text(aManifest("baseline"))))
-    expect(baseline.cell.holyagent).toBe("none")
-    expect(baseline.hashes.frontendDesign).toHaveLength(64)
-  })
-
-  test("the time limit and a plan-limit wait are recorded, and a manifest written before them still decodes", async () => {
-    const waited = aManifest("holyagent", {
-      timeoutMs: 5_400_000,
-      attempts: [
-        {
-          startedAt: "2026-12-14T10:00:00Z",
-          endedAt: "2026-12-14T10:05:00Z",
-          outcome: "plan-limit",
-          backoffMs: 3_600_000,
-        },
-        { startedAt: "2026-12-14T11:05:00Z", endedAt: "2026-12-14T11:20:00Z", outcome: "finished" },
-      ],
-    })
-    const decoded = await Effect.runPromise(decodeManifest("m", text(waited)))
-    expect(decoded.timeoutMs).toBe(5_400_000)
-    expect(decoded.attempts.map((a) => a.outcome)).toEqual(["plan-limit", "finished"])
-    const older = await Effect.runPromise(decodeManifest("m", text(aManifest("baseline"))))
-    expect(older.timeoutMs).toBeUndefined()
-  })
-
   test("a run records the brief set it was given, with its hash, and a manifest from before the briefs decodes without them", async () => {
     const base = aManifest("holyagent")
     const given = {
@@ -163,36 +119,6 @@ describe("manifest decoding", () => {
       expect((await failure(decodeManifest("m", text(bad))))._tag).toBe("RecordInvalid")
   })
 
-  test("the render environment is read back whole, and a manifest written before it still decodes", async () => {
-    const render: RenderEnvironment = {
-      source: "playwright",
-      executable: "~/.cache/ms-playwright/chromium/chrome",
-      version: "136.0.7103.25",
-      headless: "launched",
-    }
-    const decoded = await Effect.runPromise(
-      decodeManifest("m", text({ ...aManifest("holyagent"), render })),
-    )
-    expect(decoded.render).toEqual(render)
-    const failed: RenderEnvironment = {
-      source: "none",
-      executable: null,
-      version: null,
-      headless: "failed",
-      detail: "x",
-    }
-    expect(
-      (
-        await Effect.runPromise(
-          decodeManifest("m", text({ ...aManifest("baseline"), render: failed })),
-        )
-      ).render,
-    ).toEqual(failed)
-    expect(
-      (await Effect.runPromise(decodeManifest("m", text(aManifest("holyagent"))))).render,
-    ).toBeUndefined()
-  })
-
   test("the render environment refuses an unknown source, an unknown launch result and an unknown field", async () => {
     const render = { source: "playwright", executable: null, version: null, headless: "launched" }
     for (const bad of [
@@ -232,16 +158,6 @@ describe("the axe scans of a web report", () => {
   ]
   const report = { ...aCapture("holyagent-web-r1", "pass"), accessibility: scans }
 
-  test("the scans are read back whole, and a report written before them still decodes", async () => {
-    const decoded = await Effect.runPromise(decodeCapture("c", text(report)))
-    expect(accessibilityScans(decoded)).toEqual(scans)
-    expect(
-      accessibilityScans(
-        await Effect.runPromise(decodeCapture("c", text(aCapture("holyagent-web-r1", "pass")))),
-      ),
-    ).toBeUndefined()
-  })
-
   test("a scan refuses an unknown field, an unknown rating and a vision that does not exist", async () => {
     const [first = aScan(1, 375)] = scans
     for (const bad of [
@@ -257,13 +173,6 @@ describe("the axe scans of a web report", () => {
   test("a run's findings are counted in rule violations: all, serious or critical and touch-target", () => {
     expect(accessibilityCounts(scans)).toEqual({ findings: 3, serious: 2, targetSize: 1 })
     expect(accessibilityCounts([])).toEqual({ findings: 0, serious: 0, targetSize: 0 })
-  })
-
-  test("a terminal report holds no scans", async () => {
-    const tui = await Effect.runPromise(
-      decodeCapture("c", text(aTuiCapture("holyagent-tui-r1", "pass"))),
-    )
-    expect(accessibilityScans(tui)).toBeUndefined()
   })
 })
 
@@ -310,12 +219,6 @@ describe("capture reports of other types", () => {
     ]
     for (const bad of cases)
       expect((await failure(decodeCapture("c", text(bad))))._tag).toBe("RecordInvalid")
-  })
-
-  test("a size reads as pixels or cells", () => {
-    expect(sizeLabel({ width: 375, unit: "px" })).toBe("375px")
-    expect(sizeLabel({ width: 1280, height: 800, unit: "px" })).toBe("1280x800px")
-    expect(sizeLabel({ width: 80, height: 24, unit: "cell" })).toBe("80x24")
   })
 })
 

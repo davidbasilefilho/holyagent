@@ -211,6 +211,8 @@ export interface Command {
   readonly positionals: number
   /** True when the last positional may be left out. */
   readonly optional?: true
+  /** True when the last positional may be given more than once. */
+  readonly repeats?: true
   /** This adapter delegates state handling to core; preliminary resolution is read-only. */
   readonly core?: true
   /** Produces the value printed as TOON. */

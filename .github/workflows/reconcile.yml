@@ -11,9 +11,14 @@ name: Reconcile
 # token starts no workflow and cannot bypass the dev ruleset, which the App does as its bypass
 # actor. The script does its merges in a work tree under RUNNER_TEMP, so a branch's files never
 # replace the script or its modules in the workspace.
+#
+# A push to next starts the run on dev, which brings next's changes into dev before the pull requests.
+# The environment gives its secrets to main and dev only, so next asks for that run with the workflow
+# token, which may start a workflow by dispatch.
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, next]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,8 +31,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  start-on-dev:
+    if: github.repository == 'davidbasilefilho/holyagent' && github.event_name == 'push' && github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the reconcile of dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run reconcile.yml --repo "$GITHUB_REPOSITORY" --ref dev
+
   reconcile:
-    if: github.repository == 'davidbasilefilho/holyagent' && github.ref_protected
+    if: github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected
     # Holds APP_CLIENT_ID and APP_PRIVATE_KEY and restricts them to runs on main and dev; see
     # docs/maintain/development.md.
     environment: reconcile

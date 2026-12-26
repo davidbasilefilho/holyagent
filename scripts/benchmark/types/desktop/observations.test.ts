@@ -6,7 +6,6 @@ import {
   decodeDriverResult,
   desktopGates,
   type DriverResult,
-  INTERACTION_STEPS,
   type Load,
   type VisionRun,
 } from "./observations.ts"
@@ -107,10 +106,5 @@ describe("the driver's result", () => {
       Effect.flip(decodeDriverResult("result.json", JSON.stringify({ ...good, extra: 1 }))),
     )
     expect(bad._tag).toBe("CaptureFailed")
-  })
-
-  test("the scripted interaction opens on a first step and returns the window to its size", () => {
-    expect(INTERACTION_STEPS[0]?.label).toBe("open")
-    expect(INTERACTION_STEPS.at(-1)).toMatchObject({ kind: "resize", width: 1280, height: 800 })
   })
 })

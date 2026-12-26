@@ -295,6 +295,10 @@ export const acceptanceFrom = (
 const section = (heading: string, items: ReadonlyArray<string>): ReadonlyArray<string> =>
   items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)]
 
+/** Heads the Intent's requirements in a reviewer's brief. */
+const REQUESTED =
+  "What the user asked for, as recorded (judge the work against it too; report what it asks and the work leaves out, and what the work adds that it does not ask for)"
+
 const PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/
 
 /**
@@ -318,13 +322,12 @@ export const HEADLESS_SCREEN_LINE =
   "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it."
 
 /**
- * The standing rule every brief carries: where the repository has CI, the full test suite, builds
- * and repo-wide validation are left to CI on any local machine, whether or not the user forbade
- * local runs, while the targeted tests of what the specialist changed still run. The root rules
- * hold the same rule for the root's own work.
+ * The standing rule every brief carries: the quick checks of what the specialist changed run here,
+ * and where the repository has CI the full test suite and the slow checks are left to it. The root
+ * rules hold the same rule for the root's own work.
  */
 export const CI_RULE_LINE =
-  "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run the project's checks that exercise your change, and the full suite only when this Assignment asks for it: the root has it run once per branch. A project instruction that requires a local run outranks this rule."
+  "Standing rule: run here the checks that answer quickly for your change (type-check, lint, format, the build and the tests of what changed), and show that a fix fails before and passes after. Where the repository has CI, leave the full test suite, and any check that is slow or needs another platform, to CI and report it as left to CI. The user may be working on this machine: run checks one at a time at low priority, and leave to CI one that would load it for long. With no CI, run the full suite only when this Assignment asks for it: the root has it run once per branch. The user's limit or a project instruction on what runs locally outranks this rule."
 
 /** The work tree a brief sends its specialist to: its top folder and, when it has one, its branch. */
 export interface BriefWorkTree {
@@ -341,8 +344,10 @@ export interface BriefWorkTree {
  * the evidence labels, each to be supported by its id. With `workTree`, the work tree line follows
  * the objective and the ownership paths are absolute under it, so a specialist whose session starts
  * elsewhere still works in the right checkout. With `methods`, the folder of the host's method
- * references, the line of {@link methodLine} names the ones the role reads. It is the text of the
- * brief file, which the root never reads or re-emits: it sends {@link dispatchPrompt}.
+ * references, the line of {@link methodLine} names the ones the role reads. A reviewer also gets
+ * the Intent's requirements (`requested`), so it judges the request and not only the root's
+ * summary. It is the text of the brief file, which the root never reads or re-emits: it sends
+ * {@link dispatchPrompt}.
  */
 export const renderPrompt = (
   assignment: Assignment,
@@ -350,6 +355,7 @@ export const renderPrompt = (
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
   methods?: string,
+  requested: ReadonlyArray<string> = [],
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
@@ -362,6 +368,7 @@ export const renderPrompt = (
       : [
           `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`,
         ]),
+    ...(assignment.roleTask.startsWith("Reviewer.") ? section(REQUESTED, requested) : []),
     ...section("Scope", assignment.scope),
     ...section("Constraints", assignment.constraints),
     ...section(
@@ -389,8 +396,8 @@ export const renderPrompt = (
     ...section(
       "Goal criteria this Assignment serves (the goal's definition of better)",
       goal.map(
-        ({ id, text, kind, threshold }) =>
-          `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`,
+        ({ id, text, kind, threshold, stretch }) =>
+          `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`,
       ),
     ),
     ...(goal.length === 0
@@ -429,9 +436,10 @@ export const briefText = (
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
   methods?: string,
+  requested: ReadonlyArray<string> = [],
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent, goal, workTree, methods)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

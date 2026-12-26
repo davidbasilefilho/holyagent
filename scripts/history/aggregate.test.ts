@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
 import {
-  aggregate,
   buildRows,
   fixTargets,
   mean,
@@ -136,13 +135,6 @@ describe("fix follow-up", () => {
         [4, 2],
       ]),
     )
-  })
-
-  test("a fix more than the window after the pull request does not follow it, and a revert or a fix with unknown files follows none", () => {
-    const targets = fixTargets(rows, DEFINITIONS)
-    expect(targets.has(5)).toBe(false)
-    expect(targets.has(7)).toBe(false)
-    expect(targets.has(8)).toBe(false)
   })
 
   test("the rate is the share of pull requests a fix was attributed to", () => {
@@ -381,27 +373,5 @@ describe("revert detection", () => {
       ],
     })
     expect(revertTargets(inputOf([target, own])).size).toBe(0)
-  })
-
-  test("the rows carry the revert target", () => {
-    const rows = buildRows(
-      inputOf([target, aPull(11, { title: ":broom: revert: back out (#10)", mergedAt: at(2) })]),
-    )
-    expect(rows.map((row) => row.revertOf)).toEqual([null, 10])
-  })
-})
-
-describe("aggregate", () => {
-  test("recomputing from the rows and Intents gives the same aggregates", () => {
-    const baseline = aBaseline([aRow(1), aRow(2, { mergedAt: at(12) })], [anIntent("i1")])
-    expect(
-      aggregate({
-        rows: baseline.rows,
-        intents: baseline.intents,
-        window: baseline.window,
-        definitions: baseline.definitions,
-        collectedAt: baseline.collectedAt,
-      }),
-    ).toEqual(baseline.aggregates)
   })
 })

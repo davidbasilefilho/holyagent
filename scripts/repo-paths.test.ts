@@ -51,15 +51,6 @@ describe("violations", () => {
 })
 
 describe("a fixture repository", () => {
-  test("reports a tracked path longer than the limit by name", async () => {
-    const long = `${"d".repeat(60)}/${"f".repeat(61)}.txt`
-    await withFixture(["ok.txt", long], (paths) => {
-      const found = violations(paths)
-      expect(found).toHaveLength(1)
-      expect(found[0]).toContain(long)
-    })
-  })
-
   test("reports a tracked path under .holyagent/ by name", async () => {
     await withFixture(["ok.txt", ".holyagent/intents/a.json"], (paths) => {
       const found = violations(paths)

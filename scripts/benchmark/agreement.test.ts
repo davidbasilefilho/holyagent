@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { agreementCommand, renderAgreement, roundAgreement } from "./agreement.ts"
+import { agreementCommand, roundAgreement } from "./agreement.ts"
 import { GROUP_IDS, HUMAN_GROUPS } from "./scores.ts"
 import type { Versus } from "./scores.ts"
 
@@ -164,27 +164,6 @@ describe("the agreement of a person and the judge", () => {
     await rm(join(round, "human", "person.json"))
     expect((await Effect.runPromise(Effect.flip(roundAgreement(round)))).message).toContain(
       "holds no human file",
-    )
-  })
-})
-
-describe("the agreement report", () => {
-  test("prints the agreement count and each part, and says what to do", async () => {
-    await write(
-      personFile([
-        personVision(1, 900, "worse"),
-        ...[2, 3, 4, 5].map((v) => personVision(v, 600, "equal")),
-      ]),
-      judgeFile(same(500), same(500)),
-    )
-    const text = renderAgreement("r", await agreements())
-    expect(text).toContain("r, person: 16 of 20 cells agree, 4 part strongly")
-    expect(text).toContain(
-      "holyagent-web-r1 vision 1 Look: person 900, judge 500 (400 points apart)",
-    )
-    expect(text).toContain("re-evaluate the judge")
-    expect(renderAgreement("r", [{ evaluator: "p", compared: 20, strong: [] }])).toContain(
-      "20 of 20 cells agree, 0 part strongly",
     )
   })
 })

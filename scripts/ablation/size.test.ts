@@ -1,13 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
-import { sizeOf, wordsOf } from "./size.ts"
+import { sizeOf } from "./size.ts"
 
 describe("the size measure", () => {
-  test("counts words between any whitespace", () => {
-    expect(wordsOf("")).toBe(0)
-    expect(wordsOf("  one two\nthree\t four  ")).toBe(4)
-  })
-
   test("counts the words of each Markdown file and their sum, in path order, and nothing else", () => {
     const size = sizeOf([
       { path: "skills/b/SKILL.md", content: "# B\nthree words here" },

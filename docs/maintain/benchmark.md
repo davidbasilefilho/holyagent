@@ -55,6 +55,7 @@ A round runs real sessions for hours, on your own Claude Code login and plan. Yo
 | `--type <web\|tui\|desktop>`       | What the agent builds. `web` by default                                                   |
 | `--out <folder>`                   | Where the round is kept while it runs. `~/holyagent-benchmark` by default                 |
 | `--repeats <n>`                    | How many runs of each condition. 1 by default ([the repeat rule](#the-repeat-rule))       |
+| `--parallel <n>`                   | How many sessions run at once. 2 by default, so the two of a repeat share the machine     |
 | `--timeout-minutes <n>`            | How long one session may run. 90 by default                                               |
 | `--max-wait-minutes <n>`           | How long to wait for a plan limit to reset. 330 by default                                |
 | `--no-reuse`                       | Runs the baseline again, even when a stored run would do                                  |
@@ -105,13 +106,13 @@ Each run is one unattended Claude Code session. It starts from a fresh copy of t
 
 The session builds five different designs of it, called **visions**. Vision N follows brief N of a [fixed set](#the-vision-briefs), the same for both conditions, so you can compare vision 3 with vision 3. The prompt asks for interaction, fluid and restrained motion and accessibility, and for visions that differ in layout, type, color and motion, not only in palette. It also names every automatic check the work will face.
 
-The runs go one after another. Installed packages are shared through a cache that only the runner writes, so one session cannot influence the next.
+The two runs of a repeat go side by side, so both have the same machine and the round takes the time of one. Installed packages are shared through a cache that only the runner writes, so one session cannot influence the next.
 
 ### Artifact types
 
 | Type      | What the agent builds                                                                                                                                            | Prompt            | Starter      | Rubric and judge prompt          | HolyAgent skill            | Captured as                                                                                                                                                             |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | -------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web`     | A Next.js static export with five routes                                                                                                                         | `tide-v3`         | `web-v3`     | `web-v7`, `judge-web-v9`         | `holyagent:web-design`     | Screenshots at 375, 768 and 1280 px and a browser video ([web capture](#web-capture))                                                                                   |
+| `web`     | A Next.js static export with five routes                                                                                                                         | `tide-v4`         | `web-v3`     | `web-v7`, `judge-web-v9`         | `holyagent:web-design`     | Screenshots at 375, 768 and 1280 px and a browser video ([web capture](#web-capture))                                                                                   |
 | `tui`     | An OpenTUI app with Solid, five visions chosen by an argument, replayed in the results app in Geist Mono                                                         | `tide-tui-v2`     | `tui-v1`     | `tui-v2`, `judge-tui-v4`         | `holyagent:tui-design`     | Frames as text and per-cell styles at 80x24, 120x40 and 160x50, pictures of them and a replayed video ([terminal capture](#terminal-capture))                           |
 | `desktop` | An Electron app (React with the React Compiler, Base UI and Tabler Icons), five visions chosen by an argument, in a sandboxed window with a typed preload bridge | `tide-desktop-v2` | `desktop-v1` | `desktop-v2`, `judge-desktop-v4` | `holyagent:desktop-design` | Pictures of the window at 800x600, 1280x800 and 1680x1050, pictures of the key steps of a scripted interaction and its recordings ([desktop capture](#desktop-capture)) |
 
@@ -155,10 +156,11 @@ A **brief** gives one vision its concept and its direction for layout, type, col
 
 The price is that the benchmark no longer says how well an agent finds good ideas. It says how well it carries out a given one.
 
-A set is a file in `scripts/benchmark/briefs/`, with five briefs and how they were made. `pins.json` holds its hash, and an edited set is refused. Every type uses `visions-v3` since round web-5:
+A set is a file in `scripts/benchmark/briefs/`, with five briefs and how they were made. `pins.json` holds its hash, and an edited set is refused. Every type uses `visions-v4`, and rounds web-5 to web-21 used `visions-v3`:
 
 | Set          | Where it comes from                                                                                               |
 | ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `visions-v4` | `visions-v3` with Punch in four inks on card stock instead of one yellow on black and white                       |
 | `visions-v3` | The five HolyAgent visions of `2026-12-web-3`, which the maintainer rated best, adjusted where two were too alike |
 | `visions-v2` | Three of those and two of the baseline's. No round uses it                                                        |
 | `visions-v1` | Written by the generation prompt. Used by `2026-12-web-4`                                                         |
@@ -572,7 +574,9 @@ A run from before telemetry existed counts as `missing`, never as an estimate. T
 
 ## What a round costs
 
-A round uses your plan. These are the costs the sessions of round 2 (`2026-12-web-2`) reported at API prices, not a bill:
+A round uses your plan. Each run shows its cost three ways. The API-equivalent cost is its tokens at API prices. The other two are what it took of Claude Max 5x ($100 a month) and of Claude Ultra ($200 a month), in dollars and as a share of the month: that same cost divided by how many dollars of API use a dollar of the plan gives, which [MyPriors](https://mypriors.com/subsidies) measures for each model and prices its own tasks with. It assumes the plan is used in full. Claude plans have doubled limits until January 3, 2027, and the measure counts that, so read the page again after it. The numbers are in `scripts/benchmark/plan-value.csv`, and `mise run benchmark -- plan-value` reads them again. Every round is priced with the same ones, so rounds can be compared.
+
+These are the API-equivalent costs the sessions of round 2 (`2026-12-web-2`) reported, not a bill:
 
 | Run       | Cost   | Turns | Output tokens | Cache reads | Session time      |
 | --------- | ------ | ----- | ------------- | ----------- | ----------------- |

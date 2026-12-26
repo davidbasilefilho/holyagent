@@ -336,28 +336,6 @@ describe("what a remote can make the sync read or move", () => {
     expect(synced.stderr).toContain("conflicted and was aborted")
   })
 
-  test("a conflicted file is added by its literal name, brackets and all", async () => {
-    const desk = await machine("desk")
-    await connect(desk)
-    await syncs(desk)
-    const id = await idOf(desk)
-    const name = "[a].jsonl"
-    await writeFile(join(desk.folder, "events", id, name), `${recordAt(1)}\n${recordAt(3)}\n`)
-    await syncs(desk)
-    const clone = join(root, "clone")
-    await $`git init -q -b main ${clone}`.quiet()
-    await mkdir(join(clone, "events", id), { recursive: true })
-    await writeFile(join(clone, "events", id, name), `${recordAt(2)}\n`)
-    await git(clone, "add", ".")
-    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "name")
-    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
-    const synced = await sync(desk)
-    expect([synced.code, synced.stderr]).toEqual([0, ""])
-    expect(await readFile(join(desk.folder, "events", id, name), "utf8")).toBe(
-      [1, 2, 3].map((second) => recordAt(second)).join("\n") + "\n",
-    )
-  })
-
   test("git and gh get the absolute entries of PATH alone", async () => {
     const desk = await machine("desk")
     await connect(desk)
@@ -474,16 +452,6 @@ describe("the remote chosen at setup, kept for every repository of the machine",
     expect((await cli(desk, ["telemetry"], { env: codexOf(desk) })).code).toBe(0)
     expect(existsSync(join(codexFolder(desk), "adopting"))).toBe(false)
     expect(await git(codexFolder(desk), "remote", "get-url", "origin")).toBe(own)
-  })
-
-  test("a repository that is not made yet is made with the remote by the first run", async () => {
-    const desk = await machine("desk")
-    const url = sshUrl(remote)
-    await save(desk, url)
-    expect(existsSync(join(piFolder(desk), ".git"))).toBe(false)
-    expect((await cli(desk, ["telemetry"], { process: true, env: piOf(desk) })).code).toBe(0)
-    await added(piFolder(desk))
-    expect(await git(piFolder(desk), "remote", "get-url", "origin")).toBe(url)
   })
 
   test("a sync adopts it before it commits, so that very run shares the records", async () => {

@@ -8,7 +8,7 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/5scb4m83.js";
+} from "./chunks/vbj6w80w.js";
 import"./chunks/001vp9d0.js";
 import {
   StateIo,
@@ -19,28 +19,26 @@ import {
   readJson,
   encodeJson,
   commitFile
-} from "./chunks/grkenqs0.js";
+} from "./chunks/thep452r.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
   roleTaskReading,
   AgentKind,
   LaunchEffort
-} from "./chunks/vnxpasdb.js";
+} from "./chunks/vx98jhkb.js";
 import {
   stateDirectory,
   hillclimbsFolder,
   hillclimbFile,
   localFile
-} from "./chunks/a5hnzyz2.js";
+} from "./chunks/ms2hd442.js";
 import {
   compareShip,
   UnknownRecord,
   InvalidDraft,
+  problemsOf,
   decodeInput,
-  Text,
-  Revision,
-  Timestamp,
   findIntent,
   findAssignment,
   requireOpen,
@@ -48,8 +46,12 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/0f925fsd.js";
-import"./chunks/256sfbhc.js";
+} from "./chunks/d5s44q6a.js";
+import {
+  Text,
+  Revision,
+  Timestamp
+} from "./chunks/pxwtvq5m.js";
 import"./chunks/qyx90ddz.js";
 import {
   currentTimeMillis,
@@ -71,17 +73,22 @@ import {
   UNKNOWN,
   sumUsage,
   usageView,
-  CriterionInput,
+  Dimension,
   AssignmentState,
   roleOfAssignment,
   launchOfAssignment,
   runnerOf,
   IMMUTABLE_ASSIGNMENT_FIELDS,
+  heavySlots,
   raiseTier,
   isLiveLease,
   leaseDirectory,
+  heavyWork,
+  readMachine,
+  minutesSince,
   releaseOwnLeasesSync,
   signalGroup,
+  giveWay,
   withLease,
   withAnswers,
   WorkTree,
@@ -104,9 +111,7 @@ import {
   IMMUTABLE_INTENT_FIELDS,
   branchesOf,
   pullsOf,
-  droppableBranches,
   readState,
-  readOpenState,
   updateState,
   decode,
   withState,
@@ -155,6 +160,7 @@ import {
   plainText,
   describeFailure,
   INPUT_FLAG,
+  scanFlags,
   readFlags,
   parseArgs,
   stringFlag,
@@ -175,15 +181,15 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/hry9zcpf.js";
+} from "./chunks/zgs1wtq3.js";
 import {
   pathProblem,
   toPosix
-} from "./chunks/rnh1e7hj.js";
+} from "./chunks/szpvzqhy.js";
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/8vz7gdcy.js";
+} from "./chunks/4fbadd1v.js";
 import {
   isSemver,
   readJson2,
@@ -191,7 +197,7 @@ import {
   readStdin,
   spawnProcess,
   mainScript
-} from "./chunks/9pnyj2zj.js";
+} from "./chunks/c57v91ez.js";
 import {
   Usage
 } from "./chunks/0306vw5n.js";
@@ -206,35 +212,35 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/3hb21zrb.js";
+} from "./chunks/8e6d25nh.js";
 import"./chunks/w0h2pqhq.js";
-import"./chunks/qmvp4ptq.js";
+import"./chunks/e93tspec.js";
 import {
   detectForm
-} from "./chunks/r6qqy4as.js";
+} from "./chunks/spp7rvpz.js";
 import"./chunks/hehntjev.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/dc0t4fcf.js";
-import"./chunks/d5y7jjd9.js";
-import"./chunks/scyr3942.js";
+} from "./chunks/npkmhaqk.js";
+import"./chunks/5ph6nytd.js";
+import"./chunks/9ec8p5e8.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/5sap5yfz.js";
+} from "./chunks/5jq7hxsm.js";
 import {
   oneLine
 } from "./chunks/hfa5fzn9.js";
 import {
   shellLive
-} from "./chunks/1k2v1hev.js";
+} from "./chunks/tr1y3ea3.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/k109wv5e.js";
+} from "./chunks/bxygcq5m.js";
 import {
   version
 } from "./chunks/b22h60wr.js";
@@ -247,7 +253,6 @@ import {
   Literal,
   Unknown,
   String2,
-  Number2,
   Boolean2,
   Struct,
   Record,
@@ -263,7 +268,7 @@ import {
   isMinLength,
   isMaxLength,
   fromJsonString
-} from "./chunks/kx5ebs4s.js";
+} from "./chunks/407yba3m.js";
 import {
   TaggedError
 } from "./chunks/09dzbtjw.js";
@@ -336,11 +341,12 @@ var assignmentRow = (row) => ({
   objective: oneLine(row.objective)
 });
 var goalView = (goal) => present({
-  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present({
+  criteria: goal.criteria.map(({ id, source, why, kind, threshold, stretch, text }) => present({
     id,
     source: source === "user" ? "user" : `addition: ${why ?? ""}`,
     kind,
     threshold,
+    stretch,
     text
   })),
   assumptions: goal.assumptions,
@@ -549,7 +555,7 @@ var arguments_ = (call, usage, spec, positionals) => readFlags(call.args.positio
 })));
 var short = (sha) => sha.slice(0, 7);
 var COMMIT_USAGE = "vcs commit -m <headline> [-m <body>] -- <paths\u2026>";
-var PR_USAGE = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]";
+var PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>]";
 var VCS_COMMANDS = [
   {
     path: ["vcs", "commit"],
@@ -612,6 +618,7 @@ var VCS_COMMANDS = [
     summary: "Create a pull request from the current branch, or update one, through the REST API, and record it on the Intent in use",
     notes: [
       "the title and body get the same message check as a commit",
+      "--body takes the text itself, line breaks included, so no file has to be written; in a shell, single-quote it, so that backticks and $ stay text; --body-file reads one inside the project that Git does not ignore",
       "a notice field appears when the new pull request's branch changes stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide"
     ],
     flags: {},
@@ -621,6 +628,7 @@ var VCS_COMMANDS = [
       const args = yield* arguments_(call, PR_USAGE, {
         base: { kind: "one" },
         title: { kind: "one" },
+        body: { kind: "one" },
         "body-file": { kind: "one" },
         update: { kind: "one" }
       }, 0);
@@ -637,10 +645,12 @@ var VCS_COMMANDS = [
       }
       const base = valueOf(args, "base");
       const title = valueOf(args, "title");
+      const body = valueOf(args, "body");
       const bodyFile = valueOf(args, "body-file");
       return yield* pr(yield* coreContext(call), call.root, call, {
         ...base === undefined ? {} : { base },
         ...title === undefined ? {} : { title },
+        ...body === undefined ? {} : { body },
         ...bodyFile === undefined ? {} : { bodyFile },
         ...update === undefined ? {} : { update }
       });
@@ -707,7 +717,7 @@ var DRAFT_NOTES = [
 var SHIP_NOTE = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.";
 var GOAL_NOTES = [
   "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
-  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]` or `[<kind>|<threshold>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%] p95 latency of /search'. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
+  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<threshold>]` or `[<kind>|<threshold>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The threshold is the target, which has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
   "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material."
 ];
 var usages = {
@@ -720,11 +730,11 @@ var usages = {
     ]
   },
   "intent update": {
-    usage: "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+    usage: "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
-      "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
-      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
+      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES
@@ -796,20 +806,21 @@ var toggle = { kind: "switch" };
 var value = (args, name) => args.values[name]?.[0];
 var invalid = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` });
 var readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError((error) => invalid(usage, error.message)));
-var decode2 = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error" })(input).pipe(mapError((error) => invalid(usage, error.message)));
+var decode2 = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError((error) => invalid(usage, problemsOf(error))));
 var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail3(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
-var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/;
+var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]|]*)(?:\|([^\]]*))?)?\]\s*([\s\S]*)$/;
 var ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
 var CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
 var criterionSpec = (raw) => {
   const parts = CRITERION_MARKER.exec(raw);
   if (parts === null)
     return { text: raw };
-  const text = parts[3] ?? "";
+  const text = parts[4] ?? "";
   return {
     ...text.trim() === "" ? {} : { text },
     kind: parts[1],
-    ...parts[2] === undefined ? {} : { threshold: parts[2].trim() }
+    ...parts[2] === undefined ? {} : { threshold: parts[2].trim() },
+    ...parts[3] === undefined ? {} : { stretch: parts[3].trim() }
   };
 };
 var additionSpec = (raw) => {
@@ -827,7 +838,7 @@ var goalFields = (args, usage) => gen(function* () {
     const parts = CRITERION_EDIT.exec(raw);
     const spec = criterionSpec(parts?.[2] ?? "");
     if (parts === null || (spec.text ?? "").trim() === "" && !("kind" in spec))
-      return yield* invalid(usage, "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>]<text>, for example c1=[metric|p95 -20%]");
+      return yield* invalid(usage, "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>|<stretch>]<text>, for example c1=[metric|p95 -20%]");
     edits.push({ id: parts[1] ?? "", ...spec });
   }
   const removals = args.values["remove-criterion"];
@@ -937,13 +948,12 @@ var intentInput = (command, argv, usage) => gen(function* () {
     return yield* invalid(usage, "Missing --objective");
   if (ship !== undefined && clearShip)
     return yield* invalid(usage, "Use either --ship or --clear-ship");
-  if (clear && requested !== undefined)
-    return yield* invalid(usage, "Use either --requirement or --clear-requirements");
-  const requirements = clear ? [] : requested;
-  const requirementEdit = create ? undefined : yield* itemEdit(args, usage, "requirement");
+  const edited = create ? undefined : yield* itemEdit(args, usage, "requirement");
+  const requirements = create ? requested : clear ? requested ?? [] : undefined;
+  const requirementEdit = create || clear || requested === undefined ? edited : { ...edited, add: [...requested, ...edited?.add ?? []] };
   const assumptionEdit = create ? undefined : yield* itemEdit(args, usage, "assumption");
   if (requirementEdit !== undefined && requirements !== undefined)
-    return yield* invalid(usage, "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other");
+    return yield* invalid(usage, "--clear-requirements drops the whole list, so it cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other, or give the new list with --requirement");
   const goal = yield* goalFields(args, usage);
   if (objective === undefined && status === undefined && ship === undefined && !clearShip && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
     return yield* invalid(usage, "Supply --objective, --status, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
@@ -986,22 +996,33 @@ var draftFlags = {
   "intent-id": one,
   "intent-revision": one
 };
-var decodeCriterion = (raw, usage) => {
+var CRITERION_SHAPE = `<blocking|advisory>:<dimension>:<text>, for example "blocking:behavior:Reject malformed input" (dimensions: ${Dimension.literals.join(", ")})`;
+var criterionOf = (raw) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
-  return parts === null ? fail3(invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode2(CriterionInput, { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] }, usage);
+  return parts === null ? undefined : { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] };
+};
+var STAND_IN = {
+  roleTask: "Worker.implementation",
+  objective: "missing",
+  criterion: { blocking: true, dimension: "behavior", text: "missing" }
 };
 var assignmentInput = (command, argv, usage) => gen(function* () {
   const dispatching = command === "assignment dispatch";
-  const args = yield* readAgentFlags(argv, {
+  const { problems: misread, ...args } = scanFlags(argv, {
     ...draftFlags,
     ...dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }
-  }, usage);
-  yield* withoutPositionals(args, usage);
+  });
+  const problems = [
+    ...misread,
+    ...args.positionals.length === 0 ? [] : ["Unexpected positional arguments. Pass values with named flags."]
+  ];
   const ids = args.values["id"];
   const file = value(args, "file");
   const workTree = value(args, "work-tree");
   const withTree = (input) => workTree === undefined ? input : { ...input, workTree };
   if (ids !== undefined || file !== undefined) {
+    if (problems.length > 0)
+      return yield* invalid(usage, problems.join("; "));
     const named = file === undefined ? "id" : "file";
     const others = Object.keys(args.values).filter((name) => name !== "work-tree" && name !== named);
     if (others.length > 0 || args.switches.size !== 0 || ids !== undefined && file !== undefined)
@@ -1023,27 +1044,32 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   const role = value(args, "role");
   const givenCriteria = args.values["criterion"];
   if (roleTask === undefined)
-    return yield* invalid(usage, "Missing --role-task");
+    problems.push("Missing --role-task");
   if (objective === undefined)
-    return yield* invalid(usage, "Missing --objective");
+    problems.push("Missing --objective");
   if (givenCriteria === undefined)
-    return yield* invalid(usage, "Missing --criterion");
-  const criteria = yield* forEach(givenCriteria, (criterion) => decodeCriterion(criterion, usage));
+    problems.push(`Missing --criterion ${CRITERION_SHAPE}`);
+  const criteria = (givenCriteria ?? []).map((given) => {
+    const criterion = criterionOf(given);
+    if (criterion === undefined)
+      problems.push(`--criterion "${given}" expects ${CRITERION_SHAPE}`);
+    return criterion ?? STAND_IN.criterion;
+  });
   const operationalPaths = args.values["operational-path"];
   const followUpOf = value(args, "follow-up-of");
   const intentId = value(args, "intent-id");
   const revision = value(args, "intent-revision");
   if (revision !== undefined && (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))))
-    return yield* invalid(usage, "--intent-revision expects a positive safe integer");
+    problems.push("--intent-revision expects a positive safe integer");
   const list = (flag) => args.values[flag] ?? [];
   const serves = (args.values["serves"] ?? []).flatMap((given) => given.split(",").map((part) => part.trim()));
   if (serves.some((part) => part === ""))
-    return yield* invalid(usage, "--serves expects criterion ids such as c1,c3");
+    problems.push("--serves expects criterion ids such as c1,c3");
   const draft = {
-    roleTask,
+    roleTask: roleTask ?? STAND_IN.roleTask,
     ...role === undefined ? {} : { role },
-    objective,
-    criteria,
+    objective: objective ?? STAND_IN.objective,
+    criteria: givenCriteria === undefined ? [STAND_IN.criterion] : criteria,
     scope: list("scope"),
     constraints: list("constraint"),
     evidence: list("evidence"),
@@ -1062,10 +1088,13 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
     ...args.switches.has("screen") ? { screen: true } : {}
   };
-  const hint = readRoleTask(roleTask)?.hint;
+  const input = yield* decode2(schemas.create, draft, usage).pipe(mapError((error) => invalid(usage, [...problems, error.message].join("; "))));
+  if (problems.length > 0)
+    return yield* invalid(usage, problems.join("; "));
+  const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint;
   return {
     argv: args.switches.has("id-only") ? ["--id-only"] : [],
-    input: withTree(yield* decode2(schemas.create, draft, usage)),
+    input: withTree(input),
     ...hint === undefined ? {} : { hints: [hint] }
   };
 });
@@ -1085,12 +1114,8 @@ var EDIT_LISTS = [
   { flag: "serves", field: "serves", options: { commas: true } }
 ];
 var decodeCriterionFlag = (raw) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
-  return parts === null ? fail3(invalid("assignment update", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed3({
-    blocking: parts[1]?.toLowerCase() === "blocking",
-    dimension: parts[2],
-    text: parts[3]
-  });
+  const criterion = criterionOf(raw);
+  return criterion === undefined ? fail3(invalid("assignment update", `a criterion item expects ${CRITERION_SHAPE}`)) : succeed3(criterion);
 };
 var assignmentUpdateInput = (argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, {
@@ -1281,7 +1306,7 @@ var Conversation = Struct({
 var decodeConversation = decodeUnknownOption(fromJsonString(Conversation));
 var isSubagent = (payload) => exists2(decodeConversation(payload), ({ conversationId, rootConversationId }) => rootConversationId !== undefined && rootConversationId !== conversationId);
 var rootFile = (folder) => join(folder, "agents", "holyagent.md");
-var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules: read it whole, in one call, and follow it in place of this line.`;
+var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules and is longer than one call returns: read on from the line where the first call stopped until you have the whole file, and follow it in place of this line.`;
 var agySessionContext = (env, payload = "", rootText) => {
   if (isSubagent(payload))
     return;
@@ -1695,7 +1720,7 @@ var coreCommand = (name) => (call) => gen(function* () {
       }) : error));
       if (!Array.isArray(items))
         return yield* single(items);
-      const drafts = yield* forEach(items, (item, index) => decodeUnknownEffect(typeof item === "object" && item !== null && "id" in item ? schemas.dispatch.members[0] : schemas.dispatch.members[1], { onExcessProperty: "error" })(item).pipe(mapError((error) => new InvalidDraft({ message: `Dispatch item ${index + 1}: ${error.message}` }))));
+      const drafts = yield* forEach(items, (item, index) => decodeUnknownEffect(typeof item === "object" && item !== null && "id" in item ? schemas.dispatch.members[0] : schemas.dispatch.members[1], { onExcessProperty: "error", errors: "all" })(item).pipe(mapError((error) => new InvalidDraft({ message: `Dispatch item ${index + 1}: ${problemsOf(error)}` }))));
       const launches = [];
       const failed = [];
       let firstFailure;
@@ -2315,7 +2340,7 @@ var runIntentMember = (call, pick) => gen(function* () {
   })).pipe(provide(shellLive(call.env)));
 });
 
-var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
+var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [text or {text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
 var DRAFT_NOTES2 = [
   "required: roleTask, objective and criteria; unknown fields are refused",
   "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
@@ -2333,7 +2358,7 @@ var EDIT_NOTES = [
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
   "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
-var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used";
+var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
 var DISPATCH_NOTES = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
@@ -2369,7 +2394,7 @@ var reportsNotes = (words) => words.journal === undefined ? [] : [
   "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
   ...words.reportsNote === undefined ? [] : [words.reportsNote]
 ];
-var RAISE_USAGE = "assignment raise <id> --reason <text>";
+var RAISE_USAGE = "assignment raise <id...> --reason <text>";
 var COUNCIL_USAGE = "assignment council <id> [--input <json>]";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
@@ -2456,16 +2481,17 @@ var ASSIGNMENT_COMMANDS = [
     ],
     flags: { reason: "string" },
     positionals: 1,
+    repeats: true,
     run: (call) => gen(function* () {
       const reason = yield* requiredFlag(call.args, "reason", RAISE_USAGE);
-      const id = call.args.positionals[0] ?? "";
-      const { assignment } = yield* call.update((snapshot) => raiseTier(snapshot.project, id, { reason }));
-      return present({
+      const raised = yield* forEach(call.args.positionals, (id) => call.update((snapshot) => raiseTier(snapshot.project, id, { reason })).pipe(map3(({ assignment }) => ({
         id: assignment.id,
         state: assignment.state,
         dispatchedTier: assignment.specialist?.dispatchedTier,
         raiseReason: assignment.specialist?.raiseReason
-      });
+      }))));
+      const [first] = raised;
+      return present(raised.length === 1 && first !== undefined ? first : { raised });
     })
   },
   {
@@ -2622,7 +2648,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/wvafsn0p.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/cca473r1.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2645,7 +2671,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/wg46gqyy.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/mx7w05v3.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2691,8 +2717,9 @@ var HillclimbCriterion = Struct({
   why: optionalKey(AdditionWhy),
   kind: CriterionKind,
   threshold: optionalKey(Line2),
+  stretch: optionalKey(Line2),
   checks: ArraySchema(CheckId).check(isMinLength(1), isMaxLength(20))
-}).check(makeFilter((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+}).check(makeFilter((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
 var HillclimbStop = Struct({
   target: optionalKey(Line2),
   noGain: optionalKey(Int.check(isBetween({ minimum: 1, maximum: 50 }))),
@@ -2717,7 +2744,7 @@ var textsOf = (fields) => [
   fields.trigger,
   fields.objective,
   fields.record,
-  ...fields.criteria.flatMap((c) => [c.text, ...c.threshold === undefined ? [] : [c.threshold]]),
+  ...fields.criteria.flatMap((c) => [c.text, c.threshold, c.stretch].filter((text) => text !== undefined)),
   ...fields.checks.flatMap((c) => [
     c.judges,
     ...c.command === undefined ? [] : [c.command],
@@ -2800,13 +2827,15 @@ var intentDraftOf = (record) => ({
   criteria: record.criteria.filter((criterion) => criterion.source === "user").map((criterion) => ({
     text: criterion.text,
     kind: criterion.kind,
-    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold }
+    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold },
+    ...criterion.stretch === undefined ? {} : { stretch: criterion.stretch }
   })),
   additions: record.criteria.filter((criterion) => criterion.source === "addition").map((criterion) => ({
     text: criterion.text,
     kind: criterion.kind,
     why: criterion.why ?? "guardrail",
-    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold }
+    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold },
+    ...criterion.stretch === undefined ? {} : { stretch: criterion.stretch }
   }))
 });
 var codexGoal = (record, where) => {
@@ -2920,13 +2949,14 @@ var unticked = (value) => {
 };
 var list3 = (value) => value === undefined ? [] : value.split(",").map((part) => part.trim()).filter((part) => part !== "");
 var criteria = (section, entries) => forEach(entries, (item) => gen(function* () {
-  const values = yield* fieldsOf(item, section === "criteria" ? ["kind", "threshold", "checks"] : ["why", "kind", "threshold", "checks"]);
+  const values = yield* fieldsOf(item, section === "criteria" ? ["kind", "threshold", "stretch", "checks"] : ["why", "kind", "threshold", "stretch", "checks"]);
   return {
     text: item.head,
     source: section === "criteria" ? "user" : "addition",
     ...values.has("why") ? { why: values.get("why") } : {},
     kind: values.get("kind") ?? "check",
     ...values.has("threshold") ? { threshold: values.get("threshold") } : {},
+    ...values.has("stretch") ? { stretch: values.get("stretch") } : {},
     checks: list3(values.get("checks"))
   };
 }));
@@ -3012,7 +3042,8 @@ var criterionLine = (record, index) => {
   const kind = [
     criterion.source === "user" ? "user" : `addition: ${criterion.why ?? "guardrail"}`,
     criterion.kind,
-    ...criterion.threshold === undefined ? [] : [`threshold: ${flat(criterion.threshold)}`]
+    ...criterion.threshold === undefined ? [] : [`threshold: ${flat(criterion.threshold)}`],
+    ...criterion.stretch === undefined ? [] : [`stretch: ${flat(criterion.stretch)}`]
   ].join(", ");
   return `- c${index + 1} (${kind}): ${flat(criterion.text)} Judged by ${criterion.checks.join(", ")}.`;
 };
@@ -3484,7 +3515,7 @@ var userAnswer = (call, name) => gen(function* () {
     });
   return answer;
 });
-var DEFINITION_GRAMMAR = "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- threshold:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- target:`, `- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line";
+var DEFINITION_GRAMMAR = "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- threshold:`, `- stretch:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- target:`, `- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line";
 var SKILL_NOTES = [
   "an approved hillclimb is generated as hillclimb-<name>/SKILL.md in .claude/skills/ (Claude Code) and .agents/skills/ (Pi and Codex) of the work tree, excluded from git through .git/info/exclude in every state mode; the output names the path to read now (`read`) and says when the session lists it",
   "a generated file records a hash of its own text: one edited by hand is refused (HillclimbSkillRefused) until --force replaces it, and a skill folder HolyAgent did not generate is never overwritten",
@@ -3591,41 +3622,12 @@ var HILLCLIMB_COMMANDS = [
   }
 ];
 
-var DropFile = Struct({
-  revision: Revision,
-  at: Number2,
-  request: Text,
-  branches: ArraySchema(Text)
-});
-var DROP_WINDOW_MS = 60 * 60 * 1000;
-var dropFile = (directory, intentId) => localFile(directory, `drops/${intentId}.json`);
-var markDrop = (directory, intent, request, branches) => gen(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(dropFile(directory, intent.id), yield* encodeJson(DropFile, {
-    revision: intent.revision,
-    at: yield* currentTimeMillis,
-    request,
-    branches
-  }));
-});
-
-var defaultBranches = gen(function* () {
-  const remote = (yield* gitMaybe([
-    "symbolic-ref",
-    "-q",
-    "--short",
-    "refs/remotes/origin/HEAD"
-  ]))?.replace(/^origin\//, "");
-  const initial = yield* gitMaybe(["config", "--get", "init.defaultBranch"]);
-  return [remote, initial].filter((name) => name !== undefined && name !== "");
-});
 var SHIP_VALUES = "<version>|future|whenever";
 var nowIso = currentTimeMillis.pipe(map3((ms) => new Date(ms).toISOString()));
 var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>";
 var COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
-var DROP_USAGE = "intent drop --user-answer <the user's words>";
 var userAnswer2 = (args, usage) => {
   const answer = userAnswerFlag(args);
   return answer === undefined ? fail3(new Usage({
@@ -3641,10 +3643,10 @@ var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
 var SHIP_NOTE2 = "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first";
-var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
+var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?, stretch?}], assumptions?: [text]";
 var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES2 = [
-  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
+  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check; threshold is the target, which has to be met, and stretch what to try for after it (it needs a threshold). Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
 ];
 var INTENT_COMMANDS = [
   {
@@ -3685,7 +3687,7 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
@@ -3800,39 +3802,6 @@ var INTENT_COMMANDS = [
     })
   },
   {
-    path: ["intent", "drop"],
-    usage: DROP_USAGE,
-    summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
-    notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-answer; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
-      "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
-      "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
-      "deleting a branch still needs the user to have asked for it"
-    ],
-    flags: { "user-answer": "string" },
-    renamedFlags: { "user-request": "--user-answer <the user's words>" },
-    positionals: 0,
-    run: (call) => gen(function* () {
-      const request = (yield* requiredFlag(call.args, "user-answer", DROP_USAGE)).trim();
-      if (request === "")
-        return yield* new Usage({
-          message: "Missing --user-answer: the drop is marked only for what the user asked for",
-          hint: `Quote the user's catch-up request. Usage: holyagent-cli ${DROP_USAGE}`
-        });
-      const snapshot = yield* readOpenState(call.directory);
-      const intent = yield* resolveIntent(snapshot);
-      const branches = droppableBranches(snapshot.links, intent.id, yield* defaultBranches.pipe(provide(call.vcs)));
-      yield* markDrop(call.directory, intent, request, branches);
-      return present({
-        intent: intent.id,
-        revision: intent.revision,
-        branches,
-        pulls: pullsOf(snapshot.links, intent.id).map(({ number, url }) => ({ number, url })),
-        minutes: DROP_WINDOW_MS / 60000
-      });
-    })
-  },
-  {
     path: ["intent", "use"],
     usage: "intent use <id>",
     summary: "Put an open Intent in use in this work tree",
@@ -3906,6 +3875,131 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 
 import { tmpdir as tmpdir2 } from "os";
 import { dirname as dirname3, resolve as resolve2 } from "path";
+
+import { readdir, readFile as readFile3 } from "fs/promises";
+import { join as join6, win32 } from "path";
+var MIB = 1024 ** 2;
+var card = (name, usedBytes, totalBytes, busyPercent) => ({
+  name,
+  ...Number.isFinite(usedBytes) ? { memoryUsedMiB: Number(usedBytes) / MIB } : {},
+  ...Number.isFinite(totalBytes) ? { memoryTotalMiB: Number(totalBytes) / MIB } : {},
+  ...Number.isFinite(busyPercent) ? { busyPercent: Number(busyPercent) } : {}
+});
+var output = (program, args, env, cwd = "/") => spawn(program, args, { cwd, env }).pipe(map3(({ code, stdout }) => code === 0 ? new TextDecoder().decode(stdout) : undefined), timeoutOption("10 seconds"), map3(getOrUndefined), catchDefect(() => succeed3(undefined)));
+var parseNvidiaCards = (text) => text.split(`
+`).flatMap((line) => {
+  const [busy, total, used, ...name] = line.split(",").map((part) => part.trim()).toReversed();
+  return name.length === 0 ? [] : [
+    card(name.toReversed().join(", "), Number(used || Number.NaN) * MIB, Number(total || Number.NaN) * MIB, Number(busy || Number.NaN))
+  ];
+});
+var nvidiaCards = (env) => output("nvidia-smi", ["--query-gpu=name,memory.used,memory.total,utilization.gpu", "--format=csv,noheader,nounits"], env).pipe(map3((text) => text === undefined ? undefined : parseNvidiaCards(text)));
+var NVIDIA = "0x10de";
+var VENDORS = {
+  "0x1002": "AMD",
+  "0x8086": "Intel",
+  [NVIDIA]: "NVIDIA"
+};
+var kernelCards = (folder) => gen(function* () {
+  const entries = yield* tryPromise(() => readdir(folder)).pipe(orElseSucceed(() => []));
+  const read = (entry, file) => tryPromise(() => readFile3(join6(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const figure = (text) => text === "" ? undefined : Number(text);
+  const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
+    const vendor = yield* read(entry, "vendor");
+    if (vendor === "")
+      return [];
+    const device = yield* read(entry, "device");
+    const id = `${vendor}:${device}`.replaceAll("0x", "");
+    return [
+      {
+        vendor,
+        card: card(`${VENDORS[vendor] ?? "Graphics"} card ${id}`, figure(yield* read(entry, "mem_info_vram_used")), figure(yield* read(entry, "mem_info_vram_total")), figure(yield* read(entry, "gpu_busy_percent")))
+      }
+    ];
+  }));
+  return found.flat();
+});
+var linuxCards = (env) => gen(function* () {
+  const [nvidia, kernel] = yield* all([nvidiaCards(env), kernelCards("/sys/class/drm")], {
+    concurrency: "unbounded"
+  });
+  const named = nvidia ?? [];
+  const rest = kernel.filter(({ vendor }) => vendor !== NVIDIA || named.length === 0);
+  const cards = [...named, ...rest.map((row) => row.card)];
+  return cards.length === 0 ? undefined : cards;
+});
+var parseMacCards = (text) => text.split(/^\+-o /m).slice(1).map((entry) => {
+  const figure = (name) => {
+    const found = new RegExp(`"${name}"\\s*=\\s*(\\d+)`).exec(entry)?.[1];
+    return found === undefined ? undefined : Number(found);
+  };
+  const total = figure("VRAM,totalMB");
+  return card(/"model"\s*=\s*<?"([^"]+)"/.exec(entry)?.[1] ?? /^[^\s<]+/.exec(entry)?.[0] ?? "Graphics", figure("vramUsedBytes") ?? figure("In use system memory"), total === undefined ? undefined : total * MIB, figure("Device Utilization %"));
+});
+var macCards = (env) => output("/usr/sbin/ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], env).pipe(map3((text) => text === undefined ? undefined : parseMacCards(text)));
+var WINDOWS_PROBE = `
+$ProgressPreference = 'SilentlyContinue'
+$ErrorActionPreference = 'SilentlyContinue'
+$counters = 'Win32_PerfFormattedData_GPUPerformanceCounters_'
+$adapters = @(Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\DirectX' | ForEach-Object { Get-ItemProperty $_.PSPath } |
+  Where-Object { $_.Description -and $null -ne $_.AdapterLuid } |
+  ForEach-Object { @{ name = "$($_.Description)"; luid = "$($_.AdapterLuid)"; total = "$($_.DedicatedVideoMemory)"; vendor = "$($_.VendorId)" } })
+$memory = @(Get-CimInstance ($counters + 'GPUAdapterMemory') |
+  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.DedicatedUsage)" } })
+$engines = @(Get-CimInstance ($counters + 'GPUEngine') | Where-Object { $_.UtilizationPercentage -gt 0 } |
+  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.UtilizationPercentage)" } })
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+ConvertTo-Json -Compress -Depth 3 @{ adapters = $adapters; memory = $memory; engines = $engines }
+exit 0
+`;
+var Counter = Struct({ name: String2, value: String2 });
+var WindowsProbe = fromJsonString(Struct({
+  adapters: ArraySchema(Struct({
+    name: String2,
+    luid: String2,
+    total: String2,
+    vendor: String2
+  })),
+  memory: ArraySchema(Counter),
+  engines: ArraySchema(Counter)
+}));
+var SOFTWARE_VENDOR = "5140";
+var luidOf = (value) => {
+  const luid = BigInt.asUintN(64, BigInt(/^-?\d+$/.test(value) ? value : 0));
+  const part = (half) => half.toString(16).padStart(8, "0");
+  return `luid_0x${part(luid >> 32n)}_0x${part(luid & 0xffffffffn)}_`;
+};
+var parseWindowsCards = (text) => decodeUnknownEffect(WindowsProbe)(text, { onExcessProperty: "error" }).pipe(map3(({ adapters, memory, engines }) => adapters.filter(({ vendor }) => vendor !== SOFTWARE_VENDOR).flatMap(({ name, luid, total }) => {
+  const id = luidOf(luid);
+  const own = (rows) => rows.filter((row) => row.name.toLowerCase().includes(id));
+  const used = own(memory);
+  if (memory.length > 0 && used.length === 0)
+    return [];
+  const busy = new Map;
+  for (const row of own(engines)) {
+    const engine = row.name.toLowerCase().split(id)[1] ?? "";
+    busy.set(engine, (busy.get(engine) ?? 0) + Number(row.value));
+  }
+  return [
+    card(name, used.length === 0 ? undefined : used.reduce((sum, row) => sum + Number(row.value), 0), Number(total) > 0 ? Number(total) : undefined, memory.length === 0 ? undefined : Math.min(100, Math.max(0, ...busy.values())))
+  ];
+})));
+var windowsCards = (env) => gen(function* () {
+  const system = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
+  const text = !win32.isAbsolute(system) ? undefined : yield* output(win32.join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), [
+    "-NoLogo",
+    "-NoProfile",
+    "-NonInteractive",
+    "-EncodedCommand",
+    Buffer.from(WINDOWS_PROBE, "utf16le").toString("base64")
+  ], env, system);
+  const cards = text === undefined ? undefined : yield* parseWindowsCards(text).pipe(orElseSucceed(() => {
+    return;
+  }));
+  return cards === undefined || cards.length === 0 ? (yield* nvidiaCards(env)) ?? cards : cards;
+});
+var graphicsCards = (env, platform = process.platform) => platform === "win32" ? windowsCards(env) : platform === "darwin" ? macCards(env) : linuxCards(env);
+
 var SIGNALS2 = [
   ["SIGINT", 130],
   ["SIGTERM", 143],
@@ -3939,6 +4033,7 @@ var inherited = (argv, call, group) => callback((resume) => {
     stderr: "inherit",
     detached: grouped
   });
+  call.onStart?.(child.pid);
   const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
   group.stop = stop;
   child.exited.then((code) => resume(succeed3(code)));
@@ -3952,13 +4047,52 @@ var inherited = (argv, call, group) => callback((resume) => {
 `);
   return 127;
 })));
+var shortened = (command) => {
+  const line = command.replace(/\s+/g, " ");
+  return line.length > 120 ? `${line.slice(0, 119)}\u2026` : line;
+};
+var jobRow = (job) => job === undefined ? { command: "(not described)" } : { command: job.command, folder: job.folder, minutes: minutesSince(job.since) };
+var gib = (mebibytes) => Number((mebibytes / 1024).toFixed(1));
+var leaseStatus = {
+  path: ["lease", "status"],
+  usage: "lease status",
+  summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
+  notes: [
+    "running and waiting list what goes through `lease run`, with the folder it runs in and the minutes since it started or began to wait; waiting is in the order of service. Other programs show only in the cores, memory and graphics cards",
+    "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: (call) => gen(function* () {
+    const directory = leaseDirectory(call.env, tmpdir2());
+    const [work, machine, cards] = yield* all([heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))], { concurrency: "unbounded" });
+    return {
+      running: work.running.map(jobRow),
+      waiting: work.waiting.map((job) => ({ ...jobRow(job), first: job.first })),
+      slots: heavySlots(machine),
+      cores: machine.cores,
+      ...machine.busyCores === undefined ? { loadAverage: Number(machine.loadAverage.toFixed(1)) } : { busyCores: Number(machine.busyCores.toFixed(1)) },
+      freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+      ...cards === undefined ? {} : {
+        graphicsCards: cards.map((card) => ({
+          name: card.name,
+          ...card.memoryUsedMiB === undefined ? {} : { usedMemoryGiB: gib(card.memoryUsedMiB) },
+          ...card.memoryTotalMiB === undefined ? {} : { totalMemoryGiB: gib(card.memoryTotalMiB) },
+          ...card.busyPercent === undefined ? {} : { busyPercent: card.busyPercent }
+        }))
+      }
+    };
+  })
+};
 var leaseRun = {
   path: ["lease", "run"],
-  usage: "lease run <command> [arguments\u2026]",
-  summary: "Run a heavy check (a full test suite, a build) under the machine's heavy-check lease and return its exit code",
+  usage: "lease run [--first] <command> [arguments\u2026]",
+  summary: "Run heavy work (a full test suite, a build, a job on the graphics card) under the machine's heavy-check lease and return its exit code",
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
-    "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "--first, before the command, goes ahead of the others in line, for work the user is using or waiting for now. Without it the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
@@ -3968,11 +4102,13 @@ var leaseRun = {
   raw: true,
   positionals: 0,
   run: (call) => gen(function* () {
-    const argv = call.args.positionals[0] === "--" ? call.args.positionals.slice(1) : call.args.positionals;
+    const first = call.args.positionals[0] === "--first";
+    const rest = first ? call.args.positionals.slice(1) : call.args.positionals;
+    const argv = rest[0] === "--" ? rest.slice(1) : rest;
     if (argv.length === 0)
       return yield* new Usage({
         message: "lease run needs a command to run",
-        hint: "Usage: holyagent-cli lease run -- <command> [arguments\u2026]"
+        hint: "Usage: holyagent-cli lease run [--first] -- <command> [arguments\u2026]"
       });
     const waited = [];
     const onWait = (text) => sync3(() => {
@@ -3984,17 +4120,26 @@ var leaseRun = {
     });
     const run = (lease, group) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
-      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env }, group).pipe(map3((code) => new Verbatim("", "", code)));
+      const onStart = first ? undefined : giveWay;
+      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), {
+        cwd: call.cwd,
+        env,
+        ...onStart === undefined ? {} : { onStart }
+      }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
+`, 127)))) : inherited(argv, { cwd: call.cwd, env, onStart }, group).pipe(map3((code) => new Verbatim("", "", code)));
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
     const inside = held !== "" && dirname3(resolve2(held)) === resolve2(directory) && (yield* isLiveLease(held));
-    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), { onWait });
+    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), {
+      onWait,
+      first,
+      job: { command: shortened(argv.join(" ")), folder: call.cwd }
+    });
     return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals2(directory, starting);
   })
 };
-var LEASE_COMMANDS = [leaseRun];
+var LEASE_COMMANDS = [leaseRun, leaseStatus];
 
 var NOTES = [
   "reads .holyclaude/ and .holycodex/ at the state root, whichever exist, and writes .holyagent/ records the CLI loads. It deletes nothing: the records are written where the state mode keeps them, on the state branch in the branch mode (the legacy folders are read at the work tree root, the records written in the state worktree) and in the work tree's .holyagent/ otherwise, and removing the legacy folders is left to the root. It lists the project files that name a legacy folder (lint and format ignore lists, for example) without editing them, so the root can point them at .holyagent/",
@@ -4069,7 +4214,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/nma7esm5.js"));
+var detectModule = () => promise(() => import("./chunks/ypyeax87.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4108,7 +4253,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/f83f84ac.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/rnag0xty.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4328,12 +4473,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/3ycsn4k9.js"));
-var scheduler = () => promise(() => import("./chunks/anptdfaq.js"));
+var repository = () => promise(() => import("./chunks/7d2a2y2h.js"));
+var scheduler = () => promise(() => import("./chunks/9kjeysd1.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/51te85yt.js")),
-  promise(() => import("./chunks/f5edba6w.js"))
+  promise(() => import("./chunks/rmrb8md7.js")),
+  promise(() => import("./chunks/tfk78ev9.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -4399,8 +4544,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/0gz9fy2c.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/3tngqz49.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/sqb91spq.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/y56hgp7k.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -4539,7 +4684,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/g6pz4eat.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/jk59nan4.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -4570,10 +4715,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/sjv45pcy.js")),
+  promise(() => import("./chunks/2vbh8tqk.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/4xkrxkhr.js"));
+var meterModule = () => promise(() => import("./chunks/t7e8a6we.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4668,8 +4813,8 @@ var compact = (message) => message.replace(LITERAL_RUN, (run) => {
   const choices = run.split(" | ");
   return `${choices.slice(0, 3).join(" | ")} | \u2026 (${choices.length} choices)`;
 });
-var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${error.message}`) });
-var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect(pick(raw), { onExcessProperty: "error" })(raw).pipe(mapError((error) => invalidInput(source, error)));
+var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${problemsOf(error)}`) });
+var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect(pick(raw), { onExcessProperty: "error", errors: "all" })(raw).pipe(mapError((error) => invalidInput(source, error)));
 var decodeJsonInputBy = (text, pick, source) => decodeUnknownEffect(fromJsonString(Unknown))(text).pipe(mapError((error) => invalidInput(source, error)), flatMap((raw) => decodeInputValueBy(raw, pick, source)));
 var payloadOf = (host, inline) => gen(function* () {
   if (inline === undefined)
@@ -5009,12 +5154,13 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   const usage = agentPorts === undefined ? command.usage : agentPorts.help(command.path)?.usage ?? command.usage;
   const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags, command.renamedFlags);
   const count = args.positionals.length;
-  if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1))
+  if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1) && !(command.repeats && count > command.positionals))
     return yield* new Usage({
       message: `Expected ${command.positionals} argument(s), got ${count}`,
       hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`
     });
-  yield* refuseBadId(command.path, args.positionals[0]);
+  for (const id of command.repeats ? args.positionals : args.positionals.slice(0, 1))
+    yield* refuseBadId(command.path, id);
   const emitted = [];
   const capture = (text) => sync3(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;

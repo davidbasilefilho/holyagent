@@ -5,7 +5,7 @@ import {
   SESSION_REMINDER,
 } from "../cli/sessioncontext.ts"
 import { PI_REMINDERS, piRootCore } from "../hooks/pi-context.ts"
-import { AGY_READ_BYTES, AGY_ROOT_TEXT } from "../setup/agy/instructions.ts"
+import { AGY_READ_BYTES, AGY_ROOT_READS, AGY_ROOT_TEXT } from "../setup/agy/instructions.ts"
 import { CODEX_PROJECT_DOC_BYTES, CODEX_ROOT_TEXT } from "../setup/codex/assets.ts"
 import { ROOT_CORE } from "./claude-5.6/root-core.ts"
 import type { Family, PiFamily } from "./families.ts"
@@ -48,7 +48,7 @@ export interface MeterRow {
   /**
    * The cap on the whole context: {@link CONTEXT_BUDGET} for the hook and extension contexts, and
    * Codex's `project_doc_max_bytes` ({@link CODEX_PROJECT_DOC_BYTES}) for its `AGENTS.md`, and what
-   * one file read of `agy` returns ({@link AGY_READ_BYTES}).
+   * the reads of the root file return in `agy` ({@link AGY_READ_BYTES}, {@link AGY_ROOT_READS}).
    */
   readonly budget: number
   /**
@@ -160,7 +160,7 @@ export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter 
         unit: "bytes",
       }),
       row("gemini-4", "agy", [["root text", AGY_ROOT_TEXT]], 0, {
-        budget: AGY_READ_BYTES,
+        budget: AGY_READ_BYTES * AGY_ROOT_READS,
         unit: "bytes",
       }),
     ],

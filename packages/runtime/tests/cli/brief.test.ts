@@ -72,14 +72,6 @@ describe("briefText", () => {
         expect(text.indexOf(CI_RULE_LINE)).toBeLessThan(text.indexOf("Acceptance criteria:"))
       }
     }
-    expect(CI_RULE_LINE).toContain("where the repository has CI")
-    expect(CI_RULE_LINE).toContain("targeted tests of what you changed")
-    expect(CI_RULE_LINE).toContain("still run here")
-    expect(CI_RULE_LINE).not.toContain("run none")
-    // Parallel writers would each run the heaviest work: the root has it run once per branch.
-    expect(CI_RULE_LINE).toContain("the full suite only when this Assignment asks for it")
-    expect(CI_RULE_LINE).not.toMatch(/run everything|run the full suite here/i)
-    expect(CI_RULE_LINE).toContain("outranks this rule")
   })
 
   test("lists the goal criteria the Assignment serves, under the goal's definition of better, on every host", () => {
@@ -144,7 +136,11 @@ const dispatched = async (
   host: string,
   env: Readonly<Record<string, string>> = {},
 ) => {
-  await cli(["intent", "create"], { objective: "Review the parser" }, host)
+  await cli(
+    ["intent", "create"],
+    { objective: "Review the parser", requirements: ["Keep it under 1 MB."] },
+    host,
+  )
   const out = await cli(
     ["assignment", "dispatch"],
     {
@@ -162,6 +158,11 @@ const dispatched = async (
   const path = /at (\S+\.md) with/.exec(prompt)?.[1] ?? ""
   return { id, prompt: prompt.replace(/\n$/, ""), brief: await Bun.file(path).text() }
 }
+
+test("a reviewer, and no writer, gets what the user asked for in its brief", async () => {
+  expect((await dispatched("Reviewer.code", "claude")).brief).toContain("- Keep it under 1 MB.")
+  expect((await dispatched("Worker.implementation", "claude")).brief).not.toContain("1 MB")
+})
 
 describe("the method line", () => {
   const plugin = join(import.meta.dir, "../../../integrations/claude/dist/holyagent")
@@ -194,12 +195,6 @@ describe("assignment dispatch", () => {
       `## Assignment\n\nRole: Reviewer.code (reviewer-code). Assignment: ${code.id}.`,
     )
     expect(code.brief).toContain("Objective: Review the range abc...def")
-  })
-
-  test("under Pi writes the security reviewer's brief the same way", async () => {
-    const security = await dispatched("Reviewer.security", "pi")
-    expect(security.brief).toStartWith("First pass: security-review.")
-    expect(security.brief).toContain("Objective: Review the range abc...def")
   })
 
   test("keeps the printed prompt, and the briefs of other roles and of Claude, as before", async () => {

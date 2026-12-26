@@ -13,7 +13,7 @@ import { decodeDraft } from "./hillclimb.ts"
  *   ## Name         one line
  *   ## Use when     a paragraph
  *   ## Objective    a paragraph
- *   ## Criteria     a list: `- <text>` with nested `- kind:`, `- threshold:`, `- checks:`
+ *   ## Criteria     a list: `- <text>` with nested `- kind:`, `- threshold:`, `- stretch:`, `- checks:`
  *   ## Additions    the same list, with `- why: checkable|guardrail`
  *   ## Checks       a list: `- k1: <what it judges>` with nested `- how:`, `- command:`,
  *                   `- repeat:`, `- cost:`
@@ -161,8 +161,8 @@ const criteria = (section: "criteria" | "additions", entries: ReadonlyArray<Item
       const values = yield* fieldsOf(
         item,
         section === "criteria"
-          ? ["kind", "threshold", "checks"]
-          : ["why", "kind", "threshold", "checks"],
+          ? ["kind", "threshold", "stretch", "checks"]
+          : ["why", "kind", "threshold", "stretch", "checks"],
       )
       return {
         text: item.head,
@@ -170,6 +170,7 @@ const criteria = (section: "criteria" | "additions", entries: ReadonlyArray<Item
         ...(values.has("why") ? { why: values.get("why") } : {}),
         kind: values.get("kind") ?? "check",
         ...(values.has("threshold") ? { threshold: values.get("threshold") } : {}),
+        ...(values.has("stretch") ? { stretch: values.get("stretch") } : {}),
         checks: list(values.get("checks")),
       }
     }),

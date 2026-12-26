@@ -1,6 +1,5 @@
 import { resolveIntent } from "@holyagent/core/api/context.ts"
 import { addIntentCouncilStep, CouncilStep } from "@holyagent/core/domain/council.ts"
-import { droppableBranches, pullsOf } from "@holyagent/core/domain/links.ts"
 import { findIntent } from "@holyagent/core/domain/project.ts"
 import {
   MAX_SNOOZE_STOPS,
@@ -9,9 +8,6 @@ import {
   snoozeAssignment,
   snoozeIntent,
 } from "@holyagent/core/domain/reminder.ts"
-import { DROP_WINDOW_MS, markDrop } from "@holyagent/core/state/drops.ts"
-import { readOpenState } from "@holyagent/core/state/store.ts"
-import { gitMaybe } from "@holyagent/core/vcs/git.ts"
 import { Clock, Effect } from "effect"
 
 import { type Parsed, requiredFlag, userAnswerFlag } from "./args.ts"
@@ -28,21 +24,6 @@ import { Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
 import { assignmentView, councilView, intentView, present } from "./views.ts"
 
-/**
- * The repository's default branch where Git knows it: the one `origin/HEAD` names and
- * `init.defaultBranch`. A catch-up never deletes it as the clean-up of a task.
- */
-const defaultBranches = Effect.gen(function* () {
-  const remote = (yield* gitMaybe([
-    "symbolic-ref",
-    "-q",
-    "--short",
-    "refs/remotes/origin/HEAD",
-  ]))?.replace(/^origin\//, "")
-  const initial = yield* gitMaybe(["config", "--get", "init.defaultBranch"])
-  return [remote, initial].filter((name): name is string => name !== undefined && name !== "")
-})
-
 const SHIP_VALUES = "<version>|future|whenever"
 
 const nowIso = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms).toISOString()))
@@ -52,7 +33,6 @@ const COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]"
 const ASSIGNMENT_SNOOZE_USAGE =
   "assignment snooze <id> --stops <n> --user-answer <the user's words>"
 const PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>"
-const DROP_USAGE = "intent drop --user-answer <the user's words>"
 
 /**
  * The user's own words that approved a snooze or a park. The command refuses without them, so the
@@ -93,13 +73,13 @@ const SHIP_NOTE =
   "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first"
 
 const GOAL_DRAFT_SHAPE =
-  "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]"
+  "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?, stretch?}], assumptions?: [text]"
 
 const ITEM_EDIT =
   "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}"
 
 const GOAL_NOTES: ReadonlyArray<string> = [
-  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each",
+  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check; threshold is the target, which has to be met, and stretch what to try for after it (it needs a threshold). Assignments name the criteria they serve with serves: [id], and acceptance needs support for each",
 ]
 
 /** The `intent` commands. */
@@ -143,7 +123,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary:
       "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
@@ -287,45 +267,6 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
           }),
         )
         return intentView(intent)
-      }),
-  },
-  {
-    path: ["intent", "drop"],
-    usage: DROP_USAGE,
-    summary:
-      "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
-    notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-answer; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
-      "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
-      "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
-      "deleting a branch still needs the user to have asked for it",
-    ],
-    flags: { "user-answer": "string" },
-    renamedFlags: { "user-request": "--user-answer <the user's words>" },
-    positionals: 0,
-    run: (call) =>
-      Effect.gen(function* () {
-        const request = (yield* requiredFlag(call.args, "user-answer", DROP_USAGE)).trim()
-        if (request === "")
-          return yield* new Usage({
-            message: "Missing --user-answer: the drop is marked only for what the user asked for",
-            hint: `Quote the user's catch-up request. Usage: holyagent-cli ${DROP_USAGE}`,
-          })
-        const snapshot = yield* readOpenState(call.directory)
-        const intent = yield* resolveIntent(snapshot)
-        const branches = droppableBranches(
-          snapshot.links,
-          intent.id,
-          yield* defaultBranches.pipe(Effect.provide(call.vcs)),
-        )
-        yield* markDrop(call.directory, intent, request, branches)
-        return present({
-          intent: intent.id,
-          revision: intent.revision,
-          branches,
-          pulls: pullsOf(snapshot.links, intent.id).map(({ number, url }) => ({ number, url })),
-          minutes: DROP_WINDOW_MS / 60_000,
-        })
       }),
   },
   {

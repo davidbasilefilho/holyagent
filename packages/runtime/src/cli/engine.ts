@@ -527,13 +527,15 @@ const execute = (
     if (
       command.raw !== true &&
       count !== command.positionals &&
-      !(command.optional && count === command.positionals - 1)
+      !(command.optional && count === command.positionals - 1) &&
+      !(command.repeats && count > command.positionals)
     )
       return yield* new Usage({
         message: `Expected ${command.positionals} argument(s), got ${count}`,
         hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`,
       })
-    yield* refuseBadId(command.path, args.positionals[0])
+    for (const id of command.repeats ? args.positionals : args.positionals.slice(0, 1))
+      yield* refuseBadId(command.path, id)
     const emitted: Array<string> = []
     const capture = (text: string) => Effect.sync(() => void emitted.push(text))
     const write = surface === "agent" ? capture : (host.emit ?? capture)

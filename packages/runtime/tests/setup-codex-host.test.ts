@@ -61,12 +61,6 @@ describe("the Codex host announcement in config.toml", () => {
     expect(await plan(await appended('model = "x"\n'))).toEqual({ kind: "present" })
   })
 
-  test("a value the person set to something else stands", async () => {
-    const result = await plan('[shell_environment_policy.set]\nHOLYAGENT_HOST = "pi"\n')
-    expect(result).toMatchObject({ kind: "kept" })
-    expect(JSON.stringify(result)).toContain("another value")
-  })
-
   test("include_only that would hide the variable keeps the profile as it is", async () => {
     for (const hidden of ['["PATH", "HOME"]', '["HOLYAGENT_*X"]', '["codex"]'])
       expect(

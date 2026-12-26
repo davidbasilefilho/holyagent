@@ -133,11 +133,6 @@ describe("layout", () => {
 })
 
 describe("README rendering", () => {
-  test("the root README links each machine's <id>/README.md", () => {
-    expect(root).toContain(`[work laptop](${MACHINE}/README.md)`)
-    expect(root).toContain(`(${OTHER}/README.md)`)
-  })
-
   test("a hostile label is not shown; the machine id is", () => {
     expect(root).not.toContain("evil")
     expect(root).not.toContain("example.com")

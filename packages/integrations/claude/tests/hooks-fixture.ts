@@ -121,9 +121,6 @@ export const hookProcess = (
   env: Record<string, string> = {},
 ) => cliProcess(["hook", name], textOf(payload), cwd, env)
 
-/** The payload of a Bash call with this command. */
-export const bash = (command: string) => ({ tool_name: "Bash", tool_input: { command } })
-
 /** The stdout of a PreToolUse hook that decides, with its reason. */
 export const preToolUse = (permissionDecision: string, permissionDecisionReason: string) =>
   `${JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } })}\n`

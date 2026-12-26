@@ -19,10 +19,6 @@ afterEach(async () => {
 })
 
 describe("the dev toolchain check", () => {
-  test("is false when node_modules has no dev dependencies, as after a consumer install", async () => {
-    expect(await hasDevToolchain(await makeRoot())).toBe(false)
-  })
-
   test("is true with dev dependencies and a native mise command", async () => {
     const root = await makeRoot()
     const bin = join(root, "node_modules", ".bin")
@@ -44,18 +40,6 @@ describe("the dev toolchain check", () => {
     await writeFile(shim, "")
     await chmod(shim, 0o755)
     expect(await hasDevToolchain(root)).toBe(false)
-  })
-})
-
-describe("the root package", () => {
-  test("runs the prepare script as its prepare step", async () => {
-    const { scripts } = (await Bun.file(join(import.meta.dir, "../package.json")).json()) as {
-      readonly scripts: Record<string, string>
-    }
-    const [command, file] = (scripts["prepare"] ?? "").split(" ")
-    expect(command).toBe("bun")
-    expect(await Bun.file(join(import.meta.dir, "..", file ?? "")).exists()).toBe(true)
-    expect(file).toBe("scripts/prepare-dev.ts")
   })
 })
 

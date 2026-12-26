@@ -72,7 +72,7 @@ An agent file takes only `inherit`, `flash` or `pro`, not the name of a model, a
 With `agy` 1.6.4 on Linux, in temporary folders, with a scripted stand-in for the model:
 
 - the plugin loads, with 15 skills, 36 agents and the hook, and `agy plugin validate --strict` passes;
-- the hook's text reaches the conversation, and the root file is read whole in one call;
+- the hook's text reaches the conversation, and the root file is read whole in one call (it was 40 KB then; it is now longer than one call returns, so the line asks for a second one, which has not run on a signed-in account);
 - one Assignment ran from `assignment dispatch`, through `invoke_subagent` and `assignment record`, to an accepted `assignment close`;
 - a specialist gets its brief with `holyagent-cli assignment brief` under `agy -p`, with the rule above;
 - `inherit` runs a specialist on the root's model, and the `Model` of a launch changes nothing;

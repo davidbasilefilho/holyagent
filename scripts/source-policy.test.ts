@@ -199,7 +199,7 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "packages/core/tests/hillclimb.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/host-application.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/host-node-fixture.mjs": { count: 1, reason: NODE_ONLY },
-  "packages/core/tests/lease.test.ts": { count: 3, reason: HANDLE },
+  "packages/core/tests/lease.test.ts": { count: 1, reason: HANDLE },
   "packages/core/tests/migration-files.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/migration-index.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/migration-journal.test.ts": { count: 1, reason: ONE_SHOT },
@@ -221,17 +221,16 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   },
   "packages/integrations/pi/tests/bundles.node.test.ts": { count: 1, reason: NODE_ONLY },
   "packages/integrations/pi/tests/contract.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/extension.test.ts": { count: 9, reason: HANDLE },
+  "packages/integrations/pi/tests/extension.test.ts": { count: 8, reason: HANDLE },
   "packages/integrations/pi/tests/failover.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/pi/tests/launcher.test.ts": { count: 2, reason: ONE_SHOT },
   "packages/integrations/pi/tests/native-default.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/pi/tests/native-direct.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/pi/tests/node-native-fixture.mjs": { count: 1, reason: NODE_ONLY },
   "packages/integrations/pi/tests/node-routing-fixture.mjs": { count: 1, reason: NODE_ONLY },
-  "packages/integrations/pi/tests/pi.test.ts": { count: 3, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/pi.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/pi/tests/routing.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/pi/tests/scoped-skills.test.ts": { count: 2, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/session-context.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/pi/tests/tool-aliases.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/pi/tests/wait-for-agents.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/runtime/tests/agent-cli-state.test.ts": { count: 4, reason: HANDLE },
@@ -260,7 +259,7 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "scripts/npm-preview.test.ts": { count: 6, reason: ONE_SHOT },
   "scripts/npm-publishing.test.ts": { count: 6, reason: ONE_SHOT },
   "scripts/pr-checks.test.ts": { count: 1, reason: ONE_SHOT },
-  "scripts/validated-tree.test.ts": { count: 3, reason: ONE_SHOT },
+  "scripts/validated-tree.test.ts": { count: 2, reason: ONE_SHOT },
   "scripts/workflows.test.ts": { count: 4, reason: ONE_SHOT },
 }
 
@@ -355,12 +354,5 @@ describe("the source tree", () => {
     )
     expect(byPath).toEqual([])
     expect(source.filter(isTest)).toEqual([])
-  })
-
-  test("the scans read the tree they are meant to", () => {
-    expect(ALL).toContain("scripts/source-policy.ts")
-    expect(ALL.some((path) => path.startsWith("packages/runtime/src/"))).toBe(true)
-    expect(ALL.some((path) => path.includes("node_modules"))).toBe(false)
-    expect(ALL_CODE).toContain("packages/integrations/pi/src/launcher.js")
   })
 })

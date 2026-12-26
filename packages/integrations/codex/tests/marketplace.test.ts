@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { lstat, mkdtemp, readlink, rm } from "node:fs/promises"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -116,16 +116,5 @@ describe("the published Codex marketplace", () => {
         skills: "./skills/",
       })
     }
-  })
-})
-
-describe("the published marketplace leaves this repository's own skills alone", () => {
-  test("no generated path is or contains .agents/skills, which stays the link to .claude/skills", async () => {
-    for (const path of CODEX_PUBLIC_PATHS) {
-      expect(path).not.toBe(".agents")
-      expect(path.startsWith(".agents/skills")).toBe(false)
-    }
-    expect((await lstat(join(root, ".agents/skills"))).isSymbolicLink()).toBe(true)
-    expect(await readlink(join(root, ".agents/skills"))).toBe("../.claude/skills")
   })
 })

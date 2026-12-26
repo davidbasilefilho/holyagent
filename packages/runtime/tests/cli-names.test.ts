@@ -17,7 +17,6 @@ import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { suggestCommands } from "../src/cli/suggest.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -149,6 +148,7 @@ describe("a command that does not exist", () => {
   test("a misspelled group or subcommand suggests the real one and keeps the help hint", async () => {
     const group = await unknown(["assignmnt", "list"], "host")
     expect(group).toContain("Did you mean `holyagent assignment list`?")
+    expect(await unknown(["intnt"], "agent")).toContain("Did you mean `holyagent-cli intent`")
     const sub = await unknown(["assignment", "lst"], "agent")
     expect(sub).toContain("Did you mean `holyagent-cli assignment list`")
     expect(sub).toContain("Run `holyagent-cli assignment --help` for its commands.")
@@ -170,28 +170,6 @@ describe("a command that does not exist", () => {
   })
 })
 
-describe("suggestCommands", () => {
-  const paths = [
-    ["plan"],
-    ["status"],
-    ["assignment", "list"],
-    ["assignment", "show"],
-    ["intent", "show"],
-  ]
-
-  test("orders a spelled-out command before near misses and stops at three", () => {
-    expect(suggestCommands(["assignment", "plan"], paths)).toEqual(["plan"])
-    expect(suggestCommands(["assignmnt", "show"], paths)).toEqual(["assignment show"])
-    expect(suggestCommands(["intnt"], paths)).toEqual(["intent"])
-  })
-
-  test("a flag ends the typed command, and unrelated words suggest nothing", () => {
-    expect(suggestCommands(["plan", "--help"], paths)).toEqual([])
-    expect(suggestCommands(["zzz", "qqq"], paths)).toEqual([])
-    expect(suggestCommands([], paths)).toEqual([])
-  })
-})
-
 describe("a name that changed", () => {
   // Each old command line, and the name its error gives.
   const CHANGED: ReadonlyArray<readonly [ReadonlyArray<string>, string]> = [
@@ -200,7 +178,6 @@ describe("a name that changed", () => {
     [["settings", "unset", "vcs.agentText", "--project"], "--project is now --scope project"],
     [["state", "mode", "local", "--clone"], "--clone is now --scope clone"],
     [["state", "branch", "team/state", "--clone"], "--clone is now --scope clone"],
-    [["intent", "drop", "--user-request", "catch up"], "--user-request is now --user-answer"],
     [["intent", "close", "--reason", "done", "--drop", "moved"], "--drop is now --cancel <reason>"],
   ]
 

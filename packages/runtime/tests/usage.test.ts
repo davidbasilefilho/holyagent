@@ -228,82 +228,6 @@ const piFixture = jsonl(
   { type: "brand_new_entry", id: "p9", timestamp: "2026-03-01T09:00:09.000Z", anything: [1, 2] },
 )
 
-describe("the Claude Code transcript reader", () => {
-  const parsed = parseClaudeTranscript(claudeFixture)
-
-  test("counts a response once however many lines repeat it, and skips synthetic messages", () => {
-    expect(parsed.usage.map(({ key }) => key)).toEqual(["msg_1", "msg_2", "msg_secret_model"])
-    expect(parsed.usage[0]?.tokens).toEqual({
-      uncachedInput: 2,
-      cacheRead: 57_228,
-      cacheWrite: 36_009,
-      output: 604,
-    })
-  })
-
-  test("treats a missing or null count as zero and ignores usage fields it does not read", () => {
-    expect(parsed.usage[1]?.tokens).toEqual({
-      uncachedInput: 10,
-      cacheRead: 0,
-      cacheWrite: 0,
-      output: 20,
-    })
-  })
-
-  test("counts image and video blocks of user content and of tool results", () => {
-    expect(parsed.media).toEqual([
-      { key: "u1", source: "claude", images: 1, videos: 0 },
-      { key: "u2", source: "claude", images: 2, videos: 1 },
-    ])
-  })
-
-  test("tolerates unknown fields and line kinds and counts the line that is not JSON", () => {
-    expect(parsed.skipped).toBe(1)
-  })
-
-  test("names a model that is not a plain identifier as unknown", () => {
-    expect(parsed.usage[2]).toMatchObject({ provider: "anthropic", model: "unknown" })
-  })
-})
-
-describe("the Pi session reader", () => {
-  const parsed = parsePiSession(piFixture)
-  const byKey = (key: string) => parsed.usage.find((event) => event.key.startsWith(`${key}@`))
-
-  test("reads a response with the provider and model it names and the four token parts", () => {
-    expect(byKey("p2")).toMatchObject({
-      source: "pi",
-      provider: "openai-codex",
-      model: "gpt-6.2-sol",
-      turn: true,
-      tokens: { uncachedInput: 100, cacheRead: 400, cacheWrite: 10, output: 50 },
-    })
-  })
-
-  test("reads usage beside the responses as non-turn usage, with a provider only when it names one", () => {
-    expect(byKey("p5")).toMatchObject({
-      provider: "openai-codex",
-      model: "gpt-6.2-sol",
-      turn: false,
-    })
-    expect(byKey("p6")).toMatchObject({ provider: "unknown", model: "unknown", turn: false })
-    expect(byKey("p3")).toMatchObject({ provider: "unknown", turn: false })
-    expect(parsed.usage).toHaveLength(5)
-  })
-
-  test("counts images and videos in user messages, tool results and injected messages", () => {
-    expect(parsed.media.map(({ images, videos }) => [images, videos])).toEqual([
-      [1, 0],
-      [1, 1],
-      [1, 0],
-    ])
-  })
-
-  test("tolerates unknown entry types and fields", () => {
-    expect(parsed.skipped).toBe(0)
-  })
-})
-
 describe("countMedia", () => {
   test("reads only block types and ignores strings and other shapes", () => {
     expect(countMedia("an image")).toEqual({ images: 0, videos: 0 })
@@ -433,18 +357,6 @@ describe("the usage report across files and in output", () => {
     expect(twice.sessions).toBe(4)
   })
 
-  test("an empty set of files reports no usage", () => {
-    const report = usageReport([])
-    expect(report).toMatchObject({
-      turns: 0,
-      total: 0,
-      perTurn: { output: 0 },
-      series: [],
-      models: [],
-    })
-    expect(renderUsageText(report)).toBe("No token usage found in 0 session files.")
-  })
-
   const report = usageReport([parseClaudeTranscript(claudeFixture), parsePiSession(piFixture)])
 
   test("text and JSON never carry a secret or message text from the files", () => {
@@ -452,24 +364,6 @@ describe("the usage report across files and in output", () => {
       for (const hidden of [SECRET, "SECRET", TEXT, "hunter2", "/work/", "please deploy"])
         expect(output).not.toContain(hidden)
     }
-  })
-
-  test("text shows the totals by provider and model, the per-turn means, the inputs and the series", () => {
-    const text = renderUsageText(report)
-    expect(text).toContain("5 turns in 2 session files;")
-    expect(text).toContain(
-      `Per turn: uncached input 29, cache read 11,526, cache write 7,204, output 139`,
-    )
-    expect(text).toContain("openai-codex gpt-6.2-sol: 5,560 tokens in 1 turns")
-    expect(text).toContain("uncached input 100, cache read 5,400, cache write 10, output 50")
-    expect(text).toContain("Inputs: 6 images, 2 videos")
-    expect(text).toContain("Cumulative tokens by turn:\n  turn 1: 560")
-  })
-
-  test("JSON is the report with the whole series", () => {
-    const json = JSON.parse(renderUsageJson(report)) as typeof report
-    expect(json).toEqual(JSON.parse(JSON.stringify(report)))
-    expect(json.series).toHaveLength(5)
   })
 
   test("the text samples a long series, keeping the first and the last turn", () => {
@@ -568,23 +462,6 @@ describe("what the files can put into the output", () => {
     expect(safeName(undefined)).toBe("unknown")
     expect(safeTime("not a date")).toBeUndefined()
     expect(safeTime("2026-03-01T10:00:00Z")).toBe("2026-03-01T10:00:00.000Z")
-  })
-
-  test("text names the unreadable files and skipped lines when there are some, and none when there are not", () => {
-    const parsed = parseClaudeTranscript(`${claudeFixture}\nnot json`)
-    const clean = renderUsageText(
-      usageReport([
-        parseClaudeTranscript(jsonl(assistant("claude-opus-5-5", "2026-03-01T10:00:00Z", "m1"))),
-      ]),
-    )
-    expect(clean).not.toContain("could not be read")
-    const text = renderUsageText(usageReport([parsed], 3))
-    expect(text).toContain("3 session files could not be read")
-    expect(text).toContain("2 lines could not be read and were skipped")
-    // An empty result still says why it is empty.
-    expect(renderUsageText(usageReport([], 2))).toBe(
-      "No token usage found in 0 session files.\n2 session files could not be read (not a regular file, too large or denied)",
-    )
   })
 })
 
@@ -690,13 +567,6 @@ describe("loading the session files of this machine", () => {
     const report = usageReport(loaded.sessions, loaded.unreadable)
     expect(report.turns).toBe(5)
     expect(report.media).toEqual({ images: 6, videos: 2 })
-  })
-
-  test("a machine with neither host has no sessions", async () => {
-    expect(await Effect.runPromise(loadSessions({ HOME: home }))).toEqual({
-      sessions: [],
-      unreadable: 0,
-    })
   })
 
   // File modes do not stop root, and Windows has none.

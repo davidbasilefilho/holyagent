@@ -38,7 +38,7 @@ const readBodyFile = (root: string, file: string) => {
   const refuse = (why: string) =>
     new Usage({
       message: `--body-file ${file} ${why}`,
-      hint: "Write the body to a small, unignored file inside the project and name it relative to the project root.",
+      hint: "Pass the text itself with --body, or name a small, unignored file inside the project, relative to its root.",
     })
   return Effect.gen(function* () {
     const fs = yield* fileSystem
@@ -96,6 +96,8 @@ export interface PullRequestRequest {
   readonly root: string
   readonly base: string | undefined
   readonly title: string | undefined
+  /** The body itself; `bodyFile` is not read when it is given. */
+  readonly body: string | undefined
   readonly bodyFile: string | undefined
   readonly update: number | undefined
   readonly allowWords: ReadonlyArray<string>
@@ -132,12 +134,13 @@ export const pullRequest = (request: PullRequestRequest) =>
     if (title?.includes("\n"))
       return yield* new Usage({
         message: "The title must be one line",
-        hint: "Put the detail in --body-file.",
+        hint: "Put the detail in --body.",
       })
     const text =
-      request.bodyFile === undefined
+      request.body ??
+      (request.bodyFile === undefined
         ? undefined
-        : yield* readBodyFile(request.root, request.bodyFile)
+        : yield* readBodyFile(request.root, request.bodyFile))
     const body = text === undefined ? undefined : yield* checkedText(text, request.allowWords)
     const fields = {
       ...(title === undefined ? {} : { title }),

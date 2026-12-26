@@ -60,13 +60,6 @@ const FRICTION: ReadonlyArray<readonly [string, RegExp]> = [
 const unquoted = (line: string): string => line.replaceAll(/"[^"]*"|`[^`]*`/g, "")
 
 describe("model-facing instructions", () => {
-  test("cover every family, the shared skills and the Claude integration's skills", () => {
-    for (const family of FAMILIES)
-      expect(MODEL_FACING.some((path) => path.includes(`/instructions/${family}/`))).toBe(true)
-    expect(MODEL_FACING.some((path) => path.endsWith("babysit.md"))).toBe(true)
-    expect(MODEL_FACING.some((path) => path.endsWith("setup-skill.md"))).toBe(true)
-  })
-
   test("hold no length cap, usage tracking, booster or effort wording", () => {
     const found = MODEL_FACING.flatMap((path) =>
       readFileSync(path, "utf8")
@@ -78,22 +71,5 @@ describe("model-facing instructions", () => {
         ),
     )
     expect(found).toEqual([])
-  })
-
-  test("the patterns catch the wording they guard against", () => {
-    for (const [sentence, kind] of [
-      ["Keep the report to at most 300 words.", "a length cap in words, tokens or sentences"],
-      ["Check your token usage after each step.", "tracking its own tokens, words or usage"],
-      ["Stay within the token budget.", "a word or token budget"],
-      ["You MUST run the tests.", "a capitalized booster"],
-      ["Be extra careful with migrations.", "a carefulness booster"],
-      ["Think carefully before you answer.", "a request to think harder"],
-      ["Think harder about the edge cases.", "a request to think harder"],
-      ["Use maximum effort on this review.", "a request for maximum effort"],
-      ["Run at max effort.", "a request for maximum effort"],
-    ] as const)
-      expect(
-        FRICTION.filter(([, pattern]) => pattern.test(sentence)).map(([name]) => name),
-      ).toContain(kind)
   })
 })

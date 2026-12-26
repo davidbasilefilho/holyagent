@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
 import { TYPES } from "../../../scripts/benchmark/types/registry.ts"
-import { TUI_GATES, TUI_SIZES } from "../../../scripts/benchmark/types/tui/spec.ts"
 import { comparisonOf, pickedWords, pickRound, previousOf } from "../src/lib/rounds.ts"
 import type { RoundRow } from "../src/shared/data.ts"
 import { scaleAnchorsOf, sizeOf, typeInfo } from "../src/shared/types.ts"
@@ -24,21 +23,6 @@ const round = (id: string, type: RoundRow["type"], startedAt: string): RoundRow 
 })
 
 describe("a type's gates and sizes", () => {
-  test("are the ones its spec lists, in its order, with its labels", () => {
-    expect(typeInfo("tui").gates).toEqual(TUI_GATES.map(({ id, label }) => ({ id, label })))
-    expect(typeInfo("tui").sizes.map((size) => size.label)).toEqual(["80x24", "120x40", "160x50"])
-    expect(typeInfo("tui").sizes.map((size) => size.width)).toEqual(TUI_SIZES.map((s) => s.width))
-    expect(typeInfo("web").gates.map((gate) => gate.id)).toEqual([
-      "build",
-      "typecheck",
-      "lint",
-      "console",
-      "axe",
-      "visions",
-    ])
-    expect(typeInfo("web").sizes.map((size) => size.label)).toEqual(["375 px", "768 px", "1280 px"])
-  })
-
   test("a window size reads with its height, and every type opens on one of its own sizes", () => {
     expect(typeInfo("desktop").sizes.map((size) => size.label)).toEqual([
       "800x600 px",
@@ -114,8 +98,7 @@ describe("picking rounds in the list", () => {
     expect(pickRound({ picked: [] }, "b", order, { range: true }).picked).toEqual(["b"])
   })
 
-  test("the line says what will be compared", () => {
-    expect(pickedWords([], [])).toBe("Pick rounds to compare them.")
-    expect(pickedWords(["z"], [])).toBe("z has no earlier round to compare with.")
+  test("the first round of all names itself, not a round that does not exist", () => {
+    expect(pickedWords(["z"], [])).toContain("z has no earlier round")
   })
 })

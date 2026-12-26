@@ -124,6 +124,10 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need user approval" },
+    "R-NON-PRODUCTION": {
+      section: "root/asking.md",
+      phrase: "What stays out of production goes ahead without a question",
+    },
     "R-SETTINGS-PERMISSION": {
       section: "root/asking.md",
       phrase:
@@ -167,7 +171,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
+      phrase: "vcs pr --base <b> --title <t> [--body <text>] [--update <n>]",
     },
     "R-GIT": {
       section: "root/assignments.md",
@@ -176,6 +180,14 @@ const EXISTING_COVERAGE = {
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
+    },
+    "R-CI-SLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "a pipeline spends its time waiting",
+    },
+    "R-PR-FOLLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Follow an open PR until it is merged or closed",
     },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
@@ -344,7 +356,7 @@ const EXISTING_COVERAGE = {
     "R-MERGE-DIMENSIONS": {
       section: "specialist/merge-ready.md",
       phrase:
-        "| repo-standards | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken",
+        "| repo-standards | A rule the repository states is broken, in its guidance files or beside the code",
     },
     "R-MERGE-BLOCKER": {
       section: "specialist/merge-ready.md",
@@ -427,6 +439,10 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
+    "R-NON-PRODUCTION": {
+      section: "root/asking.md",
+      phrase: "What stays out of production goes ahead without a question",
+    },
     "R-SETTINGS-PERMISSION": {
       section: "root/asking.md",
       phrase:
@@ -520,7 +536,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
+      phrase: "vcs pr --base <b> --title <t> [--body <text>] [--update <n>]",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if available" },
     "R-QUALITY": {
@@ -672,6 +688,14 @@ const EXISTING_COVERAGE = {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
+    "R-CI-SLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "a pipeline spends its time waiting",
+    },
+    "R-PR-FOLLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Follow an open PR until it is merged or closed",
+    },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
       phrase: "the merge ends that PR's follow-up",
@@ -765,6 +789,10 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
+    "R-NON-PRODUCTION": {
+      section: "root/asking.md",
+      phrase: "What stays out of production goes ahead without a question",
+    },
     "R-SETTINGS-PERMISSION": {
       section: "root/asking.md",
       phrase:
@@ -858,7 +886,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
+      phrase: "vcs pr --base <b> --title <t> [--body <text>] [--update <n>]",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if offered" },
     "R-QUALITY": {
@@ -1010,6 +1038,14 @@ const EXISTING_COVERAGE = {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
+    "R-CI-SLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "a pipeline spends its time waiting",
+    },
+    "R-PR-FOLLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Follow an open PR until it is merged or closed",
+    },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
       phrase: "the merge ends that PR's follow-up",
@@ -1043,6 +1079,10 @@ const EVIDENCE_AND_STEERING = {
     section: "root/evidence-and-steering.md",
     phrase: "original wording",
   },
+  "R-LESSON-PLACE": {
+    section: "root/evidence-and-steering.md",
+    phrase: "goes into no file of the project",
+  },
 } as const satisfies Record<string, Coverage>
 
 const HILLCLIMB = "skills/hillclimb/SKILL.md"
@@ -1068,7 +1108,8 @@ const CONSOLIDATED = {
   },
   "R-PERFORMANCE-TRIGGER": {
     section: "root/identity.md",
-    phrase: "Load `hillclimb` before the first change for a stated target on a measurable outcome",
+    phrase:
+      "Load `hillclimb` before the first change for a stated target, a request to make something better",
   },
   "R-HILLCLIMB-ORCHESTRATE": {
     section: HILLCLIMB,
@@ -1113,6 +1154,22 @@ const CONSOLIDATED = {
   "R-HILLCLIMB-OBJECTIVE": {
     section: HILLCLIMB,
     phrase: "it is the primary criterion, used as stated",
+  },
+  "R-HILLCLIMB-MEASURE": {
+    section: HILLCLIMB,
+    phrase: "shows the present state against the starting one",
+  },
+  "R-HILLCLIMB-QUALITY": {
+    section: HILLCLIMB,
+    phrase: "watch what the change could worsen and a number does not show",
+  },
+  "R-HILLCLIMB-WHOLE": {
+    section: HILLCLIMB,
+    phrase: "where you have looked so far and not the limit",
+  },
+  "R-HILLCLIMB-TARGET": {
+    section: HILLCLIMB,
+    phrase: "a stretch goes only with a target",
   },
   "R-HILLCLIMB-ADAPT": {
     section: HILLCLIMB,
@@ -1198,6 +1255,22 @@ const CONSOLIDATED = {
  * judge and expand them.
  */
 const QUALITY_AXES_COVERAGE = {
+  "R-DESIGN-BOXES": {
+    section: "design-core/core.md",
+    phrase: "not the default way to lay out an interface",
+  },
+  "R-DESIGN-REGION": {
+    section: "design-core/core.md",
+    phrase: "a region that goes on past its edge shows it",
+  },
+  "R-DESIGN-WEIGHT": {
+    section: "design-core/core.md",
+    phrase: "enough weight to read as solid",
+  },
+  "R-DESIGN-MOTION-LAYOUT": {
+    section: "design-core/core.md",
+    phrase: "what stays slides to its new place",
+  },
   "R-DESIGN-COMPOSITION": {
     section: "design-core/core.md",
     phrase: "visual weight spread across the view on purpose",
@@ -1640,6 +1713,10 @@ const ORCHESTRATION_COVERAGE = {
     section: "root/assignments.md",
     phrase: "A section with nothing in it says none",
   },
+  "R-CONTINUE": {
+    section: "root/recover-work.md",
+    phrase: "Take the one whose next action can start now",
+  },
   "R-OPEN-INTENTS": {
     section: "root/recover-work.md",
     phrase: "open Intents not in use by this session",
@@ -1749,7 +1826,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
-      phrase: "a branch, local or remote, merged or not, only when the user asks",
+      phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
@@ -1830,6 +1907,14 @@ const REVISED: Readonly<
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
     },
+    "R-SOLVE": {
+      section: "root/skills.md",
+      phrase: "is where solving starts, not a result to hand over",
+    },
+    "R-REPEAT": {
+      section: "root/task-list.md",
+      phrase: "Fix the cause of a mistake that recurs",
+    },
   },
   "kimi-k3.1": {
     // Shorter than the other families: the default Pi root has little room left in its context.
@@ -1845,7 +1930,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
-      phrase: "a branch, local or remote, merged or not, only when the user asks",
+      phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
@@ -1917,10 +2002,18 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
+    },
+    "R-REPEAT": {
+      section: "root/task-list.md",
+      phrase: "Fix the cause of a mistake that recurs",
     },
   },
   "gpt-6": {
@@ -1931,7 +2024,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
-      phrase: "a branch, local or remote, merged or not, only when the user asks",
+      phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
@@ -2003,10 +2096,18 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
+    },
+    "R-REPEAT": {
+      section: "root/task-list.md",
+      phrase: "Fix the cause of a mistake that recurs",
     },
   },
   "gpt-6.2": {
@@ -2021,7 +2122,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
-      phrase: "a branch, local or remote, merged or not, only when the user asks",
+      phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
@@ -2093,10 +2194,18 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
+    },
+    "R-REPEAT": {
+      section: "root/task-list.md",
+      phrase: "Fix the cause of a mistake that recurs",
     },
   },
 }
@@ -2155,6 +2264,10 @@ const KIMI_BASED = {
  */
 const WRITING_COVERAGE = {
   "R-LEGIBLE": { section: "shared/writing.md", phrase: "readable over clever" },
+  "R-HAND-ON": {
+    section: "shared/records.md",
+    phrase: "State a goal by what makes a thing count",
+  },
   "R-PORTABLE-RECORDS": { section: "shared/records.md", phrase: "may be public" },
   "R-SEARCH": { section: "shared/search.md", phrase: "waits on stdin without one" },
   "R-STATE-TRIGGER": {
@@ -2167,10 +2280,10 @@ const WRITING_COVERAGE = {
 const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 
 /**
- * Where the requirements of the version-control, orchestration, asking-questions and catch-up
- * skills are carried, with the root rules that name those skills. The skills hold detail the root
- * needs only at the moment each names, so it stays out of the root text every turn reads. The
- * destructive-Git rule rides here too: its root text names the catch-up drop.
+ * Where the requirements of the version-control, orchestration and catch-up skills are carried,
+ * with the root rules that name those skills. The skills hold detail the root needs only at the
+ * moment each names, so it stays out of the root text every turn reads. The destructive-Git rule
+ * rides here too: its root text names the catch-up drop.
  */
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {
@@ -2183,7 +2296,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CI-OVER-LOCAL": {
     section: "root/assignments.md",
-    phrase: "leave the full test suite, builds and repo-wide validation",
+    phrase: "the checks that answer quickly for the change",
   },
   "R-DECIDE-FINAL": {
     section: "root/task-list.md",
@@ -2203,15 +2316,10 @@ const SKILL_MOVES_SHARED = {
     phrase: "join list items that share ownership paths into one Assignment",
   },
   "R-AMBIGUOUS": {
-    section: "skills/asking-questions/SKILL.md",
+    section: "root/asking.md",
     phrase: "ask before acting on any remaining ambiguity",
   },
-  "R-ASK": { section: "skills/asking-questions/SKILL.md", phrase: "Ask one decision at a time" },
-  "R-ASKING-SKILL": { section: "root/asking.md", phrase: "`asking-questions` skill and follow it" },
-  "R-ASKING-SKILL-TRIGGER": {
-    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase: "Use before asking the user any question",
-  },
+  "R-ASK": { section: "root/asking.md", phrase: "Ask alone, and first, a decision" },
   "R-ASSIGNMENT-ROLE": {
     section: "skills/orchestration/SKILL.md",
     phrase: "the role the agent will have",
@@ -2243,7 +2351,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CATCHUP-DROP": {
     section: "skills/catch-up/SKILL.md",
-    phrase: "holyagent-cli intent drop --user-answer",
+    phrase: "Close each listed pull request that is still open and that the task opened",
   },
   "R-CATCHUP-CONTINUE": {
     section: "skills/catch-up/SKILL.md",
@@ -2253,6 +2361,10 @@ const SKILL_MOVES_SHARED = {
     section: "skills/version-control/SKILL.md",
     phrase: "leave the primary checkout on the assigned branch at its start commit",
   },
+  "R-COMMIT-UPSTREAM": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "In a repository the user does not maintain",
+  },
   "R-COMMIT-CONVENTION": {
     section: "skills/version-control/SKILL.md",
     phrase: "The target repository's conventions",
@@ -2260,6 +2372,10 @@ const SKILL_MOVES_SHARED = {
   "R-COMMIT-OWNER": {
     section: "skills/version-control/SKILL.md",
     phrase: "Commits and PR text read as the account owner wrote them",
+  },
+  "R-SUGGEST-DESTRUCTIVE": {
+    section: "root/version-control.md",
+    phrase: "why it helps and the risk",
   },
   "R-DESTRUCTIVE-GIT": {
     section: "root/version-control.md",
@@ -2304,12 +2420,16 @@ const SKILL_MOVES_SHARED = {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "in every case it covered before",
   },
+  "R-RULE-LAST": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "look for the change to the code, the type or the check",
+  },
   "R-REPORT-READER": {
     section: "root/user-messages.md",
     phrase: "someone who was not watching",
   },
   "R-NOASK-TEST": {
-    section: "skills/asking-questions/SKILL.md",
+    section: "root/asking.md",
     phrase: "A question whose recommended option you would take anyway is not asked",
   },
   "R-ORCHESTRATION-SKILL": {
@@ -2326,15 +2446,15 @@ const SKILL_MOVES_SHARED = {
   },
   "R-PARALLEL-PLAN": { section: "skills/orchestration/SKILL.md", phrase: "one owner per wave" },
   "R-PHASE-QUESTIONS": {
-    section: "skills/asking-questions/SKILL.md",
-    phrase: "for the end of the task",
+    section: "root/asking.md",
+    phrase: "hold questions for the end of the task",
   },
   "R-QUESTION-MODE": {
-    section: "skills/asking-questions/SKILL.md",
-    phrase: "does not need the answer",
+    section: "root/asking.md",
+    phrase: "that does not need the answer first",
   },
   "R-REASK": {
-    section: "skills/asking-questions/SKILL.md",
+    section: "root/asking.md",
     phrase: "preserve settled intent and authorization",
   },
   "R-RECORDS-LIFECYCLE": {
@@ -2343,7 +2463,7 @@ const SKILL_MOVES_SHARED = {
       "Start an Assignment before its work begins and close it when its report or end is known",
   },
   "R-RELAYED": {
-    section: "skills/asking-questions/SKILL.md",
+    section: "root/asking.md",
     phrase: "reach you through another agent",
   },
   "R-REPORT": {
@@ -2358,9 +2478,17 @@ const SKILL_MOVES_SHARED = {
     section: "skills/orchestration/SKILL.md",
     phrase: "names the path of the diff file",
   },
+  "R-REVIEW-REQUEST": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "not only against your summary",
+  },
   "R-REVIEW-INCREMENTAL": {
     section: "skills/orchestration/SKILL.md",
     phrase: "Review incrementally, with no cap on rounds",
+  },
+  "R-REVIEW-GROWTH": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "When the change grows from round to round",
   },
   "R-REVIEW-DEPTH": {
     section: "skills/orchestration/SKILL.md",
@@ -2370,9 +2498,53 @@ const SKILL_MOVES_SHARED = {
     section: "skills/methods/references/reviewing.md",
     phrase: "Read the target repository's `REVIEW.md` when it has one",
   },
+  "R-FILE-CONVENTIONS": {
+    section: "specialist/merge-ready.md",
+    phrase: "Learn the project's way from the code you are changing",
+  },
+  "R-SMALL-DIFF": {
+    section: "specialist/merge-ready.md",
+    phrase: "Small means few places touched, not few characters",
+  },
+  "R-VISIBLE-TEXT": {
+    section: "specialist/merge-ready.md",
+    phrase: "Text people see follows its neighbours",
+  },
+  "R-TEST-RAN": {
+    section: "specialist/merge-ready.md",
+    phrase: "A run that executed zero tests is no evidence",
+  },
+  "R-READY-CLAIM": {
+    section: "root/version-control.md",
+    phrase: "Before you call a change ready, a local commit included",
+  },
+  "R-OTHER-FORGE": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "On a forge other than GitHub",
+  },
   "R-TEST-CHECK": {
     section: "specialist/merge-ready.md",
     phrase: "A useful check runs in one step",
+  },
+  "R-TEST-PROJECT": {
+    section: "specialist/merge-ready.md",
+    phrase: "The project decides first: give a change the tests its maintainers expect",
+  },
+  "R-TEST-NEED": {
+    section: "specialist/merge-ready.md",
+    phrase: "add a test only for a break that would matter and that nothing would notice",
+  },
+  "R-TEST-PRUNE": {
+    section: "specialist/merge-ready.md",
+    phrase: "a test the change left without a purpose",
+  },
+  "R-TEST-CAUSE": {
+    section: "specialist/merge-ready.md",
+    phrase: "report what led someone to write it",
+  },
+  "R-ROOT-TESTS": {
+    section: "root/assignments.md",
+    phrase: "Tests follow the project first",
   },
   "R-TEST-PLACE": {
     section: "specialist/merge-ready.md",
@@ -2385,6 +2557,10 @@ const SKILL_MOVES_SHARED = {
   "R-TEST-CHANGE": {
     section: "specialist/merge-ready.md",
     phrase: "Say why an existing test changed",
+  },
+  "R-PR-HELD": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "a new commit can throw it out of their queue",
   },
   "R-STACK": {
     section: "skills/version-control/SKILL.md",
@@ -2590,6 +2766,14 @@ const COST_COVERAGE = {
     section: "shared/records.md",
     phrase: "so an auto-approver can read it",
   },
+  "R-SHARED-MACHINE": {
+    section: "shared/records.md",
+    phrase: "read `holyagent-cli lease status`, which shows what the other sessions run",
+  },
+  "R-TRY-SMALL": {
+    section: "shared/records.md",
+    phrase: "run its smallest real case from end to end",
+  },
   "R-STOP-OWN": {
     section: "shared/records.md",
     phrase: "Stop only a process you started, by the id you recorded",
@@ -2750,10 +2934,6 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-S-WRITER": {
       section: "specialist/writers.md",
       phrase: "When the brief asks for `diff-file` evidence, end by saving",
-    },
-    "R-ASK": {
-      section: "skills/asking-questions/SKILL.md",
-      phrase: "Put independent decisions in one AskUserQuestion call",
     },
     "R-OPEN-INTENTS": {
       section: "root/recover-work.md",

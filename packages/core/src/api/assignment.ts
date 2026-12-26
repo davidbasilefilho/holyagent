@@ -25,7 +25,7 @@ import {
   record as recordDomain,
   startDirect,
 } from "../domain/lifecycle.ts"
-import { homeAsTildeIn, homeSwapper } from "../domain/portable-text.ts"
+import { recordSwapper } from "../domain/portable-text.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { roleMatches } from "../domain/role.ts"
@@ -50,7 +50,7 @@ import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io, readText } from "../state/files.ts"
 import { pendingLaunches } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
-import { workTreeKey } from "../state/local.ts"
+import { keepAskedWorkTree, readAskedWorkTree, workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
 import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
@@ -230,8 +230,8 @@ export const update = (context: Context, input: typeof schemas.update.Encoded) =
 /**
  * Starts an Assignment and writes the brief before committing its Running state. The brief and the
  * start name the work tree the command runs in, or `workTree` when the input gives one (see
- * {@link requestedWorkTree}); the state, the Intent and the brief file stay where the command
- * runs.
+ * {@link requestedWorkTree}), which a later dispatch of the same Assignment keeps; the state, the
+ * Intent and the brief file stay where the command runs.
  */
 export const dispatch = (context: Context, input: typeof schemas.dispatch.Encoded) =>
   Effect.gen(function* () {
@@ -295,10 +295,12 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             (roleTask !== undefined && !isWriter(roleTask)
               ? undefined
               : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir()))))
+          const asked = "workTree" in request ? request.workTree : undefined
           const workTree = yield* requestedWorkTree(
             context,
             root,
-            "workTree" in request ? request.workTree : undefined,
+            asked ??
+              ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined),
           )
           const branch = yield* workTreeBranch(workTree, context.env)
           const result = yield* update((snapshot) =>
@@ -368,6 +370,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                           : { evidenceRevision: selected.evidenceRevision }),
                       },
                     }
+              if (asked !== undefined) yield* keepAskedWorkTree(directory, id, workTree)
               const attempt = yield* dispatchDomain(
                 project,
                 id,
@@ -406,6 +409,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 yield* servedGoal(project, started.assignment),
                 { root: workTree, branch },
                 context.methods,
+                (yield* findIntent(project, started.assignment.intentId)).requirements,
               )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -460,32 +464,40 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
  * Starts a Ready Assignment as direct work of the root: no brief, agent or launch to record. It
  * checks the ownership, dependencies and resources as a dispatch does, and closes with evidence and
  * acceptance as delegated work does. Like a dispatch it works in the work tree the command runs in,
- * or in `workTree` when the input gives one.
+ * in `workTree` when the input gives one, or in the one an earlier dispatch of it asked for.
  */
 export const start = (context: Context, input: typeof schemas.start.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.start, input)
     const at = yield* now
-    return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) =>
-      Effect.gen(function* () {
-        const workTree = yield* requestedWorkTree(context, root, request.workTree)
-        return yield* update((snapshot) =>
-          Effect.gen(function* () {
-            yield* validateResources(
-              context,
-              root,
-              yield* findAssignment(snapshot.project, request.id),
-            )
-            return yield* startDirect(
-              snapshot.project,
-              request.id,
-              at,
-              workTreeKey(workTree),
-              workTree,
-            )
-          }),
-        )
-      }).pipe(Effect.map(({ assignment }) => assignment)),
+    return yield* withState(
+      context,
+      "assignment.start",
+      "ifPresent",
+      ({ root, directory, update }) =>
+        Effect.gen(function* () {
+          const workTree = yield* requestedWorkTree(
+            context,
+            root,
+            request.workTree ?? (yield* readAskedWorkTree(directory, request.id)),
+          )
+          return yield* update((snapshot) =>
+            Effect.gen(function* () {
+              yield* validateResources(
+                context,
+                root,
+                yield* findAssignment(snapshot.project, request.id),
+              )
+              return yield* startDirect(
+                snapshot.project,
+                request.id,
+                at,
+                workTreeKey(workTree),
+                workTree,
+              )
+            }),
+          )
+        }).pipe(Effect.map(({ assignment }) => assignment)),
     )
   })
 
@@ -626,13 +638,7 @@ const agentsReport = (context: Context, id: string, required: boolean) =>
 /** Closes an Assignment, optionally validating report evidence and accepting it. */
 export const close = (context: Context, input: typeof schemas.close.Encoded) =>
   Effect.gen(function* () {
-    // The report, its evidence and the rationale are free text a state record keeps, so they write
-    // the home directory as `~`. The acceptance matches the declared criteria and labels in the
-    // same form (`fold`), so a criterion that names the home directory is still accepted.
-    const request = yield* decode(
-      schemas.close,
-      homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env),
-    )
+    const request = yield* decode(schemas.close, input)
     if (request.report !== undefined && request.reportJson !== undefined)
       return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" })
     if (
@@ -656,10 +662,7 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
       })
     const report =
       request.reportJson === undefined
-        ? (request.report ??
-          (fromAgent === undefined
-            ? ""
-            : homeAsTildeIn({ report: fromAgent }, ["report"], context.env).report))
+        ? (request.report ?? fromAgent ?? "")
         : renderJsonReport(request.reportJson)
     if (request.outcome === "success" && report.trim() === "")
       return yield* new InvalidDraft({ message: "Successful work needs a report" })
@@ -676,8 +679,13 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
           ? request.outcome
           : `${request.outcome}: ${report}`
     const at = yield* now
-    return yield* withState(context, "assignment.close", "ifPresent", ({ update }) =>
-      update((snapshot) =>
+    return yield* withState(context, "assignment.close", "ifPresent", ({ root, update }) => {
+      // The report, its evidence and the rationale are free text a state record keeps, so a path in
+      // them is written as another clone can read it. The acceptance matches the declared criteria
+      // and labels in the same form (`fold`), so a criterion that names a local path is still
+      // accepted.
+      const portable = recordSwapper(context.env, root)
+      return update((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
           const acceptance =
@@ -685,11 +693,11 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
               ? undefined
               : yield* acceptanceFrom(
                   found,
-                  result,
-                  request.accept,
+                  portable(result),
+                  portable(request.accept),
                   false,
                   yield* servedGoal(snapshot.project, found),
-                  homeSwapper(context.env),
+                  portable,
                 )
           const usage = yield* spentBy(context, found)
           return yield* closeAssignment(
@@ -698,40 +706,38 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
             request.id,
             {
               outcome,
-              result,
+              result: portable(result),
               ...(acceptance === undefined ? {} : { accept: acceptance }),
               ...(usage === undefined ? {} : { usage }),
             },
             at,
           )
         }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
-    )
+      ).pipe(Effect.map(({ assignment }) => assignment))
+    })
   })
 
 /** Accepts completed work using its stored or corrected report. */
 export const accept = (context: Context, input: typeof schemas.accept.Encoded) =>
   Effect.gen(function* () {
-    // Written as in `close`: the stored report and the rationale carry `~`, and the declared
-    // criteria and labels are matched in the same form.
-    const request = yield* decode(
-      schemas.accept,
-      homeAsTildeIn(input, ["rationale", "report"], context.env),
-    )
+    const request = yield* decode(schemas.accept, input)
     const at = yield* now
-    return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) =>
-      update((snapshot) =>
+    return yield* withState(context, "assignment.accept", "ifPresent", ({ root, update }) => {
+      // Written as in `close`, with the declared criteria and labels matched in the same form.
+      const portable = recordSwapper(context.env, root)
+      const report = request.report === undefined ? undefined : portable(request.report)
+      return update((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
           const acceptance = yield* acceptanceFrom(
             found,
-            request.report ?? found.result ?? "",
-            request.rationale,
+            report ?? found.result ?? "",
+            portable(request.rationale),
             request.carryForward ?? false,
             yield* servedGoal(snapshot.project, found),
-            homeSwapper(context.env),
+            portable,
           )
-          if (request.report === undefined)
+          if (report === undefined)
             return yield* acceptDomain(snapshot.project, request.id, acceptance)
           const usage = yield* spentBy(context, found)
           return yield* closeAssignment(
@@ -740,15 +746,15 @@ export const accept = (context: Context, input: typeof schemas.accept.Encoded) =
             request.id,
             {
               outcome: "Succeeded",
-              result: request.report,
+              result: report,
               accept: acceptance,
               ...(usage === undefined ? {} : { usage }),
             },
             at,
           )
         }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
-    )
+      ).pipe(Effect.map(({ assignment }) => assignment))
+    })
   })
 
 /** Reads one recorded Assignment. */

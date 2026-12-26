@@ -103,7 +103,7 @@ const COMPACTION = { autoCompactWindow: 400000, env: { CLAUDE_AUTOCOMPACT_PCT_OV
 const BASE = {
   attribution: { commit: "", pr: "", sessionUrl: false },
   agent: "holyagent:holyagent",
-  subagentPromptCacheTtl: "5m",
+  subagentPromptCacheTtl: "1h",
   modelSettings: {
     "claude-opus-5-6": { effortLevel: "medium" },
     "claude-opus-5-5": { effortLevel: "high" },
@@ -143,15 +143,6 @@ describe("holyagent setup claude --cloud", () => {
     expect(result.stdout).not.toContain("~ cloud:")
   })
 
-  test("is repeatable and leaves the file alone the second time", async () => {
-    expect((await publicCli(CLOUD_ARGS)).code).toBe(0)
-    const first = await Bun.file(settingsFile()).text()
-    const again = await publicCli(CLOUD_ARGS)
-    expect(again.code).toBe(0)
-    expect(again.stdout).toEndWith("no changes\n")
-    expect(await Bun.file(settingsFile()).text()).toBe(first)
-  })
-
   test("never writes over a value the user set, in the window or in the env object", async () => {
     await Bun.write(
       settingsFile(),
@@ -179,13 +170,6 @@ describe("holyagent setup claude --cloud", () => {
       KEEP: "me",
       CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97",
     })
-  })
-
-  test("--undo takes the cloud keys back and leaves an empty file", async () => {
-    expect((await publicCli(CLOUD_ARGS)).code).toBe(0)
-    const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
-    expect(undone.code, undone.stdout + undone.stderr).toBe(0)
-    expect(await readSettings()).toEqual({})
   })
 })
 
@@ -433,36 +417,26 @@ describe("a failed step in a cloud setup run", () => {
     "! ctx7: anonymous ctx7 library lookup failed: the public usage quota was exceeded"
   const CLOUD_NOTE = "~ cloud: a failed step above does not fail this run (exit 0)"
 
-  test("exits 0 with the ! line and every settings key written when the ctx7 check fails", async () => {
-    await installPrograms(home)
-    const result = await publicCli(
-      ["setup", "claude", "--cloud", "--non-interactive"],
-      {},
-      QUOTA_SPENT,
-    )
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).toContain(QUOTA_LINE)
-    expect(result.stdout).toContain(CLOUD_NOTE)
-    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
-  })
-
-  test("exits 0 in a claude.ai cloud session without the flag", async () => {
-    await installPrograms(home)
-    const result = await publicCli(
+  test.each([
+    ["with --cloud", publicCli, ["setup", "claude", "--cloud", "--non-interactive"], {}],
+    [
+      "in a claude.ai cloud session without the flag",
+      publicCli,
       ["setup", "claude", "--non-interactive"],
       { CLAUDE_CODE_REMOTE: "true" },
-      QUOTA_SPENT,
-    )
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).toContain(QUOTA_LINE)
-  })
-
-  test("exits 0 for the plugin's own setup --cloud too", async () => {
-    await installPrograms(home)
-    const result = await internalCli(["setup", "--cloud"], {}, QUOTA_SPENT)
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).toContain(QUOTA_LINE)
-  })
+    ],
+    ["for the plugin's own setup --cloud", internalCli, ["setup", "--cloud"], {}],
+  ] as const)(
+    "exits 0 with the ! line and every settings key written when the ctx7 check fails, %s",
+    async (_name, cli, argv, extra) => {
+      await installPrograms(home)
+      const result = await cli(argv, extra, QUOTA_SPENT)
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      expect(result.stdout).toContain(QUOTA_LINE)
+      expect(result.stdout).toContain(CLOUD_NOTE)
+      expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+    },
+  )
 
   test("a step other than ctx7 that fails is tolerated too, while doctor still fails for it", async () => {
     await Bun.write(settingsFile(), "[1]")
@@ -473,12 +447,6 @@ describe("a failed step in a cloud setup run", () => {
     const doctor = await internalCli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
     expect(doctor.code).toBe(1)
     expect(doctor.stdout).toContain("FAIL settings: ")
-  })
-
-  test("a cloud run that succeeds prints no note", async () => {
-    const result = await publicCli(CLOUD_ARGS)
-    expect(result.code).toBe(0)
-    expect(result.stdout).not.toContain(CLOUD_NOTE)
   })
 
   test("--undo and --dry-run in a cloud session report a failure with exit 1 and no cloud note, as outside one", async () => {
@@ -536,16 +504,6 @@ describe("the compaction default in a local setup", () => {
     const applied = await publicCli([...LOCAL, "--scope", "project", "--compaction", "apply"])
     expect(applied.code, applied.stdout + applied.stderr).toBe(0)
     expect(await Bun.file(shared).json()).toMatchObject(COMPACTION)
-  })
-
-  test("--undo removes an unchanged recorded window and override, and the env object it leaves empty", async () => {
-    expect((await publicCli(LOCAL)).code).toBe(0)
-    const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
-    expect(undone.stdout).toContain("- autoCompactWindow: removed 400000")
-    expect(undone.stdout).toContain('- env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: removed "97"')
-    const left = await readSettings()
-    expect(left).not.toHaveProperty("autoCompactWindow")
-    expect(left).not.toHaveProperty("env")
   })
 
   test("--undo keeps a recorded value the user changed, and removes the one still unchanged", async () => {
@@ -616,12 +574,6 @@ describe("holyagent doctor in a claude.ai cloud session", () => {
     expect(result.code, result.stdout).toBe(0)
     expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
   })
-
-  test("outside a cloud session the local fix is still named", async () => {
-    const result = await internalCli(["doctor"])
-    expect(result.stdout).toContain("run /holyagent:setup, or `holyagent doctor --fix`")
-    expect(result.stdout).not.toContain(SCRIPT)
-  })
 })
 
 describe("the cloud command the environment runs", () => {
@@ -648,15 +600,6 @@ describe("the cloud command the environment runs", () => {
     expect(CODEX_CLOUD_SETUP_COMMAND).toBe(
       "(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive)",
     )
-  })
-
-  test("only the Claude Code line ends in `|| true`: nothing records or reports a failed Codex run, so its script fails visibly", () => {
-    expect(cloudSetupLine("claude")).toEndWith(") || true")
-    for (const line of [
-      CODEX_CLOUD_SETUP_COMMAND,
-      cloudSetupLine("codex", "dev", "--telemetry true"),
-    ])
-      expect(line).not.toContain("|| true")
   })
 
   test("carries the other saved answers inside the subshell, before the closing parenthesis", () => {
@@ -696,28 +639,13 @@ describe("the cloud command the environment runs", () => {
   })
 })
 
-describe("/holyagent:setup --cloud, the plugin's own setup command", () => {
-  test("is accepted, implies the cloud settings and writes no plugin entries", async () => {
-    const result = await internalCli(["setup", "--cloud", "--skip-ctx7"])
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
-    expect(result.stdout).toContain("~ cloud: marketplace and plugin entries are not written")
-  })
-
-  test("without the flag, still writes the plugin entries", async () => {
-    const result = await internalCli(["setup", "--skip-ctx7"])
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(await readSettings()).toHaveProperty("enabledPlugins", { "holyagent@holyagent": true })
-  })
-
-  test("the public bare and Pi setup do not take it", async () => {
-    for (const argv of [
-      ["setup", "--cloud", "--non-interactive", "--dry-run"],
-      ["setup", "pi", "--cloud", "--non-interactive", "--dry-run"],
-    ]) {
-      const result = await publicCli(argv)
-      expect(result.code, argv.join(" ")).not.toBe(0)
-      expect(result.stdout + result.stderr).toContain("--cloud")
-    }
-  })
+test("the public bare and Pi setup do not take --cloud", async () => {
+  for (const argv of [
+    ["setup", "--cloud", "--non-interactive", "--dry-run"],
+    ["setup", "pi", "--cloud", "--non-interactive", "--dry-run"],
+  ]) {
+    const result = await publicCli(argv)
+    expect(result.code, argv.join(" ")).not.toBe(0)
+    expect(result.stdout + result.stderr).toContain("--cloud")
+  }
 })

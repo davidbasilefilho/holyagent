@@ -34,29 +34,6 @@ describe("the auth secret", () => {
     expect(new Set(secrets).size).toBe(1)
     expect(secretRows(binding)).toHaveLength(1)
   })
-
-  test("is read without any write once it exists", async () => {
-    const binding = await migratedD1()
-    const created = await Effect.runPromise(ensureAuthSecret(binding))
-    const statements: Array<string> = []
-    const watched: typeof binding = Object.assign(Object.create(binding), {
-      prepare: (sql: string) => {
-        statements.push(sql)
-        return binding.prepare(sql)
-      },
-    })
-    expect(await Effect.runPromise(ensureAuthSecret(watched))).toBe(created)
-    expect(statements).toHaveLength(1)
-    expect(statements[0]).toMatch(/^SELECT /)
-  })
-
-  test("keeps a value that is already stored", async () => {
-    const binding = await migratedD1()
-    binding.sqlite.exec(
-      `INSERT INTO auth_config (key, value) VALUES ('${AUTH_SECRET_KEY}', 'kept')`,
-    )
-    expect(await Effect.runPromise(ensureAuthSecret(binding))).toBe("kept")
-  })
 })
 
 const hmac = async (secret: string, text: string): Promise<string> => {

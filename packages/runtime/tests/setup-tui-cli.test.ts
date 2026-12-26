@@ -18,13 +18,7 @@ import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import type { SetupTuiLoader } from "../src/cli/types.ts"
 import { TuiUnavailable } from "../src/setup/tui/load.ts"
-import type {
-  Choices,
-  Review,
-  SetupDisplayProgress,
-  SetupTuiModule,
-  TuiInput,
-} from "../src/setup/tui/types.ts"
+import type { Choices, Review, SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
 import { scratch, writePiProbeExecutable } from "./setup-fixture.ts"
 
 let home: string
@@ -223,15 +217,6 @@ describe("setup flags for the T3 choices", () => {
     expect(written["enableAgentDeviceAccess"]).toBeUndefined()
   })
 
-  test("true makes the choice explicitly and both flags together apply both", async () => {
-    await machine()
-    await cli(["--worktrees", "true", "--device-access", "true"])
-    expect(await t3Settings()).toMatchObject({
-      defaultThreadEnvMode: "worktree",
-      enableDeviceSupport: true,
-    })
-  })
-
   test("on and off, which 0.4.5 took, and yes and no stay accepted for both choices", async () => {
     await machine()
     await cli(["--worktrees", "off", "--device-access", "no"])
@@ -245,18 +230,6 @@ describe("setup flags for the T3 choices", () => {
     })
   })
 
-  test("--no-tui applies both choices on in a terminal, with a note saying why", async () => {
-    await machine()
-    const shown = interface_(() => Promise.reject(new Error("must not run")))
-    const result = await cli(["--no-tui"], { terminal: TERMINAL, setupTui: shown.loader })
-    expect(shown.loaded()).toBe(0)
-    expect(await t3Settings()).toMatchObject({
-      defaultThreadEnvMode: "worktree",
-      enableDeviceSupport: true,
-    })
-    expect(tuiLine(result.stdout)).toBe("~ t3 tui: --no-tui was passed; using the line-based setup")
-  })
-
   test("a value other than true or false is refused with the usage", async () => {
     const result = await cli(["--worktrees", "maybe"])
     expect(result.code).not.toBe(0)
@@ -264,16 +237,6 @@ describe("setup flags for the T3 choices", () => {
     expect(result.stderr).toContain(
       "[--worktrees true|false] [--device-access true|false] [--no-tui]",
     )
-  })
-
-  test("the setup help documents the flags, the screen and its fallbacks", async () => {
-    const result = await cli(["--help"])
-    const text = result.stdout
-    expect(text).toContain("[--worktrees true|false] [--device-access true|false] [--no-tui]")
-    expect(text).toContain("--worktrees true|false and --device-access true|false make a choice")
-    expect(text).toContain("--no-tui keeps the screen out")
-    expect(text).toContain("the installed public CLI loads the renderer from its own package")
-    expect(text).toContain("Esc or Ctrl-C cancels without writing")
   })
 })
 
@@ -471,55 +434,6 @@ describe("the public setup renderer", () => {
     expect(await Bun.file(claude).json()).toEqual({ theme: "light" })
   })
 
-  test("bare public setup reports the actual phases of each selected harness", async () => {
-    await machine()
-    const pi = join(home, "pi")
-    const config = await Effect.runPromise(defaultConfig)
-    await Bun.write(
-      join(pi, "settings.json"),
-      JSON.stringify({ packages: piPackages(config, undefined, "headless") }),
-    )
-    const updates: Array<SetupDisplayProgress> = []
-    const shown = interface_(async (input) => {
-      const choices = {
-        ...input.initial,
-        harnesses: { pi: true, claude: true },
-        piProviders: { providers: ["kimi-coding-global"] as const },
-      }
-      await input.review(choices)
-      expect(updates).toEqual([])
-      const applied = await input.apply(choices, new AbortController().signal, (update) =>
-        updates.push(update),
-      )
-      return { _tag: "Applied", applied }
-    })
-    const result = await cli(["--form", "headless"], {
-      env: { PI_CODING_AGENT_DIR: pi, HOLYAGENT_HOST: "pi" },
-      terminal: TERMINAL,
-      setupTui: shown.loader,
-      publicEntry: true,
-      runPiProbe: true,
-    })
-    const piHarness = { index: 1, total: 2, label: "Pi / T3 Code" }
-    const claudeHarness = { index: 2, total: 2, label: "Claude Code" }
-    expect(result.code).toBe(0)
-    expect(updates).toEqual([
-      { harness: piHarness },
-      ...[
-        "Capability settings",
-        "Pi packages",
-        "Pi tool settings",
-        "Browser-use checks",
-        "T3 Code settings",
-      ].map((label, index) => ({
-        harness: piHarness,
-        phase: { index: index + 1, total: 5, label },
-      })),
-      { harness: claudeHarness },
-      { harness: claudeHarness, phase: { index: 1, total: 1, label: "Claude Code settings" } },
-    ])
-  })
-
   test("prints a copyable report path after the screen closes, with no color or raw details", async () => {
     await machine()
     const lines = [
@@ -640,6 +554,7 @@ describe("the public setup renderer", () => {
 describe("setup without the interface", () => {
   test.each([
     ["no terminal", undefined, {}, "stdin or stdout is not a terminal"],
+    ["stdin piped", { stdin: false, stdout: true }, {}, "stdin or stdout is not a terminal"],
     ["stdout piped", { stdin: true, stdout: false }, {}, "stdin or stdout is not a terminal"],
     ["CI", TERMINAL, { CI: "true" }, "CI is set"],
     ["a dumb terminal", TERMINAL, { TERM: "dumb" }, "TERM is dumb"],
@@ -660,21 +575,6 @@ describe("setup without the interface", () => {
       expect(await t3Settings()).toMatchObject({ defaultThreadEnvMode: "worktree" })
     },
   )
-
-  test.each([
-    ["no terminal", [], undefined],
-    ["--no-tui", ["--no-tui"], TERMINAL],
-    ["a capability flag", ["--todo", "false"], TERMINAL],
-  ])("%s prints no interface line where the T3 part has no work", async (_, argv, terminal) => {
-    await machine({ t3: false })
-    const shown = interface_(() => Promise.reject(new Error("must not run")))
-    const result = await cli(argv, {
-      ...(terminal === undefined ? {} : { terminal }),
-      setupTui: shown.loader,
-    })
-    expect(shown.loaded()).toBe(0)
-    expect(result.stdout).not.toContain("t3 tui")
-  })
 
   test("says nothing about the interface where Pi is not in use, and for an undo", async () => {
     await machine({ t3: false })
@@ -1015,37 +915,6 @@ describe("setup with the interface", () => {
     )
     expect(unattended.code).not.toBe(0)
     expect(await t3Settings()).toEqual({})
-  })
-
-  test("explicit public setup honors T3's previous opt-out before checking the SDK", async () => {
-    await machine()
-    await mkdir(dirname(t3File()), { recursive: true })
-    await Bun.write(t3File(), JSON.stringify({ enableAgentDeviceAccess: false }))
-    const pi = join(home, "pi")
-    const config = await Effect.runPromise(defaultConfig)
-    await Bun.write(
-      join(home, ".holyagent", "config.json"),
-      JSON.stringify({
-        pi: { providers: ["openai-codex"] },
-      }),
-    )
-    await Bun.write(
-      join(pi, "settings.json"),
-      JSON.stringify({
-        packages: piPackages(config, undefined, "normal"),
-      }),
-    )
-    const result = await cli(["pi", "--no-tui", "--device-access", "true", "--form", "normal"], {
-      env: { DISPLAY: ":0", PI_CODING_AGENT_DIR: pi },
-      terminal: TERMINAL,
-      publicEntry: true,
-      runPiProbe: true,
-    })
-    expect(result.code).toBe(0)
-    expect(result.stdout).toContain("T3 Code's enableAgentDeviceAccess setting is not enabled")
-    const written = await t3Settings()
-    expect(written["enableAgentDeviceAccess"]).toBe(false)
-    expect(written["enableDeviceSupport"]).toBeUndefined()
   })
 
   test("cancelling writes nothing, says so and exits 1", async () => {

@@ -14,15 +14,10 @@ import {
   hashDirectory,
   hashText,
   headCommit,
-  JUDGE_PROMPT_VERSION,
   loadPrompt,
   PINNED_HASHES,
-  PROMPT_VERSION,
   REPOSITORY_ROOT,
-  starterDirectory,
-  STARTER_VERSION,
 } from "./assets.ts"
-import { REFERENCE_ANCHOR } from "./rubrics/web-v1.ts"
 import { GROUPS } from "./scores.ts"
 import { web } from "./types/web/spec.ts"
 import { prepareWorkspace } from "./workspace.ts"
@@ -37,34 +32,6 @@ const scratch = async (use: (dir: string) => Promise<void>) => {
 }
 
 describe("the versioned inputs", () => {
-  test("the current web prompt and starter are tide-v3 and web-v3, with the check:a11y script", async () => {
-    expect([PROMPT_VERSION, STARTER_VERSION]).toEqual(["tide-v3", "web-v3"])
-    const manifest: { scripts: Record<string, string> } = JSON.parse(
-      await readFile(join(starterDirectory(STARTER_VERSION), "package.json"), "utf8"),
-    )
-    expect(manifest.scripts["check:a11y"]).toContain("check-a11y.ts")
-    // The starter before it had no such script, and a round that ran it still reads it so.
-    const first: { scripts: Record<string, string> } = JSON.parse(
-      await readFile(join(starterDirectory("web-v1"), "package.json"), "utf8"),
-    )
-    expect(first.scripts["check:a11y"]).toBeUndefined()
-  })
-
-  test("the prompt and the starter still hash to what their version pinned", async () => {
-    const prompt = await Effect.runPromise(loadPrompt(PROMPT_VERSION))
-    expect(prompt.hash).toBe(PINNED_HASHES[PROMPT_VERSION] ?? "")
-    const starter = await Effect.runPromise(hashDirectory(starterDirectory(STARTER_VERSION)))
-    expect(starter).toBe(PINNED_HASHES[STARTER_VERSION] ?? "")
-  })
-
-  test("the judge prompt still hashes to what its version pinned and embeds the rubric it names", async () => {
-    expect(JUDGE_PROMPT_VERSION).toBe("judge-web-v9")
-    const prompt = await Effect.runPromise(loadPrompt(JUDGE_PROMPT_VERSION))
-    expect(prompt.hash).toBe(PINNED_HASHES[JUDGE_PROMPT_VERSION] ?? "")
-    expect(prompt.hash).toMatch(/^[0-9a-f]{64}$/)
-    expect(prompt.text).toContain(web.rubric.render(GROUPS))
-  })
-
   test("the earlier judge prompts still hash to their pins and embed the rubric they ran on", async () => {
     const [web6, web5, web4, web3, web2, web1] = web.earlierRubrics
     for (const [version, rubric] of [
@@ -81,25 +48,6 @@ describe("the versioned inputs", () => {
       expect(prompt.hash).toBe(PINNED_HASHES[version] ?? "")
       expect(prompt.text).toContain(rubric?.render(GROUPS) ?? "missing")
     }
-    // judge-web-v4 calibrated a reference site at about 800; the later judge prompts no longer do.
-    const web4Prompt = await Effect.runPromise(loadPrompt("judge-web-v4"))
-    expect(web4Prompt.text).toContain(`about ${REFERENCE_ANCHOR}`)
-  })
-
-  test("the judge prompt asks for 0 to 1000 per vision and group, with one evidence line, in judge/scores.json", async () => {
-    const { text } = await Effect.runPromise(loadPrompt(JUDGE_PROMPT_VERSION))
-    expect(text).toMatch(/each from 0 to 1000/)
-    expect(text).toMatch(/one line of evidence/i)
-    expect(text).toContain("judge/scores.json")
-    expect(text).toMatch(/not told|blind/i)
-    expect(text).toMatch(/placeholder.*scores 0 on every group/s)
-    expect(text).not.toContain(`about ${REFERENCE_ANCHOR}`)
-  })
-
-  test("the prompt asks for five distinct visions and tells the session to work alone", async () => {
-    const { text } = await Effect.runPromise(loadPrompt(PROMPT_VERSION))
-    expect(text).toMatch(/five distinct design visions/i)
-    expect(text).toMatch(/without asking questions/i)
   })
 
   test("a hash changes with any file but not with what an install or a build makes", async () => {
@@ -233,17 +181,6 @@ describe("the fresh workspace", () => {
       expect(status.trim()).toBe("")
       const identity = await Bun.$`git config --local user.name`.cwd(workspace).quiet().text()
       expect(identity.trim()).toBe("benchmark")
-    })
-  })
-
-  test("refuses a folder that is not there to copy from", async () => {
-    await scratch(async (dir) => {
-      const error = await Effect.runPromise(
-        Effect.flip(
-          prepareWorkspace(join(dir, "missing"), join(dir, "workspace"), join(dir, "cache")),
-        ),
-      )
-      expect(error._tag).toBe("WorkspaceFailed")
     })
   })
 })

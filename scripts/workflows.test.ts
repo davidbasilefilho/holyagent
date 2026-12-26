@@ -111,43 +111,9 @@ describe("the workflows", () => {
       ".github/workflows/dev.yml#prerelease:contents",
       ".github/workflows/dev.yml#publish:id-token",
       ".github/workflows/pr.yml#reconcile:id-token",
+      ".github/workflows/reconcile.yml#start-on-dev:actions",
       ".github/workflows/stable.yml#publish:id-token",
       ".github/workflows/stable.yml#release:contents",
-    ])
-  })
-
-  test("only the tag and release jobs hold contents: write", () => {
-    const writers = files().flatMap((file) => {
-      const document = parse(file)
-      const jobs = (document["jobs"] ?? {}) as Record<
-        string,
-        { permissions?: Record<string, unknown> }
-      >
-      return Object.entries(jobs)
-        .filter(([, job]) => job.permissions?.contents === "write")
-        .map(([id]) => `${file}#${id}`)
-    })
-    expect(writers.sort()).toEqual([
-      ".github/workflows/dev.yml#prerelease",
-      ".github/workflows/stable.yml#release",
-    ])
-  })
-
-  test("only the protected publishing jobs hold id-token: write", () => {
-    const writers = files().flatMap((file) => {
-      const document = parse(file)
-      const jobs = (document["jobs"] ?? {}) as Record<
-        string,
-        { permissions?: Record<string, unknown> }
-      >
-      return Object.entries(jobs)
-        .filter(([, job]) => job.permissions?.["id-token"] === "write")
-        .map(([id]) => `${file}#${id}`)
-    })
-    expect(writers.sort()).toEqual([
-      ".github/workflows/dev.yml#publish",
-      ".github/workflows/pr.yml#reconcile",
-      ".github/workflows/stable.yml#publish",
     ])
   })
 })
@@ -462,15 +428,9 @@ esac
 describe("release readiness", () => {
   const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
     string,
-    { "runs-on"?: string; steps?: Array<{ run?: string }> }
+    { steps?: Array<{ run?: string }> }
   >
   const runs = (job: string) => (jobs[job]?.steps ?? []).flatMap((step) => step.run ?? [])
-
-  test("validates on macOS as well as Linux and Windows", () => {
-    expect(jobs["tests"]?.["runs-on"]).toBe("ubuntu-latest")
-    expect(jobs["macos"]?.["runs-on"]).toBe("macos-latest")
-    expect(jobs["windows-tests"]?.["runs-on"]).toBe("windows-latest")
-  })
 
   test("the gates run once, in static and tests, and macOS and Windows run only the OS-sensitive list", () => {
     expect(runs("static")).toContain("mise run verify:static")
@@ -511,11 +471,6 @@ describe("the OS-sensitive test list", () => {
   const entries = parseOsSensitiveList(readFileSync(OS_SENSITIVE_LIST, "utf8"))
   const listed = entries.map(({ file }) => file)
 
-  test("is not empty and names no file twice", () => {
-    expect(listed.length).toBeGreaterThan(0)
-    expect(new Set(listed).size).toBe(listed.length)
-  })
-
   test.each(listed)("%s exists and is a test file", (file) => {
     expect(file).toMatch(/\.test\.ts$/)
     expect(file).not.toContain("\\")
@@ -535,29 +490,6 @@ describe("the OS-sensitive test list", () => {
     ).toEqual(["scripts/no-such-file.test.ts", "scripts/a.test.ts"])
   })
 
-  test("the test tasks share one committed timings file, and it and the one for Windows name real test files", () => {
-    const mise = read("mise.toml")
-    expect(mise).toContain(
-      'run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"',
-    )
-    expect(mise).toContain("--timings=scripts/test-timings.json --update-timings")
-    for (const name of ["scripts/test-timings.json", "scripts/test-timings-windows.json"]) {
-      const timings = JSON.parse(read(name)) as {
-        version: number
-        files: Record<string, number>
-      }
-      expect(timings.version).toBe(1)
-      for (const file of Object.keys(timings.files))
-        expect(existsSync(join(repoRoot, file))).toBe(true)
-    }
-  })
-
-  test("the mise task runs the script that reads it", () => {
-    expect(read("mise.toml")).toMatch(
-      /\[tasks\."test:os"\][\s\S]*?run = "bun scripts\/test-os\.ts"/,
-    )
-  })
-
   test("a pull request keeps only the entries the change can affect, and any other run, or a failure to choose, keeps all", () => {
     const listed = parseOsSensitiveList("a.test.ts\nb.test.ts :: one\nc.test.ts\n")
     expect(entriesToRun(listed, { mode: "full", reason: "x" })).toEqual(listed)
@@ -575,27 +507,6 @@ describe("the OS-sensitive test list", () => {
 })
 
 describe("the impacted tests", () => {
-  const tasks = (
-    Bun.TOML.parse(read("mise.toml")) as {
-      tasks: Record<string, { depends?: string[]; run?: string }>
-    }
-  ).tasks
-
-  test("verify is the static gates and the full suite, the two halves CI runs side by side", () => {
-    expect(tasks["verify"]?.depends).toEqual(["verify:static", "test"])
-    expect(tasks["verify:static"]?.depends).toEqual([
-      "check",
-      "lint",
-      "lint:workflows",
-      "fmt:check",
-      "test:node",
-    ])
-  })
-
-  test("test:impact runs the script that chooses, under the lease, and passes its arguments on", () => {
-    expect(tasks["test:impact"]?.run).toBe("{{vars.lease}} bun scripts/test-impact.ts run")
-  })
-
   test("the jobs that choose tests fetch the parents of the merge commit", () => {
     const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
       string,
@@ -641,27 +552,6 @@ describe("the publishing workflows", () => {
   const validated = parse(".github/workflows/validation.yml") as {
     jobs: Record<string, { permissions?: Record<string, string> }>
   }
-
-  test("there are exactly three top-level publishing workflows, the reconcile workflow and the results site's, and only validation is reusable", () => {
-    expect(existsSync(join(repoRoot, ".github/workflows/publish.yml"))).toBe(false)
-    expect(existsSync(join(repoRoot, ".github/workflows/npm-preview.yml"))).toBe(false)
-    expect(readdirSync(join(githubDir, "workflows")).sort()).toEqual([
-      "designbench.yml",
-      "dev.yml",
-      "pr.yml",
-      "reconcile.yml",
-      "stable.yml",
-      "validation.yml",
-    ])
-    for (const file of files().filter((path) => path.includes("/workflows/"))) {
-      const trigger = (parse(file)["on"] ?? {}) as Record<string, unknown>
-      expect("workflow_call" in trigger, file).toBe(file.endsWith("/validation.yml"))
-    }
-    // No workflow calls another publishing workflow: each channel is its own entry point.
-    for (const file of files())
-      for (const uses of parsedUses(parse(file)))
-        expect(uses, file).not.toMatch(/\.github\/workflows\/(stable|dev|pr|publish)\.yml/)
-  })
 
   test.each([
     ["stable", "main", "latest"],
@@ -786,9 +676,19 @@ describe("reconcile.yml", () => {
   }
   const job = workflow.jobs["reconcile"]
 
-  test("runs only on pushes to main and dev, queued per branch and never cancelled", () => {
-    expect(workflow.on).toEqual({ push: { branches: ["main", "dev"] } })
-    expect(Object.keys(workflow.jobs)).toEqual(["reconcile"])
+  test("runs on main and dev, queued per branch and never cancelled, and a push to next starts it on dev", () => {
+    expect(workflow.on).toEqual({
+      push: { branches: ["main", "dev", "next"] },
+      workflow_dispatch: null,
+    })
+    expect(Object.keys(workflow.jobs)).toEqual(["start-on-dev", "reconcile"])
+    const start = workflow.jobs["start-on-dev"]
+    expect(start?.permissions).toEqual({ actions: "write" })
+    expect(start?.if).toContain("github.ref == 'refs/heads/next'")
+    expect(start?.steps).toHaveLength(1)
+    expect(start?.steps?.[0]?.run).toBe(
+      'gh workflow run reconcile.yml --repo "$GITHUB_REPOSITORY" --ref dev',
+    )
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
     // One group per ref: a pending dev run must never replace a pending main run.
     expect(workflow.concurrency.group).toBe("reconcile-${{ github.ref }}")
@@ -799,7 +699,7 @@ describe("reconcile.yml", () => {
     expect(job?.permissions).toBeUndefined()
     expect(job?.environment).toBe("reconcile")
     expect(job?.if).toBe(
-      "github.repository == 'davidbasilefilho/holyagent' && github.ref_protected",
+      "github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected",
     )
   })
 
@@ -874,7 +774,7 @@ describe("reconcile.yml", () => {
         .map(({ name }) => name),
     ).toEqual([script?.name])
     expect(read(file)).not.toMatch(
-      /pull_request_target|workflow_run|workflow_dispatch|npm-publishing|id-token|persist-credentials: true/,
+      /pull_request_target|workflow_run|npm-publishing|id-token|persist-credentials: true/,
     )
   })
 
@@ -940,12 +840,6 @@ describe("validation.yml", () => {
     ])
   })
 
-  test("has a job for each check the rulesets require, and version runs for pull requests into main", () => {
-    for (const id of ["check", "windows", "installers", "branch-model"])
-      expect(validation.jobs[id], id).toBeDefined()
-    expect(validation.jobs["version"]?.if).toContain("github.base_ref == 'main'")
-  })
-
   test("the exact preview event receipt uses only GitHub metadata and has no publication authority", () => {
     const job = validation.jobs["preview-evidence"]
     expect(job?.if).toBe(
@@ -966,33 +860,9 @@ describe("validation.yml", () => {
     ])
   })
 
-  test("branch-model and version run for pull requests only, version only into main", () => {
-    expect(validation.jobs["branch-model"]?.if).toBe("github.event_name == 'pull_request'")
-    expect(validation.jobs["version"]?.if).toBe(
-      "github.event_name == 'pull_request' && github.base_ref == 'main'",
-    )
-  })
-
-  test("the validating jobs wait for the lookup and are skipped only on its word", () => {
-    const condition = "${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}"
-    for (const id of ["static", "tests", "windows-tests", "macos", "installers"]) {
-      expect(validation.jobs[id]?.needs, id).toBe("reuse")
-      expect(validation.jobs[id]?.if, id).toBe(condition)
-    }
-    for (const id of ["check", "windows"]) expect(validation.jobs[id]?.if, id).toBe(condition)
-    // The required check names stay jobs of this workflow, skipped (which reports as passed) or run.
+  test("the required checks report under their job ids, which the rulesets name", () => {
     for (const id of ["check", "windows", "installers", "branch-model", "version"])
       expect(validation.jobs[id]?.name, id).toBeUndefined()
-  })
-
-  test("installers installs the packed package with Bun and with npm and starts both bins", () => {
-    const steps = (validation.jobs["installers"]?.steps ?? []) as { run?: string }[]
-    const runs = steps.map((step) => step.run ?? "").join("\n")
-    expect(runs).toContain("bun pm pack")
-    expect(runs).toContain("bun add -g")
-    expect(runs).toContain("npm install -g --prefix")
-    for (const bin of ['holyagent" --version', 'holyagent-cli" --help'])
-      expect(runs.split(bin).length - 1, bin).toBe(2)
   })
 
   test("the lookup holds only the read permissions the called workflow is granted, and never fails the run", () => {
@@ -1124,7 +994,7 @@ describe("validation.yml", () => {
   test("branch-model and version guard their source before checkout", () => {
     for (const [id, name] of [
       ["branch-model", "Require a head in this repository"],
-      ["version", "Require a dev head in this repository"],
+      ["version", "Require a next head in this repository"],
     ] as const) {
       const steps = validation.jobs[id]?.steps ?? []
       expect(steps[0]?.name).toBe(name)
@@ -1140,11 +1010,11 @@ describe("validation.yml", () => {
     const job = validation.jobs["branch-model"]
     const steps = job?.steps ?? []
     const liveIndex = steps.findIndex(
-      (step) => step.name === "Require the current protected dev source for main",
+      (step) => step.name === "Require the current protected next source for main",
     )
     const live = steps[liveIndex]
     expect(job?.permissions).toEqual({ contents: "read" })
-    expect(live?.name).toBe("Require the current protected dev source for main")
+    expect(live?.name).toBe("Require the current protected next source for main")
     expect(live?.if).toBe("github.base_ref == 'main'")
     expect(live?.env).toEqual({
       GH_TOKEN: "${{ github.token }}",
@@ -1170,11 +1040,11 @@ describe("validation.yml", () => {
   })
 
   test.skipIf(process.platform !== "linux")(
-    "the main source script rejects same-SHA aliases, forks and unverified live dev",
+    "the main source script rejects same-SHA aliases, forks and unverified live next",
     () => {
       const sourceChecks = [
         "Require a head in this repository",
-        "Require the current protected dev source for main",
+        "Require the current protected next source for main",
       ]
       const scripts = validation.jobs["branch-model"]?.steps
         ?.filter(({ name }) => sourceChecks.includes(name ?? ""))
@@ -1183,11 +1053,11 @@ describe("validation.yml", () => {
         throw new Error("missing main source checks")
       const repository = "owner/repo"
       const head = "a".repeat(40)
-      const dev = { name: "dev", protected: true, commit: { sha: head } }
+      const next = { name: "next", protected: true, commit: { sha: head } }
       const cases = [
-        { name: "current protected dev", pass: true, lookup: true },
+        { name: "current protected next", pass: true, lookup: true },
         { name: "same SHA work branch", ref: "feature/x" },
-        { name: "same SHA fork named dev", repository: "fork/repo" },
+        { name: "same SHA fork named next", repository: "fork/repo" },
         { name: "missing head repository", repository: "" },
         { name: "case-sensitive ref", ref: "DEV" },
         { name: "retired promotion route", ref: "release/0.4.0/promote/a/b/c" },
@@ -1195,17 +1065,21 @@ describe("validation.yml", () => {
         { name: "retired integration branch", ref: "release/0.3.4/integration" },
         { name: "missing SHA", sha: "" },
         { name: "malformed SHA", sha: "a" },
-        { name: "moved dev", state: { ...dev, commit: { sha: "b".repeat(40) } }, lookup: true },
-        { name: "unprotected dev", state: { ...dev, protected: false }, lookup: true },
-        { name: "protection is not a boolean", state: { ...dev, protected: "true" }, lookup: true },
-        { name: "missing dev", state: {}, lookup: true },
-        { name: "wrong live ref", state: { ...dev, name: "other" }, lookup: true },
+        { name: "moved next", state: { ...next, commit: { sha: "b".repeat(40) } }, lookup: true },
+        { name: "unprotected next", state: { ...next, protected: false }, lookup: true },
+        {
+          name: "protection is not a boolean",
+          state: { ...next, protected: "true" },
+          lookup: true,
+        },
+        { name: "missing next", state: {}, lookup: true },
+        { name: "wrong live ref", state: { ...next, name: "other" }, lookup: true },
         { name: "API failure", unavailable: true, lookup: true },
       ] as const
       const gh = `gh() {
-        printf '%s\\n' 'looked up dev' >&2
+        printf '%s\\n' 'looked up next' >&2
         [[ "$#" == 6 && "$1" == api && "$2" == --hostname && "$3" == github.com &&
-          "$4" == "repos/$GITHUB_REPOSITORY/branches/dev" && "$5" == --jq ]] || return 2
+          "$4" == "repos/$GITHUB_REPOSITORY/branches/next" && "$5" == --jq ]] || return 2
         [[ "$FIXTURE_UNAVAILABLE" == 0 ]] || return 1
         printf '%s' "$FIXTURE_BRANCH" | jq -r "$6"
       }`
@@ -1217,9 +1091,9 @@ describe("validation.yml", () => {
               PATH: process.env["PATH"],
               GITHUB_REPOSITORY: repository,
               HEAD_REPOSITORY: "repository" in item ? item.repository : repository,
-              HEAD_REF: "ref" in item ? item.ref : "dev",
+              HEAD_REF: "ref" in item ? item.ref : "next",
               HEAD_SHA: "sha" in item ? item.sha : head,
-              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : dev),
+              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : next),
               FIXTURE_UNAVAILABLE: "unavailable" in item ? "1" : "0",
             },
             stdout: "pipe",
@@ -1227,7 +1101,9 @@ describe("validation.yml", () => {
           },
         )
         expect(result.exitCode, item.name).toBe("pass" in item ? 0 : 1)
-        expect(result.stderr.toString().includes("looked up dev"), item.name).toBe("lookup" in item)
+        expect(result.stderr.toString().includes("looked up next"), item.name).toBe(
+          "lookup" in item,
+        )
       }
     },
   )

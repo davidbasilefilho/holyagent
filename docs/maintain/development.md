@@ -14,7 +14,7 @@ bunx --no-install mise run verify
 
 After that, a normal change goes like this:
 
-1. Branch from `dev`, as `<type>/<change>`.
+1. Branch from `dev`, as `release/<version>/<type>/<change>`, or as `<type>/<change>` when the change has no release yet.
 2. While you work, run the tests your change affects: `mise run test:impact -- --base origin/dev`, or `bun test <files>`.
 3. If you changed the sources of a plugin, run `mise run build` and commit what it generates.
 4. **Done means `mise run verify` passes.** It runs every check and the whole test suite, and changes no file.
@@ -273,7 +273,7 @@ What goes in:
 - **The skills**, from `skills/`. Skills, hooks and session texts have one copy, in the root's family. How to do each kind of work is a reference of the `methods` skill, and a brief names the ones its role needs (`ROLE_METHODS` in `packages/core/src/domain/methods.ts`).
 - **The setup skill**, from `packages/integrations/claude/src/setup-skill.md`, and one more plugin for each [skill category](owned-skills.md#standalone-skills).
 - **The models, efforts and tools** of each agent, from the route table in `packages/core/src/domain/route.ts`.
-- **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the destructive-Git hook), so a hook loads only what it needs. The hook table is in `generate.ts`.
+- **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the workflow hook), so a hook loads only what it needs. The hook table is in `generate.ts`.
 
 The order of the sections is in code, not in file names, and a test fails on a file that no prompt uses. When the root is not the main agent, the SessionStart hook injects the core of its rules, the files in `ROOT_CORE_FILES`.
 
@@ -361,8 +361,12 @@ Where the system gives no processor times, an older rule applies: the least of h
 
 `holyagent-cli lease run -- <command>` waits for a free slot, runs the command and exits with its exit code. `check`, `lint` and `test` already run this way, so `mise run verify` in two worktrees takes turns instead of competing.
 
-There is one slot for every four cores, limited to what free memory carries at 2 GiB each, and always at least one. A machine with 4 cores runs one heavy check at a time. It tells you on stderr when it starts to wait.
+There is one slot for every four cores, limited to what free memory carries at 2 GiB each, and always at least one. A machine with 4 cores runs one heavy check at a time. It tells you on stderr when it starts to wait, what holds the slots and for how long.
 
+Every session you run on the machine shares these slots, whatever its repository, and nobody manages the line. `holyagent-cli lease status` shows what runs, what waits and how much of the processor, memory and graphics cards is in use, so a session can do something light or leave the work to CI when the machine is full. Graphics cards of any maker show on Linux, macOS and Windows, with the figures their driver gives (an Intel card on Linux shows only its name), and they do not change the number of slots.
+
+- **The line** follows the order of arrival. `lease run --first -- <command>` goes ahead of it, for something you are using or waiting for.
+- **Your own programs come first.** The command runs at a low processor priority, except with `--first`.
 - **Interrupting it** stops the whole command and frees the slot. It exits 130 for SIGINT, 143 for SIGTERM and 129 for SIGHUP.
 - **If a holder dies**, the next one in line clears its slot once the process is gone or has shown no life for 30 seconds.
 - **A lease inside a lease** starts at once, so you can wrap `mise run verify` in `lease run`. `HOLYAGENT_LEASE_HELD` tells the inner one.
@@ -376,13 +380,20 @@ Put scratch scripts, screenshots, logs and extra worktrees outside the project. 
 
 ## Branches, CI and releases
 
-Work goes into `dev`, and a release takes `dev` into `main`. Every pull request merges by squash.
+Three branches carry the work. Every pull request merges by squash.
 
-- Send your pull request straight to `dev`. Stack one on another only when it needs the other's unmerged code.
-- Only this repository's own `dev` can open a release pull request into `main`, with a version newer than the one there.
+| Branch | What it holds                                                                      |
+| ------ | ---------------------------------------------------------------------------------- |
+| `dev`  | The version after the current one, while it is being developed                     |
+| `next` | The current version, while it is being finished. Only fixes and what it is missing |
+| `main` | What is released                                                                   |
+
+- Send a fix for the current version to `next`, and everything else to `dev`. What reaches `next` [goes to `dev` by itself](#from-next-to-dev).
+- When there is work for the version after it to start, a pull request takes `dev` into `next`, and the first change on `dev` raises the version. Stack one on another only when it needs the other's unmerged code.
+- Only this repository's own `next` can open a release pull request into `main`, with a version newer than the one there.
 - [AGENTS.md](../../AGENTS.md) has the full rules.
 
-A merge also publishes: `dev` to the npm channel `dev`, and `main` to `latest`. A development version is `<version>-dev.<commit UTC date>.<commit UTC time>.g<seven-character SHA>`. [npm publishing](npm-publishing.md) has the details.
+A merge also publishes: `dev` to the npm channel `dev`, and `main` to `latest`. A development version is `<version>-dev.<commit UTC date>.<commit UTC time>.g<seven-character SHA>`. [npm publishing](npm-publishing.md) has the details. `next` publishes nothing yet: it needs its own environment and npm publisher, which the owner sets up first.
 
 ### What CI runs
 
@@ -398,7 +409,7 @@ A merge also publishes: `dev` to the npm channel `dev`, and `main` to `latest`. 
 | `windows`       | PRs and publications          | Passes when every part of `windows-tests` passed                                           |
 | `macos`         | PRs and publications          | The same on macOS                                                                          |
 | `installers`    | PRs and publications          | Packs the package, installs it with Bun and npm and starts both commands                   |
-| `branch-model`  | PRs only                      | Refuses forks and wrong titles, and lets only the current `dev` into `main`                |
+| `branch-model`  | PRs only                      | Refuses forks and wrong titles, and lets only the current `next` into `main`               |
 | `version`       | PRs into `main` only          | Requires a newer version                                                                   |
 
 **Changing the title or description** runs the lookup, and skips what an earlier run already proved. **Changing the base** validates in full. A new push cancels the older run of that pull request. A run that publishes is never cancelled, because that would leave a commit without its tag.
@@ -415,10 +426,10 @@ A skipped job counts as passed on GitHub, so `version` can be required on `main`
 
 An administrator sets these rules on GitHub. No workflow can.
 
-- `main` and `dev` accept pull requests only, with no force push and no deletion.
-- `main` requires `check`, `windows`, `installers`, `branch-model` and `version`, with the branch up to date. `dev` requires the first four.
+- `main`, `next` and `dev` accept pull requests only, with no force push and no deletion.
+- `main` requires `check`, `windows`, `installers`, `branch-model` and `version`, with the branch up to date. `next` and `dev` require the first four. Until `next` is protected, `branch-model` refuses a release from it.
 - Squash is the only merge method. "Allow merge commits" and "Allow rebase merging" stay off in the repository's settings. That setting is what limits the methods, not a ruleset's list.
-- Nobody can bypass the rules on `main`. On `dev` only the [reconcile App](#reconciling-after-a-squash) can.
+- Nobody can bypass the rules on `main`. On `next` and `dev` only the [reconcile App](#reconciling-after-a-squash) can.
 - Tags `refs/tags/holyagent-*` cannot be changed or deleted.
 
 If you rename a job, update the ruleset. GitHub offers a check there only after it has run recently.
@@ -485,29 +496,42 @@ Three consequences:
 
 ### Before a release
 
-A squash puts a commit on `main` that `dev` does not have, so the next release would conflict with changes it already contains. A workflow repairs that after each release ([below](#reconciling-after-a-squash)). Check that it did, before you open a release pull request:
+A squash puts a commit on `main` that `next` does not have, so the next release would conflict with changes it already contains. A workflow repairs that after each release ([below](#reconciling-after-a-squash)). Check that it did, before you open a release pull request:
 
 ```sh
-git fetch origin main dev
-git merge-base --is-ancestor origin/main origin/dev
+git fetch origin main next
+git merge-base --is-ancestor origin/main origin/next
 ```
 
 If that fails, read the last `Reconcile` run on `main`, fix its cause and run it again, which is safe. Never use another branch, a merge by hand or GitHub's Update branch button to get around it.
 
-Then check the exact pull request: it comes from this repository's `dev`, its head is the current `dev`, validation passed on it, and you tried the prerelease of that commit. If either side changes, review again.
+Then check the exact pull request: it comes from this repository's `next`, its head is the current `next`, validation passed on it, and you tried a prerelease that holds those changes. If either side changes, review again.
 
 ### Reconciling after a squash
 
-`.github/workflows/reconcile.yml` keeps the branches in step after every push to `main` and `dev`. You normally do nothing. It runs apart from publishing, so a failure here never blocks a release that is under way.
+`.github/workflows/reconcile.yml` keeps the branches in step after every push to `main`, `next` and `dev`. You normally do nothing. It runs apart from publishing, so a failure here never blocks a release that is under way.
 
-**After a release**, it puts `main` into `dev` with a merge that changes no file (`git merge -s ours`). It does so only when it can prove that nothing is lost:
+**After a release**, it puts `main` into the branch the release came from, `next`, with a merge that changes no file (`git merge -s ours`). It does so only when it can prove that nothing is lost:
 
-1. The head of `main` must be the squash of exactly one pull request from `dev`, with the same files as that pull request's head, and that commit must be in `dev`'s history. If not, the run fails and a person decides.
-2. It makes the merge and checks that `dev`'s files stay the same.
-3. Just before the push, it fetches `dev` again and checks once more that merging changes nothing.
-4. It pushes without force. If `dev` moved meanwhile, it starts over, three attempts at most.
+1. The head of `main` must be the squash of exactly one pull request from `next`, with the same files as that pull request's head, and that commit must be in `next`'s history. If not, the run fails and a person decides.
+2. It makes the merge and checks that `next`'s files stay the same.
+3. Just before the push, it fetches `next` again and checks once more that merging changes nothing.
+4. It pushes without force. If `next` moved meanwhile, it starts over, three attempts at most.
 
-**After a push to `dev`**, it first does the same if `main` is still missing from `dev`, so a green run on `dev` means that `main` is in it. Then it looks at every open pull request into `dev` whose branch is in this repository:
+A release made from `dev` before `next` existed is handled the same way, on `dev`.
+
+#### From `next` to `dev`
+
+**After a push to `next`**, it brings into `dev` each pull request that `next` gained, with nothing for you to do:
+
+- **Changes that do not touch each other** both stay.
+- **Where both changed the same lines**, the version from `dev` stays, so the version in development is not overwritten. The pull request gets a comment that names the files. When the fix is still missing there, bring it with a pull request into `dev`.
+- **The version number** stays the one of `dev`, and the generated files are built again.
+- **If the result does not build or pass the type-check**, nothing is pushed and the run says why. The rest of the checks run on `dev` after the push, before anything is published.
+
+It takes only squashes of pull requests into `next`, and the merges it made itself. A commit pushed there by hand stops the run.
+
+**After a push to `dev`**, it first repeats both steps above if they are still missing, so a green run on `dev` means that `main` and `next` are in it. Then it looks at every open pull request into `dev` whose branch is in this repository:
 
 - If `dev` merges cleanly, it leaves the branch alone. Updating it would only start its checks again, and `dev` does not ask for an up-to-date branch.
 - If it merges cleanly but still holds commits that were already squashed, it adds a merge commit, never by force, so that the pull request shows only its own changes.
@@ -548,12 +572,12 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
 
    Only this keeps another branch, with its own copy of the workflow, from getting the secrets.
 
-6. **Let the App push to `dev`** in Settings, Rules, Rulesets, `HolyAgent dev protection` (27644379), Bypass list. Add the App and leave it on "Always allow". Change nothing on `main`.
+6. **Let the App push to `dev` and `next`** in Settings, Rules, Rulesets, `HolyAgent dev protection` (27644379), Bypass list. Add the App and leave it on "Always allow". `next` needs the same rules: add it to that ruleset's target branches. Change nothing on `main`.
 7. **Leave** "Allow merge commits" and "Allow rebase merging" off.
 
 #### What you trust with it
 
-**Anyone who can merge into `dev` or `main` controls code that runs with the App's key.** `dev` requires no approving review, and the checks run from the pull request's own files. That person could read the key or push to `dev` past every rule, force pushes and deletion included. The key keeps working after the commit that exposed it is reverted.
+**Anyone who can merge into `dev`, `next` or `main` controls code that runs with the App's key.** `dev` requires no approving review, and the checks run from the pull request's own files. That person could read the key or push to `dev` past every rule, force pushes and deletion included. The key keeps working after the commit that exposed it is reverted.
 
 For a single owner that adds no risk. Before you give someone else merge access, require an approving review on every pull request into `dev`, or use separate Apps for `dev` and `main`. A review rule for certain paths is not enough, because Bun and mise also load `bunfig.toml`, `tsconfig.json`, `.env`, `package.json` and `.mise.toml` from the checkout. None of this is set up today.
 
@@ -563,9 +587,9 @@ The workflow limits what it can. Its own token only reads. The App's token cover
 
 ### Managed source gate for `main`
 
-This part matters only if you want GitHub itself to enforce that `main` accepts nothing but `dev`. Today the `branch-model` check does that, but it runs from the pull request's own files, so it is not an independent guard. Nothing stronger is set up here.
+This part matters only if you want GitHub itself to enforce that `main` accepts nothing but `next`. Today the `branch-model` check does that, but it runs from the pull request's own files, so it is not an independent guard. Nothing stronger is set up here.
 
-[The template](examples/main-source-policy.yml) is a workflow that accepts only `davidbasilefilho/holyagent:dev` into `main`. It has no checkout, credentials or write permission. It is outside `.github/workflows` on purpose: running it tests the rule but enforces nothing.
+[The template](examples/main-source-policy.yml) is a workflow that accepts only `davidbasilefilho/holyagent:next` into `main`. It has no checkout, credentials or write permission. It is outside `.github/workflows` on purpose: running it tests the rule but enforces nothing.
 
 **If the repository belongs to an organization or enterprise**, an administrator can enforce it with the rule **Require workflows to pass before merging**. Install the template from a place that pull requests cannot change, tie the rule to that workflow and target only `main`. GitHub then ignores the template's own branch and event filters, and does not run it on `edited` by default. So first check that a pull request whose base changes cannot reuse an earlier result ([GitHub's workflow rules](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/troubleshooting-rules#supported-ruleset-workflow-events)). Keep the current rules in place, and never merge or publish a release to test protection.
 

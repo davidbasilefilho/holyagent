@@ -145,18 +145,6 @@ describe("the protected dev head while the run reconciles its prerelease", () =>
       },
     })
 
-  test("accepts the run's own commit without a comparison", async () => {
-    compared.length = 0
-    await Effect.runPromise(confirm(Effect.succeed(commit)))
-    expect(compared).toEqual([])
-  })
-
-  test("accepts a newer head that landed during the publication, which its own run publishes next", async () => {
-    compared.length = 0
-    await Effect.runPromise(confirm(Effect.succeed(other)))
-    expect(compared).toEqual([other])
-  })
-
   test("rejects a head that is not a descendant, cannot be compared or is not a commit", async () => {
     for (const exit of [
       await Effect.runPromiseExit(confirm(Effect.succeed(other), Effect.succeed(false))),

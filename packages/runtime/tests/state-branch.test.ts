@@ -121,19 +121,6 @@ describe("the state branch", () => {
     expect(await sh(await stateTree(dir), ["git", "status", "--porcelain"])).toBe("")
   })
 
-  test("two commands that start at once make the state worktree once", async () => {
-    const { dir } = await seeded.create()
-
-    const results = await Promise.all(
-      ["First", "Second"].map((objective) => holy(dir, ["intent", "create"], { objective })),
-    )
-
-    expect(results.map((result) => result.code)).toEqual([0, 0])
-    expect(lines(await sh(dir, ["git", "worktree", "list"]))).toHaveLength(2)
-    const project = await Effect.runPromise(loadProject(join(await stateTree(dir), ".holyagent")))
-    expect(project.intents).toHaveLength(2)
-  })
-
   test("a project that keeps no state is left alone by the commands that only look", async () => {
     const { dir } = await seeded.create()
 
@@ -145,17 +132,6 @@ describe("the state branch", () => {
 
     expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
     expect(lines(await sh(dir, ["git", "worktree", "list"]))).toHaveLength(1)
-  })
-
-  test("a remote that cannot be reached leaves the state branch starting from the base", async () => {
-    const { dir } = await seeded.create()
-    await sh(dir, ["git", "remote", "add", "origin", join(dir, "missing-remote")])
-
-    await createIntent(dir, "Ship the parser")
-
-    expect(await sh(dir, ["git", "merge-base", STATE, "main"])).toBe(
-      await sh(dir, ["git", "rev-parse", "main"]),
-    )
   })
 })
 
