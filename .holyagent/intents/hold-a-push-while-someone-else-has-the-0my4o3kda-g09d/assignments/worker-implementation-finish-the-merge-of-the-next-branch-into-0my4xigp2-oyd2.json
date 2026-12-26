@@ -9,7 +9,7 @@
   },
   "slug": "finish-the-merge-of-the-next-branch-into",
   "objective": "Finish the merge of the next branch into the tiered agents, and give the Antigravity CLI (agy) integration the same ten base agents",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Same constraints as the assignment this follows"
@@ -40,5 +40,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0my4vc1rs-5bqo",
+  "specialist": {
+    "direct": true,
+    "model": "opus",
+    "effort": "low",
+    "startedAt": "2026-12-26T21:26:18.699Z"
+  },
   "createdAt": "2026-12-26T21:26:03.014Z"
 }
