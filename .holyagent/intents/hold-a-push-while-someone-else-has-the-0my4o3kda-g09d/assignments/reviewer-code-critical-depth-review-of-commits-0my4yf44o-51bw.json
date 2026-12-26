@@ -1,0 +1,49 @@
+{
+  "id": "assignment-0my4yf44o-51bw",
+  "intentId": "intent-0my4o3kda-g09d",
+  "intentRevision": 3,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "code reviewer",
+    "kind": "reader"
+  },
+  "slug": "critical-depth-review-of-commits",
+  "objective": "Critical-depth review of commits 49245c36f..HEAD in /home/user/holyagent-tiers: Pi, Codex and agy ship ten agents by tier and kind instead of one agent per role",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "The user asked to end the 18 fixed roles on every host, as decided for 0.5.0. Settings, records and journals with old names must keep working",
+    "The part where a miss costs most: holyagent setup codex changes and deletes profile files in the home of people who already use it. Read the final head of that code in full and reproduce with throwaway homes: untouched, edited, missing, linked and read-only profiles, a run stopped halfway, a second run, undo, and an older receipt",
+    "Read-only: change nothing in the work tree; put trials in a temp folder"
+  ],
+  "criteria": [
+    {
+      "text": "No file a person changed or created is deleted or overwritten, and every path of the migration ends in a state setup can repair",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every role reaches an agent with the tools it needs and no more than its kind allows on each host",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Old names in settings, records, journals and workflow scripts keep their meaning",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0my4xigp2-oyd2"
+  ],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-26T21:51:26.376Z"
+  },
+  "createdAt": "2026-12-26T21:51:26.376Z"
+}
