@@ -82,7 +82,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./xgdd10fs.js";
+} from "./98acr2eg.js";
 import"./cw0mjfzv.js";
 import {
   inCloudSession,
@@ -157,7 +157,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./drnrt8ww.js";
+} from "./xxcv42wh.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -172,7 +172,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./r9qpgrm6.js";
+} from "./1amwm4wb.js";
 import"./0xs7gp0p.js";
 import"./8wwqttz5.js";
 import {
@@ -180,10 +180,10 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./c07k1znf.js";
+} from "./zqhrxqb0.js";
 import {
   reconcileSchedule2
-} from "./me3kwmdg.js";
+} from "./84qgw7cc.js";
 import"./w8cysp3n.js";
 import {
   telemetryDecided,
@@ -192,7 +192,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./s5rw84ta.js";
+} from "./n9kafy2q.js";
 import {
   shellLive
 } from "./r43yb2tk.js";
@@ -204,7 +204,7 @@ import {
 } from "./r5tcnpgf.js";
 import {
   version
-} from "./3snq6g98.js";
+} from "./b22h60wr.js";
 import {
   is,
   decodeUnknownEffect,
@@ -5342,7 +5342,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./97aps2wz.js"));
+var repository = () => promise(() => import("./8va6ff7a.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

@@ -270,7 +270,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./drnrt8ww.js";
+} from "./xxcv42wh.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -287,7 +287,7 @@ import {
 } from "./r5tcnpgf.js";
 import {
   package_default
-} from "./3snq6g98.js";
+} from "./b22h60wr.js";
 import {
   transform,
   is,
@@ -10680,7 +10680,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./zvkzbsae.js"));
+var setupCommands = () => promise(() => import("./32b2cf0q.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

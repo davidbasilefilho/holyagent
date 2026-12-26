@@ -10,7 +10,7 @@ import {
 } from "./gf4q4zdq.js";
 import {
   version
-} from "./3snq6g98.js";
+} from "./b22h60wr.js";
 import {
   TaggedError
 } from "./jk1rn0b5.js";
