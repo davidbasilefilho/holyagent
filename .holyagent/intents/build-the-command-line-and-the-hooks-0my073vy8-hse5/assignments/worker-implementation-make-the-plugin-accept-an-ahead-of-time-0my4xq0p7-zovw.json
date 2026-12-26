@@ -9,7 +9,7 @@
   },
   "slug": "make-the-plugin-accept-an-ahead-of-time",
   "objective": "Make the plugin accept an ahead-of-time build whose checksums CI recorded in an immutable tag, so nobody commits checksums and they never go stale",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "The work is on branch release/0.5.2/feat/aot-builds: pull request #547 with a merge of origin/next started. Resolve generated files only by rebuilding them. Do not commit, push, or edit under .git/ or .holyagent/",
@@ -68,7 +68,48 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-26T21:31:55.531Z"
+    "startedAt": "2026-12-26T21:31:55.531Z",
+    "finishedAt": "2026-12-26T22:01:18.177Z"
+  },
+  "result": "result: The plugin now accepts a build recorded in the immutable tag `holyagent-aot-<id>`, and nobody commits checksums. All criteria are met except one part of 5: `test:impact` has not yet exited 0 in one run (see checks and blockers).\n\nchanged (all under /home/user/holyagent-aot):\n- .github/workflows/aot.yml\n- packages/integrations/claude/src/aot.ts, aot-fetch.ts, aot-fetch-main.ts, launch.ts, generate.ts\n- packages/integrations/claude/src/aot-record.ts and aot-source.ts (new)\n- packages/integrations/claude/src/aot-builds.ts and aot-builds.json (deleted)\n- packages/integrations/claude/tests/aot.test.ts\n- scripts/aot.ts, scripts/workflows.test.ts, scripts/source-policy.test.ts\n- docs/maintain/aot-builds.md, docs/maintain/development.md, docs/README.md\n- mise.toml (`aot:pin` removed)\n- packages/integrations/claude/dist and packages/integrations/pi/dist: rebuilt, which also resolved the conflict markers of the merge. The index still holds 117 unmerged entries, all in generated files. The root has to stage the whole tree, including the deletions and the new `scripts/chunks/*.js`.\n\nHow it works now:\n- **Launcher:** it carries only the id. It uses a program only when the id is for this Bun version and an `.ok` file fits the size and time of the program and of Bun. It never uses the network.\n- **Download:** each session start checks the program against a copy of the record kept in `aot/<id>.json`, with no network. If either is missing or damaged, it removes the approvals first, then reads the tag's `builds.json` again and downloads the program.\n- **Workflow start:** runs of one commit take turns. The `source` job runs `scripts/aot.ts published <id>`, which reads the record and every program as the plugin does, so an incomplete release counts as not published.\n- **Workflow release:** the `release` job takes turns per id. It creates the parentless commit and tag, accepts a refused tag, reads the record back, and uploads only missing or damaged programs that match it. If its programs differ from the record and the release is incomplete, it fails and uploads nothing.\n\nchecks (Bun 1.5.0 through mise, one at a time):\n- `mise run build` -> 0\n- `mise run verify:static` -> 0 on the final tree\n- `mise run test:impact -- --base origin/next`, in the work tree -> 1. It chose the full suite because non-code files changed: 6642 pass, 25 skip, 4 fail.\n  - One failure was mine: the count of direct process starts in `scripts/source-policy.test.ts`. Fixed, and that file passes.\n  - Three are in `scripts/test-impact.test.ts`. It reads tracked files from the index, where the deleted `aot-builds.ts` is still listed.\n- The same command in a scratch clone with the identical final tree committed -> 1: 6645 pass, 25 skip, 1 fail. The three index failures were gone. The one failure was in `scripts/node-runtime.test.ts`: its fixture paths came out relative because the clone was itself under `/tmp`. I infer that cause; the same file passes in the real work tree.\n- So every test has passed in one of the two trees.\n- Logs: /tmp/claude-0/s/708598523834/scratchpad/aot-logs/ (`static.log`, `impact.log`, `impact2.log`, `build.log`)\n\nblockers: A clean exit 0 of `test:impact` needs the root to stage the merge first. I could not touch the index. Then rerun it, or let CI do it.\n\nquestions:\n- Should the plugin read `https://raw.githubusercontent.com/davidbasilefilho/holyagent/refs/tags/holyagent-aot-<id>/builds.json` instead of the short address in the brief? This is a flaw in the decided design:\n  - The short form does not say that the name is a tag, and nothing protects a branch of the same name. I did not test which one GitHub serves when both exist.\n  - The `refs/tags/` form answers 200 for an existing release tag. I recommend it.\n  - It is one line in `recordUrl` in `aot-record.ts`, plus a rebuild and the \"name of the tag\" bullet in the doc. I kept the short form because the brief fixes it.\n\nnotes:\n- **Remaining trust gap:** the ruleset for `holyagent-*` tags has only the update and deletion rules, with no bypass (read through the API). So anyone with write access can create an id's tag and release before CI does, with their own program. CI would then find a complete build and not notice. The doc says so and explains how to check a build. Closing the gap needs a rule on who may create these tags.\n- **Finishing a stopped run** relies on a recompile giving the same bytes. Two compiles in different folders here were identical. I did not check this across different runner processors, macOS or Windows. If the bytes differ, the error says to rerun the `release` job of the run named in the tag's commit message.\n- **Not run against GitHub:** the release step ran only against a stub of `gh`, so the first real run on `dev` is its first real test. macOS and Windows are left to CI.\n- **Unsupported systems:** a machine with no build for its system now starts the background process at each session. After the first read it stops at the stored record, without the network.\n- **Existing tests changed:**\n  - `aot.test.ts` serves records and programs from a local site instead of embedding checksums. The \"other system\" case moved from the launcher test to the download test, because the launcher no longer knows the systems.\n  - In `source-policy.test.ts` the allowed process starts of `workflows.test.ts` went from 5 to 6, for the new release-step tests.\n- **Tests added:** record refusals, use without a network, a damaged record, the `published` check, and 8 cases of the release step.\n\nevidence:\n1: `aot.test.ts` passes. It compares 14 commands and hooks between the build and the JavaScript (stdout, stderr, exit code), and confirms the build was still approved afterwards. JavaScript runs with no build, a cut or overwritten one, another Bun or another id. 14 refused or failed downloads leave no program to run.\n2: The release-step tests in `scripts/workflows.test.ts` run the real script against a stubbed `gh`. They cover a new build, stops after the tag, after the release, during the uploads and after the last one, another run's complete build left alone, and a mismatch that uploads nothing. Runs of one commit take turns by `github.sha`, and releases by id.\n3: `bun test` on `aot.test.ts` and `workflows.test.ts` -> 142 pass, 0 fail. The error paths are those listed under 1 and 2. The permission test still allows only `aot.yml#release:contents` to write, and the release job checks out and runs no repository code.\n4: Medians of 30 interleaved starts on this machine, which was under load, before -> after. With a build: `holyagent-cli help` 34.3 -> 32.7 ms, `hook stop-reminder` 35.8 -> 34.2 ms, `hook root-rules` 28.4 -> 28.6 ms. On JavaScript: 156.6 -> 143.1, 146.1 -> 149.4 and 45.4 -> 51.4 ms. With no launcher: 149.2, 148.9 and 52.4 ms. The build path is unchanged; the JavaScript differences go both ways and are within the spread of the runs.\n5: Partly met. `build` -> 0 and `verify:static` -> 0 on the final tree. `test:impact -- --base origin/next` exited 1 in both runs for the reasons under checks, and no known failure remains in the changed code.\n6: `docs/maintain/aot-builds.md` has the new sections \"Where a build is\", \"How a build is published\" and \"Who can publish a build, and what you trust\". The `aot:pin` steps are gone from the docs and `mise.toml`.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "142 tests of the build and the workflow pass on the final head after asking for the tag by its full name; the full suite is left to CI on the pushed head, and the release step has not run on GitHub",
+    "criteria": [
+      {
+        "criterion": "With a recorded build that fits, the hooks and the command line start from it; with none, a damaged one, another Bun or a refused record they run the JavaScript with the same output",
+        "support": "`aot.test.ts` passes. It compares 14 commands and hooks between the build and the JavaScript (stdout, stderr, exit code), and confirms the build was still approved afterwards. JavaScript runs with no build, a cut or overwritten one, another Bun or another id. 14 refused or failed downloads leave no program to run."
+      },
+      {
+        "criterion": "The workflow is safe to run twice at once, to rerun after any step stopped, and on dev and next at one commit",
+        "support": "The release-step tests in `scripts/workflows.test.ts` run the real script against a stubbed `gh`. They cover a new build, stops after the tag, after the release, during the uploads and after the last one, another run's complete build left alone, and a mismatch that uploads nothing. Runs of one commit take turns by `github.sha`, and releases by id."
+      },
+      {
+        "criterion": "The launcher, the download and the record are tested on their error paths, and scripts/workflows.test.ts covers the new permissions",
+        "support": "`bun test` on `aot.test.ts` and `workflows.test.ts` -> 142 pass, 0 fail. The error paths are those listed under 1 and 2. The permission test still allows only `aot.yml#release:contents` to write, and the release job checks out and runs no repository code."
+      },
+      {
+        "criterion": "The start time of the launcher is measured before and after on this machine, 30 runs each",
+        "support": "Medians of 30 interleaved starts on this machine, which was under load, before -> after. With a build: `holyagent-cli help` 34.3 -> 32.7 ms, `hook stop-reminder` 35.8 -> 34.2 ms, `hook root-rules` 28.4 -> 28.6 ms. On JavaScript: 156.6 -> 143.1, 146.1 -> 149.4 and 45.4 -> 51.4 ms. With no launcher: 149.2, 148.9 and 52.4 ms. The build path is unchanged; the JavaScript differences go both ways and are within the spread of the runs."
+      },
+      {
+        "criterion": "build, verify:static and test:impact -- --base origin/next pass on the final tree, run one at a time through mise",
+        "support": "Partly met. `build` -> 0 and `verify:static` -> 0 on the final tree. `test:impact -- --base origin/next` exited 1 in both runs for the reasons under checks, and no known failure remains in the changed code."
+      },
+      {
+        "criterion": "docs/maintain/aot-builds.md describes the new design plainly and briefly, with who can publish a build and what still has to be trusted",
+        "support": "`docs/maintain/aot-builds.md` has the new sections \"Where a build is\", \"How a build is published\" and \"Who can publish a build, and what you trust\". The `aot:pin` steps are gone from the docs and `mise.toml`."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 56,
+    "cacheRead": 4170584,
+    "cacheWrite": 208130,
+    "output": 60534,
+    "calls": 28,
+    "apiEquivalentUsd": 3.710061
   },
   "createdAt": "2026-12-26T21:31:55.531Z"
 }
