@@ -44,8 +44,11 @@
     "assignment-0my4l1ke1-yhga"
   ],
   "specialist": {
+    "agentId": "a801b896f46aec1db",
     "model": "opus",
     "effort": "high",
+    "tier": "heavy",
+    "kind": "reader",
     "dispatchedTier": "heavy",
     "startedAt": "2026-12-26T16:02:14.980Z"
   },
