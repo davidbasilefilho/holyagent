@@ -15,8 +15,12 @@ export const LAUNCHED = ["hook", "holyagent", "holyagent-cli", "root-rules", "wo
 /** Whether the build named `id` was made by the version of this Bun; no other runs it. */
 export const fitsBun = (id: string): boolean => id.startsWith(`${Bun.version}-`)
 
-/** Where the program of the build named `id` is kept below `folder`. */
-export const programFile = (folder: string, id: string): string => join(folder, `${id}.aot`)
+/**
+ * Where this system's program of the build named `id` is kept below `folder`, which two systems can
+ * share.
+ */
+export const programFile = (folder: string, id: string): string =>
+  join(folder, `${id}.${SYSTEM}.aot`)
 
 /** Where the record that program is checked with is kept below `folder`. */
 export const recordFile = (folder: string, id: string): string => join(folder, `${id}.json`)
@@ -26,7 +30,9 @@ export const recordFile = (folder: string, id: string): string => join(folder, `
  * or the temporary file of a write that was cut off.
  */
 export const isStored = (name: string): boolean =>
-  /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(name)
+  /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:[0-9a-z]+-[0-9a-z]+\.aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(
+    name,
+  )
 
 /**
  * The empty file that says this very Bun has run this very program, or undefined when there is no

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import {
+  chmod,
   cp,
   mkdir,
   mkdtemp,
@@ -383,10 +384,58 @@ describe("the download", () => {
     expect((await run(folder, data, ["holyagent", "--version"])).stdout).not.toBe(JAVASCRIPT)
   })
 
+  // An administrator reads every file, and Windows has no such permission.
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "takes back a program that can no longer be read, and downloads it again",
+    async () => {
+      const from = newSite()
+      const aot = join(await readyData(from), "aot")
+      const program = programFile(aot, id)
+      const approved = approval(program) ?? ""
+      disconnect(from)
+      await chmod(program, 0)
+      expect(await failure(aot, from)).toMatchObject({ reason: expect.stringContaining("404") })
+      expect(await Bun.file(approved).exists()).toBe(false)
+      connect(from)
+      await Effect.runPromise(makeReady(aot, id, from))
+      expect(await Bun.file(approval(program) ?? "").exists()).toBe(true)
+    },
+  )
+
+  test.skipIf(Bun.which("openssl") === null)(
+    "refuses a server it cannot verify, whatever the environment says about certificates",
+    async () => {
+      const folder = await newData()
+      const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")]
+      await $`openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout ${key} -out ${cert}`.quiet()
+      let asked = 0
+      const impostor = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        tls: { key: Bun.file(key), cert: Bun.file(cert) },
+        fetch: () => {
+          asked += 1
+          return new Response("{}")
+        },
+      })
+      const before = process.env["NODE_TLS_REJECT_UNAUTHORIZED"]
+      process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = "0"
+      try {
+        const address = `https://127.0.0.1:${impostor.port}`
+        await failure(join(folder, "aot"), { records: address, releases: address })
+        expect(asked).toBe(0)
+      } finally {
+        if (before === undefined) delete process.env["NODE_TLS_REJECT_UNAUTHORIZED"]
+        else process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = before
+        await impostor.stop(true)
+      }
+    },
+  )
+
   test("removes only builds of other copies of the plugin that are a week old, and never through a link", async () => {
     const age = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000)
-    const recent = "1.4.0-aaaaaaaaaaaa.aot"
-    const old = "1.4.0-bbbbbbbbbbbb.aot"
+    const recent = "1.4.0-aaaaaaaaaaaa.linux-x64.aot"
+    const old = "1.4.0-bbbbbbbbbbbb.linux-x64.aot"
     const oldRecord = "1.4.0-bbbbbbbbbbbb.json"
     const foreign = ["settings.json", "notes.txt", "photos.aot", `${old}.txt`]
     const fill = async (folder: string) => {

@@ -17,7 +17,7 @@ import { join as join2 } from "path";
 var SYSTEM = `${process.platform}-${process.arch}`;
 var AOT_VARIABLE = "HOLYAGENT_AOT";
 var fitsBun = (id) => id.startsWith(`${Bun.version}-`);
-var programFile = (folder, id) => join2(folder, `${id}.aot`);
+var programFile = (folder, id) => join2(folder, `${id}.${SYSTEM}.aot`);
 var approval = (program) => {
   const { size, lastModified } = Bun.file(program);
   if (size === 0)

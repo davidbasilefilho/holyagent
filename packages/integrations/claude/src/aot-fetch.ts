@@ -28,6 +28,8 @@ import {
 import { approval, fitsBun, isStored, PROBE, programFile, recordFile } from "./aot.ts"
 
 const DOWNLOAD_MS = 5 * 60 * 1000
+/** How long the trial run of a program may take, which answers in milliseconds. */
+const TRIAL_MS = 30 * 1000
 /** More than any record, which is under 1 KB. */
 const RECORD_BYTES = 64 * 1024
 /** How long a build of another copy of the plugin is kept: an open session may still start from it. */
@@ -44,7 +46,12 @@ const isWhole = (bytes: Uint8Array, { sha256, size }: Build) =>
 
 const read = (url: string, limit: number) =>
   attempt(`cannot download ${url}`, async () => {
-    const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_MS) })
+    // The connection is all that vouches for the record, so NODE_TLS_REJECT_UNAUTHORIZED=0 in the
+    // session's environment must not turn its check off.
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(DOWNLOAD_MS),
+      tls: { rejectUnauthorized: true },
+    })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const chunks: Array<Uint8Array> = []
     let size = 0
@@ -84,7 +91,9 @@ const tryOut = (program: string) =>
       stderr: "ignore",
       windowsHide: true,
     })
+    const late = setTimeout(() => child.kill(), TRIAL_MS)
     const [code, answer] = await Promise.all([child.exited, new Response(child.stdout).text()])
+    clearTimeout(late)
     if (code !== 0 || answer !== PROBE) throw new Error(`exit code ${code}`)
   })
 
@@ -155,7 +164,12 @@ export const makeReady = (folder: string, id: string, site: Site = GITHUB) =>
     const program = programFile(folder, id)
     const stored = yield* storedRecord(folder, id, site)
     // A stored record with no build for this system ends here, and spares it the network.
-    let approved = stored && (yield* verified(program, yield* buildFor(stored)))
+    // A program that cannot be read is damaged too, so it is taken back and downloaded again.
+    let approved =
+      stored &&
+      (yield* verified(program, yield* buildFor(stored)).pipe(
+        Effect.orElseSucceed(() => undefined),
+      ))
     if (approved === undefined) {
       yield* disapprove(folder, program)
       const record = yield* fetchRecord(id, site)

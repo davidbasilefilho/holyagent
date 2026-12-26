@@ -7008,9 +7008,9 @@ import { join as join2 } from "path";
 var SYSTEM = `${process.platform}-${process.arch}`;
 var PROBE = "probe";
 var fitsBun = (id) => id.startsWith(`${Bun.version}-`);
-var programFile = (folder, id) => join2(folder, `${id}.aot`);
+var programFile = (folder, id) => join2(folder, `${id}.${SYSTEM}.aot`);
 var recordFile = (folder, id) => join2(folder, `${id}.json`);
-var isStored = (name) => /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(name);
+var isStored = (name) => /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:[0-9a-z]+-[0-9a-z]+\.aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(name);
 var approval = (program) => {
   const { size, lastModified } = Bun.file(program);
   if (size === 0)
@@ -7047,6 +7047,7 @@ var buildFor = ({ bun, systems }) => {
 };
 
 var DOWNLOAD_MS = 5 * 60 * 1000;
+var TRIAL_MS = 30 * 1000;
 var RECORD_BYTES = 64 * 1024;
 var KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 var attempt = (reason, run) => tryPromise2({
@@ -7055,7 +7056,10 @@ var attempt = (reason, run) => tryPromise2({
 });
 var isWhole = (bytes, { sha256, size }) => bytes.byteLength === size && sha256Hex(bytes) === sha256;
 var read = (url, limit) => attempt(`cannot download ${url}`, async () => {
-  const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(DOWNLOAD_MS),
+    tls: { rejectUnauthorized: true }
+  });
   if (!response.ok)
     throw new Error(`HTTP ${response.status}`);
   const chunks = [];
@@ -7082,7 +7086,9 @@ var tryOut = (program) => attempt("cannot run the build", async () => {
     stderr: "ignore",
     windowsHide: true
   });
+  const late = setTimeout(() => child.kill(), TRIAL_MS);
   const [code, answer] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+  clearTimeout(late);
   if (code !== 0 || answer !== PROBE)
     throw new Error(`exit code ${code}`);
 });
@@ -7125,7 +7131,9 @@ var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
     return yield* new AotUnavailable({ reason: `${folder} is a link` });
   const program = programFile(folder, id);
   const stored = yield* storedRecord(folder, id, site);
-  let approved = stored && (yield* verified(program, yield* buildFor(stored)));
+  let approved = stored && (yield* verified(program, yield* buildFor(stored)).pipe(orElseSucceed2(() => {
+    return;
+  })));
   if (approved === undefined) {
     yield* disapprove(folder, program);
     const record = yield* fetchRecord(id, site);
