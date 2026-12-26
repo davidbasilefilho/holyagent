@@ -98,6 +98,10 @@ const FACTS: ReadonlyArray<Fact> = [
   ["Output tokens", (run) => spent(run.tokens.output, run.tokenCosts?.output)],
   ["API-equivalent cost", (run) => formatCost(run.costUsd)],
   [
+    "Subscription cost",
+    (run) => (run.planCostUsd === null ? NOT_RECORDED : `$${run.planCostUsd.toFixed(3)}`),
+  ],
+  [
     "Cost by role",
     (run) =>
       measured(run, ({ roles }) =>
@@ -128,7 +132,7 @@ const FACTS: ReadonlyArray<Fact> = [
  * API's rates, never an amount that was paid.
  */
 const COST_NOTE =
-  "API-equivalent cost is what the tokens would cost at API prices, not what was paid, and the four kinds of token add up to it. Input is the part of the prompts that was neither read from the cache nor written to it. Wall time is the whole session; the main agent's active time and its waiting for agents add up to it, and turns, active time and waiting are summed over every resume."
+  "API-equivalent cost is what the tokens would cost at API prices, not what was paid, and the four kinds of token add up to it. Subscription cost is the part of a Claude Max plan the session took, from MyPriors' measure of how much API use the plan gives for its price; it assumes the plan is used in full. Input is the part of the prompts that was neither read from the cache nor written to it. Wall time is the whole session; the main agent's active time and its waiting for agents add up to it, and turns, active time and waiting are summed over every resume."
 
 /**
  * How each condition's session ran, side by side. A round that ran the Sonnet-builder arm shows it

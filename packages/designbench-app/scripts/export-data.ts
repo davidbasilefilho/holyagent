@@ -6,6 +6,7 @@ import { Console, Data, Effect, Schema } from "effect"
 import { byRoundName } from "../../../scripts/benchmark/compare.ts"
 import { decodeMetrics } from "../../../scripts/benchmark/metrics.ts"
 import type { Metrics } from "../../../scripts/benchmark/metrics.ts"
+import { planCost } from "../../../scripts/benchmark/plan-value.ts"
 import {
   captureType,
   decodeCapture,
@@ -315,6 +316,7 @@ const exportRound = (
             turns: metrics?.turns ?? manifest.turns,
             tokens: { ...manifest.tokens },
             tokenCosts: metrics === undefined ? null : tokenCosts(metrics.models),
+            planCostUsd: metrics === undefined ? null : planCost(metrics.models),
             metrics:
               metrics === undefined
                 ? null

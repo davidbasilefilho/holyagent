@@ -179,6 +179,11 @@ export interface RunRow {
    */
   readonly costUsd: number | null
   /**
+   * What the session took of a Claude subscription used in full, by MyPriors' measure; `null` for a
+   * run with no measurements or a model MyPriors does not measure.
+   */
+  readonly planCostUsd: number | null
+  /**
    * The browser capture used and whether a headless launch worked; `null` for a run recorded before
    * the environment was kept.
    */
