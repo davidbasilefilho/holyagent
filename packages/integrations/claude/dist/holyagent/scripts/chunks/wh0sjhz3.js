@@ -133,6 +133,7 @@ import {
   loadConfigWithSource,
   loadConfig,
   savedChannel,
+  pluginRef,
   releaseCore,
   added,
   present,
@@ -158,6 +159,9 @@ import {
   addRecordedPackage,
   removeRecordedPackages,
   removeRecorded,
+  MARKETPLACE,
+  PLUGIN_ID,
+  cloudPluginDefaults,
   cloudPluginNote,
   cloudFix,
   CACHE_TTLS,
@@ -168,7 +172,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./kf77q71t.js";
+} from "./gv4zcyfb.js";
 import {
   Text,
   Revision,
@@ -201,7 +205,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./3qf8yg0y.js";
+} from "./hjp09k8q.js";
 import {
   isBun,
   parseToml,
@@ -222,7 +226,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./scptnw82.js";
+} from "./d6dvpxd8.js";
 import {
   SetupFailure,
   errorMessage
@@ -231,7 +235,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./4hk9xy9q.js";
+} from "./amn4v2qz.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -270,7 +274,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./xxcv42wh.js";
+} from "./0cas4yxj.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -8040,6 +8044,37 @@ var applyCapabilityChoices = fn("applyCapabilityChoices")(function* (env, option
   ];
 });
 
+var installCloudPlugin = fn("installCloudPlugin")(function* (env, channel, dryRun) {
+  const ref = pluginRef(channel);
+  if (ref === undefined)
+    return [];
+  const source = `${MARKETPLACE.repo}#${ref}`;
+  if (dryRun)
+    return [added(`plugin: would install ${PLUGIN_ID} from ${source}`)];
+  const settings = yield* readJsonObject(userFiles(env).settings);
+  const markets = settings.extraKnownMarketplaces;
+  const plugins = settings.enabledPlugins;
+  const [declared] = cloudPluginDefaults(channel);
+  if (!isJsonObject(markets) || show3(markets[MARKETPLACE.name]) !== show3(declared?.value) || !isJsonObject(plugins) || plugins[PLUGIN_ID] !== true)
+    return [hint("plugin: not installed ahead of the session, because your settings choose it")];
+  const shell = yield* Shell;
+  const claude = yield* shell.which("claude");
+  if (isNone(claude))
+    return [
+      hint("plugin: claude is not on PATH, so the session fetches the plugin after it opens and its first turn may run without HolyAgent")
+    ];
+  const cwd = homeDirectory(env);
+  const market = yield* shell.run(claude.value, ["plugin", "marketplace", "add", source], { cwd });
+  if (market.exitCode !== 0)
+    return [failed("plugin: claude plugin marketplace add", market)];
+  const install = yield* shell.run(claude.value, ["plugin", "install", PLUGIN_ID, "--scope", "user"], { cwd });
+  if (install.exitCode !== 0)
+    return [failed("plugin: claude plugin install", install)];
+  return [
+    install.stdout.includes("already installed") ? present(`plugin: ${PLUGIN_ID} already installed`) : added(`plugin: installed ${PLUGIN_ID} from ${source}`)
+  ];
+});
+
 import { lstat as lstat7, mkdir as mkdir7, mkdtemp as mkdtemp2, realpath as realpath6, rm as rm12 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
 import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join24, posix, relative as relative4, win32 } from "path";
@@ -9004,7 +9039,10 @@ var setup2 = fn("setup")(function* (sourceEnv, options) {
         shared: scope === "project",
         reapplyEffort: options.keepEffort !== true,
         dryRun: options.dryRun
-      }).pipe(map3((lines) => cloudSettings ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)] : lines), flatMap((lines) => compactionOverride(userFiles(env).settings).pipe(map3((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed(() => lines))))))
+      }).pipe(map3((lines) => cloudSettings ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)] : lines), flatMap((lines) => compactionOverride(userFiles(env).settings).pipe(map3((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed(() => lines)))))),
+      ...scope === "user" && pluginRef(channel) !== undefined ? [
+        phase("Claude Code plugin", asStep("plugin", installCloudPlugin(env, channel, options.dryRun)))
+      ] : []
     ]
   ];
   const total = plan.filter((step) => "run" in step).length;
@@ -10424,7 +10462,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join31 } from "path";
 
-var loadSettings = () => promise(() => import("./89b5xqdz.js"));
+var loadSettings = () => promise(() => import("./ajyvrc7t.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10680,7 +10718,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./rfjfm3pn.js"));
+var setupCommands = () => promise(() => import("./e4f2d9sw.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, rm } from "node:fs/promises"
+import { chmod, mkdir, rm } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { setupNotice } from "@holyagent/core/setup/check.ts"
@@ -194,6 +194,47 @@ describe("holyagent setup claude --cloud on a release channel", () => {
     expect(result.stdout).toContain("+ enabledPlugins.holyagent@synced: added false")
   })
 
+  // Declared in the settings alone, the plugin arrives after the session's first turn.
+  test.skipIf(process.platform === "win32")(
+    "dev installs the plugin before the session opens, and never against the person's settings",
+    async () => {
+      const log = join(home, "claude.log")
+      const stub = async (exit: number) => {
+        await Bun.write(
+          join(home, "bin", "claude"),
+          `#!/bin/sh\necho "$*" >> '${log}'\necho "no route to github" >&2\nexit ${exit}\n`,
+        )
+        await chmod(join(home, "bin", "claude"), 0o755)
+      }
+      const PATH = `${join(home, "bin")}:${dirname(process.execPath)}:/usr/bin:/bin`
+      const setup = () => publicCli([...CLOUD_ARGS, "--channel", "dev"], { PATH })
+
+      await stub(0)
+      const result = await setup()
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      expect(await Bun.file(log).text()).toBe(
+        "plugin marketplace add davidbasilefilho/holyagent#dev\nplugin install holyagent@holyagent --scope user\n",
+      )
+      expect(result.stdout).toContain("+ plugin: installed holyagent@holyagent")
+
+      // A failed install is seen, and the session still starts.
+      await stub(1)
+      const refused = await setup()
+      expect(refused.code).toBe(0)
+      expect(refused.stdout).toContain(
+        "! plugin: claude plugin marketplace add: failed (exit 1): no route to github",
+      )
+
+      await rm(log)
+      await Bun.write(
+        settingsFile(),
+        JSON.stringify({ enabledPlugins: { "holyagent@holyagent": false } }),
+      )
+      expect((await setup()).code).toBe(0)
+      expect(await Bun.file(log).exists()).toBe(false)
+    },
+  )
+
   test("an exact version pins the release tag of that version", async () => {
     const result = await publicCli([...CLOUD_ARGS, "--channel", "0.5.0"])
     expect(result.code, result.stdout + result.stderr).toBe(0)
@@ -251,7 +292,7 @@ describe("holyagent setup claude --cloud on a release channel", () => {
     expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
     const first = await Bun.file(settingsFile()).text()
     const again = await publicCli([...CLOUD_ARGS, "--channel", "dev"])
-    expect(again.stdout).toEndWith("no changes\n")
+    expect(again.stdout).toContain("\nno changes\n")
     expect(await Bun.file(settingsFile()).text()).toBe(first)
   })
 

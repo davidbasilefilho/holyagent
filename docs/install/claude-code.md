@@ -150,9 +150,11 @@ claude.ai's plugin settings accept only `owner/repo` or a Git URL, and refuse a 
 
 For an exact version, `ref` is its tag, such as `holyagent-0.5.0`. `holyagent@synced: false` is there to switch off the copy that claude.ai syncs, so the two do not load together. A value you set stays, and the report says so. When you change the channel, setup replaces its own entry if nobody edited it, and `holyagent setup claude --undo` removes only what setup wrote. The change reaches the next new session.
 
+Setup also installs that plugin while the environment is prepared. With the settings alone, Claude Code fetches it in the background after the session opens, so the first turn, and sometimes the whole session, runs without HolyAgent. On `latest` setup installs nothing, because the plugin comes from claude.ai.
+
 **Not verified:** that `holyagent@synced: false` really switches the synced copy off in a cloud session. Installing the dev plugin through these entries did work, with Claude Code 2.1.348. The entries also work with no synced copy, so you can turn it off in your account. What would settle it is a cloud session of an account that syncs HolyAgent, with these entries written.
 
-If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. That check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. The doctor's `plugin update:` line compares commits, so it is the one that tells an old `dev` from the newest. A new session installs the newest by itself.
+If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. That check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. The doctor's `plugin update:` line compares commits, so it is the one that tells an old `dev` from the newest. A cloud session starts with the plugin the setup script installed, and claude.ai keeps the result of that script for some days, so on `dev` it can be a few days old. Any edit to the script makes the next session run it again.
 
 ### When the script fails
 

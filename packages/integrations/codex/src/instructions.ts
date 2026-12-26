@@ -199,7 +199,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     ),
   ],
   "identity.md": [
-    replace("ask through the structured question tool whether to push", "ask whether to push"),
+    replace("ask through the structured question tool before using", "ask before using"),
   ],
   "routing.md": [
     replace("choose one through the structured question tool.", "ask which one to use."),

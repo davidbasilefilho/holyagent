@@ -1075,6 +1075,10 @@ const EVIDENCE_AND_STEERING = {
     section: "root/evidence-and-steering.md",
     phrase: "before changing it",
   },
+  "R-KEEP-SCOPE": {
+    section: "root/evidence-and-steering.md",
+    phrase: "changes the scope of the work, not its target",
+  },
   "R-REQUEST-STEERING": {
     section: "root/evidence-and-steering.md",
     phrase: "original wording",
