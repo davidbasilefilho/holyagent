@@ -44,7 +44,7 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
 - A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. A field that takes commands or known values suggests them as the person types. Symptom: a daily action two menus deep, a confirmation on a harmless change.
-- An item with actions of its own (in a dropdown menu, a bar or a panel) also opens them as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
+- An item with actions of its own (in a dropdown menu, a bar or a panel) also opens them as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it. Every such item has one, in every view that shows it, and only the secondary press opens it: the primary one selects the item or does its main action.
 - The context menu is an alternative route and never the only one: the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input
@@ -68,7 +68,7 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 
 ### Motion
 
-- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It goes on every route where it makes sense: one that brings in a new main view, not a redirect, a change of filter or tab within the same view, or a view a person reopens many times a minute, where it would only slow the task.
+- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It goes on every route where it makes sense: one that brings in a new main view, not a redirect, a change of filter within the same view, or a view a person reopens many times a minute, where it would only slow the task. A switch between the main views through tabs or a navigation bar is such a change: the views slide toward the side of the tab chosen while the bar stays still, and the page keeps its height and its scroll position, so nothing jumps, on a phone above all.
 - On a route change the outgoing main content gets a short matching exit, the reverse of the entry (for example fading out or sinking slightly), before or as the incoming content enters, so navigation reads as one continuous move. The first page load has only the entry.
 - The entry and exit transitions animate transform and opacity only, can be interrupted and is off under reduced motion.
 - The entry transition is the page's one load moment, not an entrance animation on every section. Capture a frame partway through the load, one partway through a route change and again with reduced motion on.

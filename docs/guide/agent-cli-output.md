@@ -115,7 +115,7 @@ holyagent-cli assignment create --role-task Worker.implementation --objective 'A
 
 Each criterion gets an id (`c1`, `c2` and so on) that is never reused in the Intent, and a `source`. It also has a `kind`: `metric`, `check`, `rubric` or `observation`. The default is `check`.
 
-To choose the kind, start the text with `[<kind>]`, or with `[<kind>|<threshold>]` to set a threshold too. That marker is not kept as part of the text. The rest is stored exactly as you wrote it.
+To choose the kind, start the text with `[<kind>]`, or with `[<kind>|<threshold>]` to set the target too, or with `[<kind>|<threshold>|<stretch>]` to add a stretch, as in `[metric|45 fps|50 fps]`. The target has to be met. The stretch is what to try for once it is, and it needs a target. That marker is not kept as part of the text. The rest is stored exactly as you wrote it.
 
 Two criteria that differ only in case, spacing, hyphens, underscores or final punctuation are duplicates, and the second is refused.
 
@@ -134,7 +134,7 @@ holyagent-cli intent update --edit-criterion 'c1=[metric|p95 -20%]' --remove-cri
 holyagent-cli intent update --assumption 'no cold starts'
 ```
 
-On `intent update`, `--criterion` always adds one. `--edit-criterion 'c1=<new text>'` replaces the text. With only a marker, as above, it changes the kind or threshold and leaves the text alone. An edit that changes nothing is refused.
+On `intent update`, `--criterion` always adds one. `--edit-criterion 'c1=<new text>'` replaces the text. With only a marker, as above, it changes the kind, threshold or stretch and leaves the text alone. An edit that changes nothing is refused.
 
 Changing the criteria changes what the work is for, so it needs `--material`. It starts a new revision, makes open work stale and clears the baseline. Without the flag you get `CriterionLocked` when you touch a user's criterion and `CriteriaChangeNotMaterial` for any other change.
 
@@ -148,7 +148,7 @@ To close such an Assignment with `--accept`, the report needs an evidence line f
 
 ### See where it stands
 
-`intent show` prints each criterion with its id, kind, threshold and source (`user` or `addition: <why>`), the assumptions, and the baseline or `no baseline yet`. `status` prints the criteria and the baseline too, but only counts the requirements and assumptions, because those lists grow.
+`intent show` prints each criterion with its id, kind, threshold, stretch and source (`user` or `addition: <why>`), the assumptions, and the baseline or `no baseline yet`. `status` prints the criteria and the baseline too, but only counts the requirements and assumptions, because those lists grow.
 
 ## Say what is next and when it ships
 

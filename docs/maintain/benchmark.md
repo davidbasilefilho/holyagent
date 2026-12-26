@@ -111,7 +111,7 @@ The runs go one after another. Installed packages are shared through a cache tha
 
 | Type      | What the agent builds                                                                                                                                            | Prompt            | Starter      | Rubric and judge prompt          | HolyAgent skill            | Captured as                                                                                                                                                             |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | -------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web`     | A Next.js static export with five routes                                                                                                                         | `tide-v3`         | `web-v3`     | `web-v7`, `judge-web-v9`         | `holyagent:web-design`     | Screenshots at 375, 768 and 1280 px and a browser video ([web capture](#web-capture))                                                                                   |
+| `web`     | A Next.js static export with five routes                                                                                                                         | `tide-v4`         | `web-v3`     | `web-v7`, `judge-web-v9`         | `holyagent:web-design`     | Screenshots at 375, 768 and 1280 px and a browser video ([web capture](#web-capture))                                                                                   |
 | `tui`     | An OpenTUI app with Solid, five visions chosen by an argument, replayed in the results app in Geist Mono                                                         | `tide-tui-v2`     | `tui-v1`     | `tui-v2`, `judge-tui-v4`         | `holyagent:tui-design`     | Frames as text and per-cell styles at 80x24, 120x40 and 160x50, pictures of them and a replayed video ([terminal capture](#terminal-capture))                           |
 | `desktop` | An Electron app (React with the React Compiler, Base UI and Tabler Icons), five visions chosen by an argument, in a sandboxed window with a typed preload bridge | `tide-desktop-v2` | `desktop-v1` | `desktop-v2`, `judge-desktop-v4` | `holyagent:desktop-design` | Pictures of the window at 800x600, 1280x800 and 1680x1050, pictures of the key steps of a scripted interaction and its recordings ([desktop capture](#desktop-capture)) |
 
@@ -155,10 +155,11 @@ A **brief** gives one vision its concept and its direction for layout, type, col
 
 The price is that the benchmark no longer says how well an agent finds good ideas. It says how well it carries out a given one.
 
-A set is a file in `scripts/benchmark/briefs/`, with five briefs and how they were made. `pins.json` holds its hash, and an edited set is refused. Every type uses `visions-v3` since round web-5:
+A set is a file in `scripts/benchmark/briefs/`, with five briefs and how they were made. `pins.json` holds its hash, and an edited set is refused. Every type uses `visions-v4`, and rounds web-5 to web-21 used `visions-v3`:
 
 | Set          | Where it comes from                                                                                               |
 | ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `visions-v4` | `visions-v3` with Punch in four inks on card stock instead of one yellow on black and white                       |
 | `visions-v3` | The five HolyAgent visions of `2026-12-web-3`, which the maintainer rated best, adjusted where two were too alike |
 | `visions-v2` | Three of those and two of the baseline's. No round uses it                                                        |
 | `visions-v1` | Written by the generation prompt. Used by `2026-12-web-4`                                                         |

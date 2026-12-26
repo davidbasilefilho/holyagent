@@ -43,7 +43,7 @@ export const desktop = {
   id: "desktop",
   label: "Desktop app",
   promptVersion: "tide-desktop-v2",
-  briefsVersion: "visions-v3",
+  briefsVersion: "visions-v4",
   starterVersion: "desktop-v1",
   judgePromptVersion: "judge-desktop-v4",
   rubric: {

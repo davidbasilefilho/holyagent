@@ -179,7 +179,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/396n7ywn.js";
+} from "./chunks/gdf5mee6.js";
 import {
   pathProblem,
   toPosix
@@ -338,11 +338,12 @@ var assignmentRow = (row) => ({
   objective: oneLine(row.objective)
 });
 var goalView = (goal) => present({
-  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present({
+  criteria: goal.criteria.map(({ id, source, why, kind, threshold, stretch, text }) => present({
     id,
     source: source === "user" ? "user" : `addition: ${why ?? ""}`,
     kind,
     threshold,
+    stretch,
     text
   })),
   assumptions: goal.assumptions,
@@ -713,7 +714,7 @@ var DRAFT_NOTES = [
 var SHIP_NOTE = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.";
 var GOAL_NOTES = [
   "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
-  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]` or `[<kind>|<threshold>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%] p95 latency of /search'. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
+  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<threshold>]` or `[<kind>|<threshold>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The threshold is the target, which has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
   "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material."
 ];
 var usages = {
@@ -730,7 +731,7 @@ var usages = {
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES
@@ -804,18 +805,19 @@ var invalid = (usage, message) => new Usage({ message, hint: `Usage: holyagent-c
 var readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError((error) => invalid(usage, error.message)));
 var decode2 = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError((error) => invalid(usage, problemsOf(error))));
 var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail3(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
-var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/;
+var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]|]*)(?:\|([^\]]*))?)?\]\s*([\s\S]*)$/;
 var ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
 var CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
 var criterionSpec = (raw) => {
   const parts = CRITERION_MARKER.exec(raw);
   if (parts === null)
     return { text: raw };
-  const text = parts[3] ?? "";
+  const text = parts[4] ?? "";
   return {
     ...text.trim() === "" ? {} : { text },
     kind: parts[1],
-    ...parts[2] === undefined ? {} : { threshold: parts[2].trim() }
+    ...parts[2] === undefined ? {} : { threshold: parts[2].trim() },
+    ...parts[3] === undefined ? {} : { stretch: parts[3].trim() }
   };
 };
 var additionSpec = (raw) => {
@@ -833,7 +835,7 @@ var goalFields = (args, usage) => gen(function* () {
     const parts = CRITERION_EDIT.exec(raw);
     const spec = criterionSpec(parts?.[2] ?? "");
     if (parts === null || (spec.text ?? "").trim() === "" && !("kind" in spec))
-      return yield* invalid(usage, "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>]<text>, for example c1=[metric|p95 -20%]");
+      return yield* invalid(usage, "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>|<stretch>]<text>, for example c1=[metric|p95 -20%]");
     edits.push({ id: parts[1] ?? "", ...spec });
   }
   const removals = args.values["remove-criterion"];
@@ -2559,7 +2561,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/p62wbej2.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/m95xy762.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2582,7 +2584,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/p5qd8gjj.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/j74s0ndf.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2628,8 +2630,9 @@ var HillclimbCriterion = Struct({
   why: optionalKey(AdditionWhy),
   kind: CriterionKind,
   threshold: optionalKey(Line2),
+  stretch: optionalKey(Line2),
   checks: ArraySchema(CheckId).check(isMinLength(1), isMaxLength(20))
-}).check(makeFilter((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+}).check(makeFilter((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
 var HillclimbStop = Struct({
   target: optionalKey(Line2),
   noGain: optionalKey(Int.check(isBetween({ minimum: 1, maximum: 50 }))),
@@ -2654,7 +2657,7 @@ var textsOf = (fields) => [
   fields.trigger,
   fields.objective,
   fields.record,
-  ...fields.criteria.flatMap((c) => [c.text, ...c.threshold === undefined ? [] : [c.threshold]]),
+  ...fields.criteria.flatMap((c) => [c.text, c.threshold, c.stretch].filter((text) => text !== undefined)),
   ...fields.checks.flatMap((c) => [
     c.judges,
     ...c.command === undefined ? [] : [c.command],
@@ -2737,13 +2740,15 @@ var intentDraftOf = (record) => ({
   criteria: record.criteria.filter((criterion) => criterion.source === "user").map((criterion) => ({
     text: criterion.text,
     kind: criterion.kind,
-    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold }
+    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold },
+    ...criterion.stretch === undefined ? {} : { stretch: criterion.stretch }
   })),
   additions: record.criteria.filter((criterion) => criterion.source === "addition").map((criterion) => ({
     text: criterion.text,
     kind: criterion.kind,
     why: criterion.why ?? "guardrail",
-    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold }
+    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold },
+    ...criterion.stretch === undefined ? {} : { stretch: criterion.stretch }
   }))
 });
 var codexGoal = (record, where) => {
@@ -2857,13 +2862,14 @@ var unticked = (value) => {
 };
 var list3 = (value) => value === undefined ? [] : value.split(",").map((part) => part.trim()).filter((part) => part !== "");
 var criteria = (section, entries) => forEach(entries, (item) => gen(function* () {
-  const values = yield* fieldsOf(item, section === "criteria" ? ["kind", "threshold", "checks"] : ["why", "kind", "threshold", "checks"]);
+  const values = yield* fieldsOf(item, section === "criteria" ? ["kind", "threshold", "stretch", "checks"] : ["why", "kind", "threshold", "stretch", "checks"]);
   return {
     text: item.head,
     source: section === "criteria" ? "user" : "addition",
     ...values.has("why") ? { why: values.get("why") } : {},
     kind: values.get("kind") ?? "check",
     ...values.has("threshold") ? { threshold: values.get("threshold") } : {},
+    ...values.has("stretch") ? { stretch: values.get("stretch") } : {},
     checks: list3(values.get("checks"))
   };
 }));
@@ -2949,7 +2955,8 @@ var criterionLine = (record, index) => {
   const kind = [
     criterion.source === "user" ? "user" : `addition: ${criterion.why ?? "guardrail"}`,
     criterion.kind,
-    ...criterion.threshold === undefined ? [] : [`threshold: ${flat(criterion.threshold)}`]
+    ...criterion.threshold === undefined ? [] : [`threshold: ${flat(criterion.threshold)}`],
+    ...criterion.stretch === undefined ? [] : [`stretch: ${flat(criterion.stretch)}`]
   ].join(", ");
   return `- c${index + 1} (${kind}): ${flat(criterion.text)} Judged by ${criterion.checks.join(", ")}.`;
 };
@@ -3421,7 +3428,7 @@ var userAnswer = (call, name) => gen(function* () {
     });
   return answer;
 });
-var DEFINITION_GRAMMAR = "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- threshold:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- target:`, `- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line";
+var DEFINITION_GRAMMAR = "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- threshold:`, `- stretch:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- target:`, `- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line";
 var SKILL_NOTES = [
   "an approved hillclimb is generated as hillclimb-<name>/SKILL.md in .claude/skills/ (Claude Code) and .agents/skills/ (Pi and Codex) of the work tree, excluded from git through .git/info/exclude in every state mode; the output names the path to read now (`read`) and says when the session lists it",
   "a generated file records a hash of its own text: one edited by hand is refused (HillclimbSkillRefused) until --force replaces it, and a skill folder HolyAgent did not generate is never overwritten",
@@ -3549,10 +3556,10 @@ var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
 var SHIP_NOTE2 = "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first";
-var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
+var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?, stretch?}], assumptions?: [text]";
 var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES2 = [
-  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
+  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check; threshold is the target, which has to be met, and stretch what to try for after it (it needs a threshold). Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
 ];
 var INTENT_COMMANDS = [
   {
@@ -3593,7 +3600,7 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
@@ -4624,7 +4631,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/v53x1z0x.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/85vfxr3j.js"));
+var meterModule = () => promise(() => import("./chunks/t2zyz721.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -33,17 +33,18 @@ const assignmentRow = (row: Assignment) => ({
 
 /**
  * An Intent's goal as the model reads it: each criterion with its id, source (`user`, or `addition:
- * <why>`), kind and threshold, the assumptions, and the baseline or a note that none is recorded
- * yet.
+ * <why>`), kind, threshold and stretch, the assumptions, and the baseline or a note that none is
+ * recorded yet.
  */
 export const goalView = (goal: Goal) =>
   present({
-    criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) =>
+    criteria: goal.criteria.map(({ id, source, why, kind, threshold, stretch, text }) =>
       present({
         id,
         source: source === "user" ? "user" : `addition: ${why ?? ""}`,
         kind,
         threshold,
+        stretch,
         text,
       }),
     ),

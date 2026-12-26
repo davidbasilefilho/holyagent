@@ -27,6 +27,10 @@ const PAGE = `<!doctype html><html lang="en"><title>Day</title><style>
   section { height: 400px }
   .menu { position: fixed; left: 40px; top: 90px; width: 200px; height: 120px; background: #fff }
   .card { width: 200px; height: 60px; margin: 0; border: 1px solid #ccc }
+  .menu button { padding: 0 14px }
+  .tight { padding: 0 2px; border: 1px solid; transition: color 0.1s }
+  .line { border: 0; border-bottom: 1px solid; background: none }
+  small { font-weight: 300 }
   .over { position: fixed; left: 0; top: 0; width: 120px; height: 40px; background: #fff }
 </style><main>
   <h1>Covered title</h1>
@@ -35,12 +39,15 @@ const PAGE = `<!doctype html><html lang="en"><title>Day</title><style>
   <button class="tick" style="width: 20px; height: 20px" aria-label="Small"></button>
   <button style="width: 200px; height: 48px">Under a menu</button>
   <input style="width: 200px; height: 48px">
-  <section aria-label="Side"><p>Alone at the top</p></section>
+  <section aria-label="Side"><p>Alone at the top</p>
+    <ul><li id="with"><button class="tight">Has a menu</button></li><li><button class="tight">Has none</button></li></ul>
+    <input class="line" aria-label="Line"><small>Thin words</small></section>
   <div class="card"><p class="card">In a box</p></div><p class="card">Two</p><button class="card"><b>Three</b> <i>3</i></button>
   <p class="card" style="position: absolute">Placed on a grid</p>
   <div class="over">Message</div>
   <div class="menu"><div role="menu"><button role="menuitem">Edit</button></div></div>
 </main><script>
+  document.querySelector("#with").addEventListener("contextmenu", (event) => event.preventDefault())
   addEventListener("mouseup", () => console.error("dropped"))
   addEventListener("touchend", () => console.error("finger lifted"))
 </script>`
@@ -90,6 +97,10 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
     expect(only("boxes hold")).toEndWith(
       "4 boxes hold the content, 1 of them inside another: div.card, p.card, button.card",
     )
+    expect(only("label under 12")).toEndWith('button.tight "Has a menu" and 1 more')
+    expect(only("only a line under it")).toEndWith('input.line "Line"')
+    expect(only("thin text")).toEndWith('small "Thin words"')
+    expect(lines.filter((line) => line.includes("no transition")).join()).not.toContain("tight")
     // The message's cover counts; the open menu covers a button on purpose.
     expect(only("covered by")).toEndWith('covered by div.over "Message": h1 "Covered title"')
     expect(only("not there")).toStartWith("a missing button: ")
@@ -138,6 +149,9 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
     expect(shown("covered-more")).toBe("560, 1024, 1440, 1920, entry, reduced motion")
     expect(lines.filter((line) => line.includes("less motion is asked for"))).toEqual([
       "/week/ at 1280: animations that run although less motion is asked for: 1",
+    ])
+    expect(lines.filter((line) => line.includes("no context menu"))).toEqual([
+      'covered 1280: no context menu on 1 items with actions: "Has none"',
     ])
     expect(await Bun.file(join(folder, "png/covered-more.png")).exists()).toBe(true)
   }, 60_000)
