@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Built, reviewed for security and repaired: pull request #547 into dev, green on Linux, macOS and Windows and ready to merge. Left open at the handover because its merge makes CI publish a prerelease (aot-...) on each change of the scripts, so first decide who records the checksums: a person with mise run aot:pin, or the reconcile App (recommended, because they go stale with each change and a stale one means JavaScript). Then merge, let the workflow run once, pin and check a real download. next has to be protected before it publishes builds.",
+  "status": "Pull request #562 into next holds the final design: CI records the checksums in the tag holyagent-aot-<id>, nobody commits them. Security review done, its two blockers fixed. Next: merge when CI is green, then watch the first real run of aot.yml, which has never published. #547 is superseded; closing it needs the maintainer's ok.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
