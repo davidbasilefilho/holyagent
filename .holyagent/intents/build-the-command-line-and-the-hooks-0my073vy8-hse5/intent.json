@@ -9,7 +9,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Built and reviewed for security, three blockers repaired: pull request #547 into dev. Next: its CI on macOS and Windows, then merge (it downloads nothing until a build is pinned), run the workflow once, pin with mise run aot:pin and check a real download. Open: who records the checksums, a person or the reconcile App, since they go stale with each change to the scripts; next has to be protected before it publishes builds.",
+  "status": "Built, reviewed for security and repaired: pull request #547 into dev, green on Linux, macOS and Windows and ready to merge. Left open at the handover because its merge makes CI publish a prerelease (aot-...) on each change of the scripts, so first decide who records the checksums: a person with mise run aot:pin, or the reconcile App (recommended, because they go stale with each change and a stale one means JavaScript). Then merge, let the workflow run once, pin and check a real download. next has to be protected before it publishes builds.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
