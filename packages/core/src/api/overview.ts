@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 
 import { loadConfigWithSource } from "../config/load.ts"
+import { pinsAgents } from "../domain/host.ts"
 import { IntentId } from "../domain/ids.ts"
 import { recommend } from "../domain/plan.ts"
 import { findIntent } from "../domain/project.ts"
@@ -59,9 +60,9 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
                 env: context.env,
               })
             : undefined
-        // A Codex profile pins its own model and effort, so a routing profile selects nothing there.
+        // Codex and agy agent files pin what a specialist runs on, so a routing profile selects nothing there.
         const active =
-          context.host === "codex" || source?.config.pi.enable === false
+          pinsAgents(context.host) || source?.config.pi.enable === false
             ? false
             : requested !== undefined ||
               (source !== undefined && piRoutingProfile(source.config.pi) !== undefined)

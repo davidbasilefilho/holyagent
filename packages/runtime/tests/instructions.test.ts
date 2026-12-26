@@ -132,6 +132,7 @@ const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
   "kimi-k3.1": piHolyAgentCli,
   "gpt-6": bareHolyAgentCli,
   "gpt-6.2": bareHolyAgentCli,
+  "gemini-4": bareHolyAgentCli,
   "minimax-m4": piHolyAgentCli,
   "glm-5.4": piHolyAgentCli,
 }

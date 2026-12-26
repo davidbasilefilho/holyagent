@@ -17,6 +17,7 @@ import {
   skillFiles,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { CODEX_T3_WORDS, t3Rules } from "../../../runtime/src/instructions/t3-code.ts"
 import { codexSpecialistInstructions } from "../../../runtime/src/setup/codex/instructions.ts"
 import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import {
@@ -81,7 +82,11 @@ const OTHER_HOST_CONTROLS =
   /Workflow|subagent_workflow|SendMessage|Agent tool|holyagent_|codemode|\bFFF\b|\bPi\b|\bT3\b|SessionStart|Stop reminder|PreToolUse|HOLYAGENT_PI_ROOT|wait_for_agents|get_subagent_result|TaskCreate|TodoWrite|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bagent\(|\bpipeline\(|first-pass|agent-device|reviewer without a shell|Without a shell, review/
 
 test("the root text offers no control only another host has", () => {
-  expect(CODEX_ROOT_TEXT).not.toMatch(OTHER_HOST_CONTROLS)
+  // T3 Code runs Codex too, and the profile holds the T3 rules with the condition in the text.
+  const t3 = t3Rules(CODEX_T3_WORDS)
+  expect(CODEX_ROOT_TEXT.split(t3)).toHaveLength(2)
+  expect(t3).toContain("Follow this section only in a T3 Code thread")
+  expect(CODEX_ROOT_TEXT.replace(t3, "")).not.toMatch(OTHER_HOST_CONTROLS)
 })
 
 test("an edit table that names a file or agent no longer in the sources fails the build", () => {
@@ -278,6 +283,16 @@ test.skipIf(codex === undefined)(
   },
   60_000,
 )
+
+// Codex renews its copy of a plugin from a local marketplace only when the plugin's version differs.
+test("every plugin of the local marketplace carries the version of the installed package", () => {
+  const build = "9.9.9-dev.2026-12-24.19-20-46.gabcdef0"
+  const manifests = codexMarketplaceFiles(build).filter(({ path }) =>
+    path.endsWith("/.codex-plugin/plugin.json"),
+  )
+  expect(manifests).toHaveLength(1 + SKILL_CATEGORIES.length)
+  for (const { content } of manifests) expect(JSON.parse(content).version).toBe(build)
+})
 
 test("the local marketplace lists a standalone plugin for each category beside the HolyAgent plugin", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))

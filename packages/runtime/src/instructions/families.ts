@@ -17,6 +17,7 @@ export const FAMILIES = [
   "gpt-6.2",
   "minimax-m4",
   "glm-5.4",
+  "gemini-4",
 ] as const
 
 /** A supported model family: an entry of {@link FAMILIES}. */
@@ -29,6 +30,7 @@ export type Family = (typeof FAMILIES)[number]
  */
 export const FAMILY_BASES: Readonly<Partial<Record<string, Family>>> = {
   "claude-5.6": "claude-5.5",
+  "gemini-4": "gpt-6.2",
 }
 
 /**

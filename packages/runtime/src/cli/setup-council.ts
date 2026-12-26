@@ -1,5 +1,5 @@
 import { booleanFromText } from "@holyagent/core/config/boolean.ts"
-import { INTEGRATIONS } from "@holyagent/core/config/integrations.ts"
+import { COUNCIL_INTEGRATIONS } from "@holyagent/core/config/integrations.ts"
 import { loadSettings } from "@holyagent/core/config/settings-lazy.ts"
 import { CouncilRole } from "@holyagent/core/domain/council.ts"
 import { errorMessage } from "@holyagent/core/setup/errors.ts"
@@ -55,9 +55,9 @@ export const councilChoice = Effect.fn("councilChoice")(function* (args: Args, u
       return yield* fail(
         `Invalid value for --council-members: ${JSON.stringify(entry)} has more than one ":"; write <integration>[:<role>+<role>]`,
       )
-    if (!(INTEGRATIONS as ReadonlyArray<string>).includes(integration))
+    if (!(COUNCIL_INTEGRATIONS as ReadonlyArray<string>).includes(integration))
       return yield* fail(
-        `Invalid value for --council-members: ${JSON.stringify(entry)} names no integration; use ${INTEGRATIONS.join(", ")}`,
+        `Invalid value for --council-members: ${JSON.stringify(entry)} names no integration; use ${COUNCIL_INTEGRATIONS.join(", ")}`,
       )
     const named = roles === undefined ? undefined : roles.split("+").map((word) => word.trim())
     const unknown = named?.find(

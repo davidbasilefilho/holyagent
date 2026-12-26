@@ -481,7 +481,12 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 const LIBRARY_FACTS =
   "When your work turns on a library fact that may have changed, read `${CLAUDE_PLUGIN_ROOT}/skills/methods/references/library-documentation.md` before relying on it."
 
-/** The plugin's base agents, each with the text of the family of the model it runs. */
+/**
+ * The plugin's base agents, each with the text of the family of the model it runs. The head leaves
+ * `background` out: Claude Code runs an agent in the background unless the launch says otherwise,
+ * and `background: true` here would overrule a launch with `run_in_background: false`, which a T3
+ * Code thread needs (`t3-code.md`).
+ */
 const CLAUDE_HOST: SpecialistHost = {
   family: ({ model }) => familyOfModel(model),
   skills: CLAUDE_SKILLS,
@@ -492,7 +497,6 @@ const CLAUDE_HOST: SpecialistHost = {
       `description: ${JSON.stringify(description)}`,
       `model: ${agent.model}`,
       `effort: ${agent.effort}`,
-      "background: true",
       toolsLine(agent.kind),
     ]),
   runs: ({ model, tier }) => `Runs on ${model}${TIER_RUNS[tier]}`,

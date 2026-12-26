@@ -8,8 +8,8 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/w7d568zd.js";
-import"./chunks/y72j2gte.js";
+} from "./chunks/vbj6w80w.js";
+import"./chunks/001vp9d0.js";
 import {
   StateIo,
   CorruptRecord,
@@ -19,20 +19,20 @@ import {
   readJson,
   encodeJson,
   commitFile
-} from "./chunks/s2w2enaw.js";
+} from "./chunks/thep452r.js";
 import {
-  INTEGRATIONS2,
+  COUNCIL_INTEGRATIONS,
   RoleTask,
   roleTaskReading,
   AgentKind,
   LaunchEffort
-} from "./chunks/yaj507r9.js";
+} from "./chunks/5q0efhf9.js";
 import {
   stateDirectory,
   hillclimbsFolder,
   hillclimbFile,
   localFile
-} from "./chunks/w963zbz0.js";
+} from "./chunks/rd28rhma.js";
 import {
   compareShip,
   UnknownRecord,
@@ -46,12 +46,12 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/qj3eah7k.js";
+} from "./chunks/y9w4yej3.js";
 import {
   Text,
   Revision,
   Timestamp
-} from "./chunks/gf4q4zdq.js";
+} from "./chunks/pxwtvq5m.js";
 import"./chunks/qyx90ddz.js";
 import {
   currentTimeMillis,
@@ -123,6 +123,7 @@ import {
   close,
   accept,
   show,
+  brief,
   launchPending,
   list,
   reports,
@@ -163,32 +164,32 @@ import {
   booleanFlag,
   requiredFlag,
   choiceFlag,
-  claudeRootOf,
-  methodsFolder,
   WithTrailer,
   Bare,
   Verbatim,
   Presented,
   Streamed,
+  claudeRootOf,
+  methodsFolder,
   cachePlace,
   copyName,
   setRecording,
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/bnyfn7v0.js";
+} from "./chunks/dgsefk63.js";
 import {
-  pathProblem,
-  toPosix,
   DEFAULT_CONFIG,
   AGENT_HOSTS,
   CLAUDE_WORDS,
-  wordsFor
-} from "./chunks/cnyjqyd4.js";
+  wordsFor,
+  pathProblem,
+  toPosix
+} from "./chunks/0zsg45mn.js";
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/ea17wr1n.js";
+} from "./chunks/21wg7rq6.js";
 import {
   isSemver,
   readJson2,
@@ -196,10 +197,10 @@ import {
   readStdin,
   spawnProcess,
   mainScript
-} from "./chunks/k5yc2nt7.js";
+} from "./chunks/c57v91ez.js";
 import {
   Usage
-} from "./chunks/qyz0xxhf.js";
+} from "./chunks/0306vw5n.js";
 import {
   defaultRoles,
   launchProblem,
@@ -211,35 +212,35 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/b1gqepb1.js";
-import"./chunks/efj2xzqa.js";
-import"./chunks/hdcaa0p1.js";
+} from "./chunks/5229y3zq.js";
+import"./chunks/w0h2pqhq.js";
+import"./chunks/6mvgrnsn.js";
 import {
   detectForm
-} from "./chunks/fqqz4w32.js";
-import"./chunks/w8cysp3n.js";
+} from "./chunks/dz5y9ds4.js";
+import"./chunks/hehntjev.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/t1wcsdzv.js";
-import"./chunks/v093ycnn.js";
-import"./chunks/a0xetbvb.js";
+} from "./chunks/jeazmp2k.js";
+import"./chunks/q9p0s247.js";
+import"./chunks/51qdmhgv.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/zk63ep2s.js";
+} from "./chunks/rr7ytyjt.js";
 import {
   oneLine
 } from "./chunks/hfa5fzn9.js";
 import {
   shellLive
-} from "./chunks/r43yb2tk.js";
+} from "./chunks/tr1y3ea3.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/j5p1gyb0.js";
+} from "./chunks/6sm2r5e6.js";
 import {
   version
 } from "./chunks/b22h60wr.js";
@@ -267,15 +268,16 @@ import {
   isMinLength,
   isMaxLength,
   fromJsonString
-} from "./chunks/eq01w2sg.js";
+} from "./chunks/407yba3m.js";
 import {
   TaggedError
-} from "./chunks/jk1rn0b5.js";
+} from "./chunks/09dzbtjw.js";
 import {
   some,
   isNone,
   isSome,
   getOrUndefined,
+  exists2,
   pretty,
   merge,
   all,
@@ -312,7 +314,7 @@ import {
   acquireUseRelease,
   uninterruptible,
   runPromise
-} from "./chunks/7dbqpggx.js";
+} from "./chunks/mpe2px8m.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
@@ -1274,6 +1276,70 @@ var adaptAgentInput = (path, argv) => {
   return reportInput(command, argv, help.usage);
 };
 
+import { readFile } from "fs/promises";
+import { join } from "path";
+
+var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Show an answer that compares options, follows a trend or explains a structure as an inline visual: check it with `html_preview`, then show it with `html_render`. Keep a one-line answer or a short list as text.\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it only when the user asks for it or for another provider's model.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+
+var inT3AgyThread = (env) => Boolean(env["T3_ACP_MCP_ENDPOINT"]) && Boolean(env["T3CODE_THREAD_ID"]);
+var AGY_T3_WORDS = {
+  scope: "This session is a T3 Code thread.",
+  beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with `ask_question`. Text before a tool call may reach the user as one line.",
+  launch: "Launch them with `invoke_subagent`, independent ones in one message, so they run together. They always run in the background: say what you wait for and end the turn, and their messages wake the thread."
+};
+var t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, name) => {
+  if (!Object.hasOwn(words, name))
+    throw new Error(`t3-code.md: no word for {{${name}}}`);
+  return words[name];
+});
+
+var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
+  try: () => readStdin(),
+  catch: (cause) => new StdinMissing({ reason: String(cause) })
+}));
+var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
+
+var Conversation = Struct({
+  conversationId: optionalKey(String2),
+  rootConversationId: optionalKey(String2)
+});
+var decodeConversation = decodeUnknownOption(fromJsonString(Conversation));
+var isSubagent = (payload) => exists2(decodeConversation(payload), ({ conversationId, rootConversationId }) => rootConversationId !== undefined && rootConversationId !== conversationId);
+var rootFile = (folder) => join(folder, "agents", "holyagent.md");
+var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules and is longer than one call returns: read on from the line where the first call stopped until you have the whole file, and follow it in place of this line.`;
+var agySessionContext = (env, payload = "", rootText) => {
+  if (isSubagent(payload))
+    return;
+  const folder = env["PLUGIN_ROOT"] || undefined;
+  if (!inT3AgyThread(env))
+    return folder === undefined ? undefined : takeover(folder);
+  const root = rootText === undefined ? folder === undefined ? undefined : takeover(folder) : `You are the HolyAgent root in this conversation. These are your rules.
+
+${rootText}`;
+  return [root, t3Rules(AGY_T3_WORDS)].filter((part) => part !== undefined).join(`
+
+`);
+};
+var readRootText = (folder) => folder === undefined || folder === "" ? succeed3(undefined) : tryPromise(() => readFile(rootFile(folder), "utf8")).pipe(map3((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed(() => {
+  return;
+}));
+var AGY_SESSION_START = {
+  path: ["hook", "agy-session-start"],
+  usage: "hook agy-session-start",
+  summary: "SessionStart of the Antigravity CLI: give the main thread the root agent's rules, or the line that makes it read them, and add the rules for working in T3 Code when it started the conversation",
+  hosts: ["agy"],
+  output: "the JSON agy reads: the steps to add, or an empty object",
+  flags: {},
+  positionals: 0,
+  stateless: true,
+  run: ({ env }) => gen(function* () {
+    const payload = yield* stdin.pipe(orElseSucceed(() => ""));
+    const rootText = inT3AgyThread(env) ? yield* readRootText(env["PLUGIN_ROOT"]) : undefined;
+    const context = agySessionContext(env, payload, rootText);
+    return new Bare(JSON.stringify(context === undefined ? {} : { injectSteps: [{ systemMessage: { systemMessage: context } }] }));
+  })
+};
+
 var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
 var createStateModeNotice = (context) => gen(function* () {
@@ -1763,6 +1829,15 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "assignment reports":
       return yield* reports(context, { source: id }).pipe(mapError((error) => error instanceof InvalidDraft ? new Usage({ message: error.message, hint: "Check the journal format." }) : error));
+    case "assignment brief": {
+      const text = yield* brief(context, { id });
+      if (text === undefined)
+        return yield* new Usage({
+          message: `Assignment ${id} has no brief in this clone`,
+          hint: "`assignment dispatch` writes it, and closing the Intent removes it."
+        });
+      return new Bare(text.trimEnd());
+    }
     case "assignment show": {
       const found = yield* show(context, { id });
       return full ? assignmentView(found) : {
@@ -1874,7 +1949,7 @@ var coreCommand = (name) => (call) => gen(function* () {
   }
 });
 
-import { readFile, stat } from "fs/promises";
+import { readFile as readFile2, stat } from "fs/promises";
 import { resolve } from "path";
 
 var Line = String2.check(isPattern(/\S/));
@@ -1973,7 +2048,7 @@ var opinePrompt = (intent, question) => [
 
 import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
-import { join } from "path";
+import { join as join2 } from "path";
 class CouncilRefused extends TaggedError("CouncilRefused") {
   get message() {
     return this.reason;
@@ -2077,7 +2152,7 @@ var createWorkTree = (options) => gen(function* () {
     });
   const commit = resolved.stdout.trim();
   const path = yield* tryPromise({
-    try: () => mkdtemp(join(tmpdir(), `holyagent-council-${label}-`)),
+    try: () => mkdtemp(join2(tmpdir(), `holyagent-council-${label}-`)),
     catch: (cause) => new CouncilRefused({
       reason: `a folder for the work tree cannot be made: ${String(cause)}`
     })
@@ -2141,7 +2216,7 @@ var ASSIGNMENT_RUN_NOTES = [
 var INTENT_RUN_NOTES = [
   "opine: the member reads the Intent's objective, requirements, status and goal criteria and answers the question, read-only, in a clean checkout of HEAD. Only an open Intent takes a step; the Intent named, else the one in use"
 ];
-var MemberFlag = Literals(INTEGRATIONS2);
+var MemberFlag = Literals(COUNCIL_INTEGRATIONS);
 var AssignmentRoleFlag = Literals(["review", "delegate"]);
 var invalid2 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` });
 var secondsOf = (args, usage) => {
@@ -2155,7 +2230,7 @@ var UNIFIED_DIFF_HEADER = /^\s*(?:diff --git |--- )/;
 var readDiff = (path) => {
   const refuse = (reason) => new CouncilRefused({ reason: `the diff file ${reason}` });
   return tryPromise({ try: () => stat(path), catch: () => refuse("cannot be read") }).pipe(flatMap((info) => !info.isFile() ? fail3(refuse("is not a file")) : info.size > MAX_DIFF_CHARS * 4 ? fail3(refuse(`is larger than the ${MAX_DIFF_CHARS} characters a review takes`)) : tryPromise({
-    try: () => readFile(path, "utf8"),
+    try: () => readFile2(path, "utf8"),
     catch: () => refuse("cannot be read")
   })), flatMap((text) => text.trim() === "" ? fail3(refuse("is empty")) : text.length > MAX_DIFF_CHARS ? fail3(refuse(`is ${text.length} characters, more than the ${MAX_DIFF_CHARS} a review takes; narrow the range`)) : !UNIFIED_DIFF_HEADER.test(text) ? fail3(refuse("is not a unified diff: it starts with neither `diff --git` nor `--- `")) : succeed3(text)));
 };
@@ -2497,6 +2572,17 @@ var ASSIGNMENT_COMMANDS = [
     run: coreCommand("assignment reports")
   },
   {
+    path: ["assignment", "brief"],
+    hosts: ["agy"],
+    usage: "assignment brief <id>",
+    summary: "Print the brief of a dispatched Assignment, for the specialist that works on it",
+    output: "the text of the brief, as it is",
+    flags: {},
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment brief")
+  },
+  {
     path: ["assignment", "show"],
     usage: "assignment show <id> [--full]",
     summary: "Show one Assignment as a line, with its role and launch (unknown for a record made before they were kept); --full shows everything",
@@ -2563,7 +2649,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/q5h707jz.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/9hc3qtrx.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2586,7 +2672,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/59hbwh70.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/6get1vn4.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2606,7 +2692,7 @@ var CODEX_CLOUD_SETUP = {
   })
 };
 
-import { isAbsolute as isAbsolute3, join as join4 } from "path";
+import { isAbsolute as isAbsolute3, join as join5 } from "path";
 
 var HILLCLIMB_PREFIX = "hillclimb-";
 var HILLCLIMB_SOFT_LIMIT = 20;
@@ -3057,7 +3143,7 @@ var skillFileState = (text, rendered) => {
 };
 
 import { lstat, realpath, rm as rm2, rmdir } from "fs/promises";
-import { basename, dirname as dirname2, isAbsolute as isAbsolute2, join as join2, relative } from "path";
+import { basename, dirname as dirname2, isAbsolute as isAbsolute2, join as join3, relative } from "path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -3068,7 +3154,7 @@ var harnessOf2 = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat(path)).pipe(as(undefined), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
   const parent = dirname2(path);
-  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join2(real, basename(path))));
+  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join3(real, basename(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -3078,8 +3164,8 @@ var under = (base, real) => {
 };
 var staysInside = (root, path) => gen(function* () {
   const realRoot = yield* io(root, () => realpath(root));
-  const real = yield* realPathOf(join2(root, path));
-  return SKILL_TARGETS.some(({ folder }) => under(join2(realRoot, folder), real));
+  const real = yield* realPathOf(join3(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join3(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,
@@ -3090,7 +3176,7 @@ var skillFiles = (root, record) => forEach(SKILL_TARGETS, ({ harness, folder }) 
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText(join2(root, path));
+  const text = yield* readText(join3(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
@@ -3111,7 +3197,7 @@ var materializeSkills = (root, env, record, force) => gen(function* () {
   yield* requireWritable(before, force);
   yield* excludeGenerated(root, env, EXCLUDE_MARK, EXCLUDE_ENTRIES);
   const text = renderSkill(record);
-  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join2(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
+  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join3(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
   return { files, changed: files.some((file) => file.written) };
 });
 var removeSkills = (root, record, force) => gen(function* () {
@@ -3125,7 +3211,7 @@ var removeSkills = (root, record, force) => gen(function* () {
       kept.push({ path: file.path, reason: file.status });
       continue;
     }
-    const path = join2(root, file.path);
+    const path = join3(root, file.path);
     yield* io(path, () => rm2(path, { force: true }));
     yield* io(dirname2(path), () => rmdir(dirname2(path))).pipe(ignore);
     removed.push(file.path);
@@ -3134,7 +3220,7 @@ var removeSkills = (root, record, force) => gen(function* () {
 });
 
 import { rm as rm3 } from "fs/promises";
-import { join as join3 } from "path";
+import { join as join4 } from "path";
 var APPROVALS = "hillclimb-approvals.json";
 var Approval = Struct({
   hash: String2.check(isPattern(/^[0-9a-f]{64}$/)),
@@ -3143,13 +3229,13 @@ var Approval = Struct({
   answer: optionalKey(Text)
 });
 var ApprovalsFile = Struct({ approved: Record(HillclimbName, Approval) });
-var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join3(folder, APPROVALS)));
+var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join4(folder, APPROVALS)));
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(map3((paths) => paths.map((path) => toPosix(path))), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
   const read = yield* forEach(files, (file) => gen(function* () {
-    const path = join3(directory, file);
+    const path = join4(directory, file);
     const text = yield* readText(path);
     if (text === undefined)
       return [];
@@ -3173,7 +3259,7 @@ var describe = (change) => {
   ];
   return `chore(state): record ${names.length === 0 ? "hillclimbs" : names.slice(0, MAX_LISTED).join(", ")}`;
 };
-var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join3(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
+var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join4(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
 var updateHillclimbs = (place, transition, options = {}) => {
   const { directory, env } = place;
   const patience = options.patience ?? STATE_PATIENCE;
@@ -3250,7 +3336,7 @@ var view = (file) => ({ harness: file.harness, path: file.path, status: file.sta
 var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past ${HILLCLIMB_SOFT_LIMIT}. Remove the ones no longer used with \`holyagent-cli hillclimb remove <name>\`.` : undefined;
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen(function* () {
-  const file = isAbsolute3(path) ? path : join4(root, path);
+  const file = isAbsolute3(path) ? path : join5(root, path);
   const text = yield* readText(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
@@ -3791,8 +3877,8 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 import { tmpdir as tmpdir2 } from "os";
 import { dirname as dirname3, resolve as resolve2 } from "path";
 
-import { readdir, readFile as readFile2 } from "fs/promises";
-import { join as join5, win32 } from "path";
+import { readdir, readFile as readFile3 } from "fs/promises";
+import { join as join6, win32 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -3817,7 +3903,7 @@ var VENDORS = {
 };
 var kernelCards = (folder) => gen(function* () {
   const entries = yield* tryPromise(() => readdir(folder)).pipe(orElseSucceed(() => []));
-  const read = (entry, file) => tryPromise(() => readFile2(join5(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const read = (entry, file) => tryPromise(() => readFile3(join6(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
   const figure = (text) => text === "" ? undefined : Number(text);
   const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
     const vendor = yield* read(entry, "vendor");
@@ -4129,7 +4215,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/r52mj6ss.js"));
+var detectModule = () => promise(() => import("./chunks/ypyeax87.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4168,7 +4254,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/9czfwbk6.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/rrpdn85q.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4388,12 +4474,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/tqx3c37e.js"));
-var scheduler = () => promise(() => import("./chunks/jjtn98vk.js"));
+var repository = () => promise(() => import("./chunks/y05bkwby.js"));
+var scheduler = () => promise(() => import("./chunks/8e0dw5ke.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/6crepkfs.js")),
-  promise(() => import("./chunks/49peeh48.js"))
+  promise(() => import("./chunks/eyhf89q8.js")),
+  promise(() => import("./chunks/rdset7sm.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -4459,8 +4545,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/601j5615.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/zf67qkg9.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/wn9bw55v.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/ys5dkwbn.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -4599,7 +4685,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/b1xckbwj.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/q7ak2w34.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -4630,10 +4716,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/k4qm1zh2.js")),
+  promise(() => import("./chunks/beekk01h.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/shba3dv3.js"));
+var meterModule = () => promise(() => import("./chunks/8905tpmf.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4704,7 +4790,8 @@ var AGENT_COMMANDS = [
   ...USAGE_COMMANDS,
   TELEMETRY_STATUS,
   CODEX_CLOUD_SETUP,
-  SETUP_STATUS
+  SETUP_STATUS,
+  AGY_SESSION_START
 ];
 var AGENT_PROFILE = {
   commands: AGENT_COMMANDS,
@@ -4719,12 +4806,6 @@ var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
 
 var vcsLive = (root, env) => merge(gitLive(root, env), githubLive(root, env));
-
-var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
-  try: () => readStdin(),
-  catch: (cause) => new StdinMissing({ reason: String(cause) })
-}));
-var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
 
 var nowIso2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var readReport = (host) => host.stdin.pipe(nonBlank);
@@ -5202,7 +5283,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
   yield* write(process.stdout, stdout);
   yield* write(process.stderr, stderr);
   process.exitCode = result.code;
-  if (surface !== "public")
+  if (surface !== "public" && process.env["HOLYAGENT_HOST"] !== "agy")
     yield* recordRun({
       command: commandName(argv, commands),
       durationMs: performance.now(),

@@ -73,6 +73,10 @@ const EXISTING_COVERAGE = {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
+    },
     "R-GPT-PROSE": {
       carriedBy: "scripts/stop-slop-policy.test.ts",
       phrase: "other families remain unchanged",
@@ -416,6 +420,10 @@ const EXISTING_COVERAGE = {
     "R-HILLCLIMB-EVIDENCE": {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
+    },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
     },
     "R-GPT-PROSE": {
       carriedBy: "scripts/stop-slop-policy.test.ts",
@@ -767,6 +775,10 @@ const EXISTING_COVERAGE = {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
+    },
     "R-GPT-PROSE": {
       section: "specialist/conduct.md",
       phrase: "For human-facing prose, write directly and specifically",
@@ -1065,7 +1077,7 @@ const EXISTING_COVERAGE = {
   },
 } satisfies Readonly<
   Record<
-    Exclude<Family, "claude-5.6" | "gpt-6.2" | "minimax-m4" | "glm-5.4">,
+    Exclude<Family, "claude-5.6" | "gemini-4" | "gpt-6.2" | "minimax-m4" | "glm-5.4">,
     Readonly<Record<string, Coverage>>
   >
 >
@@ -1408,6 +1420,14 @@ const QUALITY_AXES_COVERAGE = {
     section: HILLCLIMB,
     phrase: "Expand a short request into its full criteria yourself",
   },
+  "R-HILLCLIMB-GENERAL": {
+    section: HILLCLIMB,
+    phrase: "Learn the general idea from each example and apply that",
+  },
+  "R-HILLCLIMB-APART": {
+    section: HILLCLIMB,
+    phrase: "set some cases apart before the first trial",
+  },
   "R-HILLCLIMB-QUALITY-LISTS": {
     section: HILLCLIMB_REFERENCE("qualities"),
     phrase: "A surface named without a narrower scope means all of it",
@@ -1625,6 +1645,26 @@ const DELIVERY_COVERAGE = {
   },
 } as const satisfies Record<string, Coverage>
 
+/** The rules for T3 Code threads, one shared text for every family and host. */
+const T3_FILE = "packages/runtime/src/instructions/t3-code.md"
+const T3_COVERAGE = {
+  "R-T3-SCOPE": {
+    carriedBy: T3_FILE,
+    phrase: "where they and HolyAgent's differ, follow these rules",
+  },
+  "R-T3-SHOW": { carriedBy: T3_FILE, phrase: "then show it with `html_render`" },
+  "R-T3-PR": { carriedBy: T3_FILE, phrase: "Make `link_pull_request` your next call" },
+  "R-T3-WAIT": {
+    carriedBy: T3_FILE,
+    phrase: "Start no other watcher, sleep or polling loop",
+  },
+  "R-T3-SPECIALISTS": {
+    carriedBy: T3_FILE,
+    phrase: "gets neither the role's instructions and tools nor its Assignment record",
+  },
+  "R-T3-RENDERS": { carriedBy: T3_FILE, phrase: "A visual change still needs its captures" },
+} as const satisfies Record<string, Coverage>
+
 /** The answer-what-was-asked rule, worded the same way in every family. */
 const ANSWER_COVERAGE = {} as const satisfies Record<string, Coverage>
 
@@ -1729,6 +1769,14 @@ const ORCHESTRATION_COVERAGE = {
     section: "design-core/core.md",
     phrase: "concrete list of patterns to avoid, stated for this brief",
   },
+  "R-DESIGN-LOOK-AROUND": {
+    section: "design-core/core.md",
+    phrase: "study a few real products that do the same job",
+  },
+  "R-DESIGN-TRIED": {
+    section: "design-core/core.md",
+    phrase: "Note in the plan the directions this work already tried",
+  },
   "R-STATE-DURABILITY": {
     section: "skills/state-mode/SKILL.md",
     phrase: "when its records changed",
@@ -1794,7 +1842,7 @@ const PI_NATIVE_TOOLS_CARRIED = {
  */
 const REVISED: Readonly<
   Record<
-    Exclude<Family, "claude-5.6" | "minimax-m4" | "glm-5.4">,
+    Exclude<Family, "claude-5.6" | "gemini-4" | "minimax-m4" | "glm-5.4">,
     Readonly<Record<string, Coverage>>
   >
 > = {
@@ -2225,6 +2273,7 @@ const KIMI_BASED = {
   ...EVIDENCE_AND_STEERING,
   ...CONSOLIDATED,
   ...DELIVERY_COVERAGE,
+  ...T3_COVERAGE,
   ...ANSWER_COVERAGE,
   ...APPROVAL_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
@@ -2592,7 +2641,7 @@ const SKILL_MOVES_KIMI = {
 } as const satisfies Record<string, Coverage>
 
 const SKILL_MOVES: Readonly<
-  Record<Exclude<Family, "claude-5.6">, Readonly<Record<string, Coverage>>>
+  Record<Exclude<Family, "claude-5.6" | "gemini-4">, Readonly<Record<string, Coverage>>>
 > = {
   "claude-5.5": {
     ...SKILL_MOVES_SHARED,
@@ -2798,6 +2847,14 @@ const CALIBRATION_COVERAGE = {
     section: "root/assignments.md",
     phrase: "run the tests of what changed once",
   },
+  "R-FORESEE-WASTE": {
+    section: "root/assignments.md",
+    phrase: "follow one event through everything it sets off",
+  },
+  "R-CTX-LIMIT": {
+    carriedBy: "packages/core/src/setup/settings.ts",
+    phrase: "tell the agent how much context is used and left",
+  },
   "R-PERFORMANCE-TIER": {
     section: "skills/orchestration/SKILL.md",
     phrase: "no known approach, a search for new approaches, a hard trade-off",
@@ -2816,6 +2873,7 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
       "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
   },
   ...DELIVERY_COVERAGE,
+  ...T3_COVERAGE,
   ...ANSWER_COVERAGE,
   ...APPROVAL_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
@@ -2835,12 +2893,45 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
   ...WRITING_COVERAGE,
   ...REVISED["claude-5.5"],
   ...SKILL_MOVES["claude-5.5"],
+  "R-CTX-LIMIT": {
+    section: "root/context.md",
+    phrase: "It is never a reason to stop, leave something out or hand the work over",
+  },
+}
+
+/** The anchors of the GPT-6.2 text, which Gemini 4 inherits with the files. */
+const GPT_6_2_COVERAGE: Readonly<Record<string, Coverage>> = {
+  ...EXISTING_COVERAGE["gpt-6"],
+  ...standaloneSkills("gpt-6.2", "Set effort and choose parallelism"),
+  ...EVIDENCE_AND_STEERING,
+  ...CONSOLIDATED,
+  ...DELIVERY_COVERAGE,
+  ...T3_COVERAGE,
+  ...ANSWER_COVERAGE,
+  ...APPROVAL_COVERAGE,
+  ...ORCHESTRATION_COVERAGE,
+  ...QUALITY_AXES_COVERAGE,
+  ...PI_TOOL_NAMES,
+  ...PI_NATIVE_TOOLS,
+  ...LIBRARIAN_WEB["gpt-6.2"],
+  ...methodsAndTiers("gpt-6.2"),
+  ...webDesign("gpt-6.2"),
+  ...DESIGN_UX,
+  ...reminder("gpt-6.2"),
+  ...SMALL_MACHINE_COVERAGE,
+  ...COUNCIL_COVERAGE,
+  ...COST_COVERAGE,
+  ...CALIBRATION_COVERAGE,
+  ...ROLE_COVERAGE,
+  ...WRITING_COVERAGE,
+  ...REVISED["gpt-6.2"],
+  ...SKILL_MOVES["gpt-6.2"],
 }
 
 /**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
- * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from. Claude 5.6 reuses those of its
- * base and names only the anchors its own files reword.
+ * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from. Claude 5.6 and Gemini 4 reuse
+ * those of their base and name only the anchors their own files reword.
  */
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
   "claude-5.5": CLAUDE_COVERAGE,
@@ -2931,7 +3022,11 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     "R-SHELL-READABLE": {
       section: "shared/records.md",
-      phrase: "Run a short list of items as plain commands in the same call",
+      phrase: "never retry the refused form",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "If a role is unavailable, stop that dispatch",
     },
     "R-ROUTE": {
       section: "skills/orchestration/SKILL.md",
@@ -2944,6 +3039,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...T3_COVERAGE,
     ...ANSWER_COVERAGE,
     ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
@@ -2964,31 +3060,26 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...REVISED["gpt-6"],
     ...SKILL_MOVES["gpt-6"],
   },
-  "gpt-6.2": {
-    ...EXISTING_COVERAGE["gpt-6"],
-    ...standaloneSkills("gpt-6.2", "Set effort and choose parallelism"),
-    ...EVIDENCE_AND_STEERING,
-    ...CONSOLIDATED,
-    ...DELIVERY_COVERAGE,
-    ...ANSWER_COVERAGE,
-    ...APPROVAL_COVERAGE,
-    ...ORCHESTRATION_COVERAGE,
-    ...QUALITY_AXES_COVERAGE,
-    ...PI_TOOL_NAMES,
-    ...PI_NATIVE_TOOLS,
-    ...LIBRARIAN_WEB["gpt-6.2"],
-    ...methodsAndTiers("gpt-6.2"),
-    ...webDesign("gpt-6.2"),
-    ...DESIGN_UX,
-    ...reminder("gpt-6.2"),
-    ...SMALL_MACHINE_COVERAGE,
-    ...COUNCIL_COVERAGE,
-    ...COST_COVERAGE,
-    ...CALIBRATION_COVERAGE,
-    ...ROLE_COVERAGE,
-    ...WRITING_COVERAGE,
-    ...REVISED["gpt-6.2"],
-    ...SKILL_MOVES["gpt-6.2"],
+  "gpt-6.2": GPT_6_2_COVERAGE,
+  "gemini-4": {
+    ...GPT_6_2_COVERAGE,
+    ...PI_NATIVE_TOOLS_CARRIED,
+    // Gemini answers briefly by default, so its text says what a report holds instead.
+    "R-TERSE": { section: "specialist/report.md", phrase: "Leave routine passes at that" },
+    "R-WAIT": {
+      section: "root/workflows.md",
+      phrase: "ends the turn with a one-line status at most",
+    },
+    // agy's own workflow tool starts agents with no role, so the root launches a batch together.
+    "R-WORKFLOW-ONE-WAKE": {
+      section: "root/workflows.md",
+      phrase: "Start ready independent work together",
+    },
+    // Only Pi gives a specialist the screen, so agy's text leaves the capability out.
+    "R-SCREEN": {
+      carriedBy: "packages/runtime/src/instructions/gpt-6.2/root/assignments.md",
+      phrase: "Pass `--screen` in the draft",
+    },
   },
   "kimi-k3.1": {
     ...EXISTING_COVERAGE["kimi-k3.1"],
@@ -3001,6 +3092,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     ...DELIVERY_COVERAGE,
+    ...T3_COVERAGE,
     ...ANSWER_COVERAGE,
     ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,

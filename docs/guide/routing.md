@@ -6,7 +6,7 @@ You do not have to configure anything. The recommendation is a starting point, a
 
 ## Tiers and kinds
 
-A specialist is a **kind** of agent at a **tier**. The kind says what it may do, and the tier says how hard it thinks. Claude Code, Pi and Codex have the same ones.
+A specialist is a **kind** of agent at a **tier**. The kind says what it may do, and the tier says how hard it thinks. Claude Code, Pi, Codex and the Antigravity CLI (`agy`) have the same ones.
 
 | Kind        | What it may do                                                               |
 | ----------- | ---------------------------------------------------------------------------- |
@@ -21,16 +21,17 @@ A specialist is a **kind** of agent at a **tier**. The kind says what it may do,
 | `default` | Opus at low    | Ordinary work that needs judgment: implementation, debugging, a review, research, visual work                                                         |
 | `heavy`   | Opus at high   | Work that repays more thought: a design with trade-offs, a subtle bug across parts, a review where a miss is costly, an open-ended performance target |
 
-That makes ten agents. The name to launch is `holyagent:default-writer` on Claude Code, `default-writer` on Pi and `holyagent-default-writer` on Codex. The brief says which role the agent takes. `visual` and `inspector` have no light tier. [The evidence](../reference/routing-evidence.md#claude-code) says how far the numbers support these choices.
+That makes ten agents. The name to launch is `holyagent:default-writer` on Claude Code, `default-writer` on Pi and `holyagent-default-writer` on Codex and `agy`. The brief says which role the agent takes. `visual` and `inspector` have no light tier. [The evidence](../reference/routing-evidence.md#claude-code) says how far the numbers support these choices.
 
 A reviewer of interfaces is always an inspector, so it cannot change what it judges. Launching Reviewer.visual as any other kind is refused.
 
-### Which model a tier runs on Pi and Codex
+### Which model a tier runs on Pi, Codex and agy
 
 - **On Pi, the role decides.** The root passes a model and a thinking level with each launch, and `assignment dispatch` prints the ones of the Assignment's role: your [`pi.routes`](../pi/configuration.md#keys-and-defaults) entry, or else the [default of the provider](../pi/providers.md#routing). The tier picks the agent. To go heavier, the root launches the `heavy` agent on the same model, one thinking level up.
 - **On Codex, the agent decides.** Its file in the Codex home fixes the model and the effort, so dispatch prints neither. The light agents run GPT-6.2 Sol at `medium`, the visual ones and inspectors Sol at `xhigh`, and the others GPT-6.3 Astra at `xhigh`. `default` and `heavy` are the same there for now ([why](../reference/routing-evidence.md#native-codex)).
+- **On `agy`, the agent decides too.** The `heavy` agents run on the model you picked for the conversation, and the others on Gemini Helium ([how](../../packages/integrations/agy/README.md#models)). `light` and `default` are the same there.
 
-Neither needs a second provider or subscription. One difference is worth knowing: Codex cannot take the edit tools away from an agent, so a reader and an inspector there are only told not to edit.
+None of them needs a second provider or subscription. Two differences are worth knowing. Codex cannot take the edit tools away from an agent, so a reader and an inspector there are only told not to edit. And on Codex and `agy` an inspector has a shell.
 
 ### How the root chooses
 

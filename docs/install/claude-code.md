@@ -80,6 +80,10 @@ Do not use `claude plugin marketplace remove` to change it: that uninstalls the 
 
 Setup makes HolyAgent's root the main agent of your sessions, unless you chose another. To start it yourself in one project, run `claude --agent holyagent:holyagent` and check the header ([named agents](https://code.claude.com/docs/en/sub-agents#use-subagents)). If Claude starts with its default agent, the plugin's session-start hook still brings in the root's rules.
 
+## Claude Code in T3 Code
+
+Threads load the plugin you installed above. Inside one, the root also follows [the T3 Code rules](../guide/t3-code.md): visuals in the thread, private cards for secrets, and pull requests linked and watched by T3 Code. `holyagent setup t3-code` lists the T3 Code settings you can let HolyAgent write.
+
 ## Claude Code in the cloud
 
 A cloud session reads your claude.ai account, not your computer, so a local install does not carry over.

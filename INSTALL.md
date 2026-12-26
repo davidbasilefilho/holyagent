@@ -30,11 +30,12 @@ The bootstrap installs `holyagent` globally for the environment, with Bun first 
 
 Outside managed Codex Cloud, ask these through the host's question tool, one decision at a time, with a recommended option first. Use what the person already said instead of asking again, and name it in your report.
 
-1. **Integrations.** Ask which to set up: Claude Code, T3 Code with Pi, native Codex. Allow several.
+1. **Integrations.** Ask which to set up: Claude Code, T3 Code with Pi, native Codex, Antigravity CLI. Allow several.
 2. **Setup options.** For each chosen integration, ask only the decisions its guide names and the person has not made:
    - the settings scope (Claude Code: `user`, `project` or `local`; recommend `user`);
    - telemetry: whether to record HolyAgent's own runs, where to share the records, and background sync (`--telemetry`, `--telemetry-remote`, `--telemetry-autosync`);
    - for T3 Code with Pi: new threads in worktrees, agent device access and the Pi capabilities (`holyagent setup --help` lists them);
+   - when the machine has T3 Code and the integration is not Pi, which of [T3 Code's settings](docs/guide/t3-code.md#t3-codes-own-settings) to write, with none chosen for them;
    - each open question that `holyagent-cli setup status` lists, such as the release channel setup saves for a cloud environment or the optional council. Word each question yourself from what `status` prints: the facts, the flag that answers it and a recommendation.
 3. **Authorization.** Ask whether setup may change each chosen integration's configuration, naming the scope or profile and any registration. Keep existing settings unless the person authorizes a change. If keeping them prevents registration or activation, report the missing step; do not write defaults anyway.
 
@@ -45,6 +46,7 @@ Outside managed Codex Cloud, ask these through the host's question tool, one dec
 | Managed Codex Cloud task (untested)         | [Managed Codex Cloud](docs/install/codex-cloud.md) | None                         |
 | T3 Code with the Pi backend                 | [T3 Code and Pi](docs/install/t3-pi.md)            | The options above            |
 | Native Codex process you can start yourself | [Native Codex](docs/install/codex-native.md)       | The options above            |
+| Antigravity CLI (`agy`)                     | [Antigravity CLI](docs/install/antigravity.md)     | The options above            |
 | Claude Code (local or Anthropic-hosted)     | [Claude Code](docs/install/claude-code.md)         | The options above, scope too |
 
 Read only the guides of the integrations the person chose. Use the explicitly named setup target and never bare `holyagent setup`, which can select Pi. Install and configure `holyagent@CHANNEL` (`holyagent@VERSION` only for an exact version the person asked for), or reuse an installed build only when it is the channel's current release. If a command is missing from that build, report the version and use the guide at the same tag. Do not edit the project's `AGENTS.md` for installation.

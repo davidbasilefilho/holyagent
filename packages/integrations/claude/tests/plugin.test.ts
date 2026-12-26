@@ -641,7 +641,7 @@ describe("agents", () => {
     }
   })
 
-  test("the base agents run in the background with a warm cache, each on its tier's model and effort, with the conduct and the sections of its kind", () => {
+  test("the base agents leave the background to the launch, each on its tier's model and effort, with the conduct and the sections of its kind", () => {
     const launches: Record<string, string> = {
       "light-reader": "sonnet low",
       "default-reader": "opus low",
@@ -663,7 +663,9 @@ describe("agents", () => {
         name,
         launch,
       })
-      expect(field(text, "background")).toBe("true")
+      // Claude Code runs an agent in the background by default. The field would also win over
+      // `run_in_background: false`, which a T3 Code thread needs.
+      expect(frontmatter(text)).not.toContain("background:")
       // The cache lifetime is the user's `subagentPromptCacheTtl`, which setup defaults to 5 minutes.
       expect(frontmatter(text)).not.toContain("cacheTtl")
       expect(text).toContain(`You are the holyagent ${name} specialist.`)

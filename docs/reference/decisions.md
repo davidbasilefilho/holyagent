@@ -23,7 +23,7 @@ Many of the reasons come from **the audit**. HolyClaude, the project before this
 
 ### Ten base agents, shaped for each task
 
-There are ten base agents, the same on Claude Code, Pi and Codex: four capabilities in up to three tiers.
+There are ten base agents, the same on Claude Code, Pi, Codex and the Antigravity CLI (`agy`): four capabilities in up to three tiers.
 
 | Capability  | What it can do                                                | Tiers                 |
 | ----------- | ------------------------------------------------------------- | --------------------- |
@@ -36,8 +36,8 @@ There used to be a fixed agent for each of the eighteen roles. The root had to f
 
 - **The capability is the boundary.** Someone who judges a render takes the inspector, never the visual agent, because a reviewer that can write could change what it judges.
 - **The old names are gone.** They stayed for one version as aliases, and every session paid for listing them. Old records still read, and `assignment dispatch` prints the base agent for them.
-- **Each host gives a tier its model in its own way.** Claude Code's agent files name a model and an effort. On Pi the launch passes them, from the route of the Assignment's role, so `pi.routes` means what it always did. On Codex each agent's profile fixes them, from a row the route table already had ([Native Codex](routing-evidence.md#native-codex)). No host needs a second subscription, and no number was invented for a tier.
-- **Codex cannot hold a reader back.** An agent file there cannot limit the tools or the sandbox ([custom agents](https://developers.openai.com/codex/subagents), read 2026-12-26), so a reader and an inspector are told not to edit. On Claude Code and Pi they have no edit tool.
+- **Each host gives a tier its model in its own way.** Claude Code's agent files name a model and an effort. On Pi the launch passes them, from the route of the Assignment's role, so `pi.routes` means what it always did. On Codex each agent's profile fixes them, from a row the route table already had ([Native Codex](routing-evidence.md#native-codex)). On `agy` a heavy agent takes the model you picked for the conversation and the others Gemini Helium, because an agent file there cannot name a model. No host needs a second subscription, and no number was invented for a tier.
+- **Codex cannot hold a reader back.** An agent file there cannot limit the tools or the sandbox ([custom agents](https://developers.openai.com/codex/subagents), read 2026-12-26), so a reader and an inspector are told not to edit. On Claude Code, Pi and `agy` they have no edit tool.
 
 ### Which model each tier runs
 
@@ -420,7 +420,10 @@ One shared point came from the maintainer: write the habit that gives the result
 
 ### Shell commands are written to be approved
 
-Claude Code can approve commands on its own, but only the ones it can read. Steps are joined with `&&` and pipes, without loops or heredocs, and are split into plain commands after a refusal. Where writing outside the project is blocked, throwaway files go in one ignored folder inside it, which is removed at the end.
+Claude Code can approve commands on its own, but only the ones it can read. Steps are joined with `&&` and pipes, without loops or heredocs, and are split into plain commands after a refusal.
+
+On Opus 5.6 the limits on loops, heredocs and edits through the shell are gone since 0.5.2. In eight real runs of one change in 15 files, every run got it right, the ones without the limits cost 37% less on average (US$0.23 against 0.37) and made about 7 calls instead of 39, and none had a shell command refused for its form. The other models keep them until they are tried the same way.
+Where writing outside the project is blocked, throwaway files go in one ignored folder inside it, which is removed at the end.
 
 ## What we kept from HolyClaude
 

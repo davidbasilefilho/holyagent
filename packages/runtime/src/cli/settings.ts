@@ -58,7 +58,7 @@ const program = (call: Call) => (call.surface === "agent" ? "holyagent-cli" : "h
 const approval = (call: Call, usage: string) =>
   userApproval(call, usage, !booleanFlag(call.args, "dry-run"))
 
-const INTEGRATION_HINT = "Choose claude, pi or codex."
+const INTEGRATION_HINT = "Choose claude, pi, codex or agy."
 
 // The integration the values are resolved for: the `--integration` flag, else the host the process
 // runs for (`HOLYAGENT_HOST`); neither shows the shared values and lists each override.
@@ -81,7 +81,12 @@ const integrationOf = (call: Call) =>
  * written) stops recording for an integration: the integration named, else the host's.
  */
 const markerFolder = (call: Call, integration: Integration | undefined) =>
-  telemetryFolder(integration ?? harnessOf(call.env), call.env, mainScript())
+  telemetryFolder(
+    // agy has no telemetry of its own, so its view shows what the host's marker says.
+    integration === undefined || integration === "agy" ? harnessOf(call.env) : integration,
+    call.env,
+    mainScript(),
+  )
 
 // The marker stops recording whatever `telemetry.enable` says, so the shared setting reads false
 // while it is there, with the marker's path as its source.
@@ -639,7 +644,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
       "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
       "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
       "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
-      "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
+      "claude.enable, pi.enable, codex.enable and agy.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
       SETTINGS_PERMISSION,
     ],
     renamedFlags: { project: "--scope project" },
@@ -658,7 +663,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
         if (booleanFlag(call.args, "dry-run"))
           return yield* new Usage({
             message: `--dry-run applies to turning an integration off, not to ${key.path}`,
-            hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable false --dry-run`,
+            hint: `Usage: ${program(call)} settings set <claude|pi|codex|agy>.enable false --dry-run`,
           })
         const scope = yield* scopeOf(call, SET_USAGE)
         const change = yield* settings.setSetting(
@@ -761,7 +766,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     output:
       "one entry per setting: group, key, value, source, description; the files read; groups of many alike settings (pi.routes) collapse to one entry",
     notes: [
-      "a group is telemetry, claude, pi, codex, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
+      "a group is telemetry, claude, pi, codex, agy, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
       "the integration is the one named by --integration, else the host the command runs under; without one the shared values are shown",
     ],
     flags: { integration: "string", ...PLAIN },

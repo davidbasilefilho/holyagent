@@ -5,7 +5,7 @@ import { Effect, Schema } from "effect"
 import { loadConfig } from "../config/load.ts"
 import { DEFAULT_CONFIG, type ExecutionConfig } from "../domain/directive.ts"
 import { InvalidDraft } from "../domain/errors.ts"
-import type { AgentHost } from "../domain/host.ts"
+import { type AgentHost, pinsAgents } from "../domain/host.ts"
 import type { RoleTask } from "../domain/route.ts"
 import { piRoutingProfile } from "../routing/selection.ts"
 import { claudeConfigDirectory } from "../setup/environment.ts"
@@ -71,8 +71,8 @@ export const workflowAvailability = (
       return yield* new InvalidDraft({
         message: `HOLYAGENT_WORKFLOWS must be 1 or 0, not ${JSON.stringify(workflowSetting)}`,
       })
-    // Codex has no workflow tool, so no setting makes one available there.
-    if (host === "codex") return false
+    // Codex and agy have no workflow that takes an Assignment, so no setting makes one available.
+    if (pinsAgents(host)) return false
     if (workflowSetting !== undefined) return workflowSetting === "1"
     if (options.workflowsAvailable !== undefined) return options.workflowsAvailable
     if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1") return false
@@ -104,9 +104,9 @@ export const executionConfig = (options: ContextOptions, root: string) =>
       return yield* new InvalidDraft({
         message: "HOLYAGENT_ROUTING_PROFILE must be normal or fast",
       })
-    // A Codex profile pins its own model and effort, so a routing profile has nothing to select.
+    // Codex and agy agent files pin what a specialist runs on, so a routing profile has nothing to select.
     const profileRouting =
-      host === "codex" || pi?.enable === false
+      pinsAgents(host) || pi?.enable === false
         ? false
         : rawProfile !== undefined || (pi !== undefined && piRoutingProfile(pi) !== undefined)
     return {

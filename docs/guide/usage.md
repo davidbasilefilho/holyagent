@@ -13,6 +13,7 @@ Pick the guide for the tool you work in:
 | Claude Code, on your machine or in its cloud    | [Claude Code guide](../install/claude-code.md)                                                           |
 | T3 Code with Pi behind it                       | The steps below                                                                                          |
 | Codex, started on your own machine              | [Native Codex guide](../install/codex-native.md)                                                         |
+| The Antigravity CLI, `agy`                      | [Antigravity guide](../install/antigravity.md)                                                           |
 | Codex Cloud (untested, pull requests welcome)   | [One line in the environment's Install script](../install/codex-cloud.md#the-setup-script-line)          |
 | Browser and desktop control in any of the above | [Browser and desktop controls](setup-surfaces.md), since each app has its own switches and its own rules |
 
@@ -193,6 +194,7 @@ Setup adds what is missing and keeps every value you already set, with one excep
 | `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                |
 | `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                |
 | `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                    |
+| `env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT`                                              | `"1"` ([the context left](#the-context-left))                                             |
 | `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window)) |
 | `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel`    | `high`; a plain run replaces another value                                                |
 | `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel` | `xhigh`; a plain run replaces another value                                               |
@@ -208,6 +210,14 @@ Setup writes `attribution` as an object because older Claude Code versions read 
 HolyAgent's root becomes the main agent of the session through `agent: "holyagent:holyagent"` in your settings. Setup writes it in every scope and in the cloud, only where `agent` is unset. If you chose another agent, it stays and the report says so.
 
 The plugin does not set the agent by itself, because Claude Code is retiring that ([decisions](../reference/decisions.md#setup-writes-the-root-agent-into-your-settings)). In your first session, before setup wrote the key, the session-start hook sends the main agent to read the root's rules first.
+
+### The context left
+
+Claude Code can tell the agent how much context is used and how much is left before it compacts, for example `Token usage: 42458/380000; 337542 remaining`. That is off by default, so setup turns it on. The agent uses it to decide how much to read and when to save what a summary could lose, and its rules say that it is no reason to stop early. The time that passed needs no setting, because Claude Code already says it.
+
+It costs a few tokens per call. Anthropic found that agents plan better when they see their real limits, and that a countdown smaller than the work makes them stop early ([Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses)). So the number is always the real one. Claude Code does not document this variable. If a version drops it, the number disappears and nothing else changes.
+
+To turn it off, set the variable to `"0"`. Setup keeps a value of yours, and never writes this key to a project's shared settings.
 
 ### The root's effort and window
 
@@ -393,13 +403,13 @@ holyagent settings set pi.enable false             # write the switch, then take
 holyagent settings set pi.enable true              # write the switch, then set Pi up as `holyagent setup pi` does
 ```
 
-`claude.enable` and `codex.enable` work the same way. The first row of each tab in the setup screen does it too.
+`claude.enable`, `codex.enable` and `agy.enable` work the same way. The first row of each tab in the setup screen does it too; `agy` has no tab.
 
 As with undo, a value goes only while it still equals what setup wrote. What you changed, and what setup has no record of, stays with a `~` line. What other integrations share also stays: the `holyagent` command, `ctx7`, the state branch and the telemetry repository. [Setup surfaces](setup-surfaces.md#what-turning-an-integration-off-takes-back) lists everything, per integration.
 
-While an integration is off, doctor, setup and the session-start line skip it and say once how to turn it on. Running `holyagent setup claude`, `pi` or `codex` turns its switch back on first. `setup --undo` does not touch the switch.
+While an integration is off, doctor, setup and the session-start line skip it and say once how to turn it on. Running `holyagent setup claude`, `pi`, `codex` or `agy` turns its switch back on first. `setup --undo` does not touch the switch.
 
-**Projects.** The switches live in `~/.holyagent/config.json`. Only that file decides `claude.enable` and `codex.enable`, so `--scope project` refuses them. A project can set `pi.enable` to `false` for itself, which removes nothing. If your own file says `pi.enable: false`, no project can turn Pi back on.
+**Projects.** The switches live in `~/.holyagent/config.json`. Only that file decides `claude.enable`, `codex.enable` and `agy.enable`, so `--scope project` refuses them. A project can set `pi.enable` to `false` for itself, which removes nothing. If your own file says `pi.enable: false`, no project can turn Pi back on.
 
 **When an agent does it.** An agent changes the switch with `holyagent-cli settings set`, which refuses without `--user-answer "<the user's words>"` ([safety](settings.md#safety)). A dry run needs none, and neither does the command you type yourself.
 
@@ -410,6 +420,8 @@ While an integration is off, doctor, setup and the session-start line skip it an
 **Pi.** The packages are removed with the same verified `pi` that setup uses, never one the project could supply. On T3 Code that is T3's own Pi; elsewhere it is the one on `PATH`, then T3's. A package goes only while the settings still list exactly what setup recorded, so one you moved to another version or folder stays. Keys in the current project's `.pi` settings stay, with a line that names `holyagent setup pi --undo --scope project`. A `.pi` path with a symlink in it is refused. If undoing the Pi tool settings fails, the packages stay too, and turning Pi off again retries both. A failure in one settings file does not stop the others.
 
 **Codex.** Every path in the setup receipt is checked before anything is removed. Your own `AGENTS.md` is left alone when setup kept it unchanged, and a folder setup did not create is never removed.
+
+**Antigravity CLI.** The plugin's files go from `~/.gemini` and from each T3 Code folder setup wrote to, while they are unchanged. A permission rule you added stays.
 
 If a step fails after the setup screen wrote the switch, the report says the switch is already off and names `holyagent settings set <integration>.enable false`, which runs the undo again.
 

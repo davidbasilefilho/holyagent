@@ -103,6 +103,10 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment close": supported(assignment.schemas.close, assignment.close),
   "assignment accept": supported(assignment.schemas.accept, assignment.accept),
   "assignment reports": supported(assignment.schemas.reports, assignment.reports),
+  "assignment brief": {
+    kind: "unsupported",
+    reason: "Only an Antigravity specialist needs it; elsewhere it reads the brief's file.",
+  },
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),
   "assignment snooze": reminderApproval,
@@ -143,6 +147,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   setup: {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts.",
+  },
+  "setup t3-code": {
+    kind: "unsupported",
+    reason:
+      "T3 Code's settings are the owner's to choose; run `holyagent setup t3-code`, which lists them.",
   },
   "setup status": {
     kind: "unsupported",

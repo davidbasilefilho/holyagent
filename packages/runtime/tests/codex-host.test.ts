@@ -107,7 +107,7 @@ describe("the codex host", () => {
     expect(await Effect.runPromise(agentHostOf({ HOLYAGENT_HOST: " codex " }))).toBe("codex")
     const bad = await cli(["plan"], undefined, { HOLYAGENT_HOST: "gemini" })
     expect(bad.code).toBe(2)
-    expect(bad.stderr).toContain("HOLYAGENT_HOST must be claude, pi or codex")
+    expect(bad.stderr).toContain("HOLYAGENT_HOST must be claude, pi, codex or agy")
     expect((await cli(["status"])).code).toBe(0)
   })
 

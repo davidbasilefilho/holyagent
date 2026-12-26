@@ -95,6 +95,7 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
       "Pi: the integration switch, model routing, capabilities, T3 Code and overrides of shared settings",
   },
   { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
+  { name: "agy", title: "Antigravity CLI: the integration switch" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "intents", title: "Intents: whether they need a ship timing" },
   { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
@@ -231,6 +232,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   [
     "codex.enable",
     "Whether the Codex integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it",
+  ],
+  [
+    "agy.enable",
+    "Whether the Antigravity CLI integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it",
   ],
   ["pi.provider", "The default Pi model provider"],
   ["pi.providers", "The Pi model providers that are enabled, in order of preference"],

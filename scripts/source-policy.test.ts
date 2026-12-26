@@ -97,6 +97,10 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "packages/designbench-app/scripts/deploy.ts": { count: 2, reason: TOOL_OUTPUT },
   "packages/designbench-app/src/server/evaluations.ts": { count: 1, reason: CALLER },
   "packages/integrations/pi/src/extension.ts": { count: 1, reason: LEAF },
+  "packages/runtime/src/cli/agy-session-hook.ts": {
+    count: 1,
+    reason: "reads a hook payload, to which the host adds fields between versions",
+  },
   "packages/runtime/src/cli/args.ts": { count: 1, reason: CALLER },
   "packages/runtime/src/cli/cloud-children.ts": { count: 1, reason: LEAF },
   "packages/runtime/src/cli/config.ts": { count: 1, reason: LEAF },
@@ -234,7 +238,7 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "packages/runtime/tests/launcher.test.ts": { count: 8, reason: HANDLE },
   "packages/runtime/tests/lease-cli.test.ts": { count: 1, reason: HANDLE },
   "packages/runtime/tests/public-help.test.ts": { count: 2, reason: HANDLE },
-  "packages/runtime/tests/public-terminal-output.test.ts": { count: 2, reason: HANDLE },
+  "packages/runtime/tests/public-terminal-output.test.ts": { count: 3, reason: HANDLE },
   "packages/runtime/tests/schedule.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/runtime/tests/setup-cli.test.ts": { count: 1, reason: HANDLE },
   "packages/runtime/tests/setup-codex-tui-profile.test.ts": { count: 1, reason: HANDLE },
@@ -340,10 +344,10 @@ describe("the source tree", () => {
   })
 
   test("a package imports the core by its name, and its tests sit in tests/", () => {
-    // The Codex integration has no package.json, so the name does not resolve there.
+    // The Codex and agy integrations have no package.json, so the name does not resolve there.
     const source = ALL.filter(
       (path) =>
-        /^packages\/.*\/src\//.test(path) && !path.startsWith("packages/integrations/codex/"),
+        /^packages\/.*\/src\//.test(path) && !/^packages\/integrations\/(?:codex|agy)\//.test(path),
     )
     const byPath = source.filter((path) =>
       /"(?:\.\.\/)+core\/src\//.test(readFileSync(join(root, path), "utf8")),

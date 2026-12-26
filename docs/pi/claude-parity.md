@@ -66,7 +66,7 @@ Rules about acceptance, independent reviews, the order of work and Intents are t
 Each specialist's file is put together from the same parts as in Claude Code: the shared conduct, and the rules its kind needs ([extensions.md](extensions.md#the-agent-files)). [Which tools each specialist has](extensions.md#which-tools-each-specialist-has) is in one table.
 
 - **Read-only means the same on both.** A reader and an inspector have no edit tool. A reader has a shell.
-- **The tier does not set the model.** On Claude Code the agent's file names one. On Pi the root passes the model and thinking level of the Assignment's role with each launch ([why](../guide/routing.md#which-model-a-tier-runs-on-pi-and-codex)).
+- **The tier does not set the model.** On Claude Code the agent's file names one. On Pi the root passes the model and thinking level of the Assignment's role with each launch ([why](../guide/routing.md#which-model-a-tier-runs-on-pi-codex-and-agy)).
 - **Project instructions.** Pi loads `AGENTS.md` and `CLAUDE.md` for the root by itself ([configuration.md L41-L47][cfg-ctx]). A specialist's own prompt replaces Pi's, so it reads the files that apply to its paths.
 - **Skills.** A specialist can use all of the package's skills, and its instructions name the ones its kind needs.
 - **`Reviewer.code`** starts every review with the `code-review` prompt, over `<base>...<head>` first and `<reviewed>...<repaired>` after a repair. **`Reviewer.security`** does the same with `security-review`.

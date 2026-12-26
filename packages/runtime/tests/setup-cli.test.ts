@@ -450,12 +450,12 @@ describe("holyagent setup and doctor as commands", () => {
     const apply = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "apply"])
     expect(apply.code).toBe(0)
     expect(apply.stdout).toContain("+ includeGitInstructions: added false\n")
-    expect(apply.stdout).toEndWith("dry run: would add 15, nothing written\n")
+    expect(apply.stdout).toEndWith("dry run: would add 16, nothing written\n")
     const keep = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "keep"])
     expect(keep.stdout).toContain(
       "~ includeGitInstructions: would keep Claude Code's git instructions",
     )
-    expect(keep.stdout).toEndWith("dry run: would add 14, nothing written\n")
+    expect(keep.stdout).toEndWith("dry run: would add 15, nothing written\n")
   })
 
   test.each([

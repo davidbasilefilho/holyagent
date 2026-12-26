@@ -3,7 +3,7 @@ import { PI_WORKFLOW_AGENT_PREFIX, WORKFLOW_AGENT_PREFIX } from "./directive.ts"
 
 /**
  * The agent hosts the runtime serves: Claude Code, pi with the `@tintinweb/pi-subagents` launcher,
- * and Codex with its native multi-agent tools.
+ * Codex with its native multi-agent tools, and the Antigravity CLI (`agy`) with its subagents.
  */
 export const AGENT_HOSTS = INTEGRATIONS
 
@@ -47,6 +47,11 @@ export interface HostWords {
   readonly agentTool: string
   /** The tool a specialist reads its brief with. */
   readonly readTool: string
+  /**
+   * How a specialist gets its brief on a host that refuses its read tool the brief's folder, for
+   * the Assignment `id`; absent where it reads the file.
+   */
+  readonly briefStep?: (id: string) => string
   /** How the root confirms that an agent is gone, in the parentheses of the reconcile result. */
   readonly confirmGone: string
   /**
@@ -128,15 +133,53 @@ export const CODEX_WORDS: HostWords = {
     "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort of its tier and kind, so no model or effort is given to spawn_agent",
 }
 
+/**
+ * The words of the Antigravity CLI: `invoke_subagent` launches an agent of the plugin setup
+ * installed (`TypeName`), always in the background, and `manage_subagents` lists the ones alive.
+ * Its `run_workflow` runs Python that starts agents with no Assignment, so `workflowTool`, the
+ * workflow agent prefix and the journal are absent and no output describes them. It protects
+ * `.git`, where the briefs are, and with nobody to ask (`agy -p`) it refuses the read and stops the
+ * agent, so a specialist gets its brief from the CLI, which the one rule setup prints allows. Names
+ * from the tool declarations of `agy` 1.6.4.
+ */
+export const AGY_WORDS: HostWords = {
+  workflowsUnavailable: "agy's run_workflow takes no HolyAgent Assignment",
+  agentTool: "invoke_subagent",
+  readTool: "read_file",
+  briefStep: (id) =>
+    `Run \`holyagent-cli assignment brief ${id}\` with run_command and BypassSandbox true, and follow what it prints as your full task.`,
+  confirmGone: "manage_subagents or transcript",
+  recordNote:
+    "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
+  agentIdNote:
+    "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
+  launchNote:
+    "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model of its tier (a heavy agent runs on the root's own), so no model or effort is given to invoke_subagent",
+}
+
+const WORDS: Readonly<Record<AgentHost, HostWords>> = {
+  claude: CLAUDE_WORDS,
+  pi: PI_WORDS,
+  codex: CODEX_WORDS,
+  agy: AGY_WORDS,
+}
+
 /** The words of a host. */
-export const wordsFor = (host: AgentHost): HostWords =>
-  host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS
+export const wordsFor = (host: AgentHost): HostWords => WORDS[host]
+
+/**
+ * Whether a host's own agent files set what a specialist runs on (a Codex profile, a plugin agent
+ * of `agy`). Such a host has no workflow that takes an Assignment, its dispatch prints no model or
+ * effort, and a routing profile selects nothing there.
+ */
+export const pinsAgents = (host: AgentHost): boolean => host === "codex" || host === "agy"
 
 /**
  * The name a host launches a base agent under (`agentFor`): Claude Code namespaces it as it does
- * every plugin agent (`holyagent:default-writer`), Pi launches the bare name, and Codex runs the
- * profile setup wrote as `holyagent-<agent>` (`agents/<name>.toml`, whose `name` is the
- * `agent_type` `spawn_agent` takes).
+ * every plugin agent (`holyagent:default-writer`), Pi launches the bare name, and Codex and `agy`
+ * run what setup wrote as `holyagent-<agent>`: a profile (`agents/<name>.toml`, whose `name` is the
+ * `agent_type` `spawn_agent` takes) and a plugin agent (`agents/<name>.md`, whose `name` is the
+ * `TypeName` of `invoke_subagent`).
  */
 export const launchedAgent = (host: AgentHost, agentName: string): string =>
-  host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${agentName}`
+  host === "pi" ? agentName : pinsAgents(host) ? `holyagent-${agentName}` : `holyagent:${agentName}`
