@@ -62,6 +62,7 @@ The ones you are most likely to want are [t3-code.md](pi/t3-code.md) for working
 | Page                                                                        | Read it to                                                                    |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | [development.md](maintain/development.md)                                   | Find your way in the repository, run the checks and build the plugins         |
+| [aot-builds.md](maintain/aot-builds.md)                                     | Learn how the Claude Code hooks and commands start fast, and publish a build  |
 | [npm-publishing.md](maintain/npm-publishing.md)                             | Publish a release, and learn the packages and channels                        |
 | [owned-skills.md](maintain/owned-skills.md)                                 | Find where each instruction and skill is written, and how each tool gets it   |
 | [core-api.md](maintain/core-api.md)                                         | Use `@holyagent/core`, the shared core                                        |

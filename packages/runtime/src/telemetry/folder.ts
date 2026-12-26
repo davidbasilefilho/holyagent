@@ -5,6 +5,8 @@ import { dirname, isAbsolute, join, resolve } from "node:path"
 import { INTEGRATIONS, type Integration } from "@holyagent/core/config/integrations.ts"
 import { Effect } from "effect"
 
+import { pluginData } from "./plugin-data.ts"
+
 /** The harnesses whose runs are recorded; the host variable of the CLI names one. */
 export type Harness = Integration
 
@@ -106,29 +108,16 @@ const hooksData = (claude: string): string | undefined => {
 }
 
 /**
- * The plugin's persistent data folder in Claude Code. A hook has `CLAUDE_PLUGIN_DATA`; the Bash of
- * the main thread has none, so an installed script finds its own: the plugin cache folder
- * `<claude>/plugins/cache/<marketplace>/<plugin>/<version>/scripts/<file>` keeps its data in
- * `<claude>/plugins/data/<plugin>-<marketplace>`, where the host puts `CLAUDE_PLUGIN_DATA`. A
- * script anywhere else (a checkout, the public CLI) uses the folder of the installed plugin's hooks
- * when one holds telemetry (see {@link hooksData}), so that a CLI run and a hook run of one machine
- * land in the one repository that syncs, else falls back to `<claude>/plugins/data/holyagent`. None
- * of these is the versioned install folder, which a plugin update replaces.
+ * The plugin's persistent data folder in Claude Code: an installed script's own (see
+ * {@link pluginData}). A script anywhere else (a checkout, the public CLI) uses the folder of the
+ * installed plugin's hooks when one holds telemetry (see {@link hooksData}), so that a CLI run and
+ * a hook run of one machine land in the one repository that syncs, else falls back to
+ * `<claude>/plugins/data/holyagent`. None of these is the versioned install folder, which a plugin
+ * update replaces.
  */
 const claudeData = (env: Env, script: string, search = true): string => {
-  const given = set(env.CLAUDE_PLUGIN_DATA)
-  if (given !== undefined && isAbsolute(given)) return given
-  const cached =
-    /^(?<claude>.*)[\\/]plugins[\\/]cache[\\/](?<marketplace>[^\\/]+)[\\/](?<plugin>[^\\/]+)[\\/][^\\/]+[\\/]scripts[\\/][^\\/]+$/.exec(
-      script,
-    )?.groups
-  if (cached?.claude !== undefined)
-    return join(
-      cached.claude,
-      "plugins",
-      "data",
-      `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"),
-    )
+  const installed = pluginData(env, script)
+  if (installed !== undefined) return installed
   const claude = set(env.CLAUDE_CONFIG_DIR) ?? join(set(env.HOME) ?? homedir(), ".claude")
   return (
     (search ? hooksData(claude) : undefined) ?? join(claude, "plugins", "data", DEFAULT_CLAUDE_DATA)

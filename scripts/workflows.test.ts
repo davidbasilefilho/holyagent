@@ -108,6 +108,7 @@ describe("the workflows", () => {
       )
     })
     expect(grants.sort()).toEqual([
+      ".github/workflows/aot.yml#release:contents",
       ".github/workflows/dev.yml#prerelease:contents",
       ".github/workflows/dev.yml#publish:id-token",
       ".github/workflows/pr.yml#reconcile:id-token",
@@ -1128,6 +1129,25 @@ describe("validation.yml", () => {
     expect(validation.concurrency["cancel-in-progress"]).toBe(
       "${{ github.event_name == 'pull_request' }}",
     )
+  })
+})
+
+describe("aot.yml", () => {
+  test("publishes only from protected dev or next, in a job that runs no code of the repository", () => {
+    const jobs = parse(".github/workflows/aot.yml")["jobs"] as Record<
+      string,
+      { if?: string; needs?: unknown; steps: Array<{ uses?: string; run?: string }> }
+    >
+    // The other jobs wait for this one, so its condition holds for them.
+    const condition = (jobs["source"]?.if ?? "").replaceAll(/\s+/g, " ")
+    expect(condition).toBe(
+      "github.repository == 'davidbasilefilho/holyagent' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') && github.ref_protected",
+    )
+    expect(jobs["compile"]?.needs).toBe("source")
+    expect(jobs["release"]?.needs).toEqual(["source", "compile"])
+    const steps = jobs["release"]?.steps ?? []
+    expect(steps.filter(({ uses }) => uses?.startsWith("actions/checkout@"))).toEqual([])
+    expect(steps.flatMap(({ run }) => run ?? []).join("\n")).not.toMatch(/\b(bun|mise|node) /)
   })
 })
 

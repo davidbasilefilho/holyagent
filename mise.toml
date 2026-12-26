@@ -112,6 +112,11 @@ run = [
   "bun packages/integrations/pi/build.ts",
 ]
 
+[tasks."aot:pin"]
+# Reads the release that .github/workflows/aot.yml published, so it is not part of verify.
+description = "Commit the plugin to the published ahead-of-time builds of its current scripts, then rebuild (docs/maintain/aot-builds.md)"
+run = ["bun scripts/aot.ts pin", { task = "build" }]
+
 [tasks."routing:refresh"]
 # Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.
 description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/maintain/routing-data-refresh.md); takes a new empty scratch directory"

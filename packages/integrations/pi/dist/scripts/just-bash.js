@@ -70358,6 +70358,8 @@ var init_dist2 = __esm(() => {
 });
 
 var bunRuntime = () => globalThis.Bun;
+var script;
+var startedScript = () => script;
 import * as nodeModule from "node:module";
 var STRING_END = "(?:\\u001b\\\\|\\u009c)";
 var ANSI = new RegExp([
@@ -77834,7 +77836,7 @@ var findCommand = (env, command, options, lookup = which) => {
   const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
   return fromNullishOr(options?.directory !== undefined ? isAbsolute(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
 };
-var EMPTY_BUNFIG = join(dirname(fileURLToPath(import.meta.url)), "empty-bunfig.toml");
+var EMPTY_BUNFIG = join(dirname(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
 
 class Shell extends Service()("holyagent/Shell") {
   static live = (env) => {

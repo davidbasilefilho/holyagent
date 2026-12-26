@@ -1,0 +1,133 @@
+name: Ahead-of-time build
+
+# Builds the scripts of the Claude Code plugin ahead of time, once for each system, and publishes
+# them as the release `aot-<id>`, where the id names the JavaScript and the Bun they come from. A
+# plugin uses them only once their checksums are committed with `mise run aot:pin`, so nothing here
+# reaches a user by itself. docs/maintain/aot-builds.md has the design.
+on:
+  push:
+    branches: [dev, next]
+    # The scripts change exactly when what is compiled can, and mise.lock names the Bun.
+    paths:
+      - packages/integrations/claude/dist/holyagent/scripts/**
+      - packages/integrations/claude/src/program.ts
+      - scripts/aot.ts
+      - mise.lock
+      - .github/workflows/aot.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push queues behind a running one instead of cancelling a half-done release.
+concurrency:
+  group: aot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: >-
+      github.repository == 'davidbasilefilho/holyagent' &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') &&
+      github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      id: ${{ steps.source.outputs.id }}
+      published: ${{ steps.source.outputs.published }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # The action's README says release jobs should not use its cache.
+          cache: false
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Write the JavaScript to compile
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id="$(bun scripts/aot.ts source "$RUNNER_TEMP/aot")"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          # A published build is never replaced: plugins already carry its checksums.
+          if gh release view "aot-$id" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Hand on the JavaScript
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aot-source
+          path: ${{ runner.temp }}/aot/holyagent.js
+          if-no-files-found: error
+
+  # The compiler builds only for the system it runs on.
+  compile:
+    needs: source
+    if: needs.source.outputs.published != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: false
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Download the JavaScript
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aot-source
+          path: aot-build
+      - name: Compile
+        run: bun scripts/aot.ts compile aot-build
+      - name: Hand on the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aot-${{ matrix.os }}
+          path: |
+            aot-build/*.aot.gz
+            aot-build/*.json
+          if-no-files-found: error
+
+  # Holds the write permission, so it checks out and runs nothing of the repository.
+  release:
+    needs: [source, compile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: aot-*-latest
+          merge-multiple: true
+          path: builds
+      - name: Publish the builds with their checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.source.outputs.id }}
+        run: |
+          set -euo pipefail
+          cd builds
+          # Checksums belong together only when one source and one Bun made every build.
+          jq --slurp --arg id "$ID" \
+            'if map([.id, .bun]) | unique | length == 1 and .[0][0] == $id
+             then {id: .[0].id, bun: .[0].bun, systems: (map(.systems) | add)}
+             else error("the builds differ in their source or their Bun") end' ./*.json > ../builds.json
+          gh release create "aot-$ID" ./*.aot.gz ../builds.json --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "Ahead-of-time build $ID" \
+            --notes "The Claude Code plugin downloads these files by itself. builds.json holds their checksums."

@@ -148,7 +148,7 @@ const withholds = (path: string, tool: string): boolean =>
 describe("the build of the plugin", () => {
   test("the agent CLI keeps the Codex cloud setup out of its start and loads it from its chunks when a mode needs it", async () => {
     const scripts = join(await freshPlugin(), "scripts")
-    const entry = await Bun.file(join(scripts, "holyagent-cli.js")).text()
+    const entry = await Bun.file(join(scripts, "holyagent-cli.bundle.js")).text()
     const imports = [...entry.matchAll(/from "\.\/chunks\/([\w-]+\.js)"/g)].map((m) => m[1])
     const lazy = [...entry.matchAll(/import\("\.\/chunks\/([\w-]+\.js)"\)/g)].map((m) => m[1])
     // The modules of the cloud setup are behind dynamic imports, so no start loads them.

@@ -345,6 +345,8 @@ A hook runs in your project folder, where Bun would normally load `.env` and `bu
 
 Most hooks use `hook.js`. The ones that run often have a small script of their own, so they start faster: `root-rules.js`, `cloud-gate.js` and `workflow-hook.js`. Each answers exactly as `holyagent hook <name>` does. The full CLI, `scripts/holyagent.js`, is for `setup`, `doctor` and `hook commit-msg`.
 
+These scripts, the CLI included, start several times faster from a build made ahead of time. HolyAgent downloads it once, about 10 MB from its GitHub releases, in the background of a session. It is used when it was made for your system and for exactly your version of Bun, and otherwise the same scripts run as JavaScript with the same answers. `HOLYAGENT_AOT=off` [turns it off](../maintain/aot-builds.md#turn-it-off). [How that works](../maintain/aot-builds.md).
+
 This is Claude Code's exec form ([hooks reference](https://code.claude.com/docs/en/hooks), "Exec form and shell form"). A hook with `args` starts as a program, with each argument passed as it is, so a folder with spaces needs no quotes. `${CLAUDE_PLUGIN_ROOT}` is filled in for you ([manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)). On Windows the command must be a real `.exe`, not a `.cmd` or `.bat`, and `bun.exe` is one.
 
 ### Where the code is

@@ -20,6 +20,8 @@ import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentFiles } from "./agents.ts"
+import { committedBuilds, programSource, buildId } from "./aot-builds.ts"
+import { type Builds, LAUNCHED, NO_BUILDS } from "./aot.ts"
 import {
   CLAUDE_FAMILY,
   DIST_DIRECTORY,
@@ -340,13 +342,37 @@ const categoryPlugins = async (): Promise<{
 }
 
 /** The CLI as one file for Bun, bundled the way every generated runtime is. */
-const bundle = (source: string): Promise<string> =>
+const bundle = (source: string, define: Readonly<Record<string, string>> = {}): Promise<string> =>
   Effect.runPromise(
     bundleModule(join(REPOSITORY, source), {
       target: "bun",
       note: generatedNote(source),
+      define,
     }),
   )
+
+/**
+ * The scripts that start and fetch the ahead-of-time `builds`: one launcher under the name of each
+ * script in {@link LAUNCHED}, whose JavaScript is `<name>.bundle.js`, and the download. They carry
+ * the checksums themselves, so nothing fetched can change what they accept.
+ */
+export const aotScripts = async (builds: Builds): Promise<ReadonlyArray<GeneratedFile>> => {
+  const define = { AOT_BUILDS: JSON.stringify(builds) }
+  const launcher = await bundle(`${SOURCES}/launch.ts`, define)
+  return [
+    ...LAUNCHED.map((name) => ({ path: inPlugin(`scripts/${name}.js`), content: launcher })),
+    {
+      path: inPlugin("scripts/aot-fetch.js"),
+      content: await bundle(`${SOURCES}/aot-fetch-main.ts`, define),
+    },
+  ]
+}
+
+/** The committed builds when they were made from this JavaScript by this Bun, else none. */
+const currentBuilds = async (): Promise<Builds> => {
+  const builds = await Effect.runPromise(committedBuilds)
+  return builds.id === buildId(await Effect.runPromise(programSource)) ? builds : NO_BUILDS
+}
 
 /**
  * The agent CLI as an entry and the chunks it loads on demand (see {@link bundleSplit}): the Codex
@@ -357,7 +383,7 @@ const agentCli = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     bundleSplit(join(REPOSITORY, AGENT_CLI_SOURCE), generatedNote(AGENT_CLI_SOURCE)),
   )
   return [
-    { path: inPlugin("scripts/holyagent-cli.js"), content: entry },
+    { path: inPlugin("scripts/holyagent-cli.bundle.js"), content: entry },
     ...chunks.map(({ path, content }) => ({ path: inPlugin(`scripts/${path}`), content })),
   ]
 }
@@ -376,12 +402,16 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
       path: inPlugin(path),
       content: `# ${generatedNote(`${SOURCES}/empty-bunfig.toml`)}\n${toml}`,
     })),
-    { path: inPlugin("scripts/holyagent.js"), content: await bundle(CLI_SOURCE) },
+    ...(await aotScripts(await currentBuilds())),
+    { path: inPlugin("scripts/holyagent.bundle.js"), content: await bundle(CLI_SOURCE) },
     ...(await agentCli()),
-    { path: inPlugin("scripts/hook.js"), content: await bundle(HOOK_SOURCE) },
+    { path: inPlugin("scripts/hook.bundle.js"), content: await bundle(HOOK_SOURCE) },
     { path: inPlugin("scripts/cloud-gate.js"), content: await bundle(CLOUD_GATE_SOURCE) },
-    { path: inPlugin("scripts/root-rules.js"), content: await bundle(ROOT_RULES_SOURCE) },
-    { path: inPlugin("scripts/workflow-hook.js"), content: await bundle(WORKFLOW_HOOK_SOURCE) },
+    { path: inPlugin("scripts/root-rules.bundle.js"), content: await bundle(ROOT_RULES_SOURCE) },
+    {
+      path: inPlugin("scripts/workflow-hook.bundle.js"),
+      content: await bundle(WORKFLOW_HOOK_SOURCE),
+    },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),
       content: await Effect.runPromise(bundleSetupTui(REPOSITORY, generatedNote(TUI_SOURCE))),
