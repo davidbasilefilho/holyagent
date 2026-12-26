@@ -133,7 +133,7 @@
   ],
   "revision": 33,
   "state": "Open",
-  "status": "PR #537 is merged into dev. The release PR #538 (dev into main, 0.5.1) is open and waits for the maintainer: merging it and publishing need their yes. #511 stays out. After the release: start 0.5.2 from dev (intent-0my3c01ex-vx8a).",
+  "status": "PRs #537 and #539 are merged into dev. The release PR #538 (dev into main, 0.5.1) is open and waits for the maintainer: merging it and publishing need their yes. #511 stays out. After the release: start 0.5.2 from dev (intent-0my3c01ex-vx8a).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
