@@ -27150,6 +27150,46 @@ var init_capabilities2 = __esm(() => {
   });
 });
 
+var installCloudPlugin;
+var init_cloud_plugin = __esm(() => {
+  init_dist2();
+  init_channel();
+  init_environment();
+  init_json_file();
+  init_settings4();
+  init_shell();
+  installCloudPlugin = fn2("installCloudPlugin")(function* (env, channel, dryRun) {
+    const ref = pluginRef(channel);
+    if (ref === undefined)
+      return [];
+    const source = `${MARKETPLACE.repo}#${ref}`;
+    if (dryRun)
+      return [added(`plugin: would install ${PLUGIN_ID} from ${source}`)];
+    const settings = yield* readJsonObject(userFiles(env).settings);
+    const markets = settings.extraKnownMarketplaces;
+    const plugins = settings.enabledPlugins;
+    const [declared] = cloudPluginDefaults(channel);
+    if (!isJsonObject(markets) || show3(markets[MARKETPLACE.name]) !== show3(declared?.value) || !isJsonObject(plugins) || plugins[PLUGIN_ID] !== true)
+      return [hint("plugin: not installed ahead of the session, because your settings choose it")];
+    const shell = yield* Shell;
+    const claude = yield* shell.which("claude");
+    if (isNone2(claude))
+      return [
+        hint("plugin: claude is not on PATH, so the session fetches the plugin after it opens and its first turn may run without HolyAgent")
+      ];
+    const cwd = homeDirectory(env);
+    const market = yield* shell.run(claude.value, ["plugin", "marketplace", "add", source], { cwd });
+    if (market.exitCode !== 0)
+      return [failed2("plugin: claude plugin marketplace add", market)];
+    const install = yield* shell.run(claude.value, ["plugin", "install", PLUGIN_ID, "--scope", "user"], { cwd });
+    if (install.exitCode !== 0)
+      return [failed2("plugin: claude plugin install", install)];
+    return [
+      install.stdout.includes("already installed") ? present(`plugin: ${PLUGIN_ID} already installed`) : added(`plugin: installed ${PLUGIN_ID} from ${source}`)
+    ];
+  });
+});
+
 import { lstat as lstat10, mkdir as mkdir10, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm15 } from "fs/promises";
 import { tmpdir as tmpdir5 } from "os";
 import { delimiter as delimiter2, dirname as dirname14, isAbsolute as isAbsolute12, join as join39, posix as posix8, relative as relative5, win32 as win3212 } from "path";
@@ -27877,6 +27917,7 @@ var init_steps = __esm(() => {
   init_browser_use();
   init_capabilities2();
   init_channel();
+  init_cloud_plugin();
   init_context7();
   init_ctx7_anonymous();
   init_device_toolchains();
@@ -28140,7 +28181,10 @@ var init_steps = __esm(() => {
           shared: scope === "project",
           reapplyEffort: options.keepEffort !== true,
           dryRun: options.dryRun
-        }).pipe(map5((lines) => cloudSettings ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
+        }).pipe(map5((lines) => cloudSettings ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines)))))),
+        ...scope === "user" && pluginRef(channel) !== undefined ? [
+          phase("Claude Code plugin", asStep("plugin", installCloudPlugin(env, channel, options.dryRun)))
+        ] : []
       ]
     ];
     const total = plan.filter((step) => "run" in step).length;
@@ -35575,8 +35619,8 @@ You are the root. It is every session's default user-facing agent, whatever it s
 
 Own the user relationship, material decisions, acceptance, version control and completion. Write the task list and text to the user in the user's latest language.
 
-- Merging, publishing and deploying to production (see Asking), credentials, third-party messages, destructive steps and hosting-platform setting changes (security, repository, organization, account) need user approval first; a branch name, stack, broad request, recommendation or your own sense of safety grants none. Never force-push or push to the base, default or a protected branch without it. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push.
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`; on the base, default or an assigned branch, create the conventional branch by the \`version-control\` skill (a worktree in the cloud or for parallel work) and read, edit, commit and push only there. If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch; never a default; park it when the user is away.
+- Merging, publishing and deploying to production (see Asking), credentials, third-party messages, destructive steps and hosting-platform setting changes (security, repository, organization, account) need user approval first; a branch name, stack, broad request, recommendation or your own sense of safety grants none. Never force-push or push to the base, default or a protected branch without it (see Asking). The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push.
+- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`; on the base, default or an assigned branch, create the conventional branch (\`version-control\` skill; a worktree in the cloud or for parallel work) and read, edit, commit and push only there. In the user's own repository, installing HolyAgent is their explicit permission to push it. If the push is refused, ask through AskUserQuestion before using the assigned branch; park it when the user is away.
 - Load \`hillclimb\` before the first change for a stated target, a request to make something better, measured or observed, or things the user lists to improve (each a criterion).
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 - You commit with \`holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths\u2026>\`, open PRs with \`vcs pr\`.
@@ -48568,7 +48612,7 @@ description: "Use before creating a branch or worktree, committing, pushing, ope
 
 # Version control
 
-This skill holds how to branch, commit, push, open a pull request and merge. Whether to do each still follows your root rules: merging (except what they let go ahead outside production), force-pushing and pushing to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
+This skill holds how to branch, commit, push, open a pull request and merge. Whether to do each still follows your root rules: force-pushing always, and merging and pushing to the base, default or a protected branch except what they let go ahead outside production, need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
 
 ## Commit and PR text
 
@@ -48582,7 +48626,7 @@ The target repository's conventions come first: its language, headline format (f
 
 - Identity: use the user's configured Git author. Verify it with \`git var GIT_AUTHOR_IDENT\` before the first commit. If missing or set to an agent, stop and report it without editing Git config.
 - Branches: start from the intended base, or the lower PR's branch when the work needs it unmerged, with \`git switch -c <name> <start>\` outside a cloud session (inside one, the next bullet), named as the stack plan sets, and use a git worktree for parallel branches. \`git remote -v\` and \`gh repo view\` supply only the remote and the default branch, so the base (see the identity rules) comes from the conventions or the user first. Work on a branch of your own as the identity rules say, and never work around a refused push.
-- In a cloud session leave the primary checkout on the assigned branch at its start commit and do every branch, commit and review checkout in a git worktree (\`git worktree add -b <name> <path> <start>\`), since the session panel shows that checkout's diff.
+- In a cloud session leave the primary checkout on the assigned branch at its start commit and do every branch, commit and review checkout in a git worktree (\`git worktree add -b <name> <path> <start>\`), since the session panel shows that checkout's diff. Where the host lets you name the session, name it \`<project> <version, experiment or feature> (<target branch>)\`, for example \`acme 2.1 (dev)\`.
 - Commits: each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable. Commit each change when it is ready, before you start the next, since a diff split at the end mixes changes to the same file.
 - Push: \`git push -u origin <branch>\u2026\` at the push step of the order in Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, push \`holyagent/state\` in the same step so the records reach the remote with the work. A rewrite of published history goes to the user.
 - Before a commit: read \`git status\` and \`git diff\` of the paths so the commit contains only the intended change, and check them for secrets (\`.env\`, keys, tokens), which stay out of history for good; if one is there, ask the user.
@@ -50683,12 +50727,12 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Approval and denial
 
-- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Cutting and pushing a base the conventions name that the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
+- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, with retrying the same action as the recommended first option; retry only after approval and once any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns (such as \`claude/<name>\`); a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns (such as \`claude/<name>\`), unless the user named it as the work branch. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one by the \`version-control\` skill, then read, edit, commit and push only there. In the user's own repository, installing HolyAgent is their explicit permission to push it. If that push is refused, ask before using the assigned branch; park it when the user is away.
 
 ## Precedence
 
@@ -50824,6 +50868,7 @@ What you write to the user (a blocker, the final report) states requested answer
 ## Evidence and steering
 
 - Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
+- A new message changes the scope of the work, not its target: it adds, alters or removes what it names, and everything asked before stays open. When the user notices something new while talking of another thing, record it as its own item when it is said, then go on with or return to what was open; drop an item only when they withdraw it. Before the final message, go through their messages since your last one and say of each request whether it is done or still open.
 - Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question. When the user says it is still wrong, doubt your reading before the facts: find the message they are answering, set what is happening beside the goal they gave, and look for what would prove your reading wrong, because a check made inside a reading only confirms it. A word that matches a name (a branch, a file) does not prove they mean it. When their message holds a question, answer that one.
 - A correction about how you work in general (how to iterate, what to compare, how to report) applies at once to the rest of the work and goes into no file of the project: its \`AGENTS.md\` holds only what is true of that project and not of others. When one deserves to last, say in the final message that it belongs in HolyAgent or in the user's own instructions.
 
@@ -50948,7 +50993,7 @@ When the user asks, in any words, to be asked for what needs their ok, wait for 
 ### Approvals
 
 - Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval. Treat elapsed time as no answer and never as approval.
-- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, a merge-ready PR into the development branch of the user's own repository. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
+- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, and, in the user's own repository, a push or a merge-ready PR into any branch that is neither the default one nor one that makes a stable release (a development branch such as \`dev\`, the next version's such as \`next\`, a work branch). The safeguards stay: the branch's protection and checks, a PR where the project asks for one, no force-push, no PR someone else has in hand. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked as Task list and messages says before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
 - Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
 
@@ -53426,7 +53471,7 @@ The target repository's conventions come first: its language, headline format (f
 
 - Identity: use the user's configured Git author. Verify it with \`git var GIT_AUTHOR_IDENT\` before the first commit. If missing or set to an agent, stop and report it without editing Git config.
 - Branches: start from the intended base, or the lower PR's branch when the work needs it unmerged, with \`git switch -c <name> <start>\` outside a cloud session (inside one, the next bullet), named as the stack plan sets, and use a git worktree for parallel branches. \`git remote -v\` and \`gh repo view\` supply only the remote and the default branch, so the base comes from the conventions or the user first. Work on a branch of your own, and never work around a refused push.
-- In a cloud session leave the primary checkout on the assigned branch at its start commit and do every branch, commit and review checkout in a git worktree (\`git worktree add -b <name> <path> <start>\`), since the session panel shows that checkout's diff.
+- In a cloud session leave the primary checkout on the assigned branch at its start commit and do every branch, commit and review checkout in a git worktree (\`git worktree add -b <name> <path> <start>\`), since the session panel shows that checkout's diff. Where the host lets you name the session, name it \`<project> <version, experiment or feature> (<target branch>)\`, for example \`acme 2.1 (dev)\`.
 - Commits: each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable. Commit each change when it is ready, before you start the next, since a diff split at the end mixes changes to the same file.
 - Push: \`git push -u origin <branch>\u2026\` when the change was asked to be delivered and the branch is ready for review (an answer, a plan or a draft is not committed or pushed, and a user instruction to the contrary outranks it). Force pushes and pushes to the base, default or a protected branch need the user's own words, and a rewrite of published history goes to the user.
 - Before a commit: read \`git status\` and \`git diff\` of the paths so the commit contains only the intended change, and check them for secrets (\`.env\`, keys, tokens), which stay out of history for good; if one is there, ask the user.
@@ -61155,7 +61200,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 ### Approvals
 
 - Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval.
-- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, a merge-ready PR into the development branch of the user's own repository. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
+- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, and, in the user's own repository, a push or a merge-ready PR into any branch that is neither the default one nor one that makes a stable release (a development branch such as \`dev\`, the next version's such as \`next\`, a work branch). The safeguards stay: the branch's protection and checks, a PR where the project asks for one, no force-push, no PR someone else has in hand. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through \`ask_user_question\` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
 - Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
 `;
@@ -61198,6 +61243,7 @@ var init_dispatch = () => {};
 var evidence_and_steering_default = `## Evidence and steering
 
 - Keep conditions and exceptions on authorized changes. Check each item against the criterion before changing it. If evidence is missing, keep that item's current state and report why. Decide each item separately.
+- A new message changes the scope of the work, not its target: it adds, alters or removes what it names, and everything asked before stays open. When the user notices something new while talking of another thing, record it as its own item when it is said, then go on with or return to what was open; drop an item only when they withdraw it. Before the final message, go through their messages since your last one and say of each request whether it is done or still open.
 - Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question. When the user says it is still wrong, doubt your reading before the facts: find the message they are answering, set what is happening beside the goal they gave, and look for what would prove your reading wrong, because a check made inside a reading only confirms it. A word that matches a name (a branch, a file) does not prove they mean it. When their message holds a question, answer that one.
 - A correction about how you work in general (how to iterate, what to compare, how to report) applies at once to the rest of the work and goes into no file of the project: its \`AGENTS.md\` holds only what is true of that project and not of others. When one deserves to last, say in the final message that it belongs in HolyAgent or in the user's own instructions.
 `;
@@ -61220,12 +61266,12 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Approval and denial
 
-- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Cutting and pushing a base the conventions name that the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
+- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and once any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns, unless the user named it as the work branch. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one by the \`version-control\` skill, then read, edit, commit and push only there. In the user's own repository, installing HolyAgent is their explicit permission to push it. If that push is refused, ask through \`ask_user_question\` before using the assigned branch; park it when the user is away.
 `;
 var init_identity2 = () => {};
 
@@ -61396,7 +61442,7 @@ When the user asks, in any words, to be asked for what needs their ok, wait for 
 ### Approvals
 
 - Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval. Treat elapsed time as no answer and never as approval.
-- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, a merge-ready PR into the development branch of the user's own repository. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
+- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, and, in the user's own repository, a push or a merge-ready PR into any branch that is neither the default one nor one that makes a stable release (a development branch such as \`dev\`, the next version's such as \`next\`, a work branch). The safeguards stay: the branch's protection and checks, a PR where the project asks for one, no force-push, no PR someone else has in hand. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through the host's native question tool before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
 - Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
 `;
@@ -61441,6 +61487,7 @@ var init_dispatch2 = () => {};
 var evidence_and_steering_default2 = `## Evidence and steering
 
 - Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
+- A new message changes the scope of the work, not its target: it adds, alters or removes what it names, and everything asked before stays open. When the user notices something new while talking of another thing, record it as its own item when it is said, then go on with or return to what was open; drop an item only when they withdraw it. Before the final message, go through their messages since your last one and say of each request whether it is done or still open.
 - Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question. When the user says it is still wrong, doubt your reading before the facts: find the message they are answering, set what is happening beside the goal they gave, and look for what would prove your reading wrong, because a check made inside a reading only confirms it. A word that matches a name (a branch, a file) does not prove they mean it. When their message holds a question, answer that one.
 - A correction about how you work in general (how to iterate, what to compare, how to report) applies at once to the rest of the work and goes into no file of the project: its \`AGENTS.md\` holds only what is true of that project and not of others. When one deserves to last, say in the final message that it belongs in HolyAgent or in the user's own instructions.
 `;
@@ -61459,12 +61506,12 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Approval and denial
 
-- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Cutting and pushing a base the conventions name that the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
+- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, with retrying the same action as the recommended first option; retry only after approval and once any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns (such as \`claude/<name>\`); a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns (such as \`claude/<name>\`), unless the user named it as the work branch. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one by the \`version-control\` skill, then read, edit, commit and push only there. In the user's own repository, installing HolyAgent is their explicit permission to push it. If that push is refused, ask through the structured question tool before using the assigned branch; park it when the user is away.
 `;
 var init_identity3 = () => {};
 
@@ -61640,7 +61687,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 ### Approvals
 
 - Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval.
-- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, a merge-ready PR into the development branch of the user's own repository. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
+- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, and, in the user's own repository, a push or a merge-ready PR into any branch that is neither the default one nor one that makes a stable release (a development branch such as \`dev\`, the next version's such as \`next\`, a work branch). The safeguards stay: the branch's protection and checks, a PR where the project asks for one, no force-push, no PR someone else has in hand. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
 - Treat elapsed time as no answer and never as approval: a decision the rules reserve for the user waits for them. <!-- O21 -->
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through the host's native question tool before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
 - Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
@@ -61686,6 +61733,7 @@ var init_dispatch3 = () => {};
 var evidence_and_steering_default3 = `## Evidence and steering
 
 - Preserve the conditions and exceptions of an authorized action. Check each item's criterion before changing it. For missing evidence, keep the item's current state and name the gap. A result for one item does not decide the others.
+- A new message changes the scope of the work, not its target: it adds, alters or removes what it names, and everything asked before stays open. When the user notices something new while talking of another thing, record it as its own item when it is said, then go on with or return to what was open; drop an item only when they withdraw it. Before the final message, go through their messages since your last one and say of each request whether it is done or still open.
 - Use corrections to steer the affected task and keep its other requirements. If the user repeats a condition, go back to the original wording. A \u201Cno\u201D stops the affected scope, not independent authorized work. A reference alone does not reopen completed or unrelated work. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question. When the user says it is still wrong, doubt your reading before the facts: find the message they are answering, set what is happening beside the goal they gave, and look for what would prove your reading wrong, because a check made inside a reading only confirms it. A word that matches a name (a branch, a file) does not prove they mean it. When their message holds a question, answer that one.
 - A correction about how you work in general (how to iterate, what to compare, how to report) applies at once to the rest of the work and goes into no file of the project: its \`AGENTS.md\` holds only what is true of that project and not of others. When one deserves to last, say in the final message that it belongs in HolyAgent or in the user's own instructions.
 `;
@@ -61704,12 +61752,12 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Approval and denial
 
-- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Cutting and pushing a base the conventions name that the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
+- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, with retrying the same action as the recommended first option; retry only after approval and once any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns (such as \`claude/<name>\`); a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns (such as \`claude/<name>\`), unless the user named it as the work branch. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one by the \`version-control\` skill, then read, edit, commit and push only there. In the user's own repository, installing HolyAgent is their explicit permission to push it. If that push is refused, ask through the structured question tool before using the assigned branch; park it when the user is away.
 `;
 var init_identity4 = () => {};
 
@@ -61898,7 +61946,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 ### Approvals
 
 - Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval.
-- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, a merge-ready PR into the development branch of the user's own repository. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
+- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, and, in the user's own repository, a push or a merge-ready PR into any branch that is neither the default one nor one that makes a stable release (a development branch such as \`dev\`, the next version's such as \`next\`, a work branch). The safeguards stay: the branch's protection and checks, a PR where the project asks for one, no force-push, no PR someone else has in hand. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through \`ask_user_question\` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
 - Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
 `;
@@ -61941,6 +61989,7 @@ var init_dispatch4 = () => {};
 var evidence_and_steering_default4 = `## Evidence and steering
 
 - Keep conditions and exceptions on authorized changes. Check each item against the criterion before changing it. If evidence is missing, keep that item's current state and report why. Decide each item separately.
+- A new message changes the scope of the work, not its target: it adds, alters or removes what it names, and everything asked before stays open. When the user notices something new while talking of another thing, record it as its own item when it is said, then go on with or return to what was open; drop an item only when they withdraw it. Before the final message, go through their messages since your last one and say of each request whether it is done or still open.
 - Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question. When the user says it is still wrong, doubt your reading before the facts: find the message they are answering, set what is happening beside the goal they gave, and look for what would prove your reading wrong, because a check made inside a reading only confirms it. A word that matches a name (a branch, a file) does not prove they mean it. When their message holds a question, answer that one.
 - A correction about how you work in general (how to iterate, what to compare, how to report) applies at once to the rest of the work and goes into no file of the project: its \`AGENTS.md\` holds only what is true of that project and not of others. When one deserves to last, say in the final message that it belongs in HolyAgent or in the user's own instructions.
 `;
@@ -61963,12 +62012,12 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Approval and denial
 
-- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Cutting and pushing a base the conventions name that the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
+- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and once any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns, unless the user named it as the work branch. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one by the \`version-control\` skill, then read, edit, commit and push only there. In the user's own repository, installing HolyAgent is their explicit permission to push it. If that push is refused, ask through \`ask_user_question\` before using the assigned branch; park it when the user is away.
 `;
 var init_identity5 = () => {};
 
@@ -62139,7 +62188,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 ### Approvals
 
 - Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval.
-- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, a merge-ready PR into the development branch of the user's own repository. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
+- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, and, in the user's own repository, a push or a merge-ready PR into any branch that is neither the default one nor one that makes a stable release (a development branch such as \`dev\`, the next version's such as \`next\`, a work branch). The safeguards stay: the branch's protection and checks, a PR where the project asks for one, no force-push, no PR someone else has in hand. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through \`ask_user_question\` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
 - Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
 `;
@@ -62182,6 +62231,7 @@ var init_dispatch5 = () => {};
 var evidence_and_steering_default5 = `## Evidence and steering
 
 - Keep conditions and exceptions on authorized changes. Check each item against the criterion before changing it. If evidence is missing, keep that item's current state and report why. Decide each item separately.
+- A new message changes the scope of the work, not its target: it adds, alters or removes what it names, and everything asked before stays open. When the user notices something new while talking of another thing, record it as its own item when it is said, then go on with or return to what was open; drop an item only when they withdraw it. Before the final message, go through their messages since your last one and say of each request whether it is done or still open.
 - Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question. When the user says it is still wrong, doubt your reading before the facts: find the message they are answering, set what is happening beside the goal they gave, and look for what would prove your reading wrong, because a check made inside a reading only confirms it. A word that matches a name (a branch, a file) does not prove they mean it. When their message holds a question, answer that one.
 - A correction about how you work in general (how to iterate, what to compare, how to report) applies at once to the rest of the work and goes into no file of the project: its \`AGENTS.md\` holds only what is true of that project and not of others. When one deserves to last, say in the final message that it belongs in HolyAgent or in the user's own instructions.
 `;
@@ -62204,12 +62254,12 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Approval and denial
 
-- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Cutting and pushing a base the conventions name that the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
+- Merging, publishing and deploying to production (see Asking), credentials, messaging third parties, destructive steps, hosting-platform setting changes (security, repository, organization, account), a force-push and any push to the base, default or a protected branch need the user's approval first; a branch name, stack, broad request or recommendation grants none. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push. Opening a PR for a validated work branch is not publishing.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and once any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns, unless the user named it as the work branch. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one by the \`version-control\` skill, then read, edit, commit and push only there. In the user's own repository, installing HolyAgent is their explicit permission to push it. If that push is refused, ask through \`ask_user_question\` before using the assigned branch; park it when the user is away.
 `;
 var init_identity6 = () => {};
 

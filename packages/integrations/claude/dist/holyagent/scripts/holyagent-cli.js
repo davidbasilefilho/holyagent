@@ -46,7 +46,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/kf77q71t.js";
+} from "./chunks/gv4zcyfb.js";
 import {
   Text,
   Revision,
@@ -180,7 +180,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/mvf6kygh.js";
+} from "./chunks/d4gtevwf.js";
 import {
   pathProblem,
   toPosix
@@ -188,7 +188,7 @@ import {
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/3qf8yg0y.js";
+} from "./chunks/hjp09k8q.js";
 import {
   isSemver,
   readJson2,
@@ -211,12 +211,12 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/scptnw82.js";
+} from "./chunks/d6dvpxd8.js";
 import"./chunks/efj2xzqa.js";
-import"./chunks/4hk9xy9q.js";
+import"./chunks/amn4v2qz.js";
 import {
   detectForm
-} from "./chunks/xxcv42wh.js";
+} from "./chunks/0cas4yxj.js";
 import"./chunks/w8cysp3n.js";
 import {
   savedRemoteProblem,
@@ -2562,7 +2562,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/hzvzxgx0.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/mtx4a47f.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2585,7 +2585,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/mb38gd3j.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/8mmv03ww.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4167,7 +4167,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/354s4g1g.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/3y13t47a.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4629,10 +4629,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/dn7s0xbm.js")),
+  promise(() => import("./chunks/gzpqzm9s.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/7bk092gr.js"));
+var meterModule = () => promise(() => import("./chunks/g9es67qs.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
