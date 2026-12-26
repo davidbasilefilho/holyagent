@@ -1,0 +1,49 @@
+{
+  "id": "assignment-0my4yrtoh-jo5q",
+  "intentId": "intent-0my073vy8-hse5",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader"
+  },
+  "slug": "critical-depth-security-review-of-the",
+  "objective": "Critical-depth security review of the ahead-of-time builds on branch release/0.5.2/feat/aot-builds (git diff origin/next...HEAD): the plugin downloads a compiled program in the background and runs every hook and command from it",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Known and accepted: whoever can write to the repository can already decide what the plugin runs, and can create the tag of an id before CI. Report a way in for anyone with less than that, or something that makes this one worse",
+    "Cover the download, the record copy and the approval files on disk, the launcher, links and other users on one machine, what a stopped or repeated workflow leaves, script injection in aot.yml and its permissions, and the environment a build inherits",
+    "Read-only: change nothing in the work tree and nothing on GitHub; put trials in a temp folder. Run Bun through bunx --no-install mise exec -- bun, which is 1.5.0"
+  ],
+  "criteria": [
+    {
+      "text": "No one without write access to the repository can make the plugin run a program CI did not record",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A missing, damaged, partial or refused build always ends in the JavaScript, and never stops a hook or a session",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The workflow exposes its write token to no code of a pull request or of the repository",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0my4xq0p7-zovw"
+  ],
+  "specialist": {
+    "model": "opus",
+    "effort": "high",
+    "dispatchedTier": "heavy",
+    "startedAt": "2026-12-26T22:01:19.361Z"
+  },
+  "createdAt": "2026-12-26T22:01:19.361Z"
+}
