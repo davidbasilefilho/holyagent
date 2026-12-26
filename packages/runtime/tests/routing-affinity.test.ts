@@ -3,7 +3,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { Config, type PiProvider } from "@holyagent/core/config/schema.ts"
+import type { RoleTask } from "@holyagent/core/domain/route.ts"
+import { enabledProviderRoute, PROVIDERS } from "@holyagent/core/pi/provider.ts"
 import { AA_PI_COMPARISON } from "@holyagent/core/routing/evidence.ts"
+import { selectConfiguredRoute } from "@holyagent/core/routing/selection.ts"
 import type { RouteBinding } from "@holyagent/core/state/affinity.ts"
 import { readThreadAffinity, recordThreadRun } from "@holyagent/core/state/affinity.ts"
 import { classifyProviderFailure } from "@holyagent/core/state/cooldowns.ts"
@@ -15,11 +19,6 @@ import {
   writeProviderQuota,
 } from "@holyagent/core/state/quota.ts"
 import { Effect, Schema } from "effect"
-
-import { Config, type PiProvider } from "../src/config/schema.ts"
-import type { RoleTask } from "../src/domain/route.ts"
-import { enabledProviderRoute, PROVIDERS } from "../src/pi/provider.ts"
-import { selectConfiguredRoute } from "../src/routing/selection.ts"
 
 const NOW = "2026-12-07T12:00:00.000Z"
 const now = new Date(NOW)
@@ -168,7 +167,7 @@ describe("cache affinity: a thread stays on the route it ran on", () => {
     })
     // Codex runs the writers, so the reviewer takes Z.ai, and a reviewer that ran on Codex moves.
     expect(select().provider).toBe("zai")
-    const moved = select({ affinity: binding("openai-codex", "gpt-6.2-sol") })
+    const moved = select({ affinity: binding("openai-codex", "gpt-6.3-astra") })
     expect(moved.provider).toBe("zai")
     expect(moved.thread).toMatchObject({ state: "moved" })
     expect(moved.thread?.reason).toContain("runs the writer this role reviews")
@@ -176,7 +175,7 @@ describe("cache affinity: a thread stays on the route it ran on", () => {
     const cooldown = classifyProviderFailure("zai", { status: 429, headers: {} }, now)
     if (cooldown === undefined) throw new Error("no cooldown")
     expect(
-      select({ affinity: binding("openai-codex", "gpt-6.2-sol"), cooldowns: [cooldown] }).thread,
+      select({ affinity: binding("openai-codex", "gpt-6.3-astra"), cooldowns: [cooldown] }).thread,
     ).toMatchObject({ state: "kept" })
   })
 
@@ -408,7 +407,7 @@ describe("the evidence-ranked path is judged by the evidence alone", () => {
       providers: ["openai-codex", "zai"],
       role: "Reviewer.code",
       extra: declare("Reviewer.code", [
-        ["openai-codex", "gpt-6.2-sol", "xhigh", "p"],
+        ["openai-codex", "gpt-6.3-astra", "xhigh", "p"],
         ["zai", "glm-5.4", "high", "p"],
       ]),
     })
@@ -418,7 +417,7 @@ describe("the evidence-ranked path is judged by the evidence alone", () => {
     expect(first).toMatchObject({ kind: "ranked", provider: "openai-codex" })
     expect(first.reason).not.toContain("runs the writer")
     expect(first.reason).not.toContain("rather than")
-    const kept = select({ affinity: binding("openai-codex", "gpt-6.2-sol") })
+    const kept = select({ affinity: binding("openai-codex", "gpt-6.3-astra") })
     expect(kept).toMatchObject({
       kind: "ranked",
       provider: "openai-codex",

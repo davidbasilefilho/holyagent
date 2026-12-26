@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test"
 
-import type { AcceptanceInput } from "../src/domain/acceptance.ts"
-import { accept } from "../src/domain/acceptance.ts"
-import { DEFAULT_CONFIG, directiveFor } from "../src/domain/directive.ts"
-import { closeAssignment, dispatch, record, startDirect } from "../src/domain/lifecycle.ts"
-import type { Registry } from "../src/domain/specialists.ts"
+import type { AcceptanceInput } from "@holyagent/core/domain/acceptance.ts"
+import { accept } from "@holyagent/core/domain/acceptance.ts"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { closeAssignment, dispatch, record, startDirect } from "@holyagent/core/domain/lifecycle.ts"
+
 import {
   after,
   assignment,
@@ -21,28 +21,25 @@ import {
 const go = (
   rows: Parameters<typeof project>[0],
   id = "assignment-a",
-  registry: Registry = [],
   intents?: Parameters<typeof project>[1],
-) => dispatch(project(rows, intents), registry, id, NOW, DEFAULT_CONFIG)
+) => dispatch(project(rows, intents), id, NOW, DEFAULT_CONFIG)
 
 describe("dispatch", () => {
   test("reserves a Ready Assignment as Running on its route's model and effort", () => {
     const result = ok(go([assignment()]))
     expect(result.assignment).toMatchObject({
       state: "Running",
-      specialist: { model: "sonnet", effort: "xhigh", startedAt: NOW },
+      specialist: { model: "opus", effort: "low", startedAt: NOW },
     })
     expect(result.assignments).toEqual([result.assignment])
-    expect(result.directive).toMatchObject({ action: "spawn", agent: "worker-implementation" })
+    expect(result.directive).toMatchObject({ agent: "worker-implementation" })
   })
 
   test("refuses anything but Ready, a closed Intent and a stale revision", () => {
     expect(refused(go([running()]))._tag).toBe("InvalidTransition")
     const closed = [intent({ state: "Closed", closeReason: "done" })]
-    expect(refused(go([assignment()], "assignment-a", [], closed))._tag).toBe("IntentClosed")
-    expect(
-      refused(go([assignment()], "assignment-a", [], [intent({ revision: 2 })])),
-    ).toMatchObject({
+    expect(refused(go([assignment()], "assignment-a", closed))._tag).toBe("IntentClosed")
+    expect(refused(go([assignment()], "assignment-a", [intent({ revision: 2 })]))).toMatchObject({
       _tag: "StaleRevision",
       given: 1,
       live: 2,
@@ -51,7 +48,7 @@ describe("dispatch", () => {
 
   test("refuses a time that is not a real instant", () => {
     const at = (now: string) =>
-      dispatch(project([assignment()]), [], "assignment-a", now, DEFAULT_CONFIG)
+      dispatch(project([assignment()]), "assignment-a", now, DEFAULT_CONFIG)
     expect(refused(at("tomorrow"))._tag).toBe("InvalidDraft")
     expect(refused(at("2026-02-30T00:00:00Z"))._tag).toBe("InvalidDraft")
   })
@@ -94,7 +91,7 @@ describe("dispatch", () => {
         },
       })
     const from = (workTree: string | undefined, rows: Parameters<typeof project>[0]) =>
-      dispatch(project(rows), [], "assignment-a", NOW, DEFAULT_CONFIG, workTree)
+      dispatch(project(rows), "assignment-a", NOW, DEFAULT_CONFIG, workTree)
 
     test("a writer may own the paths of a Running writer in another work tree", () => {
       const started = ok(from("tree-two", [assignment(), other("tree-one")]))
@@ -136,71 +133,6 @@ describe("dispatch", () => {
     expect(refused(withDep(succeeded()))._tag).toBe("DependencyNotAccepted")
     expect(refused(withDep(succeeded({}, 2)))._tag).toBe("DependencyNotAccepted")
     expect(ok(withDep(succeeded({}, 1))).assignment.state).toBe("Running")
-  })
-
-  test("takes the warm specialist the directive continues", () => {
-    const warm = entry({ lastFinishedAt: after(-5) })
-    const result = ok(go([assignment({ followUpOf: "assignment-old" })], "assignment-a", [warm]))
-    expect(result.directive).toMatchObject({ action: "continue", agentId: "agent-1" })
-    expect(result.assignment.specialist?.agentId).toBe("agent-1")
-    expect(result.registry?.[0]).toMatchObject({
-      running: true,
-      assignments: ["assignment-old", "assignment-a"],
-    })
-  })
-
-  test("a continued specialist that is closed without record still has the work in its history", () => {
-    const warm = entry({ lastFinishedAt: after(-5) })
-    const started = ok(go([assignment({ followUpOf: "assignment-old" })], "assignment-a", [warm]))
-    const closed = ok(
-      closeAssignment(
-        project([started.assignment]),
-        started.registry ?? [],
-        "assignment-a",
-        { outcome: "Succeeded", result: "done" },
-        after(5),
-      ),
-    )
-    const author = closed.registry?.[0]
-    expect(author).toMatchObject({
-      running: false,
-      assignments: ["assignment-old", "assignment-a"],
-    })
-    const review = assignment({
-      id: "assignment-review",
-      roleTask: "Reviewer.code",
-      dependencies: ["assignment-a"],
-      ownershipPaths: [],
-    })
-    const reviewer = entry({ ...author, roleTask: "Reviewer.code" })
-    expect(directiveFor(review, [reviewer], after(6), DEFAULT_CONFIG).action).toBe("spawn")
-  })
-
-  test("drops the idle specialists past the cache window and keeps the others", () => {
-    const stale = entry({ agentId: "agent-stale", lastFinishedAt: after(-56) })
-    const unfinished = entry({ agentId: "agent-unfinished" })
-    const { lastFinishedAt: _finished, ...never } = unfinished
-    const busy = entry({ agentId: "agent-busy", running: true, lastFinishedAt: after(-300) })
-    const warm = entry({ agentId: "agent-warm", paths: ["lib/x.ts"], lastFinishedAt: after(-55) })
-    const result = ok(go([assignment()], "assignment-a", [stale, never, busy, warm]))
-    expect(result.directive.action).toBe("spawn")
-    expect(result.registry?.map((row) => row.agentId)).toEqual(["agent-busy", "agent-warm"])
-    // Nothing to drop: the registry is left out of the change, as before.
-    expect(ok(go([assignment()], "assignment-a", [warm])).registry).toBeUndefined()
-  })
-
-  test("a second dispatch does not take a specialist the first one holds", () => {
-    const warm = entry({ lastFinishedAt: after(-5) })
-    const first = ok(go([assignment({ followUpOf: "assignment-old" })], "assignment-a", [warm]))
-    const second = assignment({
-      id: "assignment-b",
-      ownershipPaths: ["src/b.ts"],
-      followUpOf: "assignment-old",
-    })
-    const next = ok(
-      dispatch(project([second]), first.registry ?? [], "assignment-b", NOW, DEFAULT_CONFIG),
-    )
-    expect(next.directive.action).toBe("spawn")
   })
 })
 
@@ -324,12 +256,12 @@ describe("close", () => {
       after(5),
     )
 
-  test("finishes with the result, stamps the specialist and starts its cache window", () => {
+  test("finishes with the result, stamps the specialist and drops it from the registry", () => {
     const result = ok(finish())
     expect(result.assignment).toMatchObject({ state: "Succeeded", result: "done" })
     expect(result.assignment.specialist?.finishedAt).toBe(after(5))
     expect(result.assignment.acceptance).toBeUndefined()
-    expect(result.registry?.[0]).toMatchObject({ running: false, lastFinishedAt: after(5) })
+    expect(result.registry).toEqual([])
   })
 
   test("accepts in the same step when given", () => {

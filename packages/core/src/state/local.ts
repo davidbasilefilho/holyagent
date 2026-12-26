@@ -59,31 +59,35 @@ export interface Local {
 }
 
 /**
- * Refuses a `local/` folder that is not a real directory. The folder sits in the state worktree,
- * and a state branch fetched from a remote could commit it as a link, which would send every
- * per-clone write (the lock, the reminder records, the launch notes, the Intent in use) to wherever
- * the link points. A folder that does not exist yet is fine: it is created as a real one.
+ * Refuses a folder of the state worktree that is not a real directory, with `reason` (what the link
+ * would break). The state worktree can come from a remote, which could commit the folder as a link,
+ * and every write into it would then leave the worktree. A folder that does not exist yet is fine:
+ * it is created as a real one.
  */
-export const requireRealLocalDirectory = (directory: string) => {
-  const folder = localFile(directory, "")
-  return io(folder, () => lstat(folder)).pipe(
+export const requireRealDirectory = (folder: string, reason: string) =>
+  io(folder, () => lstat(folder)).pipe(
     Effect.flatMap((info) =>
       info.isDirectory() && !info.isSymbolicLink()
         ? Effect.void
-        : Effect.fail(
-            new StateIo({
-              path: folder,
-              cause:
-                "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it",
-            }),
-          ),
+        : Effect.fail(new StateIo({ path: folder, cause: reason })),
     ),
     Effect.catchIf(
       (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"),
       () => Effect.void,
     ),
   )
-}
+
+/**
+ * Refuses a `local/` folder that is not a real directory. The folder sits in the state worktree,
+ * and a state branch fetched from a remote could commit it as a link, which would send every
+ * per-clone write (the lock, the reminder records, the launch notes, the Intent in use) to wherever
+ * the link points. A folder that does not exist yet is fine: it is created as a real one.
+ */
+export const requireRealLocalDirectory = (directory: string) =>
+  requireRealDirectory(
+    localFile(directory, ""),
+    "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it",
+  )
 
 /**
  * Makes the `local/` folder and, on first use, its `.gitignore` holding `*`, so nothing in it is
@@ -102,6 +106,32 @@ export const ensureLocalDirectory = <E = never>(
     ),
   )
 }
+
+const AskedWorkTreeFile = Schema.Struct({ workTree: Text })
+
+/** The file that keeps the work tree a dispatch asked for, one for each Assignment. */
+const askedWorkTreeFile = (directory: string, assignmentId: string): string =>
+  localFile(directory, `asked-work-trees/${assignmentId}.json`)
+
+/**
+ * The work tree a dispatch or start of the Assignment last asked for by name, `undefined` when none
+ * did. An Assignment can be Ready again after it was dispatched (its launch failed, or the machine
+ * had no room), and the next dispatch by id then has to go to the same place.
+ */
+export const readAskedWorkTree = (directory: string, assignmentId: string) =>
+  readJson(AskedWorkTreeFile, askedWorkTreeFile(directory, assignmentId)).pipe(
+    Effect.map((file) => file?.workTree),
+  )
+
+/** Keeps the work tree a dispatch or start asked for; see {@link readAskedWorkTree}. */
+export const keepAskedWorkTree = (directory: string, assignmentId: string, workTree: string) =>
+  Effect.gen(function* () {
+    yield* ensureLocalDirectory(directory)
+    yield* commitFile(
+      askedWorkTreeFile(directory, assignmentId),
+      yield* encodeJson(AskedWorkTreeFile, { workTree }),
+    )
+  })
 
 /**
  * Reads the per-clone state, with the Intent in use of the current {@link WorkTree}, else the one

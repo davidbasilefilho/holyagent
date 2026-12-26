@@ -1,7 +1,7 @@
+import { gitMaybe } from "@holyagent/core/vcs/git.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
 
-import { gitMaybe } from "../vcs/git.ts"
-import { inCloudSession } from "../vcs/identity.ts"
 import type { Call } from "./types.ts"
 
 const REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/
@@ -23,8 +23,10 @@ const safeBranch = (name: string) =>
  * from <source> to <destination>`) whose destination is an existing branch, as when the platform
  * clones and runs `checkout -b <assigned>`, else whose source is one, as when a clone that already
  * sat on the assigned branch was detached. A first move out of a detached HEAD at a full commit id
- * is the clone settling on the default branch, so when the next move leaves that branch, the
- * platform's checkout of the assigned branch is the start. Undefined when the reflog names none.
+ * is the clone settling on the default branch, so when the next move leaves that branch, or leaves
+ * a detached HEAD again (the platform detaches before `checkout -b <assigned>`), the later move is
+ * the start; the leading run of such moves is skipped to its last. Undefined when the reflog names
+ * none.
  */
 const startBranch = Effect.gen(function* () {
   const log = (yield* gitMaybe(["reflog", "show", "--format=%gs", "HEAD"])) ?? ""
@@ -33,14 +35,15 @@ const startBranch = Effect.gen(function* () {
     .map((line) => REFLOG_MOVE.exec(line))
     .filter((move) => move !== null)
     .reverse()
-  const [first, second] = moves
-  const setup =
-    first !== undefined &&
-    second !== undefined &&
-    FULL_ID.test(first[1] ?? "") &&
-    second[1] === first[2]
-      ? moves.slice(1)
-      : moves
+  let start = 0
+  for (;;) {
+    const move = moves[start]
+    const next = moves[start + 1]
+    if (move === undefined || next === undefined || !FULL_ID.test(move[1] ?? "")) break
+    if (next[1] !== move[2] && !FULL_ID.test(next[1] ?? "")) break
+    start += 1
+  }
+  const setup = moves.slice(start)
   for (const move of setup)
     for (const name of [move[2], move[1]])
       if (

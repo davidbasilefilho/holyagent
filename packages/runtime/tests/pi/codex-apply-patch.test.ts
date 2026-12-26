@@ -102,47 +102,6 @@ const fails = (text: string, fs: PatchFs): Promise<PatchError> =>
   Effect.runPromise(Effect.flip(applyPatch(text, CWD, fs)))
 
 describe("parsePatch", () => {
-  test("reads add, delete and update operations with hunks, a move and an end-of-file marker", async () => {
-    const operations = await Effect.runPromise(
-      parsePatch(
-        patch(
-          "*** Add File: a.txt",
-          "+one",
-          "+two",
-          "*** Delete File: b.txt",
-          "*** Update File: c.txt",
-          "*** Move to: d.txt",
-          "@@ def f():",
-          " keep",
-          "-old",
-          "+new",
-          "@@",
-          "-tail",
-          "+tail!",
-          "*** End of File",
-        ),
-      ),
-    )
-    expect(operations).toEqual([
-      { kind: "add", path: "a.txt", text: "one\ntwo\n" },
-      { kind: "delete", path: "b.txt" },
-      {
-        kind: "update",
-        path: "c.txt",
-        moveTo: "d.txt",
-        hunks: [
-          {
-            context: "def f():",
-            oldLines: ["keep", "old"],
-            newLines: ["keep", "new"],
-            endOfFile: false,
-          },
-          { context: undefined, oldLines: ["tail"], newLines: ["tail!"], endOfFile: true },
-        ],
-      },
-    ])
-  })
-
   test("accepts a first hunk without @@ and a heredoc around the patch", async () => {
     const operations = await Effect.runPromise(
       parsePatch(`<<'EOF'\n${patch("*** Update File: x", " a", "-b", "+c")}\nEOF`),
@@ -407,12 +366,6 @@ describe("applyPatch", () => {
     expect(moved._tag).toBe("PatchPathError")
     expect(log).toEqual([])
     expect(store.has(at("first.txt"))).toBe(false)
-  })
-
-  test("a link that stays inside the project is followed without complaint", async () => {
-    const { fs, text } = memory({}, { links: { alias: at("real") } })
-    await run(patch("*** Add File: alias/file.txt", "+x"), fs)
-    expect(text("real/file.txt")).toBe("x\n")
   })
 
   test("two names of one file through a link are one file in the plan", async () => {

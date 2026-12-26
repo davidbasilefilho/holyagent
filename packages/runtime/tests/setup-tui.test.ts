@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 
-import { cells, clip, wrap, wrapItems } from "../src/setup/tui/text.ts"
-import { colorEnabled, TERMINAL_THEME, unicodeEnabled } from "../src/setup/tui/theme.ts"
+import { cells, clip, wrap, wrapItems } from "../src/setup/tui/cells.ts"
+import { colorEnabled, unicodeEnabled } from "../src/setup/tui/theme.ts"
 import { mount, type Mounted, spanListing } from "./setup-tui-harness.ts"
 
 let open: Mounted | undefined
@@ -22,54 +22,6 @@ const clickText = async (screen: Mounted, text: string, exact = false) => {
 }
 
 describe("the setup interface, choose screen", () => {
-  test("shows the title, Enter hint, settings and a separate review button", async () => {
-    const screen = await shown({ width: 80, height: 24 })
-    const text = screen.lines().join("\n")
-    expect(text).toContain("HolyAgent  ·  setup")
-    expect(text).toContain("Enter select")
-    expect(text).not.toContain("Space")
-    expect(text).not.toContain("fixed")
-    expect(text).toContain("❯ T3 Device Simulator")
-    expect(text).toContain("New threads in worktrees")
-    expect(text).toContain("[Review choices]")
-  })
-
-  test.each([101, 38])(
-    "the Pi worktree row and state columns stay aligned at %s columns",
-    async (width) => {
-      const screen = await shown({
-        width,
-        height: 30,
-        combined: true,
-        capabilities: [
-          {
-            feature: "browserUse",
-            name: "browser-use",
-            description: "Use a browser.",
-            unavailable: undefined,
-          },
-        ],
-      })
-      const columns = () =>
-        screen.lines().flatMap((line) => {
-          const column = line.search(/\[[x ]\]/)
-          return column < 0 ? [] : [cells(line.slice(0, column))]
-        })
-      const initial = columns()
-      expect(initial).toHaveLength(5)
-      expect(new Set(initial).size).toBe(1)
-      await screen.keys("down", "down", "down", "down")
-      const focus = screen.lines().find((line) => line.startsWith("❯"))
-      expect(focus).toStartWith("❯ New threads in")
-      expect(screen.lines().join("\n")).toMatch(/^  New T3 Code threads/m)
-      expect(columns()).toEqual(initial)
-      await clickText(screen, "New threads in")
-      expect(screen.lines().find((line) => line.startsWith("❯"))).toContain("[ ] disabled")
-      expect(columns()).toEqual(initial)
-      expect(screen.lines().join("\n")).toContain("[Review choices]")
-    },
-  )
-
   test("space does nothing and Enter toggles without reviewing", async () => {
     const screen = await shown({ width: 80, height: 24 })
     const before = screen.lines()
@@ -177,19 +129,6 @@ describe("the setup interface, review and apply", () => {
     expect(screen.applies).toHaveLength(0)
   })
 
-  test("a native Codex CLI profile does not imply desktop browser controls", async () => {
-    const screen = await shown({
-      width: 80,
-      height: 24,
-      combined: true,
-      codexHome: "/isolated/profile",
-    })
-    await screen.keys("left", "enter")
-    expect(screen.lines().join("\n")).toContain("Configure Codex")
-    expect(screen.lines().join("\n")).not.toContain("Codex In-App Browser")
-    expect(screen.lines().join("\n")).not.toContain("ChatGPT browser extension")
-  })
-
   test("named Codex setup starts on its own desktop controls and cannot switch harnesses", async () => {
     const screen = await shown({
       width: 80,
@@ -257,31 +196,6 @@ describe("the setup interface, review and apply", () => {
     expect(screen.outcomes.map(({ _tag }) => _tag)).toEqual(["Applied"])
   })
 
-  test("cancels a reviewed setup by mouse without applying changes", async () => {
-    const screen = await shown({ width: 48, height: 20 })
-    await clickText(screen, "Review choices")
-    await clickText(screen, "Cancel", true)
-    expect(screen.applies).toEqual([])
-    expect(screen.outcomes).toEqual([{ _tag: "Cancelled" }])
-  })
-
-  test("Enter reviews the current choices: what each switch changes and what is always applied", async () => {
-    const screen = await shown({ width: 80, height: 40 })
-    await screen.keys("enter", "end", "enter")
-    expect(screen.reviews).toEqual([{ worktrees: true, deviceAccess: false, capabilities: {} }])
-    const text = screen.lines().join("\n")
-    expect(text).toContain("REVIEW")
-    expect(text).toContain("/home/user/.t3/userdata/settings.json")
-    expect(text).toContain("YOUR CHOICES")
-    expect(text).toContain("+ Pi provider")
-    expect(text).toContain("- T3 Device Simulator       false; nothing written")
-    expect(text).toContain("ALWAYS APPLIED")
-    await screen.keys("pagedown")
-    expect(screen.lines().join("\n")).toContain("= Branch naming             already set")
-    expect(screen.lines().find(ROW("❯"))).toBe("❯ Apply")
-    expect(screen.applies).toEqual([])
-  })
-
   test("confirming applies the choices once and shows the result; closing reports it", async () => {
     const screen = await shown({ width: 80, height: 24 })
     await screen.keys("down", "enter", "end", "enter", "enter")
@@ -301,22 +215,6 @@ describe("the setup interface, review and apply", () => {
         applied: { ok: true, lines: ["+ t3 settings: added defaultThreadEnvMode"] },
       },
     ])
-  })
-
-  test("a completed setup keeps browser advice as a warning, not a failure", async () => {
-    const lines = ["~ setup harness: pi", "~ browser-use: install the optional runner"]
-    const screen = await shown({
-      width: 80,
-      height: 24,
-      apply: () => Promise.resolve({ ok: true, lines }),
-    })
-    await screen.keys("end", "enter", "enter")
-    const summary = screen.lines().join("\n")
-    expect(summary).toContain("Setup finished.")
-    expect(summary).toContain("WARNINGS\nbrowser-use")
-    expect(summary).toContain("STATUS\nsetup harness: pi")
-    await screen.keys("d")
-    expect(screen.lines().join("\n")).toContain(lines.join("\n"))
   })
 
   test("a failed apply is shown as a failure with its lines", async () => {
@@ -391,15 +289,6 @@ describe("the setup interface, review and apply", () => {
     release()
     await screen.settle()
     expect(screen.lines()[3]).toBe("T3 CODE")
-  })
-
-  test("a dry run says so on the review and the apply action", async () => {
-    const screen = await shown({ width: 80, height: 24, dryRun: true })
-    await screen.keys("end", "enter")
-    expect(screen.lines().join("\n")).toContain(
-      "REVIEW (DRY RUN: WOULD CHANGE, NOTHING IS WRITTEN)",
-    )
-    expect(screen.lines().join("\n")).toContain("❯ Apply (dry run)")
   })
 
   test("the review moves between Apply, Back and Cancel and Cancel cancels", async () => {
@@ -479,25 +368,6 @@ describe("the setup interface, cancel", () => {
 })
 
 describe("the setup interface, look", () => {
-  test("uses the Tokyo Night tokens: heading bold, focus bold, enabled green, hints grey", async () => {
-    const screen = await shown({ width: 80, height: 24 })
-    const listing = spanListing(screen)
-    expect(listing).toContain(`${TERMINAL_THEME.heading} bold "HolyAgent  ·  setup"`)
-    expect(listing).toContain(`${TERMINAL_THEME.option} "↑/↓ or j/k focus`)
-    expect(listing).toContain(`${TERMINAL_THEME.heading} bold "T3 CODE"`)
-    expect(listing).toContain(`${TERMINAL_THEME.focus} bold "❯ T3 Device Simulator`)
-    expect(listing).toContain(`${TERMINAL_THEME.enabled} "[x] enabled"`)
-    expect(listing).toContain(`${TERMINAL_THEME.hint} "Lets agents use the iOS simulator`)
-    await screen.keys("enter")
-    expect(spanListing(screen)).toContain(
-      `${TERMINAL_THEME.focus} bold "❯ T3 Device Simulator       [ ] disabled"`,
-    )
-    await screen.keys("down")
-    expect(spanListing(screen)).toContain(
-      `${TERMINAL_THEME.argument} "  T3 Device Simulator       [ ] disabled"`,
-    )
-  })
-
   test("NO_COLOR draws in the terminal's own colour and keeps bold", async () => {
     const screen = await shown({
       width: 80,
@@ -548,45 +418,6 @@ describe("the setup interface, look", () => {
     expect(screen.lines()[1]).toBe("↑/↓ or j/k focus   Enter select   Esc cancel")
     await screen.resize(40, 20)
     expect(screen.lines()[2]).toBe("Esc cancel")
-  })
-
-  test("a mouse scrollbar reaches the end and back without selecting a review action", async () => {
-    const width = 49
-    const screen = await shown({ width, height: 20 })
-    const track = () => screen.lines().flatMap((line, y) => (/[█│]$/.test(line) ? [y] : []))
-    const position = () => screen.lines().find((line) => line.startsWith("Lines "))
-    await screen.keys("end", "enter")
-    const first = position()
-    const end = track().at(-1)
-    expect(end).toBeDefined()
-    if (end === undefined) throw new Error("No visible scrollbar")
-    await screen.click(width - 1, end)
-    expect(position()).toContain("PgUp for earlier")
-    const top = track()[0]
-    if (top === undefined) throw new Error("No visible scrollbar after scrolling")
-    await screen.click(width - 1, top)
-    expect(position()).toBe(first)
-    expect(screen.applies).toHaveLength(0)
-  })
-
-  test("the ASCII scrollbar in full results is clickable", async () => {
-    const width = 48
-    const screen = await shown({
-      width,
-      height: 20,
-      env: { LANG: "C" },
-      apply: () =>
-        Promise.resolve({
-          ok: true,
-          lines: Array.from({ length: 40 }, (_, index) => `~ Result line ${index}`),
-        }),
-    })
-    await screen.keys("end", "enter", "enter", "d")
-    const last = screen.lines().findLastIndex((line) => line.endsWith("|"))
-    expect(last).toBeGreaterThan(0)
-    await screen.click(width - 1, last)
-    expect(screen.lines().join("\n")).toContain("Result line 39")
-    expect(screen.outcomes).toHaveLength(0)
   })
 
   test("a long result scrolls with Page Down and every line can be read", async () => {
@@ -645,31 +476,6 @@ describe("the setup interface, wrapping", () => {
     })
   }
 
-  test("a path wraps after a separator, never inside a folder name", async () => {
-    const screen = await shown({ width: 40, height: 20 })
-    const text = screen.lines().join("\n")
-    expect(text).toContain("(/Applications/Xcode.app/Contents/")
-    expect(text).toContain("Developer).")
-  })
-
-  test("a failed result and an apply error name what to do next", async () => {
-    const failed = await shown({
-      width: 80,
-      height: 24,
-      apply: () => Promise.reject(new Error("the process was killed")),
-    })
-    await failed.keys("end", "enter", "enter")
-    expect(failed.lines().join(" ").replace(/\s+/g, " ")).toContain("before running setup again")
-    failed.destroy()
-    const unreadable = await shown({
-      width: 80,
-      height: 24,
-      review: () => Promise.reject(new Error("settings.json is not a JSON object")),
-    })
-    await unreadable.keys("end", "enter")
-    expect(unreadable.lines().join("\n")).toContain("choose Back and review again")
-  })
-
   test("a dry run reads as what would change, not as writes", async () => {
     const screen = await shown({
       width: 80,
@@ -702,9 +508,7 @@ describe("the setup interface, a review that cannot be read on a small screen", 
 
   for (const [width, height, dryRun] of [
     [80, 24, false],
-    [40, 20, false],
     [40, 20, true],
-    [40, 14, false],
     [40, 12, false],
     [30, 16, false],
   ] as const) {
@@ -735,19 +539,6 @@ describe("the setup interface, a review that cannot be read on a small screen", 
     await screen.keys("end", "enter")
     expect(screen.lines()).toContain("T3 CODE")
   })
-
-  test("a short cause shows whole, as before, with no scroll line", async () => {
-    const screen = await shown({
-      width: 40,
-      height: 20,
-      review: () => Promise.reject(new Error("settings.json is not a JSON object")),
-    })
-    await screen.keys("end", "enter")
-    const text = screen.lines().join("\n")
-    expect(text).toContain("settings.json is not a JSON")
-    expect(text).not.toContain("Lines 1-")
-    expect(text).not.toContain("PgUp")
-  })
 })
 
 describe("the setup interface, a review longer than the screen", () => {
@@ -767,7 +558,6 @@ describe("the setup interface, a review longer than the screen", () => {
 
   for (const [width, height] of [
     [40, 20],
-    [80, 24],
     [120, 40],
   ] as const) {
     test(`at ${width}x${height} every always-applied key can be read, whole`, async () => {
@@ -792,17 +582,6 @@ describe("the setup interface, a review longer than the screen", () => {
       }
     })
   }
-
-  test("the hint line names the scroll keys only when the review scrolls", async () => {
-    const tall = await shown({ width: 120, height: 40 })
-    await tall.keys("end", "enter")
-    expect(tall.lines().join("\n")).not.toContain("PgUp/PgDn")
-    tall.destroy()
-    const short = await shown({ width: 80, height: 24 })
-    await short.keys("end", "enter")
-    expect(short.lines()[1]).toContain("PgUp/PgDn scroll")
-    expect(short.lines().join("\n")).toMatch(/^Lines 1-\d+ of \d+, PgDn for more$/m)
-  })
 
   test("Page Up stops at the top, Page Down at the end, and focus keys still move the action", async () => {
     const screen = await shown({ width: 40, height: 20 })

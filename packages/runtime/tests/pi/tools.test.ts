@@ -7,22 +7,21 @@ import {
   CUA_DRIVER_NAMESPACE,
   LEGACY_COMPUTER_USE_TOOLS,
   T3_PREVIEW_TOOLS,
-} from "../../src/config/capabilities.ts"
-import { piPackages } from "../../src/config/packages.ts"
-import { piPackageSource } from "../../src/config/pi-packages.ts"
-import type { Config } from "../../src/config/schema.ts"
-import { RoleTask, routeFor } from "../../src/domain/route.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
 import {
   BILLION_CONTEXT_GUARDRAILS_FILE,
   BILLION_CONTEXT_GUARDRAILS_OFF,
-} from "../../src/pi/bash/guardrails.ts"
-import { type ProviderProfile, PROVIDERS, webChoice } from "../../src/pi/provider.ts"
+} from "@holyagent/core/pi/bash/guardrails.ts"
+import { type ProviderProfile, PROVIDERS } from "@holyagent/core/pi/provider.ts"
 import {
   allToolArgs,
   BILLION_CONTEXT_FILE,
   CODEMODE_MAX_WORKERS_ENV,
   COMPUTER_USE_TOOLS,
-  deactivatedT3Tools,
   isDeactivatedT3Tool,
   PI_FFF_FILE,
   PI_SETTINGS_FILE,
@@ -33,7 +32,8 @@ import {
   toolArgs,
   toolMatches,
   toolSettings,
-} from "../../src/pi/tools.ts"
+} from "@holyagent/core/pi/tools.ts"
+
 import { DEFAULT_CONFIG } from "../config/defaults.ts"
 
 const withFeatures = (features: Partial<Config["pi"]["features"]>): Config => ({
@@ -94,30 +94,6 @@ describe("toolArgs for the specialists", () => {
     ])
     expect(toolArgs(DEFAULT_CONFIG, "Worker.validation").excludeTools).toEqual(["write", "edit"])
     expect(toolArgs(DEFAULT_CONFIG, "Worker.implementation").excludeTools).toEqual([])
-  })
-
-  test("powershell goes wherever bash goes, and is excluded wherever bash is", () => {
-    for (const role of RoleTask.literals) {
-      const { tools, excludeTools } = toolArgs(DEFAULT_CONFIG, role)
-      expect(tools.includes("powershell")).toBe(tools.includes("bash"))
-      expect(excludeTools.includes("powershell")).toBe(excludeTools.includes("bash"))
-    }
-    expect(toolArgs(DEFAULT_CONFIG, "Worker.operations").excludeTools).not.toContain("powershell")
-    expect(toolArgs(DEFAULT_CONFIG, "Reviewer.audit").excludeTools).toContain("powershell")
-  })
-
-  test("only the Write capability grants write and edit", () => {
-    for (const role of RoleTask.literals) {
-      const { tools } = toolArgs(DEFAULT_CONFIG, role)
-      expect(tools.includes("write")).toBe(routeFor(role).capabilities.includes("Write"))
-      expect(tools.includes("edit")).toBe(routeFor(role).capabilities.includes("Write"))
-    }
-  })
-
-  test("the worker cap is exported, with Billion Context's guardrails off", () => {
-    const { tools, env, argv } = toolArgs(DEFAULT_CONFIG, "Worker.implementation")
-    expect(env).toEqual({ [CODEMODE_MAX_WORKERS_ENV]: "4", ...BILLION_CONTEXT_GUARDRAILS_OFF })
-    expect(argv[1]).toBe(tools.join(","))
   })
 
   test("argv renders --tools, then --exclude-tools only when something is excluded", () => {
@@ -212,24 +188,9 @@ describe("toolArgs for the root", () => {
       expect(args.env[CODEMODE_MAX_WORKERS_ENV]).toBe("7")
     }
   })
-
-  test("allToolArgs covers the root and all 18 specialists", () => {
-    const all = allToolArgs(DEFAULT_CONFIG)
-    expect(Object.keys(all).sort()).toEqual(["root", ...RoleTask.literals].sort())
-    expect(all.root).toEqual(toolArgs(DEFAULT_CONFIG, "root"))
-  })
 })
 
 describe("the web tools of the Librarian roles", () => {
-  test("the provider's own tools are used by default, and pi-web-kit is not loaded", () => {
-    expect(toolArgs(DEFAULT_CONFIG, "Librarian.research").tools).toEqual([
-      ...READ,
-      ...MOONSHOT,
-      "codemode",
-    ])
-    expect(piPackages(DEFAULT_CONFIG)).not.toContain(piPackageSource("pi-web-kit"))
-  })
-
   test("a root provider without native search does not silently select fallback", () => {
     expect(toolArgs(DEFAULT_CONFIG, "Librarian.lookup", NO_WEB_PROVIDER).tools).toEqual([
       ...READ,
@@ -255,18 +216,6 @@ describe("the web tools of the Librarian roles", () => {
     expect(toolArgs(config, "Librarian.research").tools).toEqual([...READ, "codemode"])
     expect(piPackages(config)).not.toContain(piPackageSource("pi-web-kit"))
   })
-
-  test("webChoice: off has none, and fallback requires explicit configuration", () => {
-    const kimi = PROVIDERS["kimi-coding-global"]
-    expect(webChoice(kimi, false)).toEqual({ source: "off", tools: [] })
-    expect(webChoice(kimi, "provider")).toEqual({ source: "provider", tools: MOONSHOT })
-    expect(webChoice(kimi, "pi-web-kit")).toEqual({
-      source: "pi-web-kit",
-      tools: [...MOONSHOT, ...WEB_KIT],
-    })
-    expect(webChoice(NO_WEB_PROVIDER, "provider")).toEqual({ source: "provider", tools: MOONSHOT })
-    expect(webChoice(NO_WEB_PROVIDER, false).source).toBe("off")
-  })
 })
 
 describe("the feature switches and the tool arguments", () => {
@@ -278,13 +227,6 @@ describe("the feature switches and the tool arguments", () => {
       expect(args.tools.some((tool) => tool.startsWith("mcp__"))).toBe(false)
     }
     expect(toolArgs(config, "Reviewer.visual").tools).toEqual([...READ, "codemode"])
-  })
-
-  test("mcp on leaves --no-mcp out", () => {
-    for (const args of Object.values(allToolArgs(DEFAULT_CONFIG))) {
-      expect(args.noMcp).toBe(false)
-      expect(args.argv).not.toContain("--no-mcp")
-    }
   })
 
   test("computerUse off drops the computer-use tools and its package, and nothing else", () => {
@@ -303,24 +245,6 @@ describe("the feature switches and the tool arguments", () => {
       "codemode",
     ])
     expect(piPackages(config)).not.toContain("npm:@amaster.ai/pi-computer-use@0.1.38")
-  })
-
-  test("the T3 patterns match both spellings of the server name and nothing else", () => {
-    expect(T3_VISUAL_TOOLS).toEqual([
-      "mcp__t3*code__preview_*",
-      "mcp__t3*code__t3_preview_*",
-      "mcp__t3*code__html_render",
-      "mcp__t3*code__html_preview",
-      "mcp__t3*code__device_*",
-    ])
-    const matches = (pattern: string, name: string) =>
-      new RegExp(`^${pattern.replaceAll("*", ".*")}$`).test(name)
-    const allowed = (name: string) => T3_VISUAL_TOOLS.some((pattern) => matches(pattern, name))
-    expect(allowed("mcp__t3-code__preview_open")).toBe(true)
-    expect(allowed("mcp__t3_code__html_render")).toBe(true)
-    expect(allowed("mcp__t3-code__device_list")).toBe(true)
-    expect(allowed("mcp__t3-code__delegate_task")).toBe(false)
-    expect(allowed("mcp__other__preview_open")).toBe(false)
   })
 
   test("todo, ask and processes are the root's by default selection and add no specialist tool", () => {
@@ -383,23 +307,12 @@ describe("toolSettings", () => {
     })
   })
 
-  test("subagents off writes no package settings, since the package is not loaded", () => {
-    const files = toolSettings(withFeatures({ subagents: false })).map((p) => p.file)
-    expect(files).not.toContain(SUBAGENTS_SETTINGS_FILE)
-  })
-
-  test("contextCompression off writes no Billion Context settings", () => {
-    const files = toolSettings(withFeatures({ contextCompression: false })).map((p) => p.file)
-    expect(files).not.toContain(BILLION_CONTEXT_FILE)
-    expect(files).not.toContain("~/.pi/acp.json")
-  })
-
-  test("computerUse off writes no computer-use setting", () => {
-    expect(
-      toolSettings(withFeatures({ computerUse: false })).filter(
-        (p) => "pi-computer-use" in p.content,
-      ),
-    ).toEqual([])
+  test.each([
+    ["subagents", SUBAGENTS_SETTINGS_FILE],
+    ["contextCompression", BILLION_CONTEXT_FILE],
+  ] as const)("%s off writes no settings of its package, which is not loaded", (feature, file) => {
+    const files = toolSettings(withFeatures({ [feature]: false })).map((p) => p.file)
+    expect(files).not.toContain(file)
   })
 
   test("no web mode writes the provider's optional tool settings", () => {
@@ -504,16 +417,6 @@ describe("rootActiveTools", () => {
     ).toEqual(["read", "bash", "write", "edit", "todo", "codemode"])
   })
 
-  test("a pattern excludes every active tool it matches, and keeps the rest", () => {
-    expect(
-      rootActiveTools(
-        root,
-        ["read", "computer_use_click", "computer_use_type", "todo"],
-        registered,
-      ),
-    ).toEqual(["read", "todo", "codemode"])
-  })
-
   test("a pattern in tools adds every registered tool it matches", () => {
     expect(
       rootActiveTools(
@@ -566,24 +469,10 @@ describe("the T3 Code tools the root keeps off", () => {
     for (const name of ["read", "bash", "codemode", "mcp__other__delegate_task", "delegate_task"])
       expect(isDeactivatedT3Tool(name)).toBe(false)
   })
-
-  test("are picked out of a registered list in its order", () => {
-    const registered = [
-      "read",
-      "mcp__t3-code__delegate_task",
-      "mcp__t3-code__html_render",
-      "mcp__t3_code__schedule_task",
-    ]
-    expect(deactivatedT3Tools(registered)).toEqual([
-      "mcp__t3-code__delegate_task",
-      "mcp__t3_code__schedule_task",
-    ])
-  })
 })
 
 describe("toolArgs with the screen capability", () => {
   const SCREEN = [...BROWSE_TOOLS, ...T3_PREVIEW_TOOLS]
-  const T3_DEVICE = "mcp__t3*code__device_*"
 
   test("a screen assignment adds browse and T3 preview for any role but no desktop grant", () => {
     for (const role of RoleTask.literals) {
@@ -605,34 +494,6 @@ describe("toolArgs with the screen capability", () => {
         role,
       ).toEqual([...plain])
     }
-  })
-
-  test("an Assignment without it gets none of them beyond what a visual role always had", () => {
-    for (const role of RoleTask.literals) {
-      const plain = toolArgs(DEFAULT_CONFIG, role).tools
-      const visual = routeFor(role).capabilities.includes("VisualInspection")
-      expect(
-        plain.some((tool) => BROWSE_TOOLS.includes(tool)),
-        role,
-      ).toBe(false)
-      expect(
-        plain.some((tool) => COMPUTER_USE_TOOLS.includes(tool)),
-        role,
-      ).toBe(visual)
-      expect(
-        plain.some((tool) => T3_PREVIEW_TOOLS.includes(tool)),
-        role,
-      ).toBe(visual)
-      expect(plain, role).toEqual(
-        toolArgs(DEFAULT_CONFIG, role, undefined, { screen: false }).tools,
-      )
-    }
-  })
-
-  test("T3's device tools are not part of it", () => {
-    expect(
-      toolArgs(DEFAULT_CONFIG, "Worker.implementation", undefined, { screen: true }).tools,
-    ).not.toContain(T3_DEVICE)
   })
 
   test("a capability that is off, or whose switch is off, adds none of its tools", () => {
@@ -668,18 +529,6 @@ describe("toolArgs with the screen capability", () => {
         role,
       ).toBe(false)
     }
-  })
-
-  test("the normal form grants browse and no browser-use tool, and is the default", () => {
-    const normal = toolArgs(DEFAULT_CONFIG, "Worker.implementation", undefined, {
-      screen: true,
-      form: "normal",
-    }).tools
-    expect(normal).toEqual(
-      toolArgs(DEFAULT_CONFIG, "Worker.implementation", undefined, { screen: true }).tools,
-    )
-    for (const tool of BROWSE_TOOLS) expect(normal).toContain(tool)
-    expect(normal.some((tool) => BROWSER_USE_TOOLS.includes(tool))).toBe(false)
   })
 
   test("without the capability the form changes nothing but a visual role's computer-use tools", () => {

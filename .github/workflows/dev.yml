@@ -42,7 +42,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up tools
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # The action's README says release jobs should not use its cache.
+          cache: false
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Pack prerelease
@@ -106,7 +109,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - name: Set up tools
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # The action's README says release jobs should not use its cache.
+          cache: false
       - name: Install verification dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Reconcile the previous protected dev prerelease

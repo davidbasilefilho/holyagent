@@ -1,9 +1,8 @@
+import type { Assignment } from "@holyagent/core/domain/assignment.ts"
+import type { Intent } from "@holyagent/core/domain/intent.ts"
+import type { Project } from "@holyagent/core/domain/project.ts"
+import type { SpecialistEntry } from "@holyagent/core/domain/specialists.ts"
 import { Effect } from "effect"
-
-import type { Assignment } from "../src/domain/assignment.ts"
-import type { Intent } from "../src/domain/intent.ts"
-import type { Project } from "../src/domain/project.ts"
-import type { SpecialistEntry } from "../src/domain/specialists.ts"
 
 /**
  * The environment entry that keeps a spawned CLI or hook from recording telemetry into the
@@ -125,6 +124,7 @@ export const refused = <A, E>(effect: Effect.Effect<A, E>): E => Effect.runSync(
 /** The reference files of `hillclimb`, which its body loads only when their domain applies. */
 export const HILLCLIMB_REFERENCES = [
   "building",
+  "cleanup",
   "evidence",
   "exploration",
   "factual-written",
@@ -136,6 +136,12 @@ export const HILLCLIMB_REFERENCES = [
   "visual",
 ]
 
+/**
+ * The reference files of `orchestration`: the workflow scripts, read only on a host that offers a
+ * workflow tool, and the council, read only while `plan` prints a council list.
+ */
+export const ORCHESTRATION_REFERENCES = ["council", "workflow-scripts"]
+
 /** The reference files of `methods`, which hold how each kind of Assignment is done well. */
 export const METHODS_REFERENCES = [
   "changes",
@@ -145,6 +151,7 @@ export const METHODS_REFERENCES = [
   "library-documentation",
   "operations",
   "research",
+  "reviewing",
   "security-review",
   "visual",
 ]

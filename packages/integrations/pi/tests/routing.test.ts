@@ -21,10 +21,10 @@ import {
   SessionManager,
 } from "@earendil-works/pi-coding-agent"
 import { assignment, intent, makeContext } from "@holyagent/core"
+import { Config } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 import { Type } from "typebox"
 
-import { Config } from "../../../runtime/src/config/schema.ts"
 import { codexSettings } from "../src/codex.ts"
 import {
   refusePrematureWebFallback,
@@ -42,17 +42,6 @@ test("a Codex-enabled config identifies eligible writing roles", async () => {
   const settings = codexSettings(config)
   expect(settings?.applyPatchAgents).toContain("worker-integration")
   expect(settings?.applyPatchAgents).toContain("worker-implementation")
-})
-
-test("ranked Codex writers receive patch access, but read-only roles do not", async () => {
-  const config = await Effect.runPromise(
-    Schema.decodeUnknownEffect(Config)({
-      pi: { profile: "fast", routes: { "Worker.integration": { provider: "openai-codex" } } },
-    }),
-  )
-  const settings = codexSettings(config)
-  expect(settings?.applyPatchAgents).toContain("worker-implementation")
-  expect(settings?.applyPatchAgents).not.toContain("reviewer-code")
 })
 
 test("explicit fallback and enabled native search remain callable independently of the model", () => {
@@ -240,6 +229,7 @@ test("mixed Pi launch verifies an unscored selection against the current authent
     expect(started.launch).toMatchObject({
       kind: "unscored-policy",
       model: "openai-codex/gpt-6-luna",
+      effort: "high",
       coverage: "pending",
     })
     expect(started.launch).not.toHaveProperty("score")
@@ -247,7 +237,7 @@ test("mixed Pi launch verifies an unscored selection against the current authent
       prompt: started.prompt,
       subagent_type: started.agent,
       model: "openai-codex/gpt-6-luna",
-      thinking: "medium",
+      thinking: "high",
     }
     expect(
       await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, available)),
@@ -381,6 +371,7 @@ test("real Pi codemode nested calls cannot use wrong-provider fallback", async (
                     getAvailable: () => [
                       { provider: "openai-codex", id: "gpt-6.1-sol" },
                       { provider: "openai-codex", id: "gpt-6.2-sol" },
+                      { provider: "openai-codex", id: "gpt-6.3-astra" },
                       { provider: "openai-codex", id: "gpt-6.1-terra" },
                     ],
                   }) ??

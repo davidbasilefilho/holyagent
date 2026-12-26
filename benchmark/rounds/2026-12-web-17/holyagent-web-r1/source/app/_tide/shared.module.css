@@ -1,0 +1,439 @@
+/*
+ * The bones of the parts every vision has: the task dialog and the messages. A vision's theme class
+ * sets the --d-* variables and restyles the parts it wants to be its own.
+ */
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The task dialog */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--d-scrim);
+  transition: opacity var(--d-time) var(--d-ease);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.dialog {
+  width: min(100%, var(--d-width, 480px));
+  padding: var(--d-pad, 24px);
+  background: var(--d-ground);
+  color: var(--d-ink);
+  border: var(--d-border);
+  border-radius: var(--d-radius);
+  box-shadow: var(--d-shadow, none);
+  font-family: var(--d-font);
+  font-size: 16px;
+  transition:
+    opacity var(--d-time) var(--d-ease),
+    transform var(--d-time) var(--d-ease);
+}
+
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: var(--d-from, none);
+}
+
+.dialogTitle {
+  margin: 0 0 var(--d-gap, 20px);
+  font: var(--d-title);
+  letter-spacing: var(--d-title-spacing, normal);
+}
+
+.form {
+  display: grid;
+  gap: var(--d-gap, 20px);
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  padding: 0;
+  font: var(--d-label);
+  color: var(--d-ink);
+}
+
+.input,
+.stepper,
+.select {
+  width: 100%;
+  height: 44px;
+  color: var(--d-ink);
+  background: var(--d-field);
+  border: var(--d-line);
+  border-radius: var(--d-field-radius);
+  font: inherit;
+}
+
+.input {
+  padding: 0 12px;
+}
+
+.input[data-invalid],
+.select[data-invalid] {
+  border-color: var(--d-error);
+}
+
+.error {
+  color: var(--d-error);
+  font-size: 14px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--d-line);
+  border-radius: var(--d-chip-radius);
+  background: var(--d-field);
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--d-hover);
+}
+
+.chip:has([data-checked]) {
+  background: var(--d-picked);
+  color: var(--d-picked-ink);
+  border-color: var(--d-picked);
+}
+
+.chip:has(:focus-visible) {
+  outline: 2px solid var(--d-focus);
+  outline-offset: 2px;
+}
+
+.radio {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.stepper {
+  display: flex;
+  overflow: hidden;
+}
+
+.stepButton {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.stepButton:hover {
+  background: var(--d-hover);
+}
+
+.stepButton:active {
+  background: var(--d-press);
+}
+
+.stepButton[data-disabled] {
+  color: var(--d-quiet);
+  cursor: default;
+}
+
+.stepInput {
+  flex: 1;
+  width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.stepButton:focus-visible,
+.stepInput:focus-visible {
+  outline: 2px solid var(--d-focus);
+  outline-offset: -2px;
+  border-radius: var(--d-field-radius);
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select:hover {
+  background: var(--d-hover);
+}
+
+.selectIcon {
+  display: grid;
+}
+
+.selectPositioner {
+  z-index: 50;
+}
+
+.selectPopup {
+  width: var(--anchor-width);
+  background: var(--d-ground);
+  color: var(--d-ink);
+  border: var(--d-line);
+  border-radius: var(--d-field-radius);
+  box-shadow: var(--d-pop-shadow, none);
+  font-family: var(--d-font);
+  font-size: 16px;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--d-time) var(--d-ease),
+    transform var(--d-time) var(--d-ease);
+  overflow: hidden;
+}
+
+.selectPopup[data-starting-style],
+.selectPopup[data-ending-style] {
+  opacity: 0;
+  transform: var(--d-pop-from, none);
+}
+
+.selectList {
+  max-height: min(280px, var(--available-height));
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--d-quiet) transparent;
+}
+
+.selectItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--d-item-radius, 0);
+  font-variant-numeric: tabular-nums;
+  outline: 0;
+  cursor: pointer;
+}
+
+.selectItem[data-highlighted] {
+  background: var(--d-hover);
+}
+
+.selectItem[data-disabled] {
+  color: var(--d-quiet);
+  text-decoration: line-through;
+  cursor: default;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.primary,
+.secondary {
+  min-height: 44px;
+  padding: 0 20px;
+  border: var(--d-line);
+  border-radius: var(--d-button-radius);
+  background: var(--d-field);
+  color: var(--d-ink);
+  font: inherit;
+  font-weight: var(--d-strong, 500);
+  cursor: pointer;
+}
+
+.secondary:hover {
+  background: var(--d-hover);
+}
+
+.secondary:active {
+  background: var(--d-press);
+}
+
+.primary {
+  background: var(--d-accent);
+  color: var(--d-accent-ink);
+  border-color: var(--d-accent-line, var(--d-accent));
+}
+
+.primary:hover {
+  background: var(--d-accent-hover);
+}
+
+.primary:active {
+  background: var(--d-accent-press);
+}
+
+.input:focus-visible,
+.select:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible,
+.toastAction:focus-visible,
+.toastClose:focus-visible,
+.toast:focus-visible {
+  outline: 2px solid var(--d-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .dialog {
+    padding: 20px 16px;
+  }
+
+  .pair {
+    gap: 12px;
+  }
+}
+
+/* The messages */
+
+.toasts {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  width: min(360px, calc(100vw - 32px));
+  outline: 0;
+}
+
+.toast {
+  grid-area: 1 / 1;
+  align-self: end;
+  background: var(--d-toast);
+  color: var(--d-toast-ink);
+  border-radius: var(--d-toast-radius, var(--d-radius));
+  border: var(--d-toast-border, 0);
+  font-family: var(--d-font);
+  font-size: 15px;
+  line-height: 1.35;
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--toast-swipe-movement-y));
+  transition:
+    opacity var(--d-time) var(--d-ease),
+    transform var(--d-time) var(--d-ease);
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+  opacity: 0;
+  transform: var(--d-toast-from, translateY(12px));
+}
+
+/* A newer message takes the place of the one before it. */
+.toast:not(:first-child),
+.toast[data-limited] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.toastContent {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 4px 6px 4px 16px;
+}
+
+.toastTitle {
+  flex: 1;
+  margin: 0;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.toastAction,
+.toastClose {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--d-field-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toastAction {
+  padding: 0 10px;
+  font-weight: var(--d-strong, 500);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toastAction:hover,
+.toastClose:hover {
+  background: var(--d-toast-hover);
+}
+
+.toastAction:focus-visible,
+.toastClose:focus-visible {
+  outline-color: var(--d-toast-ink);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog,
+  .selectPopup,
+  .toast {
+    transition: none;
+  }
+}

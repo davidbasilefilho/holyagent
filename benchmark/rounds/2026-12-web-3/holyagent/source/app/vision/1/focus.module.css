@@ -1,0 +1,266 @@
+/* The focus panel: the countdown, the current task and the timer controls. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp3);
+  min-height: 52px;
+  padding-top: var(--sp3);
+  border-top: 2px solid var(--ink);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--t20);
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+
+.status {
+  color: var(--ink-2);
+  font-size: var(--t14);
+  line-height: 20px;
+}
+
+.status[data-state="running"],
+.status[data-state="paused"] {
+  color: var(--cobalt);
+  font-weight: 600;
+}
+
+.status[data-state="over"] {
+  color: var(--over);
+  font-weight: 600;
+}
+
+.empty {
+  margin: var(--sp4) 0 0;
+  color: var(--ink-2);
+  font-size: var(--t14);
+}
+
+.current {
+  display: flex;
+  align-items: center;
+  gap: var(--sp2);
+  min-height: 40px;
+  margin: var(--sp2) 0 0;
+}
+
+.currentTitle {
+  min-width: 0;
+  font-size: var(--t16);
+  font-weight: 600;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  gap: var(--sp2);
+  width: 100%;
+  min-height: 40px;
+  margin: var(--sp2) 0 0;
+  padding: 0 var(--sp3);
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t14);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select:hover {
+  background: var(--fill);
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.selectValue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectIcon {
+  display: grid;
+  flex: none;
+}
+
+.popup {
+  width: var(--anchor-width);
+  max-height: min(var(--available-height), 20rem);
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 120ms var(--ease),
+    scale 120ms var(--ease);
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  scale: 0.98;
+}
+
+.list {
+  max-height: inherit;
+  padding: var(--sp1);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink) transparent;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 14px 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp2);
+  min-height: 40px;
+  padding: 0 var(--sp2);
+  font-size: var(--t14);
+  cursor: pointer;
+  user-select: none;
+}
+
+.option[data-highlighted] {
+  background: var(--ink);
+  color: var(--paper);
+  outline: none;
+}
+
+.optionCheck {
+  display: grid;
+  grid-column: 1;
+}
+
+.optionText {
+  grid-column: 3;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionLength {
+  grid-column: 4;
+  font-size: var(--t12);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.optionMark {
+  display: grid;
+  grid-column: 2;
+}
+
+/* The countdown: Geist Mono at the top of the type scale. */
+.clock {
+  margin-top: var(--sp4);
+  font-family: var(--mono);
+  font-size: var(--t64);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock[data-state="running"],
+.clock[data-state="paused"] {
+  color: var(--cobalt);
+}
+
+.clock[data-state="over"] {
+  color: var(--over);
+}
+
+.bar {
+  height: 4px;
+  margin-top: var(--sp3);
+  overflow: hidden;
+  background: var(--track);
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  background: var(--cobalt);
+  transform-origin: left;
+  scale: var(--f) 1;
+  transition: scale 260ms linear;
+}
+
+.barFill[data-state="idle"] {
+  background: var(--ink);
+}
+
+.barFill[data-state="over"] {
+  background: var(--over);
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp1) var(--sp5);
+  margin: var(--sp3) 0 0;
+  font-size: var(--t14);
+  line-height: 20px;
+}
+
+.figures > div {
+  display: flex;
+  gap: var(--sp2);
+}
+
+.figures dt {
+  color: var(--ink-2);
+}
+
+.figures dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: flex;
+  gap: var(--sp2);
+  margin-top: var(--sp4);
+}
+
+.controls > button {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barFill,
+  .popup {
+    transition: none;
+  }
+
+  .popup[data-starting-style],
+  .popup[data-ending-style] {
+    scale: none;
+  }
+}

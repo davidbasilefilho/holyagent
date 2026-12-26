@@ -1,6 +1,7 @@
 import { Effect, Equal } from "effect"
 
 import { DEFAULT_RELEASE_CHANNEL } from "../config/release-channel.ts"
+import { pluginRef } from "./channel.ts"
 import { type Env } from "./environment.ts"
 import {
   applyDefaults,
@@ -29,6 +30,52 @@ import { hint, present, show } from "./report.ts"
 export const MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" } as const
 /** The plugin id Claude Code uses, `plugin@marketplace`. */
 export const PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`
+/**
+ * The id Claude Code gives the HolyAgent plugin that claude.ai syncs from the person's account
+ * (`plugin@synced`). The synced copy follows the repository's main branch, so a cloud session on
+ * another channel switches it off in favour of {@link PLUGIN_ID}.
+ */
+export const SYNCED_PLUGIN_ID = `${MARKETPLACE.name}@synced`
+
+/**
+ * The plugin entries a claude.ai cloud session needs for `channel`. `latest` and no channel need
+ * none: claude.ai syncs the plugin itself, from main. `dev` and an exact version point the
+ * marketplace at that git ref ({@link pluginRef}) and enable its plugin in place of the synced
+ * copy, which `enabledPlugins` switches off so that the two do not load side by side. The claude.ai
+ * account route cannot pin a ref (its plugin settings page accepts only `owner/repo` or a Git URL),
+ * so this is how a chosen channel's plugin reaches the session.
+ */
+export const cloudPluginDefaults = (channel: string | undefined): ReadonlyArray<Default> => {
+  const ref = pluginRef(channel)
+  return ref === undefined
+    ? []
+    : [
+        {
+          path: ["extraKnownMarketplaces", MARKETPLACE.name],
+          value: { source: { source: "github", repo: MARKETPLACE.repo, ref } },
+        },
+        { path: ["enabledPlugins", PLUGIN_ID], value: true },
+        { path: ["enabledPlugins", SYNCED_PLUGIN_ID], value: false },
+      ]
+}
+
+/**
+ * The report text that says what a cloud run does about the plugin for `channel`, so a person who
+ * chose a channel sees whether its plugin is the one the session loads.
+ */
+export const cloudPluginNote = (channel: string | undefined): string => {
+  const ref = pluginRef(channel)
+  return ref === undefined
+    ? "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"
+    : `cloud: channel ${channel}: the session loads the plugin from ${MARKETPLACE.repo} at ${ref}, and ${SYNCED_PLUGIN_ID} (the copy claude.ai syncs from main) is switched off`
+}
+
+/** The key paths of {@link cloudPluginDefaults}, whatever the channel. */
+const CLOUD_PLUGIN_PATHS: ReadonlySet<string> = new Set([
+  `extraKnownMarketplaces.${MARKETPLACE.name}`,
+  `enabledPlugins.${PLUGIN_ID}`,
+  `enabledPlugins.${SYNCED_PLUGIN_ID}`,
+])
 
 /** The command of the cloud setup line, which a notice that names the line always carries. */
 const cloudSetupCommand = (harness: "claude" | "codex"): string =>
@@ -97,6 +144,17 @@ export const CACHE_TTLS = ["1h", "5m"] as const
 export type CacheTtl = (typeof CACHE_TTLS)[number]
 
 /**
+ * The lifetime setup writes for `subagentPromptCacheTtl` when the user chose none: one hour,
+ * because a specialist waits for long commands in the foreground, and a wait of more than five
+ * minutes makes a `5m` cache write the whole context again. Each `1h` write costs more, so `5m`
+ * pays only where no command takes that long.
+ */
+export const DEFAULT_CACHE_TTL: CacheTtl = "1h"
+
+/** Where Claude Code reads the cache lifetime of subagents. */
+const CACHE_TTL_PATH = ["subagentPromptCacheTtl"] as const
+
+/**
  * HolyAgent's default compaction window in tokens, written as the top-level `autoCompactWindow`.
  * With {@link COMPACT_PERCENT} it reproduces the window, effective window and threshold of Claude
  * Code's Auto experiment (400000, 380000 and 367000 tokens) in every session.
@@ -117,9 +175,9 @@ export const COMPACT_PERCENT = "97"
 
 /**
  * The root agent setup writes as the top-level `agent`, in the plugin-qualified form Claude Code
- * resolves (`plugin:agent`). The plugin's own `settings.json` still sets `agent: "holyagent"`, but
- * Claude Code deprecated a plugin setting the session's agent and prints a warning on every run, so
- * the user's own settings carry it instead.
+ * resolves (`plugin:agent`). The plugin does not set it: Claude Code deprecated a plugin that sets
+ * the session's agent and warns on every run. Until setup wrote this, the session-start hook sends
+ * the main thread to the root's file.
  */
 export const ROOT_AGENT = "holyagent:holyagent"
 
@@ -148,21 +206,45 @@ export interface ClaudeChoices {
    * records the answer and writes nothing. The user and local settings take the keys without it.
    */
   readonly compaction?: CompactionAnswer
+  /**
+   * How many days Claude Code keeps conversations and the rest of its history on this machine,
+   * written as {@link HISTORY_KEY} where unset. Never written to the project's shared settings,
+   * where it would decide for every collaborator.
+   */
+  readonly historyDays?: number
 }
 
 /**
  * The root's effort per model, which only a per-model `modelSettings` entry sets: Claude Code
  * ignores the root agent's own `effort` on the main thread, a plugin cannot ship settings, and a
- * top-level `effortLevel` does not apply to Opus 5.5. Opus 5.5 and Fable 5.2 run the root at high;
- * Sonnet 5.5, the lighter root, runs at xhigh. An explicit setup run writes each, replacing a
- * different value; between runs nothing reverts it, so the model and the effort stay the user's to
- * change.
+ * top-level `effortLevel` does not apply to Opus 5.5 and later. Opus 5.6 (what `opus` resolves to)
+ * runs the root at medium, Opus 5.5 and Fable 5.2 at high, and Sonnet 5.6 and 5.5, the lighter
+ * roots, at xhigh. An explicit setup run writes each, replacing a different value; between runs
+ * nothing reverts it, so the model and the effort stay the user's to change.
  */
 export const ROOT_EFFORTS = {
+  "claude-opus-5-6": "medium",
   "claude-opus-5-5": "high",
   "claude-fable-5-2": "high",
+  "claude-sonnet-5-6": "xhigh",
   "claude-sonnet-5-5": "xhigh",
 } as const
+
+/**
+ * {@link ROOT_EFFORTS} in words, for the help of `setup`: the levels in the order of the table,
+ * each with its models.
+ *
+ * @example
+ *   ROOT_EFFORT_WORDS // "medium for claude-opus-5-6, high for claude-opus-5-5 and claude-fable-5-2, ..."
+ */
+export const ROOT_EFFORT_WORDS = [...new Set(Object.values(ROOT_EFFORTS))]
+  .map((level) => {
+    const models = Object.entries(ROOT_EFFORTS).flatMap(([model, effort]) =>
+      effort === level ? [model] : [],
+    )
+    return `${level} for ${models.join(" and ")}`
+  })
+  .join(", ")
 
 /**
  * The per-model `effortLevel` keys setup writes for the root ({@link ROOT_EFFORTS}). They are the
@@ -197,6 +279,16 @@ const withoutChosenEffort = (
   })
 }
 
+/**
+ * The setting of Claude Code that says after how many days it deletes conversations and the other
+ * files of old sessions. It deletes them after 30 days while the key is unset, and takes 1 or
+ * more.
+ */
+export const HISTORY_KEY = "cleanupPeriodDays"
+
+/** The days setup recommends for {@link HISTORY_KEY}: 6 months of history to learn from. */
+export const HISTORY_DAYS = 180
+
 /** The compaction keys setup writes, {@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}. */
 const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
   { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
@@ -210,17 +302,21 @@ const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
  * every session and never replace a value the user set), the root's per-model effort
  * ({@link ROOT_EFFORTS}, the one default setup applies again on each run over a different value;
  * not in the project's shared settings, where it would set every collaborator's level), plus
- * `includeGitInstructions: false` once the user chose to apply it. In a claude.ai cloud session
- * (`cloud`) the marketplace and plugin entries are left out: claude.ai syncs the plugin itself, and
- * a second install from the GitHub marketplace is redundant. For the project's shared settings
- * (`shared`) the compaction defaults are written only once the user answered `choices.compaction`
- * with `apply`, since they change compaction for everyone who works in the repository.
+ * `includeGitInstructions: false` once the user chose to apply it, and {@link HISTORY_KEY} once the
+ * user said how long to keep their history. In a claude.ai cloud session (`cloud`) the marketplace
+ * and plugin entries follow the release `channel` the person chose: `latest`, or none, leaves them
+ * out, because claude.ai syncs the plugin itself from main; `dev` or an exact version writes
+ * {@link cloudPluginDefaults}, which load that release's plugin instead. For the project's shared
+ * settings (`shared`) the compaction defaults are written only once the user answered
+ * `choices.compaction` with `apply`, since they change compaction for everyone who works in the
+ * repository.
  */
 export const userSettingsDefaults = (
   subagentCacheTtl: CacheTtl,
   choices: ClaudeChoices = {},
   cloud = false,
   shared = false,
+  channel?: string,
 ): ReadonlyArray<Default> => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
@@ -229,11 +325,14 @@ export const userSettingsDefaults = (
   ...(choices.gitInstructions === "apply"
     ? [{ path: ["includeGitInstructions"], value: false } satisfies Default]
     : []),
-  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+  ...(choices.historyDays === undefined || shared
+    ? []
+    : [{ path: [HISTORY_KEY], value: choices.historyDays } satisfies Default]),
+  { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...(shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS),
   ...(shared ? [] : ROOT_EFFORT_DEFAULTS),
   ...(cloud
-    ? []
+    ? cloudPluginDefaults(channel)
     : [
         {
           path: ["extraKnownMarketplaces", MARKETPLACE.name],
@@ -309,13 +408,42 @@ const describe = ({ path, status, value, wanted, previous }: Entry): string => {
 /**
  * The root's per-model compaction window that earlier versions of setup wrote. Setup no longer
  * writes it (the top-level {@link COMPACT_WINDOW} replaces it) and takes back the value it recorded
- * adding (docs/decisions.md, "The root compacts at Claude Code's Auto default", reversed by "Setup
- * writes HolyAgent's compaction window again").
+ * adding (docs/reference/decisions.md, "HolyAgent sets the compaction window").
  */
 const RETIRED_WINDOW = {
   path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
   value: 450000,
 } as const satisfies Default
+
+/**
+ * Whether the value of `entry` in `settings` is exactly what the record shows setup wrote. A value
+ * setup did not record, or that was changed since, is the user's.
+ */
+const writtenBySetup = (
+  entry: Default,
+  settings: JsonObject,
+  record: ReadonlyArray<Recorded>,
+): boolean => {
+  const name = entry.path.join(".")
+  const current = valueAt(settings, entry.path)
+  return (
+    current !== undefined &&
+    record.some((item) => item.path.join(".") === name && Equal.equals(item.value, current))
+  )
+}
+
+/**
+ * Whether setup may replace the value of `entry` with a newer default of its own: a cloud plugin
+ * entry ({@link cloudPluginDefaults}) after the channel changed, or the subagents' cache lifetime
+ * after its default did, and only while the value is the one setup wrote.
+ */
+const replaceable = (
+  entry: Default,
+  settings: JsonObject,
+  record: ReadonlyArray<Recorded>,
+): boolean =>
+  (CLOUD_PLUGIN_PATHS.has(entry.path.join(".")) || entry.path === CACHE_TTL_PATH) &&
+  writtenBySetup(entry, settings, record)
 
 /** What {@link retireWindow} decided for a settings file. */
 interface Retirement {
@@ -335,13 +463,9 @@ interface Retirement {
  * adding, 450000 included, is the user's own and stays without a line. A record that names the
  * window while the file lacks it (the user deleted it, or an earlier run wrote the file but could
  * not update the record) is forgotten without a line, so a 450000 set later is not taken for
- * setup's. Reads the record on every run. Fails with SetupFailure when it cannot be read.
+ * setup's. `record` is what setup recorded for the file (see `readRecorded`).
  */
-const retireWindow = Effect.fn("retireWindow")(function* (
-  env: Env,
-  file: string,
-  existing: JsonObject,
-) {
+const retireWindow = (existing: JsonObject, record: ReadonlyArray<Recorded>): Retirement => {
   const { path, value } = RETIRED_WINDOW
   const name = path.join(".")
   const current = valueAt(existing, path)
@@ -351,7 +475,7 @@ const retireWindow = Effect.fn("retireWindow")(function* (
     removed: false,
     forget,
   })
-  const recorded = (yield* readRecorded(env, file)).some(
+  const recorded = record.some(
     (item) => item.path.join(".") === name && Equal.equals(item.value, value),
   )
   if (!recorded) return stays()
@@ -368,26 +492,29 @@ const retireWindow = Effect.fn("retireWindow")(function* (
     removed: true,
     forget: true,
   } satisfies Retirement
-})
+}
 
 /**
  * Adds the missing keys to the settings file `file` (the user, project or local settings, see
- * `settingsFile`), creating it when needed. With `cloud`, the marketplace and plugin entries are
- * not written (see {@link userSettingsDefaults}). Existing keys and values are never changed, with
- * two exceptions: the root's per-model `effortLevel` ({@link ROOT_EFFORTS}) is set to HolyAgent's
- * level, replacing a different value (reporting the replaced one) or adding the key to an entry
- * left without one, unless `reapplyEffort` is false, and the retired 450000 compaction window is
- * removed when the record shows setup added it and it is unchanged (see {@link retireWindow}). The
- * file is written only when something was added, replaced or removed (and not at all on a dry run).
- * The keys it added are recorded outside the project (see `recordPath`), which is what `--undo`
- * removes; a replaced value is recorded as setup's too, and `--undo` cannot bring back what it
- * replaced. Returns the report lines: the file, one line per key and a summary. A
- * `choices.gitInstructions` answer is recorded for the file; setup says nothing about the git
- * instructions without one, and `keep` only confirms it kept them. In the project's shared settings
- * (`shared`) the compaction keys are written only for a `choices.compaction` answer of `apply`:
- * unanswered, a `~` note naming `--compaction` stands in for them, and an answer is recorded for
- * the file like the git one. Fails with SetupFailure when the file or the record cannot be read or
- * written; a record that cannot be read fails before anything is written.
+ * `settingsFile`), creating it when needed. With `cloud`, the marketplace and plugin entries follow
+ * `channel` (see {@link userSettingsDefaults}). Existing keys and values are never changed, with
+ * three exceptions: a cloud plugin entry or the subagents' cache lifetime that the record shows
+ * setup wrote and that is unchanged is replaced by the value wanted now (see {@link replaceable});
+ * a lifetime other than {@link DEFAULT_CACHE_TTL} is the user's choice, so it is not recorded and
+ * no later run replaces it; the root's per-model `effortLevel` ({@link ROOT_EFFORTS}) is set to
+ * HolyAgent's level, replacing a different value (reporting the replaced one) or adding the key to
+ * an entry left without one, unless `reapplyEffort` is false; and the retired 450000 compaction
+ * window is removed when the record shows setup added it and it is unchanged (see
+ * {@link retireWindow}). The file is written only when something was added, replaced or removed
+ * (and not at all on a dry run). The keys it added are recorded outside the project (see
+ * `recordPath`), which is what `--undo` removes; a replaced value is recorded as setup's too, and
+ * `--undo` cannot bring back what it replaced. Returns the report lines: the file, one line per key
+ * and a summary. A `choices.gitInstructions` answer is recorded for the file; setup says nothing
+ * about the git instructions without one, and `keep` only confirms it kept them. In the project's
+ * shared settings (`shared`) the compaction keys are written only for a `choices.compaction` answer
+ * of `apply`: unanswered, a `~` note naming `--compaction` stands in for them, and an answer is
+ * recorded for the file like the git one. Fails with SetupFailure when the file or the record
+ * cannot be read or written; a record that cannot be read fails before anything is written.
  */
 export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (options: {
   readonly env: Env
@@ -397,8 +524,16 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   readonly choices?: ClaudeChoices
   /** Whether to add the note for an open compaction question; true when absent. */
   readonly recommend?: boolean
-  /** A claude.ai cloud session: write no marketplace and plugin entries; false when absent. */
+  /**
+   * A claude.ai cloud session: the marketplace and plugin entries follow `channel` (see
+   * {@link userSettingsDefaults}); false when absent.
+   */
   readonly cloud?: boolean
+  /**
+   * The release channel the person chose, for a cloud session's plugin entries: `dev` or an exact
+   * version writes them, `latest` or none leaves them to claude.ai.
+   */
+  readonly channel?: string
   /**
    * Set the root's effort again over what the file holds, the explicit setup run; true when absent.
    * False keeps every model's existing entry (the effort the user chose) and writes the default
@@ -415,7 +550,9 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
 }) {
   const { file, env } = options
   const read = yield* readJsonObject(file)
-  const retirement = yield* retireWindow(env, file, read)
+  // Read first, so a record that cannot be decoded stops the run before the settings change.
+  const record = yield* readRecorded(env, file)
+  const retirement = retireWindow(read, record)
   const choice = options.choices?.gitInstructions
   const shared = options.shared === true
   const answer = options.choices?.compaction
@@ -427,9 +564,13 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
     options.choices,
     options.cloud === true,
     shared,
+    options.channel,
   )
-  const defaults =
+  const required =
     options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted
+  const defaults = required.map((entry) =>
+    replaceable(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry,
+  )
   const { merged, entries } = applyDefaults(retirement.settings, defaults)
   const names = new Set(
     entries
@@ -440,8 +581,6 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   const replaced = names.size - added
   const removed = retirement.removed ? 1 : 0
   if (added + replaced + removed > 0 && !options.dryRun) {
-    // Read the record first, so one that cannot be decoded stops the run before the settings change.
-    yield* readRecorded(env, file)
     yield* writeJsonObject(file, merged)
     yield* addRecorded(
       env,
@@ -451,9 +590,11 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
         .map(({ path, value }) => ({ path, value })),
     )
   }
-  if (retirement.forget && !options.dryRun) {
-    yield* removeRecorded(env, file, [RETIRED_WINDOW.path])
-  }
+  const forgotten = [
+    ...(retirement.forget ? [RETIRED_WINDOW.path] : []),
+    ...(options.subagentCacheTtl === DEFAULT_CACHE_TTL ? [] : [CACHE_TTL_PATH]),
+  ]
+  if (forgotten.length > 0 && !options.dryRun) yield* removeRecorded(env, file, forgotten)
   if (choice !== undefined && !options.dryRun) yield* recordGitAnswer(env, file, choice)
   if (compaction !== undefined && !options.dryRun)
     yield* recordCompactionAnswer(env, file, compaction)
@@ -488,6 +629,14 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
           (yield* compactionQuestionOpen(env, file, read))
         ? [compactionNote("answer with --compaction apply|keep")]
         : []
+  const historyLines =
+    shared && options.choices?.historyDays !== undefined
+      ? [
+          hint(
+            `${HISTORY_KEY}: not written to the shared project settings, where it would decide for everyone who works on the project; run setup with --scope user`,
+          ),
+        ]
+      : []
   const changes = [
     ...(added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : []),
     ...(replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : []),
@@ -505,6 +654,7 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
     ...(retirement.line === undefined ? [] : [retirement.line]),
     ...git,
     ...compactionLines,
+    ...historyLines,
     summary,
   ] as ReadonlyArray<string>
 })
@@ -609,7 +759,7 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
   const recorded = yield* readRecorded(env, file)
   const plan: ReadonlyArray<Recorded> = [
     ...recorded,
-    ...userSettingsDefaults("1h", { gitInstructions: "apply" })
+    ...userSettingsDefaults(DEFAULT_CACHE_TTL, { gitInstructions: "apply" })
       .filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join(".")))
       .map(({ path }) => ({ path, value: undefined })),
   ]
@@ -644,25 +794,49 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
 
 /**
  * The key paths the settings file `file` lacks, without writing anything; with `cloud`, the
- * marketplace and plugin entries do not count (see {@link userSettingsDefaults}), and with `shared`
- * (the project's shared settings) neither do the compaction keys, which wait for an answer.
- * `includeGitInstructions` is no required key: Claude Code's git instructions stay in force unless
- * the user answers `apply`. A root `effortLevel` that differs from setup's, or a model entry
- * without one (`/effort auto`), is the user's choice and never counts. Fails with SetupFailure when
- * the file cannot be read as a JSON object.
+ * marketplace and plugin entries are those of the release `channel` (see
+ * {@link userSettingsDefaults}), none for `latest`, and with `shared` (the project's shared
+ * settings) the compaction keys do not count, which wait for an answer. `includeGitInstructions` is
+ * no required key: Claude Code's git instructions stay in force unless the user answers `apply`. A
+ * root `effortLevel` that differs from setup's, or a model entry without one (`/effort auto`), is
+ * the user's choice and never counts. Fails with SetupFailure when the file cannot be read as a
+ * JSON object.
  */
 export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   file: string,
   cloud = false,
   shared = false,
+  channel?: string,
 ) {
   const existing = yield* readJsonObject(file)
   return applyDefaults(
     existing,
-    withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared)),
+    withoutChosenEffort(
+      existing,
+      userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel),
+    ),
   )
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
+})
+
+/**
+ * The root's efforts and the subagents' cache lifetime in the settings file `file` that an earlier
+ * setup wrote and whose default has changed since, each as `<key> is still <value>, now <default>`.
+ * A value the user set or changed is theirs and never listed. Fails with SetupFailure when the file
+ * or the record cannot be read.
+ */
+export const outdatedSettings = Effect.fn("outdatedSettings")(function* (env: Env, file: string) {
+  const settings = yield* readJsonObject(file)
+  const record = yield* readRecorded(env, file)
+  return [{ path: CACHE_TTL_PATH, value: DEFAULT_CACHE_TTL }, ...ROOT_EFFORT_DEFAULTS].flatMap(
+    (entry) => {
+      const current = valueAt(settings, entry.path)
+      return writtenBySetup(entry, settings, record) && !Equal.equals(current, entry.value)
+        ? [`${entry.path.join(".")} is still ${show(current)}, now ${show(entry.value)}`]
+        : []
+    },
+  )
 })
 
 /** The tokens a settings value names: a non-negative integer, or a string of digits; else undefined. */

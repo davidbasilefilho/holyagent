@@ -1,19 +1,16 @@
 import { constants } from "node:fs"
 import { posix, win32 } from "node:path"
 
+import { fileSystem } from "@holyagent/core/ports/filesystem.ts"
+import { type DetectedBrowser, isChromiumBrowser } from "@holyagent/core/setup/browser-discovery.ts"
+import { type Env, firstNonEmpty, homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import { hasDisplay, inCi } from "@holyagent/core/setup/form.ts"
+import { hint, present, type Report } from "@holyagent/core/setup/report.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect, Option, Schema } from "effect"
 
-import { fileSystem } from "../../../core/src/ports/filesystem.ts"
-import {
-  type DetectedBrowser,
-  isChromiumBrowser,
-} from "../../../core/src/setup/browser-discovery.ts"
-import { inCloudSession } from "../vcs/identity.ts"
 import { type BrowseDesktopHost, liveBrowseDesktop } from "./browse-handoff.ts"
-import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
-import { SetupFailure } from "./errors.ts"
-import { hasDisplay, inCi } from "./form.ts"
-import { hint, present, type Report } from "./report.ts"
 import { Shell } from "./shell.ts"
 
 const chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg"

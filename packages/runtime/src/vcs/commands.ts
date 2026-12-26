@@ -1,4 +1,6 @@
 import { type Context, vcs } from "@holyagent/core"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { IDENTITY_USAGE } from "@holyagent/core/vcs/author.ts"
 import { Effect } from "effect"
 
 import { type FlagShape, readFlags } from "../cli/args.ts"
@@ -6,9 +8,7 @@ import { agentHostOf } from "../cli/config.ts"
 import { Usage } from "../cli/errors.ts"
 import { type Call, type Command } from "../cli/types.ts"
 import { present } from "../cli/views.ts"
-import { DEFAULT_CONFIG } from "../domain/directive.ts"
 import { requiredValue, valueOf } from "./arguments.ts"
-import { IDENTITY_USAGE } from "./author.ts"
 
 /**
  * The folder that holds the config file: `.holyagent` of the work tree. The config file is the
@@ -46,7 +46,7 @@ const arguments_ = (
 const short = (sha: string) => sha.slice(0, 7)
 
 const COMMIT_USAGE = "vcs commit -m <headline> [-m <body>] -- <paths…>"
-const PR_USAGE = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]"
+const PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>]"
 
 /**
  * The `vcs` commands: the steps that carry a rule of their own. Branches, pushes, merges and CI are
@@ -59,7 +59,7 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Commit the named paths with the configured Git identity and record the commit on the active Intent",
     notes: [
-      "state mode (holyagent state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
+      "state mode (holyagent-cli state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
       "a notice field appears when the commit carries a change of stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
       "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
       "Git runs the repository's commit-msg hook when configured",
@@ -134,6 +134,7 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
       "Create a pull request from the current branch, or update one, through the REST API, and record it on the Intent in use",
     notes: [
       "the title and body get the same message check as a commit",
+      "--body takes the text itself, line breaks included, so no file has to be written; in a shell, single-quote it, so that backticks and $ stay text; --body-file reads one inside the project that Git does not ignore",
       "a notice field appears when the new pull request's branch changes stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
     ],
     flags: {},
@@ -147,6 +148,7 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
           {
             base: { kind: "one" },
             title: { kind: "one" },
+            body: { kind: "one" },
             "body-file": { kind: "one" },
             update: { kind: "one" },
           },
@@ -165,10 +167,12 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
         }
         const base = valueOf(args, "base")
         const title = valueOf(args, "title")
+        const body = valueOf(args, "body")
         const bodyFile = valueOf(args, "body-file")
         return yield* vcs.pr(yield* coreContext(call), call.root, call, {
           ...(base === undefined ? {} : { base }),
           ...(title === undefined ? {} : { title }),
+          ...(body === undefined ? {} : { body }),
           ...(bodyFile === undefined ? {} : { bodyFile }),
           ...(update === undefined ? {} : { update }),
         })

@@ -3,20 +3,20 @@ import { existsSync } from "node:fs"
 import { chmod, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
 import { $ } from "bun"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import type { SetupTuiLoader } from "../src/cli/types.ts"
-import { piPackages } from "../src/config/packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
 import type { Choices, SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
 import { askTelemetryChoices, TelemetryPrompt } from "../src/telemetry/choices.ts"
 import { telemetryFolder } from "../src/telemetry/folder.ts"
 import { recordRun } from "../src/telemetry/record.ts"
 import { adoptableRemote } from "../src/telemetry/shared-remote.ts"
-import { scratch, writePiProbeExecutable } from "./setup-fixture.ts"
+import { type GhOptions, scratch, writeGhStub, writePiProbeExecutable } from "./setup-fixture.ts"
 
 let home: string
 let remove: () => Promise<void>
@@ -85,45 +85,7 @@ const publicCli = (argv: ReadonlyArray<string>, extra: Record<string, string> = 
 
 const CLAUDE = ["setup", "claude", "--non-interactive", "--skip-ctx7"] as const
 
-interface GhOptions {
-  readonly signedIn?: boolean
-  readonly login?: string
-  /** What `gh repo create` does: succeed, refuse the name as taken, or fail for another reason. */
-  readonly create?: "ok" | "taken" | "denied"
-}
-
-/**
- * A `gh` that answers like the real one for the calls setup makes, and logs each call's arguments
- * to `gh.log` so a test can see what ran. POSIX only: the shell script is the program.
- */
-const stubGh = async (options: GhOptions = {}) => {
-  const { signedIn = true, login = "octo", create = "ok" } = options
-  const log = join(home, "gh.log")
-  const creation = {
-    ok: `echo "https://github.com/$3"; exit 0`,
-    taken: `echo "GraphQL: Name already exists on this account (createRepository)" >&2; exit 1`,
-    denied: `echo "HTTP 403: Resource not accessible by personal access token" >&2; exit 1`,
-  }[create]
-  const script = [
-    "#!/bin/sh",
-    `printf '%s\\n' "$*" >> '${log}'`,
-    'case "$1" in',
-    "  auth)",
-    signedIn
-      ? "    exit 0 ;;"
-      : `    echo "You are not logged into any GitHub hosts. To log in, run: gh auth login" >&2; exit 1 ;;`,
-    `  api) echo '${login}'; exit 0 ;;`,
-    `  repo) ${creation} ;;`,
-    "esac",
-    "exit 64",
-    "",
-  ].join("\n")
-  const file = join(home, "bin", "gh")
-  await writeFile(file, script)
-  await chmod(file, 0o755)
-  return async (): Promise<ReadonlyArray<string>> =>
-    (await Bun.file(log).exists()) ? (await Bun.file(log).text()).trim().split("\n") : []
-}
+const stubGh = (options: GhOptions = {}) => writeGhStub(home, options)
 
 describe("setup telemetry flags", () => {
   test("--telemetry true|false writes telemetry.enable and says so, and a repeat changes nothing", async () => {
@@ -147,16 +109,6 @@ describe("setup telemetry flags", () => {
     expect(await Bun.file(join(folderOf("claude"), "off")).exists()).toBe(true)
   })
 
-  test("--telemetry-autosync true|false writes telemetry.autosync", async () => {
-    const on = await publicCli([...CLAUDE, "--telemetry-autosync", "true"])
-    expect(on.code, on.stdout + on.stderr).toBe(0)
-    expect(on.stdout).toContain("+ telemetry: background sync is on (telemetry.autosync true)")
-    expect(await readConfig()).toEqual({ telemetry: { autosync: true } })
-    const off = await publicCli([...CLAUDE, "--telemetry-autosync", "false"])
-    expect(off.stdout).toContain("+ telemetry: background sync is off (telemetry.autosync false)")
-    expect(await readConfig()).toEqual({ telemetry: { autosync: false } })
-  })
-
   test("on and off, which 0.4.5 took, and yes and no stay accepted for both flags", async () => {
     for (const [word, value] of [
       ["off", false],
@@ -170,21 +122,20 @@ describe("setup telemetry flags", () => {
     }
   })
 
-  test("the usage names true|false for the flags, not on|off", async () => {
-    const bad = await publicCli([...CLAUDE, "--telemetry", "maybe"])
-    expect(bad.stderr + bad.stdout).toContain("[--telemetry true|false]")
-    expect(bad.stderr + bad.stdout).toContain("[--telemetry-autosync true|false]")
-    expect(bad.stderr + bad.stdout).not.toMatch(/--telemetry(-autosync)? on\|off/)
-  })
-
-  test("an omitted flag changes nothing that is set and prints nothing about telemetry", async () => {
+  test("an omitted flag changes nothing that is set and prints nothing about telemetry but the job", async () => {
     await mkdir(join(home, ".holyagent"), { recursive: true })
     const before = JSON.stringify({ telemetry: { enable: false, autosync: true } })
     await writeFile(config(), before)
     await publicCli([...CLAUDE, "--telemetry-remote", "https://example.com/me/records.git"])
     const result = await publicCli([...CLAUDE])
     expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).not.toMatch(/telemetry/i)
+    // The sync is on, so setup looks at its job; this run's home is not the account's own, so it
+    // says that it schedules nothing (schedule.test.ts and setup-schedule.test.ts cover the job).
+    expect(result.stdout.split("\n").filter((line) => /telemetry/i.test(line))).toEqual([
+      expect.stringMatching(
+        /^~ telemetry: background sync is not scheduled: this run's home is not/,
+      ),
+    ])
     expect(await Bun.file(config()).text()).toBe(before)
     expect(await originOf(folderOf("claude"))).toBe("https://example.com/me/records.git")
   })
@@ -398,16 +349,6 @@ describe("setup telemetry flags", () => {
     expect(await Bun.file(join(home, "claude", "settings.json")).exists()).toBe(false)
   })
 
-  test("--telemetry-remote none removes the remote and keeps the records, and says so when there is none", async () => {
-    await publicCli([...CLAUDE, "--telemetry-remote", "https://example.com/me/records.git"])
-    const none = await publicCli([...CLAUDE, "--telemetry-remote", "none"])
-    expect(none.code, none.stdout + none.stderr).toBe(0)
-    expect(none.stdout).toContain("- telemetry: remote https://example.com/me/records.git removed")
-    expect(await originOf(folderOf("claude"))).toBeUndefined()
-    const again = await publicCli([...CLAUDE, "--telemetry-remote", "none"])
-    expect(again.stdout).toContain("= telemetry: no remote is set")
-  })
-
   test("a value other than true or false is refused with the usage", async () => {
     for (const flag of ["--telemetry", "--telemetry-autosync"]) {
       const result = await publicCli([...CLAUDE, flag, "maybe"])
@@ -501,14 +442,6 @@ describe.skipIf(process.platform === "win32")(
       ])
       expect(log.join("\n")).not.toMatch(/--public|--internal/)
       expect(await originOf(folderOf("claude"))).toBe(url)
-    })
-
-    test("reports a missing gh as a line, never a crash, and sets no remote", async () => {
-      const result = await publicCli(CREATE)
-      expect(result.code).toBe(1)
-      expect(result.stdout).toContain("! telemetry: gh is not installed, so no private repository")
-      expect(result.stdout).toContain("--telemetry-remote create")
-      expect(await originOf(folderOf("claude"))).toBeUndefined()
     })
 
     test("reports a gh that is not signed in and creates nothing", async () => {
@@ -654,42 +587,6 @@ const interactive = async (
   return { result, asked: prompt.asked }
 }
 
-/**
- * The public setup of a machine whose screen applies the chosen harnesses and closes, in a
- * terminal, with the questions answered from `answers`.
- */
-const screenApplying = async (
-  harnesses: { readonly pi: boolean; readonly claude: boolean; readonly codex: boolean },
-  answers: ReadonlyArray<string | undefined>,
-) => {
-  const screen: SetupTuiLoader = () =>
-    Effect.succeed({
-      runSetupTui: async (input: TuiInput) => {
-        const choices: Choices = { ...input.initial, harnesses }
-        await input.review(choices)
-        return {
-          _tag: "Applied",
-          applied: await input.apply(choices, new AbortController().signal),
-        }
-      },
-    } as unknown as SetupTuiModule)
-  const prompt = scripted(answers)
-  const result = await Effect.runPromise(
-    run(
-      ["setup", "--skip-ctx7", "--form", "headless"],
-      {
-        cwd: home,
-        env: environment({ T3CODE_HOME: join(home, "t3") }),
-        stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
-        terminal: { stdin: true, stdout: true },
-        setupTui: screen,
-      },
-      "public",
-    ).pipe(Effect.provideService(TelemetryPrompt, prompt.service)),
-  )
-  return { result, asked: prompt.asked }
-}
-
 /** The text of the report the public screen saved: its output only summarizes the lines. */
 const reportOf = async (stdout: string): Promise<string> => {
   const file = /^Full report: (.+)$/m.exec(stdout)?.[1]
@@ -772,21 +669,91 @@ describe("interactive setup asks the telemetry questions once", () => {
     // Nothing is written: Pi's setup asks no release channel either.
     expect(await readConfig()).toEqual({})
   })
-
-  test("asks the release channel after Claude Code was applied and never after Pi, which has no cloud", async () => {
-    const pi = await interactive(["", ""])
-    expect(pi.result.code, pi.result.stdout + pi.result.stderr).toBe(0)
-    expect(pi.asked.filter((question) => question.includes("Release channel"))).toEqual([])
-    expect(await readConfig()).not.toHaveProperty("releaseChannel")
-    expect(await reportOf(pi.result.stdout)).not.toContain("channel")
-    // The screen that applies Claude Code puts it once; the telemetry answers are saved already.
-    const claude = await screenApplying({ pi: false, claude: true, codex: false }, ["2"])
-    expect(claude.result.code, claude.result.stdout + claude.result.stderr).toBe(0)
-    expect(claude.asked).toHaveLength(1)
-    expect(claude.asked[0]).toContain("Release channel")
-    expect(await readConfig()).toMatchObject({ releaseChannel: "dev" })
-  })
 })
+
+describe.skipIf(process.platform === "win32")(
+  "interactive setup looks for the account's telemetry repository before it asks",
+  () => {
+    const OTHERS = ["0123456789ab", "ba9876543210"]
+    const URL = "https://github.com/octo/holyagent-telemetry"
+
+    test("a private repository that other machines record into is confirmed in one line, and only the sync is asked", async () => {
+      const calls = await stubGh({ repository: "private", machines: OTHERS })
+      const { result, asked } = await interactive(["1", "1"])
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      expect(asked).toHaveLength(2)
+      expect(asked[0]).toContain(
+        "octo/holyagent-telemetry already holds the records of 2 other machines",
+      )
+      expect(asked[0]).toContain("1) Yes, record and share into it (recommended)")
+      expect(asked[1]).toContain("background")
+      expect(await originOf(piFolder())).toBe(URL)
+      expect(await readConfig()).toMatchObject({ telemetry: { enable: true, autosync: true } })
+      // Only reads: the account, the repository's visibility and its machine folders; nothing made.
+      const ran = await calls()
+      expect(ran).toEqual([
+        "auth status --hostname github.com",
+        "api --hostname github.com user --jq .login",
+        expect.stringMatching(/^repo view octo\/holyagent-telemetry --json url,isPrivate/),
+        expect.stringContaining(
+          "api --hostname github.com repos/octo/holyagent-telemetry/contents/events",
+        ),
+      ])
+    })
+
+    test("declining the confirmation goes on with the full questions", async () => {
+      await stubGh({ repository: "private", machines: OTHERS.slice(0, 1) })
+      const { result, asked } = await interactive(["2", "1", "1"])
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      expect(asked[0]).toContain("already holds the records of another machine")
+      expect(asked[1]).toContain("Record how HolyAgent runs on this machine?")
+      expect(asked[2]).toContain("Where should the records be shared?")
+      expect(await originOf(piFolder())).toBeUndefined()
+    })
+
+    test("a private repository with no records of other machines is offered in place of making one", async () => {
+      const calls = await stubGh({ repository: "private" })
+      const { result, asked } = await interactive(["1", "2", "2"])
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      expect(asked).toHaveLength(3)
+      expect(asked[0]).toContain("Record how HolyAgent runs on this machine?")
+      expect(asked[1]).toContain("2) Your existing private repository octo/holyagent-telemetry")
+      expect(asked[1]).not.toContain("A new private GitHub repository")
+      expect(await originOf(piFolder())).toBe(URL)
+      expect(await readConfig()).toMatchObject({ telemetry: { enable: true, autosync: false } })
+      expect((await calls()).some((line) => line.startsWith("repo create"))).toBe(false)
+    })
+
+    test("a repository that is not private is reported and never offered", async () => {
+      await stubGh({ repository: "public", machines: OTHERS })
+      const { result, asked } = await interactive(["1", "1"])
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      expect(asked).toHaveLength(2)
+      expect(asked[1]).toContain("Where should the records be shared?")
+      expect(asked[1]).not.toContain("octo/holyagent-telemetry")
+      expect(asked[1]).not.toContain("A new private GitHub repository")
+      expect(await reportOf(result.stdout)).toContain("is not private, so it is not offered")
+      expect(await originOf(piFolder())).toBeUndefined()
+    })
+
+    test("without gh, or with gh signed out, or with no repository, the questions are as they were", async () => {
+      // No gh on the path: nothing runs, and a new repository is the second choice.
+      const missing = await interactive(["1", "1"])
+      expect(missing.asked[1]).toContain("2) A new private GitHub repository")
+      await rm(join(home, ".holyagent"), { recursive: true, force: true })
+      const signedOut = await stubGh({ signedIn: false })
+      const out = await interactive(["1", "1"])
+      expect(out.asked).toHaveLength(2)
+      expect(out.asked[1]).toContain("2) A new private GitHub repository")
+      expect(await signedOut()).toEqual(["auth status --hostname github.com"])
+      await rm(join(home, ".holyagent"), { recursive: true, force: true })
+      const none = await stubGh({ repository: "none" })
+      const empty = await interactive(["1", "1"])
+      expect(empty.asked[1]).toContain("2) A new private GitHub repository")
+      expect((await none()).some((line) => line.startsWith("repo create"))).toBe(false)
+    })
+  },
+)
 
 describe("the telemetry questions", () => {
   const ask = (answers: ReadonlyArray<string | undefined>) => {

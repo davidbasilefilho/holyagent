@@ -5,7 +5,7 @@ description: Use when a behavior requirement of HolyAgent's instructions is crea
 
 # Requirements
 
-`packages/runtime/src/instructions/requirements/` holds the model-agnostic behavior requirements. It mirrors each family tree (`claude-5.5/`, and every family in `FAMILIES` in `packages/runtime/src/instructions/families.ts`) file for file: `requirements/<path>.md` holds the id-led requirements that become `<family>/<path>.md`. A behavior change starts in the requirements and then reaches every listed family, so no family drifts from the others. Each family's set is written from its requirements file and its `guide.md` and covers every id. Run all commands from the repository root through `mise`, the single source of commands.
+`packages/runtime/src/instructions/requirements/` holds the model-agnostic behavior requirements. It mirrors each family tree (`claude-5.5/`, and every family in `FAMILIES` in `packages/runtime/src/instructions/families.ts`) file for file: `requirements/<path>.md` holds the id-led requirements that become `<family>/<path>.md`. A behavior change starts in the requirements and then reaches every listed family, so no family drifts from the others. Each family's set is written from its requirements file and its `guide.md` and covers every id. A family with a base in `FAMILY_BASES` (`claude-5.6` on `claude-5.5`) holds only the files that differ from the base's and inherits the rest. Run all commands from the repository root through `mise`, the single source of commands.
 
 ## Requirement format
 
@@ -28,7 +28,7 @@ Keep each prompt section in its own file (R-SECTIONS), so a change touches one s
 ## Adjust
 
 1. Edit the line in `requirements/`; keep the id when the behavior is the same one, so existing references stay valid.
-2. Change each family's translation of that id in the same change; a family left on the old behavior breaks the promise that every family covers every line.
+2. Change each family's translation of that id in the same change, the copy an inheriting family has of the file included; a family left on the old behavior breaks the promise that every family covers every line.
 3. Rename an id with a repository-wide search and replace of the old id, then check that no old id remains; its `REQUIREMENT_COVERAGE` key is one of the occurrences.
 4. Update the id's coverage entry when the translation's file or wording changed, so the entry's `phrase` is still in the file (Coverage, below).
 
@@ -45,7 +45,7 @@ After creating or moving a requirements file, and before writing any family's tr
 
 `bunx --no-install mise run instructions:scaffold`
 
-It creates the missing same-named empty files and directories in each family and never overwrites, so it is safe to rerun. Use it instead of creating family files by hand: it keeps the trees mirrored exactly, and the mirror test checks that.
+It creates the missing same-named empty files and directories in each family without a base and never overwrites, so it is safe to rerun. Use it instead of creating family files by hand: it keeps the trees mirrored exactly, and the mirror test checks that.
 
 ## Translate per family
 
@@ -53,7 +53,7 @@ For each family in `FAMILIES`:
 
 1. Read that family's `guide.md` first. It sets the wording, structure and tags for the model, and it is the only place those live.
 2. Write the family's file from the requirement: cover every id in it, with the wording, structure and tags the guide asks for. The id-coverage test fails on an uncovered id.
-3. Apply the `instruction-writing` skill (`packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md`) for any text a Claude model reads; each family's own guide is the authority for its family.
+3. Apply the `instruction-writing` skill (`packages/runtime/src/instructions/claude-5.6/skills/instruction-writing/SKILL.md`) for any text a Claude model reads; each family's own guide is the authority for its family.
 4. Translate the meaning, not the sentence: a requirement that reads well to one model can be wrong for another, and each translation keeps the behavior and drops the phrasing.
 
 ## Coverage
@@ -62,13 +62,15 @@ For each family in `FAMILIES`:
 
 - An entry is `{ section, phrase }`: `section` is the family file that carries the id, as a path from the family folder (`skills/<name>/SKILL.md` for a skill), and `phrase` is text of that file. Choose a phrase specific to the requirement, so deleting the behavior fails the test.
 - An id that no prompt text can carry, because code, settings or documentation enforce it, gets `{ carriedBy, phrase }` instead: `carriedBy` is the file that enforces it, as a path from the repository root.
-- Every listed family needs an entry for every id.
+- Every listed family needs an entry for every id. A family with a base spreads the base's table and names only the entries whose phrase its own files reword.
 
 ## Adding a family
 
 A family joins by being listed in `FAMILIES` in `families.ts`, in the same change as its translations of every requirements file and its table in `REQUIREMENT_COVERAGE` (the type requires one table per listed family). Until then its folder may hold `guide.md` alone, and the mirror and coverage tests skip it. Scaffold, translate per its `guide.md` and cover each id before listing it.
 
+When a new model's guide changes few points of an existing family's, give the family a base in `FAMILY_BASES` instead of a full set. The scaffold then creates nothing for it. Copy a file from the base only to change it for a point of the new guide, because a test fails on a copy that repeats the base's file, and a later change to the base file has to be made in the copy too.
+
 ## Gates
 
-1. `bunx --no-install mise run build` regenerates the plugin from the instructions; commit its output with the change. `requirements/` and each `guide.md` are not shipped in the plugin, so a rebuild after a change to `claude-5.5/` is what updates the plugin.
+1. `bunx --no-install mise run build` regenerates the plugin from the instructions; commit its output with the change. `requirements/` and each `guide.md` are not shipped in the plugin, so a rebuild after a change to `claude-5.5/` or `claude-5.6/` is what updates the plugin.
 2. `bunx --no-install mise run verify` (type-check, lint, format check, tests) must pass. A failing mirror or id-coverage test names the missing file or id.

@@ -3,6 +3,8 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { CI_RULE_LINE, renderPrompt } from "@holyagent/core/api/report.ts"
+import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -10,8 +12,6 @@ import { Effect } from "effect"
 import { briefText } from "../../src/cli/brief.ts"
 import { StdinMissing } from "../../src/cli/errors.ts"
 import { run } from "../../src/cli/program.ts"
-import { renderPrompt } from "../../src/cli/report.ts"
-import { ROUTES } from "../../src/domain/route.ts"
 import { firstPassPrompt } from "../../src/prompts/index.ts"
 import { assignment } from "../fixtures.ts"
 
@@ -47,6 +47,33 @@ describe("briefText", () => {
     }
   })
 
+  test("carries the user's standing limits, a review's too, under Constraints in the brief of every role", () => {
+    const limit = "Nothing gets built or tested on my machine."
+    const other = "Keep every change inside src/handlers."
+    for (const route of ROUTES) {
+      const task = assignment({ roleTask: route.roleTask, constraints: [limit, other] })
+      const text = briefText(task, route.agent, "claude")
+      expect(text).toContain(`Constraints:\n- ${limit}\n- ${other}`)
+      // The constraints come before the criteria, so a reader has them before its first check.
+      expect(text.indexOf("Constraints:")).toBeLessThan(text.indexOf("Acceptance criteria:"))
+    }
+  })
+
+  test("adds no Constraints section when the user stated no limit, so a limit AGENTS.md already holds is not repeated", () => {
+    const text = briefText(assignment({ constraints: [] }), "worker-implementation", "claude")
+    expect(text).not.toContain("Constraints:")
+  })
+
+  test("states the CI rule once in the brief of every role on every host, before the criteria", () => {
+    for (const route of ROUTES) {
+      for (const host of ["claude", "pi"] as const) {
+        const text = briefText(assignment({ roleTask: route.roleTask }), route.agent, host)
+        expect(text.split(CI_RULE_LINE)).toHaveLength(2)
+        expect(text.indexOf(CI_RULE_LINE)).toBeLessThan(text.indexOf("Acceptance criteria:"))
+      }
+    }
+  })
+
   test("lists the goal criteria the Assignment serves, under the goal's definition of better, on every host", () => {
     const goal = [
       { id: "c1", text: "p95 drops", source: "user", kind: "metric", threshold: "p95 -10%" },
@@ -57,7 +84,14 @@ describe("briefText", () => {
       expect(text).toBe(renderPrompt(task, "worker-implementation", goal))
       expect(text).toContain("(the goal's definition of better)")
       expect(text).toContain("c1 [metric, p95 -10%] p95 drops")
+      // The brief asks for the evidence line itself, so the specialist text does not repeat it.
+      expect(text).toContain(
+        "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above.",
+      )
     }
+    expect(briefText(assignment({}), "worker-implementation", "claude")).not.toContain(
+      "each goal criterion above",
+    )
   })
 })
 
@@ -76,11 +110,16 @@ afterEach(() =>
   ]),
 )
 
-const cli = (argv: ReadonlyArray<string>, stdin: unknown, host: string) =>
+const cli = (
+  argv: ReadonlyArray<string>,
+  stdin: unknown,
+  host: string,
+  env: Readonly<Record<string, string>> = {},
+) =>
   Effect.runPromise(
     run(argv, {
       cwd: project,
-      env: { HOME: home, HOLYAGENT_HOST: host },
+      env: { HOME: home, HOLYAGENT_HOST: host, ...env },
       stdin:
         stdin === undefined
           ? Effect.fail(new StdinMissing({ reason: "none" }))
@@ -92,8 +131,16 @@ const cli = (argv: ReadonlyArray<string>, stdin: unknown, host: string) =>
  * Dispatches an Assignment of the role under a host; returns the prompt the root sends and the
  * brief file's text.
  */
-const dispatched = async (roleTask: string, host: string) => {
-  await cli(["intent", "create"], { objective: "Review the parser" }, host)
+const dispatched = async (
+  roleTask: string,
+  host: string,
+  env: Readonly<Record<string, string>> = {},
+) => {
+  await cli(
+    ["intent", "create"],
+    { objective: "Review the parser", requirements: ["Keep it under 1 MB."] },
+    host,
+  )
   const out = await cli(
     ["assignment", "dispatch"],
     {
@@ -103,6 +150,7 @@ const dispatched = async (roleTask: string, host: string) => {
       ...(roleTask.startsWith("Worker") ? { ownershipPaths: ["src/a.ts"] } : {}),
     },
     host,
+    env,
   )
   expect(out.stderr).toBe("")
   const [head = "", prompt = ""] = out.stdout.split("\nprompt:\n")
@@ -110,6 +158,34 @@ const dispatched = async (roleTask: string, host: string) => {
   const path = /at (\S+\.md) with/.exec(prompt)?.[1] ?? ""
   return { id, prompt: prompt.replace(/\n$/, ""), brief: await Bun.file(path).text() }
 }
+
+test("a reviewer, and no writer, gets what the user asked for in its brief", async () => {
+  expect((await dispatched("Reviewer.code", "claude")).brief).toContain("- Keep it under 1 MB.")
+  expect((await dispatched("Worker.implementation", "claude")).brief).not.toContain("1 MB")
+})
+
+describe("the method line", () => {
+  const plugin = join(import.meta.dir, "../../../integrations/claude/dist/holyagent")
+  const method = (file: string) => join(plugin, "skills", "methods", "references", `${file}.md`)
+
+  test("under Claude Code names the method files of the role by path, below the objective", async () => {
+    const { brief } = await dispatched("Reviewer.code", "claude", { CLAUDE_PLUGIN_ROOT: plugin })
+    expect(brief).toContain(
+      `\nMethod: read ${method("code-review")} and ${method("reviewing")} together with your first calls.`,
+    )
+    expect(brief.indexOf("Objective:")).toBeLessThan(brief.indexOf("Method:"))
+  })
+
+  test("is absent for a role that needs none, outside Claude Code and when no plugin folder is found", async () => {
+    const env = { CLAUDE_PLUGIN_ROOT: plugin }
+    for (const { brief } of [
+      await dispatched("Worker.mechanical", "claude", env),
+      await dispatched("Reviewer.testing", "pi", env),
+      await dispatched("Reviewer.testing", "claude", { CLAUDE_PLUGIN_ROOT: home }),
+    ])
+      expect(brief).not.toContain("Method:")
+  })
+})
 
 describe("assignment dispatch", () => {
   test("under Pi writes the first-pass prompt at the start of a code or security reviewer's brief", async () => {
@@ -119,12 +195,6 @@ describe("assignment dispatch", () => {
       `## Assignment\n\nRole: Reviewer.code (reviewer-code). Assignment: ${code.id}.`,
     )
     expect(code.brief).toContain("Objective: Review the range abc...def")
-  })
-
-  test("under Pi writes the security reviewer's brief the same way", async () => {
-    const security = await dispatched("Reviewer.security", "pi")
-    expect(security.brief).toStartWith("First pass: security-review.")
-    expect(security.brief).toContain("Objective: Review the range abc...def")
   })
 
   test("keeps the printed prompt, and the briefs of other roles and of Claude, as before", async () => {

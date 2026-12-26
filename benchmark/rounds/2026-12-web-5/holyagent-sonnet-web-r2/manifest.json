@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "runId": "holyagent-sonnet-web-r2",
+  "round": "2026-12-web-5",
+  "condition": "holyagent-sonnet",
+  "cell": {
+    "holyagent": {
+      "version": "0.5.1",
+      "commit": "29f343571f851a82c6993e6a06d94f71bab090f5"
+    },
+    "harness": {
+      "name": "claude-code",
+      "version": "2.1.354"
+    },
+    "model": "opus",
+    "effort": "high",
+    "type": "web",
+    "promptVersion": "tide-v3",
+    "briefsVersion": "visions-v3",
+    "starterVersion": "web-v2",
+    "repeat": 2
+  },
+  "hashes": {
+    "prompt": "986d2dfff1b5c6f69e99840b573d040d1d0e96f370c053819c52d6f92e370982",
+    "starter": "211c84ccb62e5efa1061a4d39b2bcd033fd26a9198df69eb8338b01697ecdbd8",
+    "briefs": "1ec4a6c07d091cbbf9b08b6de5a57fa18107b966d7da4be195b10a2a2e916a43"
+  },
+  "startedAt": "2026-12-22T00:08:58Z",
+  "endedAt": "2026-12-22T01:04:27Z",
+  "exit": {
+    "status": "completed",
+    "code": 0
+  },
+  "timeoutMs": 5400000,
+  "turns": 171,
+  "tokens": {
+    "input": 4881,
+    "output": 229218,
+    "cacheCreation": 480799,
+    "cacheRead": 8514089
+  },
+  "costUsd": 10.1530938,
+  "loaded": {
+    "skills": [
+      "deep-research",
+      "holyagent:asking-questions",
+      "holyagent:babysit",
+      "holyagent:catch-up",
+      "holyagent:desktop-design",
+      "holyagent:dev-server",
+      "holyagent:hillclimb",
+      "holyagent:instruction-writing",
+      "holyagent:methods",
+      "holyagent:mobile-design",
+      "holyagent:orchestration",
+      "holyagent:setup",
+      "holyagent:state-mode",
+      "holyagent:tui-design",
+      "holyagent:user-busy",
+      "holyagent:version-control",
+      "holyagent:web-design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "claude-api",
+      "workflow-authoring",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring"
+    ],
+    "plugins": [
+      "holyagent"
+    ],
+    "agents": [
+      "claude",
+      "claude-code-guide",
+      "Explore",
+      "general-purpose",
+      "holyagent:default-inspector",
+      "holyagent:default-reader",
+      "holyagent:default-visual",
+      "holyagent:default-writer",
+      "holyagent:explorer-lookup",
+      "holyagent:explorer-map",
+      "holyagent:explorer-trace",
+      "holyagent:heavy-inspector",
+      "holyagent:heavy-reader",
+      "holyagent:heavy-visual",
+      "holyagent:heavy-writer",
+      "holyagent:holyagent",
+      "holyagent:librarian-lookup",
+      "holyagent:librarian-research",
+      "holyagent:light-reader",
+      "holyagent:light-writer",
+      "holyagent:reviewer-artifact",
+      "holyagent:reviewer-audit",
+      "holyagent:reviewer-code",
+      "holyagent:reviewer-security",
+      "holyagent:reviewer-testing",
+      "holyagent:reviewer-visual",
+      "holyagent:worker-debugging",
+      "holyagent:worker-implementation",
+      "holyagent:worker-integration",
+      "holyagent:worker-mechanical",
+      "holyagent:worker-operations",
+      "holyagent:worker-validation",
+      "holyagent:worker-visual",
+      "Plan",
+      "statusline-setup",
+      "web-fetch"
+    ],
+    "builtin": [
+      "cc-plugin-agents-md",
+      "cc-plugin-telemetry",
+      "cc-plugin-privacy",
+      "cc-plugin-plugin-authoring",
+      "cc-plugin-flag-gate",
+      "cc-plugin-flag",
+      "cc-plugin-verbs"
+    ]
+  },
+  "render": {
+    "source": "BENCHMARK_BROWSER",
+    "executable": "/opt/pw-browsers/chromium_headless_shell",
+    "version": "158.0.8127.88",
+    "headless": "launched"
+  },
+  "attempts": [
+    {
+      "startedAt": "2026-12-22T00:08:59Z",
+      "endedAt": "2026-12-22T01:04:27Z",
+      "outcome": "finished"
+    }
+  ]
+}

@@ -145,7 +145,7 @@ var mix = (h) => {
 };
 var combine = (self, b) => mix(Math.imul(self, 2654435761) + Math.imul(b, 2246822507));
 
-var hasProperty = (self, property) => (typeof self === "object" && self !== null || typeof self === "function") && (property in self);
+var hasProperty = (self, property) => (typeof self === "object" && self !== null || typeof self === "function") && property in self;
 
 var symbol = "~effect/Hash";
 var hash = (self) => {
@@ -4252,7 +4252,7 @@ function findMessage(issue) {
     return;
   if (issue._tag === "Encoding")
     return findMessage(issue.issue);
-  const annotations = issue._tag === "Filter" ? issue.filter.annotations : ("annotations" in issue) ? issue.annotations : issue.ast.annotations;
+  const annotations = issue._tag === "Filter" ? issue.filter.annotations : "annotations" in issue ? issue.annotations : issue.ast.annotations;
   const message = annotations?.[issue._tag === "MissingKey" ? "messageMissingKey" : issue._tag === "UnexpectedKey" ? "messageUnexpectedKey" : "message"];
   if (typeof message === "string")
     return message;
@@ -5042,7 +5042,7 @@ var Objects = class extends ASTNodeImpl {
         for (let index = 0;index < props.length; index++) {
           const property = props[index];
           const name = property.name;
-          const hasKey = property.ownOnly ? Object.hasOwn(record, name) : (name in record);
+          const hasKey = property.ownOnly ? Object.hasOwn(record, name) : name in record;
           const value = hasKey ? record[name] : missing;
           const exit = property.parser(value, options);
           if (!effectIsExit(exit)) {
@@ -5106,7 +5106,7 @@ function stepProperty(s, p, exit) {
 }
 var parsePropertiesOptions = {
   onItem(s, p) {
-    if (!(p.ownOnly ? Object.hasOwn(s.input, p.name) : (p.name in s.input))) {
+    if (!(p.ownOnly ? Object.hasOwn(s.input, p.name) : p.name in s.input)) {
       return p.parser(missing, s.options);
     }
     const value = s.input[p.name];
@@ -5242,7 +5242,7 @@ var emptyCandidates = /* @__PURE__ */ Object.freeze([]);
 var getRuntimeType = (input) => input === null ? "null" : Array.isArray(input) ? "array" : typeof input;
 var objectPrototypeKeys = /* @__PURE__ */ new Set(Reflect.ownKeys(Object.prototype)).add("__proto__");
 var requiresOwnProperty = (key) => objectPrototypeKeys.has(typeof key === "number" ? globalThis.String(key) : key);
-var hasPropertySignature = (input, key) => Object.hasOwn(input, key) || (key in input) && !requiresOwnProperty(key);
+var hasPropertySignature = (input, key) => Object.hasOwn(input, key) || key in input && !requiresOwnProperty(key);
 function getCandidateIndex(types) {
   let index = candidateIndexCache.get(types);
   if (index)
@@ -6689,6 +6689,21 @@ function isBase64(annotations) {
     ...annotations
   });
 }
+function makeIsGreaterThanOrEqualTo(options) {
+  const gte = isGreaterThanOrEqualTo(options.order);
+  const formatter = options.formatter ?? format;
+  return (minimum, annotations) => {
+    return makeFilter2((input) => gte(input, minimum), {
+      expected: `a value greater than or equal to ${formatter(minimum)}`,
+      arbitraryConstraint: {
+        order: options.order,
+        minimum
+      },
+      ...options.annotate?.(minimum),
+      ...annotations
+    });
+  };
+}
 function makeIsBetween(deriveOptions) {
   const greaterThanOrEqualTo = isGreaterThanOrEqualTo(deriveOptions.order);
   const greaterThan = isGreaterThan(deriveOptions.order);
@@ -6722,6 +6737,20 @@ function encodeNumberPayload(number) {
   }
   return number;
 }
+var isGreaterThanOrEqualTo2 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
+  order: Number2,
+  annotate: (minimum) => ({
+    representation: {
+      id: "effect/schema/isGreaterThanOrEqualTo",
+      payload: {
+        minimum: encodeNumberPayload(minimum)
+      }
+    },
+    toJsonSchema: () => ({
+      minimum
+    })
+  })
+});
 var isBetween = /* @__PURE__ */ makeIsBetween({
   order: Number2,
   annotate: (options) => {
@@ -6885,6 +6914,163 @@ import { RGBA } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 
+var INTEGRATIONS = ["claude", "pi", "codex"];
+
+var SHIP_WORDS = ["future", "whenever"];
+var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
+var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
+var Ship = String5.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+
+class UnknownRecord extends TaggedError2("UnknownRecord") {
+  get message() {
+    return `Unknown ${this.kind} ${this.id}`;
+  }
+}
+
+class DuplicateRecord extends TaggedError2("DuplicateRecord") {
+  get message() {
+    return `A ${this.kind} with id ${this.id} already exists`;
+  }
+}
+
+class InvalidPath extends TaggedError2("InvalidPath") {
+  get message() {
+    return `Invalid path "${this.path}": ${this.reason}`;
+  }
+}
+
+class InvalidDraft extends TaggedError2("InvalidDraft") {
+}
+
+class MissingOwnership extends TaggedError2("MissingOwnership") {
+  get message() {
+    return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+  }
+}
+
+class StaleRevision extends TaggedError2("StaleRevision") {
+  get message() {
+    return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
+  }
+}
+
+class IntentClosed extends TaggedError2("IntentClosed") {
+  get message() {
+    return `Intent ${this.intentId} is closed; reopen it first`;
+  }
+}
+
+class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
+  get message() {
+    return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
+  }
+}
+
+class InvalidTransition extends TaggedError2("InvalidTransition") {
+  get message() {
+    return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
+  }
+}
+
+class DirectStartRefused extends TaggedError2("DirectStartRefused") {
+  get message() {
+    return `${this.id} cannot be started as direct work: ${this.reason}`;
+  }
+}
+
+class OwnershipConflict extends TaggedError2("OwnershipConflict") {
+  get message() {
+    return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
+  }
+}
+
+class OverBudget extends TaggedError2("OverBudget") {
+  get message() {
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
+  }
+}
+
+class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
+  get message() {
+    return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
+  }
+}
+
+class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
+  get message() {
+    return `Acceptance of ${this.id} rejected: ${this.detail}`;
+  }
+}
+
+class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
+  get message() {
+    return `Specialist ${this.agentId}: ${this.detail}`;
+  }
+}
+
+class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
+  get message() {
+    return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
+  }
+}
+
+class CriterionLocked extends TaggedError2("CriterionLocked") {
+  get message() {
+    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+  }
+}
+
+class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+  get message() {
+    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+  }
+}
+
+class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+  get message() {
+    return `The addition "${this.text}" needs a why: checkable or guardrail`;
+  }
+}
+
+class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+  }
+}
+
+class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+  get message() {
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+  }
+}
+
+class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+class ShipRequired extends TaggedError2("ShipRequired") {
+  get message() {
+    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+  }
+}
+
+var Text = String5.check(isPattern2(/\S/));
+var Revision = Int.check(isGreaterThanOrEqualTo2(1));
+var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
+var isInstant = (text) => {
+  const match = INSTANT.exec(text);
+  if (match === null || Number.isNaN(Date.parse(text)))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(text);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+};
+var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
+var TextList = ArraySchema(Text);
+
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
   "map",
@@ -6924,21 +7110,56 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
-var Model = Literals(["haiku", "sonnet"]);
+var caseInsensitive = (names, what, reading = () => {
+  return;
+}) => String5.pipe(decodeTo2(names, {
+  decode: transformEffect((given) => {
+    const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
+    if (found !== undefined)
+      return succeed5(found);
+    const read = reading(given);
+    if (read !== undefined && "name" in read)
+      return succeed5(read.name);
+    return fail5(new InvalidValue({
+      message: read?.refusal ?? `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given));
+  }),
+  encode: transform((name) => name)
+}));
+var roleTaskReading = (given) => {
+  const task = given.trim().toLowerCase();
+  const fits = RoleTask.literals.filter((name) => name.slice(name.indexOf(".") + 1) === task);
+  const [only] = fits;
+  if (only === undefined)
+    return;
+  return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
+};
+var RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
+var Effort = Literals(["low", "medium", "high", "xhigh"]);
 var TIER_MODELS = {
-  light: "haiku",
-  default: "sonnet",
+  light: "sonnet",
+  default: "opus",
   heavy: "opus"
+};
+var TIER_EFFORTS = {
+  light: "low",
+  default: "low",
+  heavy: "high"
 };
 var AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
 var NO_LIGHT = new Set(["visual", "inspector"]);
-var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
-var Effort = Literals(["medium", "high", "xhigh"]);
+var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({
+  name: `${tier}-${kind}`,
+  tier,
+  kind,
+  model: TIER_MODELS[tier],
+  effort: TIER_EFFORTS[tier]
+})));
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude", "codex"]),
+  host: Literals(INTEGRATIONS),
   provider: String5,
   model: String5,
   effort: String5,
@@ -6952,32 +7173,42 @@ var Independence = Literals([
   "IndependentReview"
 ]);
 var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
-var spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities });
+var spec = (role, task, tier, mutability, independence, capabilities = []) => ({ role, task, tier, mutability, independence, capabilities });
 var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
 var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "default", "xhigh", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites", [
+  "Explorer.map": spec("Explorer", "map", "light", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "light", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "default", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "light", "ReadOnly", "DisjointWrites", [
     "Search"
   ]),
-  "Librarian.research": spec("Librarian", "research", "default", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.implementation": spec("Worker", "implementation", "default", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
-  "Worker.validation": spec("Worker", "validation", "light", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-  "Worker.debugging": spec("Worker", "debugging", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "default", "xhigh", "ScopedWrite", "DisjointWrites", [
+  "Librarian.research": spec("Librarian", "research", "default", "ReadOnly", "DependenciesTerminal", ["Search"]),
+  "Worker.mechanical": spec("Worker", "mechanical", "light", "ScopedWrite", "DisjointWrites", [
+    "Write"
+  ]),
+  "Worker.implementation": spec("Worker", "implementation", "default", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.integration": spec("Worker", "integration", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.operations": spec("Worker", "operations", "light", "ScopedWrite", "DisjointWrites", [
+    "Shell"
+  ]),
+  "Worker.validation": spec("Worker", "validation", "light", "ReadOnly", "DependenciesTerminal", [
+    "Shell"
+  ]),
+  "Worker.debugging": spec("Worker", "debugging", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.visual": spec("Worker", "visual", "default", "ScopedWrite", "DisjointWrites", [
     "Write",
     "VisualInspection"
   ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "default", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
-  "Reviewer.code": spec("Reviewer", "code", "default", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "default", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
-  "Reviewer.audit": spec("Reviewer", "audit", "light", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "default", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "xhigh", "ReadOnly", "IndependentReview")
+  "Reviewer.visual": spec("Reviewer", "visual", "default", "ReadOnly", "IndependentReview", [
+    "VisualInspection"
+  ]),
+  "Reviewer.code": spec("Reviewer", "code", "default", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "default", "ReadOnly", "IndependentReview", [
+    "Shell"
+  ]),
+  "Reviewer.audit": spec("Reviewer", "audit", "light", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "heavy", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "ReadOnly", "IndependentReview")
 };
 var routeFor = (roleTask) => {
   const own = SPECS[roleTask];
@@ -6988,6 +7219,7 @@ var routeFor = (roleTask) => {
     agentKind: kind,
     baseAgent: `${own.tier}-${kind}`,
     model: TIER_MODELS[own.tier],
+    effort: TIER_EFFORTS[own.tier],
     ...own
   };
 };
@@ -6996,6 +7228,24 @@ var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var ROUTES = RoleTask.literals.map(routeFor);
 var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
+
+var CouncilRole = Literals(["delegate", "review", "opine"]);
+var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
+var CouncilStep = Struct({
+  member: Literals(INTEGRATIONS),
+  role: CouncilRole,
+  launch: IntendedLaunch,
+  startedAt: Timestamp,
+  finishedAt: optionalKey2(Timestamp),
+  outcome: CouncilOutcome,
+  result: Text
+}).check(makeFilter2((step) => {
+  if (step.launch.host !== step.member)
+    return `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`;
+  if ([step.launch.provider, step.launch.model, step.launch.effort].some((word) => word.trim() === ""))
+    return "launch needs a provider, a model and an effort";
+  return step.finishedAt !== undefined && Date.parse(step.finishedAt) < Date.parse(step.startedAt) ? `finishedAt ${step.finishedAt} is before startedAt ${step.startedAt}` : undefined;
+}));
 
 var THINKING_RANK = {
   off: 0,
@@ -7011,29 +7261,30 @@ var stepDown = (thinking, levels) => {
   return below.at(-1) ?? levels[0] ?? thinking;
 };
 
+var ASTRA = "gpt-6.3-astra";
 var SOL = "gpt-6.2-sol";
 var TERRA = "gpt-6.1-terra";
 var LUNA = "gpt-6-luna";
 var choice = (model, thinking) => ({ model, thinking });
 var CODEX_ROUTES = {
-  root: choice(SOL, "xhigh"),
+  root: choice(ASTRA, "xhigh"),
   "Explorer.map": choice(SOL, "medium"),
   "Explorer.lookup": choice(SOL, "medium"),
-  "Explorer.trace": choice(SOL, "medium"),
+  "Explorer.trace": choice(ASTRA, "xhigh"),
   "Librarian.lookup": choice(SOL, "medium"),
   "Librarian.research": choice(TERRA, "xhigh"),
   "Worker.mechanical": choice(SOL, "medium"),
-  "Worker.implementation": choice(SOL, "medium"),
-  "Worker.integration": choice(SOL, "medium"),
+  "Worker.implementation": choice(ASTRA, "xhigh"),
+  "Worker.integration": choice(ASTRA, "xhigh"),
   "Worker.operations": choice(SOL, "medium"),
   "Worker.validation": choice(SOL, "medium"),
-  "Worker.debugging": choice(SOL, "medium"),
+  "Worker.debugging": choice(ASTRA, "xhigh"),
   "Worker.visual": choice(SOL, "xhigh"),
   "Reviewer.visual": choice(SOL, "xhigh"),
-  "Reviewer.code": choice(SOL, "medium"),
-  "Reviewer.testing": choice(SOL, "medium"),
-  "Reviewer.audit": choice(SOL, "medium"),
-  "Reviewer.security": choice(SOL, "medium"),
+  "Reviewer.code": choice(ASTRA, "xhigh"),
+  "Reviewer.testing": choice(ASTRA, "xhigh"),
+  "Reviewer.audit": choice(ASTRA, "xhigh"),
+  "Reviewer.security": choice(ASTRA, "xhigh"),
   "Reviewer.artifact": choice(TERRA, "xhigh")
 };
 
@@ -7065,7 +7316,7 @@ var DOMAIN_ORDER = {
   orchestration: [
     {
       provider: "openai-codex",
-      basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 57.18 above Sol 55.52 at max, inside the 2-point near-tie: a conflict")
+      basis: maintainer("(1) the root uses gpt-6.3-astra when Codex is enabled", "E7 and E8 hold no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14) and E1 has no index for it (no SWE-Atlas-QnA row), so the data neither supports nor contradicts the choice; the root boards put GPT-6.1 Sol max 1282 above Sol 1244 and Terra level with Sol")
     },
     {
       provider: "minimax",
@@ -7095,11 +7346,11 @@ var DOMAIN_ORDER = {
     },
     {
       provider: "openai-codex",
-      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
+      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0211445 = 1,811 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
     },
     {
       provider: "zai",
-      basis: evidence("E2: MyPriors GLM-5.3-Flash $0.02 per task; Kimi has one tier and no published task cost")
+      basis: evidence("E2: MyPriors GLM-5.3-Flash $0.13 per task; Kimi has one tier and no published task cost")
     },
     {
       provider: "kimi-coding-global",
@@ -7129,11 +7380,11 @@ var DOMAIN_ORDER = {
   engineering: [
     {
       provider: "openai-codex",
-      basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.2-sol above GLM-5.4", "E11: Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514: a conflict with Sol first")
+      basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.3-astra above GLM-5.4", "E11 holds no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14); Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514, which the light roles still run: a conflict with Codex first")
     },
     {
       provider: "zai",
-      basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.2-sol; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
+      basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.3-astra; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
     },
     {
       provider: "minimax",
@@ -7327,6 +7578,12 @@ class StateModeRefused extends TaggedError2("StateModeRefused") {
   }
 }
 
+class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
+  get message() {
+    return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
+  }
+}
+
 var StateMode = Literals(["branch", "work", "local"]);
 
 var BILLION_CONTEXT_GUARDRAILS_FILE = {
@@ -7346,14 +7603,14 @@ var FFF_NATIVE_HOSTS = [
 
 var pi_packages_default = {
   "pi-provider-kimi-code": "^0.6.0",
-  "@tintinweb/pi-subagents": "^0.26.0",
+  "@tintinweb/pi-subagents": "^0.27.0",
   "billion-context": "^0.1.0",
   "@juicesharp/rpiv-todo": "^2.0.0",
   "@juicesharp/rpiv-ask-user-question": "^2.0.0",
   "@aliou/pi-processes": "^0.14.0",
-  "pi-web-kit": "^0.5.0",
-  "@ff-labs/pi-fff": "^0.11.0",
-  "@opencode/browse": "^0.3.0",
+  "pi-web-kit": "^0.6.0",
+  "@ff-labs/pi-fff": "^0.12.0",
+  "@opencode/browse": "^0.5.0",
   "@z_ai/mcp-server": "^0.1.0"
 };
 
@@ -7784,13 +8041,7 @@ var CAPABILITIES = [
     skills: [],
     applicability: "both",
     defaultOn: true,
-    needs: [
-      {
-        kind: "command",
-        command: "bun",
-        fix: "install Bun from https://bun.sh, since the shell runs on it"
-      }
-    ],
+    needs: [],
     forms: sameForm([]),
     tools: { rootExclude: [], visual: [], screen: [] },
     settings: [
@@ -7840,12 +8091,46 @@ var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT
 var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
 var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
 
+var DEFAULT_SYNC_INTERVAL = 30;
+var MINUTES_PER_DAY = 24 * 60;
+var syncCron = (minutes) => {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MINUTES_PER_DAY)
+    return;
+  if (minutes < 60)
+    return 60 % minutes === 0 ? `*/${minutes} * * * *` : undefined;
+  if (minutes % 60 !== 0)
+    return;
+  const hours = minutes / 60;
+  if (hours === 1)
+    return "0 * * * *";
+  if (hours === 24)
+    return "0 0 * * *";
+  return 24 % hours === 0 ? `0 */${hours} * * *` : undefined;
+};
+var SYNC_INTERVALS = Array.from({ length: MINUTES_PER_DAY }, (_, index) => index + 1).filter((minutes) => syncCron(minutes) !== undefined);
+var isSyncInterval = (value) => typeof value === "number" && syncCron(value) !== undefined;
+var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
+
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed5(value)));
 var VcsSettings = Struct({
   api: optionalKey2(Boolean3),
   allowWords: optionalKey2(ArraySchema(String5)),
   stateMode: optionalKey2(StateMode),
   stateBranch: optionalKey2(String5)
+});
+var IntentSettings = Struct({
+  requireShip: defaulted(Boolean3, false)
+});
+var CouncilMember = Struct({
+  integration: Literals(INTEGRATIONS),
+  roles: optionalKey2(NonEmptyArray(CouncilRole).check(makeFilter2((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
+});
+var CouncilSettings = Struct({
+  enable: defaulted(Boolean3, false),
+  members: defaulted(ArraySchema(CouncilMember).check(makeFilter2((members) => {
+    const repeated = members.find((member, at) => members.findIndex((other) => other.integration === member.integration) !== at);
+    return repeated === undefined ? undefined : `the council names ${repeated.integration} more than once`;
+  })), [])
 });
 var PiProvider = Literals([
   "kimi-coding-global",
@@ -7907,6 +8192,7 @@ var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [cap
 var TelemetrySettings = Struct({
   enable: defaulted(Enabled, true),
   autosync: defaulted(Enabled, false),
+  syncInterval: defaulted(Int.check(isBetween({ minimum: 1, maximum: 1440 }), makeFilter2((minutes) => isSyncInterval(minutes) ? undefined : `must be ${SYNC_INTERVAL_RULE}`)), DEFAULT_SYNC_INTERVAL),
   machineName: optionalKey2(String5.check(isPattern2(MACHINE_NAME), makeFilter2((name) => isMachineName(name) ? undefined : "a machine name must not look like a credential")))
 });
 var TelemetryOverride = Struct({
@@ -8003,6 +8289,8 @@ var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEG
 var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
+  intents: defaulted(IntentSettings, {}),
+  council: defaulted(CouncilSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
@@ -8010,79 +8298,8 @@ var Config = Struct({
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);
-var defaultConfig = decodeUnknownEffect2(Config)({});
-var browserSubject = (detail, mark) => {
-  if (mark !== "~ " && mark !== "! " || !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail))
-    return;
-  if (detail.startsWith("OpenCode Browse: could not run "))
-    return /^OpenCode Browse: could not run [^\r\n]*? \(exit -?\d+\)/.exec(detail)?.[0];
-  return detail;
-};
-var subjects = (lines, mark) => {
-  const counts = new Map;
-  for (const line of lines) {
-    if (!line.startsWith(mark))
-      continue;
-    const detail = line.slice(mark.length);
-    const [label = ""] = detail.split(": ", 1);
-    const [short = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1);
-    const subject = browserSubject(detail, mark) ?? short;
-    if (subject === "")
-      continue;
-    counts.set(subject, (counts.get(subject) ?? 0) + 1);
-  }
-  return [...counts].map(([item, count]) => count > 1 ? `${item} (${count})` : item);
-};
-var resultHeadline = (ok, dryRun) => {
-  if (dryRun)
-    return ok ? "Dry run finished; nothing was written." : "Dry run found failures.";
-  return ok ? "Setup finished." : "Setup finished with failures.";
-};
-var setupNotice = (line) => {
-  if (/^= (?:pi package(?: source)?|pi setup build|pi installed build|Pi model providers|Codex plugin|ChatGPT browser extension|OpenCode Browse): /i.test(line))
-    return "status";
-  if (!line.startsWith("~ "))
-    return;
-  const detail = line.slice(2);
-  if (/^(?:scope|form|setup harness|Codex home|Startup): /i.test(detail))
-    return "status";
-  if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to |ChatGPT browser extension: pending\b)/i.test(detail))
-    return "next";
-  return "warning";
-};
-var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
-var summarizeResult = (result, dryRun) => {
-  const changes = [
-    ...subjects(result.lines, "+ "),
-    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|set to false|would be set to false)\b/.test(line)), "- "),
-    ...subjects(result.lines.filter(isReplacement), "~ ")
-  ];
-  const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
-  const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
-  const failures = subjects(result.lines, "! ");
-  const warnings = subjects(linesOf("warning"), "~ ");
-  const next = linesOf("next").map((line) => line.slice(2));
-  if (!result.ok)
-    next.push("Check the failures in the full report before running setup again.");
-  else if (warnings.length > 0)
-    next.push("Check the warnings in the full report.");
-  return [
-    {
-      title: dryRun ? "Planned changes" : "Changes",
-      lines: changes.length === 0 ? ["No changes."] : changes
-    },
-    ...status.length > 0 ? [{ title: "Status", lines: status }] : [],
-    ...failures.length > 0 ? [{ title: "Failures", lines: failures }] : [],
-    ...warnings.length > 0 ? [{ title: "Warnings", lines: warnings }] : [],
-    ...next.length > 0 ? [{ title: "Next steps", lines: next }] : []
-  ];
-};
+var defaultConfig = decodeUnknownEffect2(Config, { onExcessProperty: "error" })({});
 
-var FORMAT_CHARACTERS = /\p{Cf}/gu;
-var plain = (text) => Array.from(Bun.stripANSI(text).replaceAll(FORMAT_CHARACTERS, "")).filter((character) => {
-  const code = character.codePointAt(0) ?? 0;
-  return code > 31 && (code < 127 || code > 159) && code !== 8232 && code !== 8233;
-}).join("");
 var segmenter = new Intl.Segmenter;
 var cells = (text) => Bun.stringWidth(text);
 var graphemes = (text) => Array.from(segmenter.segment(text), (part) => part.segment);
@@ -8173,10 +8390,78 @@ var wrapItems = (items, width, separator) => {
   return line === "" ? lines : [...lines, line];
 };
 
+var browserSubject = (detail, mark) => {
+  if (mark !== "~ " && mark !== "! " || !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail))
+    return;
+  if (detail.startsWith("OpenCode Browse: could not run "))
+    return /^OpenCode Browse: could not run [^\r\n]*? \(exit -?\d+\)/.exec(detail)?.[0];
+  return detail;
+};
+var subjects = (lines, mark) => {
+  const counts = new Map;
+  for (const line of lines) {
+    if (!line.startsWith(mark))
+      continue;
+    const detail = line.slice(mark.length);
+    const [label = ""] = detail.split(": ", 1);
+    const [short = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1);
+    const subject = browserSubject(detail, mark) ?? short;
+    if (subject === "")
+      continue;
+    counts.set(subject, (counts.get(subject) ?? 0) + 1);
+  }
+  return [...counts].map(([item, count]) => count > 1 ? `${item} (${count})` : item);
+};
+var resultHeadline = (ok, dryRun) => {
+  if (dryRun)
+    return ok ? "Dry run finished; nothing was written." : "Dry run found failures.";
+  return ok ? "Setup finished." : "Setup finished with failures.";
+};
+var setupNotice = (line) => {
+  if (/^= (?:pi package(?: source)?|pi setup build|pi installed build|Pi model providers|Codex plugin|ChatGPT browser extension|OpenCode Browse): /i.test(line))
+    return "status";
+  if (!line.startsWith("~ "))
+    return;
+  const detail = line.slice(2);
+  if (/^(?:scope|form|setup harness|Codex home|Startup): /i.test(detail))
+    return "status";
+  if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to |ChatGPT browser extension: pending\b)/i.test(detail))
+    return "next";
+  return "warning";
+};
+var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
+var summarizeResult = (result, dryRun) => {
+  const changes = [
+    ...subjects(result.lines, "+ "),
+    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|set to false|would be set to false)\b/.test(line)), "- "),
+    ...subjects(result.lines.filter(isReplacement), "~ ")
+  ];
+  const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
+  const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
+  const failures = subjects(result.lines, "! ");
+  const warnings = subjects(linesOf("warning"), "~ ");
+  const next = linesOf("next").map((line) => line.slice(2));
+  if (!result.ok)
+    next.push("Check the failures in the full report before running setup again.");
+  else if (warnings.length > 0)
+    next.push("Check the warnings in the full report.");
+  return [
+    {
+      title: dryRun ? "Planned changes" : "Changes",
+      lines: changes.length === 0 ? ["No changes."] : changes
+    },
+    ...status.length > 0 ? [{ title: "Status", lines: status }] : [],
+    ...failures.length > 0 ? [{ title: "Failures", lines: failures }] : [],
+    ...warnings.length > 0 ? [{ title: "Warnings", lines: warnings }] : [],
+    ...next.length > 0 ? [{ title: "Next steps", lines: next }] : []
+  ];
+};
+
 var inCi = (env) => {
   const value = env["CI"]?.trim().toLowerCase();
   return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
 };
+
 var TERMINAL_THEME = {
   heading: "#7aa2f7",
   option: "#7dcfff",
@@ -9159,7 +9444,7 @@ var SetupApp = (props) => {
       settle(() => props.input.review(current.choices), (result) => {
         if (mine !== ticket)
           return;
-        setState((now) => ("value" in result) ? reviewed(now, result.value) : reviewFailed(now, result.message));
+        setState((now) => "value" in result ? reviewed(now, result.value) : reviewFailed(now, result.message));
       });
       return;
     }
@@ -9321,6 +9606,27 @@ import { For as For2 } from "solid-js";
 
 import { pathToFileURL } from "url";
 import { bold, fg, link as link2, t, TextAttributes } from "@opentui/core";
+
+var bunRuntime = () => globalThis.Bun;
+
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
+var stripAnsi = (text) => {
+  const bun = bunRuntime();
+  return bun === undefined ? text.replace(ANSI, "") : bun.stripANSI(text);
+};
+
+var FORMAT_CHARACTERS = /\p{Cf}/gu;
+var plain = (text) => Array.from(stripAnsi(text).replaceAll(FORMAT_CHARACTERS, "")).filter((character) => {
+  const code = character.codePointAt(0) ?? 0;
+  return code > 31 && (code < 127 || code > 159) && code !== 8232 && code !== 8233;
+}).join("");
+
 var terminalSpan = (text, fg, bold) => {
   const [r, g, b] = fg.toInts();
   return `\x1B[${bold ? "1;" : ""}38;2;${r};${g};${b}m${text}\x1B[0m`;

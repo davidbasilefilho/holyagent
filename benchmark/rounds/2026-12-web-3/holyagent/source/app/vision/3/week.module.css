@@ -1,0 +1,287 @@
+/* The weekly review: seven small dials, a day's details and the week in words. */
+
+.week {
+  display: grid;
+  gap: var(--s6);
+  width: 100%;
+  max-width: 1216px;
+  margin-inline: auto;
+}
+
+.head {
+  display: grid;
+  gap: var(--s1);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.range {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  line-height: 1.45;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
+  gap: var(--s1);
+}
+
+.day {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s2) 2px var(--s3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  container-type: inline-size;
+  touch-action: manipulation;
+  transition: background-color var(--quick) ease;
+}
+
+.day:hover {
+  background: var(--face);
+}
+
+.day[data-pressed] {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+
+.day:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.dial {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 168px;
+  aspect-ratio: 1;
+}
+
+.ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.track {
+  fill: none;
+  stroke: var(--raised);
+  stroke-width: 12px;
+}
+
+.day[data-pressed] .track {
+  stroke: var(--raised-hi);
+}
+
+.segment {
+  fill: none;
+  stroke: var(--cat);
+  stroke-width: 12px;
+}
+
+.fills {
+  transform-origin: 50px 50px;
+  animation: settle calc(var(--turn) + 60ms) var(--ease) both;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: rotate(-50deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fills {
+    animation: fade-in var(--fade) ease both;
+  }
+}
+
+.pct {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: max(0.8125rem, 17cqw);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayName {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.dayDate {
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+  line-height: 1.2;
+}
+
+.dayPct {
+  display: none;
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 90px) {
+  .pct,
+  .dayDate {
+    display: none;
+  }
+
+  .dayPct {
+    display: block;
+  }
+}
+
+.columns {
+  display: grid;
+  gap: var(--s6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--s7);
+  }
+}
+
+.detail,
+.summary {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.subhead {
+  margin: 0;
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.text {
+  max-width: 62ch;
+  margin: 0;
+  font-size: var(--t-md);
+  line-height: 1.55;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.breakdown {
+  display: grid;
+  gap: var(--s3);
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s1) var(--s3);
+  font-size: var(--t-sm);
+}
+
+.lineLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.lineValue {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.meterTrack {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--raised);
+}
+
+.meterFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cat);
+}
+
+.today {
+  margin: 0;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--hairline);
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+
+@media (min-width: 700px) {
+  .days {
+    gap: var(--s3);
+  }
+}

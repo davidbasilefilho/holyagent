@@ -1,8 +1,7 @@
 import { Usage } from "@holyagent/core/api/usage.ts"
+import { CLAUDE_WORDS, type HostWords } from "@holyagent/core/domain/host.ts"
+import { VCS_HINTS, VCS_REFUSED_ERRORS } from "@holyagent/core/vcs/errors.ts"
 import { Data } from "effect"
-
-import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
-import { VCS_HINTS, VCS_REFUSED_ERRORS } from "../vcs/errors.ts"
 
 /** The command line does not match the command's usage. */
 export { Usage }
@@ -46,20 +45,6 @@ export class AgentMismatch extends Data.TaggedError("AgentMismatch")<{
   }
 }
 
-/** A command needs an Intent and none is open, or several are open and none is in use. */
-export class NoActiveIntent extends Data.TaggedError("NoActiveIntent")<{
-  readonly open: ReadonlyArray<{ readonly id: string; readonly objective: string }>
-}> {
-  /** The description shown to the user. */
-  override get message() {
-    return this.open.length === 0
-      ? "No Intent is open"
-      : `${this.open.length} Intents are open and none is in use: ${this.open
-          .map((intent) => `${intent.id} (${intent.objective})`)
-          .join("; ")}`
-  }
-}
-
 /** The exit codes of a failed command. */
 export const EXIT = { usage: 2, refused: 3, state: 4 } as const
 
@@ -67,12 +52,15 @@ const USAGE_ERRORS = new Set([
   "Usage",
   "StdinMissing",
   "NoActiveIntent",
+  "NoReopenTarget",
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
+  "ShipRequired",
+  "UnknownHillclimb",
 ])
 
 const REFUSED_ERRORS = new Set([
@@ -95,56 +83,65 @@ const REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateConfigReadOnly",
   "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
+  "HillclimbPending",
+  "HillclimbSkillRefused",
+  "CouncilRefused",
   ...VCS_REFUSED_ERRORS,
 ])
 
 const insufficientAcceptanceHint = (words: HostWords, id: string) =>
-  `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
+  `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent-cli assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
 
 const HINTS: Readonly<Record<string, string>> = {
   StdinMissing:
     "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
   NoActiveIntent:
-    "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",
+    "Pick one with `holyagent-cli intent use <id>`, or start one with `holyagent-cli intent create`.",
   InvalidDraft:
     "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
   InvalidPath: "Use relative portable paths such as packages/runtime/src.",
   MissingOwnership:
     "Give a writing role task an ownershipPaths entry or operationalResources entry.",
-  UnknownRecord: "List ids with `holyagent intent list` or `holyagent assignment list --all`.",
+  UnknownRecord:
+    "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
   StaleRevision:
-    "Reread with `holyagent intent show`, reassess the work at the live revision, then retry.",
-  IntentClosed: "Reopen it with `holyagent intent reopen <id>`, or use an open Intent.",
+    "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
+  NoReopenTarget:
+    "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
+  IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
   IntentHasOpenWork:
-    "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
+    "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
   InvalidTransition:
-    "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
+    "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
   DirectStartRefused:
-    "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
+    "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
   OverBudget:
     "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it.",
   DependencyNotAccepted:
-    "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
+    "Close and accept the dependency first (`holyagent-cli assignment accept <id>`), then dispatch.",
   UnknownCriterion:
-    "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
+    "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy:
     "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+  ShipRequired:
+    "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
   CriterionLocked:
-    "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+    "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
   CriteriaChangeNotMaterial:
-    "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+    "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
   BaselineAlreadyRecorded:
-    "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
+    "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
   NoGoalCriteria:
-    "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
+    "Give the Intent goal criteria first, with `holyagent-cli intent update --criterion <text> --material`.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
   SpecialistNotRecorded:
-    "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",
+    "Run `holyagent-cli assignment record <id> --agent <agentId>` first, or close with another outcome.",
   MigrationRefused:
     "Run `holyagent-cli migrate --dry-run` to see everything that blocks it. Settle a Running legacy Assignment with the legacy tool first; the command never overwrites an existing .holyagent record.",
   NothingToMigrate:
@@ -154,7 +151,16 @@ const HINTS: Readonly<Record<string, string>> = {
   BrowserLaunchFailed:
     "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused:
-    "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+    "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
+  StateConfigReadOnly:
+    "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
+  UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
+  HillclimbPending:
+    "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
+  HillclimbSkillRefused:
+    "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
+  CouncilRefused:
+    "Nothing was launched or recorded. Fix what the message names, then run the command again: the council is on only when the user's own config says so (council.enable), members are listed in council.members, and `holyagent doctor` says which members can take part and why a skipped one cannot.",
   CodexCloudExportFailure:
     "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure:

@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { Effect, Equal } from "effect"
+import { Effect, Equal, Schema } from "effect"
 
 import { Usage } from "../api/usage.ts"
 import {
@@ -82,8 +82,8 @@ export interface SettingGroup {
 
 /**
  * The menus, in the order they are listed: the shared telemetry settings, one menu for each
- * integration, then the settings of the project's version control and routing. A key whose first
- * word is not here is a schema addition that was not given a menu, which a test refuses.
+ * integration, then the settings of the project's version control, Intents and routing. A key whose
+ * first word is not here is a schema addition that was not given a menu, which a test refuses.
  */
 export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "general", title: "General settings shared by every integration" },
@@ -96,6 +96,8 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   },
   { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
   { name: "vcs", title: "Version control: commit and state settings" },
+  { name: "intents", title: "Intents: whether they need a ship timing" },
+  { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
   { name: "routing", title: "Routing evidence and the declared model candidates" },
 ]
 
@@ -185,6 +187,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     "Sync the recorded runs with the telemetry remote in the background; false until you opt in",
   ],
   [
+    "telemetry.syncInterval",
+    "Minutes between background syncs, for the scheduled job and the cloud loop (30 by default): 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440, the periods every scheduler repeats evenly",
+  ],
+  [
     "telemetry.machineName",
     "A readable name for this machine in the shared telemetry repository; unset, its short id (letters, digits, space and ._-)",
   ],
@@ -197,8 +203,23 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     "This integration's own value of telemetry.autosync; unset inherits the shared one",
   ],
   ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
-  ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
+  [
+    "vcs.stateMode",
+    "Where the project keeps its state: branch, work or local. Read from the default branch; `holyagent-cli state mode` shows and sets the mode in use",
+  ],
   ["vcs.stateBranch", "The state branch's name, used in branch mode"],
+  [
+    "intents.requireShip",
+    "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default",
+  ],
+  [
+    "council.enable",
+    "Whether the council is on: other integrations' models (Claude Code, Codex, Pi) run in their own harness to do delegated work, review it or give an opinion; false by default, and only your own config decides it",
+  ],
+  [
+    "council.members",
+    'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three, except that Pi takes delegate only when its entry names it, since Pi has no sandbox), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role',
+  ],
   [
     "claude.enable",
     "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it",
@@ -249,7 +270,7 @@ const matches = (pattern: string, segments: ReadonlyArray<string>): boolean => {
 const describe = (segments: ReadonlyArray<string>): string => {
   if (segments[0] === "pi" && segments[1] === "features") {
     const capability = CAPABILITIES.find(({ feature }) => feature === segments[2])
-    if (capability !== undefined) return `${capability.description} (capability switch)`
+    if (capability !== undefined) return capability.description
   }
   return DESCRIPTIONS.find(([pattern]) => matches(pattern, segments))?.[1] ?? ""
 }
@@ -511,12 +532,22 @@ export const requireSetting = (path: string) => {
 }
 
 /** The scope a change is written to: the user's file, or the project's. */
-export type SettingScope = "user" | "project"
+export const SettingScope = Schema.Literals(["user", "project"])
+/** A decoded {@link SettingScope}. */
+export type SettingScope = typeof SettingScope.Type
+
+/** The command that sets, for one user, a setting the user's config file cannot hold. */
+const STATE_COMMANDS: Readonly<Record<string, string>> = {
+  "vcs.stateMode": "holyagent-cli state mode",
+  "vcs.stateBranch": "holyagent-cli state branch",
+}
 
 /**
  * Refuses a change that the loader would ignore, naming what to do instead: a project file's value
  * for a setting only the user decides, and a project file's attempt to turn on a setting the user
- * file switched off for good. Nothing is checked at user scope.
+ * file switched off for good. At user scope only the two settings of where state goes are refused,
+ * since `state/settings.ts` reads them from the project's file and the git config alone; an unset
+ * (`value` undefined) still clears one written before.
  */
 export const refuseIgnored = (
   key: SettingKey,
@@ -525,12 +556,22 @@ export const refuseIgnored = (
   user: unknown,
   userPath: string,
 ) => {
-  if (scope === "user") return Effect.void
+  if (scope === "user") {
+    const command = STATE_COMMANDS[key.path]
+    return command === undefined || value === undefined
+      ? Effect.void
+      : Effect.fail(
+          new SettingRefused({
+            message: `${key.path} is not read from the user's config, so a value there would be ignored`,
+            hint: `Run \`${command} <value>\` for your own choice in this project, or add --scope project to set it for everyone who works on it.`,
+          }),
+        )
+  }
   if (key.userOnly)
     return Effect.fail(
       new SettingRefused({
         message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,
-        hint: "Leave out --project to change it in your own config file.",
+        hint: "Leave out --scope project to change it in your own config file.",
       }),
     )
   const locked = lockedOffValue(key.segments)
@@ -538,7 +579,7 @@ export const refuseIgnored = (
     return Effect.fail(
       new SettingRefused({
         message: `${key.path} is switched off for good in ${userPath}, so the project file cannot turn it on`,
-        hint: "Change it in your own config file (leave out --project), or set the off value here.",
+        hint: "Change it in your own config file (leave out --scope project), or set the off value here.",
       }),
     )
   return Effect.void
@@ -604,7 +645,7 @@ const apply = (
     if (scope === "project" && root === undefined)
       return yield* new Usage({
         message: "There is no project to write to",
-        hint: "Run the command inside the project, or leave out --project.",
+        hint: "Run the command inside the project, or leave out --scope project.",
       })
     const layers = yield* readConfigLayers({
       projectDirectories: projectDirectories(sources),

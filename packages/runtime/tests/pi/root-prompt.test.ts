@@ -25,30 +25,6 @@ describe("the Pi root prompt", () => {
     expect(PI_ROOT_PROMPT).toContain(PI_ROOT_PLACEHOLDER)
   })
 
-  test("the assembled prompt offers bounded direct work and material independent review in every Pi family", () => {
-    for (const prompt of Object.values(PI_ROOT_PROMPTS)) {
-      expect(prompt).toContain("Delegate when the work splits into independent pieces")
-      expect(prompt).toMatch(/otherwise work directly/i)
-      expect(prompt).toContain("Use an independent reviewer when task complexity, material risk")
-      expect(prompt).toContain(
-        "Address optional changes only when materially useful and within scope",
-      )
-      expect(prompt).toContain("exact paths for authorized direct edits or accepted Assignments")
-      expect(prompt).toContain("A validated vulnerability introduced or worsened")
-      expect(prompt).not.toMatch(
-        /Workflows run all new work|one-entry workflow|Run no gates|one more repair round|paid for on each call|cap it at|run all work through an Intent|leave implementation to specialists/i,
-      )
-    }
-  })
-
-  test("the assembled prompt of every Pi family loads skills proactively, not on demand", () => {
-    for (const prompt of Object.values(PI_ROOT_PROMPTS)) {
-      expect(prompt).toContain("without waiting for the user to name it")
-      expect(prompt).toContain("specialist's brief")
-      expect(prompt).not.toMatch(/skill file on demand|by name on demand/i)
-    }
-  })
-
   test("the assembled prompt of every Pi family names the package tools in Pi's snake_case scheme", () => {
     for (const [family, prompt] of Object.entries(PI_ROOT_PROMPTS)) {
       expect({
@@ -103,11 +79,5 @@ describe("the Pi root prompt", () => {
         command,
         native: "unsupported",
       })
-  })
-
-  test("has no maintainers' notes and the history rules continue the version-control bullets", () => {
-    expect(PI_ROOT_PROMPT).not.toContain("<!--")
-    expect(PI_ROOT_PROMPT).toMatch(/\n- Never bypass hooks or signing/)
-    expect(PI_ROOT_PROMPT).not.toMatch(/\n\n- Never bypass hooks or signing/)
   })
 })

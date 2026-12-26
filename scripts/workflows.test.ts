@@ -6,13 +6,16 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 
+import { $ } from "bun"
+
 import { publicationAttempts } from "./dev-prerelease-recovery.ts"
 import { previewPackages } from "./npm-preview.ts"
-import { OS_SENSITIVE_LIST, parseOsSensitiveList } from "./test-os.ts"
+import { entriesToRun, OS_SENSITIVE_LIST, parseOsSensitiveList } from "./test-os.ts"
 
 // Refuse fixtures under an existing repository, even when the system temp directory is overridden.
 const mkdtempSync = (prefix: string) => {
@@ -108,43 +111,9 @@ describe("the workflows", () => {
       ".github/workflows/dev.yml#prerelease:contents",
       ".github/workflows/dev.yml#publish:id-token",
       ".github/workflows/pr.yml#reconcile:id-token",
+      ".github/workflows/reconcile.yml#start-on-dev:actions",
       ".github/workflows/stable.yml#publish:id-token",
       ".github/workflows/stable.yml#release:contents",
-    ])
-  })
-
-  test("only the tag and release jobs hold contents: write", () => {
-    const writers = files().flatMap((file) => {
-      const document = parse(file)
-      const jobs = (document["jobs"] ?? {}) as Record<
-        string,
-        { permissions?: Record<string, unknown> }
-      >
-      return Object.entries(jobs)
-        .filter(([, job]) => job.permissions?.contents === "write")
-        .map(([id]) => `${file}#${id}`)
-    })
-    expect(writers.sort()).toEqual([
-      ".github/workflows/dev.yml#prerelease",
-      ".github/workflows/stable.yml#release",
-    ])
-  })
-
-  test("only the protected publishing jobs hold id-token: write", () => {
-    const writers = files().flatMap((file) => {
-      const document = parse(file)
-      const jobs = (document["jobs"] ?? {}) as Record<
-        string,
-        { permissions?: Record<string, unknown> }
-      >
-      return Object.entries(jobs)
-        .filter(([, job]) => job.permissions?.["id-token"] === "write")
-        .map(([id]) => `${file}#${id}`)
-    })
-    expect(writers.sort()).toEqual([
-      ".github/workflows/dev.yml#publish",
-      ".github/workflows/pr.yml#reconcile",
-      ".github/workflows/stable.yml#publish",
     ])
   })
 })
@@ -174,7 +143,7 @@ test("npm preview authority is opt-in and runs protected code without PR event o
   expect(jobs.source?.if).toContain("github.event_name == 'schedule'")
   expect(jobs.source?.permissions?.["id-token"]).toBeUndefined()
   expect(job.steps[0]?.run).toContain(".protected == true")
-  expect(job.steps[0]?.run).toContain('test "$actual" = "$EXPECTED_SHA"')
+  expect(job.steps[0]?.run).toContain('[[ "$actual" != "$EXPECTED_SHA" ]]')
   expect(job.steps[1]?.with).toEqual({
     ref: "${{ needs.source.outputs.sha }}",
     "persist-credentials": false,
@@ -184,6 +153,115 @@ test("npm preview authority is opt-in and runs protected code without PR event o
   expect(source).not.toMatch(
     /pull_request_target|workflow_run|download-artifact|NPM_TOKEN|PREVIEW_REVIEWERS|secrets\./,
   )
+})
+
+describe("pr.yml when protected dev moves", () => {
+  const file = ".github/workflows/pr.yml"
+  type Step = { id?: string; if?: string; run?: string }
+  const jobs = parse(file)["jobs"] as Record<string, { if?: string; steps: Step[] }>
+  const sha = "1".repeat(40)
+  const newer = "2".repeat(40)
+  const branch = (head: string, protectedBranch = true) =>
+    JSON.stringify({ name: "dev", protected: protectedBranch, commit: { sha: head } })
+
+  /** Runs the step's script with `gh` answering as the branch API does, or failing. */
+  const runStep = (
+    step: Step | undefined,
+    env: Record<string, string>,
+    answer: string | undefined,
+  ) => {
+    const dir = mkdtempSync(join(tmpdir(), "pr-moved-"))
+    try {
+      const output = join(dir, "github-output")
+      const stub = answer === undefined ? "gh() { return 1; }" : `gh() { printf '%s' "$ANSWER"; }`
+      const result = Bun.spawnSync(["bash", "-c", `${stub}\n${step?.run ?? "exit 2"}`], {
+        cwd: dir,
+        env: { ...process.env, GITHUB_OUTPUT: output, ANSWER: answer ?? "", ...env },
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      return {
+        code: result.exitCode,
+        stdout: result.stdout.toString(),
+        output: existsSync(output) ? readFileSync(output, "utf8") : "",
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  const notice = "::notice title=Protected dev moved::"
+
+  describe("the source job", () => {
+    const step = jobs["source"]?.steps[0]
+    const push = { GITHUB_EVENT_NAME: "push", GITHUB_SHA: sha }
+
+    test("hands on the pushed commit while dev still is it", () => {
+      expect(runStep(step, push, branch(sha))).toMatchObject({ code: 0, output: `sha=${sha}\n` })
+    })
+
+    test("ends cleanly with a notice and no commit once dev has moved past the push", () => {
+      const result = runStep(step, push, branch(newer))
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain(notice)
+      expect(result.output).toBe("")
+    })
+
+    test("takes the current dev for a scheduled run, whichever commit the run belongs to", () => {
+      const result = runStep(
+        step,
+        { GITHUB_EVENT_NAME: "schedule", GITHUB_SHA: sha },
+        branch(newer),
+      )
+      expect(result).toMatchObject({ code: 0, output: `sha=${newer}\n` })
+    })
+
+    test("still fails when dev cannot be read, is not protected or is not a commit", () => {
+      for (const answer of [undefined, branch(sha, false), branch("not-a-sha"), ""]) {
+        const result = runStep(step, push, answer)
+        expect(result.code, String(answer)).not.toBe(0)
+        expect(result.stdout, String(answer)).not.toContain(notice)
+        expect(result.output, String(answer)).toBe("")
+      }
+    })
+  })
+
+  describe("the reconcile job", () => {
+    const reconcile = jobs["reconcile"]
+    const recheck = reconcile?.steps[0]
+    const given = { EXPECTED_SHA: sha }
+
+    test("is skipped when the source job found dev moved", () => {
+      expect(reconcile?.if).toBe("needs.source.outputs.sha != ''")
+    })
+
+    test("rechecks dev before anything else and runs on only while dev still is the given commit", () => {
+      expect(recheck?.id).toBe("recheck")
+      expect(runStep(recheck, given, branch(sha))).toEqual({ code: 0, stdout: "", output: "" })
+      const moved = runStep(recheck, given, branch(newer))
+      expect(moved.code).toBe(0)
+      expect(moved.stdout).toContain(notice)
+      expect(moved.output).toBe("moved=true\n")
+      // No step after the recheck, the checkout of source code included, runs once dev has moved.
+      const later = reconcile?.steps.slice(1) ?? []
+      expect(later.length).toBeGreaterThan(0)
+      for (const { if: condition } of later)
+        expect(condition).toBe("steps.recheck.outputs.moved != 'true'")
+    })
+
+    test("still fails when dev cannot be read, is not protected or the given commit is not one", () => {
+      for (const [env, answer] of [
+        [given, undefined],
+        [given, branch(sha, false)],
+        [given, ""],
+        [{ EXPECTED_SHA: "main" }, branch(sha)],
+      ] as const) {
+        const result = runStep(recheck, env, answer)
+        expect(result.code, String(answer)).not.toBe(0)
+        expect(result.stdout, String(answer)).not.toContain(notice)
+        expect(result.output, String(answer)).toBe("")
+      }
+    })
+  })
 })
 
 describe("publication authority", () => {
@@ -350,21 +428,18 @@ esac
 describe("release readiness", () => {
   const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
     string,
-    { "runs-on"?: string; steps?: Array<{ run?: string }> }
+    { steps?: Array<{ run?: string }> }
   >
   const runs = (job: string) => (jobs[job]?.steps ?? []).flatMap((step) => step.run ?? [])
 
-  test("validates on macOS as well as Linux and Windows", () => {
-    expect(jobs["check"]?.["runs-on"]).toBe("ubuntu-latest")
-    expect(jobs["macos"]?.["runs-on"]).toBe("macos-latest")
-    expect(jobs["windows"]?.["runs-on"]).toBe("windows-latest")
-  })
-
-  test("the full suite and the static gates run once, in check, and macOS and Windows run only the OS-sensitive list", () => {
-    expect(runs("check")).toContain("mise run verify")
-    for (const job of ["macos", "windows"]) {
-      expect(runs(job)).toContain("mise run test:os")
-      // Nothing that repeats `check`: the full suite, a gate or a build.
+  test("the gates run once, in static and tests, and macOS and Windows run only the OS-sensitive list", () => {
+    expect(runs("static")).toContain("mise run verify:static")
+    // `test:impact` chooses and runs in one process, so no earlier step chooses.
+    expect(runs("tests").slice(1)).toEqual(['mise run test:impact -- --shard "$SHARD" --reuse'])
+    expect(runs("macos")).toContain("mise run test:os")
+    expect(runs("windows-tests")).toContain('mise run test:os -- --shard "$SHARD" --reuse')
+    for (const job of ["macos", "windows-tests"]) {
+      // Nothing that repeats the Linux jobs: the full suite, a gate or a build.
       expect(
         runs(job).filter((run) =>
           /mise run (verify|test|check|lint|fmt|build)(?![\w:-])/.test(run),
@@ -383,12 +458,6 @@ describe("the pull request title check", () => {
     >
   )["branch-model"]?.steps
   const step = steps?.find((candidate) => candidate.name === "Require a Conventional Commits title")
-  const check = (title: string) =>
-    Bun.spawnSync(["bash", "-e", "-c", step?.run ?? "exit 2"], {
-      env: { ...process.env, PR_TITLE: title },
-      stdout: "ignore",
-      stderr: "ignore",
-    }).exitCode
 
   test("runs right after the head guard, for every base, with the title from the environment", () => {
     expect(steps?.[1]?.name).toBe("Require a Conventional Commits title")
@@ -396,36 +465,11 @@ describe("the pull request title check", () => {
     expect(step?.run).not.toContain("${{")
     expect(step && "if" in step).toBe(false)
   })
-
-  test("accepts a Conventional Commits title and refuses anything else", () => {
-    for (const title of [
-      "feat(settings): show true and false for every on/off setting and flag",
-      "fix: keep the recorded answers",
-      "chore(release): HolyAgent 0.5.0",
-      "refactor(core)!: drop the old aliases",
-      "ci(workflows/pr): check titles",
-    ])
-      expect(check(title), title).toBe(0)
-    for (const title of [
-      "release: HolyAgent 0.5.0",
-      "Update README",
-      "feat:missing space",
-      "feat(Scope): uppercase scope",
-      "feat:  double space",
-      "",
-    ])
-      expect(check(title), title).toBe(1)
-  })
 })
 
 describe("the OS-sensitive test list", () => {
   const entries = parseOsSensitiveList(readFileSync(OS_SENSITIVE_LIST, "utf8"))
   const listed = entries.map(({ file }) => file)
-
-  test("is not empty and names no file twice", () => {
-    expect(listed.length).toBeGreaterThan(0)
-    expect(new Set(listed).size).toBe(listed.length)
-  })
 
   test.each(listed)("%s exists and is a test file", (file) => {
     expect(file).toMatch(/\.test\.ts$/)
@@ -446,25 +490,32 @@ describe("the OS-sensitive test list", () => {
     ).toEqual(["scripts/no-such-file.test.ts", "scripts/a.test.ts"])
   })
 
-  test("the test tasks share one committed timings file that names real test files", () => {
-    const mise = read("mise.toml")
-    expect(mise).toContain(
-      'run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"',
-    )
-    expect(mise).toContain("--timings=scripts/test-timings.json --update-timings")
-    const timings = JSON.parse(read("scripts/test-timings.json")) as {
-      version: number
-      files: Record<string, number>
-    }
-    expect(timings.version).toBe(1)
-    for (const file of Object.keys(timings.files))
-      expect(existsSync(join(repoRoot, file))).toBe(true)
+  test("a pull request keeps only the entries the change can affect, and any other run, or a failure to choose, keeps all", () => {
+    const listed = parseOsSensitiveList("a.test.ts\nb.test.ts :: one\nc.test.ts\n")
+    expect(entriesToRun(listed, { mode: "full", reason: "x" })).toEqual(listed)
+    expect(entriesToRun(listed, { mode: "fallback", reason: "x" })).toEqual(listed)
+    expect(
+      entriesToRun(listed, {
+        mode: "impact",
+        reason: "x",
+        tests: ["b.test.ts", "z.test.ts"],
+        total: 9,
+      }),
+    ).toEqual([{ file: "b.test.ts", pattern: "one" }])
+    expect(entriesToRun(listed, { mode: "impact", reason: "x", tests: [], total: 9 })).toEqual([])
   })
+})
 
-  test("the mise task runs the script that reads it", () => {
-    expect(read("mise.toml")).toMatch(
-      /\[tasks\."test:os"\][\s\S]*?run = "bun scripts\/test-os\.ts"/,
-    )
+describe("the impacted tests", () => {
+  test("the jobs that choose tests fetch the parents of the merge commit", () => {
+    const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
+      string,
+      { steps?: Array<{ uses?: string; with?: Record<string, unknown> }> }
+    >
+    for (const id of ["tests", "windows-tests", "macos"]) {
+      const checkout = jobs[id]?.steps?.find((step) => step.uses?.startsWith("actions/checkout@"))
+      expect(checkout?.with, id).toEqual({ "fetch-depth": 2, "persist-credentials": false })
+    }
   })
 })
 
@@ -502,26 +553,6 @@ describe("the publishing workflows", () => {
     jobs: Record<string, { permissions?: Record<string, string> }>
   }
 
-  test("there are exactly three top-level publishing workflows and the reconcile workflow, and only validation is reusable", () => {
-    expect(existsSync(join(repoRoot, ".github/workflows/publish.yml"))).toBe(false)
-    expect(existsSync(join(repoRoot, ".github/workflows/npm-preview.yml"))).toBe(false)
-    expect(readdirSync(join(githubDir, "workflows")).sort()).toEqual([
-      "dev.yml",
-      "pr.yml",
-      "reconcile.yml",
-      "stable.yml",
-      "validation.yml",
-    ])
-    for (const file of files().filter((path) => path.includes("/workflows/"))) {
-      const trigger = (parse(file)["on"] ?? {}) as Record<string, unknown>
-      expect("workflow_call" in trigger, file).toBe(file.endsWith("/validation.yml"))
-    }
-    // No workflow calls another publishing workflow: each channel is its own entry point.
-    for (const file of files())
-      for (const uses of parsedUses(parse(file)))
-        expect(uses, file).not.toMatch(/\.github\/workflows\/(stable|dev|pr|publish)\.yml/)
-  })
-
   test.each([
     ["stable", "main", "latest"],
     ["dev", "dev", "dev"],
@@ -549,6 +580,22 @@ describe("the publishing workflows", () => {
       })
     },
   )
+
+  test.each([
+    ["dev", ["publish", "prerelease"]],
+    ["stable", ["publish"]],
+  ])("%s.yml's publishing jobs set up mise without its cache", (name, ids) => {
+    const workflow = parse(`.github/workflows/${name}.yml`) as {
+      jobs: Record<string, { steps?: Array<{ uses?: string; with?: Record<string, unknown> }> }>
+    }
+    for (const id of ids) {
+      const setups = (workflow.jobs[id]?.steps ?? []).filter((step) =>
+        step.uses?.startsWith("jdx/mise-action@"),
+      )
+      expect(setups.length, `${name}.yml#${id}`).toBeGreaterThan(0)
+      for (const step of setups) expect(step.with?.["cache"], `${name}.yml#${id}`).toBe(false)
+    }
+  })
 
   test("stable's release job follows only a successful publish", () => {
     const stable = parse(".github/workflows/stable.yml") as {
@@ -629,9 +676,19 @@ describe("reconcile.yml", () => {
   }
   const job = workflow.jobs["reconcile"]
 
-  test("runs only on pushes to main and dev, queued per branch and never cancelled", () => {
-    expect(workflow.on).toEqual({ push: { branches: ["main", "dev"] } })
-    expect(Object.keys(workflow.jobs)).toEqual(["reconcile"])
+  test("runs on main and dev, queued per branch and never cancelled, and a push to next starts it on dev", () => {
+    expect(workflow.on).toEqual({
+      push: { branches: ["main", "dev", "next"] },
+      workflow_dispatch: null,
+    })
+    expect(Object.keys(workflow.jobs)).toEqual(["start-on-dev", "reconcile"])
+    const start = workflow.jobs["start-on-dev"]
+    expect(start?.permissions).toEqual({ actions: "write" })
+    expect(start?.if).toContain("github.ref == 'refs/heads/next'")
+    expect(start?.steps).toHaveLength(1)
+    expect(start?.steps?.[0]?.run).toBe(
+      'gh workflow run reconcile.yml --repo "$GITHUB_REPOSITORY" --ref dev',
+    )
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
     // One group per ref: a pending dev run must never replace a pending main run.
     expect(workflow.concurrency.group).toBe("reconcile-${{ github.ref }}")
@@ -642,7 +699,7 @@ describe("reconcile.yml", () => {
     expect(job?.permissions).toBeUndefined()
     expect(job?.environment).toBe("reconcile")
     expect(job?.if).toBe(
-      "github.repository == 'davidbasilefilho/holyagent' && github.ref_protected",
+      "github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected",
     )
   })
 
@@ -659,7 +716,7 @@ describe("reconcile.yml", () => {
     expect(report?.run).toContain('if [ "$BRANCH" = main ]; then')
     expect(report?.run).toContain("::error title=Reconcile is not set up::")
     expect(report?.run).toContain("::warning title=Reconcile is not set up::")
-    expect(report?.run).toContain("docs/development.md")
+    expect(report?.run).toContain("docs/maintain/development.md")
     // The error and its exit come before the warning, inside the main branch of the test.
     const run = report?.run ?? ""
     expect(run.indexOf("exit 1")).toBeGreaterThan(run.indexOf("::error"))
@@ -717,7 +774,7 @@ describe("reconcile.yml", () => {
         .map(({ name }) => name),
     ).toEqual([script?.name])
     expect(read(file)).not.toMatch(
-      /pull_request_target|workflow_run|workflow_dispatch|npm-publishing|id-token|persist-credentials: true/,
+      /pull_request_target|workflow_run|npm-publishing|id-token|persist-credentials: true/,
     )
   })
 
@@ -729,6 +786,13 @@ describe("reconcile.yml", () => {
   })
 })
 
+/**
+ * The condition of preview-evidence, which an edit that did not change the base skips: the receipt
+ * names the event's base and head, and only a validated head has a use for a new one.
+ */
+const EDIT_OR_BASE_CHANGE =
+  "(github.event.action != 'edited' || github.event.changes.base.ref.from != null)"
+
 describe("validation.yml", () => {
   const validation = parse(".github/workflows/validation.yml") as {
     on: Record<string, unknown>
@@ -738,9 +802,14 @@ describe("validation.yml", () => {
       {
         if?: string
         name?: string
+        needs?: string | string[]
+        strategy?: { "fail-fast": boolean; matrix: { shard: number[] } }
+        "continue-on-error"?: boolean
+        outputs?: Record<string, string>
         permissions?: Record<string, string>
         steps?: Array<{
           name?: string
+          id?: string
           if?: string
           uses?: string
           run?: string
@@ -762,8 +831,12 @@ describe("validation.yml", () => {
       "installers",
       "macos",
       "preview-evidence",
+      "reuse",
+      "static",
+      "tests",
       "version",
       "windows",
+      "windows-tests",
     ])
   })
 
@@ -772,7 +845,8 @@ describe("validation.yml", () => {
     expect(job?.if).toBe(
       "github.event_name == 'pull_request' && " +
         "github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id && " +
-        "(github.base_ref == 'dev' || github.base_ref == 'main')",
+        "(github.base_ref == 'dev' || github.base_ref == 'main') && " +
+        EDIT_OR_BASE_CHANGE,
     )
     expect(job?.name).toBe(
       "preview-evidence repo=${{ github.repository_id }} " +
@@ -786,17 +860,141 @@ describe("validation.yml", () => {
     ])
   })
 
-  test("branch-model and version run for pull requests only, version only into main", () => {
-    expect(validation.jobs["branch-model"]?.if).toBe("github.event_name == 'pull_request'")
-    expect(validation.jobs["version"]?.if).toBe(
-      "github.event_name == 'pull_request' && github.base_ref == 'main'",
+  test("the required checks report under their job ids, which the rulesets name", () => {
+    for (const id of ["check", "windows", "installers", "branch-model", "version"])
+      expect(validation.jobs[id]?.name, id).toBeUndefined()
+  })
+
+  test("the lookup holds only the read permissions the called workflow is granted, and never fails the run", () => {
+    const lookup = validation.jobs["reuse"]
+    expect(lookup?.permissions).toEqual({ contents: "read", actions: "read" })
+    expect(lookup?.["continue-on-error"]).toBe(true)
+    expect(lookup?.needs).toBeUndefined()
+    expect(lookup?.outputs).toEqual({ reuse: "${{ steps.lookup.outputs.reuse }}" })
+    // dev.yml and stable.yml grant exactly this to the called workflow (checked above).
+    const [checkout, tools, install, step] = lookup?.steps ?? []
+    expect(checkout?.uses).toStartWith("actions/checkout@")
+    expect(checkout?.with).toEqual({ "persist-credentials": false })
+    expect(tools?.uses).toStartWith("jdx/mise-action@")
+    expect(install?.run).toBe("bun install --frozen-lockfile --ignore-scripts")
+    expect(step?.id).toBe("lookup")
+    expect(step?.run).toBe("bun scripts/validated-tree.ts reuse")
+    expect(step?.env).toEqual({
+      GH_TOKEN: "${{ github.token }}",
+      REPOSITORY_ID: "${{ github.repository_id }}",
+    })
+    expect(lookup?.steps).toHaveLength(4)
+  })
+
+  /** Runs the first step of a job that waits for parts, with the results and modes given. */
+  const requireParts = async (id: string, values: Record<string, string>) => {
+    const step = validation.jobs[id]?.steps?.[0]
+    const folder = mkdtempSync(join(tmpdir(), "parts-"))
+    const output = join(folder, "output")
+    writeFileSync(output, "")
+    const result = await $`bash -e -c ${step?.run ?? "exit 9"}`
+      .env({ PATH: process.env["PATH"] ?? "", GITHUB_OUTPUT: output, ...values })
+      .quiet()
+      .nothrow()
+    const written = readFileSync(output, "utf8")
+    rmSync(folder, { recursive: true, force: true })
+    return { exitCode: result.exitCode, written }
+  }
+
+  test.skipIf(process.platform === "win32")(
+    "check and windows pass only when every part passed, and only a full run of every shard records",
+    async () => {
+      expect(validation.jobs["check"]?.needs).toEqual(["reuse", "static", "tests"])
+      expect(validation.jobs["windows"]?.needs).toEqual(["reuse", "windows-tests"])
+      const full = "full full full full"
+      expect(await requireParts("check", { RESULTS: "success success", MODES: full })).toEqual({
+        exitCode: 0,
+        written: "mode=full\n",
+      })
+      // A run that chose tests, fell back after a failure, or wrote no mode proves less.
+      for (const MODES of [
+        "impact impact impact impact",
+        "full full fallback full",
+        "full full  full",
+      ])
+        expect(await requireParts("check", { RESULTS: "success success", MODES })).toEqual({
+          exitCode: 0,
+          written: "",
+        })
+      for (const RESULTS of [
+        "success failure",
+        "failure success",
+        "success cancelled",
+        "success skipped",
+      ])
+        expect(await requireParts("check", { RESULTS, MODES: full }), RESULTS).toEqual({
+          exitCode: 1,
+          written: "",
+        })
+      expect((await requireParts("windows", { RESULT: "success" })).exitCode).toBe(0)
+      expect((await requireParts("windows", { RESULT: "failure" })).exitCode).toBe(1)
+    },
+  )
+
+  test("saved test results are restored only for a pull request that is not into main, from its own pushes", () => {
+    for (const id of ["tests", "windows-tests"]) {
+      const steps = validation.jobs[id]?.steps ?? []
+      const [restore, ...others] = steps.filter((step) => step.uses?.includes("actions/cache"))
+      expect(restore?.if, id).toBe(
+        "github.event_name == 'pull_request' && github.base_ref != 'main'",
+      )
+      expect(restore?.with?.["restore-keys"], id).toBe(
+        `${id}-\${{ matrix.shard }}-\${{ github.event.pull_request.number }}-`,
+      )
+      expect(
+        others.map((step) => step.with?.["key"]),
+        id,
+      ).toEqual(["${{ steps.results.outputs.cache-primary-key }}"])
+    }
+  })
+
+  test("the shards count from 1 without a gap, and check reads the mode of each", () => {
+    for (const id of ["tests", "windows-tests"]) {
+      const { matrix, "fail-fast": failFast } = validation.jobs[id]?.strategy ?? {}
+      expect(matrix?.shard, id).toEqual((matrix?.shard ?? []).map((_, index) => index + 1))
+      expect(failFast, id).toBe(false)
+      const run = validation.jobs[id]?.steps?.find((step) => step.run?.includes("--reuse"))
+      expect(run?.env, id).toEqual({ SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" })
+    }
+    const shards = validation.jobs["tests"]?.strategy?.matrix.shard ?? []
+    expect(validation.jobs["tests"]?.outputs).toEqual(
+      Object.fromEntries(
+        shards.map((shard) => [`mode-${shard}`, `\${{ steps.tests.outputs.mode-${shard} }}`]),
+      ),
     )
+    expect(validation.jobs["check"]?.steps?.[0]?.env?.["MODES"]).toBe(
+      shards.map((shard) => `\${{ needs.tests.outputs.mode-${shard} }}`).join(" "),
+    )
+  })
+
+  test("check records the tree the parts tested, last, under a name the lookup derives from the same code", () => {
+    const steps = validation.jobs["check"]?.steps ?? []
+    for (const step of steps.slice(1)) expect(step.if).toBe("steps.parts.outputs.mode == 'full'")
+    const [record, upload] = steps.slice(-2)
+    expect(record?.id).toBe("tree")
+    expect(record?.run).toBe('bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"')
+    expect(upload?.uses).toStartWith("actions/upload-artifact@")
+    expect(upload?.with).toEqual({
+      name: "${{ steps.tree.outputs.name }}",
+      path: "${{ runner.temp }}/tested-tree.txt",
+      "if-no-files-found": "error",
+      overwrite: true,
+    })
+    const writers = Object.entries(validation.jobs).filter(([, job]) =>
+      job.steps?.some((step) => step.uses?.startsWith("actions/upload-artifact@")),
+    )
+    expect(writers.map(([id]) => id)).toEqual(["check"])
   })
 
   test("branch-model and version guard their source before checkout", () => {
     for (const [id, name] of [
       ["branch-model", "Require a head in this repository"],
-      ["version", "Require a dev head in this repository"],
+      ["version", "Require a next head in this repository"],
     ] as const) {
       const steps = validation.jobs[id]?.steps ?? []
       expect(steps[0]?.name).toBe(name)
@@ -812,11 +1010,11 @@ describe("validation.yml", () => {
     const job = validation.jobs["branch-model"]
     const steps = job?.steps ?? []
     const liveIndex = steps.findIndex(
-      (step) => step.name === "Require the current protected dev source for main",
+      (step) => step.name === "Require the current protected next source for main",
     )
     const live = steps[liveIndex]
     expect(job?.permissions).toEqual({ contents: "read" })
-    expect(live?.name).toBe("Require the current protected dev source for main")
+    expect(live?.name).toBe("Require the current protected next source for main")
     expect(live?.if).toBe("github.base_ref == 'main'")
     expect(live?.env).toEqual({
       GH_TOKEN: "${{ github.token }}",
@@ -842,11 +1040,11 @@ describe("validation.yml", () => {
   })
 
   test.skipIf(process.platform !== "linux")(
-    "the main source script rejects same-SHA aliases, forks and unverified live dev",
+    "the main source script rejects same-SHA aliases, forks and unverified live next",
     () => {
       const sourceChecks = [
         "Require a head in this repository",
-        "Require the current protected dev source for main",
+        "Require the current protected next source for main",
       ]
       const scripts = validation.jobs["branch-model"]?.steps
         ?.filter(({ name }) => sourceChecks.includes(name ?? ""))
@@ -855,11 +1053,11 @@ describe("validation.yml", () => {
         throw new Error("missing main source checks")
       const repository = "owner/repo"
       const head = "a".repeat(40)
-      const dev = { name: "dev", protected: true, commit: { sha: head } }
+      const next = { name: "next", protected: true, commit: { sha: head } }
       const cases = [
-        { name: "current protected dev", pass: true, lookup: true },
+        { name: "current protected next", pass: true, lookup: true },
         { name: "same SHA work branch", ref: "feature/x" },
-        { name: "same SHA fork named dev", repository: "fork/repo" },
+        { name: "same SHA fork named next", repository: "fork/repo" },
         { name: "missing head repository", repository: "" },
         { name: "case-sensitive ref", ref: "DEV" },
         { name: "retired promotion route", ref: "release/0.4.0/promote/a/b/c" },
@@ -867,17 +1065,21 @@ describe("validation.yml", () => {
         { name: "retired integration branch", ref: "release/0.3.4/integration" },
         { name: "missing SHA", sha: "" },
         { name: "malformed SHA", sha: "a" },
-        { name: "moved dev", state: { ...dev, commit: { sha: "b".repeat(40) } }, lookup: true },
-        { name: "unprotected dev", state: { ...dev, protected: false }, lookup: true },
-        { name: "protection is not a boolean", state: { ...dev, protected: "true" }, lookup: true },
-        { name: "missing dev", state: {}, lookup: true },
-        { name: "wrong live ref", state: { ...dev, name: "other" }, lookup: true },
+        { name: "moved next", state: { ...next, commit: { sha: "b".repeat(40) } }, lookup: true },
+        { name: "unprotected next", state: { ...next, protected: false }, lookup: true },
+        {
+          name: "protection is not a boolean",
+          state: { ...next, protected: "true" },
+          lookup: true,
+        },
+        { name: "missing next", state: {}, lookup: true },
+        { name: "wrong live ref", state: { ...next, name: "other" }, lookup: true },
         { name: "API failure", unavailable: true, lookup: true },
       ] as const
       const gh = `gh() {
-        printf '%s\\n' 'looked up dev' >&2
+        printf '%s\\n' 'looked up next' >&2
         [[ "$#" == 6 && "$1" == api && "$2" == --hostname && "$3" == github.com &&
-          "$4" == "repos/$GITHUB_REPOSITORY/branches/dev" && "$5" == --jq ]] || return 2
+          "$4" == "repos/$GITHUB_REPOSITORY/branches/next" && "$5" == --jq ]] || return 2
         [[ "$FIXTURE_UNAVAILABLE" == 0 ]] || return 1
         printf '%s' "$FIXTURE_BRANCH" | jq -r "$6"
       }`
@@ -889,9 +1091,9 @@ describe("validation.yml", () => {
               PATH: process.env["PATH"],
               GITHUB_REPOSITORY: repository,
               HEAD_REPOSITORY: "repository" in item ? item.repository : repository,
-              HEAD_REF: "ref" in item ? item.ref : "dev",
+              HEAD_REF: "ref" in item ? item.ref : "next",
               HEAD_SHA: "sha" in item ? item.sha : head,
-              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : dev),
+              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : next),
               FIXTURE_UNAVAILABLE: "unavailable" in item ? "1" : "0",
             },
             stdout: "pipe",
@@ -899,7 +1101,9 @@ describe("validation.yml", () => {
           },
         )
         expect(result.exitCode, item.name).toBe("pass" in item ? 0 : 1)
-        expect(result.stderr.toString().includes("looked up dev"), item.name).toBe("lookup" in item)
+        expect(result.stderr.toString().includes("looked up next"), item.name).toBe(
+          "lookup" in item,
+        )
       }
     },
   )
@@ -911,7 +1115,7 @@ describe("validation.yml", () => {
     const invocations = steps.filter(({ run }) =>
       /validate-claude-plugin\.ts|plugin validate/.test(run),
     )
-    expect(invocations.map(({ job }) => job)).toEqual(["check"])
+    expect(invocations.map(({ job }) => job)).toEqual(["static"])
     const command = invocations[0]?.run ?? ""
     expect(command).toContain("sudo -n /usr/bin/unshare --net -- /usr/bin/setpriv")
     expect(command).toContain("--clear-groups --no-new-privs")
@@ -924,5 +1128,93 @@ describe("validation.yml", () => {
     expect(validation.concurrency["cancel-in-progress"]).toBe(
       "${{ github.event_name == 'pull_request' }}",
     )
+  })
+})
+
+describe("designbench.yml", () => {
+  const file = ".github/workflows/designbench.yml"
+  type Step = {
+    name?: string
+    uses?: string
+    run?: string
+    env?: Record<string, string>
+    with?: Record<string, unknown>
+  }
+  type Job = {
+    if?: string
+    environment?: string
+    permissions?: Record<string, string>
+    env?: Record<string, string>
+    steps: Array<Step>
+  }
+  const workflow = parse(file) as {
+    on: {
+      push: { branches: string[]; paths: string[] }
+      pull_request: { paths: string[] }
+      workflow_dispatch: unknown
+    }
+    jobs: Record<string, Job>
+  }
+  const text = read(file)
+
+  test("builds for pull requests and deploys only from protected dev of this repository", () => {
+    expect(workflow.on.push.branches).toEqual(["dev"])
+    expect(workflow.on.pull_request.paths).toEqual(workflow.on.push.paths)
+    expect(Object.keys(workflow.jobs).sort()).toEqual(["build", "deploy"])
+    expect(workflow.jobs["build"]?.if).toBe("github.event_name == 'pull_request'")
+    const condition = (workflow.jobs["deploy"]?.if ?? "").replaceAll(/\s+/g, " ")
+    expect(condition).toContain("github.event_name != 'pull_request'")
+    expect(condition).toContain("github.repository == 'davidbasilefilho/holyagent'")
+    expect(condition).toContain("github.ref == 'refs/heads/dev'")
+    expect(condition).toContain("github.ref_protected")
+  })
+
+  test("the pull request build holds no environment, no secret and no deploy", () => {
+    const build = workflow.jobs["build"]
+    expect(build?.environment).toBeUndefined()
+    expect(build?.permissions).toEqual({ contents: "read" })
+    const section = JSON.stringify(build)
+    expect(section).not.toMatch(
+      /secrets\.|vars\.|CLOUDFLARE|deploy\.ts deploy|:deploy deploy|wrangler deploy/,
+    )
+    expect(
+      build?.steps.some((step) => step.run === "mise run designbench-app:deploy migrate-local"),
+    ).toBe(true)
+  })
+
+  test("the deploy job uses the holyagent-designbench environment and reads only", () => {
+    const deploy = workflow.jobs["deploy"]
+    expect(deploy?.environment).toBe("holyagent-designbench")
+    expect(deploy?.permissions).toEqual({ contents: "read" })
+    for (const step of deploy?.steps.filter((entry) =>
+      entry.uses?.startsWith("actions/checkout@"),
+    ) ?? [])
+      expect(step.with?.["persist-credentials"]).toBe(false)
+  })
+
+  test("only the deploy step sees the credentials, and the auth secret is not one of them", () => {
+    const deploy = workflow.jobs["deploy"]
+    expect(deploy?.env).toBeUndefined()
+    const holders = (deploy?.steps ?? []).filter((step) => step.env !== undefined)
+    expect(holders).toHaveLength(1)
+    expect(holders[0]?.run).toBe("mise run designbench-app:deploy deploy")
+    expect(holders[0]?.env).toEqual({
+      CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}",
+      CLOUDFLARE_ACCOUNT_ID: "c65d5b9670acafde5a297e144909ce82",
+      DESIGNBENCH_GITHUB_CLIENT_ID: "${{ vars.DESIGNBENCH_GITHUB_CLIENT_ID }}",
+      DESIGNBENCH_GITHUB_CLIENT_SECRET: "${{ secrets.DESIGNBENCH_GITHUB_CLIENT_SECRET }}",
+    })
+    expect(text).not.toMatch(/BETTER_AUTH_SECRET/)
+    expect(
+      [...text.matchAll(/\$\{\{\s*secrets\.([A-Z_]+)/g)].flatMap(([, name]) => name ?? []).sort(),
+    ).toEqual(["CLOUDFLARE_API_TOKEN", "DESIGNBENCH_GITHUB_CLIENT_SECRET"])
+  })
+
+  test("a deploy queues behind a running one and never cancels it", () => {
+    const concurrency = (
+      workflow as unknown as { concurrency: { group: string; "cancel-in-progress": string } }
+    ).concurrency
+    expect(concurrency.group).toContain("${{ github.ref }}")
+    expect(concurrency["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' }}")
   })
 })

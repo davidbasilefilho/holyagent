@@ -2,14 +2,25 @@ import { realpath, stat } from "node:fs/promises"
 import { release } from "node:os"
 import { isAbsolute, win32 } from "node:path"
 
-import { Effect, Option, Schema } from "effect"
-
+import { cmdExeArguments, isBatchFile } from "@holyagent/core/pi/bash/cmd.ts"
+import { spawnProcess } from "@holyagent/core/platform/index.ts"
+import {
+  BROWSE_EXTENSION_IDS,
+  BROWSE_EXTENSION_STORE,
+  findBrowseProfiles,
+  readBrowsePairing,
+} from "@holyagent/core/setup/browse.ts"
 import {
   discoverBrowsers,
   isChromiumBrowser,
   systemDefaultBrowser,
-} from "../../../core/src/setup/browser-discovery.ts"
-import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
+} from "@holyagent/core/setup/browser-discovery.ts"
+import { definedEnv, type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import { type FormChoice, localGraphicalHostUnavailable } from "@holyagent/core/setup/form.ts"
+import { hint, type Report } from "@holyagent/core/setup/report.ts"
+import { Effect, Option, Schema } from "effect"
+
 import { liveHost, stopGroup } from "../pi/browser-launch.ts"
 import {
   browseRelaySafe,
@@ -17,17 +28,7 @@ import {
   checkLocalBrowseRelay,
 } from "./browse-local-relay.ts"
 import { type BrowsePair, configureBrowse, planBrowse } from "./browse-setup.ts"
-import {
-  BROWSE_EXTENSION_IDS,
-  BROWSE_EXTENSION_STORE,
-  findBrowseProfiles,
-  readBrowsePairing,
-} from "./browse.ts"
 import { readBrowserPreference } from "./browser-preferences.ts"
-import { definedEnv, type Env, homeDirectory } from "./environment.ts"
-import { SetupFailure } from "./errors.ts"
-import { type FormChoice, localGraphicalHostUnavailable } from "./form.ts"
-import { hint, type Report } from "./report.ts"
 import { findCommand, pathWithBunBin, Shell } from "./shell.ts"
 import type { Terminal } from "./tui/session.ts"
 
@@ -247,7 +248,7 @@ const livePair: BrowsePair = (command, args, { cwd, env }) =>
       const child = yield* Effect.acquireRelease(
         Effect.try({
           try: () =>
-            Bun.spawn({
+            spawnProcess({
               cmd: [application, ...(batch?.ok === true ? batch.args : pairArgs)],
               cwd,
               env: definedEnv({ ...env, [path.key]: path.value }),
@@ -276,7 +277,7 @@ export const liveBrowseDesktop: BrowseDesktopHost = {
     Effect.gen(function* () {
       const child = yield* Effect.try({
         try: () =>
-          Bun.spawn({
+          spawnProcess({
             cmd: [command, ...args],
             cwd,
             env: browserEnvironment(env),

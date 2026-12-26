@@ -1,8 +1,8 @@
 /**
- * Refreshes the routing dataset (docs/routing-data-refresh.md): reads each component benchmark from
- * its own publisher and the cost from MyPriors in headless Chromium, computes the index by AA's
- * method and writes the four CSVs. Never run by `verify`: it needs the network and Playwright,
- * which is resolved from the environment and is not a dependency.
+ * Refreshes the routing dataset (docs/maintain/routing-data-refresh.md): reads each component
+ * benchmark from its own publisher and the cost from MyPriors in headless Chromium, computes the
+ * index by AA's method and writes the five CSVs. Never run by `verify`: it needs the network and
+ * Playwright, which is resolved from the environment and is not a dependency.
  *
  * The refresh stops without writing a CSV when a page does not answer 200, a source yields no
  * entries, a record does not decode, or a model that has values in the current CSVs has none in the
@@ -115,6 +115,24 @@ const readIfPresent = (file: string) =>
     catch: (cause) => new FileError({ file, cause }),
   })
 
+/**
+ * The wait before each MyPriors page. The site refuses pages (403) when its 16 model pages are
+ * asked for one right after another.
+ */
+const MYPRIORS_PAUSE = "20 seconds"
+
+/** The wait before a refused MyPriors page is asked for once more; a second refusal stands. */
+const MYPRIORS_RETRY = "60 seconds"
+
+/** Loads a MyPriors page after the pause, and once more, after the longer one, if it is refused. */
+export const paced = <E>(visit: Effect.Effect<Dump, E>): Effect.Effect<Dump, E> =>
+  visit.pipe(
+    Effect.delay(MYPRIORS_PAUSE),
+    Effect.flatMap((page) =>
+      page.status === 200 ? Effect.succeed(page) : visit.pipe(Effect.delay(MYPRIORS_RETRY)),
+    ),
+  )
+
 /** Loads every page in headless Chromium and saves each page's text, and the JSON URLs, to `work`. */
 export const fetchPages = (work: string) =>
   Effect.scoped(
@@ -155,7 +173,7 @@ export const fetchPages = (work: string) =>
       const scale = yield* load("scale", SOURCES.scale, 8000, undefined)
       const costs = yield* Effect.forEach(MYPRIORS_SLUGS, (slug) => {
         const url = mypriorsUrl(slug)
-        return load(`mypriors-${slug}`, url, 5000, `mp/mp-${slug}.txt`).pipe(
+        return paced(load(`mypriors-${slug}`, url, 5000, `mp/mp-${slug}.txt`)).pipe(
           Effect.map((page) => ({ slug, url, page })),
         )
       })
@@ -174,7 +192,7 @@ export interface Summary {
 }
 
 /**
- * Extracts, checks and joins the loaded pages and writes the four CSVs into `dirs.out`. Nothing is
+ * Extracts, checks and joins the loaded pages and writes the five CSVs into `dirs.out`. Nothing is
  * written to `dirs.out` unless every check passes: each page answered 200, each source yielded
  * entries, every record decoded, the join accepted the inputs, and every model that has a value in
  * the CSVs already in `dirs.out` still has one. The extracted records go to `dirs.work`.
@@ -242,12 +260,14 @@ export const refreshFrom = (
     yield* checkModelsKept(
       {
         components: yield* readIfPresent(join(dirs.out, "components.csv")),
+        aaComponents: yield* readIfPresent(join(dirs.out, "aa-components.csv")),
         cost: yield* readIfPresent(join(dirs.out, "cost.csv")),
       },
       built,
     )
 
     yield* writeFile(join(dirs.out, "components.csv"), built.components)
+    yield* writeFile(join(dirs.out, "aa-components.csv"), built.aaComponents)
     yield* writeFile(join(dirs.out, "index.csv"), built.index)
     yield* writeFile(join(dirs.out, "cost.csv"), built.cost)
     yield* writeFile(join(dirs.out, "joined.csv"), built.joined)
@@ -303,7 +323,7 @@ export const execute = (args: ReadonlyArray<string>, steps: Steps = { fetch: fet
         `unmatched, not written (add its spelling to MODELS if it is a target): ${row}`,
       )
     yield* Console.log(
-      "Next: check the CSVs by hand and update docs/routing-evidence.md (docs/routing-data-refresh.md, step 8).",
+      "Next: check the CSVs by hand and update docs/reference/routing-evidence.md (docs/maintain/routing-data-refresh.md, step 8).",
     )
   })
 

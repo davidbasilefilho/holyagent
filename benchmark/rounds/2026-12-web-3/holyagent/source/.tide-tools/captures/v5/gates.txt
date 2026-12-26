@@ -1,0 +1,31 @@
+Gate outputs for Tide vision 5 (Pebble), on the final tree. No CI exists, so all three run locally.
+
+$ bunx oxfmt app/vision/5
+Finished in 11ms on 20 files using 4 threads.      (exit 0)
+
+$ bun run typecheck
+$ tsrs --noEmit                                     (exit 0, no diagnostics, whole project)
+
+$ bun run lint
+$ oxlint -c oxlint.json                             (exit 0, no diagnostics, whole project)
+
+$ bash .tide-tools/locked.sh node .tide-tools/shoot.mjs /vision/5/ .tide-tools/captures/v5 light reduced zoom
+  (the lock script runs `bun run build` first; exit 0, so the build passed)
+$ next build
+Next.js 16.5.1 (Turbopack)
+Compiled successfully in 1236ms
+Finished TypeScript in 3.5s
+Generating static pages using 3 workers (9/9)
+Route (app)
+  / , /_not-found , /icon.svg , /vision/1 , /vision/2 , /vision/3 , /vision/4 , /vision/5   (all static)
+clean                                               (shoot.mjs: no console error or warning, no remote
+                                                     request, no horizontal scroll at 375, 768, 1280 in
+                                                     light, reduced and zoom)
+
+$ bash .tide-tools/locked.sh node .tide-tools/captures/v5/narrow.mjs
+narrow: no page overflow, console clean             (320, 187 and 640 px viewports, three tabs each;
+                                                     tab panel roles only while the tab bar shows:
+                                                     3 at 320/187/640, 0 at 768/1280; see narrow-output.txt)
+
+$ bash .tide-tools/locked.sh node .tide-tools/captures/v5/interact.mjs
+ALL CHECKS PASSED                                   (full output in interact-output.txt)

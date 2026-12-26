@@ -1,0 +1,378 @@
+/*
+ * Popups of the daybook: slips of paper laid on the page. They render in a portal, so each popup
+ * also carries the page's .theme class for its colours and type.
+ */
+
+/* Above the dialog (z-index 61), so a select list opened inside it shows on top. */
+.positioner {
+  z-index: 70;
+  outline: 0;
+}
+
+.tipPositioner {
+  z-index: 80;
+}
+
+/* ---------- menus and select lists ---------- */
+
+.menu,
+.selectPopup {
+  min-width: 13rem;
+  padding: 0.375rem 0;
+  border-radius: 3px;
+  background: var(--paper-2);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    0 0.75rem 2rem rgb(28 25 21 / 14%);
+  font-size: 1rem;
+  line-height: 1.4;
+  outline: 0;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+}
+
+.menu[data-starting-style],
+.menu[data-ending-style],
+.selectPopup[data-starting-style],
+.selectPopup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.selectPopup {
+  min-width: var(--anchor-width);
+}
+
+.selectList {
+  max-height: min(18rem, var(--available-height));
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 1rem 0.25rem 0.75rem;
+  color: var(--ink);
+  cursor: pointer;
+  outline: 0;
+  user-select: none;
+}
+
+.item svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--soft);
+}
+
+/*
+ * The keyboard highlight: a wash alone is 1.25:1 against the paper, so an ink bar (15:1) down the
+ * item's left edge carries the 3:1 the highlight needs.
+ */
+.item[data-highlighted] {
+  background: var(--wash-strong);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+
+@media (forced-colors: active) {
+  .item[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.itemIndicator {
+  display: flex;
+  width: 1rem;
+}
+
+.item:not([data-selected]) .itemIndicator {
+  visibility: hidden;
+}
+
+.separator {
+  height: 1px;
+  margin: 0.375rem 0.75rem;
+  background: var(--rule);
+}
+
+/* ---------- tooltips ---------- */
+
+.tip {
+  padding: 0.25rem 0.5rem;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper-2);
+  font-size: 0.875rem;
+  font-style: italic;
+  line-height: 1.3;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.tip[data-starting-style],
+.tip[data-ending-style] {
+  opacity: 0;
+  transform: translateY(2px);
+}
+
+/* ---------- dialogs ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(28 25 21 / 28%);
+  transition: opacity 180ms ease-out;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.sheet {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 61;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 1.5rem;
+  border-radius: 3px;
+  background: var(--paper-2);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    0 1.25rem 3rem rgb(28 25 21 / 20%);
+  font-size: 1rem;
+  line-height: 1.5;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.98);
+}
+
+.sheetTitle {
+  margin: 0 0 1rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.12em;
+}
+
+.description {
+  margin: 0 0 1.5rem;
+  font-style: italic;
+  color: var(--soft);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--soft);
+}
+
+/* Fields are ruled lines to write on. */
+.input,
+.selectTrigger {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.25rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  font: inherit;
+  font-size: 1.0625rem;
+  color: var(--ink);
+  caret-color: var(--ox);
+}
+
+.input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.input[data-invalid],
+.input[aria-invalid="true"] {
+  border-bottom: 2px solid var(--ox);
+}
+
+.error {
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--ox);
+}
+
+.numberGroup {
+  display: flex;
+  align-items: stretch;
+}
+
+.numberInput {
+  text-align: center;
+}
+
+.stepper {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.stepper svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.stepper:active {
+  background: var(--wash-strong);
+}
+
+.stepper[data-disabled] {
+  color: var(--line);
+  cursor: default;
+}
+
+.selectTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.selectTrigger[data-popup-open] {
+  background: var(--wash);
+}
+
+.selectTrigger:active {
+  background: var(--wash-strong);
+}
+
+.selectIcon {
+  display: flex;
+  color: var(--soft);
+}
+
+.selectIcon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.quiet,
+.confirm {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 2px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.quiet {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+
+.confirm {
+  border: 0;
+  background: var(--ink);
+  color: var(--paper-2);
+}
+
+.quiet:active,
+.confirm:active {
+  transform: translateY(1px);
+}
+
+@media (hover: hover) {
+  .stepper:hover,
+  .selectTrigger:hover,
+  .quiet:hover {
+    background: var(--wash);
+  }
+
+  .confirm:hover {
+    background: #3a332b;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .selectPopup,
+  .tip,
+  .backdrop,
+  .sheet {
+    transition: opacity 1ms linear;
+  }
+
+  .menu[data-starting-style],
+  .menu[data-ending-style],
+  .selectPopup[data-starting-style],
+  .selectPopup[data-ending-style],
+  .tip[data-starting-style],
+  .tip[data-ending-style] {
+    transform: none;
+  }
+
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    transform: translate(-50%, -50%);
+  }
+
+  .quiet:active,
+  .confirm:active {
+    transform: none;
+  }
+}

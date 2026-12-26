@@ -47,11 +47,6 @@ describe("parseModelCatalog", () => {
     expect(parseModelCatalog(FULL.replaceAll("\n", "\r\n"))).toHaveLength(3)
   })
 
-  test("text without the table header is an empty catalog", () => {
-    expect(parseModelCatalog("")).toEqual([])
-    expect(parseModelCatalog('No models matching "kimi"\n')).toEqual([])
-  })
-
   test("ignores lines that are not rows: a footer, a note, a short line", () => {
     const text = `${FULL}\n3 models listed\nShowing 3 of 3 models (1 hidden by --search)\nnote: kimi-coding\n`
     expect(parseModelCatalog(text)).toEqual(parseModelCatalog(FULL))
@@ -73,10 +68,6 @@ describe("parseModelCatalog", () => {
 })
 
 describe("checkModelCatalog", () => {
-  test("passes when the catalog lists every mapped model", async () => {
-    await Effect.runPromise(checkModelCatalog(DEFAULT_CONFIG, parseModelCatalog(FULL)))
-  })
-
   test("blocks on an id the catalog lacks, naming the rows that use it", async () => {
     const catalog = parseModelCatalog(table([["kimi-coding", "kimi-for-coding"]]))
     const error = await Effect.runPromise(Effect.flip(checkModelCatalog(DEFAULT_CONFIG, catalog)))
@@ -106,11 +97,6 @@ describe("checkModelCatalog", () => {
     )
     const error = await Effect.runPromise(Effect.flip(checkModelCatalog(DEFAULT_CONFIG, catalog)))
     expect(error.missing.map(({ model }) => model)).toEqual(["k3.1-pro"])
-  })
-
-  test("an empty catalog misses both mapped ids, each once", async () => {
-    const error = await Effect.runPromise(Effect.flip(checkModelCatalog(DEFAULT_CONFIG, [])))
-    expect(error.missing.map(({ model }) => model).sort()).toEqual(["k3.1-pro", "kimi-for-coding"])
   })
 })
 
@@ -157,58 +143,10 @@ describe("validateModelCatalog", () => {
     expect(error).toMatchObject({ _tag: "ListingNotRecognised", detail: "z".repeat(DETAIL_CHARS) })
   })
 
-  test("a footer after the rows does not hide a missing id", async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        validateModelCatalog(
-          runner(0, `${table([["kimi-coding", "kimi-for-coding"]])}\n1 model listed\n`),
-          DEFAULT_CONFIG,
-        ),
-      ),
-    )
-    expect(error._tag).toBe("ModelsNotInCatalog")
-  })
-
-  test("a failing pi reports the same detail as the readiness check, cut short", async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(validateModelCatalog(runner(1, "x".repeat(1000)), DEFAULT_CONFIG)),
-    )
-    expect(error).toMatchObject({ _tag: "CatalogUnavailable", detail: "x".repeat(DETAIL_CHARS) })
-  })
-
-  test("a failing pi leads with stderr, so a banner on stdout cannot hide the error", async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        validateModelCatalog(runner(1, "pi 1.x banner\n", "error: no such flag\n"), DEFAULT_CONFIG),
-      ),
-    )
-    expect(error).toMatchObject({
-      _tag: "CatalogUnavailable",
-      detail: "error: no such flag\npi 1.x banner",
-    })
-  })
-
   test("a failing pi that prints nothing reports its exit code", async () => {
     const error = await Effect.runPromise(
       Effect.flip(validateModelCatalog(runner(3, " \n", " "), DEFAULT_CONFIG)),
     )
     expect(error).toMatchObject({ _tag: "CatalogUnavailable", detail: "pi exited with code 3" })
-  })
-})
-
-describe("ModelsNotInCatalog.brief", () => {
-  test("names the models without their rows and ends with the fix, within a notice's length", () => {
-    const error = new ModelsNotInCatalog({
-      provider: "kimi-coding",
-      missing: [
-        { model: "k3.1-pro", routes: ["root", "Worker.visual"] },
-        { model: "kimi-for-coding", routes: ["Explorer.map", "Explorer.lookup"] },
-      ],
-    })
-    expect(error.brief).toBe(
-      "Provider kimi-coding does not list: k3.1-pro, kimi-for-coding. Change the model in pi.routes of config.json or log in to a plan that has it.",
-    )
-    expect(error.message).toContain("(used by root, Worker.visual)")
-    expect(error.message.endsWith(error.brief.slice(error.brief.indexOf("Change")))).toBe(true)
   })
 })

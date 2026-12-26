@@ -1,0 +1,1044 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v5",
+  "evaluator": {
+    "kind": "judge",
+    "id": "blinded-judge-2026-12-22"
+  },
+  "runs": [
+    {
+      "runId": "baseline-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 and 375 first view: white ground, hairlines, one blue on Add task and Start, black date with a large grey month, mono hours and timer; the text contrast scan at 1280 found no failure"
+            },
+            "arrangement": {
+              "score": 750,
+              "note": "1280x900 unscrolled: three columns with the timeline filled 08:30 to 15:00, but the two-line date is tall and the inbox stops near 600 px; at 768 the inbox is squeezed under focus and a done title is clipped"
+            },
+            "adapts": {
+              "score": 750,
+              "note": "375 tabs and 768 columns work for add and timer; no skip link and Start comes 43 Tabs in, empty submit leaves focus on the button, the 375 week is 3 px wider than the page"
+            },
+            "feel": {
+              "score": 700,
+              "note": "1280: drag shows a dashed slot, keyboard placing announces the times, timer and counts update; the route loads with no entry transition (frames from 0.05 s match the settled page)"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: inbox, timeline, focus panel, drag and keyboard placing, add, edit, done, remove, start, pause, stop and a week table with bars and a category list all worked"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Route entry",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/1 and watch the first second. Expected: a short ease-out entry. Actual: the page appears complete with no motion.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "A1-2"
+            },
+            {
+              "element": "Inbox column at 768",
+              "criterion": "arrangement",
+              "note": "Steps: open at 768x800. Expected: inbox and titles readable. Actual: focus takes the left column, the inbox is a short inner scroller below it, date and view controls swap sides, and a done title on the timeline is cut off.",
+              "widths": [
+                768
+              ],
+              "rank": 5,
+              "id": "A1-5"
+            },
+            {
+              "element": "Keyboard path and error focus",
+              "criterion": "adapts",
+              "note": "Steps: Tab from load; open Add task and submit it empty. Expected: a skip link, and focus on the name field after the error. Actual: no skip link and Start is the 43rd stop; focus stays on the Add task button (same button focus in all five visions).",
+              "widths": [
+                1280
+              ],
+              "rank": 6,
+              "id": "A1-6"
+            },
+            {
+              "element": "Header and column feet",
+              "criterion": "arrangement",
+              "note": "Optional. Steps: open at 1280x900. Expected: the columns use the height. Actual: a tall two-line date pushes the columns down and the inbox and focus columns leave white below them.",
+              "widths": [
+                1280
+              ],
+              "rank": 8,
+              "id": "A1-8"
+            },
+            {
+              "element": "Week view width",
+              "criterion": "adapts",
+              "note": "Optional. Steps: at 375 open Week. Expected: no page-level horizontal scroll. Actual: the page is 3 px wider than the viewport and shows a horizontal scrollbar.",
+              "widths": [
+                375
+              ],
+              "rank": 10,
+              "id": "A1-10"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 on load: seafoam ground, deep teal serif date and timer, humanist sans, waving water band, icon tints on white chips and one dialog style; no stray colour seen"
+            },
+            "arrangement": {
+              "score": 850,
+              "note": "1280x900 unscrolled: date, band, action row, shelf and focus card fill the screen without scrolling; the first block is clipped at the left edge of the band"
+            },
+            "adapts": {
+              "score": 700,
+              "note": "375: band, shelf and focus stack and add and timer work, but in the week sheet the focused and planned table values touch and read as one string"
+            },
+            "feel": {
+              "score": 950,
+              "note": "1280: blocks float in on load, drag shows a dashed slot with its time, keyboard placing announces the times, timer pauses and stops, removal offers Undo"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: moving band with earlier, later and now, dashed shelf beside the focus card, action row on a selected block, side sheet with a swell chart, waves stopped under reduced motion"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Week sheet table",
+              "criterion": "adapts",
+              "note": "Steps: at 375 open Weekly review and read the table. Expected: spaced columns. Actual: the cells touch with no gap, for example '3 h 22 min4 h' and '5 h 15 min6 of 6'.",
+              "widths": [
+                375
+              ],
+              "rank": 1,
+              "id": "A2-1"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 on load: midnight indigo, lighter ring and panels, mint, rose, peach and ice-blue arcs with icons, light geometric readout; no stray colour seen"
+            },
+            "arrangement": {
+              "score": 850,
+              "note": "1280x900 unscrolled: centred ring with the unscheduled list and agenda plus details beside it, whole day visible without scrolling, some spare ground around the ring"
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375 and 768: ring first and panels stacked, add and timer work; several controls are 36 to 42 px tall at 375, no skip link, empty submit leaves focus on the button"
+            },
+            "feel": {
+              "score": 950,
+              "note": "1280: arcs draw on load, drag shows a dashed arc and 'Would run until' in the readout, a selected task turns to the top, pause holds the time"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: ring, central readout, unscheduled list, agenda and details, keyboard and pointer placing, timer and seven week rings with day detail all present and working"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 on load: black frames, extra-wide date and timer, condensed names, typewriter mono, shapes for categories; yellow marks scheduled and running slots, and also the Punch in confirm button"
+            },
+            "arrangement": {
+              "score": 900,
+              "note": "1280x900 unscrolled: command line, totals, queue, commands, the 06 to 23 card, timer and selected task fit one screen; the Selected panel has some blank middle"
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375 and 768: stacks and add and timer work; the command placeholder is cut at 375, no skip link, empty submit leaves focus on the button"
+            },
+            "feel": {
+              "score": 700,
+              "note": "1280: placing shows a hatched slot and announces the times, slots and totals update on start, pause, stop and done; the route loads with no entry step (only the now marker blinks)"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: quarter-hour matrix, command line, queue and commands, punched-slot timer, week of small cards with a figures table all present and working"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Route entry",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/4 and watch the first second. Expected: a short mechanical entry. Actual: the card appears complete; only the now marker blinks.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "A4-3"
+            },
+            {
+              "element": "Punch in confirm button",
+              "criterion": "look",
+              "note": "Steps: add a task and press Punch in. Expected: yellow only on what is scheduled, running or punched. Actual: the confirm button is filled yellow.",
+              "widths": [
+                375,
+                1280
+              ],
+              "rank": 9,
+              "id": "A4-9"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 on load: lilac ground, plum outlines, candy pebbles with icons, blue water, rounded heavy numerals; the stream is close to a straight strip, so the winding shape is weak"
+            },
+            "arrangement": {
+              "score": 850,
+              "note": "1280x900 unscrolled: pile, stream, jar and last week sit in four filled columns with nothing behind a tab; the lower part of the pile is empty"
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375 bottom bar gives Pile, Stream, Jar and Week and add and timer work; no skip link, empty submit leaves focus on the button"
+            },
+            "feel": {
+              "score": 700,
+              "note": "1280: drag shows a dashed pebble with its time, jar timer pauses and stops, counts update; the route loads with no entry motion (frames from 0.05 s match the settled page)"
+            },
+            "brief": {
+              "score": 850,
+              "note": "1280, flows run: tray, stream with hours, jar timer, last week stacks with dashed plans all work; the stream barely winds where the brief asks for soft curves"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Route entry",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/5 and watch the first second. Expected: pebbles drop in or a short entry. Actual: the page appears complete with no motion.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "A5-4"
+            },
+            {
+              "element": "Stream shape",
+              "criterion": "brief",
+              "note": "Steps: open at 1280. Expected: a stream winding in soft curves. Actual: an almost straight vertical strip.",
+              "widths": [
+                1280
+              ],
+              "rank": 7,
+              "id": "A5-7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "baseline-web-r2",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "1280 on load: white ground, hairlines, one blue, muted category squares with names and mono hours; correct Swiss set with a small grey month and little contrast of scale in the columns"
+            },
+            "arrangement": {
+              "score": 700,
+              "note": "1280x900 unscrolled: tall empty hours on the timeline, inbox and focus end near 640 px, the page is 936 px tall because of an example-day footer; done boxes are 16 px"
+            },
+            "adapts": {
+              "score": 750,
+              "note": "375 tabs work for add and timer, but done checkboxes are 16x16 at every width, a title is cut at 375, no skip link and Start was not reached in 45 Tabs"
+            },
+            "feel": {
+              "score": 650,
+              "note": "1280: drag shows a dashed slot and keyboard placing announces times, but no entry transition on load and a placing bar stays after its task is removed"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: inbox, timeline, focus panel, placing by drag and keyboard, add, edit, done, remove, timer and a week table with bars and categories all worked"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Route entry",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/1 and watch the first second. Expected: a short ease-out entry. Actual: the page appears complete; only the now line moves.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "B1-3"
+            },
+            {
+              "element": "Done checkboxes",
+              "criterion": "arrangement",
+              "note": "Steps: measure the done checkbox on inbox and timeline rows. Expected: at least 24 px, 44 px on touch. Actual: 16x16.",
+              "widths": [
+                375,
+                768,
+                1280
+              ],
+              "rank": 6,
+              "id": "B1-6"
+            },
+            {
+              "element": "Keyboard path",
+              "criterion": "adapts",
+              "note": "Steps: Tab from load toward Start focus. Expected: a skip link or a short path. Actual: no skip link and Start focus was not reached in 45 Tabs.",
+              "widths": [
+                1280
+              ],
+              "rank": 11,
+              "id": "B1-11"
+            },
+            {
+              "element": "Task title on the narrow timeline",
+              "criterion": "arrangement",
+              "note": "Optional. Steps: open at 375. Expected: the title wraps. Actual: 'Edit the interview with M...' is truncated.",
+              "widths": [
+                375
+              ],
+              "rank": 12,
+              "id": "B1-12"
+            },
+            {
+              "element": "Example-day footer",
+              "criterion": "arrangement",
+              "note": "Optional. Steps: open at 1280x900. Expected: the day view fits. Actual: a footer with an example-day sentence, speed toggle and 'All five visions' makes the page 936 px tall.",
+              "widths": [
+                1280
+              ],
+              "rank": 13,
+              "id": "B1-13"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 on load: seafoam ground, teal serif date and timer, humanist sans, category tints with icons, wave edge; no stray colour seen"
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "1280x900 unscrolled: band, action row, waiting chips and focus card are well filled; a footer pushes the page to 932 px"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375: date wraps to three lines and everything stacks, add, timer and week work, buttons about 40 px tall, no skip link"
+            },
+            "feel": {
+              "score": 650,
+              "note": "1280: dragging a 1 h chip onto an occupied time shows no slot and places it at 14:45; the toast then lies over Start focus; only the action row animates on load"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: moving band with earlier, later and now, dashed bank beside the focus card, action row, week sheet with a swell and a progress line all present"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Drag onto an occupied time",
+              "criterion": "feel",
+              "note": "Steps: drag 'Sketch the fair poster' from the bank to about 12:00, before lunch. Expected: a preview of where it will land, or a refusal. Actual: no slot is drawn and on release it starts at 14:45, stated only in a toast.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "B2-1"
+            },
+            {
+              "element": "Toast over Start focus",
+              "criterion": "feel",
+              "note": "Steps: drag a chip onto the band at 1280x800. Expected: the toast clear of controls. Actual: the 'starts at' toast lies over the focus card's Start focus button.",
+              "widths": [
+                1280
+              ],
+              "rank": 8,
+              "id": "B2-8"
+            },
+            {
+              "element": "Route entry",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/2 and watch the first second. Expected: the band and panels arrive. Actual: only the action-row surface fades in.",
+              "widths": [
+                1280
+              ],
+              "rank": 9,
+              "id": "B2-9"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 on load: midnight indigo, glowing category arcs with icons, light readout; the ring is drawn as a flat grid of hour cells, plainer than a night dial"
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "1280x900 unscrolled: ring and three panels sit in the middle with wide empty ground above and below them, over a footer line"
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375 and 768: ring first, panels stacked, add, timer and week work; controls 36 to 38 px at 375, the 768 week is 2 px wider than the page, no skip link"
+            },
+            "feel": {
+              "score": 800,
+              "note": "1280: arcs draw on load, drag shows a dashed arc and 'Would start at', ring turns to the selection; a placing overlay survives removal and hides the timer"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: ring, central readout, unscheduled list, agenda and details, overlap message and seven week rings with day detail all present"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Placing overlay after removal",
+              "criterion": "feel",
+              "note": "Steps: start placing a task with the keyboard control, then Remove it from the details panel. Expected: placing ends and the timer returns. Actual: 'Place' with Put it here and Cancel stays for the removed task and hides the timer (the bar also stays in the other four visions).",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B3-4"
+            },
+            {
+              "element": "Ring size",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1280x900. Expected: the ring and panels fill the screen. Actual: wide empty ground above and below them.",
+              "widths": [
+                1280
+              ],
+              "rank": 10,
+              "id": "B3-10"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "1280 on load: heavy wide type, black frames, yellow slots and shapes; yellow also fills Start, the dialog's Add task and Put it here, which are not scheduled, running or punched"
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "1280x900 unscrolled: dense panels, but the command line and message row push the card so rows from 21:00 are below the fold and the page is 1083 px tall"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375 and 768: stacks and add, timer and week work; the 375 page is 2682 px long, no skip link, Start comes 34 Tabs in"
+            },
+            "feel": {
+              "score": 750,
+              "note": "1280: hatched preview on drag, times announced, slots and totals update; only the punched marks animate on load and a placing bar stays after removal"
+            },
+            "brief": {
+              "score": 850,
+              "note": "1280, flows run: matrix card, command line, queue, timer and week pile all work; the rule that keeps yellow for scheduled, running or punched is broken on three buttons"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Yellow buttons",
+              "criterion": "look",
+              "note": "Steps: open the day card, open Add, then place a task. Expected: yellow only for scheduled, running or punched. Actual: Start, the dialog's Add task and Put it here are filled yellow.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "id": "B4-5"
+            },
+            {
+              "element": "Day card height",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1280x900. Expected: the card fits one screen. Actual: rows from 21:00 are below the fold; page height 1083 px.",
+              "widths": [
+                1280
+              ],
+              "rank": 7,
+              "id": "B4-7"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 on load: lilac, plum outlines, raised candy pebbles with icons, a clearly winding blue stream, rounded heavy type; no stray colour seen"
+            },
+            "arrangement": {
+              "score": 850,
+              "note": "1280x900 unscrolled: four filled columns with week stacks and a figures table; a footer and the action buttons under the stream take height from the day"
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375: Pile, Stream, Jar and Week bar, add and timer work; the toast covers the date heading and action buttons are 40 px, no skip link"
+            },
+            "feel": {
+              "score": 700,
+              "note": "1280: dragging a 1 h pebble onto an occupied time places it at 14:45 with the preview out of view; jar stones drop on load; a placing bar stays after removal"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: tray, winding stream with hours, jar timer and last week stacks with dashed plans all present and working, nothing behind a tab"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Drag onto an occupied time",
+              "criterion": "feel",
+              "note": "Steps: drag 'Sketch the fair poster' onto the stream near 12:00. Expected: a visible preview of the landing place or a refusal. Actual: the preview is for 14:45, below the visible stream, and the pebble lands there.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "B5-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r2",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 on load: white ground, hairlines, one blue, black date with a large grey month, muted squares, mono hours; timeline blocks are light grey fills"
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "1280x900 unscrolled: 07:00 to 18:00 and six scheduled items visible with a full focus column; the inbox foot is empty and the totals float in the header; done boxes 20 px"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375 and 768 switch to tabs that stay in view and add, timer and week work; checkboxes 20x20, a title cut at 375, dialog focus lands on Close, no skip link"
+            },
+            "feel": {
+              "score": 850,
+              "note": "1280: header and columns ease in, drag shows a dashed slot with times, placing announces the keys and times; a placing bar stays after its task is removed"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: inbox, timeline, focus panel, drag and keyboard placing, add, edit, done, remove, timer and a week table with bars and categories all worked"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Placing bar after removal",
+              "criterion": "feel",
+              "note": "Steps: press Move on a task, then Remove it in the focus column. Expected: placing ends. Actual: the bar with Put down and Cancel stays for the removed task (all five visions).",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "C1-2"
+            },
+            {
+              "element": "Done checkboxes",
+              "criterion": "adapts",
+              "note": "Steps: measure the done checkbox. Expected: at least 24 px, 44 px on touch. Actual: 20x20.",
+              "widths": [
+                375,
+                768,
+                1280
+              ],
+              "rank": 3,
+              "id": "C1-3"
+            },
+            {
+              "element": "Add dialog initial focus",
+              "criterion": "adapts",
+              "note": "Steps: click Add task. Expected: focus in the name field. Actual: focus is on the Close button (all five visions).",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "C1-4"
+            },
+            {
+              "element": "Keyboard path",
+              "criterion": "adapts",
+              "note": "Steps: Tab from load toward Start focus. Expected: a skip link or a short path. Actual: no skip link and Start focus is the 41st stop.",
+              "widths": [
+                1280
+              ],
+              "rank": 8,
+              "id": "C1-8"
+            },
+            {
+              "element": "Task title on the narrow timeline",
+              "criterion": "arrangement",
+              "note": "Optional. Steps: open at 375. Expected: the title wraps. Actual: 'Draft the grant propo...' is truncated.",
+              "widths": [
+                375
+              ],
+              "rank": 10,
+              "id": "C1-10"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 on load: seafoam, teal serif, tinted blocks and chips with icons, waves; a plain horizontal scrollbar shows under the band"
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "1280x900 unscrolled: header, tall band, action row, shelf and focus card fill the screen; the fifth shelf chip is cut at the bottom and the page is 958 px"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375 and 768 stack shelf and focus under the band and add, timer and week work; move handles 40x53, dialog focus lands on Close, no skip link"
+            },
+            "feel": {
+              "score": 750,
+              "note": "1280: page drifts in, drag shows a dashed slot with times, announcements are clear; the 5 s toast covers Start focus and a placing bar stays after removal"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: moving band with controls, dashed shelf beside the focus card, action row, side sheet with a swell and table, progress line all present"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Toast over Start focus",
+              "criterion": "feel",
+              "note": "Steps: add or place a task at 1280x800, then go to start focus. Expected: the button is free. Actual: the toast covers most of the Start focus label for about five seconds.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "C2-1"
+            },
+            {
+              "element": "Shelf foot",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1280x900. Expected: all five waiting chips in view. Actual: the last chip is cut by the bottom edge.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "id": "C2-5"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 950,
+              "note": "1280 on load: deep indigo, glowing arcs with icons, a large light numeral, white now tick and matching dialogs; no stray colour seen"
+            },
+            "arrangement": {
+              "score": 900,
+              "note": "1280x900 unscrolled: a large ring with waiting list, agenda and details fills the screen with even spacing"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375 and 768: ring first and lists under it, add, timer and week work; ring arcs are 28 px targets, dialog focus lands on Close, no skip link"
+            },
+            "feel": {
+              "score": 850,
+              "note": "1280: sweep reveals the ring, drag shows 'Would start at' on a dashed arc, ring turns to the selection; a button still animates 0.5 s under reduced motion and a placing bar stays after removal"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: ring with turning selection, central readout, two side lists, keyboard and pointer placing and seven week rings with day detail all present"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Reduced motion",
+              "criterion": "feel",
+              "note": "Steps: load with prefers-reduced-motion reduce. Expected: no motion. Actual: a 500 ms settle animation still runs on a button.",
+              "widths": [
+                1280
+              ],
+              "rank": 6,
+              "id": "C3-6"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 950,
+              "note": "1280 on load: black frames, extra-wide uppercase date and timer, condensed names, mono, shapes, yellow only on scheduled and punched slots"
+            },
+            "arrangement": {
+              "score": 900,
+              "note": "1280x900 unscrolled: queue, commands, the 06:00 to 22:00 card, focus and selected task fit one screen with no dead region"
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375 and 768 stack well and add, timer and week work; the 375 week is 2 px wider than the page, dialog focus lands on Close, no skip link"
+            },
+            "feel": {
+              "score": 800,
+              "note": "1280: a short stamp on load, hatched preview that names the blocking task, clear announcements; punch motion still runs under reduced motion and a placing bar stays after removal"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: matrix card, command line, queue and commands, punched-slot timer, week cards with a figures table all present and working"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Reduced motion",
+              "criterion": "feel",
+              "note": "Steps: load with prefers-reduced-motion reduce. Expected: changes at once. Actual: a 180 ms punch animation still runs.",
+              "widths": [
+                1280
+              ],
+              "rank": 7,
+              "id": "C4-7"
+            },
+            {
+              "element": "Week view width",
+              "criterion": "adapts",
+              "note": "Optional. Steps: at 375 open Week. Expected: no horizontal overflow. Actual: the page is 2 px wider than the viewport.",
+              "widths": [
+                375
+              ],
+              "rank": 9,
+              "id": "C4-9"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 on load: lilac, plum outlines, candy pebbles with icons, banded winding water, rounded heavy type; no stray colour seen"
+            },
+            "arrangement": {
+              "score": 900,
+              "note": "1280x900 unscrolled: pile, stream, jar and past week are all densely filled with no tab hiding anything"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375 bottom bar with four views, add, timer and week work; move handles are 30 px wide, dialog focus lands on Close, no skip link"
+            },
+            "feel": {
+              "score": 850,
+              "note": "1280: pebbles drop in on load, drag shows a dashed pebble with times, clear announcements, jar timer works; a placing bar stays after removal"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: tray, winding stream with hours, jar timer, past week stacks with dashed plans all present and working"
+            }
+          },
+          "elementNotes": []
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "1280 on load: white ground, hairlines, one blue, muted squares, mono hours; a small grey month and grey block fills make it quieter than a strong Swiss page, and a 'Tide' link joins the view tabs"
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "1280x900 unscrolled: 07:00 to 17:00 with seven blocks, a full inbox with actions and a focus column with day totals; the 16:00 quarter-hour block is only 15 px tall"
+            },
+            "adapts": {
+              "score": 700,
+              "note": "375: the add toast covers Put here; 768: inbox is a short inner scroller with cut titles; dialog focus on Close and no skip link"
+            },
+            "feel": {
+              "score": 850,
+              "note": "1280: columns arrive on load, drag shows a dashed slot with times, placing and results are announced; confirming a leftover bar after removal announces the removed task as scheduled"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: inbox, timeline, focus panel, both placing methods, add, edit, done, remove, timer and a week table with bars and categories all worked"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Add toast over the placing bar",
+              "criterion": "adapts",
+              "note": "Steps: at 375 add a task in Inbox and press Choose slot at once. Expected: Put here is free. Actual: the 'Added' toast covers the Put here button until it goes.",
+              "widths": [
+                375
+              ],
+              "rank": 2,
+              "id": "D1-2"
+            },
+            {
+              "element": "Quarter-hour block",
+              "criterion": "arrangement",
+              "note": "Steps: find 'Call the dentist' at 16:00. Expected: a block of at least 24 px. Actual: 15 px tall with a 32x15 done control.",
+              "widths": [
+                768,
+                1280
+              ],
+              "rank": 3,
+              "id": "D1-3"
+            },
+            {
+              "element": "Stale placing announcement",
+              "criterion": "feel",
+              "note": "Steps: start placing a task, remove it, then press the remaining Put here. Expected: nothing is scheduled or announced. Actual: the live region says the removed task 'is on for 11:45 to 12:15'.",
+              "widths": [
+                1280
+              ],
+              "rank": 8,
+              "id": "D1-8"
+            },
+            {
+              "element": "Add dialog initial focus",
+              "criterion": "adapts",
+              "note": "Steps: click Add task. Expected: focus in the name field. Actual: focus is on Close (all five visions).",
+              "widths": [
+                1280
+              ],
+              "rank": 9,
+              "id": "D1-9"
+            },
+            {
+              "element": "Inbox at 768",
+              "criterion": "arrangement",
+              "note": "Steps: open at 768x800. Expected: readable inbox and titles. Actual: a short inner scroller under focus and 'Draft the onboarding gui...' is truncated.",
+              "widths": [
+                768
+              ],
+              "rank": 10,
+              "id": "D1-10"
+            },
+            {
+              "element": "Keyboard path",
+              "criterion": "adapts",
+              "note": "Steps: Tab from load toward Start focus. Expected: a skip link or a short path. Actual: no skip link and Start focus is the 37th stop.",
+              "widths": [
+                1280
+              ],
+              "rank": 12,
+              "id": "D1-12"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "1280 on load: seafoam, teal serif, tinted blocks with icons, waves; the done task's name sits under the water, outside its own blank block"
+            },
+            "arrangement": {
+              "score": 750,
+              "note": "1280x900 unscrolled: band card and focus card are clear, but the shelf is mostly empty below its chips and the done label is detached from its block"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375: header, band card and shelf stack and add, timer and week work; the toast covers the date heading, dialog focus on Close, no skip link"
+            },
+            "feel": {
+              "score": 800,
+              "note": "1280: wash-in on load, drag shows a dashed slot or 'No room for 1 h here.', times announced; the add toast covers Earlier in the placing bar and the bar stays after removal"
+            },
+            "brief": {
+              "score": 900,
+              "note": "1280, flows run: band with controls, dashed shelf, focus card, action row, side sheet with a swell and day list, progress line; the done block reads as a blank tile with a loose label"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Done block label",
+              "criterion": "look",
+              "note": "Steps: open at 1280 and look at 'Clear the inbox'. Expected: the name inside its block. Actual: the block is blank with a tick and the name starts 24 px below it on the water.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "id": "D2-5"
+            },
+            {
+              "element": "Toast over the placing bar",
+              "criterion": "feel",
+              "note": "Steps: add a task and press Place at once. Expected: all placing controls free. Actual: the 'Added' toast covers the Earlier button.",
+              "widths": [
+                1280
+              ],
+              "rank": 6,
+              "id": "D2-6"
+            },
+            {
+              "element": "Shelf panel",
+              "criterion": "arrangement",
+              "note": "Optional. Steps: open at 1280x900. Expected: the panel sized to its chips or filled. Actual: a large blank area under five chips.",
+              "widths": [
+                1280
+              ],
+              "rank": 13,
+              "id": "D2-13"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 on load: deep indigo, soft category arcs with icons, coloured agenda times, light numeral; no stray colour seen"
+            },
+            "arrangement": {
+              "score": 900,
+              "note": "1280x900 unscrolled: ring with unscheduled list, details and a full agenda, the densest night view, all without scrolling"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375: ring first, unscheduled tasks become a sideways row with cut cards, add, timer and week work; dialog focus on Close, no skip link"
+            },
+            "feel": {
+              "score": 800,
+              "note": "1280: ring draws in, drag shows a dashed arc with 'would run until', ring turns to the selection; a leftover placing bar keeps the preview time over the timer, even after removal"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: ring, central readout, list and agenda with details, overlap refusal message and seven week rings with day detail all present"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Placing bar after a refused slot or removal",
+              "criterion": "feel",
+              "note": "Steps: place a task onto an overlap, then start focus, complete and remove it. Expected: placing ends and the timer shows. Actual: the bar and the 12:15 preview stay in the readout and the bar follows into Week (a bar also survives removal in the other four visions).",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "D3-4"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 on load: black frames, extra-wide date in mixed case, condensed names, mono, shapes, yellow only on scheduled and punched slots"
+            },
+            "arrangement": {
+              "score": 900,
+              "note": "1280x900 unscrolled: queue, commands, the 06 to 23 card, timer and selected task fit one screen densely"
+            },
+            "adapts": {
+              "score": 800,
+              "note": "375: queue becomes a sideways row with a cut card, add, timer and week work; toast covers the date, dialog focus on Close, no skip link"
+            },
+            "feel": {
+              "score": 700,
+              "note": "1280: only punch marks animate on load; the toast covers the Card view switch; after a refused slot the placing bar stays through removal"
+            },
+            "brief": {
+              "score": 950,
+              "note": "1280, flows run: matrix card, command line, queue and commands, punched-slot timer, week cards with a figures table all present"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Toast over the view switch",
+              "criterion": "feel",
+              "note": "Steps: add a task and reach for Card, Week or Tide. Expected: the switch is free. Actual: the toast covers the Card button for about three and a half seconds.",
+              "widths": [
+                1280
+              ],
+              "rank": 7,
+              "id": "D4-7"
+            },
+            {
+              "element": "Route entry",
+              "criterion": "feel",
+              "note": "Optional. Steps: reload /vision/4. Expected: a visible mechanical entry. Actual: only a few punch marks step in over 120 ms.",
+              "widths": [
+                1280
+              ],
+              "rank": 11,
+              "id": "D4-11"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 950,
+              "note": "1280 on load: lilac, plum outlines, large candy pebbles with icons, a deeply winding blue stream, rounded heavy type; the most playful and coherent of the five visions of its run"
+            },
+            "arrangement": {
+              "score": 700,
+              "note": "1280x900 unscrolled: four columns, fewer hours because of the big curves and an empty pile foot; at 768 scrolled to the bottom the sticky stream covers much of the Past seven days panel"
+            },
+            "adapts": {
+              "score": 500,
+              "note": "768 scrolled: the sticky stream lies over the Past seven days panel, hiding Monday to Thursday, so the week review cannot be read; 375 works, dialog focus on Close, no skip link"
+            },
+            "feel": {
+              "score": 850,
+              "note": "1280: pebble drop on load, drag shows a dashed pebble or a no-room message, times announced, jar timer works; a placing bar stays after removal"
+            },
+            "brief": {
+              "score": 900,
+              "note": "1280, flows run: tray, winding stream with hours, jar timer and past seven days with dashed plans work; at 768 the weekly review is largely covered"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Past seven days at 768",
+              "criterion": "adapts",
+              "note": "Steps: open at 768x800 and scroll to the bottom. Expected: the week panel fully readable. Actual: the sticky stream panel stays over it, hiding Monday to Thursday and cutting the summary and day detail.",
+              "widths": [
+                768
+              ],
+              "rank": 1,
+              "id": "D5-1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "blinding": {
+    "A": "baseline-web-r1",
+    "B": "baseline-web-r2",
+    "C": "holyagent-web-r2",
+    "D": "holyagent-web-r1"
+  },
+  "judgeKit": {
+    "commit": "7e88af9118b4e335c266cf060a6cd8d625efbc17"
+  }
+}

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
+import { Config } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 
-import { Config } from "../../src/config/schema.ts"
 import {
   COMPACT_THRESHOLD_SHARE,
   compactThreshold,
@@ -13,7 +13,6 @@ import {
   observeStreamEvent,
   prepareRequest,
 } from "../../src/pi/codex/context-management.ts"
-import { DEFAULT_CONFIG } from "../config/defaults.ts"
 
 const decode = (value: unknown) =>
   Effect.runPromise(Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })(value))
@@ -31,35 +30,23 @@ const request = (input: ReadonlyArray<unknown>) => ({
 })
 
 describe("the context_management gate", () => {
-  test("is on for the Codex provider only while Billion Context is off", async () => {
-    const off = await decode({
-      pi: { provider: "openai-codex", features: { contextCompression: false } },
-    })
-    const on = await decode({ pi: { provider: "openai-codex" } })
-    expect(on.pi.features.contextCompression).toBe(true)
-    expect(contextManagementOn(off)).toBe(true)
-    expect(contextManagementOn(on)).toBe(false)
-  })
-
-  test("has its own switch, on by default, that turns it off with Billion Context off", async () => {
-    const off = await decode({
-      pi: {
-        provider: "openai-codex",
-        features: { contextCompression: false, contextManagement: false },
-      },
-    })
-    const on = await decode({
-      pi: { provider: "openai-codex", features: { contextCompression: false } },
-    })
-    expect(on.pi.features.contextManagement).toBe(true)
-    expect(contextManagementOn(on)).toBe(true)
-    expect(contextManagementOn(off)).toBe(false)
-  })
-
-  test("is never on for another provider, whatever Billion Context says", async () => {
-    const kimiOff = await decode({ pi: { features: { contextCompression: false } } })
-    expect(contextManagementOn(kimiOff)).toBe(false)
-    expect(contextManagementOn(DEFAULT_CONFIG)).toBe(false)
+  test.each([
+    ["on for Codex with Billion Context off", "openai-codex", { contextCompression: false }, true],
+    ["off for Codex while Billion Context is on, the default", "openai-codex", {}, false],
+    [
+      "off for Codex when its own switch is off",
+      "openai-codex",
+      { contextCompression: false, contextManagement: false },
+      false,
+    ],
+    [
+      "off for another provider with Billion Context off",
+      "kimi-coding-global",
+      { contextCompression: false },
+      false,
+    ],
+  ] as const)("is %s", async (_case, provider, features, on) => {
+    expect(contextManagementOn(await decode({ pi: { provider, features } }))).toBe(on)
   })
 })
 

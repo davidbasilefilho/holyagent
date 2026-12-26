@@ -36,11 +36,18 @@ jobs:
           set -euo pipefail
           sha="$(gh api repos/davidbasilefilho/holyagent/branches/dev | jq -er 'select(.name == "dev" and .protected == true) | .commit.sha')"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then test "$sha" = "$GITHUB_SHA"; fi
+          # The push that moved dev started a run of its own, which reconciles from the new head. No
+          # sha output skips the reconcile job.
+          if [[ "$GITHUB_EVENT_NAME" != schedule && "$sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice title=Protected dev moved::dev moved past $GITHUB_SHA before this run started; the run for the newer head reconciles the previews"
+            exit 0
+          fi
           printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
 
   reconcile:
     needs: source
+    # A source job that found dev moved leaves its output empty.
+    if: needs.source.outputs.sha != ''
     # The environment also restricts the triggering deployment refs.
     environment: npm-pr
     runs-on: ubuntu-latest
@@ -52,6 +59,7 @@ jobs:
       id-token: write
     steps:
       - name: Recheck the exact protected dev before any checkout or source code
+        id: recheck
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ needs.source.outputs.sha }}
@@ -59,30 +67,43 @@ jobs:
           set -euo pipefail
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           actual="$(gh api repos/davidbasilefilho/holyagent/branches/dev | jq -er 'select(.name == "dev" and .protected == true) | .commit.sha')"
-          test "$actual" = "$EXPECTED_SHA"
+          # The push that moved dev started a run of its own. Every step below runs only while dev
+          # still is the commit this job was given.
+          if [[ "$actual" != "$EXPECTED_SHA" ]]; then
+            echo "::notice title=Protected dev moved::dev moved past $EXPECTED_SHA before this job started; the run for the newer head reconciles the previews"
+            printf 'moved=true\n' >> "$GITHUB_OUTPUT"
+          fi
       - name: Check out the protected source only
+        if: steps.recheck.outputs.moved != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
       - name: Set up tools
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        if: steps.recheck.outputs.moved != 'true'
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - name: Load protected dependencies without lifecycle scripts
+        if: steps.recheck.outputs.moved != 'true'
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Verify the npm CLI used for OIDC dist-tag writes
+        if: steps.recheck.outputs.moved != 'true'
+        # `mise run deps:update` moves the version and its checksum together.
+        env:
+          NPM_CLI_VERSION: 12.2.3
+          NPM_CLI_SHA512: ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q==
         run: |
           set -euo pipefail
           dir="$(mktemp -d "$RUNNER_TEMP/holyagent-npm-cli.XXXXXX")"
           curl --fail --silent --show-error --max-time 60 --proto '=https' \
-            https://registry.npmjs.org/npm/-/npm-11.21.0.tgz -o "$dir/npm.tgz"
-          expected='Zov8KhamNneiLdELtj5YALtNmJW4L4fCLTzjfpzXG2w6MSHcf0UxgdlK5uloCuksWT+7mGUU7wi79cO6RqivPg=='
+            "https://registry.npmjs.org/npm/-/npm-$NPM_CLI_VERSION.tgz" -o "$dir/npm.tgz"
           actual="$(openssl dgst -sha512 -binary "$dir/npm.tgz" | openssl base64 -A)"
-          test "$actual" = "$expected"
+          test "$actual" = "$NPM_CLI_SHA512"
           tar -xzf "$dir/npm.tgz" -C "$dir" --no-same-owner --no-same-permissions
           npm_cli="$dir/package/bin/npm-cli.js"
-          test "$(node "$npm_cli" --version)" = '11.21.0'
+          test "$(node "$npm_cli" --version)" = "$NPM_CLI_VERSION"
           printf 'PREVIEW_NPM_CLI=%s\n' "$npm_cli" >> "$GITHUB_ENV"
       - name: Reconcile exact CI-verified PR heads
+        if: steps.recheck.outputs.moved != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun scripts/npm-preview-publisher.ts

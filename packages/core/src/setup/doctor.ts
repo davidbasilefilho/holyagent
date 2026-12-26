@@ -18,7 +18,13 @@ import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import { cloudFix, mergeUserSettings, missingSettingKeys } from "./settings.ts"
+import {
+  cloudFix,
+  DEFAULT_CACHE_TTL,
+  mergeUserSettings,
+  missingSettingKeys,
+  outdatedSettings,
+} from "./settings.ts"
 import { Shell } from "./shell.ts"
 import { asStep, installCtx7 } from "./steps.ts"
 import { checkT3Prerequisites, checkT3Settings, t3SettingsFile } from "./t3-settings.ts"
@@ -30,7 +36,10 @@ const checkBun = Effect.gen(function* () {
   const found = yield* shell.which("bun")
   return Option.isSome(found)
     ? pass("bun", found.value)
-    : fail("bun", "not found on PATH; install Bun (https://bun.sh), which runs the HolyAgent CLI")
+    : fail(
+        "bun",
+        "not found on PATH; install Bun (https://bun.sh), the faster runtime for the HolyAgent CLI, which runs on Node without it but cannot install ctx7 or run the setup interface",
+      )
 })
 
 /** The same availability lookup as setup. An unactivated install still needs a PATH hint. */
@@ -71,7 +80,7 @@ const fixFor = (scope: Scope, cloud: boolean, channel: string | undefined) =>
     : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``
 
 const checkSettings = (file: string, scope: Scope, cloud: boolean, channel: string | undefined) =>
-  missingSettingKeys(file, cloud, scope === "project").pipe(
+  missingSettingKeys(file, cloud, scope === "project", channel).pipe(
     Effect.map((missing) =>
       missing.length === 0
         ? pass("settings", file)
@@ -80,46 +89,85 @@ const checkSettings = (file: string, scope: Scope, cloud: boolean, channel: stri
     Effect.catchTag("SetupFailure", (error) => Effect.succeed(fail("settings", error.message))),
   )
 
+/**
+ * A `~` line for the values an earlier setup wrote and HolyAgent has changed since, none when there
+ * are none. `doctor --fix` leaves them, because only a run of setup applies the defaults again.
+ */
+const checkOutdated = (
+  env: Env,
+  file: string,
+  scope: Scope,
+  cloud: boolean,
+  channel: string | undefined,
+) =>
+  outdatedSettings(env, file).pipe(
+    Effect.map((outdated) =>
+      outdated.length === 0
+        ? []
+        : [
+            hint(
+              `settings: ${file} holds values an earlier setup wrote: ${outdated.join("; ")}; ${
+                cloud && scope === "user"
+                  ? cloudFix(channel)
+                  : `run \`holyagent setup claude${scope === "user" ? "" : ` --scope ${scope}`}\` to update them`
+              }`,
+            ),
+          ],
+    ),
+    // An unreadable settings file already fails the settings check.
+    Effect.catchTag("SetupFailure", (error) =>
+      Effect.succeed([hint(`settings: older values not checked: ${error.message}`)]),
+    ),
+  )
+
 /** The settings file the Claude Code checks read; undefined while that integration is off. */
 interface ClaudeTarget {
   readonly file: string
   readonly scope: Scope
 }
 
-const checks = (env: Env, target: ClaudeTarget | undefined) =>
-  Effect.flatMap(savedChannel(env), (channel) =>
-    Effect.all([
-      checkBun,
-      checkCtx7(
-        env,
-        inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX,
-      ),
-      ...(target === undefined
-        ? []
-        : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]),
-    ]),
+const checks = (env: Env, target: ClaudeTarget | undefined, channel: string | undefined) =>
+  Effect.all([
+    checkBun,
+    checkCtx7(
+      env,
+      inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX,
+    ),
+    ...(target === undefined
+      ? []
+      : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]),
+  ]).pipe(
+    Effect.flatMap((lines) =>
+      target === undefined
+        ? Effect.succeed(lines)
+        : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(
+            Effect.map((outdated) => [...lines, ...outdated]),
+          ),
+    ),
   )
 
 /**
  * Checks the environment HolyAgent needs, one line per check: `bun` on PATH, Context7 availability
  * and the required keys of the settings of the chosen scope (`user` unless set; `project` and
- * `local` are found from `cwd`, the process directory when absent), then the Pi checks of
- * {@link piChecks} (the form in force and each enabled capability's health included) when Pi is in
- * use and `pi.enable` is true in the HolyAgent config of that scope (the user's file for `user`, so
- * a repository's own config cannot change what doctor expects of the global install; the project's
- * over it for `project` and `local`). A machine without Pi gets one informational line instead, and
- * a cloud session runs no Pi. When Pi is in use, a `~` line follows for each Pi tool settings file
- * that lacks keys setup writes ({@link checkPiToolSettings}), and at scope `user` one line on T3
- * Code's settings when T3 is installed ({@link checkT3Settings}). With `fix`, the setup steps
- * behind a failing check run first, their lines come before the checks, and the checks then run
- * again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once and
- * name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
- * session the plugin entries are not required, and a failing user settings or ctx7 line names the
- * environment setup script that fixes it from the next new session ({@link cloudFix}); `--fix`
- * still repairs the files, which a running session does not reread. An integration that is off
- * (`claude.enable`, `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included
- * (Claude Code's settings check and repair, or every Pi check), and one `~` line at the end says it
- * is off; `bun` and `ctx7`, which every integration shares, are still checked.
+ * `local` are found from `cwd`, the process directory when absent), with a `~` line for the values
+ * an earlier setup wrote and HolyAgent has changed since ({@link outdatedSettings}), then the Pi
+ * checks of {@link piChecks} (the form in force and each enabled capability's health included) when
+ * Pi is in use and `pi.enable` is true in the HolyAgent config of that scope (the user's file for
+ * `user`, so a repository's own config cannot change what doctor expects of the global install; the
+ * project's over it for `project` and `local`). A machine without Pi gets one informational line
+ * instead, and a cloud session runs no Pi. When Pi is in use, a `~` line follows for each Pi tool
+ * settings file that lacks keys setup writes ({@link checkPiToolSettings}), and at scope `user` one
+ * line on T3 Code's settings when T3 is installed ({@link checkT3Settings}). With `fix`, the setup
+ * steps behind a failing check run first, their lines come before the checks, and the checks then
+ * run again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once
+ * and name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
+ * session the plugin entries are required only for a saved `dev` or exact-version channel (see
+ * `cloudPluginDefaults`), and a failing user settings or ctx7 line names the environment setup
+ * script that fixes it from the next new session ({@link cloudFix}); `--fix` still repairs the
+ * files, which a running session does not reread. An integration that is off (`claude.enable`,
+ * `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included (Claude Code's
+ * settings check and repair, or every Pi check), and one `~` line at the end says it is off; `bun`
+ * and `ctx7`, which every integration shares, are still checked.
  */
 export const doctor = Effect.fn("doctor")(function* (
   env: Env,
@@ -139,6 +187,7 @@ export const doctor = Effect.fn("doctor")(function* (
   const cwd = options.cwd ?? process.cwd()
   const form = options.form ?? DEFAULT_FORM_CHOICE
   const cloud = inCloudSession(env)
+  const channel = yield* savedChannel(env)
   const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface)
   const t3Settings = surface === "t3" ? t3SettingsFile(env) : undefined
   // An integration that is off is skipped whole and named once, last (see integrationOffLine).
@@ -219,7 +268,7 @@ export const doctor = Effect.fn("doctor")(function* (
   // Like setup, name a git top-level that was refused; the settings check names the file used.
   const noted = (lines: ReadonlyArray<string>) =>
     located?.notice === undefined ? lines : [hint(`${scope} settings: ${located.notice}`), ...lines]
-  const before = yield* checks(env, target)
+  const before = yield* checks(env, target, channel)
   const failing = (name: string) => before.some((line) => line.startsWith(`FAIL ${name}:`))
   const fixes =
     options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : []
@@ -232,10 +281,11 @@ export const doctor = Effect.fn("doctor")(function* (
           mergeUserSettings({
             env,
             file: target.file,
-            subagentCacheTtl: "1h",
+            subagentCacheTtl: DEFAULT_CACHE_TTL,
             recommend: false,
             reapplyEffort: false,
             cloud,
+            ...(channel === undefined ? {} : { channel }),
             shared: scope === "project",
             dryRun: false,
           }),
@@ -243,7 +293,7 @@ export const doctor = Effect.fn("doctor")(function* (
       : []
   const ran = [...fixes, ...settingsFixes]
   const lines = noted([
-    ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, target))]),
+    ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, target, channel))]),
     ...pi,
     ...offLines,
   ])

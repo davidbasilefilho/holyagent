@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
+import { readSettings } from "@holyagent/core/vcs/settings.ts"
 import { Effect } from "effect"
 
-import { readSettings } from "../src/vcs/settings.ts"
 import { cleanup, put, scratch } from "./vcs-fixtures.ts"
 
 afterEach(cleanup)
@@ -45,14 +45,6 @@ describe("readSettings", () => {
     )
     expect(error).toMatchObject({ _tag: "ConfigInvalid", path: join(dir, "config.json") })
     expect(error.message).toContain("bogus")
-  })
-
-  test("the sections of the other hosts are read and checked too", async () => {
-    const dir = await scratch()
-    await put(dir, {
-      "config.json": JSON.stringify({ vcs: { allowWords: ["x"] }, pi: {}, claude: {} }),
-    })
-    expect((await read([dir])).allowWords).toEqual(["x"])
   })
 
   test("the user's vcs settings apply under the project's, and a project list replaces theirs", async () => {

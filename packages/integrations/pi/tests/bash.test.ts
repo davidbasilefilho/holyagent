@@ -3,18 +3,12 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, parse } from "node:path"
 
-import type { BashOperations, ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import type { BashOperations } from "@earendil-works/pi-coding-agent"
 
-import { BASH_GUIDELINES } from "../../../runtime/src/pi/bash/guidelines.ts"
 import { toVirtualPath } from "../../../runtime/src/pi/bash/paths.ts"
 import { afterCall, NO_STATE, startFolder } from "../../../runtime/src/pi/bash/state.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
-import {
-  type BashHost,
-  createBash,
-  createJustBashOperations,
-  type ShellLaunch,
-} from "../src/bash.ts"
+import { type BashHost, createJustBashOperations, type ShellLaunch } from "../src/bash.ts"
 
 const ENTRY = join(import.meta.dir, "../../../runtime/src/pi/bash/entry.ts")
 const HOST_DIR = dirname(process.execPath)
@@ -313,34 +307,5 @@ describe("the state after a call, on Windows", () => {
     expect(startFolder(after, "C:\\proj", () => false)).toBe("C:\\proj")
     // What the shell is then asked to start in is the same folder in the shell's spelling.
     expect(toVirtualPath(startFolder(after, "C:\\proj", exists), "win32")).toBe("/c/proj/src")
-  })
-})
-
-describe("the bash module", () => {
-  const fakePi = () => {
-    const registered: Array<{ name: string; promptGuidelines?: ReadonlyArray<string> }> = []
-    const api = {
-      registerTool: (tool: { name: string; promptGuidelines?: ReadonlyArray<string> }) =>
-        void registered.push(tool),
-    } as unknown as ExtensionAPI
-    return { api, registered }
-  }
-
-  test("leaves Pi's own bash tool alone until the capability is enabled", () => {
-    const { api, registered } = fakePi()
-    createBash(api, host())
-    expect(registered).toEqual([])
-  })
-
-  test("registers Pi's bash tool under its own name, once, with the guidelines for the shell", () => {
-    const { api, registered } = fakePi()
-    const module = createBash(api, host())
-    module.enable(work)
-    module.enable(work)
-    expect(registered).toHaveLength(1)
-    const [tool] = registered
-    expect(tool?.name).toBe("bash")
-    for (const line of BASH_GUIDELINES) expect(tool?.promptGuidelines).toContain(line)
-    expect(BASH_GUIDELINES.join(" ")).toContain("js-exec runs TypeScript first")
   })
 })

@@ -1,16 +1,18 @@
 import { Data, Effect, type Schema } from "effect"
 
 import type { Config } from "../config/schema.ts"
+import type { MemberStatus } from "../council/members.ts"
 import type { ExecutionConfig } from "../domain/directive.ts"
 import type { AgentHost } from "../domain/host.ts"
 import { decodeInput } from "../domain/input.ts"
 import type { Intent } from "../domain/intent.ts"
+import { oneLine } from "../domain/project-data.ts"
 import type { RoleTask } from "../domain/route.ts"
 import type { PiRoutingAvailability } from "../routing/selection.ts"
 import { StateIo } from "../state/errors.ts"
 import { WorkTree } from "../state/local.ts"
 import { readState, type Snapshot, type StateChange, updateState } from "../state/store.ts"
-import { type Ensure, migrationReadCheckpoint, resolveState } from "../state/tree.ts"
+import { type Ensure, migrationReadCheckpoint, type Resolved, resolveState } from "../state/tree.ts"
 
 /** The named action a trusted host must explicitly authorize. */
 export type Capability =
@@ -22,8 +24,14 @@ export type Capability =
   | "intent.close"
   | "intent.reopen"
   | "intent.use"
+  | "hillclimb.save"
+  | "hillclimb.list"
+  | "hillclimb.show"
+  | "hillclimb.approve"
+  | "hillclimb.remove"
+  | "hillclimb.start"
   | "assignment.create"
-  | "assignment.edit"
+  | "assignment.update"
   | "assignment.dispatch"
   | "assignment.start"
   | "assignment.record"
@@ -56,9 +64,20 @@ export interface Context {
   readonly host: AgentHost
   readonly execution: ExecutionConfig
   readonly piModels?: (config: Config) => Effect.Effect<PiRoutingAvailability | undefined>
+  /**
+   * Which of the configured council members can take part now: each integration's login is checked
+   * by the host adapter, which runs the other integrations' commands. Absent, the plan and dispatch
+   * print no council, since a member counts only while it is known to be logged in.
+   */
+  readonly council?: (config: Config) => Effect.Effect<ReadonlyArray<MemberStatus>>
   readonly authorize: (capability: Capability) => boolean
   /** Host-provided prompt text assets; missing Pi first-pass templates fail closed. */
   readonly firstPass?: Readonly<Partial<Record<RoleTask, string>>>
+  /**
+   * The folder of the host's method references, which a brief sends its role to by path. Absent, a
+   * brief names none.
+   */
+  readonly methods?: string
 }
 
 /** A host did not establish authority for an operation. */
@@ -103,6 +122,13 @@ export const withState = <A, E, R>(
   use: (state: {
     readonly root: string
     readonly directory: string
+    /**
+     * What `resolveState` found, for a writer that commits its own records (see
+     * `updateHillclimbs`).
+     */
+    readonly resolved: Resolved | undefined
+    /** Checks that the host still authorizes the operation and state initialization. */
+    readonly authorize: Effect.Effect<void, Unauthorized>
     readonly read: typeof readState
     readonly update: <B extends StateChange, F>(
       transition: (snapshot: Snapshot) => Effect.Effect<B, F>,
@@ -115,6 +141,8 @@ export const withState = <A, E, R>(
     const readOnly = [
       "intent.show",
       "intent.list",
+      "hillclimb.list",
+      "hillclimb.show",
       "assignment.show",
       "assignment.list",
       "assignment.reports",
@@ -147,6 +175,8 @@ export const withState = <A, E, R>(
     const result = yield* use({
       root: state.root,
       directory: state.directory,
+      resolved: state.resolved,
+      authorize: authorizeInitialization,
       read: readState,
       update: (transition, after) =>
         updateState(
@@ -177,17 +207,35 @@ export const withState = <A, E, R>(
     return result
   })
 
-/** Resolves the active open Intent without guessing among several open records. */
-export const resolveIntent = (snapshot: Snapshot): Effect.Effect<Intent, NoActiveIntent> => {
-  const open = snapshot.project.intents
+/** The open Intents, oldest id first. */
+export const openIntents = (snapshot: Snapshot): ReadonlyArray<Intent> =>
+  snapshot.project.intents
     .filter((item) => item.state === "Open")
     .toSorted((a, b) => a.id.localeCompare(b.id))
-  const chosen =
+
+/** The Intent in use: the one chosen in this work tree, else the only one open. */
+export const intentInUse = (snapshot: Snapshot): Intent | undefined => {
+  const open = openIntents(snapshot)
+  return (
     open.find((item) => item.id === snapshot.activeIntent) ??
     (open.length === 1 ? open[0] : undefined)
+  )
+}
+
+/**
+ * The Intent a command works on: the one in use, see {@link intentInUse}. With none open, or several
+ * open and none in use, it fails listing the open ones, so it never guesses.
+ */
+export const resolveIntent = (snapshot: Snapshot): Effect.Effect<Intent, NoActiveIntent> => {
+  const chosen = intentInUse(snapshot)
   return chosen === undefined
     ? Effect.fail(
-        new NoActiveIntent({ open: open.map(({ id, objective }) => ({ id, objective })) }),
+        new NoActiveIntent({
+          open: openIntents(snapshot).map(({ id, objective }) => ({
+            id,
+            objective: oneLine(objective),
+          })),
+        }),
       )
     : Effect.succeed(chosen)
 }

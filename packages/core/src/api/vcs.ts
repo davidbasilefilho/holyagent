@@ -27,6 +27,7 @@ export const schemas = {
   pr: Schema.Struct({
     base: Schema.optional(Schema.String),
     title: Schema.optional(Schema.String),
+    body: Schema.optional(Schema.String),
     bodyFile: Schema.optional(Schema.String),
     update: Schema.optional(Schema.Int),
   }),
@@ -61,7 +62,7 @@ export const commit = (
           request.messages.length === 0
             ? "Missing -m <headline>"
             : "Name the paths to commit after --",
-        hint: "Usage: holyagent vcs commit -m <headline> [-m <body>] -- <paths…>",
+        hint: "Usage: holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>",
       })
     const settings = yield* readSettings([stateDirectory(root)], context.env)
     const message = yield* prepareMessage(request.messages, settings.allowWords ?? [])
@@ -103,6 +104,11 @@ export const pr = (
       return yield* new Usage({ message: "Missing --base", hint: `Usage: holyagent ${usage}` })
     if (request.update === undefined && request.title === undefined)
       return yield* new Usage({ message: "Missing --title", hint: `Usage: holyagent ${usage}` })
+    if (request.body !== undefined && request.bodyFile !== undefined)
+      return yield* new Usage({
+        message: "--body and --body-file both give the body",
+        hint: `Usage: holyagent ${usage}`,
+      })
     const settings = yield* readSettings([stateDirectory(root)], context.env)
     yield* requireCapability(context, "vcs.pr")
     return yield* pullRequest({
@@ -110,6 +116,7 @@ export const pr = (
       root,
       base: request.base,
       title: request.title,
+      body: request.body,
       bodyFile: request.bodyFile,
       update: request.update,
       allowWords: settings.allowWords ?? [],

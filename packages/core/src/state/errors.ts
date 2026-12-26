@@ -41,3 +41,18 @@ export class StateModeRefused extends Data.TaggedError("StateModeRefused")<{
     return `The state mode stays as it is: ${this.reason}`
   }
 }
+
+/**
+ * A state setting cannot be recorded because the git config it goes to cannot be written, as in a
+ * sandbox that makes `.git/config` read-only. `where` names the config and `key` the setting.
+ */
+export class StateConfigReadOnly extends Data.TaggedError("StateConfigReadOnly")<{
+  readonly where: string
+  readonly key: string
+  readonly reason: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`
+  }
+}

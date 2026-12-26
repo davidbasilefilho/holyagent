@@ -1,8 +1,33 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "subagentPromptCacheTtl": "1h",
   "modelSettings": {
-    "claude-opus-5-5": { "effortLevel": "high" }
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    }
+  },
+  "permissions": {
+    "deny": [
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore *)",
+      "Bash(git stash drop *)",
+      "Bash(git push --force *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force)",
+      "Bash(git push * --force *)",
+      "Bash(git push * --force-with-lease)",
+      "Bash(git push * --force-with-lease *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(npm publish *)"
+    ]
   }
 }

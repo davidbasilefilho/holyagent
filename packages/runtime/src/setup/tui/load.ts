@@ -3,12 +3,19 @@ import { userInfo } from "node:os"
 import { basename, dirname, join, posix, win32 } from "node:path"
 import { pathToFileURL } from "node:url"
 
+import {
+  isBun,
+  readJson,
+  readText,
+  resolveModule,
+  sha256Hex,
+  writeFileAt,
+} from "@holyagent/core/platform/index.ts"
+import { type Env, firstNonEmpty, homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { Data, Effect } from "effect"
 
-import { type Env, firstNonEmpty, homeDirectory } from "../environment.ts"
 import { EMPTY_BUNFIG, Shell } from "../shell.ts"
-import { TUI_BUNDLE } from "./files.ts"
-import { TUI_MANIFEST_NAME } from "./lock.ts"
+import { TUI_BUNDLE, TUI_MANIFEST_NAME } from "./files.ts"
 import { TUI_LOCK, TUI_PACKAGES } from "./packages.ts"
 import { plain } from "./text.ts"
 import type { PublicHelpRenderer, SetupTuiModule, TerminalOutputRenderer } from "./types.ts"
@@ -24,6 +31,10 @@ export class TuiUnavailable extends Data.TaggedError("TuiUnavailable")<{
     return this.reason
   }
 }
+
+// OpenTUI's renderer loads its native library through Bun's FFI, so on Node the interface is not
+// offered and setup and help answer in plain lines.
+const NEEDS_BUN = "the setup interface runs on Bun; this CLI runs on Node"
 
 // The path module whose separator `platform` uses, so a path built for another platform than the
 // host's is still written the way that platform writes it.
@@ -53,8 +64,7 @@ const guardedFolders = (env: Env, platform: string): ReadonlyArray<string> => {
 }
 
 /** A short hash of a lockfile's text, which names an install folder and binds its marker. */
-const lockHash = (lock: string): string =>
-  new Bun.CryptoHasher("sha256").update(lock).digest("hex").slice(0, 8)
+const lockHash = (lock: string): string => sha256Hex(lock).slice(0, 8)
 
 /**
  * The folder one set of packages is installed in: below the cache home, named by the exact versions
@@ -174,7 +184,7 @@ export const bunInstall = (
       ["bun.lock", lock],
     ] as const)
       yield* Effect.tryPromise({
-        try: () => Bun.write(join(directory, file), text, { createPath: true }),
+        try: () => writeFileAt(join(directory, file), text),
         catch: (cause) => unavailable(`cannot write ${join(directory, file)}`, cause),
       })
     const shell = yield* Shell
@@ -204,8 +214,7 @@ export const importFile: LoaderSteps["importModule"] = (path) =>
 
 const installedVersion = (directory: string, name: string) =>
   Effect.tryPromise(
-    () =>
-      Bun.file(join(directory, "node_modules", name, "package.json")).json() as Promise<unknown>,
+    () => readJson(join(directory, "node_modules", name, "package.json")) as Promise<unknown>,
   ).pipe(
     Effect.map((manifest) =>
       typeof manifest === "object" && manifest !== null && "version" in manifest
@@ -223,7 +232,7 @@ const hasPackages = (directory: string, packages: Readonly<Record<string, string
 // A folder counts as installed only with the marker an install writes last, naming these packages
 // and this lock, and every package in place at its version.
 const installed = (directory: string, packages: Readonly<Record<string, string>>, lock: string) =>
-  Effect.tryPromise(() => Bun.file(join(directory, INSTALLED_MARKER)).text()).pipe(
+  Effect.tryPromise(() => readText(join(directory, INSTALLED_MARKER))).pipe(
     Effect.orElseSucceed(() => undefined),
     Effect.flatMap((marker) =>
       marker === markerText(packages, lock)
@@ -240,8 +249,9 @@ const isSetupTuiModule = (value: unknown): value is SetupTuiModule =>
 
 const importPackagedTui = (bundle: string) =>
   Effect.gen(function* () {
+    if (!isBun()) return yield* new TuiUnavailable({ reason: NEEDS_BUN })
     const preload = yield* Effect.try({
-      try: () => Bun.resolveSync("@opentui/solid/preload", dirname(bundle)),
+      try: () => resolveModule("@opentui/solid/preload", dirname(bundle)),
       catch: (cause) => unavailable("cannot resolve the installed OpenTUI Solid preload", cause),
     })
     yield* importFile(preload)
@@ -249,7 +259,7 @@ const importPackagedTui = (bundle: string) =>
   })
 
 /** Loads the renderer and Solid preload relative to the installed public CLI bundle. */
-export const loadPackagedSetupTui = (bundle = join(import.meta.dir, TUI_BUNDLE)) =>
+export const loadPackagedSetupTui = (bundle = join(import.meta.dirname, TUI_BUNDLE)) =>
   Effect.gen(function* () {
     const loaded = yield* importPackagedTui(bundle)
     if (!isSetupTuiModule(loaded))
@@ -269,11 +279,11 @@ const loadRendererExport = <Renderer>(name: string, bundle: string) =>
   })
 
 /** Loads the inline formatter from the installed OpenTUI/Solid bundle. */
-export const loadPackagedTerminalOutput = (bundle = join(import.meta.dir, TUI_BUNDLE)) =>
+export const loadPackagedTerminalOutput = (bundle = join(import.meta.dirname, TUI_BUNDLE)) =>
   loadRendererExport<TerminalOutputRenderer>("renderTerminalOutput", bundle)
 
 /** Loads the static help renderer from the installed OpenTUI/Solid bundle. */
-export const loadPackagedPublicHelp = (bundle = join(import.meta.dir, TUI_BUNDLE)) =>
+export const loadPackagedPublicHelp = (bundle = join(import.meta.dirname, TUI_BUNDLE)) =>
   loadRendererExport<PublicHelpRenderer>("renderPublicHelp", bundle)
 
 const fileSystem = <A>(what: string, run: () => Promise<A>) =>
@@ -373,7 +383,7 @@ const privateGroup =
       ? Effect.succeed(false)
       : Effect.gen(function* () {
           const name = userName ?? (yield* Effect.try(() => userInfo().username))
-          const text = yield* Effect.tryPromise(() => Bun.file(groupFile).text())
+          const text = yield* Effect.tryPromise(() => readText(groupFile))
           return namesPrivateGroup(text, gid, name)
         }).pipe(Effect.orElseSucceed(() => false))
 
@@ -522,15 +532,16 @@ export const loadSetupTui = (
   options: LoaderOptions = {},
 ): Effect.Effect<SetupTuiModule, TuiUnavailable, Shell> =>
   Effect.gen(function* () {
+    if (!isBun()) return yield* new TuiUnavailable({ reason: NEEDS_BUN })
     const packages = options.packages ?? TUI_PACKAGES
     const lock = options.lock ?? TUI_LOCK
     const directory = options.directory ?? tuiDirectory(env, packages, process.platform, lock)
-    const source = options.bundle ?? join(import.meta.dir, TUI_BUNDLE)
+    const source = options.bundle ?? join(import.meta.dirname, TUI_BUNDLE)
     const install = options.install ?? bunInstall
     const importModule = options.importModule ?? importFile
     const uid = options.uid ?? process.getuid?.()
     const text = yield* Effect.tryPromise({
-      try: () => Bun.file(source).text(),
+      try: () => readText(source),
       catch: (cause) => unavailable(`the interface bundle ${source} is missing`, cause),
     })
     if (options.directory === undefined)

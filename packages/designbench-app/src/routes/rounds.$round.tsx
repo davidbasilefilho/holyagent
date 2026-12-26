@@ -1,0 +1,227 @@
+/** @jsxImportSource react */
+import {
+  IconArrowLeft,
+  IconArrowsLeftRight,
+  IconGavel,
+  IconLayoutList,
+  IconPhoto,
+  IconShieldCheck,
+} from "@tabler/icons-react"
+import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react-router"
+import { ViewTransition } from "react"
+
+import { EvaluateLink } from "../components/evaluate/start.tsx"
+import { MissingRound } from "../components/missing-round.tsx"
+import { OriginLink } from "../components/origin-link.tsx"
+import { DeprecatedBadge, VerdictBadge, verdictReason } from "../components/outcome.tsx"
+import { Page, PageHead, Section } from "../components/page.tsx"
+import { RoundCaptures } from "../components/round/captures.tsx"
+import { CriteriaTable } from "../components/round/criteria.tsx"
+import { RunFacts } from "../components/round/facts.tsx"
+import { GatesTable } from "../components/round/gates.tsx"
+import { HumanTable } from "../components/round/human.tsx"
+import { JudgeReport } from "../components/round/judge.tsx"
+import { RoundOutcome } from "../components/round/result.tsx"
+import { Block } from "../components/skeleton.tsx"
+import { buttonClass } from "../components/ui/button.tsx"
+import { Callout } from "../components/ui/card.tsx"
+import { Segmented } from "../components/ui/segmented.tsx"
+import { Tabs } from "../components/ui/tabs.tsx"
+import { useBenchmark, useHuman } from "../db/hooks.ts"
+import { cn } from "../lib/cn.ts"
+import { useHideInvalid } from "../lib/preferences.ts"
+import { previousOf, visibleRounds } from "../lib/rounds.ts"
+import { oneOf, oneOfNumber } from "../lib/search.ts"
+import { ARM_CONDITION, VISION_COUNT, VISIONS } from "../shared/benchmark.ts"
+import type { RunCondition } from "../shared/benchmark.ts"
+import type { RunRow } from "../shared/data.ts"
+import { isDeprecated } from "../shared/deprecated.ts"
+import { humanEvaluations } from "../shared/human.ts"
+import { ALL_WIDTHS, sizeOf } from "../shared/types.ts"
+
+const TABS = ["summary", "judge", "gates", "captures"] as const
+
+/**
+ * One round, both conditions side by side: the outcome, the criteria, the judge's report, the gates
+ * and the captures. The search names the tab, the vision and the capture width in view.
+ */
+export const Route = createFileRoute("/rounds/$round")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: oneOf(search.tab, TABS, "summary"),
+    vision: oneOfNumber(search.vision, VISIONS, 1),
+    width: oneOfNumber(search.width, ALL_WIDTHS, 1280),
+  }),
+  // Defaults stay out of the address, so a plain link is already the canonical one.
+  search: { middlewares: [stripSearchParams({ tab: "summary", vision: 1, width: 1280 })] },
+  component: RoundPage,
+})
+
+function RoundPage() {
+  const { round: id } = Route.useParams()
+  const search = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
+  const data = useBenchmark()
+  const human = useHuman()
+  const hideInvalid = useHideInvalid()
+  const round = data.rounds.find((row) => row.id === id)
+  const previous = previousOf(id, visibleRounds(data.rounds, hideInvalid))
+  const runOf = (condition: RunCondition): RunRow | undefined =>
+    data.runs.find((run) => run.round === id && run.condition === condition)
+  const runs = {
+    baseline: runOf("baseline"),
+    holyagent: runOf("holyagent"),
+    [ARM_CONDITION]: runOf(ARM_CONDITION),
+  }
+  const humans = humanEvaluations(human.scores, id)
+  const set = (patch: Partial<typeof search>) =>
+    void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
+
+  if (!data.ready)
+    return (
+      <Page className="flex flex-col gap-8">
+        <Block className="h-12 w-72" />
+        <Block className="h-56" />
+      </Page>
+    )
+  if (round === undefined) return <MissingRound id={id} />
+
+  const visionChoices = VISIONS.map((vision) => ({
+    value: String(vision),
+    label: `Vision ${vision}`,
+  }))
+  const visionPicker = (
+    <Segmented
+      label="Vision"
+      value={String(search.vision)}
+      onValueChange={(value) => set({ vision: Number(value) })}
+      choices={visionChoices}
+    />
+  )
+
+  return (
+    <Page className="flex flex-col gap-10">
+      <PageHead
+        eyebrow={
+          <OriginLink
+            to="/rounds"
+            className="press -mx-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 t-label hover:bg-ink/6 hover:text-ink">
+            <IconArrowLeft aria-hidden size={16} />
+            Rounds
+          </OriginLink>
+        }
+        title={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {round.id}
+            <VerdictBadge verdict={round.verdict} />
+            <DeprecatedBadge className={cn(!isDeprecated(round.id) && "hidden")} />
+          </span>
+        }
+        lead={verdictReason(round)}
+        actions={
+          <>
+            <OriginLink
+              to="/compare"
+              search={{ rounds: round.id }}
+              aria-disabled={previous === undefined}
+              className={cn(buttonClass("quiet"), previous === undefined && "pointer-events-none")}>
+              <IconArrowsLeftRight aria-hidden size={18} />
+              {previous === undefined ? "No earlier round" : `Against ${previous.id}`}
+            </OriginLink>
+            <EvaluateLink round={round.id} variant="primary" />
+          </>
+        }
+      />
+      <Callout
+        tone="error"
+        title="This round is invalid"
+        className={cn(round.invalid === null && "hidden")}>
+        {round.invalid}
+      </Callout>
+      <RoundOutcome round={round} humans={humans} />
+      <Tabs
+        label="Parts of the round"
+        value={search.tab}
+        onValueChange={(tab) => set({ tab: oneOf(tab, TABS, "summary") })}
+        items={[
+          {
+            value: "summary",
+            label: "Summary",
+            icon: <IconLayoutList aria-hidden size={18} />,
+            panel: (
+              <div className="flex flex-col gap-12">
+                <Section id="criteria" title="Criterion means across the five visions">
+                  <CriteriaTable type={round.type} runs={runs} />
+                </Section>
+                <Block className={cn("h-64", human.ready && "hidden")} />
+                {humans.map((evaluation) => (
+                  <Section
+                    key={evaluation.evaluator}
+                    id={`human-${evaluation.evaluator}`}
+                    title={`Human evaluation by ${evaluation.name}`}
+                    aside={
+                      <span className="t-label font-normal t-num">
+                        {evaluation.finished} of {VISION_COUNT} visions finished
+                      </span>
+                    }>
+                    <HumanTable evaluation={evaluation} run={runs.holyagent} />
+                  </Section>
+                ))}
+                <p
+                  className={cn(
+                    "-mt-8 max-w-[60ch] t-label font-normal",
+                    humans.length === 0 && "hidden",
+                  )}>
+                  Human run means cover the four groups a person scores. The Brief stays with the
+                  judge, so the judge's figure in these tables leaves it out too.
+                </p>
+                <Section id="runs" title="How each run went">
+                  <RunFacts runs={runs} />
+                </Section>
+              </div>
+            ),
+          },
+          {
+            value: "judge",
+            label: "Judge",
+            icon: <IconGavel aria-hidden size={18} />,
+            panel: (
+              <Section id="judge" title={`Vision ${search.vision}`} aside={visionPicker}>
+                <ViewTransition key={search.vision} enter="vt-swap" exit="vt-swap" default="none">
+                  <JudgeReport
+                    type={round.type}
+                    round={round.id}
+                    vision={search.vision}
+                    scores={data.judgeScores.filter((row) => row.round === id)}
+                    notes={data.judgeNotes.filter((row) => row.round === id)}
+                  />
+                </ViewTransition>
+              </Section>
+            ),
+          },
+          {
+            value: "gates",
+            label: "Gates",
+            icon: <IconShieldCheck aria-hidden size={18} />,
+            panel: <GatesTable type={round.type} runs={runs} />,
+          },
+          {
+            value: "captures",
+            label: "Captures",
+            icon: <IconPhoto aria-hidden size={18} />,
+            panel: (
+              <Section id="captures" title={`Vision ${search.vision}`} aside={visionPicker}>
+                <RoundCaptures
+                  type={round.type}
+                  runs={runs}
+                  vision={search.vision}
+                  width={sizeOf(round.type, search.width).width}
+                  onWidth={(width) => set({ width })}
+                />
+              </Section>
+            ),
+          },
+        ]}
+      />
+    </Page>
+  )
+}

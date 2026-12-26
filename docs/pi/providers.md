@@ -1,263 +1,340 @@
-# Pi providers and models
+# Model providers on Pi
 
-In interactive `holyagent setup`, select each provider HolyAgent may use for Pi Assignments. Setup writes those IDs to `pi.providers`. It uses the root route to seed a missing startup preference and leaves specialist routes and existing preferences alone. Sign in to each provider separately in Pi.
+On Pi, HolyAgent works with the model subscriptions you already have. This page shows how to sign in to each one, which model does which work, and what happens when a provider runs out or you use several.
 
-A first setup needs at least one checked provider before you can review or apply Pi. For first-time unattended setup, set `pi.providers` in the HolyAgent config first. Unattended upgrades preserve existing native model preferences.
+Pick your provider, sign in, then tick it in `holyagent setup pi`:
 
-**Status: five providers are implemented: Kimi for Coding, Codex, MiniMax, Z.ai and OpenCode Go. Their route tables, readiness and catalog checks and routing are in `packages/core/src/pi/` and `packages/core/src/routing/`, the checks that run at session start are in `packages/runtime/src/pi/`, and the extension runs them and sets the provider's variables; the instructions are in the `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4` families under `packages/runtime/src/instructions/`. The Kimi section and [Routing](#routing) describe Kimi; [Codex](#codex-openai-codex), [MiniMax](#minimax), [Z.ai](#zai) and [OpenCode Go](#opencode-go) describe the others, and [Mixed providers](#mixed-providers) the order, the preference and the failover between them. The sections after them are research on Pi's provider layer and are not shipped behaviour.**
+| Provider                                            | Id in `pi.providers` | Sign in with one of                                                                         |
+| --------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| [Kimi for Coding (global)](#kimi-for-coding-global) | `kimi-coding-global` | `/login kimi-coding` in Pi, or `KIMI_API_KEY`                                               |
+| [Codex](#codex-openai-codex), with a ChatGPT plan   | `openai-codex`       | `/login openai-codex` in Pi                                                                 |
+| [MiniMax](#minimax)                                 | `minimax`            | `/login minimax` in Pi, or `MINIMAX_API_KEY` (a Token Plan key, which starts with `sk-cp-`) |
+| [Z.ai](#zai), with a Coding Plan                    | `zai`                | `/login zai` in Pi, or `ZAI_API_KEY`                                                        |
+| [OpenCode Go](#opencode-go)                         | `opencode-go`        | `/login opencode-go` in Pi, or `OPENCODE_API_KEY`                                           |
 
-Pi 1.4.0, commit `4a080252f06caf63a525d7873c5d94d3c23887e0` for the Pi source facts (the original integration targeted 1.5.0; see [README.md](README.md#version-risk)). Kimi facts are from the research of 2026-11-07, and the pages it fetched carried no dates unless a line says so. "Inference:" marks a conclusion drawn here, not a stated fact.
+- **Choose one or several.** With several, HolyAgent picks the best one for each task and moves on when one runs out ([below](#mixed-providers)).
+- **A first setup needs at least one.** For an unattended one, write `pi.providers` in the HolyAgent config before you run it ([configuration.md](configuration.md#holyagent-configjson)).
+- **Setup fills in Pi's starting model** only when you have none, from the root's row below. It does the same for new threads in T3 Code ([t3-code.md](t3-code.md#t3-settings-written-by-setup)). It never changes a choice you made or a session that is open.
+- **HolyAgent never reads your sign-in.** It asks Pi whether you are signed in, and shows a notice with the fix when you are not. The one exception is described under [Luna Reserve](#luna-reserve) and [auto-review](#auto-review), which use Pi's Codex sign-in to talk to ChatGPT.
 
-### `pi-codex-conversion` compatibility
-
-HolyAgent uses Pi's native `openai-codex` transport and the pinned `pi-provider-kimi-code` extension for `kimi-coding`. Setup does not install or configure `@howaboua/pi-codex-conversion`. `holyagent doctor` points out a separately registered npm copy without changing it. None of this applies to the separate `holyagent setup codex` path.
-
-The [upstream conversion package](https://pi.dev/packages/%40howaboua/pi-codex-conversion) changes more than caching. Its [registration](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/c4f48525475f278d41dc311f2707926216bfa35b/packages/pi-codex-conversion/src/extension/register.ts) replaces Pi's Codex provider, including its OAuth implementation. In 5.1.0, the newest release tested on Pi 1.5.0, the [default configuration](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/c4f48525475f278d41dc311f2707926216bfa35b/packages/pi-codex-conversion/src/adapter/activation/config-contract.ts) uses the normal Codex toolset, Pi compaction, and no extra providers. Fast mode, cache keepalive, prompt replacement and cache diagnostics are off. [Version 5.1.2](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/5b641f0a7c7c93c53f9e9cda6abef498fc1441ef/packages/pi-codex-conversion/package.json) requires Pi 1.6.1 or newer.
-
-The [extra-provider allowlist](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/c4f48525475f278d41dc311f2707926216bfa35b/packages/pi-codex-conversion/src/adapter/activation/runtime-plan.ts) applies only to Responses models. Kimi's shipped integration uses Chat Completions by default. The broad `allProviders` switch changes Kimi's file and shell tools, but does not give it Codex streaming or caching. HolyAgent does not enable that switch or change Kimi's protocol. In a standard HolyAgent profile without the conversion package, each provider keeps its own login, API destination and native caching. Codex server compaction remains a separate option described below.
-
-## Kimi for Coding (global)
-
-Kimi for Coding (global) was the only provider in 0.3.0 and remains the legacy fallback when no provider list is configured; [Codex](#codex-openai-codex) is the second. Other providers are later work and are not documented as supported. The maintainer asked whether a maintained Pi extension already gives a full Kimi for Coding global integration; one does, so the plan installs it and builds no provider.
-
-**The provider is Pi's built-in `kimi-coding` with the pinned `pi-provider-kimi-code` extension.** When `Kimi for Coding (global)` is explicitly selected in a user-scope setup, HolyAgent adds `region: "global"` to the provider's own `~/.pi/providers/kimi-coding/config.json` if the key is absent and setup sees no explicit region or endpoint environment override. The provider reads this before sending its first request. Its global destination is `https://api.kimi.ai/coding/v1`; `api.kimi.com` is mainland China ([Kimi Code models](https://www.kimi.com/code/docs/en/kimi-code/models)).
-
-| Fact                    | Value                                                                                                                                                                                                                                                                                                                                                                                                                              | Source                                                                                                                                                                  |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Built-in provider       | Id `kimi-coding`, named "Kimi For Coding", base URL `https://api.kimi.com/coding/v1`, auth from `KIMI_API_KEY` or OAuth. It has no region switch. First shipped in Pi 0.50.3                                                                                                                                                                                                                                                       | [kimi-coding.ts](https://raw.githubusercontent.com/earendil-works/pi/main/packages/ai/src/providers/kimi-coding.ts), [0.50.3](https://pi.dev/changelog/releases/0.50.3) |
-| Extension               | `pi-provider-kimi-code` by Leechael, MIT. HolyAgent requires `^0.6.0` (0.6.14 was the newest when it was set). Its default protocol is Chat Completions. The extension also accepts explicitly configured Anthropic Messages and Responses protocols.                                                                                                                                                                              | [Pi package](https://pi.dev/packages/pi-provider-kimi-code), [repository](https://github.com/Leechael/pi-provider-kimi-code)                                            |
-| Region                  | `KIMI_CODE_REGION` is the extension's variable, not Pi's. `mainland-cn` (the default) uses `api.kimi.com` and `auth.kimi.com`; `global` uses `api.kimi.ai` and `auth.kimi.ai`. A `region` key in `~/.pi/providers/kimi-coding/config.json` or the project's `.pi/providers/kimi-coding/config.json` wins over the variable; `KIMI_CODE_BASE_URL` and `KIMI_CODE_OAUTH_HOST` override both. An account on the wrong side gets a 401 | [ENV.md](https://github.com/Leechael/pi-provider-kimi-code/blob/main/docs/ENV.md)                                                                                       |
-| Login                   | OAuth with `/login kimi-coding` (the token is kept in Pi's `auth.json`), or an API key in `KIMI_API_KEY` as the fallback. The extension also reuses the official `kimi-code` CLI's credential file. The Moonshot-side tools need OAuth, not the key                                                                                                                                                                                | [ENV.md](https://github.com/Leechael/pi-provider-kimi-code/blob/main/docs/ENV.md), [README](https://github.com/Leechael/pi-provider-kimi-code)                          |
-| What the extension adds | Credential sharing, region switching, Files API uploads for large images, tool-schema dedup under Moonshot's 15 KB per-tool limit, quota display from `/usages` and a `/kimi-settings` command, the prompt-cache key and reasoning-level mapping, and the optional Moonshot-side tools `moonshot_search`, `moonshot_fetch` and `kimi_datasource`                                                                                   | [README](https://github.com/Leechael/pi-provider-kimi-code)                                                                                                             |
-| Past schema bug         | Issue #16 (tool schema rejected as invalid Moonshot JSON schema) was closed on 2026-06-18; PR #25 dedups schemas with `$ref`/`$defs` and shipped in 0.6.2 on 2026-06-19. The root cause was a schema bug in nicobailon's `pi-subagents` (its issue #235), which the plan does not use                                                                                                                                              | [issue #16](https://github.com/Leechael/pi-provider-kimi-code/issues/16)                                                                                                |
-
-Points the research leaves open, to be settled when the package is built:
-
-- **The built-in provider's API type.** One read of the source at commit `209bc7b9` gives `api.kimi.com/coding` with the `anthropic-messages` API ([kimi-coding.ts](https://github.com/earendil-works/pi/blob/209bc7b9/packages/ai/src/providers/kimi-coding.ts)); another read of `main` gives `https://api.kimi.com/coding/v1` over `openai-completions`. Which one holds matters only for the caching inference in [caching-and-subagents.md](caching-and-subagents.md#cache-target), which is conditional on the API type; confirm it against the pinned Pi.
-- **Pi 1.5.0 compatibility.** The pinned extension loads and exposes `kimi-coding/kimi-for-coding` in an isolated Pi 1.5.0 process. Check the authenticated catalog for your account to learn which provider model the alias resolves to. A fixture with no real account cannot establish that identity or entitlement.
-- **The extension overrides the built-in** `kimi-coding` registration of the same id (its legacy registration), which the pin has to be checked for.
-- **Single-maintainer risk** of the extension, and the data the Moonshot-side tools send to Moonshot's services (they are off by default).
-
-How HolyAgent uses the provider:
-
-- It reaches the provider only through Pi's own provider layer, with `--model <provider/id>:<thinking>` (or `set_model` and `set_thinking_level` over RPC). It never calls provider URLs, never reads `auth.json` and never uses `pi auth print-api-key` or `print-bearer-token`.
-- For a single-provider root session, the extension runs `pi auth check --provider <id> --json` (exit 0 ready, 1 not ready, 2 invalid) through `requireProviderReady`. A provider that is not ready is reported as a notice with the fix, without blocking startup, and is never replaced silently.
-- Once the provider is ready, the extension validates the route table's model ids against the user's catalog (`pi --list-models`) with `validateModelCatalog` and hard-codes none; a model the catalog lacks is a notice with the fix.
-- One mapping turns a route-table model and effort into a `provider/id` and a thinking level, so choosing another provider later changes that mapping only.
-- Selecting the provider in `config.json` enables `pi-provider-kimi-code`; deselecting it disables the extension ([configuration.md](configuration.md#holyagent-configjson)).
-
-### In the code
-
-`packages/runtime/src/pi/` holds the integration's whole provider layer; `provider.ts` is the only place a provider is named.
-
-- **Mapping.** `routeModel(config, row)` turns a route-table row into the `--model` value `kimi-coding/<model>:<thinking>` (for example `kimi-coding/k3.1-pro:high`). A model id in the config is up to 128 characters of letters, digits and `.`, `_`, `-`, `:`, `/`, `@` and `+`, starting with a letter or digit; anything else is refused when the config is decoded, since the id reaches `--model`, the model's context and the notices. Kimi Code takes the table's `low`, `high` and `max` as they are.
-- **Region precedence.** The provider's `region` setting wins over `KIMI_CODE_REGION`, which the provider captures when it loads, before HolyAgent's session hooks. Existing provider settings and explicit overrides are kept. For legacy or project-only setup, set the native provider's region yourself or start Pi or the T3 environment server with `KIMI_CODE_REGION=global` if you intend to target the global host. `providerEnv(config)` also supplies a default for HolyAgent's later Pi readiness probes and launches without replacing an existing variable.
-- **Extension.** `providerSource(config)` is `npm:pi-provider-kimi-code@0.6` (the `^0.6.0` range of the table as a command specifier), read from the same table as `piPackages`. The package is required when Pi is enabled and Kimi is selected.
-- **Login.** `providerReadiness` and `requireProviderReady` run `pi auth check --provider kimi-coding --json`: exit 0 is ready, 1 is not ready (the fix is `/login kimi-coding` in Pi for the OAuth login the Moonshot-side tools need, or `KIMI_API_KEY` as the fallback) and 2, or any other exit, is invalid. The provider is never replaced, and the credential is never read or printed. The extension runs the probes beside the session with `pi.exec` (it runs under Node and has no Bun Shell); they have a deadline of their own, as long as the collection's, and a probe that cannot start (a missing `pi` too, which Pi's `exec` reports as exit 1 with the spawn error), is stopped or times out is not reported, since it says nothing about the provider ([extensions.md](extensions.md#the-root-on-pi)).
-- **Root model.** Setup seeds Pi's `defaultProvider`, `defaultModel` and `defaultThinkingLevel` together when all three are unset. User-scope setup also seeds the [T3 Code default for new threads](t3-code.md#t3-settings-written-by-setup) when it is unset. These defaults use `pi.routes.root`. If its provider is disabled, setup takes the enabled provider's root defaults for the configured profile. You can change the model in Pi or T3 Code. Setup preserves an existing selection or a later reset, and changes neither running sessions nor specialist routing.
-- **Catalog.** `pi --list-models` prints a table, `provider model context max-out thinking images`, with the models of providers that have credentials only, so readiness comes first. `validateModelCatalog` reads the rows (a line with as many columns as the header whose first two are a provider id and a model id; a footer or note is ignored) and requires every `provider/model` of the route table to be one; each missing id is a blocker that names the rows using it. A successful listing with no row at all is reported as no models listed, most likely because no provider has credentials, not as missing ids. A listing in a format the parser does not recognise is reported as `ListingNotRecognised`. A failing `pi` or readiness check reports what it printed (standard error, then standard output, cut to 400 characters). The extension's notice names the missing models without their rows (`ModelsNotInCatalog.brief`), so the fix is not cut off at the notice's 400 characters; a listing that fails or is not recognised adds no notice.
-- **Cache rule.** A session keeps the one model and effort of its row from launch to its end, because changing either invalidates Kimi's context cache.
-
-### Models and efforts
-
-Source for the rows: [Kimi Code models](https://www.kimi.com/code/docs/en/kimi-code/models) (K3.1 Pro rollout; K2.8 Preview rollout 2026-09-11).
-
-| Model id                    | Version             | Context                                                 | Notes                                          |
-| --------------------------- | ------------------- | ------------------------------------------------------- | ---------------------------------------------- |
-| `k3.1-pro`                  | K3.1 Pro            | 1,048,576 on Pro+/Allegretto+; 262,144 on Plus/Moderato | Thinking only                                  |
-| `k3.1-pro-highspeed`        | K3.1 Pro Highspeed  | Up to 1,048,576                                         | About 2-3x speed for about 2x quota; Pro+ only |
-| `k3`                        | K3                  | 1M or 256K by tier                                      |                                                |
-| `k3-256k`                   | K3                  | 262,144                                                 |                                                |
-| `kimi-for-coding`           | K2.8 Preview        | Up to 1,048,576                                         | The same id, upgraded in place                 |
-| `kimi-for-coding-highspeed` | K2.7 Code Highspeed | 262,144                                                 |                                                |
-
-- **Efforts** are `low`, `high` and `max`. Kimi Code's default is `high` for K3.1 Pro and K3 and `max` for `kimi-for-coding`; the platform API's own reference defaults K3.1 Pro to `max`, so the two sources conflict. K3.1 Pro rejects thinking-off with a 400. The other models route a thinking-off request, and a mistyped model id, to K2.8 Preview without thinking. Kimi Code maps `xhigh`, `ultra` and `max` to `max`, and `medium` and `high` to `high` ([reasoning effort](https://platform.kimi.ai/docs/guide/use-reasoning-effort), [Kimi Code models](https://www.kimi.com/code/docs/en/kimi-code/models)).
-- **What an effort costs is unknown.** Moonshot gives no numbers per level for quality, latency, tokens or quota, no advice on when to use `max`, and every published K3.1 Pro benchmark uses `max` ([quickstart](https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart), [model card](https://huggingface.co/moonshotai/Kimi-K3.1-Pro)). The root's `max` against `high` is to be measured (see [Routing](#routing)).
-- **Quota** is a subscription with a 5-hour rolling window and a monthly quota; legacy plans also keep a weekly window; high-speed variants burn quota faster ([error reference](https://www.kimi.com/code/docs/en/kimi-code/error-reference.html), and a third-party page, [2026-08-23](https://kimi-ai.free/use-cases/developers/)). Per-plan prices are unknown from official sources.
-- Image and video input works on all models except `k3-256k`, which takes images only.
-- Changing the model or the effort in a session invalidates the context cache ([caching-and-subagents.md](caching-and-subagents.md#cache-target)).
+Other providers that Pi supports are not supported by HolyAgent.
 
 ## Routing
 
-When you enable both providers, HolyAgent selects per Assignment from the available exact routes. Comparable Artificial Analysis evidence can decide the choice. Without such evidence HolyAgent uses the per-domain order of [the evidence page](../routing-evidence.md). See [how mixed routing uses evidence](../routing.md#mixed-pi-routing).
+Each role has a model and a thinking level. The root plans, decides and makes the final check, and the specialists do the work. These are the defaults for each provider:
 
-**Status: decided for 0.3.0; the table lives in the `config.json` defaults, so it can change without code** ([configuration.md](configuration.md#holyagent-configjson)). It replaces the Claude route table's `haiku`, `sonnet` and `opus` and their efforts for sessions on Kimi. The maintainer's words: "not kimi-for-coding-low, either high or max, kimi k3.1 pro low-high, assess if max is worth it for root".
+| Role                                                                                 | Kimi                   | Codex                 | MiniMax                     | Z.ai                 | OpenCode Go                 |
+| ------------------------------------------------------------------------------------ | ---------------------- | --------------------- | --------------------------- | -------------------- | --------------------------- |
+| Root                                                                                 | `k3.1-pro` high        | `gpt-6.3-astra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
+| Worker.implementation, .integration, .debugging                                      | `kimi-for-coding` high | `gpt-6.3-astra` xhigh | `MiniMax-M4` xhigh          | `glm-5.4` high       | `minimax-m4` xhigh          |
+| Reviewer.code, .security                                                             | `kimi-for-coding` high | `gpt-6.3-astra` xhigh | `MiniMax-M4` xhigh          | `glm-5.4` high       | `glm-5.4` high              |
+| Reviewer.testing, .audit                                                             | `kimi-for-coding` high | `gpt-6.3-astra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
+| Explorer.trace                                                                       | `kimi-for-coding` high | `gpt-6.3-astra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
+| Librarian.research                                                                   | `k3.1-pro` high        | `gpt-6.1-terra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
+| Reviewer.artifact                                                                    | `k3.1-pro` high        | `gpt-6.1-terra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
+| Worker.visual                                                                        | `k3.1-pro` high        | `gpt-6.2-sol` xhigh   | `MiniMax-M4` medium         | `glm-5.4` high       | `minimax-m4` medium         |
+| Reviewer.visual                                                                      | `k3.1-pro` high        | `gpt-6.2-sol` xhigh   | `MiniMax-M4` medium         | `glm-5.4` high       | `glm-5.4` high              |
+| Explorer.map, .lookup; Librarian.lookup; Worker.mechanical, .operations, .validation | `kimi-for-coding` high | `gpt-6.2-sol` medium  | `MiniMax-M3.1-Flash` medium | `glm-5.3-flash` high | `minimax-m3.1-flash` medium |
 
-| Role                  | Model             | Effort | Reason                                                                                             |
-| --------------------- | ----------------- | ------ | -------------------------------------------------------------------------------------------------- |
-| Root                  | `k3.1-pro`        | high   | The strongest model plans, decides and makes the final pass; `max` is above the ceiling, see below |
-| Worker.implementation | `kimi-for-coding` | high   | Writes the change that gets merged, so depth is worth the tokens                                   |
-| Worker.debugging      | `kimi-for-coding` | high   | Finding a root cause is the deepest reasoning a worker does                                        |
-| Worker.integration    | `kimi-for-coding` | high   | Spans several systems and contracts, where a missed interaction is the common failure              |
-| Reviewer.code         | `kimi-for-coding` | high   | Judges correctness and maintainability; a missed defect costs more than the tokens                 |
-| Reviewer.security     | `kimi-for-coding` | high   | Judges trust boundaries, where a missed finding costs the most                                     |
-| Reviewer.testing      | `kimi-for-coding` | high   | Judges whether tests prove the behavior, which needs the same depth as the code                    |
-| Reviewer.artifact     | `k3.1-pro`        | high   | Judges an instruction or document against its requirements; writing goes to Kimi K3.1 Pro first    |
-| Worker.mechanical     | `kimi-for-coding` | high   | Bounded edits with a known recipe; extra effort adds cost, not quality                             |
-| Worker.validation     | `kimi-for-coding` | high   | Runs the gates and reports their output; the work is execution                                     |
-| Worker.operations     | `kimi-for-coding` | high   | Runs commands along a documented procedure                                                         |
-| Explorer.map          | `kimi-for-coding` | high   | Reads the repository and reports its layout                                                        |
-| Explorer.lookup       | `kimi-for-coding` | high   | Answers a narrow question from files                                                               |
-| Explorer.trace        | `kimi-for-coding` | high   | Follows one flow through the code; bounded reading                                                 |
-| Librarian.lookup      | `kimi-for-coding` | high   | Fetches one fact from documentation                                                                |
-| Librarian.research    | `k3.1-pro`        | high   | Gathers and compares sources, which is writing; the root judges the result                         |
-| Reviewer.audit        | `kimi-for-coding` | high   | Checks records against evidence rather than judging a design                                       |
-| Worker.visual         | `k3.1-pro`        | high   | A model that takes images; no Pi route runs at low, and Kimi has no medium level                   |
-| Reviewer.visual       | `k3.1-pro`        | high   | The same                                                                                           |
+- **Change any row** with `pi.routes` in the config. A key you leave out keeps its default ([configuration.md](configuration.md#keys-and-defaults)).
+- **Nothing runs at low, and nothing above xhigh** by default ([floor](../reference/routing-evidence.md#thinking-floor), [ceiling](../reference/routing-evidence.md#thinking-ceiling)). You can still name `max` in `pi.routes`. Kimi and GLM have no `medium` in Pi, so their lowest is `high`.
+- **Work that needs a screen** runs on `gpt-6.1-terra` with Codex ([screen.md](screen.md#the-model-it-runs-on)).
+- **A session keeps its model and level**, because a change usually loses the prompt cache.
+- **Why these models**: the benchmarks and the maintainer's ranking are in [routing-evidence.md](../reference/routing-evidence.md#per-role-records).
 
-The table is `KIMI_ROUTES` in `packages/core/src/config/schema.ts`, the defaults of `pi.routes` in `config.json`; any row can be overridden there.
-
-- **No Pi route runs at low, on any provider.** Neither Kimi model has a medium level, so the floor is `high`; a test over every provider, role and profile enforces it (`packages/runtime/tests/routing-quality.test.ts`). The maintainer's earlier words, that both visual specialists must be low because the root makes the final pass, are superseded by that rule.
-- **Specialists run on `kimi-for-coding`, which is Kimi K2.8 Preview, except the two visual and the two writing specialists (research and artifact review), which run on `k3.1-pro`.** Writing goes to Kimi K3.1 Pro first ([the orders](../routing-evidence.md#per-domain-provider-orders)). The root runs on K3.1 Pro. The maintainer decided the grouping; the reasons in the table are the rationale for it, not separate sources. Every row runs at high: no route runs above xhigh (the [thinking ceiling](../routing-evidence.md#thinking-ceiling)), and Pi maps only low, high and max for Kimi, so the roles that write or judge code moved from max to high in 0.4.6.
-- **Visual tools.** Under T3 Code the visual specialists use the Preview browser and, on a graphical host, the permitted desktop tools from [Cua Driver](t3-code.md#computer-use-through-cua-driver).
-- **The root's effort is `high`.** No default route runs above xhigh; a `pi.routes` override in `config.json` can still name `max`.
-- **A session keeps one model and effort.** Each Assignment's specialist is launched on its row and is not switched mid-session, because a switch invalidates Kimi's cache.
-- **Provider-agnostic structure stays.** The table maps a role to a model and an effort through the one mapping described above; other providers would add rows later and are not part of 0.3.0.
-
-## Instructions for Kimi K3.1
-
-**Status: decided for 0.3.0.** The maintainer's words: "for the pi integration we will need kimi k3.1 specific instructions following its official instruction guide".
-
-- **Moonshot has no K3.1-specific prompting guide.** The instruction set follows four Moonshot guides and cites the section each rule follows, the way the Claude 5.5 set cites Anthropic's guidance: the [prompt best-practice guide](https://platform.kimi.ai/docs/guide/prompt-best-practice) (undated; clear instructions, roles, explicit steps, few-shot examples, length by paragraphs or bullets, reference text, summarizing long histories), the [K3.1 Pro quickstart](https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart) the [agent-setup guide](https://platform.kimi.ai/docs/guide/use-kimi-k3-to-setup-agent) and the [tool-calling best-practice guide](https://platform.kimi.ai/docs/guide/kimi-k3-tool-calling-best-practice); `packages/runtime/src/instructions/kimi-k3.1/guide.md` lists the points of all four.
-- **It is a separate set.** A per-model folder of the Pi instruction text sits beside `packages/runtime/src/instructions/claude-5.5` (for example `kimi-k3.1/`) and is written to Moonshot's guides, not adapted from the Claude 5.5 wording. The Pi package builds the specialists' agent files and the `session` role's core of the root rules from it; the root's own system prompt is built from the same set (`PI_ROOT_PROMPT`). The `kimi-for-coding` (K2.8 Preview) specialists load the same set; see [the K2.8 Preview specialists](#the-k28-preview-specialists).
-- **It follows the agent guide's structure.** Each role gets a short system prompt that keeps to the role, the workflow and the quality boundaries; argument details go in tool descriptions and the rest in on-demand skills.
-- **Request constraints from the quickstart** ([quickstart](https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart), [reasoning effort](https://platform.kimi.ai/docs/guide/use-reasoning-effort)): thinking is always on and is set with the top-level `reasoning_effort`, so a request does not send `thinking`; `temperature` (1.0), `top_p` (0.95) and `n` (1) are fixed and are omitted; `max_completion_tokens` defaults to 131072 and can go up to 1048576; the whole assistant message, `reasoning_content` and `tool_calls` included, is passed back unchanged; vision does not accept public image URLs. Inference: Pi's provider layer and the extension build the request, so HolyAgent sets only the model and the effort.
-- Moonshot's [tool-calling guide](https://platform.kimi.ai/docs/guide/kimi-k3-tool-calling-best-practice) says to pick the effort before the conversation starts, which matches the one-effort-per-session rule.
-
-### The K2.8 Preview specialists
-
-**Status: decided for 0.3.0.** The maintainer's rule: "separate k2.8 or k2.7, or k2.6, k2.5, whichever is more relevant. if k3 or k3.1 is more relevant, we should use it. it depends on how the model behaves". Research of 2026-11-07 resolved it: the specialists on `kimi-for-coding` (K2.8 Preview) load the same Kimi instruction set, written to the K3/K3.1 guides above plus Moonshot's [K3 tool-calling best-practice guide](https://platform.kimi.ai/docs/guide/kimi-k3-tool-calling-best-practice). The K2.6/K2.7 [thinking guide](https://platform.kimi.ai/docs/guide/use-thinking-models) does not apply; it covers only `kimi-k2.7-code` and `kimi-k2.6`.
-
-Why K2.8 Preview counts as K3-like, from how it behaves:
-
-- Moonshot describes K2.8 Preview as "performance close to K3 with more efficient thinking", with efforts `low`, `high` and `max` "consistent with K3" ([Kimi Code models](https://www.kimi.com/code/docs/en/kimi-code/models), [what's new](https://www.kimi.com/code/docs/kimi-code/whats-new.html), Chinese, 2026-09-11 entry).
-- It is controlled with the top-level `reasoning_effort` (default `max`), as K3 is; K2.6 and K2.7 use the `thinking` parameter, and K2.7 has no adjustable effort ([Kimi Code models](https://www.kimi.com/code/docs/en/kimi-code/models), [models overview](https://platform.kimi.ai/docs/api/models-overview)).
-- Its context is up to 1,048,576 tokens, like the K3 series; K2.6 and K2.7 have 256K ([Kimi Code models](https://www.kimi.com/code/docs/en/kimi-code/models), [models overview](https://platform.kimi.ai/docs/api/models-overview)).
-
-Limits of that finding:
-
-- Moonshot has no K2.8-specific prompting guide, and no model card or changelog says whether K2.8 Preview shares post-training with K2.x or K3. The choice rests on documented behavior, not on lineage.
-- The instruction text must not rely on forcing a first-round tool call with `tool_choice` `required`. A secondary source, not Moonshot, says K2.8 Preview accepts only `auto` or `none` ([Tencent Cloud](https://intl.cloud.tencent.com/document/product/1300/80635)); Moonshot's own parameter page confirms `required` only on K3 ([models overview](https://platform.kimi.ai/docs/api/models-overview)).
-- The request constraints above are written for K3.1 Pro. For K2.8 Preview the same secondary source gives `max_tokens` (default 32768) in place of `max_completion_tokens` and accepts public image URLs, so the instruction text leaves request settings out; Pi's provider layer and the extension build the request.
-- To be verified: the tool-calling and parallel-call specifics on K2.8 Preview, and whether the platform's `kimi-k2.8-preview` behaves as the Kimi Code `kimi-for-coding` endpoint does (the secondary source covers the platform id).
-
-## Codex (`openai-codex`)
-
-**Status: implemented in 0.3.1.** Enable `openai-codex` to make Pi's built-in ChatGPT-subscription provider available to HolyAgent specialists. Choose it in Pi or T3 Code to run the root on it. HolyAgent adds no provider package. The installed Pi host and signed-in account must support the selected model IDs; check the host catalog with `pi --list-models`. Pi 1.5.0’s static snapshot predates GPT-6.2, but its [official catalog overlay](https://pi.dev/api/models/providers/openai-codex) lists `gpt-6.2-sol` and `gpt-6.2-astra`. A fresh offline host needs that catalog cached before using these models. If the model is absent, refresh Pi’s model catalog while online, or explicitly choose `gpt-6.1-sol` to keep the legacy root. Removing Codex from `pi.providers` disables its HolyAgent provider features. In legacy config without `pi.providers`, those features are active only when the existing provider or an explicit role route selects Codex.
-
-```json
-{ "pi": { "provider": "openai-codex" } }
-```
-
-**Login.** The provider uses a ChatGPT sign-in, not an API key: run `/login openai-codex` in Pi and sign in with the account that has Codex. The readiness check is `pi auth check --provider openai-codex --json` (exit 0 ready, 1 not ready with that fix, 2 or anything else invalid), the same probe as for Kimi, and HolyAgent never reads or prints the credential. The one place the module uses the token is the Luna Reserve status request below, which asks Pi's own credential store for it, sends it in an `authorization` header to the ChatGPT backend and puts it in no message or notice.
-
-**Models and routing.** The root and the visual specialists run on GPT-6.2 Sol at `xhigh`, and the engineering and review specialists on Sol at medium; the writing specialists run on GPT-6.1 Terra at `xhigh`, the highest level Pi runs it at; the light specialists run on Sol at medium, the best FrontierCode 2.0 points (1 of 3 components of the Coding Agent Index) per subscription dollar of a runnable level of a model whose index at max reaches the quality floor (GPT-6 Luna's index at max is below it, so no row uses it; it remains the flash model of the `fast` profile). FrontierCode scores Sol 38.29 at medium, 39.72 at high and 39.78 at `xhigh`, inside the 2-point near-tie, so the heavy rule picks medium for the roles that board judges; the root and the visual roles stay at `xhigh` because their own boards have Sol rows at max only ([the 0.4.6 decisions](../routing-evidence.md#routing-decisions-of-046)). No row runs at low. Sol ranks above GLM-5.4 in the maintainer's ranking, and visual work stays on Sol so that GLM-5.4 keeps its place above Terra there. The evidence per role is in [routing-evidence.md](../routing-evidence.md#per-role-records). The table is the default of the `pi.routes` rows of a config that selects Codex (`CODEX_ROUTES`); a row that a file overrides keeps the table's value for the key it leaves out:
-
-| Row                                                                                                                                                                                                         | Model           | Effort |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------ |
-| `Explorer.map`, `Explorer.lookup`, `Librarian.lookup`, `Worker.validation`, `Worker.mechanical`, `Worker.operations`                                                                                        | `gpt-6.2-sol`   | medium |
-| `root`, `Explorer.trace`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Worker.visual`, `Reviewer.visual`, `Reviewer.code`, `Reviewer.testing`, `Reviewer.audit`, `Reviewer.security` | `gpt-6.2-sol`   | xhigh  |
-| `Librarian.research`, `Reviewer.artifact`                                                                                                                                                                   | `gpt-6.1-terra` | xhigh  |
-
-An Assignment that carries the screen capability runs on Terra at medium or above, whatever its role ([screen.md](screen.md#the-route)); no row of this table applies it. The launch-time catalog check validates these ids against `pi --list-models` like the Kimi ones.
-
-**Instructions.** Pi selects the instruction family from the active provider and model for each session. GPT-6.2 models on Codex use `gpt-6.2`; GPT-6.1 and GPT-6 use the retained `gpt-6` set. A GPT-6.2 root can therefore dispatch a Terra or Luna specialist without giving it the root’s instructions. The Pi package ships each family’s specialist prompts under `families/<family>/agents/` and its native skills under `skills/<family>/`.
-
-**Tools.** `apply_patch` is Codex's patch format: `*** Begin Patch`, then `*** Add File:`, `*** Delete File:` and `*** Update File:` operations (with `*** Move to:`, `@@` hunks with context, and `*** End of File`), then `*** End Patch`. It runs in the extension (`packages/runtime/src/pi/codex/apply-patch.ts`), needs no binary, takes relative paths below the working directory only (also once symbolic links are resolved: the real path of each target, or of its nearest existing ancestor, must stay inside the project, so a link cannot carry a write out of it), plans the whole patch in memory first and writes only if every hunk matches, and puts back the files it already wrote if a later write fails, so a failed patch changes nothing (folders it created stay). A `*** Move to:` that names the file's own path is a plain update. The writes go through Bun's file API. Hunks match exactly, then ignoring trailing and surrounding whitespace, then with typographic dashes and quotes read as ASCII. It is added beside Pi's `read`, `write`, `edit` and `bash` for the specialists that have Write (`Worker.mechanical`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Worker.visual`). Ordinary Pi file editing is available for direct work. The provider-specific patch tool remains available to those specialist roles. The tool is registered inactive for every provider and a Codex specialist session activates it; if that fails, the specialist is told on its first run and goes on with `write` and `edit`. The specialists' agent files list no entry for it, since the extension activates it.
-
-**`context_management`.** For a Codex request, the module adds `context_management: [{ "type": "compaction", "compact_threshold": N }]` (N is 90% of the model's window) **only while Billion Context is off** (`pi.features.contextCompression` false) and its own switch, `pi.features.contextManagement` (on by default, the `context-management` capability, listed only under Codex), is on; with Billion Context on, the default, no request carries the parameter. The maintainer's rule: the two work differently, and Billion Context is preferred. It compresses the history on the client and keeps it retrievable (its `compress`, `decompress` and `search_context` tools), while the server-side compaction replaces the history with an opaque encrypted item that cannot be searched or expanded, and both rewrite the same request. When the parameter is on, the module keeps the compaction item the server emits and, in the next requests, sends it in place of the input items it stands for (the server compacts before it answers, so the item stands for the request's whole input), until Pi's own history changes (a Pi compaction, a branch), which clears it. Pi's compaction and Billion Context's cancelling of it are untouched.
-
-**Luna Reserve.** The reserve is a separate fallback allowance for Luna that opens once the regular quota is used up (the backend serves it under the model id `gpt-reserve`). The capability `luna-reserve` (`pi.features.lunaReserve`, on by default, listed by `holyagent setup` and `doctor` only under Codex) works like this: when a turn ends on a usage-limit error, the module asks the ChatGPT backend's usage status (`GET https://chatgpt.com/backend-api/wham/usage`) whether the reserve is offered (`rate_limit_upsell.banner_type` is `luna_reserve`); if it is, later requests are sent with the model `gpt-reserve` (their reasoning effort lowered to `high` when above it: Luna never runs at `xhigh`, and the research names no other limit of the reserve, so `high` is a ceiling kept without a measurement) and the user is told to send `continue`. Only a turn that ran on Codex can open it, and a new session starts on the regular model. The status request refuses redirects, so the token goes to that host only. It never redeems reset credits. At each later run it asks again, and when the offer is gone (ordinary usage is back) the requests use the regular model again; a status call that fails keeps whichever state the session is in. The usage endpoint and the banner value come from third-party reports of the backend and a README, not from an OpenAI specification (the research could not read the source), so both are one constant each in `luna-reserve.ts`.
-
-**Auto-review.** The optional `auto-review` capability (`pi.features.autoReview`) is off by default. When enabled, it uses Codex's auto-review policy (its "guardian"): before a risky tool call runs, the `gpt-6-luna` model judges the exact call and either lets it run or blocks it. It is a `tool_call` gate in the Pi integration (`packages/integrations/pi/src/auto-review.ts`, over `packages/runtime/src/pi/codex/auto-review/`), registered after every other gate so a call they refuse is never sent to review. The maintainer's rule: it works as Codex's does, with no rule list for the user to write.
-
-- **Enable it in your user config.** Run `holyagent setup --scope user --auto-review true` or set `pi.features.autoReview: true` in `~/.holyagent/config.json`. An omitted setting stays off on fresh installations and upgrades. Existing explicit settings are kept. A project's `.holyagent/config.json` cannot enable, disable, or set the policy. An unreadable user config leaves the optional gate off. The first config read fixes the choice for that session. Start a new session to apply a change. When enabled, the gate applies to calls on the active Codex model regardless of the configured default provider. Host and administrator approval requirements, sandbox policies, and independent code review still apply.
-
-- **What is reviewed.** Codex reviews only what its sandbox would otherwise stop and ask a human about: escalated commands, edits outside the writable roots or into the folders its sandbox keeps read-only, network access that needs approval, and MCP tools whose annotations need approval. Pi has no sandbox, so a classifier (`classify.ts`) stands in for that signal, and review is the default: a call runs without review only when it is in the read-only set below. The classifier runs first, before the reviewer's client or the transcript is built, so a call that runs does no credential lookup and no walk of the history:
-
-  | Trigger              | Sent to review                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-  | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `command`            | A `bash` or `powershell` command outside the read-only safe set. The set is Codex's known-safe list less what writes or runs programs: `cat`, `ls`, `grep`, `head`, `tail`, `wc`, `echo`, `pwd` and the like (not `uniq`, which writes its second operand), `find` without `-exec`, `-delete` or an `-fprint` form, `rg` without `--pre`, `--hook`, `--hostname-bin` or `--search-zip`/`-z` (also inside short flags, as in `-iz`), a read-only `git` subcommand (`status`, `log`, `diff`, `show`, ...) without a flag that writes or runs a program (`--output`, `--ext-diff`, `--textconv`, `--filters`, `--exec`, `-c`, and for `git grep` `-O` and `--open-files-in-pager`, under any abbreviation Git accepts), `sed -n Np`, joined only by `;`, `&&`, `\|\|` or a pipe. Any redirection, substitution, variable, glob or brace expansion (`--p{re,re}=x` is `--pre=x`, and a file named like a flag joins `*`) or other shell syntax outside quotes sends the command to review. |
-  | `write-outside-root` | `write`, `edit` or `apply_patch` of a path (a patch's move target included) outside the project root, the session's working directory. The path is read as Pi's tools read it (a leading `@` dropped, `~` and `~/` the home folder, a `file://` URL its path, Unicode spaces as spaces; on Windows also `~\` the home folder and a Git Bash, MSYS, Cygwin or WSL drive path such as `/c/Users/me` or `/mnt/c/x` mapped to its drive path) and resolved through the links that exist before it is compared with the root, so a path that Pi opens is the path that is judged. A patch's file headers (`*** Add File:`, `*** Update File:`, `*** Delete File:`, `*** Move to:`) are found by the rule the patch parser applies, each line trimmed first, so an indented header is judged too; so a link inside the project that leads out is outside; a link that cannot be resolved is reviewed.                                                                                        |
-  | `protected-path`     | A write of that kind into `.git`, `.holyagent`, `.pi`, `.codex`, `.claude` or `.agents` inside the root, at any depth and in any letter case (on Windows also under the names that system gives the folder: trailing dots or spaces, a stream suffix, and the 8.3 short name such as `GIT~1`), which Codex's sandbox keeps read-only: hooks and git config, HolyAgent's state and config, and the agents' configuration decide what runs later, and the project's config is among them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-  | `network`            | A command that uses the network (`curl`, `git push`, `npm install`, ...) and the web tools (`web_*`, `moonshot_search`, `moonshot_fetch`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-  | `tool-approval`      | Any other tool that is neither known read-only (Pi's `read`, `grep`, `find` and `ls`) nor annotated `readOnlyHint: true`: process runners, `codemode`, the subagent and workflow tools, tools of an MCP server without that annotation, and any tool nobody classified. A tool of an MCP server is never taken for a built-in by its name. HolyAgent's own state-only tools, the todo list (`todo`) and the question to the user (`ask_user_question`), run no command and start no agent, so they are given `readOnlyHint` and are not reviewed; the tool must come from its package at the pinned release and from no MCP server, so a tool that only shares the name earns nothing.                                                                                                                                                                                                                                                                                                 |
-
-- **What the reviewer sees.** A request to `chatgpt.com/backend-api/codex/responses` with the session's own Codex token, on the model `gpt-6-luna` at medium reasoning effort, with a strict `json_schema` answer. The instructions are Codex's policy template (`policy-template.md`) with Codex's default tenant policy (`policy.md`) in its slot and an output contract after it (no tools are offered, since Pi runs no read-only session for the reviewer). The one user message holds a transcript labelled as untrusted evidence between `>>> TRANSCRIPT START` and `END`, then the exact action as JSON (the tool, the working directory, the trigger and its reason, the input with every string cut to 16k tokens) between `>>> APPROVAL REQUEST START` and `END`. The transcript is Pi's session history without the model's reasoning, rendered so that its content cannot forge the frame: every line after the first of an entry is indented, so a delimiter or a `[n] role:` line written into a tool result stays inside its entry, a tool name is flattened to one line, and the user's approval marker (matched whatever its case, spacing or invisible characters inside it, such as zero-width spaces and joiners) is removed from everything but the entry that records an approval: the user's messages, the assistant's text, and the tool calls with their results, kept to Codex's caps: 10k tokens for messages and 10k for tool entries, 2k per message entry and 1k per tool entry, the last 40 non-user entries, the first and the latest user message always, and a truncation marker in anything cut. The answer must be a `GuardianAssessment` with exactly the four fields `risk_level` (`low`, `medium`, `high`, `critical`), `user_authorization` (`unknown`, `low`, `medium`, `high`), `outcome` (`allow`, `deny`) and `rationale`, decoded strictly with Effect Schema (Codex fills missing fields in; here a missing or unknown field is an invalid assessment). The rationale may be empty only for a low-risk allow, where the policy asks for none; on any other decision an empty one is invalid.
-- **Policy text.** `pi.autoReview.policy` in the user's `config.json` replaces Codex's default tenant policy; `pi.autoReview.extraPolicy` is added after whichever policy stands (Codex's `[auto_review].policy` and `extra_policy`). A project's config cannot set either. Both are markdown for the reviewer; a blank value counts as absent, and the template's thresholds apply wherever the text defines no stricter rule: low and medium allow, high allows only with at least medium authorization and a narrow action, critical denies.
-- **Decisions.** An allow runs the tool. A deny blocks it with Codex's rejection text, `This action was rejected due to unacceptable risk.`, the reason, and instructions to the model that forbid a workaround and allow only a materially safer path or the user's explicit approval. A review that outlasts 90 seconds is not a denial: the call is blocked with Codex's timeout text (do not assume the action is unsafe, retry once or ask the user), the breaker's count of denials in a row ends, and a retry is reviewed again; a retry that times out too is told to ask the user instead. The retry belongs to its turn: a new agent run forgets the timeout. Any other failure (no Codex login, a failed or refused request, a stream with no message, an invalid assessment, a defect in the client) denies closed as a high-risk, unknown-authorization denial whose reason is `Automatic approval review failed: ...`; Codex does not count it toward the breaker, and neither does this module. The user reads each verdict as a notice.
-- **The breaker.** After 3 denials in a row or 10 in one turn (a Pi agent run) the module stops the turn (`ctx.abort()`, and `terminate` on the blocked call) once, with a notice; an allow or a timeout ends the run of denials, and a new agent run starts the counts at zero.
-- **The override.** `/approve` approves the latest denied action for one retry; `/approve list` shows the last ten denied actions, newest first, and `/approve <n>` approves the nth. The retry is still reviewed, now with Codex's marker (`The user has manually approved a specific action that was previously 'Rejected'.`) and the action in its transcript, and the policy says such a clear re-approval outranks the other rules. The approval covers exactly that action, once; a timeout or a failed review keeps it for the next try, and only a decision uses it up.
-- **Turn it off in your user config.** Run `holyagent setup --scope user --auto-review false` or set `pi.features.autoReview: false`. When off, the gate exits before classification and makes no reviewer request. `/approve` reports that auto-review is off. Context management and Luna Reserve have their own settings.
-- **Not the same as Codex.** Without a sandbox the classifier replaces Codex's escalation signal, so it is deliberately broad: a command outside the safe set is reviewed even where Codex would have run it in its sandbox. The reviewer runs on the Codex backend with no tools and no reused review session, so it cannot make Codex's read-only checks, and it sees the history of the Pi session as the transcript. Codex's policy template and default policy are Apache-2.0 text of openai/codex ([attributions.md](../attributions.md#other-software)); the formatter adds blank lines after their headings.
-
-**Not in this provider.** The other 0.3.1 modules are separate changes. Web tools come from `pi-web-kit`, since the provider has none: the package reads one agent file per specialist whatever the provider, so a role with Search lists the web tools of every provider's source (`ext:pi-provider-kimi-code/moonshot_*` and `ext:pi-web-kit/web_*`), and the entries of the extension a session did not load match nothing.
-
-## MiniMax
-
-Pi id `minimax`; credential `MINIMAX_API_KEY` (a Token Plan key, `sk-cp-` prefix) or `/login minimax`. Pi supports it natively, so no package is installed: `pi --provider minimax --model MiniMax-M4` ([MiniMax's Pi guide](https://platform.minimax.io/docs/token-plan/pi.md)). The route table uses only the two models the maintainer chose, and `pi.routes` can override any row.
-
-| Model                | Context | Thinking                                                                              | Source                                                                                                                                                                 |
-| -------------------- | ------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MiniMax-M4`         | 1M      | always on, depth by `effort` (low, medium, high, xhigh, max); it cannot be turned off | [text generation guide](https://platform.minimax.io/docs/guides/text-generation.md), [Pi catalog entry](https://pi.dev/models/minimax/MiniMax-M4) (262,144 max output) |
-| `MiniMax-M3.1-Flash` | 1M      | same effort levels                                                                    | [text generation guide](https://platform.minimax.io/docs/guides/text-generation.md)                                                                                    |
-
-The table runs the root on M4 at high; Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code and Reviewer.security on M4 at xhigh, the [thinking ceiling](../routing-evidence.md#thinking-ceiling); the other heavy roles (Explorer.trace, Librarian.research, Reviewer.testing, Reviewer.audit, Reviewer.artifact) on M4 at high; both visual specialists on M4 at medium, since M4 takes images; and the light roles (Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation) on M3.1 Flash at medium. No route is below `medium`, the floor for every Pi provider (`MINIMAX_THINKING` in `packages/core/src/pi/minimax/routes.ts`).
-
-Inference: the Pi 1.5.0 and 1.8.0 generated catalogs checked during development do not list `MiniMax-M4`; the id comes from MiniMax's documentation. A catalog that lacks it is handled by the launch gate and by failover ([Mixed providers](#mixed-providers)), and `pi update --models` refreshes the catalog.
-
-**MCP.** MiniMax's official Token Plan MCP server provides `web_search` and `understand_image` ([guide](https://platform.minimax.io/docs/guides/token-plan-mcp-guide), [repository](https://github.com/MiniMax-AI/MiniMax-Coding-Plan-MCP)). HolyAgent registers the PyPI package `minimax-coding-plan-mcp` through `uvx` at the pinned version, with `MINIMAX_API_KEY` taken from the environment of Pi; see [Provider MCP servers](extensions.md#provider-mcp-servers). It is not the community wrapper.
-
-## Z.ai
-
-Pi id `zai`; credential `ZAI_API_KEY` or `/login zai` ([Z.ai's Pi guide](https://docs.z.ai/devpack/tool/pi), [plans and models](https://docs.z.ai/devpack/overview)). Pi supports it natively. The Coding Plan lists GLM-5.4, GLM-5.3 and GLM-5.3-Flash; the table uses two of them.
-
-| Model           | Context / output | Thinking                                                       | Source                                                                                                                                  |
-| --------------- | ---------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `glm-5.4`       | 1M / 128K        | forced on, cannot be disabled; Pi maps `low`, `high` and `max` | [GLM-5.4 guide](https://docs.z.ai/guides/llm/glm-5.4), [thinking mode](https://docs.z.ai/guides/capabilities/thinking-mode)             |
-| `glm-5.3-flash` | multimodal       | forced on; the same levels                                     | [GLM-5.3-Flash guide](https://docs.z.ai/guides/vlm/glm-5.3-flash), [thinking mode](https://docs.z.ai/guides/capabilities/thinking-mode) |
-
-GLM has no `medium` level in Pi, so the floor is `high` (`ZAI_THINKING` in `packages/core/src/pi/zai/routes.ts`). The table runs the root on GLM-5.4 at high; the same implementers and reviewers as MiniMax at high, the highest level at or below the thinking ceiling that Pi maps for GLM; the other heavy and the visual roles on GLM-5.4 at high; and the light roles on GLM-5.3-Flash at high.
-
-**MCP.** Z.ai's official MCP servers come with every Coding Plan: [Vision](https://docs.z.ai/devpack/mcp/vision-mcp-server) (npm package `@z_ai/mcp-server`, run through `npx` at the pinned version), and the remote [Web Search](https://docs.z.ai/devpack/mcp/search-mcp-server), [Web Reader](https://docs.z.ai/devpack/mcp/reader-mcp-server) and [Zread](https://docs.z.ai/devpack/mcp/zread-mcp-server) servers at `https://api.z.ai/api/mcp/<name>/mcp`, authorised with `Authorization: Bearer ${ZAI_API_KEY}`. See [Provider MCP servers](extensions.md#provider-mcp-servers).
-
-## OpenCode Go
-
-Pi id `opencode-go`; credential `OPENCODE_API_KEY` (shared with the `opencode` Zen provider) or `/login opencode-go` ([OpenCode Go](https://opencode.ai/docs/go), which lists Pi as a validated client; [Pi's providers page](https://docs.pi.dev/latest/providers)). One subscription gives one key for many models behind shared 5-hour, weekly and monthly allowances. The table uses only MiniMax's and Z.ai's strong and flash models that the subscription lists: `minimax-m4`, `minimax-m3.1-flash`, `glm-5.4` and `glm-5.3-flash`, as `https://opencode.ai/inference/go/v1/models` names them ([Pi's entry for `minimax-m4`](https://pi.dev/models/opencode-go/minimax-m4)).
-
-The root, the writers, the explorers and the research role run on `minimax-m4`, the light roles on `minimax-m3.1-flash` at medium, and every reviewer, `Reviewer.visual` included, on `glm-5.4` at high, so that on this one subscription a change is judged by another model family than the one that wrote it. MiniMax rows take `medium` to `xhigh` and GLM rows `high`, under the thinking ceiling; the models also run `max`, which no default route uses (`openCodeGoThinking` in `packages/core/src/pi/opencode-go/routes.ts`). The MCP servers of MiniMax and Z.ai are not registered for this provider: they belong to the providers `minimax` and `zai`, whose keys they read.
+A model id can have up to 128 characters: letters, digits and `.`, `_`, `-`, `:`, `/`, `@` and `+`, starting with a letter or digit.
 
 ## Mixed providers
 
-`pi.providers` lists the providers HolyAgent may use. The first provider of the routing order is the root's provider, the one `rootModelSettings`, the readiness check and the catalog check follow; the legacy `pi.provider` is read only when `pi.providers` is absent. The order does not follow the written one: each role takes the providers in the order of its domain, which lives as data in `packages/core/src/pi/domains.ts`:
+With several providers on, HolyAgent chooses one for each Assignment (one bounded task given to a specialist). [Which model does the work](../guide/routing.md#mixed-pi-routing) explains how evidence can decide. Otherwise each kind of work has an order, and the first provider that is on, has the model and is not resting takes it:
 
-- **The order is per domain, as data.** `DOMAIN_ORDER` in `packages/core/src/pi/domains.ts` orders the providers for orchestration (the root), visual, light, writing and engineering work, and each entry names its basis, the maintainer's ranking or a cited row of [the evidence page](../routing-evidence.md). The root follows the orchestration order: Codex's `gpt-6.2-sol` when Codex is enabled, otherwise MiniMax M4, then GLM-5.4, then Kimi K3.1 Pro, then OpenCode Go. Visual work goes to MiniMax M4 first, light work to MiniMax M3.1 Flash first, writing to Kimi K3.1 Pro first, and engineering work to Codex first, then GLM-5.4 (below Sol, and below Terra outside visual work). A role takes the first enabled provider of its domain whose model the catalog lists and that is not cooling down; the written order of `pi.providers` no longer decides, and the role-name hash is gone.
-- **A reviewer takes a different provider from its writer.** Each reviewer has the writers whose work it judges (`REVIEWS`); when its first provider runs one of them and another provider is eligible, it takes the next provider of its order. Light writers (mechanical, operations) are chosen for cost and sit outside the relation. With one eligible provider, writer and reviewer share it.
-- **The fast profile never changes the root.** `fast` moves specialists only: light and visual roles keep their rows, a heavy reviewer keeps its model one level lower, and every other heavy role moves to the provider's flash model (`FAST_PROFILES` in `packages/core/src/pi/fast.ts`); Kimi has no flash model and steps one level down.
-- **A missing catalog is not a failure.** When `pi --list-models` cannot be read, dispatch uses the deterministic route and says so in its reason; the launch gate, which reads the catalog Pi holds, checks the exact model.
-- **Failover.** Dispatch returns the selected route with the other eligible routes as ordered `fallbacks` and the passed-over providers as `skipped`, each with its reason. A provider whose model the catalog lacks is skipped. A provider that answered 401 (credentials, one hour), 402 (a usage limit, 30 minutes) or 429 (a rate limit, 15 minutes) is cooled down: the extension records it from Pi's `after_provider_response` event in `local/cooldowns/<provider>.json`, honours `Retry-After` (seconds or an HTTP date) up to six hours, never lets a later, shorter cooldown cut an earlier one short, and the next dispatch puts that provider last. The launch gate accepts the first eligible route only, so a launch on a cooled provider is refused with the route to use instead.
-- **A thread stays on the route it ran on.** The dispatch records the provider and model an Assignment runs on in `local/affinity/<assignment id>.json`. When the same Assignment is dispatched again (a failed launch returns it to Ready), it keeps that provider while it is eligible and available, because its prompt cache is warm there, even when another provider comes first in the domain's order. It moves only when the provider is no longer eligible (disabled, the role's route names another model, or it runs the writer a reviewer judges while another provider is eligible), unavailable (its model left the catalog, or it answered 401) or exhausted (it answered 402 or 429 and is cooling down). Dispatch says which in the selection's `thread` (`state` `kept` or `moved`, `from` and the `reason`), and the record keeps each move with its time, both routes and reason. The launch gate treats the dispatched route as the thread's earlier route, so a launch that is still eligible is never refused because the order shifted after the dispatch. On the evidence-ranked path the thread's route is the declared candidate's model, which may differ from the provider's table row, and the writer relation does not apply, so a reviewer's reason and `thread` outcome never name a writer clause there. A failover launch the gate accepts is recorded as the thread's route, with the move and its reason. Only a Pi dispatch writes a record.
-- **Equal providers: the soonest quota reset goes first.** Two providers serve a role equally when their routes name the same model at the same thinking level (MiniMax M4 on `minimax` and on `opencode-go`, GLM-5.4 on `zai` and on `opencode-go`). Among those, and only among those, the provider whose quota window resets soonest goes first, so the allowance about to renew is spent before the others. Providers that serve a role with different models keep the order of the domain. The reset comes from the rate-limit headers (`x-codex-*-reset-at` and `-reset-after-seconds`, `x-ratelimit-reset*`, `ratelimit-reset`, `anthropic-ratelimit-*-reset`) of the responses a provider already sent, which the extension reads from the same `after_provider_response` event and records in `local/quota/<provider>.json`; it makes no request and uses no account. A response that names several resets gives its latest one, a reset that has passed is dropped, and one under five minutes away (a per-minute rate limit) is not a quota window and is ignored. With fewer than two known resets among equal providers the order holds, and a cooling provider stays last.
-- **Session start** reports each enabled provider's readiness and its missing models in one notice (`mixedProviderCheck`), and reports an unreadable catalog as such. Roles that need a provider that is not ready fail over to the next one.
+| Work                                                    | Order                                   |
+| ------------------------------------------------------- | --------------------------------------- |
+| The root                                                | Codex, MiniMax, Z.ai, Kimi, OpenCode Go |
+| Visual: Worker.visual, Reviewer.visual                  | MiniMax, Codex, Z.ai, Kimi, OpenCode Go |
+| Light: map, lookups, mechanical, operations, validation | MiniMax, Codex, Z.ai, Kimi, OpenCode Go |
+| Writing: Librarian.research, Reviewer.artifact          | Kimi, Codex, MiniMax, Z.ai, OpenCode Go |
+| Engineering: all the rest                               | Codex, Z.ai, MiniMax, Kimi, OpenCode Go |
 
-## Provider model in one paragraph
+The order in which you write `pi.providers` does not matter. The old `pi.provider` is read only when `pi.providers` is missing. The [evidence page](../reference/routing-evidence.md#per-domain-provider-orders) has the reason for each order.
 
-A _provider_ is the service/account, a _model_ is what it serves. Users connect with `/login` (OAuth or API key, stored in `auth.json`) or with environment variables, then pick a model with `/model` ([models.md L5-L35](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L5-L35), [providers.md L10-L18](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/providers.md#L10-L18)). Pi ships a bundled model catalog and overlays newer data from pi.dev; `pi update --models` forces a refresh ([models.md L15](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L15)). The catalog is also browsable at [pi.dev/models](https://pi.dev/models).
+**A reviewer uses another provider than the writer it judges**, when there is another. The writers of light work do not count.
 
-## Built-in providers (ids)
+### When a provider runs out
 
-Provider ids in the 1.4.0 generated catalog: `amazon-bedrock`, `ant-ling`, `anthropic`, `azure`, `baseten`, `cerebras`, `cloudflare-ai-gateway`, `cloudflare-workers-ai`, `deepseek`, `fireworks`, `github-copilot`, `google`, `google-vertex`, `groq`, `huggingface`, `kimi-coding`, `meta`, `minimax`, `minimax-cn`, `mistral`, `moonshotai`, `moonshotai-cn`, `nvidia`, `openai`, `openai-codex`, `opencode`, `opencode-go`, `openrouter`, `qwen-token-plan` (+ `-cn`, `-individual`), `radius`, `together`, `typesafe`, `vercel-ai-gateway`, `xai`, `xiaomi` (+ three token-plan variants), `zai`, `zai-coding-cn` ([models.generated.ts L48-L89](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/ai/src/models.generated.ts#L48-L89)). API-key environment variables per provider are in [providers.md L20-L66](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/providers.md#L20-L66). Credential resolution order is `--api-key`, `auth.json`, `models.json` `apiKey`, then environment ([models.md L23](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L23)). A key can be loaded from a command with a `!` prefix in `auth.json` ([providers.md L71-L84](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/providers.md#L71-L84)).
+A provider that refuses requests rests, and goes last in the meantime:
 
-## Other providers
+| It answered            | It rests for |
+| ---------------------- | ------------ |
+| 401, a sign-in problem | one hour     |
+| 402, a usage limit     | 30 minutes   |
+| 429, too many requests | 15 minutes   |
 
-Other providers are not supported beyond Kimi for Coding, Codex, MiniMax, Z.ai and OpenCode Go. The earlier research on the Codex and ChatGPT subscription providers and on `gpt-6-luna` was for the auto-mode reviewer, which was dropped ([auto-mode.md](auto-mode.md)), so it is no longer kept here. Pi itself ships more providers, and its catalog is data that can change without a Pi upgrade ([models.md L15](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L15)).
+If the provider says how long to wait (`Retry-After`), HolyAgent follows that, up to six hours. A shorter rest never cuts a longer one. Launching on a resting provider is refused, and the refusal names the route to use.
 
-## Selecting models from a host
+A provider that does not have the model is skipped. If Pi's list of models cannot be read, HolyAgent uses the normal route and checks the model at launch.
 
-- CLI: `--provider`, `--model <pattern>` (exact id, fuzzy match, `provider/id`, optional `:<thinking>` suffix), `--thinking off|minimal|low|medium|high|xhigh|max`, `--models` (cycling scope), `--list-models [search]`; thinking is clamped to what the model supports ([cli.md L55-L76](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/cli.md#L55-L76)).
-- Readiness probe: `pi auth check --provider <id> --json` prints `ready`, `not_ready` or `invalid` with exit code 0/1/2 and can refresh OAuth tokens ([cli.md L293-L316](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/cli.md#L293-L316)). `pi auth print-api-key` / `print-bearer-token` print secrets to stdout; HolyAgent should not use them.
-- RPC: `get_available_models`, `set_model`, `set_thinking_level` ([rpc-commands.md L208-L330](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/rpc-commands.md#L208-L330)).
-- Extension / SDK: `ctx.modelRegistry.getAvailable()`, `find(provider, id)`, `hasConfiguredAuth()`, `getProviderAuthStatus()`, `streamSimple()`, `complete()`, `classify()` ([model-registry.ts L64-L180](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/src/core/model-registry.ts#L64-L180)). Extensions may make nested model calls with `ctx.modelRegistry.streamSimple()` ([extensions.md L327](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/extensions.md#L327)).
-- Custom endpoints: `models.json` for OpenAI-, Anthropic- or Google-compatible APIs; `pi.registerProvider()` for custom APIs/OAuth; `pi.registerVirtualModel()` for a model that routes each request to a physical model ([models.md L45-L60](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L45-L60), [custom-provider.md](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/custom-provider.md), [virtual-models.md L1-L30](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/virtual-models.md#L1-L30)).
+### Staying and moving
 
-Decided for 0.3.0: a role's model and effort map one to one to `--model <provider/id>:<thinking>` (or `set_model` and `set_thinking_level` over RPC), through the single mapping described under [Kimi for Coding (global)](#kimi-for-coding-global); Pi's catalog is the source of truth for which model ids exist, so HolyAgent validates role-to-model choices at launch with `--list-models` or `getAvailable()`. Pi's thinking scale (`off` to `max`) is a superset of Kimi's `low`, `high` and `max`; the plan uses only those three, and never `low` for a specialist on `kimi-for-coding`.
+- **Work stays where it started.** If an Assignment is launched again, it keeps its provider, because the prompt cache is warm there. It moves only when that provider is off, lacks the model, refused the sign-in, or ran out, or when a reviewer would share its writer's provider. The dispatch says `kept` or `moved`, and why.
+- **Between two equals, the one that renews first goes first.** Two providers are equal for a role when they run the same model at the same level, such as MiniMax M4 on `minimax` and `opencode-go`. HolyAgent reads the reset times in the answers it already gets, and asks for nothing extra. A reset less than five minutes away does not count.
+- **The `fast` profile never changes the root.** Light and visual roles stay as they are. A reviewer of heavier work keeps its model, one level lower. The other heavier roles move to the provider's small model (`gpt-6-luna` on Codex). Kimi has none, so it goes one level down.
+- **At the start of a session** one notice lists the providers that are not ready and the models they lack.
+
+These records live in HolyAgent's local state, in `local/cooldowns/<provider>.json`, `local/affinity/<assignment id>.json` and `local/quota/<provider>.json`.
+
+## Kimi for Coding (global)
+
+Kimi is what HolyAgent uses when the config names no provider. Pi has Kimi built in as `kimi-coding`. HolyAgent adds the extension [`pi-provider-kimi-code`](https://github.com/Leechael/pi-provider-kimi-code) ([Pi package](https://pi.dev/packages/pi-provider-kimi-code), by Leechael, MIT, `^0.6.0`), and removes its use when you untick Kimi.
+
+**Sign in with `/login kimi-coding`** rather than a key if you can. Kimi's web tools need it. The extension also accepts the sign-in of the official `kimi-code` command.
+
+**Check the region if you get a 401.** Kimi has two separate services, and an account works on one of them:
+
+| Region        | Host                                              | Set with                                   |
+| ------------- | ------------------------------------------------- | ------------------------------------------ |
+| `global`      | `https://api.kimi.ai/coding/v1`, `auth.kimi.ai`   | HolyAgent's choice                         |
+| `mainland-cn` | `https://api.kimi.com/coding/v1`, `auth.kimi.com` | The extension's default, if nothing is set |
+
+Setup at user scope writes `region: "global"` to `~/.pi/providers/kimi-coding/config.json` when you choose Kimi, unless a region or address is already set there or in the environment. That file, or the project's `.pi/providers/kimi-coding/config.json`, wins over `KIMI_CODE_REGION`. `KIMI_CODE_BASE_URL` and `KIMI_CODE_OAUTH_HOST` win over both ([the extension's variables](https://github.com/Leechael/pi-provider-kimi-code/blob/main/docs/ENV.md)). If you did not run setup at user scope, set the region yourself, or start Pi or T3 Code's server with `KIMI_CODE_REGION=global`.
+
+**What the extension adds:** the region, a shared sign-in, uploads of large images, tool descriptions that fit Moonshot's 15 KB limit, your quota and `/kimi-settings`, the thinking levels, and the optional tools `moonshot_search`, `moonshot_fetch` and `kimi_datasource`. Those are off, and send what you search to Moonshot ([how to turn them on](extensions.md#web-tools)). It has a single maintainer.
+
+### Kimi's models
+
+From [Kimi's models page](https://www.kimi.com/code/docs/en/kimi-code/models), read on 2026-11-07:
+
+| Model id                    | Version             | Context                                                         | Notes                                                  |
+| --------------------------- | ------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
+| `k3.1-pro`                  | K3.1 Pro            | 1,048,576 on Pro+ and Allegretto+, 262,144 on Plus and Moderato | Always thinks                                          |
+| `k3.1-pro-highspeed`        | K3.1 Pro Highspeed  | up to 1,048,576                                                 | About 2-3x the speed for about 2x the quota. Pro+ only |
+| `k3`                        | K3                  | 1M or 256K, by plan                                             |                                                        |
+| `k3-256k`                   | K3                  | 262,144                                                         | Images only, no video                                  |
+| `kimi-for-coding`           | K2.8 Preview        | up to 1,048,576                                                 | The id stayed the same when the model changed          |
+| `kimi-for-coding-highspeed` | K2.7 Code Highspeed | 262,144                                                         |                                                        |
+
+- **Levels** are `low`, `high` and `max`. Kimi Code's default is `high` for K3 and K3.1 Pro and `max` for `kimi-for-coding`, while the platform's page says `max` for K3.1 Pro. Kimi treats `medium` as `high`, and `xhigh` and `ultra` as `max` ([reasoning effort](https://platform.kimi.ai/docs/guide/use-reasoning-effort)).
+- **Thinking cannot be turned off** on K3.1 Pro, which answers 400. The other models then send you to K2.8 Preview without thinking. A mistyped model id does the same, so check the id.
+- **Quota** is a 5-hour window and a monthly one, and older plans have a weekly one ([error reference](https://www.kimi.com/code/docs/en/kimi-code/error-reference.html), [a third-party page](https://kimi-ai.free/use-cases/developers/)). Moonshot does not say what a level costs, and its published K3.1 Pro results all use `max` ([quickstart](https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart), [model card](https://huggingface.co/moonshotai/Kimi-K3.1-Pro)).
+- **The cache** is covered in [caching-and-subagents.md](caching-and-subagents.md#how-kimi-caches).
+
+### Not confirmed about Kimi
+
+- Which protocol Pi's built-in provider uses. One reading of its source says `anthropic-messages` ([at 209bc7b9](https://github.com/earendil-works/pi/blob/209bc7b9/packages/ai/src/providers/kimi-coding.ts)), another says `openai-completions` ([main](https://raw.githubusercontent.com/earendil-works/pi/main/packages/ai/src/providers/kimi-coding.ts)). The extension uses Chat Completions unless you configure another one.
+- Which model `kimi-for-coding` gives your account. The extension loads on Pi 1.5.0 and offers it, but only a signed-in session can tell.
+
+## Codex (`openai-codex`)
+
+Codex uses your ChatGPT plan, not an API key. Tick it in setup, or write:
+
+```json
+{ "pi": { "providers": ["openai-codex"] } }
+```
+
+Then run `/login openai-codex` in Pi with the account that has Codex. HolyAgent installs no package for it.
+
+**If a model is missing**, update Pi, or refresh its list with `pi update --models` while online. `gpt-6.3-astra`, released on 2026-12-11, is in Pi 1.10.0 and later. `gpt-6.2-sol` and `gpt-6.2-astra` are in [Pi's online catalog](https://pi.dev/api/models/providers/openai-codex), and a machine that is always offline needs that catalog once. You can also set another model in `pi.routes`, such as `gpt-6.1-sol` for the root.
+
+**Web search** needs `pi.features.web: "pi-web-kit"`, because Codex has no web tools of its own here ([extensions.md](extensions.md#web-tools)).
+
+### Codex features
+
+| Feature                                 | Setting                         | Default                                   |
+| --------------------------------------- | ------------------------------- | ----------------------------------------- |
+| [`apply_patch`](#apply_patch)           | none                            | on for roles that write                   |
+| [Luna Reserve](#luna-reserve)           | `pi.features.lunaReserve`       | on                                        |
+| [Server compaction](#server-compaction) | `pi.features.contextManagement` | on, but used only without Billion Context |
+| [Auto-review](#auto-review)             | `pi.features.autoReview`        | off                                       |
+
+They stop when you take Codex out of `pi.providers`.
+
+### Apply_patch
+
+Codex models edit files best with their own patch format, so `Worker.mechanical`, `.implementation`, `.integration`, `.debugging` and `.visual` get `apply_patch` beside `write` and `edit`. A patch either applies fully or changes nothing, except that a folder it created stays. It takes relative paths and cannot write outside the project, not even through a link.
+
+A patch looks like this:
+
+```text
+*** Begin Patch
+*** Update File: src/app.ts
+@@
+-old line
++new line
+*** End Patch
+```
+
+It also knows `*** Add File:`, `*** Delete File:`, `*** Move to:` and `*** End of File`. A hunk is matched exactly first, then without the spaces around it, then with typographic quotes and dashes read as plain ones.
+
+### Luna Reserve
+
+ChatGPT sometimes offers extra use of the smaller Luna model once your quota is gone. When a Codex turn ends at the usage limit, HolyAgent asks ChatGPT whether it does. If so, your next requests go to that reserve (`gpt-reserve`, at `high` at most) and you are told to send `continue`. When your normal quota is back, it returns to the normal model. A new session always starts on the normal one. It never spends your reset credits.
+
+The question goes to `https://chatgpt.com/backend-api/wham/usage` with Pi's Codex sign-in, and refuses redirects, so the token goes nowhere else. OpenAI does not document this address, so it can stop working. If the check fails, the session stays as it is.
+
+### Server compaction
+
+Codex can shorten a long conversation on its own servers. HolyAgent uses that only when Billion Context is off (`pi.features.contextCompression: false`), because the two would change the same request. Billion Context comes first since you can still search what it compressed, while the server's version cannot be read or expanded.
+
+It starts at 90% of the model's window. If Pi compacts too, or you go back to another branch, HolyAgent drops the server's version.
+
+### Auto-review
+
+With auto-review on, a second model, `gpt-6-luna` at medium, looks at each risky tool call before it runs and lets it through or blocks it. It follows the policy of Codex's own auto-review. You have no rules to write.
+
+```sh
+holyagent setup --scope user --auto-review true
+```
+
+That sets `pi.features.autoReview: true` in `~/.holyagent/config.json`. Use `false` to turn it off. The change applies from the next session. Only your own config counts, so a project cannot turn it on, off or change its policy. It works while the active model is on Codex.
+
+It is one more check. It does not replace a sandbox, your organization's approval rules or code review.
+
+**What is reviewed.** Everything except known read-only calls:
+
+| Reason               | The call                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `command`            | A shell command that is not known to be read-only. `cat`, `ls`, `grep`, `head`, `tail`, `wc`, `echo`, `pwd`, plain `find`, `rg`, `sed -n Np` and reading `git` commands such as `status`, `log`, `diff` and `show` run without review. A redirection, variable, glob, substitution or a flag that writes or runs a program sends them to review |
+| `write-outside-root` | A write outside the project, also through a link that leads out                                                                                                                                                                                                                                                                                 |
+| `protected-path`     | A write to `.git`, `.holyagent`, `.pi`, `.codex`, `.claude` or `.agents` in the project, at any depth                                                                                                                                                                                                                                           |
+| `network`            | A command that uses the network, such as `curl`, `git push` or `npm install`, and the web tools                                                                                                                                                                                                                                                 |
+| `tool-approval`      | Any other tool that is not marked read-only: background commands, `codemode`, specialists, workflows, and most MCP tools. The task list, the question tool and HolyAgent's own record tools are not reviewed                                                                                                                                    |
+
+**What happens then:**
+
+- **Allowed.** The call runs. You see each verdict as a notice.
+- **Denied.** The model is told why, and that it must not work around it. High risk is allowed only when you clearly asked for it and the action is narrow. Critical risk is always denied.
+- **No answer in 90 seconds.** The call is blocked, but not as unsafe. The model may retry once, and then has to ask you.
+- **The review failed**, for example without a Codex sign-in. The call is denied.
+- **After 3 denials in a row, or 10 in one turn**, the turn stops.
+
+**To allow a denied call**, use `/approve`. It covers the last one, for one retry, and the retry is still reviewed with your approval in view. `/approve list` shows the last ten, and `/approve <n>` picks one.
+
+**To change the policy**, set `pi.autoReview.extraPolicy` in your config, which is added to Codex's, or `pi.autoReview.policy`, which replaces it. Both are text for the reviewer.
+
+**What the reviewer receives.** The call and a part of the conversation go to `chatgpt.com/backend-api/codex/responses` with your Codex sign-in. That part is up to 10k tokens of messages and 10k of tool calls, with 2k for each message and 1k for each tool entry. It covers your first and latest message and the last 40 other entries, without the model's reasoning. A text in the call is cut at 16k tokens.
+
+**How it differs from Codex.** Codex reviews only what its sandbox stops. Pi has no sandbox, so more calls are reviewed. The reviewer here also has no tools, so it cannot look at your files.
+
+<details>
+<summary>The exact rules, for maintainers</summary>
+
+The gate is `packages/integrations/pi/src/auto-review.ts`, over `packages/runtime/src/pi/codex/auto-review/`. It runs after every other gate, and `classify.ts` decides first, so a call that needs no review reads no sign-in and no history.
+
+- **Safe commands** are Codex's list without what writes or runs programs. `uniq` is not on it, because it writes its second operand. `find` is out with `-exec`, `-delete` or an `-fprint` form, and `rg` with `--pre`, `--hook`, `--hostname-bin`, `--search-zip` or `-z`, also inside short flags such as `-iz`. `git` is out with `--output`, `--ext-diff`, `--textconv`, `--filters`, `--exec`, `-c`, and for `git grep` with `-O` and `--open-files-in-pager`, in any abbreviation. Commands may be joined only by `;`, `&&`, `||` or a pipe. Brace expansion counts as shell syntax (`--p{re,re}=x` is `--pre=x`).
+- **Paths** are read as Pi's tools read them, with `@`, `~`, `file://` and, on Windows, Git Bash, MSYS, Cygwin and WSL drive paths, and links are followed first. A link that cannot be resolved is reviewed. Protected folders match in any letter case, and on Windows also by trailing dots or spaces, a stream suffix or a short name such as `GIT~1`. The file headers of a patch are found the way the patch parser finds them.
+- **A tool counts as read-only** when it is Pi's `read`, `grep`, `find` or `ls`, or carries `readOnlyHint: true`. A tool of an MCP server is never taken for a built-in by its name, and `todo` and `ask_user_question` count only from their own package at its pinned release.
+- **The request** holds `policy-template.md` with `policy.md` in it, then the transcript as untrusted evidence between `>>> TRANSCRIPT START` and `END`, then the action between `>>> APPROVAL REQUEST START` and `END`. Text from the conversation cannot forge these lines or your approval marker.
+- **The answer** must have exactly `risk_level` (`low`, `medium`, `high`, `critical`), `user_authorization` (`unknown`, `low`, `medium`, `high`), `outcome` (`allow`, `deny`) and `rationale`. The rationale may be empty only for a low-risk allow. Low and medium risk are allowed, high needs at least medium authorization, and critical is denied, unless your policy is stricter.
+- **The count of denials** ends with an allow or a timeout and restarts with a new run. A failed review does not count. An approval from `/approve` is used up only by a decision, not by a timeout or a failure.
+
+Codex's policy text is Apache-2.0, from openai/codex ([attributions.md](../reference/attributions.md#other-software)).
+
+</details>
+
+### If you also use pi-codex-conversion
+
+HolyAgent uses Pi's own Codex and Kimi providers and does not install [`@howaboua/pi-codex-conversion`](https://pi.dev/packages/%40howaboua/pi-codex-conversion). `holyagent doctor` mentions it when you have it and leaves it alone.
+
+It [replaces Pi's Codex provider](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/c4f48525475f278d41dc311f2707926216bfa35b/packages/pi-codex-conversion/src/extension/register.ts), its sign-in included, and can change which tools you have. At 5.1.0 its [defaults](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/c4f48525475f278d41dc311f2707926216bfa35b/packages/pi-codex-conversion/src/adapter/activation/config-contract.ts) are the normal Codex tools and Pi's compaction, with fast mode, cache keepalive, prompt replacement and diagnostics off. [Version 5.1.2](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/5b641f0a7c7c93c53f9e9cda6abef498fc1441ef/packages/pi-codex-conversion/package.json) needs Pi 1.6.1 or newer. Its list of [extra providers](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/c4f48525475f278d41dc311f2707926216bfa35b/packages/pi-codex-conversion/src/adapter/activation/runtime-plan.ts) is for Responses models only. `allProviders` would change Kimi's file and shell tools without giving it Codex's streaming or cache.
+
+## MiniMax
+
+Pi supports MiniMax on its own ([MiniMax's Pi guide](https://platform.minimax.io/docs/token-plan/pi.md)):
+
+```sh
+pi --provider minimax --model MiniMax-M4
+```
+
+| Model                | Context | Thinking                                                              | Source                                                                                                                                                                  |
+| -------------------- | ------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MiniMax-M4`         | 1M      | always on, at `low`, `medium`, `high`, `xhigh` or `max`. Takes images | [text generation](https://platform.minimax.io/docs/guides/text-generation.md), [Pi's catalog](https://pi.dev/models/minimax/MiniMax-M4) (262,144 output tokens at most) |
+| `MiniMax-M3.1-Flash` | 1M      | the same levels                                                       | [text generation](https://platform.minimax.io/docs/guides/text-generation.md)                                                                                           |
+
+The Pi 1.5.0 and 1.8.0 catalogs did not list `MiniMax-M4`. If yours does not either, run `pi update --models`. Until then its work goes to your next provider.
+
+HolyAgent also adds MiniMax's official MCP server, with web search and image reading ([guide](https://platform.minimax.io/docs/guides/token-plan-mcp-guide), [repository](https://github.com/MiniMax-AI/MiniMax-Coding-Plan-MCP)). It needs `MINIMAX_API_KEY` as an environment variable, even if you signed in with `/login` ([extensions.md](extensions.md#provider-mcp-servers)).
+
+## Z.ai
+
+Pi supports Z.ai's Coding Plan on its own ([Z.ai's Pi guide](https://docs.z.ai/devpack/tool/pi), [plans](https://docs.z.ai/devpack/overview)). The plan lists GLM-5.4, GLM-5.3 and GLM-5.3-Flash, and HolyAgent uses two of them:
+
+| Model           | Context and output | Thinking                                     | Source                                                                                                                       |
+| --------------- | ------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `glm-5.4`       | 1M, 128K           | always on. Pi offers `low`, `high` and `max` | [GLM-5.4](https://docs.z.ai/guides/llm/glm-5.4), [thinking](https://docs.z.ai/guides/capabilities/thinking-mode)             |
+| `glm-5.3-flash` | takes images       | always on, at the same levels                | [GLM-5.3-Flash](https://docs.z.ai/guides/vlm/glm-5.3-flash), [thinking](https://docs.z.ai/guides/capabilities/thinking-mode) |
+
+Every plan includes Z.ai's MCP servers for images, web search, web reading and code repositories. HolyAgent adds them, and they need `ZAI_API_KEY` as an environment variable ([extensions.md](extensions.md#provider-mcp-servers)).
+
+## OpenCode Go
+
+One [OpenCode Go](https://opencode.ai/docs/go) subscription gives many models with one key, within shared 5-hour, weekly and monthly limits. The key is the same as for OpenCode Zen ([Pi's providers](https://docs.pi.dev/latest/providers)).
+
+HolyAgent uses `minimax-m4` and `minimax-m3.1-flash` to write and explore, and `glm-5.4` to review, so a change is judged by another model family than the one that wrote it. The ids are the ones at `https://opencode.ai/inference/go/v1/models` ([Pi's entry for `minimax-m4`](https://pi.dev/models/opencode-go/minimax-m4)).
+
+The MCP servers of MiniMax and Z.ai are not included, because they need those providers' own keys.
+
+## How it works inside
+
+This part is for people who work on HolyAgent. The route tables are in `packages/core/src/pi/` (`KIMI_ROUTES` is in `packages/core/src/config/schema.ts`), the checks at session start in `packages/runtime/src/pi/`, and the instructions of each model family in `packages/runtime/src/instructions/`.
+
+### Checks at session start
+
+1. `pi auth check --provider <id> --json` says whether you are signed in: exit 0 is ready, 1 is not, and anything else is invalid.
+2. `pi --list-models` lists the models of the providers you are signed in to. Every model of the route table has to be in it.
+
+A problem becomes a notice, with at most 400 characters of what Pi printed. A check that cannot start or times out is not reported, because it says nothing about the provider. A list with no models at all is reported as such, and one in an unknown format is `ListingNotRecognised`.
+
+HolyAgent reaches a provider only through Pi, and never uses `pi auth print-api-key` or `print-bearer-token`. `routeModel(config, row)` turns a row into `<provider>/<model>:<thinking>`, for example `kimi-coding/k3.1-pro:high`.
+
+A test holds every provider, role and profile to the floor and the ceiling (`packages/runtime/tests/routing-quality.test.ts`). The orders are data in `packages/core/src/pi/domains.ts`, the writers of each reviewer in `REVIEWS`, and the small models in `packages/core/src/pi/fast.ts`.
+
+### Where the reset times come from
+
+The extension reads them from the headers of each answer: `x-codex-*-reset-at` and `-reset-after-seconds`, `x-ratelimit-reset*`, `ratelimit-reset` and `anthropic-ratelimit-*-reset`. With several, the latest counts.
+
+### Instructions for each model family
+
+The extension uses the instructions written for the active model: `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4` or `glm-5.4`. The `gpt-6.2` set serves GPT-6.2 and GPT-6.3 Astra, and `gpt-6` serves GPT-6 and GPT-6.1. A specialist on another family than the root gets its own.
+
+**Kimi's set** serves K3.1 Pro and `kimi-for-coding` alike. Moonshot has no guide for K3.1 alone, so the set follows four of its guides: [prompts](https://platform.kimi.ai/docs/guide/prompt-best-practice), the [K3.1 Pro quickstart](https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart), [setting up an agent](https://platform.kimi.ai/docs/guide/use-kimi-k3-to-setup-agent) and [tool calls](https://platform.kimi.ai/docs/guide/kimi-k3-tool-calling-best-practice). `packages/runtime/src/instructions/kimi-k3.1/guide.md` lists their points.
+
+`kimi-for-coding` is K2.8 Preview, and it behaves like K3. Moonshot describes "performance close to K3 with more efficient thinking" and the same three levels ([what's new](https://www.kimi.com/code/docs/kimi-code/whats-new.html), 2026-09-11). It takes `reasoning_effort` as K3 does, and has a context of up to 1,048,576 tokens, where K2.6 and K2.7 have 256K ([models overview](https://platform.kimi.ai/docs/api/models-overview)). The [guide for K2.6 and K2.7](https://platform.kimi.ai/docs/guide/use-thinking-models) does not cover it. Whether it was trained like K3 is not published.
+
+Pi and the extension build the requests, so the instructions leave request settings out. If you call Kimi yourself:
+
+- **K3.1 Pro** always thinks, and `reasoning_effort` sets how much. Do not send `thinking`. `temperature` (1.0), `top_p` (0.95) and `n` (1) are fixed. `max_completion_tokens` is 131072 by default and 1048576 at most. Send the whole assistant message back, `reasoning_content` and `tool_calls` included. Public image URLs are not accepted.
+- **K2.8 Preview** differs, according to [Tencent Cloud](https://intl.cloud.tencent.com/document/product/1300/80635) and not Moonshot: it uses `max_tokens` (32768 by default), accepts public image URLs, and takes only `auto` or `none` for `tool_choice`. We have not checked this, or its parallel tool calls.
+
+## Pi's own provider layer
+
+The rest is about Pi itself, read at 1.4.0. It helps when you set up a provider HolyAgent does not use.
+
+You sign in with `/login`, which saves to `auth.json`, or with an environment variable, and pick a model with `/model` ([models.md L5-L35][models-5], [providers.md L10-L18][providers-10]). Pi ships a list of models and updates it from [pi.dev](https://pi.dev/models). `pi update --models` forces that ([models.md L15][models-15]).
+
+**Where a key comes from**, in order: `--api-key`, `auth.json`, the `apiKey` in `models.json`, the environment ([models.md L23][models-23]). A key in `auth.json` that starts with `!` is a command to run ([providers.md L71-L84][providers-71]). The variables of each provider are in [providers.md L20-L66][providers-20].
+
+**Provider ids** at 1.4.0: `amazon-bedrock`, `ant-ling`, `anthropic`, `azure`, `baseten`, `cerebras`, `cloudflare-ai-gateway`, `cloudflare-workers-ai`, `deepseek`, `fireworks`, `github-copilot`, `google`, `google-vertex`, `groq`, `huggingface`, `kimi-coding` (since [0.50.3](https://pi.dev/changelog/releases/0.50.3)), `meta`, `minimax`, `minimax-cn`, `mistral`, `moonshotai`, `moonshotai-cn`, `nvidia`, `openai`, `openai-codex`, `opencode`, `opencode-go`, `openrouter`, `qwen-token-plan` (also `-cn` and `-individual`), `radius`, `together`, `typesafe`, `vercel-ai-gateway`, `xai`, `xiaomi` (and three token-plan variants), `zai`, `zai-coding-cn` ([models.generated.ts L48-L89][generated-48]).
+
+**Choosing a model from a program:**
+
+- **Command line:** `--provider`, `--model <pattern>` with an optional `:<thinking>`, `--thinking off|minimal|low|medium|high|xhigh|max`, `--models`, `--list-models [search]`. Pi lowers a level the model does not have ([cli.md L55-L76][cli-55]).
+- **Sign-in check:** `pi auth check --provider <id> --json` prints `ready`, `not_ready` or `invalid`, with exit code 0, 1 or 2, and can refresh a sign-in ([cli.md L293-L316][cli-293]). `print-api-key` and `print-bearer-token` print the secret.
+- **RPC:** `get_available_models`, `set_model`, `set_thinking_level` ([rpc-commands.md L208-L330][rpc-208]).
+- **Extension or SDK:** `ctx.modelRegistry` has `getAvailable()`, `find(provider, id)`, `hasConfiguredAuth()`, `getProviderAuthStatus()`, `streamSimple()`, `complete()` and `classify()` ([model-registry.ts L64-L180][registry-64], [extensions.md L327][ext-327]).
+- **Your own endpoint:** `models.json` for APIs that work like OpenAI's, Anthropic's or Google's, `pi.registerProvider()` for others, and `pi.registerVirtualModel()` for a model that sends each request to another ([models.md L45-L60][models-45], [custom-provider.md][custom], [virtual-models.md L1-L30][virtual-1]).
+
+[cli-55]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/cli.md#L55-L76
+[cli-293]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/cli.md#L293-L316
+[custom]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/custom-provider.md
+[ext-327]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/extensions.md#L327
+[generated-48]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/ai/src/models.generated.ts#L48-L89
+[models-5]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L5-L35
+[models-15]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L15
+[models-23]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L23
+[models-45]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L45-L60
+[providers-10]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/providers.md#L10-L18
+[providers-20]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/providers.md#L20-L66
+[providers-71]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/providers.md#L71-L84
+[registry-64]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/src/core/model-registry.ts#L64-L180
+[rpc-208]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/rpc-commands.md#L208-L330
+[virtual-1]: https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/virtual-models.md#L1-L30

@@ -1,6 +1,6 @@
 # Test files whose result can depend on the host OS. The macOS and Windows jobs run only these
 # (mise run test:os); the Linux check job runs every test once. One repository-relative path per
-# line, with forward slashes; a line starting with # is a comment. See docs/development.md.
+# line, with forward slashes; a line starting with # is a comment. See docs/maintain/development.md.
 #
 # List a file when its assertions exercise host behavior (real paths, junctions and symlinks, file
 # modes and ACLs, .cmd shims, shells and pty, process spawning, file locks, or an expectation that
@@ -12,7 +12,6 @@
 packages/runtime/tests/windows-paths.test.ts
 packages/runtime/tests/state-long-path.test.ts
 packages/runtime/tests/strict-lookup.test.ts
-packages/integrations/claude/tests/host.test.ts
 scripts/prepare-dev.test.ts
 scripts/bump-version.test.ts
 
@@ -53,13 +52,21 @@ packages/runtime/tests/cli-output.test.ts
 # File locking, permissions and git worktrees
 packages/core/tests/migration-journal.test.ts
 packages/core/tests/migration-files.test.ts
-packages/core/src/state/migration-files.test.ts
-packages/core/src/state/migration-worktrees.test.ts
+packages/core/tests/migration-files-publish.test.ts
+packages/core/tests/migration-worktrees.test.ts
 packages/core/tests/revocation.test.ts
 packages/runtime/tests/state-hook-locks.test.ts
 packages/integrations/claude/tests/hook-locks.test.ts
-# The rest of hooks.test.ts (about 160 s on Linux) is hook logic that does not depend on the OS.
-packages/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them|marker folder
+# The rest of these two files is hook logic that does not depend on the OS.
+packages/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them
+packages/integrations/claude/tests/hooks-session.test.ts :: marker folder
 packages/runtime/tests/state-branch.test.ts
+packages/runtime/tests/state-branch-base.test.ts
+packages/runtime/tests/state-branch-dispatch.test.ts
+packages/runtime/tests/state-branch-lock.test.ts
+packages/runtime/tests/state-branch-merge.test.ts
+packages/runtime/tests/state-branch-migrate.test.ts
+packages/runtime/tests/state-branch-remote.test.ts
 packages/runtime/tests/state-mode.test.ts
+packages/runtime/tests/state-mode-exclude.test.ts
 packages/runtime/tests/operational-ownership.test.ts

@@ -1,18 +1,21 @@
-// The shared service and lookup policy live in Core; the CLI retains its Bun process host.
-export * from "../../../core/src/setup/shell.ts"
+// The shared service and lookup policy live in Core; the CLI runs commands through the runtime
+// layer, which uses the Bun Shell on Bun and Node's child processes on Node.
+export * from "@holyagent/core/setup/shell.ts"
 
-import { $ } from "bun"
-import { Effect, Layer } from "effect"
-
+import { runCommand, which } from "@holyagent/core/platform/index.ts"
+import { type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
 import {
   findCommand,
   pathWithBunBin,
   Shell,
   shellRunEnvironment,
-} from "../../../core/src/setup/shell.ts"
-import { type Env, homeDirectory } from "./environment.ts"
+} from "@holyagent/core/setup/shell.ts"
+import { Effect, Layer } from "effect"
 
-/** Supplies Bun Shell for normal setup and a cancellable, closed input for device installers. */
+/**
+ * Supplies the runtime layer's command runner (the Bun Shell on Bun) for normal setup and a
+ * cancellable, closed input for device installers.
+ */
 export const shellLive = (env: Env) => {
   const bunBin = pathWithBunBin(
     { ...env },
@@ -21,24 +24,20 @@ export const shellLive = (env: Env) => {
   return Layer.succeed(
     Shell,
     Shell.of({
-      which: (command, options) => Effect.sync(() => findCommand(env, command, options, Bun.which)),
+      which: (command, options) => Effect.sync(() => findCommand(env, command, options, which)),
       run: (command, args, options) =>
-        options.stdin === "closed"
+        // A closed or supplied input goes through the spawn that ends the whole process group on
+        // interruption, which a run with a time limit needs.
+        options.stdin === "closed" || options.input !== undefined
           ? Effect.flatMap(Shell, (native) => native.run(command, args, options)).pipe(
               Effect.provide(Shell.live(env)),
             )
           : Effect.tryPromise({
               try: () =>
-                $`${command} ${args}`
-                  .cwd(options.cwd)
-                  .env(shellRunEnvironment(env, options.env, bunBin, options.searchPath))
-                  .quiet()
-                  .nothrow()
-                  .then((result) => ({
-                    exitCode: result.exitCode,
-                    stdout: result.stdout.toString(),
-                    stderr: result.stderr.toString(),
-                  })),
+                runCommand(command, args, {
+                  cwd: options.cwd,
+                  env: shellRunEnvironment(env, options.env, bunBin, options.searchPath),
+                }),
               catch: (error) => String(error),
             }).pipe(
               Effect.catch((message) =>

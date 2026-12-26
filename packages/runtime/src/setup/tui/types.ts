@@ -1,8 +1,8 @@
+import type { PiProvider, PiProviderSelection } from "@holyagent/core/config/schema.ts"
+import type { SetupProgressUpdate } from "@holyagent/core/setup/progress.ts"
+import type { ManagedSetupConflict } from "@holyagent/core/setup/report.ts"
 import { Schema } from "effect"
 
-import type { SetupProgressUpdate } from "../../../../core/src/setup/progress.ts"
-import type { ManagedSetupConflict } from "../../../../core/src/setup/report.ts"
-import type { PiProvider, PiProviderSelection } from "../../config/schema.ts"
 import type { BrowsePlan } from "../browse-setup.ts"
 import type { Tone } from "./theme.ts"
 

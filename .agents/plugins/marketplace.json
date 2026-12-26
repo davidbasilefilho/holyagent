@@ -1,0 +1,56 @@
+{
+  "name": "holyagent",
+  "interface": {
+    "displayName": "HolyAgent"
+  },
+  "plugins": [
+    {
+      "name": "design",
+      "source": {
+        "source": "local",
+        "path": "./packages/integrations/codex/dist/design"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "iteration",
+      "source": {
+        "source": "local",
+        "path": "./packages/integrations/codex/dist/iteration"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "delivery",
+      "source": {
+        "source": "local",
+        "path": "./packages/integrations/codex/dist/delivery"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "prompting",
+      "source": {
+        "source": "local",
+        "path": "./packages/integrations/codex/dist/prompting"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

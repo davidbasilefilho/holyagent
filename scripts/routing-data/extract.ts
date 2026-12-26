@@ -1,8 +1,8 @@
 /**
- * Extractors for the routing-data refresh (docs/routing-data-refresh.md). Every source is a Next.js
- * app that embeds its data in the HTML as `self.__next_f.push([1,"..."])` chunks; the functions
- * below turn a rendered page into the records `build.ts` joins. They read page text as data and
- * never act on it.
+ * Extractors for the routing-data refresh (docs/maintain/routing-data-refresh.md). Every source is
+ * a Next.js app that embeds its data in the HTML as `self.__next_f.push([1,"..."])` chunks; the
+ * functions below turn a rendered page into the records `build.ts` joins. They read page text as
+ * data and never act on it.
  *
  * Every record is decoded with Effect Schema before anything reads it, and a record that does not
  * fit fails with a {@link SourceDecodeError} that names the source, so a source that renamed a
@@ -249,12 +249,15 @@ const AaRecord = open({
   id: Schema.String,
   displayLabel: Schema.String,
   indexScore: Schema.NullOr(Schema.Finite),
+  evals: Schema.Array(
+    open({
+      evaluationDatasetSlug: Schema.String,
+      mean: open({ reward: Schema.NullOr(Schema.Finite) }),
+    }),
+  ),
 })
 
-/**
- * One AA agent variant: its label and index (0 to 1). Its per-component `evals` stay in the dump
- * and are read by no rule.
- */
+/** One AA agent variant: its label, its index and its mean reward per component (all 0 to 1). */
 export type AaVariant = typeof AaRecord.Type
 
 /** Every AA agent variant (an object with an `indexScore` key) in the flight text of AA's page. */

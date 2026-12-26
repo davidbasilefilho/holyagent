@@ -1,36 +1,44 @@
 ---
 name: write-skills
-description: Use when a skill that HolyAgent distributes is written, changed or reviewed. Holds how to write it to the Agent Skills standard so it works on every supported model family, with the standard and the shared model-guide points in reference files.
+description: Use when a skill that HolyAgent distributes is written, changed, reviewed or trimmed (its SKILL.md, description or references), whatever the model family. Holds the Agent Skills rules, the points the families share and one sourced guide for each family. A family's root or specialist text belongs to the requirements skill.
 ---
 
 # Writing distributed skills
 
-HolyAgent ships each skill once per model family, from `packages/runtime/src/instructions/<family>/skills/<skill>/`. A skill follows the Agent Skills standard so any compliant client loads it, and its text follows the guidance the families share so each model acts on it the same way. Read the references when you need the detail:
+HolyAgent ships each skill once per model family, from `packages/runtime/src/instructions/<family>/skills/<skill>/`, or from the base family's folder when the family inherits the file. A skill is done when each family's copy loads on its trigger, works from its body alone and was checked on that family's smallest model. Each family's `guide.md` stays the authority for translating requirements; the files below hold only the skill-text subset and cite that guide's labels.
 
-- [references/agent-skills-standard.md](references/agent-skills-standard.md): frontmatter fields and limits, layout, progressive disclosure, file references, validation, with sources.
-- [references/model-guides.md](references/model-guides.md): the Claude and Kimi guide points, which ones are shared, and how to write text that satisfies both when they differ.
+Read first:
 
-Each family's `guide.md` is the authority for its own translation; the `requirements` skill covers translating requirements, this one covers skills.
+- [references/shared-points.md](references/shared-points.md): the points every family agrees on, and where they differ.
+- [references/agent-skills-standard.md](references/agent-skills-standard.md): fields, limits and layout, when you set up or validate a skill.
+
+Then read the file of each family the skill ships to:
+
+- [references/models/claude-5.5.md](references/models/claude-5.5.md): Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, and the base of Claude 5.6 (Opus 5.6, Sonnet 5.6), which adds only the skill files that points G85 and up of its `guide.md` change.
+- [references/models/gpt-6.md](references/models/gpt-6.md): GPT-6 Astra, GPT-6.1 Sol and Terra, GPT-6 Luna.
+- [references/models/gpt-6.2.md](references/models/gpt-6.2.md): GPT-6.2 Sol and Astra, and the text that serves GPT-6.3.
+- [references/models/gpt-6.3.md](references/models/gpt-6.3.md): GPT-6.3 Astra, which has a guide and no text of its own.
+- [references/models/kimi-k3.1.md](references/models/kimi-k3.1.md): Kimi K3.1 Pro, the base for MiniMax and GLM.
+- [references/models/minimax-m4.md](references/models/minimax-m4.md): MiniMax-M4, which has no vendor skill guidance.
+- [references/models/glm-5.4.md](references/models/glm-5.4.md): GLM-5.4.
 
 ## Rules
 
-- Name the directory and the `name` field alike: 1-64 characters of lower-case letters, digits and single hyphens, no leading or trailing hyphen, and no `anthropic` or `claude` (a client may reject them). Prefer a gerund or noun phrase that says what the skill covers (`processing-pdfs`), never `helper` or `utils`.
-- Start the `description` with the situation that should load the skill, then say what it holds or does, in third person and under 1024 characters. The description is the only text a model sees before it loads the skill, so it carries the trigger words. Leave out XML tags and quote any value that contains a colon.
-- Use only `name` and `description` unless a field earns its place: `license`, `compatibility`, `metadata` and `allowed-tools` are the other spec fields, and `allowed-tools` is experimental and varies by client.
-- Keep `SKILL.md` under 500 lines and about 5000 tokens, as a body that works alone: the situation, the rules with the reason beside each, one default rather than a menu of options. Move material needed only sometimes into `references/`.
-- Link each reference from `SKILL.md` with a relative path and say when to read it. Keep references one level deep, because a model that reads a nested file partially misses its content. Give a reference over 100 lines a contents list.
-- Put executable helpers in `scripts/` (self-contained, with clear error messages) and templates or data in `assets/`; refer to them by relative path with forward slashes. A script does the deterministic work, so the model does not redo it in prose.
-- Match freedom to fragility: a fixed command or step order where an error is costly, a stated goal and boundary where several routes work.
-- Number steps when order or completeness matters; give a check for any step that can fail silently, and a fix-and-recheck loop for long workflows.
-- Write terse English with the reason beside each rule, calmly and positively (what to do, with a concrete threshold instead of "important"), and follow the `instruction-writing` skill (`packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md`).
-- Give the skill one terminology, keep dates, versions and other facts that change out of the body, and tell the reader to look such facts up instead.
-- Leave model parameters (reasoning effort, temperature, `tool_choice`) and API contracts out of skill text: the harness owns them, and they differ per family.
-- Do not name a family or model in a skill meant for all; a family-specific rule belongs in that family's copy.
+- Start from the outcome: the situation, the result and the proof. Add what the model lacks, such as a convention, a non-obvious constraint or the one command to run.
+- Write the description as the trigger: the situation first ("Use when…"), the user's intent, and the neighbor skill it is not, with no first or second person. Say when to load it and, briefly, what the skill does; leave the procedure to the body.
+- Name the skill as its directory: lowercase letters, digits and single hyphens, no `anthropic` or `claude`, a noun or gerund phrase and never `helper` or `utils`. Use only `name` and `description` unless another field earns its place.
+- Make the body work alone. Move what only some cases need into `references/`, link each file once from `SKILL.md` with the condition to read it, and keep references one level deep: a reference links to no other file.
+- Match freedom to fragility: one default, an exact command or order where an error is costly, a goal and a boundary where several routes work. Number steps where order or completeness decides, with a check for a step that can fail silently.
+- Write the habit that gives the result, once, at the point of action. Size limits, conflict avoidance and repeated warnings make a model fight itself, so name the reader and shape in place of a count and the step to take in place of "avoid conflicts". Most rules carry no such risk and stay plain.
+- Give the reason beside each rule, scope every "never", and name the routine steps that need no approval.
+- Leave out effort and thinking wording, model parameters, API contracts and facts that change, which the reader looks up. Use one term per thing. Keep a family or model name out of a shared skill; a rule for one family goes in that family's copy.
+- Put deterministic work in `scripts/` with clear error messages, and follow the `instruction-writing` skill (`packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md`) for the rest.
 
-## Check before done
+## Steps
 
-1. Run `skills-ref validate <skill directory>` when the tool is available; otherwise check each rule above by hand (name equals directory, description length, only spec fields).
-2. Read the description alone and confirm it says when to load the skill without the body.
-3. Confirm the body is under the limits and every reference is linked once, one level deep.
-4. Reread the text against [references/model-guides.md](references/model-guides.md): no emphasis in capitals, no reasoning requested in the reply, delimited inputs, examples that vary, no duplicated rule.
-5. Run `bunx --no-install mise run build` and `bunx --no-install mise run verify`; the build copies the skill's files into the plugin.
+1. Before the body, write three realistic prompts that should load the skill, one near-miss that should not, and the proof each needs.
+2. Write the smallest body that fixes what the prompts show, or for an existing skill remove one rule at a time and compare on the same prompts.
+3. Run `skills-ref validate <skill directory>`, or check by hand against the standard: name equals directory, description and body within its limits, only spec fields.
+4. Read the description alone and confirm it says when to load. Reread the body against the family files: each label cited exists in that family's `guide.md`, no fact goes stale, and no rule is a size limit, conflict avoidance or repeated warning phrased as a worry.
+5. Run the prompts with and without the skill on the smallest model of each family it ships to; where no runner exists for a family, run them by hand and report that family as unchecked.
+6. Run `bunx --no-install mise run build` and `bunx --no-install mise run verify`; the build copies the skill's files into the plugin.

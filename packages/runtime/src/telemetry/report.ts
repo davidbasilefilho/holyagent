@@ -6,15 +6,21 @@ import { LEGACY_MACHINE } from "./machine.ts"
 import type { RunRecord } from "./record.ts"
 
 /**
- * The fields of a run record the report reads. The report decodes only these, so a record that
- * gained a field since, or came from a newer version, still counts.
+ * The fields of a run record. The report needs only the first five; the others are optional, so a
+ * record from before they were written still counts, and they are listed so that a record of this
+ * version has no field the schema does not know. A record that gained a field since, or came from a
+ * newer version, still counts, because the report accepts excess properties (see below).
  */
-const RecordFields = Schema.Struct({
+export const RecordFields = Schema.Struct({
   at: Schema.String,
   command: Schema.String,
   ms: Schema.Finite,
   exit: Schema.Int,
   version: Schema.String,
+  harness: Schema.optionalKey(Schema.String),
+  os: Schema.optionalKey(Schema.String),
+  machine: Schema.optionalKey(Schema.String),
+  error: Schema.optionalKey(Schema.String),
 })
 
 // Excess properties are accepted on purpose, unlike at the other data boundaries of this repository
@@ -29,6 +35,8 @@ const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(RecordFields
  */
 export type ReportRecord = Pick<RunRecord, "at" | "command" | "ms" | "exit" | "version"> & {
   readonly machine?: string
+  /** The error tag of a failed run, as recorded (a name of `ERROR_NAMES` or the placeholder). */
+  readonly error?: string
 }
 
 /** A machine that wrote records: its id and the name it is shown by (the id when it has none). */
@@ -89,7 +97,7 @@ export const decodeRecords = (lines: ReadonlyArray<string>): DecodedRecords => {
       skipped += 1
       continue
     }
-    const { at, command, ms, exit, version } = decoded.value
+    const { at, command, ms, exit, version, error } = decoded.value
     const time = Date.parse(at)
     if (Number.isNaN(time)) {
       skipped += 1
@@ -101,6 +109,7 @@ export const decodeRecords = (lines: ReadonlyArray<string>): DecodedRecords => {
       ms,
       exit,
       version: labelOf(version),
+      ...(error === undefined ? {} : { error: labelOf(error) }),
     })
   }
   return { records, skipped }
@@ -171,8 +180,16 @@ export interface TelemetryReport {
   readonly skipped: number
   readonly first: string | undefined
   readonly last: string | undefined
-  /** The slowest commands, by p95 and then p50, at most `top`. Hooks are in `hooks`. */
+  /**
+   * The slowest commands, by p95 and then p50, at most `top`. Hooks are in `hooks`, and the
+   * commands that run another command are in `wrapped`.
+   */
   readonly commands: ReadonlyArray<CommandStat>
+  /**
+   * The commands whose duration is another command's ({@link WRAPPING_COMMANDS}), by p95 and then
+   * p50, at most `top`: they would top `commands` with the time of the command they wrap.
+   */
+  readonly wrapped: ReadonlyArray<CommandStat>
   /** The slowest hooks (`hook <event>`), by p95 and then p50, at most `top`. */
   readonly hooks: ReadonlyArray<CommandStat>
   /** Non-zero exit codes, the most frequent first. */
@@ -203,6 +220,15 @@ const FAILED_COMMANDS = 3
 
 /** True for the name of a hook run (`hook session-start`). */
 const isHook = (command: string): boolean => command.startsWith("hook ")
+
+/**
+ * The commands that run another command and record its time: `lease run` takes a lease and runs the
+ * command after `--`, so its duration is that command's (a whole `mise run verify` takes minutes),
+ * not HolyAgent's, and the report lists it apart from the slowest commands.
+ */
+const WRAPPING_COMMANDS: ReadonlySet<string> = new Set(["lease run"])
+
+const isWrapping = (command: string): boolean => WRAPPING_COMMANDS.has(command)
 
 /**
  * The value at the given percentile by the nearest-rank method over durations sorted ascending: the
@@ -329,7 +355,10 @@ export const telemetryReport = (
     skipped: options.skipped ?? 0,
     first: times[0],
     last: times.at(-1),
-    commands: slowest.filter(({ command }) => !isHook(command)).slice(0, top),
+    commands: slowest
+      .filter(({ command }) => !isHook(command) && !isWrapping(command))
+      .slice(0, top),
+    wrapped: slowest.filter(({ command }) => isWrapping(command)).slice(0, top),
     hooks: slowest.filter(({ command }) => isHook(command)).slice(0, top),
     failures,
     machines,
@@ -394,6 +423,13 @@ export const renderReportText = (report: TelemetryReport): string => {
     "Slowest hooks (by p95):",
     ...(report.hooks.length === 0 ? ["  none"] : statRows(report.hooks).map((l) => `  ${l}`)),
     "",
+    ...(report.wrapped.length === 0
+      ? []
+      : [
+          "Commands that run another command (the time is the wrapped command's):",
+          ...statRows(report.wrapped).map((l) => `  ${l}`),
+          "",
+        ]),
     "Failures by exit code:",
     ...(report.failures.length === 0
       ? ["  none"]

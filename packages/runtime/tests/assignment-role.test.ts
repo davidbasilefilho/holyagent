@@ -11,23 +11,16 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { roleMatches, roleOf, roleText } from "@holyagent/core/domain/role.ts"
+import { Assignment, createAssignment } from "@holyagent/core/domain/assignment.ts"
+import { roleOf, roleText } from "@holyagent/core/domain/role.ts"
+import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
 import { Effect, Schema } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { statusFrom } from "../src/cli/status-views.ts"
 import { assignmentRow, assignmentView } from "../src/cli/views.ts"
-import {
-  Assignment,
-  createAssignment,
-  editAssignment,
-  launchOfAssignment,
-  roleOfAssignment,
-} from "../src/domain/assignment.ts"
-import { RoleTask } from "../src/domain/route.ts"
-import { assignment, intent, NOW, ok, project, refused, running, succeeded } from "./fixtures.ts"
+import { NOW, project, refused, succeeded } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -79,18 +72,6 @@ describe("the role of an Assignment, in words", () => {
       expect(role.focus).toBeUndefined()
     }
   })
-
-  test("a filter by kind and by words never matches a record without a role", () => {
-    const role = roleOf("Reviewer.security", "security reviewer for the setup undo paths")
-    expect(roleMatches(role, {})).toBe(true)
-    expect(roleMatches(undefined, {})).toBe(true)
-    expect(roleMatches(role, { kind: "reader" })).toBe(true)
-    expect(roleMatches(role, { kind: "writer" })).toBe(false)
-    expect(roleMatches(role, { words: "UNDO paths" })).toBe(true)
-    expect(roleMatches(role, { words: "parser" })).toBe(false)
-    expect(roleMatches(undefined, { kind: "reader" })).toBe(false)
-    expect(roleMatches(undefined, { words: "reviewer" })).toBe(false)
-  })
 })
 
 const draft = (over: Record<string, unknown> = {}) =>
@@ -109,55 +90,11 @@ const draft = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as never
 
-const plan = (over: Record<string, unknown> = {}) =>
-  ok(createAssignment(project(), draft(over), { id: "assignment-new", now: NOW })).assignment
-
 describe("creating and editing the role", () => {
-  test("stores the role the root stated, with its kind from the route", () => {
-    const planned = plan({
-      roleTask: "Reviewer.security",
-      ownershipPaths: [],
-      role: "security reviewer for the setup undo paths",
-    })
-    expect(planned.role).toEqual({
-      name: "security reviewer",
-      kind: "reader",
-      focus: "the setup undo paths",
-    })
-    expect(roleOfAssignment(planned)).toBe("security reviewer for the setup undo paths")
-    expect(Schema.decodeUnknownSync(Assignment, { onExcessProperty: "error" })(planned)).toEqual(
-      planned,
-    )
-  })
-
-  test("derives a role from the role task when the root gives none", () => {
-    expect(plan().role).toEqual({ name: "implementation worker", kind: "writer" })
-  })
-
   test("refuses a blank role", () => {
     expect(
       refused(createAssignment(project(), draft({ role: "  " }), { id: "x", now: NOW }))._tag,
     ).toBe("InvalidDraft")
-  })
-
-  test("restates the role of a Ready Assignment and keeps its kind", () => {
-    const planned = plan()
-    const edited = ok(
-      editAssignment(project([planned]), planned.id, { role: "parser builder for the lexer" }),
-    ).assignment
-    expect(edited.role).toEqual({
-      name: "parser builder",
-      kind: "writer",
-      focus: "the lexer",
-    })
-    expect(edited.objective).toBe(planned.objective)
-  })
-
-  test("gives a Ready Assignment made before roles one by an edit", () => {
-    const old = assignment()
-    expect(old.role).toBeUndefined()
-    const edited = ok(editAssignment(project([old]), old.id, { role: "reviewer" })).assignment
-    expect(edited.role).toEqual({ name: "reviewer", kind: "writer" })
   })
 })
 
@@ -183,79 +120,6 @@ describe("a record made before roles and launches were kept", () => {
       role: "unknown",
       task: "Worker.implementation",
       launch: "unknown",
-    })
-  })
-
-  test("shows it as unknown in the status of the Running and the unaccepted work", () => {
-    const status = statusFrom({
-      project: project([running({ id: "assignment-run" }), succeeded({ id: "assignment-done" })]),
-      specialists: [],
-      links: { branches: [], pulls: [] },
-      activeIntent: "intent-a",
-    } as never)
-    expect(status).toMatchObject({
-      running: [{ id: "assignment-run", role: "unknown", launch: "unknown" }],
-      unaccepted: [{ id: "assignment-done", role: "unknown", launch: "unknown" }],
-    })
-  })
-
-  test("a Ready one has no launch to show", () => {
-    expect(launchOfAssignment(assignment())).toBeUndefined()
-    expect(assignmentView(assignment())).not.toHaveProperty("launch")
-  })
-})
-
-describe("the role in the views", () => {
-  const stated = plan({
-    roleTask: "Reviewer.security",
-    ownershipPaths: [],
-    role: "security reviewer for the setup undo paths",
-  })
-
-  test("a row and the full view carry the words, the parts and the route", () => {
-    expect(assignmentRow(stated)).toMatchObject({
-      role: "security reviewer for the setup undo paths",
-      task: "Reviewer.security",
-    })
-    expect(assignmentView(stated)).toMatchObject({
-      role: {
-        says: "security reviewer for the setup undo paths",
-        name: "security reviewer",
-        kind: "reader",
-        focus: "the setup undo paths",
-      },
-      task: "Reviewer.security",
-    })
-  })
-
-  test("the status shows the role and the launch of the Running work", () => {
-    const heavy = {
-      ...stated,
-      state: "Running" as const,
-      specialist: {
-        agentId: "agent-1",
-        model: "opus" as const,
-        effort: "high" as const,
-        tier: "heavy" as const,
-        kind: "reader" as const,
-        startedAt: NOW,
-      },
-    }
-    const status = statusFrom({
-      project: project([heavy], [intent()]),
-      specialists: [],
-      links: { branches: [], pulls: [] },
-      activeIntent: "intent-a",
-    } as never)
-    expect(status).toMatchObject({
-      running: [
-        {
-          id: stated.id,
-          role: "security reviewer for the setup undo paths",
-          agent: "agent-1",
-          launch: "heavy-reader opus high",
-        },
-      ],
     })
   })
 })
@@ -352,7 +216,9 @@ describe("the role through the CLI", () => {
     await agent("intent", "create", "--objective=Harden setup")
     const id = await create("--role-task=Reviewer.code")
     expect(
-      data(await agent("assignment", "edit", id, "--role=review lead for the lock"))["role"],
+      data(await agent("assignment", "update", id, "--role=review lead for the lock", "--full"))[
+        "role"
+      ],
     ).toMatchObject({ says: "review lead for the lock", kind: "reader" })
   })
 

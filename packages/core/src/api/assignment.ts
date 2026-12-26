@@ -9,10 +9,10 @@ import { accept as acceptDomain } from "../domain/acceptance.ts"
 import {
   type Assignment,
   AssignmentDraft,
-  AssignmentEdit,
+  AssignmentUpdate,
   AssignmentState,
   createAssignment,
-  editAssignment,
+  updateAssignment,
 } from "../domain/assignment.ts"
 import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts"
 import { InvalidDraft } from "../domain/errors.ts"
@@ -25,7 +25,7 @@ import {
   record as recordDomain,
   startDirect,
 } from "../domain/lifecycle.ts"
-import { homeAsTildeIn, homeSwapper } from "../domain/portable-text.ts"
+import { recordSwapper } from "../domain/portable-text.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { roleMatches } from "../domain/role.ts"
@@ -48,14 +48,18 @@ import {
 import { readThreadAffinity, recordThreadRun } from "../state/affinity.ts"
 import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io } from "../state/files.ts"
+import { pendingLaunches } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
-import { workTreeKey } from "../state/local.ts"
+import { keepAskedWorkTree, readAskedWorkTree, workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
 import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
 import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
+import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
+import { councilFor } from "./council.ts"
+import { hostRoute } from "./host-route.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
 import {
   acceptanceFrom,
@@ -73,12 +77,20 @@ const Draft = Schema.Struct({
   intentRevision: Schema.optionalKey(Revision),
 })
 const Reference = Schema.Struct({ id: AssignmentId })
+/**
+ * The work tree a dispatch or start runs for, when it is not the one the command runs in: a folder
+ * (absolute, or relative to the command's folder) that is a work tree of the same repository.
+ */
+const WorkTreeField = { workTree: Schema.optionalKey(Schema.String) } as const
 /** Strict operation inputs for the Assignment API. */
 export const schemas = {
   create: Draft,
-  edit: Schema.Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
-  dispatch: Schema.Union([Reference, Draft]),
-  start: Reference,
+  update: Schema.Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
+  dispatch: Schema.Union([
+    Schema.Struct({ ...Reference.fields, ...WorkTreeField }),
+    Schema.Struct({ ...Draft.fields, ...WorkTreeField }),
+  ]),
+  start: Schema.Struct({ ...Reference.fields, ...WorkTreeField }),
   record: Schema.Union([
     Schema.Struct({
       id: AssignmentId,
@@ -96,6 +108,8 @@ export const schemas = {
     accept: Schema.optionalKey(Schema.String),
     report: Schema.optionalKey(Schema.String),
     reportJson: Schema.optionalKey(JsonReport),
+    /** Take the report from the agent's own transcript instead of from `report`. */
+    fromAgent: Schema.optionalKey(Schema.Boolean),
   }),
   accept: Schema.Struct({
     id: AssignmentId,
@@ -125,9 +139,10 @@ const servedGoal = (project: Project, assignment: Assignment) =>
     const intent = yield* findIntent(project, assignment.intentId)
     return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? []
   })
-const complete = (snapshot: Snapshot, input: typeof Draft.Type) =>
+const complete = (snapshot: Snapshot, input: typeof Draft.Type & { readonly workTree?: string }) =>
   Effect.gen(function* () {
-    const { intentId, intentRevision, ...rest } = input
+    // The work tree is no field of the record: it only says where the dispatch works.
+    const { intentId, intentRevision, workTree: _workTree, ...rest } = input
     if (intentId !== undefined && intentRevision !== undefined)
       return { ...rest, intentId, intentRevision }
     const intent =
@@ -152,6 +167,30 @@ const validateResources = (
       )
     : Effect.void
 
+/**
+ * The work tree a dispatch or start is for: the one the command runs in unless `given` names
+ * another, which must be a work tree of the same repository (a folder `git worktree list` shows,
+ * its top folder, not a folder inside it) and still be there. The state and the Intent in use
+ * always come from the folder the command runs in; only the work the brief and the start point to
+ * moves.
+ */
+const requestedWorkTree = (context: Context, root: string, given: string | undefined) =>
+  Effect.gen(function* () {
+    if (given === undefined) return root
+    const refuse = (reason: string) => new InvalidDraft({ message: `Work tree ${given} ${reason}` })
+    const real = (path: string) => io(path, () => realpath(path))
+    const wanted = yield* real(resolve(context.cwd, given)).pipe(
+      Effect.mapError(() => refuse("does not exist")),
+    )
+    if (wanted === (yield* real(root).pipe(Effect.orElseSucceed(() => root)))) return root
+    const listed = yield* operationalWorktrees(root, context.env)
+    for (const path of listed)
+      if ((yield* real(path).pipe(Effect.orElseSucceed(() => path))) === wanted) return path
+    return yield* refuse(
+      `is not a work tree of this repository; its work trees are ${listed.join(", ")}`,
+    )
+  })
+
 /** Creates a Ready Assignment. */
 export const create = (context: Context, input: typeof schemas.create.Encoded) =>
   Effect.gen(function* () {
@@ -170,16 +209,16 @@ export const create = (context: Context, input: typeof schemas.create.Encoded) =
   })
 
 /**
- * Edits a Ready Assignment field by field (see {@link editAssignment}). Operational resources the
+ * Edits a Ready Assignment field by field (see {@link updateAssignment}). Operational resources the
  * edit adds are checked against the clone's work trees as a new Assignment's are.
  */
-export const edit = (context: Context, input: typeof schemas.edit.Encoded) =>
+export const update = (context: Context, input: typeof schemas.update.Encoded) =>
   Effect.gen(function* () {
-    const { id, ...request } = yield* decode(schemas.edit, input)
-    return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) =>
+    const { id, ...request } = yield* decode(schemas.update, input)
+    return yield* withState(context, "assignment.update", "ifPresent", ({ root, update }) =>
       update((snapshot) =>
         Effect.gen(function* () {
-          const change = yield* editAssignment(snapshot.project, id, request)
+          const change = yield* updateAssignment(snapshot.project, id, request)
           if (request.operationalResources !== undefined)
             yield* validateResources(context, root, change.assignment)
           return change
@@ -188,7 +227,12 @@ export const edit = (context: Context, input: typeof schemas.edit.Encoded) =>
     )
   })
 
-/** Starts an Assignment and writes the brief before committing its Running state. */
+/**
+ * Starts an Assignment and writes the brief before committing its Running state. The brief and the
+ * start name the work tree the command runs in, or `workTree` when the input gives one (see
+ * {@link requestedWorkTree}), which a later dispatch of the same Assignment keeps; the state, the
+ * Intent and the brief file stay where the command runs.
+ */
 export const dispatch = (context: Context, input: typeof schemas.dispatch.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.dispatch, input)
@@ -251,7 +295,14 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             (roleTask !== undefined && !isWriter(roleTask)
               ? undefined
               : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir()))))
-          const branch = yield* workTreeBranch(root, context.env)
+          const asked = "workTree" in request ? request.workTree : undefined
+          const workTree = yield* requestedWorkTree(
+            context,
+            root,
+            asked ??
+              ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined),
+          )
+          const branch = yield* workTreeBranch(workTree, context.env)
           const result = yield* update((snapshot) =>
             Effect.gen(function* () {
               const id = "id" in request ? request.id : generated
@@ -319,14 +370,14 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                           : { evidenceRevision: selected.evidenceRevision }),
                       },
                     }
+              if (asked !== undefined) yield* keepAskedWorkTree(directory, id, workTree)
               const attempt = yield* dispatchDomain(
                 project,
-                snapshot.specialists,
                 id,
                 at,
                 execution,
-                workTreeKey(root),
-                { workTreeRoot: root, ...(budget === undefined ? {} : { budget }) },
+                workTreeKey(workTree),
+                { workTreeRoot: workTree, ...(budget === undefined ? {} : { budget }) },
               ).pipe(
                 Effect.map((started) => ({ started })),
                 // A new draft that does not fit is kept Ready, so the id in the refusal exists and
@@ -356,7 +407,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 context.host,
                 firstPass,
                 yield* servedGoal(project, started.assignment),
-                { root, branch },
+                { root: workTree, branch },
+                context.methods,
+                (yield* findIntent(project, started.assignment.intentId)).requirements,
               )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -364,7 +417,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               return {
                 ...started,
                 briefPath: path,
-                workTree: { root, ...(branch === undefined ? {} : { branch }) },
+                workTree: { root: workTree, ...(branch === undefined ? {} : { branch }) },
                 prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
                 agent,
                 launch:
@@ -377,6 +430,14 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
           )
           // The refusal comes after the kept draft is committed.
           if ("over" in result) return yield* result.over
+          // The council is the user's opt-in; its members are listed apart from the routing.
+          const council = yield* councilFor(context, root, [
+            {
+              id: result.assignment.id,
+              roleTask: result.assignment.roleTask,
+              screen: result.assignment.screen,
+            },
+          ])
           // The route the thread now runs on is what its next dispatch starts from. A failed
           // write forgets the route, never the dispatch.
           if (chosen !== undefined)
@@ -394,7 +455,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               chosen.thread?.reason ??
                 "the configured providers no longer include its earlier route",
             ).pipe(Effect.ignore)
-          return result
+          return council === undefined ? result : { ...result, council }
         }),
     )
   })
@@ -402,23 +463,41 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
 /**
  * Starts a Ready Assignment as direct work of the root: no brief, agent or launch to record. It
  * checks the ownership, dependencies and resources as a dispatch does, and closes with evidence and
- * acceptance as delegated work does.
+ * acceptance as delegated work does. Like a dispatch it works in the work tree the command runs in,
+ * in `workTree` when the input gives one, or in the one an earlier dispatch of it asked for.
  */
 export const start = (context: Context, input: typeof schemas.start.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.start, input)
     const at = yield* now
-    return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) =>
-      update((snapshot) =>
+    return yield* withState(
+      context,
+      "assignment.start",
+      "ifPresent",
+      ({ root, directory, update }) =>
         Effect.gen(function* () {
-          yield* validateResources(
+          const workTree = yield* requestedWorkTree(
             context,
             root,
-            yield* findAssignment(snapshot.project, request.id),
+            request.workTree ?? (yield* readAskedWorkTree(directory, request.id)),
           )
-          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root), root)
-        }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
+          return yield* update((snapshot) =>
+            Effect.gen(function* () {
+              yield* validateResources(
+                context,
+                root,
+                yield* findAssignment(snapshot.project, request.id),
+              )
+              return yield* startDirect(
+                snapshot.project,
+                request.id,
+                at,
+                workTreeKey(workTree),
+                workTree,
+              )
+            }),
+          )
+        }).pipe(Effect.map(({ assignment }) => assignment)),
     )
   })
 
@@ -426,7 +505,7 @@ export const start = (context: Context, input: typeof schemas.start.Encoded) =>
 export const record = (context: Context, input: typeof schemas.record.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.record, input)
-    return yield* withState(context, "assignment.record", "ifPresent", ({ update }) =>
+    return yield* withState(context, "assignment.record", "ifPresent", ({ root, update }) =>
       update((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
@@ -440,10 +519,13 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
             )
               return yield* new InvalidDraft({
                 message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${
-                  // Codex runs the role's profile only, under the name setup writes for it.
+                  // Codex runs the role's profile only, under the name setup writes for it, and
+                  // Claude Code ships no agent under the role's own name.
                   context.host === "codex"
                     ? launchedAgent("codex", route.agent)
-                    : launchable.join(" or ")
+                    : launchable
+                        .filter((name) => context.host !== "claude" || name !== route.agent)
+                        .join(" or ")
                 }`,
               })
             const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))
@@ -485,7 +567,12 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
                   agentId: request.agent,
                   ...launchProfile(
                     route,
-                    { type: request.type, effort: request.effort, host: context.host },
+                    {
+                      type: request.type,
+                      effort: request.effort,
+                      host: context.host,
+                      route: yield* hostRoute(context.host, found, root, context.env),
+                    },
                     snapshot.specialists.find((entry) => entry.agentId === request.agent),
                   ),
                 }
@@ -496,18 +583,75 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
     )
   })
 
+/**
+ * What the agent of an Assignment spent, measured from its Claude Code transcript when the
+ * Assignment closes; undefined where there is nothing to measure or add: another host (Pi and Codex
+ * give no per-agent totals), direct work, a workflow agent (its id is no transcript name), an
+ * Assignment already measured, a missing or unreadable transcript. Only measures, and never fails.
+ */
+const spentBy = (context: Context, found: Assignment) =>
+  context.host !== "claude" || found.usage !== undefined || found.specialist?.agentId === undefined
+    ? Effect.succeed(undefined)
+    : measureClaudeAgent(context.env, found.specialist.agentId)
+
+/**
+ * The final report of the Assignment's agent, read from its transcript so the root never copies it.
+ * A success needs one and is refused with the reason when there is none; any other outcome takes
+ * the report when it is there and none when it is not, since a stopped or errored agent often has
+ * nothing to return.
+ */
+const agentsReport = (context: Context, id: string, required: boolean) =>
+  withState(context, "assignment.show", "ifPresent", ({ directory, read }) =>
+    Effect.gen(function* () {
+      const found = yield* read(directory).pipe(
+        Effect.flatMap(({ project }) => findAssignment(project, id)),
+      )
+      const refuse = (reason: string) =>
+        required
+          ? Effect.fail(
+              new InvalidDraft({
+                message: `--from-agent cannot read the report of ${id}: ${reason}. Pass the report with --report-file`,
+              }),
+            )
+          : Effect.succeed(undefined)
+      if (context.host !== "claude")
+        return yield* refuse(
+          `only a Claude Code agent's transcript is read, and this is the ${context.host} host`,
+        )
+      const agentId = found.specialist?.agentId
+      if (agentId === undefined)
+        return yield* refuse(
+          found.specialist?.direct === true
+            ? "it ran as the root's direct work, which has no agent"
+            : "no agent is recorded for it (the launch hook or `assignment record` records one)",
+        )
+      const returned = yield* claudeAgentReport(context.env, agentId)
+      if ("report" in returned) return returned.report
+      return yield* refuse(
+        returned.missing === "unfinished"
+          ? `agent ${agentId} has returned no final report yet`
+          : `agent ${agentId} has no readable transcript here (a workflow's agent has none)`,
+      )
+    }),
+  )
+
 /** Closes an Assignment, optionally validating report evidence and accepting it. */
 export const close = (context: Context, input: typeof schemas.close.Encoded) =>
   Effect.gen(function* () {
-    // The report, its evidence and the rationale are free text a state record keeps, so they write
-    // the home directory as `~`. The acceptance matches the declared criteria and labels in the
-    // same form (`fold`), so a criterion that names the home directory is still accepted.
-    const request = yield* decode(
-      schemas.close,
-      homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env),
-    )
+    const request = yield* decode(schemas.close, input)
     if (request.report !== undefined && request.reportJson !== undefined)
       return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" })
+    if (
+      request.fromAgent === true &&
+      (request.report !== undefined || request.reportJson !== undefined)
+    )
+      return yield* new InvalidDraft({
+        message: "Provide the report or fromAgent, not both",
+      })
+    const fromAgent =
+      request.fromAgent === true
+        ? yield* agentsReport(context, request.id, request.outcome === "success")
+        : undefined
     if (
       request.accept !== undefined &&
       (request.outcome !== "success" ||
@@ -518,7 +662,7 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
       })
     const report =
       request.reportJson === undefined
-        ? (request.report ?? "")
+        ? (request.report ?? fromAgent ?? "")
         : renderJsonReport(request.reportJson)
     if (request.outcome === "success" && report.trim() === "")
       return yield* new InvalidDraft({ message: "Successful work needs a report" })
@@ -535,70 +679,82 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
           ? request.outcome
           : `${request.outcome}: ${report}`
     const at = yield* now
-    return yield* withState(context, "assignment.close", "ifPresent", ({ update }) =>
-      update((snapshot) =>
+    return yield* withState(context, "assignment.close", "ifPresent", ({ root, update }) => {
+      // The report, its evidence and the rationale are free text a state record keeps, so a path in
+      // them is written as another clone can read it. The acceptance matches the declared criteria
+      // and labels in the same form (`fold`), so a criterion that names a local path is still
+      // accepted.
+      const portable = recordSwapper(context.env, root)
+      return update((snapshot) =>
         Effect.gen(function* () {
-          const found =
-            request.accept === undefined
-              ? undefined
-              : yield* findAssignment(snapshot.project, request.id)
+          const found = yield* findAssignment(snapshot.project, request.id)
           const acceptance =
-            found === undefined || request.accept === undefined
+            request.accept === undefined
               ? undefined
               : yield* acceptanceFrom(
                   found,
-                  result,
-                  request.accept,
+                  portable(result),
+                  portable(request.accept),
                   false,
                   yield* servedGoal(snapshot.project, found),
-                  homeSwapper(context.env),
+                  portable,
                 )
+          const usage = yield* spentBy(context, found)
           return yield* closeAssignment(
             snapshot.project,
             snapshot.specialists,
             request.id,
-            { outcome, result, ...(acceptance === undefined ? {} : { accept: acceptance }) },
+            {
+              outcome,
+              result: portable(result),
+              ...(acceptance === undefined ? {} : { accept: acceptance }),
+              ...(usage === undefined ? {} : { usage }),
+            },
             at,
           )
         }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
-    )
+      ).pipe(Effect.map(({ assignment }) => assignment))
+    })
   })
 
 /** Accepts completed work using its stored or corrected report. */
 export const accept = (context: Context, input: typeof schemas.accept.Encoded) =>
   Effect.gen(function* () {
-    // Written as in `close`: the stored report and the rationale carry `~`, and the declared
-    // criteria and labels are matched in the same form.
-    const request = yield* decode(
-      schemas.accept,
-      homeAsTildeIn(input, ["rationale", "report"], context.env),
-    )
+    const request = yield* decode(schemas.accept, input)
     const at = yield* now
-    return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) =>
-      update((snapshot) =>
+    return yield* withState(context, "assignment.accept", "ifPresent", ({ root, update }) => {
+      // Written as in `close`, with the declared criteria and labels matched in the same form.
+      const portable = recordSwapper(context.env, root)
+      const report = request.report === undefined ? undefined : portable(request.report)
+      return update((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
           const acceptance = yield* acceptanceFrom(
             found,
-            request.report ?? found.result ?? "",
-            request.rationale,
+            report ?? found.result ?? "",
+            portable(request.rationale),
             request.carryForward ?? false,
             yield* servedGoal(snapshot.project, found),
-            homeSwapper(context.env),
+            portable,
           )
-          return request.report === undefined
-            ? yield* acceptDomain(snapshot.project, request.id, acceptance)
-            : yield* closeAssignment(
-                snapshot.project,
-                snapshot.specialists,
-                request.id,
-                { outcome: "Succeeded", result: request.report, accept: acceptance },
-                at,
-              )
+          if (report === undefined)
+            return yield* acceptDomain(snapshot.project, request.id, acceptance)
+          const usage = yield* spentBy(context, found)
+          return yield* closeAssignment(
+            snapshot.project,
+            snapshot.specialists,
+            request.id,
+            {
+              outcome: "Succeeded",
+              result: report,
+              accept: acceptance,
+              ...(usage === undefined ? {} : { usage }),
+            },
+            at,
+          )
         }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
-    )
+      ).pipe(Effect.map(({ assignment }) => assignment))
+    })
   })
 
 /** Reads one recorded Assignment. */
@@ -609,6 +765,17 @@ export const show = (context: Context, input: typeof schemas.show.Encoded) =>
       read(directory).pipe(Effect.flatMap(({ project }) => findAssignment(project, request.id))),
     )
   })
+
+/**
+ * True when a launch note for the Assignment still waits to be written into its record: every read
+ * lays the note over the record, so only this tells a recorded agent from one the hook noted.
+ */
+export const launchPending = (context: Context, id: string) =>
+  withState(context, "assignment.show", "ifPresent", ({ directory }) =>
+    pendingLaunches(directory).pipe(
+      Effect.map((notes) => notes.some(({ note }) => note.assignmentId === id)),
+    ),
+  )
 
 /** Lists Assignments in the active Intent or all Intents. */
 export const list = (context: Context, input: typeof schemas.list.Encoded) =>

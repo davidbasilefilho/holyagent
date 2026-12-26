@@ -1,17 +1,18 @@
 import { lstat, realpath, stat, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 
-import { Effect } from "effect"
-
-import { hasCode } from "../../../../core/src/state/files.ts"
+import { crc32 } from "@holyagent/core/platform/index.ts"
 import {
   type Env,
   firstNonEmpty,
   homeDirectory,
   nativeEnvValue,
   nativeUserHome,
-} from "../environment.ts"
-import { SetupFailure } from "../errors.ts"
+} from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import { hasCode } from "@holyagent/core/state/files.ts"
+import { Effect } from "effect"
+
 import { type CodexAsset, CODEX_ASSET_VERSION, codexSkillFiles } from "./assets.ts"
 
 const failed = (message: string) => new SetupFailure({ message })
@@ -52,7 +53,7 @@ const zip = (files: ReadonlyArray<CodexAsset>): Buffer => {
     local.writeUInt16LE(20, 4)
     local.writeUInt16LE(UTF8, 6)
     local.writeUInt16LE(DOS_EPOCH, 12)
-    local.writeUInt32LE(Bun.hash.crc32(data), 14)
+    local.writeUInt32LE(crc32(data), 14)
     local.writeUInt32LE(data.length, 18)
     local.writeUInt32LE(data.length, 22)
     local.writeUInt16LE(name.length, 26)

@@ -1,9 +1,11 @@
+import { existsSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { join, relative } from "node:path"
 
+import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { Data, Effect } from "effect"
 
-import { toPosix } from "../domain/paths.ts"
+import { type Family, FAMILY_BASES, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 
 /** A folder of instruction files could not be read or written. */
 export class InstructionsError extends Data.TaggedError("InstructionsError")<{
@@ -82,3 +84,22 @@ export const listTree = (
       return { directories: paths(true), files: paths(false) }
     }),
   )
+
+/**
+ * The files a family gives below `folder` (the whole family by default), as sorted `/`-separated
+ * paths relative to it: its own and, for a family with a base, the base's files it does not
+ * replace. `familyFile` says where each one is. A family that inherits may lack the folder.
+ */
+export const listFamily = (
+  family: Family,
+  folder = "",
+  root: string = INSTRUCTIONS_ROOT,
+  options: { readonly plain?: boolean } = {},
+): Effect.Effect<ReadonlyArray<string>, InstructionsError> =>
+  Effect.gen(function* () {
+    const directory = join(folderOf(family, root), folder)
+    const base = FAMILY_BASES[family]
+    if (base === undefined) return (yield* listTree(directory, options)).files
+    const own = existsSync(directory) ? (yield* listTree(directory, options)).files : []
+    return [...new Set([...own, ...(yield* listFamily(base, folder, root, options))])].toSorted()
+  })

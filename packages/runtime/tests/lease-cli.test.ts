@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { getPriority, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { decode } from "@toon-format/toon"
@@ -9,6 +9,9 @@ import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
+import { cliBundle } from "./run-cli.ts"
+
+const BUNDLE = await cliBundle()
 
 let base: string
 let leases: string
@@ -166,6 +169,22 @@ describe("lease run", () => {
     expect(result.stdout).toBe("ran\n")
   })
 
+  test("tells others what runs, and runs it below the priority of the user's own programs", async () => {
+    const script = [
+      'const { getPriority } = require("node:os")',
+      "await Bun.sleep(50)",
+      `const status = Bun.spawnSync([process.execPath, ${JSON.stringify(BUNDLE)}, "lease", "status"])`,
+      "console.log(getPriority(), status.stdout.toString())",
+    ].join(";")
+    const own = getPriority()
+    const usual = String((await agent(bun(script))).stdout)
+    expect(Number.parseInt(usual, 10)).toBe(Math.max(own, 10))
+    expect(usual).toContain("getPriority")
+    expect(usual).toContain(base)
+    const urgent = String((await agent(["--first", ...bun(script)])).stdout)
+    expect(Number.parseInt(urgent, 10)).toBe(own)
+  })
+
   test("needs a command, and documents itself", async () => {
     const missing = await lease([])
     expect(missing.code).toBe(2)
@@ -177,13 +196,12 @@ describe("lease run", () => {
         stdin: Effect.fail(new StdinMissing({ reason: "none" })),
       }),
     )
-    expect(help.stdout).toContain("lease run <command>")
+    expect(help.stdout).toContain("lease run [--first] <command>")
     expect(help.stdout).toContain("exit code")
   })
 })
 
 describe("lease run when a signal ends it", () => {
-  const MAIN = join(import.meta.dir, "..", "src", "cli", "main.ts")
   /**
    * Whether the process still runs. A signal-0 probe also succeeds on a zombie, a process that has
    * ended but that no parent has reaped yet; an orphaned grandchild waits for its new parent to
@@ -217,36 +235,28 @@ describe("lease run when a signal ends it", () => {
     }
   })
 
+  /** Starts the CLI as a process that runs `command` under a lease of its own. */
+  const spawnCli = (command: ReadonlyArray<string>) =>
+    Bun.spawn([process.execPath, BUNDLE, "lease", "run", "--", ...command], {
+      cwd: base,
+      // The suite itself runs under `lease run` (mise's test task), so the inherited marker of the
+      // outer lease is dropped: this process must take a lease of its own.
+      env: {
+        ...process.env,
+        HOLYAGENT_LEASE_HELD: "",
+        HOME: base,
+        TMPDIR: base,
+        TEMP: base,
+        TMP: base,
+      },
+      stdout: "ignore",
+      stderr: "ignore",
+    })
+
   /** Runs the CLI as a process whose command starts a grandchild, and waits until it runs. */
   const started = async () => {
     const pidFile = join(base, "grandchild.pid")
-    const cli = Bun.spawn(
-      [
-        process.execPath,
-        MAIN,
-        "lease",
-        "run",
-        "--",
-        "sh",
-        "-c",
-        `sleep 300 & echo $! > ${JSON.stringify(pidFile)}; wait`,
-      ],
-      {
-        cwd: base,
-        // The suite itself runs under `lease run` (mise's test task), so the inherited marker of the
-        // outer lease is dropped: this process must take a lease of its own.
-        env: {
-          ...process.env,
-          HOLYAGENT_LEASE_HELD: "",
-          HOME: base,
-          TMPDIR: base,
-          TEMP: base,
-          TMP: base,
-        },
-        stdout: "ignore",
-        stderr: "ignore",
-      },
-    )
+    const cli = spawnCli(["sh", "-c", `sleep 300 & echo $! > ${JSON.stringify(pidFile)}; wait`])
     for (let waited = 0; waited < 200; waited++) {
       if ((await readdir(base)).includes("grandchild.pid") && (await readFile(pidFile, "utf8")))
         break
@@ -260,12 +270,25 @@ describe("lease run when a signal ends it", () => {
   test("SIGTERM stops the command's whole process group, releases the lease and exits 143", async () => {
     const { cli, grandchild, lease } = await started()
     expect(alive(grandchild)).toBe(true)
-    expect(await readFile(lease, "utf8")).toBe(`${cli.pid}\n`)
+    expect(await readFile(lease, "utf8")).toStartWith(`${cli.pid}\n`)
     cli.kill("SIGTERM")
     expect(await cli.exited).toBe(143)
     expect(await readdir(leases)).toEqual([])
     for (let waited = 0; waited < 40 && alive(grandchild); waited++) await Bun.sleep(50)
     expect(alive(grandchild)).toBe(false)
+  })
+
+  test("SIGTERM that arrives the moment the lease exists still releases it and exits 143", async () => {
+    const cli = spawnCli(["sleep", "3"])
+    const lease = join(leases, "heavy-0.lease")
+    // Spin, not sleep: the signal must come before the process gets from taking the lease to
+    // starting the command, a gap a poll every few milliseconds would almost always miss.
+    for (const limit = Date.now() + 10_000; !existsSync(lease) && Date.now() < limit;) {
+      // Waiting for the lease file.
+    }
+    cli.kill("SIGTERM")
+    expect(await cli.exited).toBe(143)
+    expect(await readdir(leases)).toEqual([])
   })
 
   test("still exits with the signal's code when the lease file is already gone", async () => {

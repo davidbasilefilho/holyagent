@@ -1,9 +1,12 @@
 [tools]
 # ctx7 runs on Node.
 node = "lts"
-# Bun remains the runtime, package manager and test runner.
+# Bun is the runtime, package manager, test runner, type checker, linter and formatter; the check,
+# lint and fmt commands arrived in 1.5, which mise.lock records.
 bun = "1"
 hk = "2"
+# Checks the GitHub Actions workflows; the `lint:workflows` task runs it.
+arbitre = "3"
 
 [settings]
 # mise.lock records what the ranges above resolved to, as bun.lock does for package.json. The
@@ -26,25 +29,35 @@ lease = "bun packages/runtime/src/cli/main.ts lease run --"
 description = "Install the git hooks (skipped outside a git work tree, e.g. a `git archive` export)"
 run = "bun scripts/prepare.ts"
 
+# Bun's own toolchain does the type check, the lint and the formatting. The root package.json has
+# scripts with the same names that delegate here, and a script wins over the built-in command, so
+# every task passes --no-script to reach the built-in.
+
 [tasks.check]
-description = "Type-check the repository"
-run = "{{vars.lease}} bunx --no-install tsrs --noEmit"
+description = "Type-check the repository with bun check (TypeScript 7.1)"
+run = "{{vars.lease}} bun check --no-script"
 
 [tasks.lint]
-description = "Lint the repository with type-aware rules, without fixing"
-run = "{{vars.lease}} bunx --no-install oxlint"
+description = "Lint the repository with bun lint and its type-aware rules, without fixing"
+run = "{{vars.lease}} bun lint --no-script"
 
 [tasks."lint:fix"]
-description = "Lint the repository and write fixes (extra arguments go to Oxlint)"
-run = "bunx --no-install oxlint --fix"
+description = "Lint the repository and write fixes (extra arguments go to bun lint)"
+run = "bun lint --no-script --fix"
+
+[tasks."lint:workflows"]
+# shellcheck and pyflakes are off because they are not tools of this file: with them the result would
+# depend on what the machine has installed.
+description = "Check the GitHub Actions workflows with arbitre"
+run = "arbitre --shellcheck= --pyflakes="
 
 [tasks.fmt]
-description = "Format the repository in place (extra arguments go to Oxfmt)"
-run = "bunx --no-install oxfmt"
+description = "Format the repository in place with bun fmt (extra arguments go to it)"
+run = "bun fmt --no-script"
 
 [tasks."fmt:check"]
-description = "Check formatting without writing"
-run = "bunx --no-install oxfmt --check"
+description = "Check formatting with bun fmt, without writing"
+run = "bun fmt --no-script --check"
 
 [tasks.test]
 description = "Run the test suite under the heavy-check lease"
@@ -58,36 +71,69 @@ run = "{{vars.lease}} bunx --no-install mise run test:run"
 description = "Run the test suite without taking the lease"
 run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"
 
+[tasks."test:impact"]
+# What a pull request runs in place of `test` (scripts/test-impact.ts). The script chooses the files:
+# on a pull request run (GITHUB_EVENT_NAME) not into main (GITHUB_BASE_REF), or against a named base,
+# it runs the test files whose import closure reaches a changed module, and the full suite whenever
+# it is unsure; every other run is the full suite. After the tests pass it writes the step output
+# `mode` (full, fallback or impact) for the workflow, or `mode-<i>` with `--shard <i>/<n>`, which runs
+# one of n parts of about the same duration. Extra arguments go to the script:
+# `mise run test:impact -- --base origin/dev`.
+description = "Run only the tests the change can affect: on a pull request run, or against a base with `-- --base <ref>`; the full suite otherwise"
+run = "{{vars.lease}} bun scripts/test-impact.ts run"
+
+[tasks."test:node"]
+# The `node:test` files (`*.node.test.ts`) check the code that must also run on Node: the runtime
+# layer and the Pi package's bundles. `test` runs them on Bun; this runs the same files on Node,
+# which strips their TypeScript types itself, so both paths of the runtime layer are tested.
+description = "Run the shared-code tests (*.node.test.ts) on Node, the runtime of the Node fallback (docs/maintain/development.md)"
+run = "node --disable-warning=ExperimentalWarning --test \"packages/**/*.node.test.ts\""
+
 [tasks."test:timings"]
 description = "Run the test suite and rewrite scripts/test-timings.json with the measured per-file durations"
 run = "{{vars.lease}} bun test --timeout 30000 --parallel --timings=scripts/test-timings.json --update-timings"
 
 [tasks."test:os"]
-# The macOS and Windows jobs run this instead of `test`; the Linux `check` job runs the full suite.
-# The script passes the listed files to `bun test` as arguments, so no shell globs or quotes them.
-description = "Run only the test files whose result can depend on the host OS (scripts/os-sensitive-tests.txt)"
+# The macOS and Windows jobs run this instead of `test`; the Linux `tests` jobs run the full suite or
+# the impacted tests. The script passes the listed files to `bun test` as arguments, so no shell
+# globs or quotes them. On a pull request run not into main (or with `-- --base <ref>`) it runs only
+# the listed files the change can affect, as `test:impact` chooses them; every other run covers the
+# whole list.
+description = "Run only the test files whose result can depend on the host OS (scripts/os-sensitive-tests.txt), limited to the impacted ones on a pull request"
 run = "bun scripts/test-os.ts"
 
 [tasks.build]
-description = "Generate integrations and the Codex skill payload from the instruction and runtime sources"
+description = "Generate integrations, the Codex skill payload and the published Codex marketplace from the instruction and runtime sources"
+# The Codex marketplace reads the payload the first command writes, so it runs after it.
 run = [
   "bun packages/runtime/scripts/codex-repository-skills.ts",
+  "bun packages/integrations/codex/build.ts",
   "bun packages/integrations/claude/build.ts",
   "bun packages/integrations/pi/build.ts",
 ]
 
 [tasks."routing:refresh"]
 # Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.
-description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/routing-data-refresh.md); takes a new empty scratch directory"
+description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/maintain/routing-data-refresh.md); takes a new empty scratch directory"
 run = "bun scripts/routing-data/refresh.ts"
+
+[tasks."pricing:refresh"]
+# Reads the vendors' own pricing pages over the network, so it is not part of verify.
+description = "Rebuild the API price table from the vendors' pricing pages into packages/core/src/pricing/data (docs/maintain/pricing-refresh.md); takes a new empty scratch directory"
+run = "bun scripts/pricing/refresh.ts"
 
 [tasks."instructions:scaffold"]
 description = "Copy the instructions' requirements tree into every supported model family as empty files; adds missing paths and never overwrites"
 run = "bun packages/runtime/scripts/instructions-scaffold.ts"
 
 [tasks.verify]
-description = "Run every read-only gate: check, lint, fmt:check and test"
-depends = ["check", "lint", "fmt:check", "test"]
+description = "Run every read-only gate: verify:static and test"
+depends = ["verify:static", "test"]
+
+[tasks."verify:static"]
+# The `static` job of CI runs this and the `tests` jobs run `test:impact`, side by side.
+description = "Run every read-only gate but the test suite: check, lint, lint:workflows, fmt:check and test:node"
+depends = ["check", "lint", "lint:workflows", "fmt:check", "test:node"]
 
 # One version for every package and manifest (ZeroVer, 0.X.Y). A bump edits the root package.json
 # only; the build copies it to the workspace package.json files and bun.lock, then generates the
@@ -111,3 +157,67 @@ run = "bun scripts/update-dependencies.ts"
 [tasks."deps:check"]
 description = "Fail when a pinned dependency is behind its newest stable release or mise.lock is stale"
 run = "bun scripts/update-dependencies.ts --check"
+
+[tasks.benchmark]
+# Starts real Claude Code sessions on the maintainer's login, so it is not part of verify; the guide is docs/maintain/benchmark.md.
+description = "Run a command of the frontend benchmark, such as `run`, `status`, `judge-kit`, `report`, `export` or `compare` (arguments go to scripts/benchmark/main.ts; docs/maintain/benchmark.md)"
+run = "bun scripts/benchmark/main.ts"
+
+# The results site (packages/designbench-app). The build first exports the committed rounds the site shows.
+[tasks."designbench-app:build"]
+description = "Build the results site from the committed rounds"
+dir = "packages/designbench-app"
+run = ["bun scripts/export-data.ts", "bunx --no-install vite build"]
+
+[tasks."designbench-app:dev"]
+description = "Run the results site on this machine and rebuild it as its files change"
+dir = "packages/designbench-app"
+run = ["bun scripts/export-data.ts", "bunx --no-install vite dev"]
+
+[tasks."designbench-app:deploy"]
+# `deploy` needs the Cloudflare credentials, so only .github/workflows/designbench.yml runs it.
+description = "Run a command of the site's deploy script: `migrate-local` or `deploy`"
+run = "bun packages/designbench-app/scripts/deploy.ts"
+
+[tasks."designbench-app:schema"]
+description = "Write the migration of a change to the site's schema (packages/designbench-app/src/server/schema.ts)"
+dir = "packages/designbench-app"
+run = "bunx --no-install drizzle-kit generate"
+
+[tasks."history:collect"]
+# Reads GitHub with `gh api` and the fetched origin/dev and origin/holyagent/state refs, so it needs network and a signed-in `gh`; not part of verify. The guide is docs/maintain/history-metrics.md.
+description = "Collect a history baseline of merged pull requests into benchmark/history (arguments go to scripts/history/main.ts collect: --since, --cut, --base; docs/maintain/history-metrics.md)"
+run = "bun scripts/history/main.ts collect"
+
+[tasks."history:render"]
+description = "Write benchmark/history/README.md from the committed baselines (--check fails when it is out of date; docs/maintain/history-metrics.md)"
+run = "bun scripts/history/main.ts render"
+
+[tasks."history:candidates"]
+description = "List the reverts and the possibly missed bugs of a baseline (--file, --kind; docs/maintain/history-metrics.md)"
+run = "bun scripts/history/main.ts candidates"
+
+# The ablation (docs/maintain/ablation.md). `ablation:arms`, `ablation:register`, `ablation:verify` and
+# `ablation:report` run no model and are safe in CI; `ablation:run` starts real agent sessions on the
+# maintainer's login, so it is not part of verify. Arguments go to scripts/ablation/main.ts.
+
+[tasks."ablation:arms"]
+description = "Build the arms of an ablation from a git ref and a filter (full, domain-only, minimal) into a folder outside the repository, and print their hashes and words"
+run = "bun scripts/ablation/main.ts arms"
+
+[tasks."ablation:register"]
+description = "Register an ablation: hash the arms and cases, seal the arm key and write benchmark/ablation/<id>/registration.json, to commit before any run"
+run = "bun scripts/ablation/main.ts register"
+
+[tasks."ablation:verify"]
+description = "Check that a registration still holds: case and arm hashes, the key, and that the registration commit precedes the results"
+run = "bun scripts/ablation/main.ts verify"
+
+[tasks."ablation:report"]
+description = "Write the report and the prune verdicts of an ablation from its scores; the arm key opens only once the scores exist"
+run = "bun scripts/ablation/main.ts report"
+
+[tasks."ablation:run"]
+# Starts a full agent session for every case, arm and repeat on the maintainer's login.
+description = "Run every arm of a registered ablation through the eval tool and write results/scores.json under the arm labels (model budget; docs/maintain/ablation.md)"
+run = "bun scripts/ablation/main.ts run"

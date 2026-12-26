@@ -1,62 +1,29 @@
 import { describe, expect, test } from "bun:test"
 
-import { chooseForm, detectForm, hasDisplay } from "../src/setup/form.ts"
-
-describe("the display of a machine", () => {
-  test.each([
-    ["linux", {}, false],
-    ["linux", { DISPLAY: "" }, false],
-    ["linux", { DISPLAY: ":0" }, true],
-    ["linux", { WAYLAND_DISPLAY: "wayland-0" }, true],
-    ["freebsd", {}, false],
-    // macOS and Windows have a graphical session without these variables.
-    ["darwin", {}, true],
-    ["win32", {}, true],
-  ])("%s with %j has a display: %p", (platform, env, display) => {
-    expect(hasDisplay(env, platform)).toBe(display)
-  })
-})
+import { chooseForm, detectForm } from "@holyagent/core/setup/form.ts"
 
 describe("form detection", () => {
-  test("a graphical machine is the normal form, and one without a display is headless", () => {
-    expect(detectForm({ DISPLAY: ":0" }, "linux")).toEqual({
-      form: "normal",
-      source: "detected",
-      reason: "a graphical session is available",
-    })
-    expect(detectForm({}, "darwin").form).toBe("normal")
-    expect(detectForm({}, "win32").form).toBe("normal")
-    expect(detectForm({}, "linux")).toEqual({
-      form: "headless",
-      source: "detected",
-      reason: "no DISPLAY or WAYLAND_DISPLAY is set",
-    })
-  })
-
-  test("a cloud session and CI are headless whatever the display says", () => {
-    expect(detectForm({ CLAUDE_CODE_REMOTE: "true", DISPLAY: ":0" }, "linux")).toMatchObject({
-      form: "headless",
-      reason: "a claude.ai cloud session",
-    })
-    expect(detectForm({ CI: "true" }, "darwin")).toMatchObject({
-      form: "headless",
-      reason: "CI is set",
-    })
-    expect(detectForm({ CI: "1", DISPLAY: ":0" }, "linux").form).toBe("headless")
-  })
-
-  test.each(["false", "", "0", "no", "off", "False", " "])(
-    "CI=%j does not make a machine headless",
-    (ci) => {
-      expect(detectForm({ CI: ci }, "darwin").form).toBe("normal")
-    },
-  )
-
-  test.each(["true", "1"])("CI=%s makes a machine headless", (ci) => {
-    expect(detectForm({ CI: ci, DISPLAY: ":0" }, "linux")).toMatchObject({
-      form: "headless",
-      reason: "CI is set",
-    })
+  test.each([
+    ["linux", {}, "headless"],
+    ["linux", { DISPLAY: "" }, "headless"],
+    ["linux", { DISPLAY: ":0" }, "normal"],
+    ["linux", { WAYLAND_DISPLAY: "wayland-0" }, "normal"],
+    ["freebsd", {}, "headless"],
+    // macOS and Windows have a graphical session without these variables.
+    ["darwin", {}, "normal"],
+    ["win32", {}, "normal"],
+    // A cloud session and CI are headless whatever the display says.
+    ["linux", { CLAUDE_CODE_REMOTE: "true", DISPLAY: ":0" }, "headless"],
+    ["darwin", { CI: "true" }, "headless"],
+    ["linux", { CI: "1", DISPLAY: ":0" }, "headless"],
+    ["darwin", { CI: "" }, "normal"],
+    ["darwin", { CI: " " }, "normal"],
+    ["darwin", { CI: "0" }, "normal"],
+    ["darwin", { CI: "no" }, "normal"],
+    ["darwin", { CI: "off" }, "normal"],
+    ["darwin", { CI: "False" }, "normal"],
+  ] as const)("%s with %j is the %s form", (platform, env, form) => {
+    expect(detectForm(env, platform)).toMatchObject({ form, source: "detected" })
   })
 
   test("the flag overrides the detection in both directions", () => {

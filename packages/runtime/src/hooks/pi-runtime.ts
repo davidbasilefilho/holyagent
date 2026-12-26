@@ -1,10 +1,10 @@
+import { loadConfig } from "@holyagent/core/config/load.ts"
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import { StateIo } from "@holyagent/core/state/errors.ts"
 import { Effect } from "effect"
 
 import { describeFailure } from "../cli/errors.ts"
 import type { Result } from "../cli/program.ts"
-import { loadConfig } from "../config/load.ts"
-import type { Env } from "../setup/environment.ts"
-import { StateIo } from "../state/errors.ts"
 import { projectOf } from "./pi-project.ts"
 
 /**
@@ -51,7 +51,7 @@ export const configResult = (folders: ReadonlyArray<string>, env: Env): Effect.E
 export const piEntry = (interactiveSetup = false): Promise<void> =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const { directory, rest } = projectOf(Bun.argv.slice(2))
+      const { directory, rest } = projectOf(process.argv.slice(2))
       const entered =
         directory === undefined
           ? undefined
@@ -69,7 +69,7 @@ export const piEntry = (interactiveSetup = false): Promise<void> =>
         process.exitCode = result.code
       } else {
         // Enter the project and remove its flag before the CLI reads the process arguments.
-        Bun.argv.splice(2, Bun.argv.length - 2, ...rest)
+        process.argv.splice(2, process.argv.length - 2, ...rest)
         const { main } = yield* Effect.promise(() => import("../cli/entry.ts"))
         yield* Effect.promise(() => main(interactiveSetup))
       }

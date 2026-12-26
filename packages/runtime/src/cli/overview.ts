@@ -1,10 +1,11 @@
+import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
+import { CLAUDE_WORDS, type HostWords } from "@holyagent/core/domain/host.ts"
+import type { Snapshot } from "@holyagent/core/state/store.ts"
+import { readOpenState } from "@holyagent/core/state/store.ts"
 import { Effect } from "effect"
 
-import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
-import type { Snapshot } from "../state/store.ts"
-import { readOpenState } from "../state/store.ts"
 import { coreCommand } from "./core.ts"
-import { reconcileRows, statusFrom } from "./status-views.ts"
+import { COUNCIL_OUTPUT_NOTE } from "./council-step.ts"
 import type { Command } from "./types.ts"
 
 /**
@@ -32,21 +33,25 @@ export const resumeOf = (directory: string, words: HostWords = CLAUDE_WORDS) =>
  * What the output of `plan` means, for the `plan` help. The root workflow and dispatch text own how
  * to write, run, record and close a workflow; these notes name only what the command prints.
  */
-const planNotes = (words: HostWords): ReadonlyArray<string> =>
+const planNotes = (words: HostWords): ReadonlyArray<string> => [
+  ...planActionNotes(words),
+  COUNCIL_OUTPUT_NOTE,
+]
+
+const planActionNotes = (words: HostWords): ReadonlyArray<string> =>
   words.workflowTool === undefined
     ? [
-        "`subagent` launches the `assignments` directly, together when `parallel` is true; `continue` continues a warm specialist. Use `assignment dispatch` for each agent and prompt",
+        "`subagent` launches the `assignments` directly, together when `parallel` is true. Use `assignment dispatch` for each agent and prompt",
         ...(words.launchNote === undefined ? [] : [words.launchNote]),
-        `\`continues\` lists Ready work that continues a warm specialist, by ${words.message}`,
       ]
     : [
         "`workflow` coordinates multiple launches: `assignments` are the ids in run order, a writer followed by the review of its work. Use `assignment dispatch` for each agent, model, effort and prompt. A single new Assignment uses a direct agent launch, even when workflows are available",
         ...(words.launchNote === undefined ? [] : [words.launchNote]),
-        `\`continues\` lists Ready work that continues a warm specialist, by ${words.message} beside the workflow. \`fallback\` is the same work as direct subagents, for a session where ${words.workflowsUnavailable}: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`,
+        `\`fallback\` is the same work as direct subagents, for a session where ${words.workflowsUnavailable}: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`,
       ]
 
 const planSummary = (words: HostWords) =>
-  `Choose ${words.workflowTool === undefined ? "direct agents or warm continuations" : "direct agents, warm continuations or a workflow"} for the Ready Assignments of the Intent in use`
+  `Choose ${words.workflowTool === undefined ? "direct agents" : "direct agents or a workflow"} for the Ready Assignments of the Intent in use`
 
 /** The `plan`, `status` and `reconcile` commands. */
 export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
@@ -66,6 +71,9 @@ export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
     usage: "status",
     summary:
       "Summarize the open Intents and the work waiting on the root: the Running and unaccepted Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
+    notes: [
+      "each Intent row also carries `spend` once an Assignment of it was measured: the tokens its agents used, their calls and the API-equivalent cost (list prices, not a bill)",
+    ],
     flags: {},
     positionals: 0,
     core: true,
@@ -77,7 +85,7 @@ export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
     summary: "List the Running Assignments with their agent ids, to confirm after a resume",
     flags: {},
     positionals: 0,
-    // Reads the host alone, not the whole config: a bad TTL or workflows setting must not refuse it.
+    // Reads the host alone, not the whole config: a bad workflows setting must not refuse it.
     core: true,
     run: coreCommand("reconcile"),
   },

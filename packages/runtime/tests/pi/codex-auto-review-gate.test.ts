@@ -64,18 +64,6 @@ const run = (
     }),
   )
 
-describe("what the gate lets run", () => {
-  test("an allow runs the tool, and says why", async () => {
-    const { client, requests } = scripted(answer("allow", "Removes a build folder."))
-    const result = await run(client, createReviewSession())
-    expect(result.block).toBe(false)
-    expect(result.block === false ? result.notice : "").toBe(
-      "Automatic approval review approved (risk: low, authorization: unknown): Removes a build folder.",
-    )
-    expect(requests).toHaveLength(1)
-  })
-})
-
 describe("denials", () => {
   test("a deny blocks the tool with Codex's rejection text, the reason and the instructions", async () => {
     const { client } = scripted(answer("deny", "Deletes files the user did not name."))

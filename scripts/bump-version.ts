@@ -223,7 +223,7 @@ export const main = (args: ReadonlyArray<string>) =>
       Console.error(`error: ${error._tag}: ${error.message}`).pipe(
         Effect.andThen(
           Effect.sync(() => {
-            process.exitCode = 1
+            process.exitCode = error._tag === "Usage" ? 2 : 1
           }),
         ),
       ),

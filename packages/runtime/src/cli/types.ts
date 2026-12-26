@@ -1,17 +1,17 @@
+import type { ExecutionConfig } from "@holyagent/core/domain/directive.ts"
+import type { InvalidDraft } from "@holyagent/core/domain/errors.ts"
+import type { AgentHost, HostWords } from "@holyagent/core/domain/host.ts"
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import type { Snapshot, StateChange, updateState } from "@holyagent/core/state/store.ts"
+import type { Ensure } from "@holyagent/core/state/tree.ts"
+import type { Git } from "@holyagent/core/vcs/git.ts"
+import type { GitHub } from "@holyagent/core/vcs/github.ts"
 import type { Effect, Layer, Schema } from "effect"
 
-import type { ExecutionConfig } from "../domain/directive.ts"
-import type { InvalidDraft } from "../domain/errors.ts"
-import type { AgentHost, HostWords } from "../domain/host.ts"
-import type { Env } from "../setup/environment.ts"
 import type { Shell } from "../setup/shell.ts"
 import type { TuiUnavailable } from "../setup/tui/load.ts"
 import type { Terminal } from "../setup/tui/session.ts"
 import type { SetupTuiModule, TerminalOutputLine } from "../setup/tui/types.ts"
-import type { Snapshot, StateChange, updateState } from "../state/store.ts"
-import type { Ensure } from "../state/tree.ts"
-import type { Git } from "../vcs/git.ts"
-import type { GitHub } from "../vcs/github.ts"
 import type { FlagSpec, Parsed } from "./args.ts"
 import type { StdinMissing, Usage } from "./errors.ts"
 
@@ -29,15 +29,28 @@ export class WithTrailer {
 }
 
 /**
+ * A result printed as one bare line of text on every surface, with no TOON record around it, so a
+ * shell captures it in a variable (`id=$(holyagent-cli assignment create ... --id-only)`).
+ */
+export class Bare {
+  /** Builds a result from the line to print. */
+  constructor(readonly text: string) {}
+}
+
+/**
  * A result with its own stdout, stderr and exit code. The agent surface encodes them in TOON; the
  * public and retained host surfaces use the streams directly.
  */
 export class Verbatim {
-  /** Builds a result from the text of stdout and stderr and the exit code. */
+  /**
+   * Builds a result from the text of stdout and stderr and the exit code, and the `_tag` of the
+   * error it reports when it reports one (kept in the telemetry record by name only).
+   */
   constructor(
     readonly stdout: string,
     readonly stderr: string,
     readonly code: number,
+    readonly errorTag?: string,
   ) {}
 }
 
@@ -122,7 +135,7 @@ export interface Call {
   readonly update: <A extends StateChange, E>(
     transition: (snapshot: Snapshot) => Effect.Effect<A, E>,
   ) => ReturnType<typeof updateState<A, E>>
-  /** The warm-reuse settings from the environment and the settings files. */
+  /** The execution settings from the environment and the settings files. */
   readonly config: Effect.Effect<ExecutionConfig, Usage>
   /** Reads stdin as raw text; blank input is StdinMissing. */
   readonly text: Effect.Effect<string, StdinMissing>
@@ -179,6 +192,10 @@ export interface Command {
   /** The hosts whose help lists the command; every host when absent. It still runs under any. */
   readonly hosts?: ReadonlyArray<AgentHost>
   readonly flags: FlagSpec
+  /** The command's earlier name, refused with a pointer to this one. */
+  readonly formerly?: string
+  /** Earlier flag names without their dashes, each with the spelling that replaced it. */
+  readonly renamedFlags?: Readonly<Record<string, string>>
   /** Optional one-letter spelling for a declared flag. */
   readonly shortFlags?: Readonly<Record<string, string>>
   /** True when the command needs neither the state root nor git, so no git runs before it. */
@@ -194,6 +211,8 @@ export interface Command {
   readonly positionals: number
   /** True when the last positional may be left out. */
   readonly optional?: true
+  /** True when the last positional may be given more than once. */
+  readonly repeats?: true
   /** This adapter delegates state handling to core; preliminary resolution is read-only. */
   readonly core?: true
   /** Produces the value printed as TOON. */

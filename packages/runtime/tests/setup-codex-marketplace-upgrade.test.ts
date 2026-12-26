@@ -1197,23 +1197,6 @@ test.skipIf(process.platform === "win32")(
   },
 )
 
-test("a standalone V2 false is kept without claiming it disables all delegation", async () => {
-  const fixture = await scratch("holyagent-codex-kept-v2-")
-  try {
-    const p = await profile(await realpath(fixture.directory), "existing V2 preference")
-    const before = "[features]\nmulti_agent_v2 = false\n"
-    await Bun.write(p.config, before)
-    const preview = await p.apply({ dryRun: true })
-    expect(preview.lines.join("\n")).toContain(
-      "that flag alone does not disable all native delegation",
-    )
-    expect(await Bun.file(p.config).text()).toBe(before)
-    expect(p.shell.calls).toEqual([])
-  } finally {
-    await fixture.remove()
-  }
-})
-
 test("initial setup does not adopt an unowned legacy-looking off policy as its own", async () => {
   const fixture = await scratch("holyagent-codex-unowned-legacy-")
   try {

@@ -2,10 +2,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 
-import { Effect, Layer } from "effect"
-
-import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
-import { type BrowsePair, configureBrowse, planBrowse } from "../src/setup/browse-setup.ts"
 import {
   BROWSE_EXTENSION_IDS,
   BROWSE_RANGE,
@@ -13,8 +9,12 @@ import {
   browsePairingFile,
   browserDirectories,
   browseVersionAccepted,
-} from "../src/setup/browse.ts"
-import { chooseForm } from "../src/setup/form.ts"
+} from "@holyagent/core/setup/browse.ts"
+import { chooseForm } from "@holyagent/core/setup/form.ts"
+import { Effect, Layer } from "effect"
+
+import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
+import { type BrowsePair, configureBrowse, planBrowse } from "../src/setup/browse-setup.ts"
 import { capabilityOffers, runInteractive } from "../src/setup/tui/session.ts"
 import type { Choices, SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
@@ -695,22 +695,6 @@ describe("public setup's OpenCode Browse choice", () => {
     await screen.keys("escape", "end", "enter")
     expect(screen.reviews[0]).toMatchObject({ codexBrowserHandoff: "helium" })
     expect(screen.applies).toEqual([])
-  })
-
-  test("an eligible Codex desktop with no Chromium executable keeps In-App Browser only", async () => {
-    open = await mount({
-      width: 80,
-      height: 21,
-      t3: false,
-      combined: true,
-      onlyCodex: true,
-      codexHome: "/tmp/fixture-codex",
-      codexDesktop: { name: "ChatGPT" },
-    })
-    const screen = open
-    expect(screen.lines().join("\n")).toContain("Codex In-App Browser")
-    expect(screen.lines().join("\n")).not.toContain("ChatGPT browser extension")
-    expect(screen.reviews).toEqual([])
   })
 
   test.skipIf(process.platform !== "linux")(

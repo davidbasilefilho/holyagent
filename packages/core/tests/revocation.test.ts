@@ -62,7 +62,7 @@ const context = (cwd: string, env: Record<string, string>, authorize: () => bool
   cwd,
   env,
   host: "claude",
-  execution: { host: "claude", ttlMinutes: 55, workflowsAvailable: false },
+  execution: { host: "claude", workflowsAvailable: false },
   authorize,
 })
 
@@ -160,35 +160,6 @@ test.skipIf(process.platform === "win32")(
       ).toBe(targetBefore)
     } finally {
       await f.release()
-      await f.close()
-    }
-  },
-)
-
-test.skipIf(process.platform === "win32")(
-  "migration preserves unrelated staged and unstaged shared-state edits",
-  async () => {
-    const f = await fixture()
-    try {
-      const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      const tree = join(state.directory, "..")
-      const target = join(state.directory, "user-edit")
-      await writeFile(target, "staged edit")
-      f.git("-C", tree, "add", "-f", ".holyagent/user-edit")
-      await writeFile(target, "unstaged edit")
-      const staged = f.git("-C", tree, "diff", "--cached", "--", ".holyagent/user-edit")
-      await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
-      const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
-      await mkdir(join(source, ".."), { recursive: true })
-      await writeFile(source, "source")
-      f.git("add", ".holyagent/intents/fixture/intent.json")
-      await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      expect(
-        await readFile(join(state.directory, "intents", "fixture", "intent.json"), "utf8"),
-      ).toBe("source")
-      expect(await readFile(target, "utf8")).toBe("unstaged edit")
-      expect(f.git("-C", tree, "diff", "--cached", "--", ".holyagent/user-edit")).toBe(staged)
-    } finally {
       await f.close()
     }
   },

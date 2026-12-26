@@ -2,13 +2,7 @@
 
 Use `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->
 
-Dispatch every Assignment in these steps: <!-- H4 -->
-
-1. Run `assignment dispatch` with the draft's typed flags (`--role`: the role the agent will have) or `--id <id>` for Ready work. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value. Pass that value verbatim. Keep the brief out of context and use absolute package file paths in it.
-2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. The launcher records a spawn and says so in its result; otherwise or on `resume`, run `assignment record <id> --agent pi:<agent-id>` (`--failed` on launch failure).
-3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. Save a text-only notice verbatim first. Add `--accept "<rationale>"` once its evidence holds.
-
-Send an evidence gap back through `agent` `resume` with the specialist's `pi:` agent id and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.
+Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record and close steps.
 
 ## Stopping and resuming
 

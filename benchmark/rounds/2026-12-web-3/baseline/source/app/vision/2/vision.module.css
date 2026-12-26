@@ -1,0 +1,1896 @@
+/* Tide, vision 2: the moon dial. A tide clock at night. */
+
+:global(html):has(.root) {
+  --night: #141833;
+  --dusk: #20264d;
+  --dusk-high: #2a3163;
+  --rule: #343c6e;
+  --line: #7d82b8;
+  --moonlight: #ece9f7;
+  --haze: #aeb0d4;
+  --quiet: #9a9dc9;
+  --teal: #5ed6c3;
+  --coral: #ff9c8a;
+  --amber: #f2c66b;
+  --lilac: #b9a4ff;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  background: var(--night);
+  color-scheme: dark;
+}
+
+:global(html[data-tide-dragging]),
+:global(html[data-tide-dragging]) * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.root {
+  min-height: 100dvh;
+  background: var(--night);
+  color: var(--moonlight);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.root *:focus-visible,
+.dialog *:focus-visible,
+.menuPopup *:focus-visible {
+  outline: 2px solid var(--moonlight);
+  outline-offset: 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Top bar --------------------------------------------------------------------------------------- */
+
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  max-width: 1280px;
+  height: 64px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brandMark {
+  width: 22px;
+  height: 22px;
+}
+
+.brandDark {
+  fill: var(--dusk);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.brandLit {
+  fill: var(--moonlight);
+}
+
+.brandName {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.date {
+  margin: 0;
+  padding-left: 20px;
+  border-left: 1px solid var(--rule);
+  color: var(--haze);
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.datePlaceholder {
+  visibility: hidden;
+}
+
+.dateShort {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .dateLong {
+    display: none;
+  }
+
+  .dateShort {
+    display: inline;
+  }
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--dusk);
+}
+
+.tab {
+  height: 36px;
+  min-width: 76px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--haze);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.tab:hover {
+  color: var(--moonlight);
+}
+
+.tab[data-active] {
+  background: var(--rule);
+  color: var(--moonlight);
+}
+
+/* Today ----------------------------------------------------------------------------------------- */
+
+.todayPanel,
+.weekPanel {
+  outline: none;
+}
+
+.today {
+  display: grid;
+  grid-template-columns: min(78vh, 640px) minmax(0, 1fr);
+  gap: 48px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 40px 56px;
+  align-items: start;
+}
+
+.dialColumn {
+  position: sticky;
+  top: 16px;
+}
+
+.dialReturn {
+  animation: dialIn 440ms var(--ease) both;
+}
+
+@keyframes dialIn {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+
+.dialFrame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.dialSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dialKey {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 22px;
+  margin: 10px 0 0;
+  color: var(--haze);
+  font-size: 13px;
+}
+
+.dialKey span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.keyTrace {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--moonlight);
+  opacity: 0.75;
+}
+
+.keyHand {
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--moonlight);
+}
+
+/* The dial's parts, in view-box units. */
+
+.bandDay {
+  fill: #191e41;
+}
+
+.bandNight {
+  fill: #151935;
+}
+
+.tickQuarter {
+  stroke: var(--rule);
+  stroke-width: 2;
+}
+
+.tickHour {
+  stroke: #4c5491;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.tickMajor {
+  stroke: var(--haze);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.numeral {
+  fill: var(--quiet);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.numeralMajor {
+  fill: var(--haze);
+  font-weight: 500;
+}
+
+.trace {
+  fill: none;
+  stroke: var(--moonlight);
+  stroke-opacity: 0.7;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.traceLive {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.arc {
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 200ms ease;
+}
+
+.arcTrack {
+  fill: currentColor;
+  fill-opacity: 0.2;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-opacity: 0.95;
+}
+
+.arcFocused {
+  fill: currentColor;
+}
+
+.arcDone .arcTrack {
+  fill-opacity: 0.38;
+}
+
+.doneMark circle {
+  fill: var(--night);
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+.doneMark path {
+  fill: none;
+  stroke: var(--moonlight);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bandEdge {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1.5;
+  stroke-opacity: 0.7;
+}
+
+.arcLifted {
+  opacity: 0.3;
+}
+
+.arcEdge {
+  stroke: var(--moonlight);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.overTrace {
+  fill: none;
+  stroke: var(--coral);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.arcSelected {
+  fill: none;
+  stroke: var(--moonlight);
+  stroke-width: 3;
+}
+
+.growMask {
+  fill: none;
+  stroke: #fff;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+  animation: grow 720ms var(--ease) both;
+}
+
+@keyframes grow {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.preview {
+  transform-box: view-box;
+  transform-origin: 500px 500px;
+  pointer-events: none;
+}
+
+.previewKeyboard {
+  transition: transform 180ms var(--ease);
+}
+
+.previewArc {
+  fill: var(--moonlight);
+  fill-opacity: 0.12;
+  stroke: var(--moonlight);
+  stroke-width: 3;
+  stroke-dasharray: 12 9;
+}
+
+.previewAway {
+  opacity: 0.35;
+}
+
+.hand {
+  transform-box: view-box;
+  transform-origin: 500px 500px;
+  transition: transform 1s linear;
+  pointer-events: none;
+}
+
+.handLine {
+  stroke: var(--moonlight);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.handTip {
+  fill: var(--moonlight);
+  stroke: var(--night);
+  stroke-width: 4;
+}
+
+.moonDark {
+  fill: #1d234c;
+  stroke: var(--rule);
+  stroke-width: 2;
+}
+
+.moonLit {
+  fill: var(--moonlight);
+}
+
+.moonHalo {
+  fill: none;
+  stroke: var(--coral);
+  stroke-width: 4;
+}
+
+.pulse {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 500px 500px;
+  animation: pulse 1600ms ease-out both;
+  pointer-events: none;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.moonInkLight {
+  fill: var(--moonlight);
+  pointer-events: none;
+}
+
+.moonInkDark {
+  fill: var(--night);
+  pointer-events: none;
+}
+
+.moonTop {
+  font-size: 26px;
+  font-weight: 500;
+}
+
+.moonDigits {
+  font-size: 96px;
+  font-weight: 200;
+  letter-spacing: -2px;
+}
+
+.moonDigitsLong {
+  font-size: 80px;
+}
+
+.moonSub {
+  font-size: 25px;
+  font-weight: 400;
+}
+
+.moonControls {
+  position: absolute;
+  top: 63.4%;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  transform: translate(-50%, -50%);
+}
+
+.moonButton {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--dusk);
+  color: var(--moonlight);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.moonButton:hover {
+  background: var(--dusk-high);
+}
+
+/* Lists ----------------------------------------------------------------------------------------- */
+
+.lists {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.listHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.listTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.listNote {
+  margin: 4px 0 0;
+  color: var(--haze);
+  font-size: 14px;
+}
+
+.empty {
+  margin: 0;
+  padding: 20px 16px;
+  border: 1px dashed var(--rule);
+  border-radius: 14px;
+  color: var(--haze);
+  font-size: 14px;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 8px 6px 8px 4px;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 12px;
+  transition: background-color 160ms ease;
+}
+
+.row::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: -10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--kind);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.row[data-selected] {
+  background: #1a1f44;
+}
+
+.row[data-timed] {
+  background: var(--dusk);
+}
+
+.row[data-timed]::before,
+.row[data-selected]::before {
+  opacity: 1;
+}
+
+.row[data-placing] {
+  box-shadow: inset 0 0 0 1px var(--moonlight);
+}
+
+.check {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--night);
+  cursor: pointer;
+}
+
+.check::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.check svg {
+  position: relative;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.check:hover svg {
+  opacity: 0.6;
+  color: var(--haze);
+}
+
+.check[aria-pressed="true"]::before {
+  border-color: var(--teal);
+  background: var(--teal);
+}
+
+.check[aria-pressed="true"] svg {
+  opacity: 1;
+  color: var(--night);
+}
+
+.rowTime {
+  display: flex;
+  flex-direction: column;
+  width: 48px;
+  flex: none;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.rowTimeEnd {
+  color: var(--haze);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.rowBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rowTitle {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.row[data-done] .rowTitle {
+  color: var(--haze);
+  text-decoration: line-through;
+  text-decoration-color: var(--line);
+}
+
+.rowMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  color: var(--haze);
+  font-size: 13px;
+}
+
+.kindTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kindDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 999px;
+}
+
+.rowStatus {
+  white-space: nowrap;
+}
+
+.rowStatusLive {
+  color: var(--moonlight);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.iconButton,
+.handle {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--haze);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.iconButton:hover,
+.handle:hover,
+.iconButton[data-popup-open] {
+  background: var(--dusk-high);
+  color: var(--moonlight);
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle[aria-pressed="true"] {
+  background: var(--moonlight);
+  color: var(--night);
+}
+
+.buttonPrimary,
+.buttonQuiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--night);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 150ms ease;
+}
+
+.buttonPrimary:hover {
+  filter: brightness(1.08);
+}
+
+.buttonQuiet {
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--moonlight);
+}
+
+.buttonQuiet:hover {
+  background: var(--dusk-high);
+}
+
+/* Menu ------------------------------------------------------------------------------------------ */
+
+.menuPositioner,
+.selectPositioner {
+  z-index: 70;
+  outline: none;
+}
+
+.menuPopup,
+.selectPopup {
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--dusk);
+  color: var(--moonlight);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  box-shadow: 0 18px 40px rgb(5 7 22 / 0.5);
+  outline: none;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 140ms ease,
+    transform 140ms var(--ease);
+}
+
+.menuPopup[data-starting-style],
+.menuPopup[data-ending-style],
+.selectPopup[data-starting-style],
+.selectPopup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.menuItem,
+.selectItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  cursor: default;
+  outline: none;
+  user-select: none;
+}
+
+.menuItem svg {
+  color: var(--haze);
+}
+
+.menuItem[data-highlighted],
+.selectItem[data-highlighted] {
+  background: var(--dusk-high);
+}
+
+.menuDanger,
+.menuDanger svg {
+  color: var(--coral);
+}
+
+.menuSeparator {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--rule);
+}
+
+/* Dialog ---------------------------------------------------------------------------------------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(8 10 28 / 0.66);
+  transition: opacity 200ms ease;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 51;
+  width: min(500px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 22px 24px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--dusk);
+  color: var(--moonlight);
+  color-scheme: dark;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  box-shadow: 0 30px 80px rgb(5 7 22 / 0.6);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 200ms ease,
+    transform 240ms var(--ease);
+}
+
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.97);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -6px -10px -10px 0;
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.dialogDescription {
+  margin: 0;
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.input,
+.selectTrigger {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--night);
+  color: var(--moonlight);
+  font: inherit;
+  font-size: 15px;
+}
+
+.input::placeholder {
+  color: #8c90bf;
+}
+
+.input:focus-visible,
+.selectTrigger:focus-visible {
+  outline: 2px solid var(--moonlight);
+  outline-offset: 1px;
+}
+
+.input[data-invalid] {
+  border-color: var(--coral);
+}
+
+.textarea {
+  height: auto;
+  min-height: 84px;
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.selectTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  text-align: left;
+}
+
+.selectIcon {
+  display: flex;
+  color: var(--haze);
+}
+
+.selectPopup {
+  min-width: var(--anchor-width);
+  max-height: var(--available-height);
+  overflow-y: auto;
+}
+
+.selectItem {
+  padding-left: 8px;
+}
+
+.selectCheck {
+  display: flex;
+  width: 16px;
+}
+
+.selectItem:not([data-selected]) .selectCheck {
+  visibility: hidden;
+}
+
+.hint {
+  margin: 0;
+  color: var(--haze);
+  font-size: 13px;
+}
+
+.error {
+  margin: 0;
+  color: var(--coral);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.kindGroup {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.kindToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #5a62a0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--haze);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kindToggle:hover {
+  color: var(--moonlight);
+}
+
+.kindToggle[data-pressed] {
+  border-color: var(--moonlight);
+  background: var(--dusk-high);
+  color: var(--moonlight);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* Focus bar, ghost, toasts ---------------------------------------------------------------------- */
+
+.focusBar {
+  position: fixed;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 12px;
+  z-index: 30;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: var(--dusk);
+  box-shadow: 0 16px 40px rgb(5 7 22 / 0.55);
+  animation: barIn 320ms var(--ease) both;
+}
+
+@keyframes barIn {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.focusBarMoon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+
+.focusBarMoon circle {
+  stroke: var(--line);
+  stroke-width: 40;
+}
+
+.focusBarText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.focusBarTitle {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.focusBarTime {
+  color: var(--haze);
+  font-size: 13px;
+}
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 240px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--dusk);
+  box-shadow: 0 12px 30px rgb(5 7 22 / 0.5);
+  pointer-events: none;
+}
+
+.ghostTitle {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ghostTime {
+  color: var(--haze);
+  font-size: 12px;
+}
+
+.toastViewport {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  width: 360px;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  outline: none;
+}
+
+.toast {
+  --gap: 10px;
+  --peek: 8px;
+  --scale: calc(max(0, 1 - (var(--toast-index) * 0.06)));
+  --shrink: calc(1 - var(--scale));
+  --height: var(--toast-frontmost-height, var(--toast-height));
+  --offset-y: calc(var(--toast-offset-y) * -1 + (var(--toast-index) * var(--gap) * -1) + var(--toast-swipe-movement-y));
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: calc(1000 - var(--toast-index));
+  width: 100%;
+  height: var(--height);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--dusk-high);
+  color: var(--moonlight);
+  box-shadow: 0 16px 40px rgb(5 7 22 / 0.5);
+  transform-origin: bottom center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(calc(var(--toast-swipe-movement-y) - (var(--toast-index) * var(--peek)) - (var(--shrink) * var(--height))))
+    scale(var(--scale));
+  transition:
+    transform 450ms var(--ease),
+    opacity 300ms ease,
+    height 150ms ease;
+  user-select: none;
+}
+
+.toast[data-expanded] {
+  height: var(--toast-height);
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+  opacity: 0;
+  transform: translateY(120%);
+}
+
+.toast[data-limited] {
+  opacity: 0;
+}
+
+.toast::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: calc(var(--gap) + 1px);
+}
+
+.toastContent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  overflow: hidden;
+  transition: opacity 250ms ease;
+}
+
+.toastContent[data-behind] {
+  opacity: 0;
+}
+
+.toastContent[data-expanded] {
+  opacity: 1;
+}
+
+.toastTitle {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.toastAction {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--teal);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--teal);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.toastAction:hover {
+  background: rgb(94 214 195 / 0.12);
+}
+
+.toastClose {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--haze);
+  cursor: pointer;
+}
+
+.toastAction:focus-visible,
+.toastClose:focus-visible,
+.toast:focus-visible {
+  outline: 2px solid var(--moonlight);
+  outline-offset: 2px;
+}
+
+/* Week ------------------------------------------------------------------------------------------ */
+
+.weekPanel {
+  animation: fadeIn 320ms ease both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.week {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 40px 72px;
+}
+
+.weekHead {
+  display: grid;
+  gap: 20px;
+}
+
+.weekTitle {
+  margin: 0;
+  color: var(--haze);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.weekHeadline {
+  max-width: 22em;
+  margin: -8px 0 0;
+  font-size: clamp(26px, 3.4vw, 42px);
+  font-weight: 300;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.weekStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 880px;
+  margin: 8px 0 0;
+}
+
+.weekStats div {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.weekStats dt {
+  color: var(--haze);
+  font-size: 13px;
+}
+
+.weekStats dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: 300;
+}
+
+.weekStats dd span {
+  color: var(--haze);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.weekSection {
+  margin-top: 48px;
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.sectionNote {
+  margin: 0 0 18px;
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.dayDials {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dayDial {
+  --from: calc((3 - var(--i)) * 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+  animation: fan 480ms var(--ease) both;
+  animation-delay: calc(var(--i) * 10ms);
+}
+
+@keyframes fan {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from)) scale(0.6);
+  }
+}
+
+.dayDialSvg {
+  display: block;
+  width: 100%;
+  max-width: 150px;
+  margin-bottom: 8px;
+}
+
+.dayTrack {
+  fill: none;
+  stroke: #1c2146;
+  stroke-width: 108;
+}
+
+.dayTick {
+  stroke: var(--haze);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.dayName {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.dayName abbr {
+  text-decoration: none;
+}
+
+.dayFocus {
+  font-size: 18px;
+  font-weight: 300;
+}
+
+.dayPlan {
+  color: var(--haze);
+  font-size: 13px;
+}
+
+.weekGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 56px;
+}
+
+.barLegend {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 14px;
+  color: var(--haze);
+  font-size: 13px;
+}
+
+.barLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legendPlanned {
+  width: 16px;
+  height: 12px;
+  border: 1.5px solid var(--quiet);
+  border-radius: 0 3px 3px 0;
+}
+
+.legendFocused {
+  width: 16px;
+  height: 6px;
+  border-radius: 0 3px 3px 0;
+  background: var(--teal);
+}
+
+.bars {
+  display: grid;
+  gap: 12px;
+}
+
+.barAxis {
+  position: relative;
+  height: 16px;
+  margin: 0 124px 0 52px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.barAxis span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: 12px;
+}
+
+.barDay {
+  color: var(--haze);
+  font-size: 14px;
+}
+
+.barTrack {
+  position: relative;
+  height: 24px;
+}
+
+.barGrid {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 1px;
+  background: var(--rule);
+}
+
+.barPlanned {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 24px;
+  border: 1.5px solid var(--quiet);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.barFocused {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: var(--teal);
+}
+
+.barValue {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.barValue span {
+  color: var(--haze);
+}
+
+.kindBar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.kindBar span {
+  flex-basis: 0;
+}
+
+.kindList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kindList li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.kindValue {
+  margin-left: auto;
+}
+
+.kindValue span {
+  color: var(--haze);
+}
+
+.heatTitle {
+  margin-top: 40px;
+}
+
+.heat {
+  display: grid;
+  grid-template-columns: 26px repeat(17, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+}
+
+.heatHour {
+  color: var(--quiet);
+  font-size: 11px;
+  text-align: left;
+}
+
+.heatDay {
+  color: var(--haze);
+  font-size: 12px;
+}
+
+.heatCell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: rgb(94 214 195 / calc(0.18 + var(--heat) * 0.82));
+}
+
+.heatCell[data-empty] {
+  background: #1c2146;
+}
+
+.heatCellOn {
+  outline: 2px solid var(--moonlight);
+  outline-offset: 1px;
+}
+
+.heatReadout {
+  min-height: 1.45em;
+  margin: 12px 0 0;
+  color: var(--haze);
+  font-size: 13px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table thead th {
+  color: var(--haze);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.table tbody th,
+.table tfoot th {
+  font-weight: 500;
+}
+
+.table tfoot td,
+.table tfoot th {
+  border-bottom: 0;
+  font-weight: 500;
+}
+
+.noteCell {
+  min-width: 16em;
+  color: var(--haze);
+  white-space: normal !important;
+}
+
+.tableDense th,
+.tableDense td {
+  padding: 6px 8px 6px 0;
+  font-size: 12px;
+}
+
+.details {
+  margin-top: 20px;
+}
+
+.details summary {
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--haze);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.details summary:hover {
+  color: var(--moonlight);
+}
+
+/* Responsive ------------------------------------------------------------------------------------ */
+
+@media (max-width: 1023px) {
+  .today {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 4px 24px 48px;
+  }
+
+  .dialColumn {
+    position: static;
+    width: min(100%, 600px);
+    margin: 0 auto;
+  }
+
+  .focusBar {
+    display: flex;
+  }
+
+  .root[data-focus-bar] {
+    padding-bottom: 80px;
+  }
+
+  :global(body):has(.root[data-focus-bar]) .toastViewport {
+    bottom: 88px;
+  }
+
+  .topBar,
+  .week {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .weekGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .topBar {
+    gap: 12px;
+    height: 60px;
+    padding: 0 16px;
+  }
+
+  .date {
+    padding-left: 12px;
+    font-size: 14px;
+  }
+
+  .tab {
+    min-width: 64px;
+    padding: 0 14px;
+  }
+
+  .today {
+    padding: 0 16px 40px;
+  }
+
+  .numeral {
+    display: none;
+  }
+
+  .numeralThird {
+    display: inline;
+    font-size: 34px;
+  }
+
+  .moonTop {
+    font-size: 34px;
+  }
+
+  .moonDigits {
+    font-size: 112px;
+  }
+
+  .moonDigitsLong {
+    font-size: 88px;
+  }
+
+  /* The sticky focus bar carries pause and stop on phones. */
+  .row[data-timed] .rowFocus {
+    display: none;
+  }
+
+  .moonSub {
+    font-size: 34px;
+  }
+
+  .moonControls {
+    display: none;
+  }
+
+  .dialKey {
+    font-size: 12px;
+  }
+
+  .listHead {
+    align-items: center;
+  }
+
+  .row {
+    gap: 6px;
+    padding-right: 0;
+  }
+
+  .row::before {
+    left: -8px;
+  }
+
+  .rowTime {
+    width: 44px;
+  }
+
+  .toastViewport {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .week {
+    padding: 8px 16px 56px;
+  }
+
+  .weekStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dayDials {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+
+  .dayDial {
+    animation-name: fanSmall;
+  }
+
+  @keyframes fanSmall {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+  }
+
+  .barAxis {
+    margin: 0 92px 0 42px;
+  }
+
+  .barRow {
+    grid-template-columns: 30px minmax(0, 1fr) 80px;
+  }
+
+  .barValue {
+    font-size: 13px;
+  }
+
+  .barValue span {
+    display: block;
+    font-size: 12px;
+  }
+
+  .kindList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .heat {
+    grid-template-columns: 22px repeat(17, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .kindGroup {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dialog {
+    padding: 18px 16px 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .fieldRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .growMask,
+  .pulse,
+  .dialReturn,
+  .dayDial,
+  .weekPanel,
+  .focusBar {
+    animation: none;
+  }
+
+  .hand,
+  .previewKeyboard,
+  .menuPopup,
+  .selectPopup,
+  .dialog,
+  .backdrop,
+  .toast,
+  .row,
+  .arc {
+    transition: none;
+  }
+}

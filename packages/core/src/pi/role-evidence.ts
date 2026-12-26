@@ -1,5 +1,11 @@
 import { PROVIDER_ROUTES, type PiProvider, type RouteKey } from "../config/schema.ts"
-import { ROUTES } from "../domain/route.ts"
+import { Effort, type Route, ROUTES, Tier, TIER_EFFORTS, TIER_MODELS } from "../domain/route.ts"
+import {
+  CODING_INDEX,
+  COMPONENTS,
+  type Basis as ScoreBasis,
+  type EffortIndex,
+} from "../routing/coding-index.ts"
 import {
   BENCHMARKS,
   COMPONENT_ROWS,
@@ -14,11 +20,15 @@ import {
 import { DOMAIN_ORDER, ROLE_DOMAIN, type Basis, type Domain } from "./domains.ts"
 
 /**
- * The evidence behind each role's model and effort and documented in docs/routing-evidence.md: the
- * routing dataset (`../routing/primary-data.ts`, read 2026-12-10: the Coding Agent Index at max and
- * FrontierCode 2.0 per level from their publishers, MyPriors' subscription cost per task), the
- * arena.ai boards (read 2026-12-07) and the board each role is judged on. The arena rows are the
- * routed models plus GPT-6.1 Sol, which the conflicts cite; the full boards are in the docs.
+ * The evidence behind each role's model and effort and documented in
+ * docs/reference/routing-evidence.md: the routing dataset (`../routing/primary-data.ts`, read
+ * 2026-12-22: the Coding Agent Index at max and FrontierCode 2.0 per level from their publishers,
+ * MyPriors' subscription cost per task), the index at every effort with its estimates marked
+ * (`../routing/coding-index.ts`, which picks the effort of the Claude Code tiers), the arena.ai
+ * boards (read 2026-12-07) and the board each role is judged on. The arena rows are the models
+ * routed when the boards were read plus GPT-6.1 Sol, which the conflicts cite; the boards have not
+ * been read again for Opus 5.6 and Sonnet 5.6, so those have no row. The full boards are in the
+ * docs.
  */
 
 /**
@@ -44,12 +54,12 @@ export const BOARDS: Readonly<Record<BoardId, Board>> = {
   E1: {
     name: "Coding Agent Index at max (AA's method on the components' primary sources)",
     url: "https://artificialanalysis.ai/methodology/coding-agents-benchmarking",
-    date: "2026-12-10",
+    date: "2026-12-22",
   },
   E12: {
     name: "FrontierCode 2.0 per reasoning level (1 of 3 components of E1)",
     url: "https://cognition.com/frontiercode",
-    date: "2026-12-10",
+    date: "2026-12-22",
   },
   E5: {
     name: "arena.ai WebDev",
@@ -110,7 +120,10 @@ const row = (
     ? { board, model, effort, score }
     : { board, model, effort, score, interval }
 
-/** The arena.ai rows of the routed models (E5 to E11, read 2026-11-22 to 2026-12-04). */
+/**
+ * The arena.ai rows of the models routed on 2026-12-07 (E5 to E11, dated 2026-11-22 to 2026-12-04).
+ * They hold the 5.5 Claude models, which no tier runs now, and none of the 5.6 ones.
+ */
 export const ROWS: ReadonlyArray<Row> = [
   row("E5", "GPT-6.2 Sol", "max", 1752, [1740, 1764]),
   row("E5", "GPT-6.1 Sol", "max", 1747, [1738, 1756]),
@@ -188,8 +201,8 @@ export const ROWS: ReadonlyArray<Row> = [
   row("E11", "Kimi K3.1 Pro", "max", 1535, [1520, 1550]),
 ]
 
-/** The efforts a role's effort is chosen from, and the ones MyPriors prices, from the highest. */
-export type CostEffort = "max" | "xhigh" | "high" | "medium"
+/** The efforts MyPriors prices, from the highest. */
+export type CostEffort = "max" | "xhigh" | "high" | "medium" | "low"
 
 /** Where a model sits in the routing dataset: the dataset's name for it and its measured harness. */
 export interface DatasetModel {
@@ -205,15 +218,18 @@ export interface DatasetModel {
  * The routed and cited models as the dataset (`../routing/data/`) names them. A model absent here
  * has no dataset row at all (MiniMax M3.1 Flash, GLM-5.4): its quality and cost are unknown, never
  * estimated. Kimi K3.1 Pro, GLM-5.3-Flash and MiniMax M4 are present for their cost rows, which are
- * `missing` or max only, and have no harness: no harness holds all three components of the index
- * for them. Opus 5.5 and Fable 5.2 are not routed (the Claude alias schema holds haiku and sonnet);
- * they are here for the root's effort (`ROOT_EFFORTS`).
+ * `missing` at most efforts, and have no harness: no harness holds all three components of the
+ * index for them. Fable 5.2 and the 5.5 Claude models are not routed; they are here for the root's
+ * effort (`ROOT_EFFORTS`) and for the comparison with the tiers before the 5.6 models.
  */
 export const DATASET: Readonly<Record<string, DatasetModel>> = {
+  "GPT-6.3 Astra": { model: "GPT-6.3 Astra", harness: "Codex" },
   "GPT-6.2 Sol": { model: "GPT-6.2 Sol", harness: "Codex" },
   "GPT-6.1 Sol": { model: "GPT-6.1 Sol", harness: "Codex" },
   "GPT-6.1 Terra": { model: "GPT-6.1 Terra", harness: "Codex" },
   "GPT-6 Luna": { model: "GPT-6 Luna", harness: "Codex" },
+  "Claude Opus 5.6": { model: "Opus 5.6", harness: "Claude Code" },
+  "Claude Sonnet 5.6": { model: "Sonnet 5.6", harness: "Claude Code" },
   "Claude Sonnet 5.5": { model: "Sonnet 5.5", harness: "Claude Code" },
   "Claude Haiku 5.5": { model: "Haiku 5.5", harness: "Claude Code" },
   "Claude Opus 5.5": { model: "Opus 5.5", harness: "Claude Code" },
@@ -227,11 +243,22 @@ export const DATASET: Readonly<Record<string, DatasetModel>> = {
  * E1: the model's Coding Agent Index at max, the equal-weight mean of FrontierCode 2.0,
  * Terminal-Bench 4.1 and SWE-Atlas-QnA from their publishers on one harness, or `undefined` where a
  * component or the harness is missing. Terminal-Bench 4.1 and SWE-Atlas-QnA publish only max, so no
- * other effort has an index.
+ * other effort has a measured index; {@link indexAt} gives the estimates.
  */
 export const indexAtMax = (model: string): number | undefined => {
   const found = DATASET[model]
   return found?.harness === undefined ? undefined : computedIndex(found.harness, found.model, "max")
+}
+
+/**
+ * E13: the model's Coding Agent Index at an effort, marked `estimated` where a component is, or
+ * `undefined` where the data allows no estimate.
+ */
+export const indexAt = (model: string, effort: string): EffortIndex | undefined => {
+  const found = DATASET[model]
+  return found?.harness === undefined
+    ? undefined
+    : CODING_INDEX.at(found.harness, found.model, effort)
 }
 
 /**
@@ -258,11 +285,12 @@ export const costAt = (model: string, effort: string): number | undefined => {
 
 /** The route model ids and aliases, as the rows name the model. `undefined` models have no row. */
 export const MODEL_NAME: Readonly<Record<string, string>> = {
+  "gpt-6.3-astra": "GPT-6.3 Astra",
   "gpt-6.2-sol": "GPT-6.2 Sol",
   "gpt-6.1-terra": "GPT-6.1 Terra",
   "gpt-6-luna": "GPT-6 Luna",
-  sonnet: "Claude Sonnet 5.5",
-  haiku: "Claude Haiku 5.5",
+  opus: "Claude Opus 5.6",
+  sonnet: "Claude Sonnet 5.6",
   "MiniMax-M4": "MiniMax-M4",
   "minimax-m4": "MiniMax-M4",
   "MiniMax-M3.1-Flash": "MiniMax-M3.1-Flash",
@@ -275,7 +303,8 @@ export const MODEL_NAME: Readonly<Record<string, string>> = {
 /**
  * The boards each role is judged on: the root and orchestration, visual, writing and code work. A
  * role that lists E1 picks its model on it and shows E12 beside it, the FrontierCode level that
- * picks its effort ({@link effortChoice}).
+ * picks its effort ({@link effortChoice}). The Claude Code tiers are chosen on E13 instead ({@link
+ * tierChoice}).
  */
 export const ROLE_BOARDS: Readonly<Record<RouteKey, ReadonlyArray<BoardId>>> = {
   root: ["E7", "E8"],
@@ -299,7 +328,10 @@ export const ROLE_BOARDS: Readonly<Record<RouteKey, ReadonlyArray<BoardId>>> = {
   "Reviewer.artifact": ["E10"],
 }
 
-/** The light roles, chosen for quality per subscription dollar; every other role for quality. */
+/**
+ * The light roles of Pi and Codex, chosen for quality per subscription dollar; every other role is
+ * chosen for quality.
+ */
 export const LIGHT_ROLES: ReadonlyArray<RouteKey> = [
   "Explorer.map",
   "Explorer.lookup",
@@ -313,9 +345,9 @@ export const LIGHT_ROLES: ReadonlyArray<RouteKey> = [
  * The index at max (E1) a light role's model must reach to be a candidate. It is a threshold on
  * this dataset's own computed index, not on AA's published scale (the two differ by up to 14
  * points, see routing-evidence.md). 30 still works because the computed values nearest to it are
- * GPT-6 Luna's 29.57 below and Haiku 5.5's 43.68 above, the lowest index a routed model has on its
- * harness, so any floor above 29.57 and up to 43.68 keeps the same candidates. A refresh that moves
- * Luna past the floor fails the "GPT-6 Luna is below the index floor" test in
+ * GPT-6 Luna's 29.57 below and GPT-6.2 Sol's 55.52 above, the lowest index a routed model has on
+ * its harness, so any floor above 29.57 and up to 55.52 keeps the same candidates. A refresh that
+ * moves Luna past the floor fails the "GPT-6 Luna is below the index floor" test in
  * routing-evidence.test.ts; move the floor then.
  */
 export const QUALITY_FLOOR = 30
@@ -436,51 +468,15 @@ const apart = (a: Row, b: Row): boolean =>
     : a.interval[0] > b.interval[1] || b.interval[0] > a.interval[1]
 
 /**
- * The model that leads the role's boards between two candidates, from their highest-effort rows: a
- * board is won by the model whose interval (E1: two points) clears the other's, the model with more
- * wins leads, and a tie falls to the cheaper model at that row (E2). A model without a row on a
- * board (GPT-6.1 Terra has no component on E1) does not take part in it. `undefined` where the data
- * does not separate them or one has no cost.
- */
-export const dataLeader = (
-  boards: ReadonlyArray<BoardId>,
-  first: string,
-  second: string,
-): string | undefined => {
-  let lead = 0
-  for (const board of boards) {
-    const a = rowsOf(first, board)[0]
-    const b = rowsOf(second, board)[0]
-    if (a === undefined || b === undefined) continue
-    if (apart(a, b)) lead += a.score > b.score ? 1 : -1
-  }
-  if (lead !== 0) return lead > 0 ? first : second
-  const costFirst = costAt(first, "max")
-  const costSecond = costAt(second, "max")
-  if (costFirst === undefined || costSecond === undefined || costFirst === costSecond)
-    return undefined
-  return costFirst < costSecond ? first : second
-}
-
-/**
  * The efforts a role's effort is chosen from, the highest first. `max` is priced (E2) but never a
  * candidate: past xhigh the returns diminish, and max takes away a model's room to think less on an
  * easy step, at several times the cost.
  */
 export const EFFORT_CHOICES: ReadonlyArray<CostEffort> = ["xhigh", "high", "medium"]
 
-/**
- * The model whose quality the light roles' cheap model stands in for on its harness: the heavy
- * roles' model. A model missing here is its own (Codex runs Sol for both).
- */
-export const QUALITY_MODEL: Readonly<Record<string, string>> = {
-  "Claude Haiku 5.5": "Claude Sonnet 5.5",
-}
-
-/** One effort of a model with its E12 score, E2 cost and FrontierCode points per dollar. */
+/** One effort of a model with its score (E12 or E13), its E2 cost and its points per dollar. */
 export interface EffortOption {
   readonly effort: CostEffort
-  /** FrontierCode 2.0, one of the index's three components. */
   readonly score: number
   readonly cost: number
   readonly perDollar: number
@@ -505,8 +501,45 @@ export interface EffortChoice {
 const cheapest = (options: ReadonlyArray<EffortOption>): EffortOption | undefined =>
   options.toSorted((a, b) => a.cost - b.cost)[0]
 
+/**
+ * The step rule over a model's options: from the cheapest effort up while a step's extra points per
+ * extra dollar reach the best points per dollar of the model itself (`price`).
+ */
+const stepChoice = (
+  options: ReadonlyArray<EffortOption>,
+):
+  | { readonly effort: CostEffort; readonly price: number; readonly steps: ReadonlyArray<string> }
+  | undefined => {
+  const price = Math.max(...options.map(({ perDollar }) => perDollar))
+  const ascending = options.toSorted((a, b) => a.cost - b.cost)
+  let [pick] = ascending
+  const steps: Array<string> = []
+  for (const next of ascending.slice(1)) {
+    if (pick === undefined) break
+    const marginal = (next.score - pick.score) / (next.cost - pick.cost)
+    steps.push(`${pick.effort} to ${next.effort} ${grouped(marginal)}`)
+    if (marginal < price) break
+    pick = next
+  }
+  return pick === undefined ? undefined : { effort: pick.effort, price, steps }
+}
+
+/** How a rule shows a score of the board it reads, and what it calls the best of them. */
+interface ScoreText {
+  readonly best: (score: number) => string
+  readonly each: (score: number) => string
+}
+
+const FRONTIER_CODE_TEXT: ScoreText = {
+  best: (score) => `E12 best ${shown(score)} (1 of 3 components)`,
+  each: (score) => String(shown(score)),
+}
+
 /** The heavy rule over a model's options: the cheapest effort within {@link NEAR_TIE} of the best. */
-const heavyChoice = (options: ReadonlyArray<EffortOption>): EffortChoice | undefined => {
+const heavyChoice = (
+  options: ReadonlyArray<EffortOption>,
+  text: ScoreText = FRONTIER_CODE_TEXT,
+): EffortChoice | undefined => {
   const best = Math.max(...options.map(({ score }) => score))
   const tied = options.filter(({ score }) => score >= best - NEAR_TIE)
   const pick = cheapest(tied)
@@ -514,18 +547,50 @@ const heavyChoice = (options: ReadonlyArray<EffortOption>): EffortChoice | undef
     ? undefined
     : {
         effort: pick.effort,
-        rule: `E12 best ${shown(best)} (1 of 3 components); within ${NEAR_TIE} of it: ${tied.map(({ effort, score }) => `${effort} ${shown(score)}`).join(", ")}; cheapest ${pick.effort}`,
+        rule: `${text.best(best)}; within ${NEAR_TIE} of it: ${tied.map(({ effort, score }) => `${effort} ${text.each(score)}`).join(", ")}; cheapest ${pick.effort}`,
       }
 }
 
+const TIER_CANDIDATES: ReadonlyArray<CostEffort> = Effort.literals
+
+/** An index as the docs show it: one decimal and the mark of an estimate, or as it was measured. */
+const indexText = ({ score, mark }: Pick<EffortIndex, "score" | "mark">): string =>
+  mark === "estimated" ? `${score.toFixed(1)} est.` : String(shown(score))
+
+const estimatedText = (score: number): string => indexText({ score, mark: "estimated" })
+
+/** The efforts of a Claude model from low to xhigh with their index (E13) and cost (E2). */
+export const indexOptions = (model: string): ReadonlyArray<EffortOption> =>
+  TIER_CANDIDATES.flatMap((effort) => {
+    const score = indexAt(model, effort)?.score
+    const cost = costAt(model, effort)
+    return score === undefined || cost === undefined
+      ? []
+      : [{ effort, score, cost, perDollar: score / cost }]
+  })
+
 /**
- * The effort the heavy rule picks for a model on FrontierCode 2.0 (1 of 3 components) and the
- * MyPriors cost alone, without a role's arena boards: the data's signal for the root, whose effort
- * setup writes from the maintainer's table. `undefined` where fewer than two efforts have both.
+ * The effort a Claude Code tier starts at on a model, from the index per effort (E13, estimated
+ * below max) crossed with the plan cost per task (E2), over low to xhigh. Light and default start
+ * at the cheapest effort and step up only while a step buys at least the model's own best points
+ * per dollar; heavy takes the cheapest effort within {@link NEAR_TIE} of the best. `undefined`
+ * where fewer than two efforts have both.
  */
-export const heavyEffort = (model: string): CostEffort | undefined => {
-  const options = effortOptions(model)
-  return options.length < 2 ? undefined : heavyChoice(options)?.effort
+export const tierChoice = (tier: Tier, model: string): EffortChoice | undefined => {
+  const options = indexOptions(model)
+  if (options.length < 2) return undefined
+  if (tier === "heavy")
+    return heavyChoice(options, {
+      best: (score) => `index best ${estimatedText(score)}`,
+      each: estimatedText,
+    })
+  const found = stepChoice(options)
+  return found === undefined
+    ? undefined
+    : {
+        effort: found.effort,
+        rule: `step up while a step buys at least ${grouped(found.price)} index points per dollar, the model's own best (${found.steps.join(", ")})`,
+      }
 }
 
 /**
@@ -539,10 +604,9 @@ export const heavyEffort = (model: string): CostEffort | undefined => {
  *   the only component any publisher measures at every level, crossed with E2. It is one of the
  *   index's three components, labelled so wherever it is shown. A light role, whose model's index
  *   at max (E1) reaches {@link QUALITY_FLOOR}, starts at the cheapest effort and steps up while
- *   each step's extra points per extra dollar are at least the best points per dollar of its
- *   {@link QUALITY_MODEL}: raising the cheap model's effort is then a cheaper way to buy quality
- *   than handing the work to the stronger model. Any other role takes the cheapest effort within
- *   {@link NEAR_TIE} of the best score ({@link heavyChoice}).
+ *   each step's extra points per extra dollar are at least the model's own best points per dollar.
+ *   Any other role takes the cheapest effort within {@link NEAR_TIE} of the best score
+ *   ({@link heavyChoice}).
  */
 export const effortChoice = (key: RouteKey, model: string): EffortChoice | undefined => {
   const options = effortOptions(model)
@@ -581,24 +645,12 @@ export const effortChoice = (key: RouteKey, model: string): EffortChoice | undef
   if (LIGHT_ROLES.includes(key)) {
     const index = indexAtMax(model)
     if (index === undefined || index < QUALITY_FLOOR) return undefined
-    const reference = effortOptions(QUALITY_MODEL[model] ?? model)
-    if (reference.length === 0) return undefined
-    const price = Math.max(...reference.map(({ perDollar }) => perDollar))
-    const ascending = options.toSorted((a, b) => a.cost - b.cost)
-    let pick = ascending[0]
-    const steps: Array<string> = []
-    for (const next of ascending.slice(1)) {
-      if (pick === undefined) break
-      const marginal = (next.score - pick.score) / (next.cost - pick.cost)
-      steps.push(`${pick.effort} to ${next.effort} ${grouped(marginal)}`)
-      if (marginal < price) break
-      pick = next
-    }
-    return pick === undefined
+    const found = stepChoice(options)
+    return found === undefined
       ? undefined
       : {
-          effort: pick.effort,
-          rule: `light: step up while a step buys at least ${grouped(price)} FrontierCode points (1 of 3 components) per dollar, ${QUALITY_MODEL[model] ?? model}'s best (${steps.join(", ")}); index at max ${index} reaches the floor ${QUALITY_FLOOR}`,
+          effort: found.effort,
+          rule: `light: step up while a step buys at least ${grouped(found.price)} FrontierCode points (1 of 3 components) per dollar, ${model}'s best (${found.steps.join(", ")}); index at max ${index} reaches the floor ${QUALITY_FLOOR}`,
         }
   }
   return heavyChoice(options)
@@ -615,16 +667,49 @@ export interface RecordedRoute {
   readonly effort: string
 }
 
-/** Markdown for the record table of one harness: each role's route with its evidence strings. */
-export const renderRecordTable = (routes: ReadonlyArray<RecordedRoute>): string =>
+const recordTable = (
+  rows: ReadonlyArray<RecordedRoute & RouteRecord & { readonly boards: string }>,
+): string =>
   [
     "| Role | Model | Effort | Boards | Quality | Cost | Arithmetic |",
     "| --- | --- | --- | --- | --- | --- | --- |",
-    ...routes.map(({ key, model, effort }) => {
-      const { quality, cost, arithmetic } = recordFor(key, model, effort)
-      return `| ${key} | ${model} | ${effort} | ${ROLE_BOARDS[key].join(", ")} | ${quality} | ${cost} | ${arithmetic} |`
-    }),
+    ...rows.map(
+      ({ key, model, effort, boards, quality, cost, arithmetic }) =>
+        `| ${key} | ${model} | ${effort} | ${boards} | ${quality} | ${cost} | ${arithmetic} |`,
+    ),
   ].join("\n")
+
+/** Markdown for the record table of one harness: each role's route with its evidence strings. */
+export const renderRecordTable = (routes: ReadonlyArray<RecordedRoute>): string =>
+  recordTable(
+    routes.map((route) => ({
+      ...route,
+      ...recordFor(route.key, route.model, route.effort),
+      boards: ROLE_BOARDS[route.key].join(", "),
+    })),
+  )
+
+/**
+ * The record of a Claude Code route, whose tier rests on the index per effort (E13): the arena
+ * boards hold no row of the models the tiers run.
+ */
+const claudeRecord = ({ roleTask, model, effort }: Route) => {
+  const name = MODEL_NAME[model] ?? model
+  const index = indexAt(name, effort)
+  const cost = costAt(name, effort)
+  return {
+    key: roleTask,
+    model,
+    effort,
+    boards: "E13",
+    quality: index === undefined ? "E13 none" : `E13 ${indexText(index)}`,
+    cost: cost === undefined ? `E2 none at ${effort}` : `E2 ${dollars(cost)} at ${effort}`,
+    arithmetic:
+      index === undefined || cost === undefined
+        ? "n/a"
+        : `Index ${indexText(index)} / ${cost} = ${markedCell(grouped(index.score / cost), index.mark)} per $`,
+  }
+}
 
 /** The arena.ai boards, whose rows {@link ROWS} holds. */
 export const ARENA_BOARDS: ReadonlyArray<ArenaBoardId> = [
@@ -756,79 +841,177 @@ export const renderJoined = (): string =>
     ),
   ].join("\n")
 
-/** The Claude Code models of the effort computation, as the route table names them. */
-const CLAUDE_MODELS = ["haiku", "sonnet"] as const
+/** What the basis of an estimated component is called in the docs. */
+const ESTIMATE_LABEL: Readonly<Record<Exclude<ScoreBasis, "publisher">, string>> = {
+  "aa-ratio": "AA ratio",
+  curve: "curve",
+  calibrated: "calibrated",
+}
 
-const levels = (name: string): string =>
-  [...EFFORT_CHOICES, "max" as const]
-    .map((effort) => {
-      const score = frontierCodeAt(name, effort)
-      const cost = costAt(name, effort)
-      const mark = effort === "max" ? " (never chosen)" : ""
-      return score === undefined || cost === undefined
-        ? `| ${effort}${mark} | ${score ?? "-"} | ${cost === undefined ? "-" : dollars(cost)} | - |`
-        : `| ${effort}${mark} | ${score} | ${dollars(cost)} | ${grouped(score / cost)} |`
-    })
-    .join("\n")
+/** A number with the mark of an estimate, which has one decimal and never reads as a measurement. */
+const markedCell = (value: string, mark: "measured" | "estimated"): string =>
+  mark === "estimated" ? `${value} est.` : value
 
 /**
- * Markdown for the Claude Code effort computation: FrontierCode 2.0 (1 of 3 components), cost and
- * points per dollar at each effort for each model, and the effort each role takes.
+ * Markdown for the index at every effort joined with the subscription cost: each component, the
+ * index, which components are estimated and how, and the index points per dollar. Only a variant
+ * with FrontierCode at the effort and an index at max has rows.
+ */
+export const renderEffortIndex = (): string =>
+  [
+    "| Harness | Model | Effort | FrontierCode 2.0 | Terminal-Bench 4.1 | SWE-Atlas-QnA | Index | Estimated components | Plan cost per task | Index points per dollar |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ...frontierCodePairs().flatMap(({ harness, model }) =>
+      GRID.flatMap((effort) => {
+        const index = CODING_INDEX.at(harness, model, effort)
+        if (index === undefined) return []
+        const value = (score: number, mark: "measured" | "estimated") =>
+          markedCell(mark === "estimated" ? score.toFixed(1) : String(shown(score)), mark)
+        const parts = COMPONENTS.map((name) => {
+          const { score, mark } = index.components[name]
+          return value(score, mark)
+        })
+        const estimated = index.estimated.map((name) => {
+          const { basis } = index.components[name]
+          return `${BENCHMARKS[name].replace(/ \(.*/, "")} (${basis === "publisher" ? "" : ESTIMATE_LABEL[basis]})`
+        })
+        const cost = subscriptionCost(model, effort)
+        return [
+          `| ${harness} | ${model} | ${effort} | ${parts.join(" | ")} | ${value(index.score, index.mark)} | ${estimated.join(", ") || "none"} | ${cost === undefined ? "-" : dollars(cost)} | ${cost === undefined ? "-" : markedCell(grouped(index.score / cost), index.mark)} |`,
+        ]
+      }),
+    ),
+  ].join("\n")
+
+/**
+ * Markdown for what the estimates rest on: the fitted curve per component, how far it lands from
+ * the variants AA ran when their model is left out of the fit, and the calibration per harness.
+ */
+export const renderEstimates = (): string => {
+  const { curve, misses } = CODING_INDEX
+  const error = (label: string, of: (miss: (typeof misses)[number]) => number): string => {
+    const gaps = misses
+      .map((miss) => ({ miss, gap: of(miss) - miss.actual }))
+      .toSorted((a, b) => Math.abs(b.gap) - Math.abs(a.gap))
+    const [worst] = gaps
+    const average = gaps.reduce((sum, { gap }) => sum + Math.abs(gap), 0) / gaps.length
+    return worst === undefined
+      ? `| ${label} | - | - |`
+      : `| ${label} | ${average.toFixed(1)} | ${Math.abs(worst.gap).toFixed(1)} (${worst.miss.model} at ${worst.miss.effort}: ${worst.miss.actual.toFixed(1)} run, ${of(worst.miss).toFixed(1)} from the curve) |`
+  }
+  const harnesses = [...new Set(frontierCodePairs().map(({ harness }) => harness))]
+  return [
+    `The curve, fitted on ${misses.length} variants:`,
+    "",
+    "| Component | k |",
+    "| --- | --- |",
+    ...COMPONENTS.map((name) => `| ${BENCHMARKS[name]} | ${curve?.[name].toFixed(2) ?? "-"} |`),
+    "",
+    "Its error in index points, each model left out of the fit in turn:",
+    "",
+    "| What the curve carries | Mean | Worst |",
+    "| --- | --- | --- |",
+    error("All three components", ({ estimated }) => estimated),
+    error(
+      "Terminal-Bench and SWE-Atlas-QnA, as the table above uses it",
+      ({ estimatedTwo }) => estimatedTwo,
+    ),
+    "",
+    "The calibration, the publisher's score over AA's at max:",
+    "",
+    "| Harness | Component | Mean ratio | Models |",
+    "| --- | --- | --- | --- |",
+    ...harnesses.flatMap((harness) =>
+      COMPONENTS.filter((name) => name !== "frontierCode").flatMap((name) => {
+        const ratios = CODING_INDEX.calibration(harness, name)
+        if (ratios.length === 0) return []
+        const average = ratios.reduce((sum, { ratio }) => sum + ratio, 0) / ratios.length
+        return [
+          `| ${harness} | ${BENCHMARKS[name]} | ${average.toFixed(2)} | ${ratios.map(({ model, ratio }) => `${model} ${ratio.toFixed(2)}`).join(", ")} |`,
+        ]
+      }),
+    ),
+  ].join("\n")
+}
+
+const rulesOf = (tier: Tier) => {
+  const model = TIER_MODELS[tier]
+  const choice = tierChoice(tier, MODEL_NAME[model] ?? model)
+  return `| ${tier} | ${model} | ${TIER_EFFORTS[tier]} | ${choice?.effort ?? "none"} | ${choice?.rule ?? "no data"} |`
+}
+
+const tierRoles = (tier: Tier): string =>
+  ROUTES.filter((route) => route.tier === tier)
+    .map(({ roleTask }) => roleTask)
+    .join(", ") || "none: the root picks it per launch"
+
+/**
+ * Markdown for the Claude Code effort computation: the index (E13), cost and points per dollar at
+ * each effort for each model a tier runs, the effort each tier takes and the roles of each tier.
  */
 export const renderEfforts = (): string => {
-  const perModel = CLAUDE_MODELS.map((alias) => {
-    const name = MODEL_NAME[alias] ?? alias
-    const index = indexAtMax(name)
-    return [
+  const models = [...new Set(Object.values(TIER_MODELS))].map((alias) => MODEL_NAME[alias] ?? alias)
+  const perModel = models.map((name) =>
+    [
       `#### ${name}`,
       "",
-      `Index at max ${index ?? "none"} (E1, the model's choice). FrontierCode 2.0 is measured at every level and is 1 of 3 components of that index; it is the signal for the effort, crossed with the MyPriors cost per task.`,
-      "",
-      "| Effort | FrontierCode 2.0 (1 of 3 components) | E2 cost | Points per dollar |",
+      "| Effort | Index (E13) | E2 cost | Index points per dollar |",
       "| --- | --- | --- | --- |",
-      levels(name),
-    ].join("\n")
-  })
-  const groups = new Map<string, { roles: string[]; line: string }>()
-  for (const { roleTask, model } of ROUTES) {
-    const choice = effortChoice(roleTask, MODEL_NAME[model] ?? model)
-    const line = `${model} | ${choice?.effort ?? "none"} | ${choice?.rule ?? "no data"}`
-    const group = groups.get(line) ?? { roles: [], line }
-    group.roles.push(roleTask)
-    groups.set(line, group)
-  }
-  const perRole = [
-    "| Roles | Model | Effort | Rule |",
-    "| --- | --- | --- | --- |",
-    ...[...groups.values()].map(({ roles, line }) => `| ${roles.join(", ")} | ${line} |`),
-  ].join("\n")
-  return [...perModel, "#### Per role", perRole].join("\n\n")
+      ...GRID.map((effort) => {
+        const index = indexAt(name, effort)
+        const cost = costAt(name, effort)
+        const value =
+          index === undefined || cost === undefined
+            ? "-"
+            : markedCell(grouped(index.score / cost), index.mark)
+        return `| ${effort}${effort === "max" ? " (never chosen)" : ""} | ${index === undefined ? "-" : indexText(index)} | ${cost === undefined ? "-" : dollars(cost)} | ${value} |`
+      }),
+    ].join("\n"),
+  )
+  return [
+    ...perModel,
+    "#### Per tier",
+    [
+      "| Tier | Model | Effort | Derived | Rule |",
+      "| --- | --- | --- | --- | --- |",
+      ...Tier.literals.map(rulesOf),
+    ].join("\n"),
+    [
+      "| Tier | Roles |",
+      "| --- | --- |",
+      ...Tier.literals.map((tier) => `| ${tier} | ${tierRoles(tier)} |`),
+    ].join("\n"),
+  ].join("\n\n")
 }
 
 /** The Claude Code models of the root, as the settings key them. */
 const ROOT_MODELS: ReadonlyArray<readonly [string, string]> = [
   ["claude-fable-5-2", "Claude Fable 5.2"],
+  ["claude-opus-5-6", "Claude Opus 5.6"],
+  ["claude-sonnet-5-6", "Claude Sonnet 5.6"],
   ["claude-opus-5-5", "Claude Opus 5.5"],
   ["claude-sonnet-5-5", "Claude Sonnet 5.5"],
 ]
 
 /**
  * Markdown for what the evidence says about the root's effort per model, beside the effort setup
- * writes (`rootEfforts`, the maintainer's choice, never derived here): the heavy rule over
- * FrontierCode 2.0 (1 of 3 components) and E2.
+ * writes (`rootEfforts`, the maintainer's choice, never derived here): the rule of the heavy tier
+ * ({@link tierChoice}) over the index per effort (E13) and E2.
  */
 export const renderRootEfforts = (rootEfforts: Readonly<Record<string, string>>): string =>
   [
-    "| Model | medium | high | xhigh | max (never chosen) | Heavy rule picks | Setup writes |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
+    "| Model | low | medium | high | xhigh | max (never chosen) | Heavy rule picks | Setup writes |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ...ROOT_MODELS.map(([setting, name]) => {
       const cell = (effort: string): string => {
-        const score = frontierCodeAt(name, effort)
+        const index = indexAt(name, effort)
         const cost = costAt(name, effort)
-        return score === undefined || cost === undefined ? "-" : `${score} at ${dollars(cost)}`
+        return index === undefined || cost === undefined
+          ? "-"
+          : `${indexText(index)} at ${dollars(cost)}`
       }
-      const pick = heavyEffort(name)
-      return `| ${name} | ${cell("medium")} | ${cell("high")} | ${cell("xhigh")} | ${cell("max")} | ${pick ?? "none"} | ${rootEfforts[setting] ?? "none"} |`
+      const pick = tierChoice("heavy", name)?.effort
+      return `| ${name} | ${GRID.map(cell).join(" | ")} | ${pick ?? "none"} | ${rootEfforts[setting] ?? "none"} |`
     }),
   ].join("\n")
 
@@ -877,20 +1060,17 @@ export const renderRecords = (): string => {
   return [
     [
       "Pi, provider `openai-codex`, and native Codex (`agents/*.toml` runs the same rows)",
-      pi("openai-codex"),
+      renderRecordTable(pi("openai-codex")),
     ],
     [
       "Claude Code (the root is the session's own model, outside the table)",
-      ROUTES.map(({ roleTask, model, effort }) => ({ key: roleTask, model, effort })),
+      recordTable(ROUTES.map(claudeRecord)),
     ],
-    ["Pi, provider `minimax`", pi("minimax")],
-    ["Pi, provider `zai`", pi("zai")],
-    ["Pi, provider `kimi-coding-global`", pi("kimi-coding-global")],
-    ["Pi, provider `opencode-go`", pi("opencode-go")],
+    ["Pi, provider `minimax`", renderRecordTable(pi("minimax"))],
+    ["Pi, provider `zai`", renderRecordTable(pi("zai"))],
+    ["Pi, provider `kimi-coding-global`", renderRecordTable(pi("kimi-coding-global"))],
+    ["Pi, provider `opencode-go`", renderRecordTable(pi("opencode-go"))],
   ]
-    .map(
-      ([title, routes]) =>
-        `#### ${title as string}\n\n${renderRecordTable(routes as ReadonlyArray<RecordedRoute>)}`,
-    )
+    .map(([title, table]) => `#### ${title}\n\n${table}`)
     .join("\n\n")
 }

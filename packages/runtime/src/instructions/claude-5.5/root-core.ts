@@ -1,10 +1,3 @@
-import delegating from "./root/delegating.md" with { type: "text" }
-import dispatch from "./root/dispatch.md" with { type: "text" }
-import identity from "./root/identity.md" with { type: "text" }
-import taskList from "./root/task-list.md" with { type: "text" }
-import precedence from "./shared/precedence.md" with { type: "text" }
-import writing from "./shared/writing.md" with { type: "text" }
-
 /**
  * The file of `shared/` that holds the order of precedence, as a path relative to `root/` and to
  * `specialist/`. The root core and the specialist text both embed it, so the rule has one source.
@@ -38,11 +31,3 @@ export const ROOT_CORE_FILES: ReadonlyArray<string> = [
   "dispatch.md",
   "task-list.md",
 ]
-
-/**
- * The core of the root rules: the text of {@link ROOT_CORE_FILES} joined as the root prompt joins
- * it.
- */
-export const ROOT_CORE: string = [identity, precedence, writing, delegating, dispatch, taskList]
-  .map((text) => text.trim())
-  .join("\n\n")

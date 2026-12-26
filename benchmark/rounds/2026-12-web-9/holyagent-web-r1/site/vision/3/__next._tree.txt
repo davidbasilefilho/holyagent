@@ -1,0 +1,7 @@
+:HL["/_next/static/chunks/0_6z77ptw_tlx.css","style"]
+:HL["/_next/static/media/outfit_latin_wght_normal-s.p.3l9rzm26h_u0r.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/chunks/1s82il4nmpwsc.css","style"]
+3:[["children",{"s":"__PAGE__","h":160}]]
+2:[["children",{"s":"3","h":96,"c":"$Q3"}]]
+1:[["children",{"s":"vision","h":96,"c":"$Q2"}]]
+0:{"b":"rorIdaEyK5N_MTIP3k2_G","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

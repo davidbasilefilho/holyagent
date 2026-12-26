@@ -1,7 +1,7 @@
 /**
  * The checks that stop a refresh from turning a blocked or changed source into `missing` cells
- * (docs/routing-data-refresh.md, "If a source blocks or changes"). A `missing` cell says the
- * publisher has no such row; a page that did not load, a table that came back empty and a model
+ * (docs/maintain/routing-data-refresh.md, "If a source blocks or changes"). A `missing` cell says
+ * the publisher has no such row; a page that did not load, a table that came back empty and a model
  * that vanished from a table say nothing about the publisher, so each one fails the refresh before
  * any CSV is written.
  */
@@ -80,17 +80,18 @@ const holders = (text: string, valueColumn: string, partColumn: string | undefin
 /** The CSV files a refresh is about to replace, as text; a file that does not exist is absent. */
 export interface Previous {
   readonly components?: string | undefined
+  readonly aaComponents?: string | undefined
   readonly cost?: string | undefined
 }
 
 /**
- * Fails when a model that has a value in the current CSVs (a component score per benchmark, or a
- * cost) has none in the new ones: its source renamed it, dropped it or came back incomplete. A
- * source that really dropped a model is accepted by building into a new `outdir`.
+ * Fails when a model that has a value in the current CSVs (a publisher's or AA's score per
+ * benchmark, or a cost) has none in the new ones: its source renamed it, dropped it or came back
+ * incomplete. A source that really dropped a model is accepted by building into a new `outdir`.
  */
 export const checkModelsKept = (
   previous: Previous,
-  next: { readonly components: string; readonly cost: string },
+  next: { readonly components: string; readonly aaComponents: string; readonly cost: string },
 ): Effect.Effect<void, SourceIncomplete> => {
   const lost: Array<string> = []
   const compare = (
@@ -109,6 +110,7 @@ export const checkModelsKept = (
     }
   }
   compare("score", previous.components, next.components, "score", "benchmark")
+  compare("AA score", previous.aaComponents, next.aaComponents, "score", "benchmark")
   compare("cost", previous.cost, next.cost, "subscription_cost_usd", undefined)
   if (lost.length === 0) return Effect.void
   return Effect.fail(

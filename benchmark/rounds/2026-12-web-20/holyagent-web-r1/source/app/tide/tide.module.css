@@ -1,0 +1,497 @@
+/*
+ * The structure of the parts every vision shares: the task dialog, the messages, the bar for
+ * placing a task and the timer's controls. A vision sets the variables on its theme class and may
+ * override any rule, since its own styles are outside of this layer and so always win.
+ */
+@layer tide {
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .opening {
+    display: grid;
+    place-content: center;
+    min-height: 100dvh;
+    text-align: center;
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-weight: var(--strong);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--speed) var(--ease),
+      transform var(--speed) var(--ease);
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    &:active {
+      transform: scale(0.97);
+    }
+  }
+
+  .primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+
+    &:hover {
+      background: var(--accent-hover);
+    }
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .over {
+    z-index: 60;
+  }
+
+  .popover {
+    z-index: 30;
+  }
+
+  .tip {
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--panel);
+    font: 500 13px/18px var(--font-ui);
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity var(--speed) var(--ease),
+      transform var(--speed) var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: var(--veil);
+    transition: opacity var(--speed) var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+    }
+  }
+
+  .dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 50;
+    width: min(480px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 28px;
+    overflow-y: auto;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius-large);
+    background: var(--panel);
+    color: var(--ink);
+    font: 400 16px/24px var(--font-ui);
+    transform: translate(-50%, -50%);
+    transition:
+      opacity var(--speed) var(--ease),
+      transform var(--speed) var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: translate(-50%, -50%) var(--away);
+    }
+  }
+
+  .dialogTitle {
+    margin: 0 0 20px;
+    font: var(--strong) 26px/32px var(--font-display);
+  }
+
+  .form {
+    display: grid;
+    gap: 20px;
+  }
+
+  .field {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .label {
+    font-size: 14px;
+    font-weight: var(--strong);
+    line-height: 20px;
+  }
+
+  .input {
+    width: 100%;
+    height: 44px;
+    padding: 0 12px;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--field);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+
+    &[data-invalid] {
+      border-color: var(--danger);
+    }
+  }
+
+  .error {
+    color: var(--danger);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    min-height: 44px;
+    padding: 0 12px;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius);
+    font-size: 15px;
+    cursor: pointer;
+    transition: background-color var(--speed) var(--ease);
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    &:has([data-checked]) {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--panel);
+    }
+
+    &:has(:focus-visible) {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+  }
+
+  /* The whole option is the target, so the radio covers it and only its label is drawn. */
+  .radio {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    outline: none;
+  }
+
+  .radioDot {
+    display: none;
+  }
+
+  .number {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    height: 44px;
+    overflow: hidden;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--field);
+
+    &:focus-within {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+  }
+
+  .step {
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    &:active {
+      background: var(--line);
+    }
+
+    &[data-disabled] {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+
+  .numberInput {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    outline: none;
+  }
+
+  .select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--hover);
+    }
+  }
+
+  .selectIcon {
+    display: grid;
+  }
+
+  .menu {
+    min-width: var(--anchor-width);
+    padding: 6px;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--ink);
+    font: 400 16px/24px var(--font-ui);
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity var(--speed) var(--ease),
+      transform var(--speed) var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  .menuList {
+    max-height: min(280px, var(--available-height));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    outline: none;
+  }
+
+  .menuItem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: var(--radius);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    outline: none;
+
+    &[data-highlighted] {
+      background: var(--ink);
+      color: var(--panel);
+    }
+  }
+
+  .dialogActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .toasts {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    z-index: 70;
+    width: min(440px, calc(100vw - 24px));
+    transform: translateX(-50%);
+  }
+
+  .toast {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border: var(--border) solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--panel);
+    font: 400 15px/20px var(--font-ui);
+    transition:
+      opacity var(--speed) var(--ease),
+      transform var(--speed) var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    &[data-limited] {
+      opacity: 0;
+    }
+  }
+
+  .toastContent {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 48px;
+    padding: 4px 4px 4px 16px;
+  }
+
+  .toastTitle {
+    flex: 1;
+    margin: 0;
+    padding: 8px 0;
+  }
+
+  .toastAction {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, currentColor 18%, transparent);
+    }
+  }
+
+  .toastClose {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, currentColor 18%, transparent);
+    }
+  }
+
+  .placing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    z-index: 30;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    padding: 12px;
+    border: var(--border) solid var(--ink);
+    border-radius: var(--radius-large);
+    background: var(--panel);
+    color: var(--ink);
+    transform: translateX(-50%);
+  }
+
+  .placingText {
+    display: grid;
+    min-width: 200px;
+    margin: 0;
+    padding: 0 12px 0 4px;
+    line-height: 20px;
+
+    & span {
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  @media (width < 700px) {
+    .dialog {
+      padding: 20px;
+    }
+
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .placing {
+      width: calc(100vw - 24px);
+
+      & .placingText {
+        width: 100%;
+      }
+
+      & button {
+        flex: 1;
+        padding: 0 8px;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .button,
+    .tip,
+    .backdrop,
+    .dialog,
+    .menu,
+    .option,
+    .toast {
+      transition: none;
+    }
+
+    .button:active {
+      transform: none;
+    }
+  }
+}

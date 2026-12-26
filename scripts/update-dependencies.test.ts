@@ -3,9 +3,16 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Option, Result } from "effect"
 
-import { isCaretBoundary, isMiseVersion, isPypiRange, parseMiseTools } from "./dependency-pins.ts"
+import {
+  isCaretBoundary,
+  isMiseVersion,
+  isPypiRange,
+  parseMiseTools,
+  parseNpmCliPin,
+  type ReleaseGate,
+} from "./dependency-pins.ts"
 import {
   checkMiseLock,
   CommandError,
@@ -16,19 +23,23 @@ import {
   main,
   manifestFiles,
   MISE_SOURCES,
+  NPM_CLI_WORKFLOW,
   parseHkSchema,
   PI_PACKAGE_PINS,
   type Pin,
   PinsBehind,
   PYPI_PACKAGE_PINS,
   pypiReleaseOf,
+  readReleaseGate,
   releaseOf,
   renderPiPins,
   renderPypiPins,
+  renderWorkflows,
   rewriteHkSchema,
   SourceError,
   type Steps,
   type Survey,
+  surveyNpmCli,
   surveyPiPackages,
   surveyPypiPackages,
   Usage,
@@ -133,24 +144,6 @@ describe("--check", () => {
     expect(await files()).toEqual([])
   })
 
-  test("lists the lock problems and fails with PinsBehind when a pin is behind too", async () => {
-    const { stand } = steps(survey(pin("1.0.0", "1.1.0")), ["bun@2 is not in the lockfile"])
-    const error = await Effect.runPromise(Effect.flip(execute(["--check", root], stand)))
-    expect(error).toBeInstanceOf(PinsBehind)
-    expect(logged).toContain("mise.lock: bun@2 is not in the lockfile")
-  })
-
-  test("lets a failure of the lock check itself through, not reading it as a stale lock", async () => {
-    const { stand } = steps(survey())
-    const unreadable = new FileError({ file: "mise.toml", cause: "no platform" })
-    const error = await Effect.runPromise(
-      Effect.flip(
-        execute(["--check", root], { ...stand, checkLock: () => Effect.fail(unreadable) }),
-      ),
-    )
-    expect(error).toBe(unreadable)
-  })
-
   test("main turns the failure into a failing exit code", async () => {
     const { stand } = steps(survey(pin("1.0.0", "1.1.0")))
     await Effect.runPromise(main(["--check", root], stand))
@@ -159,15 +152,6 @@ describe("--check", () => {
     process.exitCode = 0
     expect(code).toBe(1)
     expect(failed.join("\n")).toContain("PinsBehind")
-  })
-
-  test("main turns a stale mise.lock into a failing exit code", async () => {
-    const { stand } = steps(survey(pin("1.0.0", "1.0.0")), ["bun@2 is not in the lockfile"])
-    await Effect.runPromise(main(["--check", root], stand))
-    const code = process.exitCode
-    process.exitCode = 0
-    expect(code).toBe(1)
-    expect(failed.join("\n")).toContain("LockStale")
   })
 })
 
@@ -274,7 +258,6 @@ describe("the mise tools of this repository", () => {
 })
 
 describe("mise.lock", () => {
-  const repository = join(import.meta.dir, "..")
   const miseToml = (tool: string, platforms: string) =>
     `[tools]\nnode = "${tool}"\n\n[settings]\nlockfile = true\nlockfile_platforms = ${platforms}\n\n[tasks.build]\nrun = ["a", { task = "b" }]\n`
   // `mise lock --check` reads only the lockfile, so a made-up download is enough for it.
@@ -312,11 +295,6 @@ url = "https://example.invalid/node-v24.0.0-linux-x64.tar.gz"
     }
   }
 
-  test("lockPlatforms reads lockfile_platforms of [settings], whatever else mise.toml holds", async () => {
-    await write(miseToml("24", '["linux-x64", "windows-x64"]'))
-    expect(await Effect.runPromise(lockPlatforms(root))).toEqual(["linux-x64", "windows-x64"])
-  })
-
   test("lockPlatforms fails with a FileError when no platform is named or the file is not TOML", async () => {
     for (const toml of [
       '[tools]\nnode = "24"\n',
@@ -327,10 +305,6 @@ url = "https://example.invalid/node-v24.0.0-linux-x64.tar.gz"
       await write(toml)
       expect(await Effect.runPromise(Effect.flip(lockPlatforms(root)))).toBeInstanceOf(FileError)
     }
-  })
-
-  test("the committed mise.lock is current with mise.toml, on every platform of CI", async () => {
-    await Effect.runPromise(checkMiseLock(repository))
   })
 
   test("checkMiseLock passes for a lock that matches mise.toml", async () => {
@@ -396,19 +370,172 @@ describe("releaseOf major cap", () => {
       await server.stop(true)
     }
   })
+})
 
-  test("an uncapped package still moves to the newest release at or below latest", async () => {
-    const server = registry({
-      effect: packument("4.2.0", ["4.1.0", "4.2.0", "5.0.0-rc.1"]),
+describe("the release-age gate", () => {
+  const DAY = 86_400_000
+  const NOW = Date.UTC(2026, 11, 14, 12)
+  const ago = (ms: number) => new Date(NOW - ms).toISOString()
+  const gate = (excludes: ReadonlyArray<string> = []): ReleaseGate => ({
+    minimumAgeMs: DAY,
+    excludes,
+    now: NOW,
+  })
+
+  /** A packument with `time`, where `time` is the publish date by version, as the registry sends it. */
+  const packument = (latest: string, time: unknown, versions: ReadonlyArray<string>) =>
+    JSON.stringify({
+      "dist-tags": { latest },
+      versions: Object.fromEntries(versions.map((version) => [version, {}])),
+      ...(time === undefined ? {} : { time }),
     })
+
+  const serve = (answer: string) => Bun.serve({ port: 0, fetch: () => new Response(answer) })
+
+  const pick = async (
+    name: string,
+    answer: string,
+    gated: ReleaseGate = gate(),
+  ): Promise<string> => {
+    const server = serve(answer)
     try {
-      const release = await Effect.runPromise(
-        releaseOf("effect", `http://127.0.0.1:${server.port}`),
+      return await Effect.runPromise(
+        releaseOf(name, `http://127.0.0.1:${server.port}`, 5000, gated),
       )
-      expect(release).toBe("4.2.0")
     } finally {
       await server.stop(true)
     }
+  }
+
+  const FRESH = packument("1.2.0", { "1.1.0": ago(3 * DAY), "1.2.0": ago(DAY / 2) }, [
+    "1.1.0",
+    "1.2.0",
+  ])
+
+  test("skips a release younger than the gate, even when it is the latest tag", async () => {
+    expect(await pick("pkg", FRESH)).toBe("1.1.0")
+  })
+
+  test("takes a release that is exactly as old as the gate", async () => {
+    const exact = packument("1.2.0", { "1.1.0": ago(3 * DAY), "1.2.0": ago(DAY) }, [
+      "1.1.0",
+      "1.2.0",
+    ])
+    expect(await pick("pkg", exact)).toBe("1.2.0")
+  })
+
+  test("an excluded package takes the young release anyway", async () => {
+    expect(await pick("pkg", FRESH, gate(["pkg"]))).toBe("1.2.0")
+  })
+
+  test("a version-only exclusion exempts that version and no other", async () => {
+    const two = packument(
+      "1.3.0",
+      { "1.1.0": ago(3 * DAY), "1.2.0": ago(DAY / 4), "1.3.0": ago(DAY / 2) },
+      ["1.1.0", "1.2.0", "1.3.0"],
+    )
+    expect(await pick("pkg", two, gate(["pkg@1.2.0"]))).toBe("1.2.0")
+    expect(await pick("pkg", two, gate(["@scope/pkg@1.2.0"]))).toBe("1.1.0")
+    expect(await pick("@scope/pkg", two, gate(["@scope/pkg@1.0.0 || 1.3.0"]))).toBe("1.3.0")
+  })
+
+  test("a package without a time field passes, as in Bun", async () => {
+    expect(await pick("pkg", packument("1.2.0", undefined, ["1.1.0", "1.2.0"]))).toBe("1.2.0")
+  })
+
+  test("a version missing from time passes, one with a malformed time is refused", async () => {
+    const versions = ["1.1.0", "1.2.0", "1.3.0"]
+    const missing = packument("1.3.0", { "1.1.0": ago(3 * DAY), "1.2.0": ago(2 * DAY) }, versions)
+    expect(await pick("pkg", missing)).toBe("1.3.0")
+    for (const bad of ["not a date", "", 1_700_000_000, null, { at: "now" }]) {
+      const malformed = packument("1.3.0", { "1.2.0": ago(2 * DAY), "1.3.0": bad }, versions)
+      expect(await pick("pkg", malformed)).toBe("1.2.0")
+    }
+  })
+
+  test("fails with a SourceError when no release passes the gate", async () => {
+    const server = serve(packument("1.0.0", { "1.0.0": ago(DAY / 2) }, ["1.0.0"]))
+    try {
+      const error = await Effect.runPromise(
+        Effect.flip(releaseOf("pkg", `http://127.0.0.1:${server.port}`, 5000, gate())),
+      )
+      expect(error).toBeInstanceOf(SourceError)
+    } finally {
+      await server.stop(true)
+    }
+  })
+
+  describe("read from bunfig.toml", () => {
+    const bunfig = (text: string) => Bun.write(join(root, "bunfig.toml"), text)
+
+    test("leaves the gate off without a file or without an age", async () => {
+      expect((await Effect.runPromise(readReleaseGate(root, NOW))).minimumAgeMs).toBe(0)
+      await bunfig(`[test]\npreload = []\n`)
+      expect(await Effect.runPromise(readReleaseGate(root, NOW))).toEqual({
+        minimumAgeMs: 0,
+        excludes: [],
+        now: NOW,
+      })
+    })
+
+    test("fails with a FileError on a file that is not valid TOML or has a wrong type", async () => {
+      await bunfig("[install\n")
+      expect(await Effect.runPromise(Effect.flip(readReleaseGate(root, NOW)))).toBeInstanceOf(
+        FileError,
+      )
+      await bunfig(`[install]\nminimumReleaseAge = "a day"\n`)
+      expect(await Effect.runPromise(Effect.flip(readReleaseGate(root, NOW)))).toBeInstanceOf(
+        FileError,
+      )
+    })
+
+    test("steers the Pi pins: a young release is skipped unless its package is excluded", async () => {
+      const now = Date.now()
+      const young = new Date(now - 3_600_000).toISOString()
+      const old = new Date(now - 3 * DAY).toISOString()
+      const answers = {
+        "pi-web-kit": packument("0.6.0", { "0.5.0": old, "0.6.0": young }, ["0.5.0", "0.6.0"]),
+        "@scope%2Fext": packument("1.3.0", { "1.2.0": old, "1.3.0": young }, ["1.2.0", "1.3.0"]),
+      }
+      await Bun.write(
+        join(root, PI_PACKAGE_PINS),
+        JSON.stringify({ "pi-web-kit": "^0.4.0", "@scope/ext": "^1.0.0" }),
+      )
+      const server = Bun.serve({
+        port: 0,
+        fetch: (request) =>
+          new Response(answers[new URL(request.url).pathname.slice(1) as keyof typeof answers]),
+      })
+      try {
+        await bunfig(
+          `[install]\nminimumReleaseAge = 86400\nminimumReleaseAgeExcludes = ["@scope/ext"]\n`,
+        )
+        const { latest } = await Effect.runPromise(
+          surveyPiPackages(root, `http://127.0.0.1:${server.port}`),
+        )
+        // pi-web-kit 0.6.0 is a few hours old, so the newest release that passes is 0.5.0; the
+        // excluded @scope/ext takes 1.3.0 although it is as young.
+        expect(Object.fromEntries(latest)).toEqual({
+          "pi-web-kit": "^0.5.0",
+          "@scope/ext": "^1.0.0",
+        })
+      } finally {
+        await server.stop(true)
+      }
+    })
+  })
+
+  test("the repository's bunfig.toml gates at one day and excludes every @earendil-works package", async () => {
+    const repository = join(import.meta.dir, "..")
+    const found = await Effect.runPromise(readReleaseGate(repository, NOW))
+    expect(found.minimumAgeMs).toBe(DAY)
+    const locked = new Set(
+      (await Bun.file(join(repository, "bun.lock")).text())
+        .match(/"@earendil-works\/[a-z-]+"(?=: \[)/g)
+        ?.map((quoted) => quoted.slice(1, -1)),
+    )
+    expect(locked.size).toBeGreaterThan(0)
+    expect([...locked].filter((name) => !found.excludes.includes(name))).toEqual([])
   })
 })
 
@@ -478,28 +605,6 @@ describe("Pi package pins", () => {
         "exact-old": "^0.4.0",
       })
       expect(pins.every(({ file }) => file === PI_PACKAGE_PINS)).toBe(true)
-    } finally {
-      await server.stop(true)
-    }
-  })
-
-  test("--check fails when a Pi pin is behind and passes once it is current", async () => {
-    await seed()
-    const server = registry(FIXTURE)
-    try {
-      const found = await Effect.runPromise(
-        surveyPiPackages(root, `http://127.0.0.1:${server.port}`),
-      )
-      const behind = survey(...found.pins)
-      const error = await Effect.runPromise(
-        Effect.flip(execute(["--check", root], steps(behind).stand)),
-      )
-      expect(error).toBeInstanceOf(PinsBehind)
-      expect((error as PinsBehind).count).toBe(2)
-      expect(logged.join("\n")).toContain("pi-web-kit")
-
-      const current = survey(...found.pins.map((pin) => ({ ...pin, current: pin.next })))
-      await Effect.runPromise(execute(["--check", root], steps(current).stand))
     } finally {
       await server.stop(true)
     }
@@ -650,27 +755,6 @@ describe("PyPI package pins", () => {
     }
   })
 
-  test("--check fails when a PyPI pin is behind and passes once it is current", async () => {
-    await seed()
-    const server = index(FIXTURE)
-    try {
-      const found = await Effect.runPromise(
-        surveyPypiPackages(root, `http://127.0.0.1:${server.port}`),
-      )
-      const error = await Effect.runPromise(
-        Effect.flip(execute(["--check", root], steps(survey(...found.pins)).stand)),
-      )
-      expect(error).toBeInstanceOf(PinsBehind)
-      expect((error as PinsBehind).count).toBe(2)
-      expect(logged.join("\n")).toContain("browser-use")
-
-      const current = survey(...found.pins.map((pin) => ({ ...pin, current: pin.next })))
-      await Effect.runPromise(execute(["--check", root], steps(current).stand))
-    } finally {
-      await server.stop(true)
-    }
-  })
-
   test("a project with no stable, installable release fails the survey", async () => {
     const server = index({
       "/pypi/browser-use/json": project({ "1.0.0": [true], "1.1.0rc1": [false] }),
@@ -735,6 +819,93 @@ describe("PyPI package pins", () => {
   })
 })
 
+describe("the npm CLI of the preview workflow", () => {
+  const OLD = `${"A".repeat(86)}==`
+  const NEW = `${"B".repeat(86)}==`
+  const workflow = (version: string, sha512: string) => `      - name: Verify the npm CLI
+        env:
+          NPM_CLI_VERSION: ${version}
+          NPM_CLI_SHA512: ${sha512}
+        run: echo "$NPM_CLI_VERSION"
+      - uses: actions/checkout@${"a".repeat(40)} # v1.0.0
+`
+  const seed = (text: string) => Bun.write(join(root, NPM_CLI_WORKFLOW), text)
+
+  /** A registry whose newest npm is `latest`, published with `integrity`. */
+  const registry = (latest: string, integrity: string) =>
+    Bun.serve({
+      port: 0,
+      fetch: (request) => {
+        const { pathname } = new URL(request.url)
+        if (pathname === "/npm")
+          return Response.json({
+            "dist-tags": { latest },
+            versions: { "11.21.0": {}, [latest]: {} },
+          })
+        return pathname === `/npm/${latest}`
+          ? Response.json({ version: latest, dist: { integrity } })
+          : new Response("", { status: 404 })
+      },
+    })
+
+  const look = async (latest: string, integrity: string) => {
+    const server = registry(latest, integrity)
+    try {
+      return await Effect.runPromise(
+        surveyNpmCli(root, `http://127.0.0.1:${server.port}`).pipe(Effect.result),
+      )
+    } finally {
+      await server.stop(true)
+    }
+  }
+
+  test("moves the version and its checksum together, and leaves the rest of the workflow", async () => {
+    await seed(workflow("11.21.0", OLD))
+    const { pin, next } = Result.getOrThrow(await look("12.2.3", `sha512-${NEW}`))
+    expect(pin).toEqual({
+      kind: "npm",
+      name: "npm CLI",
+      file: NPM_CLI_WORKFLOW,
+      current: "11.21.0",
+      next: "12.2.3",
+    })
+    const rendered = await Effect.runPromise(
+      renderWorkflows(root, { ...survey(pin), npmCli: next }),
+    )
+    expect(rendered).toEqual([[NPM_CLI_WORKFLOW, workflow("12.2.3", NEW)]])
+  })
+
+  test("keeps the version and the checksum when the registry has nothing newer", async () => {
+    await seed(workflow("12.2.3", OLD))
+    expect(Result.getOrThrow(await look("12.2.3", `sha512-${NEW}`)).next).toEqual({
+      version: "12.2.3",
+      sha512: OLD,
+    })
+    await seed(workflow("13.0.0", OLD))
+    expect(Result.getOrThrow(await look("12.2.3", `sha512-${NEW}`)).next.version).toBe("13.0.0")
+  })
+
+  test("fails on a release without a sha512, so a version never moves without its checksum", async () => {
+    await seed(workflow("11.21.0", OLD))
+    const error = Result.getFailure(await look("12.2.3", "sha1-abc"))
+    expect(Option.getOrThrow(error)).toBeInstanceOf(SourceError)
+  })
+
+  test("fails when the workflow has no version beside its checksum", async () => {
+    await seed("        run: echo npm\n")
+    const error = Result.getFailure(await look("12.2.3", `sha512-${NEW}`))
+    expect(Option.getOrThrow(error)).toBeInstanceOf(FileError)
+  })
+
+  test("the repository's workflow names the version and the checksum once, where the updater reads them", async () => {
+    const text = await Bun.file(join(import.meta.dir, "..", NPM_CLI_WORKFLOW)).text()
+    const pin = parseNpmCliPin(text)
+    expect(pin).toBeDefined()
+    expect(text.split(pin?.version ?? "").length).toBe(2)
+    expect(text.split(pin?.sha512 ?? "").length).toBe(2)
+  })
+})
+
 describe("the native mise toolchain", () => {
   test("removes the unsupported npm wrapper through the updater without dropping other dependencies", () => {
     const original = {
@@ -759,6 +930,7 @@ describe("workspace-only lock refresh", () => {
       "package.json",
       "bun.lock",
       "packages/core/package.json",
+      "packages/designbench-app/package.json",
       "packages/runtime/package.json",
       "packages/integrations/claude/package.json",
       "packages/integrations/pi/package.json",

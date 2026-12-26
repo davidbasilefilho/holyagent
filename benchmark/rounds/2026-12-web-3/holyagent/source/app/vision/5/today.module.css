@@ -1,0 +1,446 @@
+/*
+ * Today: a title row, the stream (a pale groove with the hours beside it) and the pile.
+ * On a phone the pile is a bowl docked above the tab bar; from 1180 px it becomes a column
+ * to the left of the stream.
+ */
+
+.today {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 12px 0;
+}
+
+.header {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: var(--w-heavy);
+  line-height: 1;
+}
+
+.brandMark {
+  width: 32px;
+  height: 24px;
+}
+
+.brandA {
+  fill: #ffc9a9;
+  stroke: #8f3a10;
+  stroke-width: 2;
+}
+
+.brandB {
+  fill: #b3def8;
+  stroke: #1e5e94;
+  stroke-width: 2;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: var(--w-heavy);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.summary {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+/* The bar that replaces the summary while a pebble is picked up with the keyboard. */
+
+.carryBar {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 24px 28px 24px 28px;
+  background: var(--paper);
+}
+
+.carryText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.carryText strong {
+  font-weight: var(--w-heavy);
+}
+
+.carryButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.carryButtons > button {
+  min-height: 40px;
+}
+
+.carryButtons > button[aria-label] {
+  width: 40px;
+  padding: 0;
+}
+
+.carryButtons > button:not([aria-label]) {
+  padding-inline: 14px;
+}
+
+/* The board: stream and pile. */
+
+.board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  margin-inline: -4px;
+  padding-inline: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink2) transparent;
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  padding-block: 14px 28px;
+}
+
+.gutter {
+  position: relative;
+}
+
+.hour,
+.nowChip {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  margin-top: -9px;
+  font-size: 0.78125rem;
+  font-weight: var(--w-semi);
+  line-height: 18px;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+
+.nowChip {
+  right: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: var(--w-heavy);
+}
+
+.groove {
+  position: relative;
+  border-radius: 28px;
+  background: var(--groove);
+  box-shadow: inset 0 3px 0 rgb(75 53 113 / 0.12);
+}
+
+.hourLine {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 0;
+  border-top: 2px dotted rgb(75 53 113 / 0.32);
+}
+
+.slots {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  left: 6px;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 320ms var(--spring);
+  }
+}
+
+.streamEmpty {
+  position: absolute;
+  top: 40%;
+  right: 24px;
+  left: 24px;
+  margin: 0;
+  color: var(--ink2);
+  text-align: center;
+}
+
+.nowLine {
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  height: 2px;
+  background: var(--ink);
+  pointer-events: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 4px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+}
+
+/* The slot a dragged or carried pebble would take. */
+
+.preview {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  left: 6px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0 12px;
+  padding: 0 18px;
+  overflow: hidden;
+  border: 3px dashed var(--edge);
+  border-radius: 30px 36px 28px 34px;
+  background: color-mix(in srgb, var(--fill) 60%, var(--groove));
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: var(--w-semi);
+  pointer-events: none;
+
+  &[data-blocked] {
+    border-color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 16%, var(--groove));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 160ms var(--spring);
+  }
+}
+
+.previewTime {
+  white-space: nowrap;
+}
+
+.previewWarn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+  font-weight: var(--w-heavy);
+}
+
+/* The pile. */
+
+.pile {
+  flex: none;
+  margin-inline: -12px;
+  padding: 12px 0 14px;
+  border-radius: 32px 36px 0 0;
+  background: var(--sand);
+  color: var(--ink);
+
+  &[data-over] {
+    background: var(--groove);
+    outline: 3px dashed var(--ink);
+    outline-offset: -8px;
+  }
+
+  &[data-empty] {
+    padding-bottom: 12px;
+  }
+}
+
+.pileHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding-inline: 20px;
+}
+
+.pileTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--w-heavy);
+  line-height: 1.3;
+}
+
+.pileHint {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 0.8125rem;
+}
+
+.pileList {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 16px 8px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink2) transparent;
+}
+
+.pileItem {
+  flex: none;
+  width: min(208px, 80cqi);
+  scroll-snap-align: start;
+}
+
+/*
+ * Below 300 px (a 375 px phone at 200% zoom) the stream gives its gutter, its padding and its
+ * row buttons back to the pebbles. A tap on a pebble still opens it for editing, which holds
+ * Remove, and the Focus tab holds the timer.
+ */
+@container pebble (max-width: 299px) {
+  .today {
+    padding-inline: 8px;
+  }
+
+  .pile {
+    margin-inline: -8px;
+  }
+
+  .timeline {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  .hour {
+    right: 4px;
+    width: min-content;
+    margin-top: -11px;
+    font-size: 0.6875rem;
+    line-height: 1.05;
+    text-align: right;
+    white-space: normal;
+  }
+
+  /* The now line stays; its time chip has no room beside it. */
+  .nowChip {
+    display: none;
+  }
+
+  .hourLine {
+    right: 10px;
+    left: 10px;
+  }
+
+  .slot,
+  .preview {
+    right: 4px;
+    left: 4px;
+  }
+
+  .preview {
+    padding-inline: 12px;
+  }
+}
+
+@container pebble (min-width: 720px) {
+  .today {
+    padding: 0;
+  }
+
+  .pile {
+    margin-inline: 0;
+    border-radius: 36px 40px 32px 32px;
+  }
+
+  .scroller {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+@container pebble (min-width: 1180px) {
+  .board {
+    display: grid;
+    grid-template-columns: 212px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .pile {
+    display: flex;
+    flex-direction: column;
+    order: -1;
+    min-height: 0;
+    margin-top: 14px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    overflow: hidden;
+    border-radius: 36px 40px 32px 32px;
+  }
+
+  .pileHead {
+    display: block;
+    padding-inline: 18px;
+  }
+
+  .pileList {
+    flex-direction: column;
+    flex: 1;
+    gap: 14px;
+    padding: 12px 12px 8px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .pileItem {
+    width: auto;
+  }
+}

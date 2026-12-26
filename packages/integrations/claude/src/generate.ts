@@ -1,13 +1,15 @@
 import { join } from "node:path"
 
+import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
+import { PLUGIN_VERSION_FILE } from "@holyagent/core/setup/plugin-copy.ts"
+import { CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
-import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
-import { BASE_AGENTS } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
+  instructionsFile,
   type SkillFile,
   skillFiles,
   skillCategories,
@@ -19,10 +21,10 @@ import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentFiles } from "./agents.ts"
 import {
+  CLAUDE_FAMILY,
   DIST_DIRECTORY,
   type GeneratedFile,
   generatedNote,
-  INSTRUCTIONS_DIRECTORY,
   jsonText,
   noteInFrontmatter,
   PLUGIN_NAME,
@@ -101,12 +103,18 @@ interface Plugin {
   readonly description: string
 }
 
-/** A plugin's manifest, `.claude-plugin/plugin.json` at its folder's root. */
+/**
+ * A plugin's manifest, `.claude-plugin/plugin.json` at its folder's root. Neither it nor the
+ * marketplace entry names a version: Claude Code installs an update only when the version it
+ * computes changes, and with none named that is the commit, so every push to a channel reaches the
+ * people on it. With one named, two builds of the same version are one to it and the update of a
+ * development install does nothing
+ * (https://code.claude.com/docs/en/plugins/loading#versions-and-updates).
+ */
 const pluginManifest = ({ name, description }: Plugin): GeneratedFile => ({
   path: `${pluginDirectory(name)}/.claude-plugin/plugin.json`,
   content: jsonText({
     name,
-    version: packageJson.version,
     description,
     author: { name: "davidbasilefilho" },
     license: "Apache-2.0",
@@ -114,14 +122,14 @@ const pluginManifest = ({ name, description }: Plugin): GeneratedFile => ({
 })
 
 /**
- * The root plugin's manifest and settings, and the marketplace, which lists the root plugin and
+ * The root plugin's manifest and version file, and the marketplace, which lists the root plugin and
  * then each category plugin, every one a sibling folder below {@link DIST_DIRECTORY}.
  */
 const manifests = (categories: ReadonlyArray<Plugin>): ReadonlyArray<GeneratedFile> => {
   const plugins = [{ name: PLUGIN_NAME, description: DESCRIPTION }, ...categories]
   return [
     pluginManifest({ name: PLUGIN_NAME, description: DESCRIPTION }),
-    { path: inPlugin("settings.json"), content: jsonText({ agent: PLUGIN_NAME }) },
+    { path: inPlugin(PLUGIN_VERSION_FILE), content: `${packageJson.version}\n` },
     {
       path: MARKETPLACE_PATH,
       content: jsonText({
@@ -132,7 +140,6 @@ const manifests = (categories: ReadonlyArray<Plugin>): ReadonlyArray<GeneratedFi
           name,
           source: `./${pluginDirectory(name)}`,
           description,
-          version: packageJson.version,
         })),
       }),
     },
@@ -268,13 +275,31 @@ const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
  * The one source of the shared design core, relative to the repository root: the Claude family's
  * copy of the runtime's {@link DESIGN_CORE_PATH}.
  */
-export const DESIGN_CORE_FILE = `${INSTRUCTIONS_DIRECTORY}/${DESIGN_CORE_PATH}`
+export const DESIGN_CORE_FILE = instructionsFile(CLAUDE_FAMILY, DESIGN_CORE_PATH)
+
+const AUDIT_SECTION = /^## Auditing instructions\n[\s\S]*?(?=^## |(?![\s\S]))/m
+
+const HOST_AUDIT =
+  "To audit existing text, use Claude Code's own prompt audit, which only proposes edits: `/doctor prompt-audit` for the project's instruction files and skills, and the `claude-api` skill's `prompt-audit` for system prompts and other prompt files.\n"
+
+/**
+ * The skills with the audit section of `instruction-writing` replaced by the audit Claude Code
+ * ships. The section stays in the family's source, because a host without such a command still
+ * needs it. A skill that lacks the section fails the build, so a renamed heading cannot ship both.
+ */
+export const withHostAudit = (files: ReadonlyArray<SkillFile>): ReadonlyArray<SkillFile> =>
+  files.map((file) => {
+    if (file.path !== "instruction-writing/SKILL.md") return file
+    if (!AUDIT_SECTION.test(file.content))
+      throw new Error(`${file.path} has no "Auditing instructions" section to replace`)
+    return { ...file, content: file.content.replace(AUDIT_SECTION, HOST_AUDIT) }
+  })
 
 /** The skills of the Claude family, from the runtime's shared skill generator. */
 const ownedSkills = (): Promise<ReadonlyArray<SkillFile>> =>
-  Effect.runPromise(skillFiles("claude-5.5", generatedNote)).then((files) => {
+  Effect.runPromise(skillFiles(CLAUDE_FAMILY, generatedNote)).then((files) => {
     validateOwnedSkills(files)
-    return files
+    return withHostAudit(files)
   })
 
 /**
@@ -297,7 +322,9 @@ const categoryPlugins = async (): Promise<{
   const categories = await Effect.runPromise(skillCategories())
   if (categories.some(({ name }) => name === PLUGIN_NAME))
     throw new Error(`a skill category cannot share the root plugin's name: ${PLUGIN_NAME}`)
-  const own = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+  const own = withHostAudit(
+    await Effect.runPromise(standaloneSkillFiles(CLAUDE_FAMILY, generatedNote)),
+  )
   const categoryOf = (skill: string): string =>
     categories.find(({ skills: members }) => members.includes(skill))?.name ?? ""
   return {

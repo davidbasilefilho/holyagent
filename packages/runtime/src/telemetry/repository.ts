@@ -7,10 +7,12 @@ import {
   renameSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs"
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 
+import { which } from "@holyagent/core/platform/index.ts"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
@@ -36,7 +38,7 @@ import {
   sharedMachineFile,
 } from "./machine.ts"
 import { markerSet } from "./marker.ts"
-import { EVENTS_FOLDER, optedOut, SYNCED_FILE } from "./record.ts"
+import { EVENTS_FOLDER, optedOut, SENT_FILE, SYNCED_FILE } from "./record.ts"
 import { githubRepository, type GithubRepository, remoteProblem } from "./remote.ts"
 import type { MachineInfo } from "./report.ts"
 import {
@@ -192,9 +194,7 @@ export const nullDevice = (platform: NodeJS.Platform): string =>
  */
 const programPath = (name: string, env: Env): string | undefined => {
   const entry = Object.entries(env).find(([key]) => key.toUpperCase() === "PATH")
-  return (
-    Bun.which(name, { PATH: absoluteEntries(entry?.[1] ?? ""), cwd: NEUTRAL_FOLDER }) ?? undefined
-  )
+  return which(name, { PATH: absoluteEntries(entry?.[1] ?? ""), cwd: NEUTRAL_FOLDER }) ?? undefined
 }
 
 /** What a started program returned; a program that is missing or cannot be started reads as -2. */
@@ -234,7 +234,9 @@ const runProgram = (
  * off what a repository's own files could use to run something or reach elsewhere (hooks, the file
  * system monitor, redirects, links in the working tree) and restricts the working tree to the
  * events folder: a remote's other top-level files are kept in git's objects and never written here,
- * where a reader or a program could pick them up.
+ * where a reader or a program could pick them up. Git's automatic maintenance stays in the
+ * foreground: left in the background, its repack removes object folders while the next command of
+ * the sync writes into them, and that command fails.
  */
 const IDENTITY = [
   "-c",
@@ -257,6 +259,10 @@ const IDENTITY = [
   "core.sparseCheckoutCone=false",
   "-c",
   "http.followRedirects=false",
+  "-c",
+  "maintenance.autoDetach=false",
+  "-c",
+  "gc.autoDetach=false",
 ]
 
 const git = (
@@ -628,6 +634,27 @@ const saveOutcome = (folder: string, outcome: SyncOutcome) =>
   Effect.try(() => writeFileSync(join(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(
     Effect.ignore,
   )
+
+/**
+ * Notes in {@link SENT_FILE} that a sync which began at `startedAt` (epoch milliseconds) reached
+ * the remote: the file's modification time is the start, not the end, so a record written while the
+ * sync ran still counts as unsent. The end of a cloud turn reads it (see `hasUnsent`). The file is
+ * replaced, never written through a link. A failure is ignored, because the next sync marks again.
+ */
+export const markSent = (folder: string, startedAt: number) => {
+  const file = join(folder, SENT_FILE)
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`
+  // Made new under another name and put in place in one step, so a link at `sent` is replaced and
+  // the file it points to is neither written nor given a time.
+  return Effect.try(() => {
+    writeFileSync(temporary, "", { flag: "wx", mode: 0o600 })
+    utimesSync(temporary, startedAt / 1000, startedAt / 1000)
+    renameSync(temporary, file)
+  }).pipe(
+    Effect.ensuring(Effect.try(() => rmSync(temporary, { force: true })).pipe(Effect.ignore)),
+    Effect.ignore,
+  )
+}
 
 /** What `telemetry` shows: the state of recording and of the repository. */
 export interface TelemetryStatus {
@@ -1488,7 +1515,7 @@ const pullRequest = (
       "-f",
       `base=${BRANCH}`,
       "-f",
-      "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date.",
+      "body=HolyAgent telemetry records from one machine, proposed by `holyagent-cli telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date.",
     ])
     const page = created.code === 0 ? Option.getOrUndefined(decodePull(created.stdout)) : undefined
     if (page !== undefined && PULL_PAGE.test(page.html_url)) return { pullRequest: page.html_url }
@@ -1594,6 +1621,7 @@ export const sync = (folder: string, env: Env) =>
   Effect.gen(function* () {
     if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
+    const startedAt = Date.now()
     yield* clearStaleLocks(folder)
     yield* ensureRepository(folder, env)
     // A repository with no remote takes the one chosen at setup, so this sync shares its runs.
@@ -1640,5 +1668,6 @@ export const sync = (folder: string, env: Env) =>
     const note = [skipped, published.note].filter((part) => part !== undefined).join("; ")
     const reported: Published = note === "" ? published : { ...published, note }
     yield* saveOutcome(folder, { at: new Date().toISOString(), ...reported })
+    yield* markSent(folder, startedAt)
     return { committed: changed, pushed: true, ...reported } satisfies SyncResult
   })

@@ -14,10 +14,10 @@ import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { firstNonEmpty } from "@holyagent/core/config/environment.ts"
-import { userConfigFile } from "@holyagent/core/config/user-file.ts"
+import { holyagentHome, userConfigFile } from "@holyagent/core/config/user-file.ts"
 import { Data, Effect, Schema } from "effect"
 
-import { EVENTS_FOLDER, harnessOf, telemetryFolder } from "./folder.ts"
+import { claudeDefaultFolder, EVENTS_FOLDER, harnessOf } from "./folder.ts"
 import { MAX_FILE_BYTES, sizeOf } from "./limits.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -68,7 +68,7 @@ const decodeFile = Schema.decodeUnknownOption(Schema.fromJsonString(MachineFile)
  * bare process) keeps the id of the telemetry folder alone, as before.
  */
 export const sharedMachineFile = (env: Env): string | undefined =>
-  firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined
+  (holyagentHome(env) ?? firstNonEmpty(env["HOME"], env["USERPROFILE"])) === undefined
     ? undefined
     : join(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE)
 
@@ -95,37 +95,35 @@ export const readMachineId = (folder: string, shared?: string): Effect.Effect<st
 
 const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12)
 
-// The file is written whole under a temporary name and then put in place in one step, so a process
-// that starts at the same moment reads either no file or a complete one, never half of one. A new
-// file is linked (it fails when one appeared meanwhile, and that one stands); a damaged one is
-// replaced. A folder on a file system without hard links gets the file by exclusive creation
-// instead, which also leaves the first one standing when two processes race. Gives the id the file
-// holds afterwards: the one asked for, or the one a racing process put there first.
-const place = (
-  file: string,
-  id: string,
-  replace: boolean,
-): Effect.Effect<string, MachineFailed> => {
+// The file is written whole under a temporary name and then linked into place in one step, so a
+// process that starts at the same moment reads either no file or a complete one, never half of one.
+// Linking fails when a file is there already, and that file stands: two processes that found none
+// at the same moment end with the id of whichever linked first, so the caller's earlier look at the
+// file never turns into an overwrite. Only a file that is there and cannot be read as an id is
+// replaced, and a folder's own copy when `replace` asks for it (the folder puts it right to the id
+// every harness agrees on). A folder on a file system without hard links gets the file by exclusive
+// creation instead, which also leaves the first one standing. Gives the id the file holds
+// afterwards: the one asked for, or the one a racing process put there first.
+const place = (file: string, id: string, replace = false): Effect.Effect<string, MachineFailed> => {
   const temporary = `${file}.${process.pid}.${newId()}`
   const body = JSON.stringify({ id, createdAt: new Date().toISOString() })
-  const put = replace
-    ? Effect.try({
-        try: () => renameSync(temporary, file),
-        catch: (cause) => new MachineFailed({ detail: String(cause) }),
-      })
-    : Effect.try({
-        try: () => linkSync(temporary, file),
-        catch: (cause) => cause as NodeJS.ErrnoException,
-      }).pipe(
-        Effect.catch((error) =>
-          error.code === "EEXIST"
-            ? Effect.fail(new MachineFailed({ detail: String(error) }))
-            : Effect.try({
-                try: () => writeFileSync(file, body, { flag: "wx" }),
-                catch: (cause) => new MachineFailed({ detail: String(cause) }),
-              }),
-        ),
-      )
+  const put = Effect.try({
+    try: () => linkSync(temporary, file),
+    catch: (cause) => cause as NodeJS.ErrnoException,
+  }).pipe(
+    Effect.catch((error) =>
+      error.code === "EEXIST"
+        ? Effect.fail(new MachineFailed({ detail: String(error) }))
+        : Effect.try({
+            try: () => writeFileSync(file, body, { flag: "wx" }),
+            catch: (cause) => new MachineFailed({ detail: String(cause) }),
+          }),
+    ),
+  )
+  const overwrite = Effect.try({
+    try: () => renameSync(temporary, file),
+    catch: (cause) => new MachineFailed({ detail: String(cause) }),
+  })
   return Effect.try({
     try: () => {
       mkdirSync(dirname(file), { recursive: true })
@@ -133,16 +131,20 @@ const place = (
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) }),
   }).pipe(
-    Effect.andThen(put),
+    Effect.andThen(replace ? overwrite : put),
     Effect.map(() => id),
-    Effect.ensuring(Effect.try(() => rmSync(temporary, { force: true })).pipe(Effect.ignore)),
     Effect.catch((failure) =>
       readIdFile(file).pipe(
         Effect.flatMap((known) =>
-          known === undefined ? Effect.fail(failure) : Effect.succeed(known),
+          known !== undefined
+            ? Effect.succeed(known)
+            : existsSync(file)
+              ? Effect.as(overwrite, id)
+              : Effect.fail(failure),
         ),
       ),
     ),
+    Effect.ensuring(Effect.try(() => rmSync(temporary, { force: true })).pipe(Effect.ignore)),
   )
 }
 
@@ -230,8 +232,7 @@ export const ensureMachineId = (
   Effect.gen(function* () {
     const local = join(folder, MACHINE_FILE)
     const own = yield* readIdFile(local)
-    const alone = () =>
-      own === undefined ? place(local, newId(), existsSync(local)) : Effect.succeed(own)
+    const alone = () => (own === undefined ? place(local, newId()) : Effect.succeed(own))
     if (shared === undefined) return yield* alone()
     const common = yield* readIdFile(shared)
     if (own !== undefined && own === common) return own
@@ -239,14 +240,14 @@ export const ensureMachineId = (
     const seed = common === undefined && preferred !== undefined ? yield* preferred : undefined
     const stands =
       common ??
-      (yield* place(shared, seed ?? own ?? newId(), existsSync(shared)).pipe(
+      (yield* place(shared, seed ?? own ?? newId()).pipe(
         Effect.orElseSucceed((): string | undefined => undefined),
       ))
     if (stands === undefined) return yield* alone()
     if (stands !== own) {
       // The copy is put right once the records under the old id are safe in the new one.
       const moved = own === undefined ? Effect.void : moveRuns(folder, own, stands)
-      yield* moved.pipe(Effect.andThen(place(local, stands, existsSync(local))), Effect.ignore)
+      yield* moved.pipe(Effect.andThen(place(local, stands, true)), Effect.ignore)
     }
     return stands
   })
@@ -282,7 +283,7 @@ export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
               .map((name) => join(plugins, name, "telemetry")),
           ),
         )
-        const folders = [telemetryFolder("claude", env, ""), ...(yield* named)]
+        const folders = [claudeDefaultFolder(env), ...(yield* named)]
         const found: Array<{ readonly id: string; readonly used: boolean }> = []
         for (const candidate of folders) {
           const id = yield* readIdFile(join(candidate, MACHINE_FILE))

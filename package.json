@@ -1,6 +1,6 @@
 {
   "name": "holyagent",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   "license": "Apache-2.0",
@@ -28,15 +28,16 @@
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "^2.0.0",
+    "@axe-core/playwright": "^4.0.0",
+    "@fontsource-variable/geist-mono": "^5.0.0",
     "@opentui/core": "^0.9.0",
     "@opentui/solid": "^0.9.0",
     "@types/bun": "^1.0.0",
     "effect": "^4.0.0",
     "eslint-plugin-jsdoc": "^65.0.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.0.0",
+    "playwright": "^1.0.0",
     "solid-js": "^1.0.0",
-    "tsrs": "^7.1.0-beta.tsrs3"
+    "vite-plus": "^1.0.0"
   },
   "pi": {
     "extensions": [

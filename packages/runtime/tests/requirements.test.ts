@@ -6,6 +6,8 @@ import { Effect } from "effect"
 import { REQUIREMENT_COVERAGE } from "../src/instructions/coverage.ts"
 import {
   FAMILIES,
+  FAMILY_BASES,
+  familyFile,
   folderOf,
   GUIDE_FILE,
   INSTRUCTIONS_ROOT,
@@ -13,6 +15,7 @@ import {
   REQUIREMENTS_FOLDER,
 } from "../src/instructions/families.ts"
 import { listTree, parseRequirements, REQUIREMENT_ID } from "../src/instructions/requirements.ts"
+import { familyPaths, readFamily } from "./family-files.ts"
 
 const REPOSITORY = join(import.meta.dir, "../../..")
 
@@ -100,8 +103,8 @@ describe("requirements tree", () => {
 })
 
 describe.each(FAMILIES)("family %s", (family) => {
-  test("has a requirements file for each of its Markdown files and no other file", async () => {
-    const own = await mirroredFiles(family)
+  test("has a requirements file for each of its Markdown files, its base's included, and no other file", async () => {
+    const own = familyPaths(family).filter(isMirrored)
     const required = await mirroredFiles(REQUIREMENTS_FOLDER)
     expect({
       withoutRequirements: own.filter((file) => !required.includes(file)),
@@ -121,9 +124,7 @@ describe.each(FAMILIES)("family %s", (family) => {
   test("holds the phrase of each covering entry in the file the entry names", async () => {
     for (const [id, entry] of Object.entries(REQUIREMENT_COVERAGE[family])) {
       const path =
-        "section" in entry
-          ? join(folderOf(family), entry.section)
-          : join(REPOSITORY, entry.carriedBy)
+        "section" in entry ? familyFile(family, entry.section) : join(REPOSITORY, entry.carriedBy)
       if ("section" in entry)
         expect({ id, mirrored: isMirrored(entry.section) }).toEqual({ id, mirrored: true })
       const file = Bun.file(path)
@@ -137,32 +138,31 @@ describe.each(FAMILIES)("family %s", (family) => {
   })
 })
 
-describe("commit workflow by harness", () => {
-  test("requires the commit wrapper only in Claude Code and scopes author setup to its web sessions", async () => {
-    const claude = folderOf("claude-5.5")
-    expect(await Bun.file(join(claude, "root/identity.md")).text()).toContain(
-      "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
-    )
-    expect(await Bun.file(join(claude, "session-cloud-identity.md")).text()).toContain(
-      "holyagent-cli vcs identity --name",
-    )
-    for (const family of FAMILIES.filter((name) => name !== "claude-5.5")) {
-      const folder = folderOf(family)
-      expect(await Bun.file(join(folder, "root/identity.md")).text()).toMatch(
-        /record accepted work according to the version control rules/i,
-      )
-      expect(await Bun.file(join(folder, "root/version-control.md")).text()).toMatch(
-        /Use (?:`git commit` for commits|plain Git for commits)/,
-      )
-      for (const path of [
-        "root/identity.md",
-        "root/version-control.md",
-        "root/user-messages.md",
-        "session-cloud-identity.md",
-        "skills/state-mode/SKILL.md",
-      ]) {
-        expect(await Bun.file(join(folder, path)).text()).not.toMatch(/vcs (commit|identity)\b/)
-      }
+describe("a family that inherits", () => {
+  const inheriting = FAMILIES.flatMap((family) => {
+    const base = FAMILY_BASES[family]
+    return base === undefined ? [] : [{ family, base }]
+  })
+
+  test("holds no file that repeats its base's, so a rule both share is written once", async () => {
+    expect(inheriting.length).toBeGreaterThan(0)
+    for (const { family, base } of inheriting) {
+      const repeated: Array<string> = []
+      for (const file of await mirroredFiles(family))
+        if (readFamily(base, file) === (await text(join(folderOf(family), file))))
+          repeated.push(file)
+      expect({ family, repeated }).toEqual({ family, repeated: [] })
     }
+  })
+
+  test("gives its own file where it has one and its base's for the rest", () => {
+    expect(familyFile("claude-5.6", "root/task-list.md")).toBe(
+      join(folderOf("claude-5.6"), "root/task-list.md"),
+    )
+    expect(familyFile("claude-5.6", "root/asking.md")).toBe(
+      join(folderOf("claude-5.5"), "root/asking.md"),
+    )
+    // Without a base, a missing file is the family's own to report.
+    expect(familyFile("gpt-6", "root/absent.md")).toBe(join(folderOf("gpt-6"), "root/absent.md"))
   })
 })

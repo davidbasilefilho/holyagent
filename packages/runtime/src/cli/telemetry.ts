@@ -1,3 +1,4 @@
+import { mainScript } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
@@ -5,6 +6,7 @@ import { savedRemoteProblem } from "../telemetry/remote.ts"
 import type { TelemetryStatus } from "../telemetry/repository.ts"
 import { writeSharedRemote } from "../telemetry/shared-remote.ts"
 import { setRecording } from "../telemetry/switch.ts"
+import { printable, userApproval } from "./approval.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
@@ -13,7 +15,10 @@ import { type Call, type Command, Verbatim } from "./types.ts"
 // the bundle of a hook that only records a run never loads it.
 const repository = () => Effect.promise(() => import("../telemetry/repository.ts"))
 
-const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main)
+// The scheduler's module carries the launcher's text, so it loads the same way.
+const scheduler = () => Effect.promise(() => import("../telemetry/schedule.ts"))
+
+const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, mainScript())
 
 // The report modules load only when `telemetry report` runs, so no bundle that merely lists the
 // command carries them.
@@ -47,7 +52,7 @@ const outcome = (last: NonNullable<TelemetryStatus["lastSync"]>): string => {
   return `on ${last.branch} at ${last.at}, ${where}${last.note === undefined ? "" : `: ${last.note}`}`
 }
 
-const show = (status: TelemetryStatus) => ({
+const show = (status: TelemetryStatus, schedule: string) => ({
   recording: status.recording,
   folder: status.folder,
   machine:
@@ -58,6 +63,7 @@ const show = (status: TelemetryStatus) => ({
         : `${status.machine.name} (${status.machine.id})`,
   machines: status.machines,
   autosync: status.autosync,
+  schedule,
   runs: status.runs,
   ...(status.lastRun === undefined ? {} : { lastRun: status.lastRun }),
   repository: status.repository ? "yes" : "made at the first sync",
@@ -68,10 +74,26 @@ const show = (status: TelemetryStatus) => ({
 })
 
 const status = (call: Call) =>
-  repository().pipe(
-    Effect.flatMap(({ statusOf }) => statusOf(folderOf(call), call.env)),
-    Effect.map(show),
-  )
+  Effect.gen(function* () {
+    const { statusOf } = yield* repository()
+    const { describeSchedule } = yield* scheduler()
+    const shown = yield* statusOf(folderOf(call), call.env)
+    return show(shown, yield* describeSchedule(call.env))
+  })
+
+const OFF_USAGE = "telemetry off --user-answer <the user's words>"
+const ON_USAGE = "telemetry on --user-answer <the user's words>"
+
+// `on` and `off` write telemetry.enable, so they need the user's permission as `settings set` does.
+const RECORDING_ANSWER_NOTE =
+  "changes the telemetry.enable setting, so the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and the result shows the answer when one is given"
+
+// The user's words that approved the change, kept beside the status the result shows: as given for
+// an agent, which reads them as data, and with control characters escaped for a terminal.
+const withAnswer = <Shown extends object>(call: Call, shown: Shown, answer: string | undefined) =>
+  answer === undefined
+    ? shown
+    : { ...shown, userAnswer: call.surface === "agent" ? answer : printable(answer) }
 
 /**
  * The `telemetry` subcommands that run on every surface that has the group. The command list is
@@ -149,7 +171,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
       "the URL is also saved for the other harnesses of this machine: a harness whose repository has no origin adopts it at its next run",
       "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
-      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now",
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true`: `holyagent setup`, or the next session start, then registers one job for the machine with Bun.cron (a sync every `telemetry.syncInterval` minutes, 30 by default; in a cloud container, at the end of each turn and by a loop at that interval); `telemetry sync` shares now",
     ],
     // --adopt is the background run a recording run starts with the remote chosen at setup: it keeps
     // an origin the repository already has and keeps a failure for `telemetry` to show.
@@ -179,39 +201,42 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
           ? shown
           : {
               ...shown,
-              hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`,
+              hint: `Records are shared only when you run \`holyagent-cli telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`,
             }
       }),
   },
   {
     path: ["telemetry", "off"],
-    usage: "telemetry off",
+    usage: OFF_USAGE,
     summary:
       "Stop recording runs (sets telemetry.enable to false); records already made stay in the repository",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
     run: (call) =>
-      setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(
-        Effect.flatMap(({ hint }) =>
-          status(call).pipe(
-            Effect.map((shown) => (hint === undefined ? shown : { ...shown, hint })),
-          ),
-        ),
-      ),
+      Effect.gen(function* () {
+        const answer = yield* userApproval(call, OFF_USAGE)
+        const { hint } = yield* setRecording(call.env, harnessOf(call.env), folderOf(call), false)
+        const shown = yield* status(call)
+        return withAnswer(call, hint === undefined ? shown : { ...shown, hint }, answer)
+      }),
   },
   {
     path: ["telemetry", "on"],
-    usage: "telemetry on",
+    usage: ON_USAGE,
     summary:
       "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left, or one `telemetry off` made when the config could not be written)",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
     run: (call) =>
-      setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(
-        Effect.andThen(() => status(call)),
-      ),
+      Effect.gen(function* () {
+        const answer = yield* userApproval(call, ON_USAGE)
+        yield* setRecording(call.env, harnessOf(call.env), folderOf(call), true)
+        return withAnswer(call, yield* status(call), answer)
+      }),
   },
   {
     path: ["telemetry", "sync"],
@@ -220,18 +245,70 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is true",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync true, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour",
+      "with telemetry.autosync true, the job `holyagent setup` registered runs `telemetry scheduled` every telemetry.syncInterval minutes; in a cloud container the end of a turn with unsent records and a loop at that interval do it",
+      "also brings the job in line with the settings: a changed telemetry.syncInterval re-registers it, and it is removed when no integration has telemetry.autosync true",
     ],
     flags: {},
     stateless: true,
     positionals: 0,
     run: (call) =>
-      repository().pipe(
-        Effect.flatMap(({ sync }) => sync(folderOf(call), call.env)),
-        Effect.flatMap((result) =>
-          status(call).pipe(Effect.map((shown) => ({ ...result, ...shown }))),
-        ),
-      ),
+      Effect.gen(function* () {
+        const { sync } = yield* repository()
+        const { reconcileSchedule } = yield* scheduler()
+        // Before the sync, which may fail: the job follows the settings whatever the remote says.
+        yield* reconcileSchedule(call.env, { bootstrap: false })
+        const result = yield* sync(folderOf(call), call.env)
+        return { ...result, ...(yield* status(call)) }
+      }),
+  },
+  {
+    path: ["telemetry", "register"],
+    usage: "telemetry register",
+    summary:
+      "Register the machine's background sync job with Bun.cron when telemetry.autosync is on and none is registered, or register it again for a changed telemetry.syncInterval, as `holyagent setup` does, and remove it when no integration has telemetry.autosync on. Needs no flags",
+    notes: [
+      "the first session start or command after an upgrade starts it in the background when the job is missing or has another period, at most once per period, so no setup run is needed; it registers nothing in a cloud container, where setup starts a loop, or when this runtime has no Bun.cron or the home is not the account's own",
+      "never fails the caller: a failure is kept as one line, which `telemetry` and the next session start show, and the command exits 0",
+      "it is a run that sets the job up, so it saves its own CLI for the job to fall back on, when that CLI and everything it loads are yours alone and inside your home; no folder of the environment (CLAUDE_CONFIG_DIR, CODEX_HOME, PI_CODING_AGENT_DIR, BUN_INSTALL) is saved, the job looks only in the standard folders of your account",
+      "its own run is never recorded",
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) =>
+      Effect.gen(function* () {
+        const { describeSchedule, reconcileSchedule } = yield* scheduler()
+        yield* reconcileSchedule(call.env, { bootstrap: true })
+        return { schedule: yield* describeSchedule(call.env) }
+      }),
+  },
+  {
+    path: ["telemetry", "scheduled"],
+    usage: "telemetry scheduled",
+    summary:
+      "Sync the telemetry repository of every harness that has telemetry.autosync on, as the job `holyagent setup` registered does every telemetry.syncInterval minutes, then keep that job as the settings say. Needs no flags; the job runs it through the newest installed HolyAgent CLI",
+    notes: [
+      "each repository is synced as `telemetry sync` does, so a harness with no remote keeps its runs local; a failing repository does not stop the others, and the command exits 4 when any failed",
+      "never registers a job that is not there (`holyagent setup` and `telemetry register` do): it re-registers the job for a changed telemetry.syncInterval and removes it when no integration has telemetry.autosync true; it keeps the CLI the job saved as it is, whatever its own environment says",
+      "leaves out a harness whose telemetry.enable is false in the user config, whatever its telemetry.autosync says: the job's environment is the scheduler's bare one, so the config, not HOLYAGENT_TELEMETRY, is how recording is turned off for it",
+      "its own run is never recorded, so a machine with no other HolyAgent run gains no telemetry folder from it",
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) =>
+      Effect.gen(function* () {
+        const { scheduledRun } = yield* Effect.promise(() => import("../telemetry/scheduled.ts"))
+        const { describeSchedule } = yield* scheduler()
+        const done = yield* scheduledRun(call.env, mainScript())
+        return {
+          synced:
+            done.synced.length === 0
+              ? "no harness has telemetry.autosync on with a telemetry folder"
+              : done.synced.map(({ harness }) => harness).join(", "),
+          schedule: yield* describeSchedule(call.env),
+        }
+      }),
   },
 ]
 
@@ -240,10 +317,10 @@ export const TELEMETRY_STATUS: Command = {
   path: ["telemetry"],
   usage: "telemetry",
   summary:
-    "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on, how many runs it holds and the outcome of the last sync",
+    "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on and how it is scheduled, how many runs it holds and the outcome of the last sync",
   notes: [
-    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and nothing else: no argument, path, host or user name, environment value or content",
-    "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, in the background; `telemetry off` stops recording",
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and, for a failed run, the name of its error when it is on a fixed list of HolyAgent's own (else `Other`), and nothing else: no message, argument, path, host or user name, environment value or content",
+    "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, by the machine's background job (a cloud container's turn end and loop); `telemetry off` stops recording",
   ],
   flags: {},
   stateless: true,

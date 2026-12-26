@@ -1,4 +1,4 @@
-import { Clock, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 import { loadConfigWithSource } from "../config/load.ts"
 import { IntentId } from "../domain/ids.ts"
@@ -17,9 +17,11 @@ import {
   setStateMode,
 } from "../state/tree.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
+import { councilFor } from "./council.ts"
+import { requiresShip } from "./intent.ts"
 
 /** Where a state setting is written: the user's entry for the project (default) or this clone. */
-const SettingScope = Schema.Literals(["user", "clone"])
+export const StateScope = Schema.Literals(["user", "clone"])
 
 /** Strict operation inputs for the overview and state-mode API. */
 export const schemas = {
@@ -29,11 +31,11 @@ export const schemas = {
   handoff: Schema.Struct({ intent: Schema.optionalKey(IntentId) }),
   stateMode: Schema.Struct({
     mode: Schema.optionalKey(StateMode),
-    scope: Schema.optionalKey(SettingScope),
+    scope: Schema.optionalKey(StateScope),
   }),
   stateBranch: Schema.Struct({
     branch: Schema.optionalKey(Schema.String),
-    scope: Schema.optionalKey(SettingScope),
+    scope: Schema.optionalKey(StateScope),
   }),
 } as const
 
@@ -41,11 +43,10 @@ export const schemas = {
 export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
   Effect.gen(function* () {
     yield* decode(schemas.plan, input)
-    return yield* withState(context, "plan", "ifPresent", ({ root, directory }) =>
+    const found = yield* withState(context, "plan", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const snapshot = yield* readOpenState(directory)
         const intent = yield* resolveIntent(snapshot)
-        const at = new Date(yield* Clock.currentTimeMillis).toISOString()
         const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim()
         const requested =
           raw === undefined || raw === ""
@@ -72,28 +73,52 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
                 context.host === "pi" ? false : context.execution.workflowsAvailable,
             }
           : context.execution
-        return (
-          recommend(
-            {
-              intents: [intent],
-              assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id),
-            },
-            snapshot.specialists,
-            at,
-            execution,
-            workTreeKey(root),
-          ) ?? { action: "none" as const, reason: "no Ready Assignment can start now" }
+        const recommended = recommend(
+          {
+            intents: [intent],
+            assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id),
+          },
+          execution,
+          workTreeKey(root),
         )
+        if (recommended === undefined)
+          return {
+            root,
+            recommended: { action: "none" as const, reason: "no Ready Assignment can start now" },
+            assignments: undefined,
+          }
+        return {
+          root,
+          recommended,
+          assignments: snapshot.project.assignments.filter((row) =>
+            recommended.assignmentIds.includes(row.id),
+          ),
+        }
       }),
     )
+    if (found.assignments === undefined) return found.recommended
+    // The council is the user's opt-in; its members are listed apart from the routing. Its login
+    // checks can take seconds, so they run after the state read, which a state write fails while it
+    // is held open.
+    const council = yield* councilFor(context, found.root, found.assignments)
+    return council === undefined ? found.recommended : { ...found.recommended, council }
   })
 
-/** Returns recorded open work and the local registry. */
+/**
+ * Returns recorded open work and the local registry, with whether the project requires a ship
+ * timing on its Intents (`intents.requireShip`), for the status view to mark those without one. A
+ * config file that cannot be read counts as not required here: status stays readable, and the
+ * commands that read the config report the file.
+ */
 export const status = (context: Context, input: typeof schemas.status.Encoded) =>
   Effect.gen(function* () {
     yield* decode(schemas.status, input)
-    return yield* withState(context, "status", "ifPresent", ({ directory }) =>
-      readOpenState(directory),
+    return yield* withState(context, "status", "ifPresent", ({ root, directory }) =>
+      Effect.gen(function* () {
+        const snapshot = yield* readOpenState(directory)
+        const requireShip = yield* requiresShip(context.env, root)
+        return { ...snapshot, requireShip }
+      }),
     )
   })
 

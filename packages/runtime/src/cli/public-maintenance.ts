@@ -1,18 +1,19 @@
 import { isAbsolute, join, relative } from "node:path"
 
-import { Effect, Option, Schema } from "effect"
-
-import { version as installedVersion } from "../../../../package.json" with { type: "json" }
-import { localHolyagentPackageAt, piLocalSourcePath } from "../../../core/src/setup/pi-install.ts"
-import { type Env, homeDirectory } from "../setup/environment.ts"
-import { readJsonObject } from "../setup/json-file.ts"
+import { semverOrder } from "@holyagent/core/platform/index.ts"
+import { type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { readJsonObject } from "@holyagent/core/setup/json-file.ts"
 import {
   isHolyagentSource,
   parseNpmSource,
   piAgentDirectory,
   piSettingsFiles,
   piSettingsSources,
-} from "../setup/pi-check.ts"
+} from "@holyagent/core/setup/pi-check.ts"
+import { localHolyagentPackageAt, piLocalSourcePath } from "@holyagent/core/setup/pi-install.ts"
+import { Effect, Option, Schema } from "effect"
+
+import { version as installedVersion } from "../../../../package.json" with { type: "json" }
 import { Shell, shellLive, type ShellResult } from "../setup/shell.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { type Command, Verbatim } from "./types.ts"
@@ -99,7 +100,7 @@ export const updateInstallation = Effect.fn("updateInstallation")(function* (
   if (Option.isNone(decoded) || (target !== undefined && decoded.value !== target))
     return failure("npm did not return the requested stable HolyAgent version.")
   const version = decoded.value
-  if (Bun.semver.order(version, installedVersion) < 0)
+  if (semverOrder(version, installedVersion) < 0)
     return failure(`HolyAgent ${version} is older than the running version ${installedVersion}.`)
   if (dryRun)
     return new Verbatim(
@@ -166,10 +167,6 @@ export const PUBLIC_MAINTENANCE_COMMANDS: ReadonlyArray<Command> = [
     path: ["update"],
     usage: USAGE,
     summary: "Update the Pi package and the global HolyAgent commands together",
-    notes: [
-      "Uses the latest stable release unless --version names a published version.",
-      "Use --dry-run to check the target version without installing it.",
-    ],
     flags: { version: "string", "dry-run": "boolean" },
     stateless: true,
     positionals: 0,

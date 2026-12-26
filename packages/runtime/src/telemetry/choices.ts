@@ -1,14 +1,16 @@
 import { createInterface } from "node:readline"
 
-import { isReleaseChannel, RELEASE_CHANNEL_RULE } from "@holyagent/core/config/release-channel.ts"
+import { mainScript } from "@holyagent/core/platform/index.ts"
+import { errorMessage } from "@holyagent/core/setup/errors.ts"
+import { added, failed, hint, present, type Report, skipped } from "@holyagent/core/setup/report.ts"
 import { Context, Effect, Option } from "effect"
 
-import { homeDirectory } from "../setup/environment.ts"
-import { errorMessage } from "../setup/errors.ts"
-import { added, failed, hint, present, type Report, skipped } from "../setup/report.ts"
-import { Shell, type ShellResult } from "../setup/shell.ts"
-import { type Harness, HARNESSES, telemetryFolder } from "./folder.ts"
+import { Shell } from "../setup/shell.ts"
+import { type Discovery, discoverTelemetryRepository } from "./discover.ts"
+import { claudeDefaultFolder, type Harness, HARNESSES, telemetryFolder } from "./folder.ts"
+import { gh, LOGIN, REPOSITORY_NAME } from "./gh.ts"
 import { savedRemoteProblem } from "./remote.ts"
+import { type ReconcileOptions, reconcileSchedule, type ScheduleOutcome } from "./schedule.ts"
 import { clearSharedRemote, readSharedRemote, writeSharedRemote } from "./shared-remote.ts"
 import { setRecording, writeTelemetrySetting } from "./switch.ts"
 
@@ -16,9 +18,6 @@ type Env = Readonly<Record<string, string | undefined>>
 
 // The repository module runs git, so it loads only when a remote is set or removed.
 const repository = () => Effect.promise(() => import("./repository.ts"))
-
-/** The name of the private repository setup creates in the signed-in account. */
-export const REPOSITORY_NAME = "holyagent-telemetry"
 
 /** Where setup sends the recorded runs. */
 export type RemoteChoice =
@@ -42,27 +41,6 @@ export interface TelemetryChoices {
 /** Whether any choice was made. */
 export const hasTelemetryChoices = (choices: TelemetryChoices): boolean =>
   choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined
-
-/** How long one `gh` call may take before it is given up. */
-const GH_TIMEOUT = "60 seconds"
-
-const TIMED_OUT: ShellResult = { exitCode: 124, stdout: "", stderr: "timed out after 60 seconds" }
-
-/**
- * Runs `gh` through the Bun Shell, in the home directory and against github.com alone (the only
- * host telemetry uses), with its prompts and update notices off.
- */
-const gh = (env: Env, args: ReadonlyArray<string>) =>
-  Effect.gen(function* () {
-    const shell = yield* Shell
-    return yield* shell.run("gh", args, {
-      cwd: homeDirectory(env),
-      env: { GH_HOST: "github.com", GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" },
-    })
-  }).pipe(Effect.timeoutOrElse({ duration: GH_TIMEOUT, orElse: () => Effect.succeed(TIMED_OUT) }))
-
-/** A GitHub account name: letters, digits, hyphens and, for managed accounts, underscores. */
-const LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
 
 const TAKEN = /already exists|already taken|name already/i
 
@@ -195,7 +173,7 @@ const setUrl = (env: Env, folder: string, url: string, made: string | undefined,
 const forgetIn = (env: Env, harness: Harness, urls: ReadonlyArray<string>, dryRun: boolean) =>
   Effect.gen(function* () {
     const { clearRemote, configuredRemotes } = yield* repository()
-    const folder = telemetryFolder(harness, env, Bun.main)
+    const folder = telemetryFolder(harness, env, mainScript())
     if (!(yield* configuredRemotes(folder, env)).some((url) => urls.includes(url))) return []
     if (dryRun)
       return [hint(`telemetry: would remove the remote from the ${harness} repository too`)]
@@ -208,6 +186,14 @@ const forgetIn = (env: Env, harness: Harness, urls: ReadonlyArray<string>, dryRu
       ]),
     ),
   )
+
+/**
+ * The repository a setup run sets the remote in. Claude Code's is the default folder, never the
+ * installed plugin's hooks' one a CLI run records into (see `telemetryFolder`): the remote reaches
+ * the hooks' repository through the saved remote, which one with an `origin` of its own keeps.
+ */
+const remoteFolder = (harness: Harness, env: Env): string =>
+  harness === "claude" ? claudeDefaultFolder(env) : telemetryFolder(harness, env, mainScript())
 
 const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boolean) => {
   if (choice.kind === "url") return setUrl(env, folder, choice.url, undefined, dryRun)
@@ -254,7 +240,7 @@ const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boo
               ]),
             )
     const others = yield* Effect.forEach(
-      HARNESSES.filter((harness) => telemetryFolder(harness, env, Bun.main) !== folder),
+      HARNESSES.filter((harness) => telemetryFolder(harness, env, mainScript()) !== folder),
       (harness) => forgetIn(env, harness, urls, dryRun),
     )
     return [...own, ...others.flat(), ...forgotten]
@@ -277,15 +263,73 @@ export const applyTelemetryChoices = Effect.fn("applyTelemetryChoices")(function
   choices: TelemetryChoices,
   dryRun: boolean,
 ) {
-  const folder = telemetryFolder(harness, env, Bun.main)
+  const folder = telemetryFolder(harness, env, mainScript())
   const lines: Array<string> = []
   if (choices.enable !== undefined)
     lines.push(...(yield* recordingLines(env, harness, folder, choices.enable, dryRun)))
   if (choices.remote !== undefined)
-    lines.push(...(yield* remoteLines(env, folder, choices.remote, dryRun)))
+    lines.push(...(yield* remoteLines(env, remoteFolder(harness, env), choices.remote, dryRun)))
   if (choices.autosync !== undefined)
     lines.push(...(yield* autosyncLines(env, harness, choices.autosync, dryRun)))
   return { lines, ok: !lines.some((line) => line.startsWith("! ")) } satisfies Report
+})
+
+/** How long a period is said: `every 30 minutes`, `every minute`. */
+const every = (minutes: number) => (minutes === 1 ? "every minute" : `every ${minutes} minutes`)
+
+/**
+ * The report lines for what reconciling the machine's background sync did (see
+ * `reconcileSchedule`), as a setup run says it: a line for each change, `~` where nothing could be
+ * scheduled and why, `!` where it failed, and nothing when there is nothing wanted and nothing
+ * there. With `dryRun` they say what would happen.
+ */
+export const scheduleLines = (outcome: ScheduleOutcome, dryRun: boolean): ReadonlyArray<string> => {
+  const did = (past: string, base: string) => (dryRun ? `would ${base}` : past)
+  switch (outcome.kind) {
+    case "idle":
+    case "unscheduled":
+      return []
+    case "current":
+      return [present(`telemetry: background sync job already runs ${every(outcome.minutes)}`)]
+    case "registered":
+      return [
+        added(
+          outcome.previous === undefined
+            ? `telemetry: ${did("registered", "register")} the background sync job with Bun.cron, ${every(outcome.minutes)} (cron ${outcome.pattern})`
+            : `telemetry: ${did("registered", "register")} the background sync job again with Bun.cron, ${every(outcome.minutes)}${outcome.previous === outcome.minutes ? "" : ` instead of ${every(outcome.previous)}`} (cron ${outcome.pattern})`,
+        ),
+      ]
+    case "removed":
+      return [
+        skipped(`telemetry: ${did("removed", "remove")} the background sync job (Bun.cron.remove)`),
+      ]
+    case "loop":
+      return [
+        added(
+          `telemetry: ${did("started", "start")} the background sync loop of this cloud container, ${every(outcome.minutes)}; records also leave at the end of each turn`,
+        ),
+      ]
+    case "refused":
+      return [hint(`telemetry: background sync is not scheduled: ${outcome.reason}`)]
+    case "failed":
+      return [`! telemetry: background sync job: ${outcome.detail}`]
+  }
+}
+
+/**
+ * Brings the machine's background sync job in line with the settings at the end of a setup run, as
+ * the report lines of that step (see {@link scheduleLines}): registers it when `telemetry.autosync`
+ * is on, registers it again for a changed `telemetry.syncInterval`, takes it away when the sync is
+ * off or with `undo`, and in a cloud container starts the loop. It runs whether or not the run
+ * carried telemetry flags, so a changed interval is applied by any later setup.
+ */
+export const scheduleStep = Effect.fn("scheduleStep")(function* (
+  env: Env,
+  options: Omit<ReconcileOptions, "bootstrap">,
+) {
+  const outcome = yield* reconcileSchedule(env, { ...options, bootstrap: true })
+  const lines = scheduleLines(outcome, options.dryRun === true)
+  return { lines, ok: outcome.kind !== "failed" } satisfies Report
 })
 
 /** Puts a question to the person and reads one line back; `undefined` at the end of the input. */
@@ -367,7 +411,7 @@ export interface TelemetryAnswers {
 }
 
 const INTRODUCTION =
-  "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, the HolyAgent version, the operating system and a random machine id; never arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote."
+  "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, for a failed run the name of its error from a fixed list of HolyAgent's own, the HolyAgent version, the operating system and a random machine id; never messages, arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote."
 
 /**
  * Puts the three telemetry questions to the person, once: whether to record, where to share the
@@ -390,48 +434,110 @@ export const askTelemetryChoices = Effect.fn("askTelemetryChoices")(function* (
   return yield* withTerminal((ask) => questions(env, harness, ask))
 })
 
+type Found = Extract<Discovery, { readonly _tag: "Found" }>
+
+type SharingKind = "none" | "create" | "found" | "url"
+
+/** The sentence that says how many other machines record into a repository. */
+const machinesWord = (count: number) =>
+  count === 1 ? "another machine" : `${count} other machines`
+
+/**
+ * The question that confirms the answers another machine recorded: it records into the person's
+ * private repository, so recording on and that remote are the answers, in one line. A yes asks only
+ * about the background sync; a no goes on with the full questions.
+ */
+const confirmFound = (ask: Ask, found: Found) =>
+  choose(
+    ask,
+    `${INTRODUCTION}\nYour private repository ${found.slug} already holds the records of ${machinesWord(found.machines.length)}. Record here the same way and share into it?`,
+    ["Yes, record and share into it (recommended)", "No, let me choose"],
+  )
+
 const questions = Effect.fn("telemetryQuestions")(function* (env: Env, harness: Harness, ask: Ask) {
   const notes: Array<string> = []
   const unanswered = (what: string) =>
     notes.push(hint(`telemetry: no answer about ${what}, so it is left as it was`))
 
-  const record = yield* choose(ask, `${INTRODUCTION}\nRecord how HolyAgent runs on this machine?`, [
-    "Yes, record it (recommended)",
-    "No, record nothing",
-  ])
-  if (record === undefined) {
-    unanswered("recording")
-    return { choices: {}, notes } satisfies TelemetryAnswers
-  }
-  if (record === 1) return { choices: { enable: false }, notes } satisfies TelemetryAnswers
-
   const { remoteOf } = yield* repository()
-  const current = yield* remoteOf(telemetryFolder(harness, env, Bun.main), env).pipe(
+  const current = yield* remoteOf(remoteFolder(harness, env), env).pipe(
     Effect.orElseSucceed(() => undefined),
   )
+  // Looked for once, before the first question and only while no remote is set: the questions then
+  // reuse what another machine recorded and ask only what is missing. Without gh, without a
+  // sign-in or with nothing found they are the same as ever.
+  const discovered = current === undefined ? yield* discoverTelemetryRepository(env) : undefined
+  const found = discovered?._tag === "Found" ? discovered : undefined
+  if (found !== undefined && !found.isPrivate)
+    notes.push(
+      hint(
+        `telemetry: ${found.slug} exists but is not private, so it is not offered; records are shared only into a private repository`,
+      ),
+    )
+  const offered = found?.isPrivate === true ? found : undefined
+
   let remote: RemoteChoice | undefined
-  if (current === undefined) {
-    const where = yield* choose(ask, "Where should the records be shared?", [
-      "Nowhere: keep them on this machine (recommended)",
-      "A new private GitHub repository in your account, made with gh",
-      "A git repository you already have",
-    ])
-    if (where === undefined) unanswered("the remote")
-    else if (where === 1) remote = { kind: "create" }
-    else if (where === 2) {
-      const url = yield* askUrl(ask)
-      if (url === undefined) unanswered("the repository URL")
-      else remote = { kind: "url", url }
+  let adopted = false
+  if (offered !== undefined && offered.machines.length > 0) {
+    const same = yield* confirmFound(ask, offered)
+    if (same === undefined) {
+      unanswered("the repository")
+      return { choices: {}, notes } satisfies TelemetryAnswers
+    }
+    adopted = same === 0
+    if (adopted) remote = { kind: "url", url: offered.url }
+  }
+
+  if (!adopted) {
+    const record = yield* choose(
+      ask,
+      `${INTRODUCTION}\nRecord how HolyAgent runs on this machine?`,
+      ["Yes, record it (recommended)", "No, record nothing"],
+    )
+    if (record === undefined) {
+      unanswered("recording")
+      return { choices: {}, notes } satisfies TelemetryAnswers
+    }
+    if (record === 1) return { choices: { enable: false }, notes } satisfies TelemetryAnswers
+
+    if (current === undefined) {
+      // The repository the account already has takes the place of making a new one, which would
+      // fail on the name; a public one is never offered, so only a URL is left beside nowhere.
+      const sharing: Array<{ readonly label: string; readonly kind: SharingKind }> = [
+        { label: "Nowhere: keep them on this machine (recommended)", kind: "none" },
+      ]
+      if (offered !== undefined)
+        sharing.push({ label: `Your existing private repository ${offered.slug}`, kind: "found" })
+      else if (found === undefined)
+        sharing.push({
+          label: "A new private GitHub repository in your account, made with gh",
+          kind: "create",
+        })
+      sharing.push({ label: "A git repository you already have", kind: "url" })
+      const where = yield* choose(
+        ask,
+        "Where should the records be shared?",
+        sharing.map(({ label }) => label),
+      )
+      const kind = where === undefined ? undefined : sharing[where]?.kind
+      if (where === undefined) unanswered("the remote")
+      else if (kind === "create") remote = { kind: "create" }
+      else if (kind === "found" && offered !== undefined) remote = { kind: "url", url: offered.url }
+      else if (kind === "url") {
+        const url = yield* askUrl(ask)
+        if (url === undefined) unanswered("the repository URL")
+        else remote = { kind: "url", url }
+      }
     }
   }
   let autosync: boolean | undefined
   if (remote !== undefined || current !== undefined) {
     const sync = yield* choose(
       ask,
-      "Share the records with the remote in the background (at most once an hour)?",
+      "Share the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
       [
         "Yes, sync in the background (recommended)",
-        "No, only when I run `holyagent telemetry sync`",
+        "No, only when I run `holyagent-cli telemetry sync`",
       ],
     )
     if (sync === undefined) unanswered("the background sync")
@@ -445,50 +551,4 @@ const questions = Effect.fn("telemetryQuestions")(function* (env: Env, harness: 
     },
     notes,
   } satisfies TelemetryAnswers
-})
-
-/** An exact version for the release channel, asked until it is a channel. */
-const askVersion = (ask: Ask) =>
-  Effect.gen(function* () {
-    let problem: string | undefined
-    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
-      const text = yield* ask(
-        `${problem === undefined ? "" : `Not usable: ${problem}.\n`}Version (such as 0.5.0): `,
-      )
-      const version = text?.trim()
-      if (version === undefined || version === "") return undefined
-      if (isReleaseChannel(version)) return version
-      problem = RELEASE_CHANNEL_RULE
-    }
-    return undefined
-  })
-
-const channelQuestion = (ask: Ask) =>
-  Effect.gen(function* () {
-    const picked = yield* choose(
-      ask,
-      "Release channel: a cloud environment's setup line runs `bunx holyagent@<channel>` as root each time a container starts. Which release should it run?",
-      [
-        "latest: the newest stable release, followed at every start (recommended)",
-        "dev: the newest prerelease, followed at every start",
-        "An exact version: it stays that release until you change it",
-      ],
-    )
-    if (picked === undefined) return undefined
-    return picked === 0 ? "latest" : picked === 1 ? "dev" : yield* askVersion(ask)
-  })
-
-/**
- * Puts the release channel question to the person, once, in the terminal setup: `latest`, `dev` or
- * an exact version, the recommended `latest` first, an empty answer taking it. Resolves to the
- * channel, or undefined at the end of the input or after answers that are none of the choices; the
- * caller then leaves the setting as it was. The {@link TelemetryPrompt} service replaces the
- * terminal for tests.
- */
-export const askChannel = Effect.fn("askChannel")(function* () {
-  const service = yield* Effect.serviceOption(TelemetryPrompt)
-  if (Option.isSome(service)) return yield* channelQuestion(service.value.ask)
-  // Nobody answers on a process whose own streams are not a terminal, whatever the caller claims.
-  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true) return undefined
-  return yield* withTerminal(channelQuestion)
 })

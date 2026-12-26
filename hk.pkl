@@ -1,4 +1,4 @@
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
 hooks {
   ["pre-commit"] {
@@ -11,6 +11,12 @@ hooks {
         glob = List("**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx", "**/*.ts", "**/*.mts", "**/*.cts", "**/*.tsx")
         fix = new Command {
           argv = List("bun", "x", "--no-install", "mise", "run", "lint:fix", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")
+        }
+      }
+      ["workflows"] {
+        glob = List(".github/**/*.yml", ".github/**/*.yaml")
+        check = new Command {
+          argv = List("bun", "x", "--no-install", "mise", "run", "lint:workflows")
         }
       }
       ["format"] {
@@ -34,6 +40,8 @@ hooks {
             "git", "add", "-A", "--",
             ".claude-plugin/marketplace.json",
             "packages/integrations/claude/dist",
+            ".agents/plugins/marketplace.json",
+            "packages/integrations/codex/dist",
             "packages/integrations/pi/dist",
             "packages/integrations/pi/dist-standalone",
           )
@@ -70,6 +78,13 @@ hooks {
             "bun", "--no-env-file", "--config=packages/integrations/claude/dist/holyagent/scripts/empty-bunfig.toml",
             "packages/integrations/claude/dist/holyagent/scripts/holyagent.js", "hook", "commit-msg", "{{commit_msg_file}}",
           )
+        }
+      }
+      // After the cleaner, so it reads the message the commit keeps; the same grammar as the branch-model title check.
+      ["title"] {
+        depends = "attribution"
+        check = new Command {
+          argv = List("bun", "scripts/commit-title.ts", "check", "{{commit_msg_file}}")
         }
       }
     }

@@ -1,6 +1,9 @@
 import { join } from "node:path"
 
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
+import { toPosix } from "@holyagent/core/domain/paths.ts"
+import type { AgentModel } from "@holyagent/core/domain/route.ts"
+
+import { type Family, FAMILY_BASES } from "../../../runtime/src/instructions/families.ts"
 import {
   type GeneratedFile as BaseFile,
   generatedNote as noteFor,
@@ -30,8 +33,34 @@ export const ROOT_PLUGIN_DIRECTORY = `${DIST_DIRECTORY}/${PLUGIN_NAME}`
 /** The folder of the plugin that holds its native skills, which is the host's default skill folder. */
 export const SKILLS_FOLDER = "skills"
 
-/** The instruction sources the plugin is built from, relative to the repository root. */
-export const INSTRUCTIONS_DIRECTORY = instructionsDirectory("claude-5.5")
+/**
+ * The family the root, the skills, the hooks and the session texts are built from. A skill or a
+ * session text has one copy for every agent, so it follows the root's model.
+ */
+export const CLAUDE_FAMILY: Family = "claude-5.6"
+
+/**
+ * The family of the instructions an agent gets, by the model alias it runs, so an agent whose tier
+ * changes model changes text with it. Opus and Sonnet resolve to 5.6 models and Haiku to 5.5.
+ */
+const MODEL_FAMILIES = {
+  haiku: "claude-5.5",
+  sonnet: "claude-5.6",
+  opus: "claude-5.6",
+} as const satisfies Readonly<Record<AgentModel, Family>>
+
+/** The family of the agents that run on `model`. */
+export const familyOfModel = (model: AgentModel): Family => MODEL_FAMILIES[model]
+
+/**
+ * The folder a prompt is joined from, for its generated note: the family's own and, for a family
+ * that inherits, the base's folder that holds the rest.
+ */
+export const sourceFolder = (family: Family, folder: string): string => {
+  const base = FAMILY_BASES[family]
+  const own = `${instructionsDirectory(family)}/${folder}`
+  return base === undefined ? own : `${own} over ${sourceFolder(base, folder)}`
+}
 
 /** The repository root. */
 export const REPOSITORY = join(import.meta.dir, "../../../..")

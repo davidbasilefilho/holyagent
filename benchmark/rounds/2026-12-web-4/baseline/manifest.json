@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r1",
+  "round": "2026-12-web-4",
+  "condition": "baseline",
+  "cell": {
+    "holyagent": "none",
+    "harness": {
+      "name": "claude-code",
+      "version": "2.1.353"
+    },
+    "model": "opus",
+    "effort": "high",
+    "type": "web",
+    "promptVersion": "tide-v2",
+    "briefsVersion": "visions-v1",
+    "starterVersion": "web-v1",
+    "repeat": 1
+  },
+  "hashes": {
+    "prompt": "2f318c5bc7917df2afdc7743c1d0649006246c22c357913e63bb662c089a0b11",
+    "starter": "d9f3d3688bd6e9914154574a2c98270813787c9ca5520292f957d2f6765a609e",
+    "frontendDesign": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3",
+    "briefs": "9c7db429563fb1968cf82ac39d22cea270d92a618df55864e2126a7d307d2f3f"
+  },
+  "startedAt": "2026-12-20T20:56:13Z",
+  "endedAt": "2026-12-20T21:36:48Z",
+  "exit": {
+    "status": "completed",
+    "code": 0
+  },
+  "timeoutMs": 5400000,
+  "turns": 95,
+  "tokens": {
+    "input": 988,
+    "output": 756314,
+    "cacheCreation": 1388071,
+    "cacheRead": 68276758
+  },
+  "costUsd": 36.18558359999997,
+  "loaded": {
+    "skills": [
+      "deep-research",
+      "frontend-design:frontend-design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "claude-api",
+      "workflow-authoring",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring"
+    ],
+    "plugins": [
+      "frontend-design"
+    ],
+    "agents": [
+      "claude",
+      "claude-code-guide",
+      "Explore",
+      "general-purpose",
+      "Plan",
+      "statusline-setup",
+      "web-fetch"
+    ],
+    "builtin": [
+      "cc-plugin-agents-md",
+      "cc-plugin-telemetry",
+      "cc-plugin-privacy",
+      "cc-plugin-plugin-authoring",
+      "cc-plugin-flag-gate",
+      "cc-plugin-flag",
+      "cc-plugin-verbs"
+    ]
+  },
+  "attempts": [
+    {
+      "startedAt": "2026-12-20T20:56:13Z",
+      "endedAt": "2026-12-20T21:36:48Z",
+      "outcome": "finished"
+    }
+  ]
+}

@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test"
 
-import { Schema } from "effect"
-
 import {
   firstOverlap,
   OwnershipPath,
@@ -10,7 +8,8 @@ import {
   pathsOverlap,
   PortablePath,
   WHOLE_TREE,
-} from "../src/domain/paths.ts"
+} from "@holyagent/core/domain/paths.ts"
+import { Schema } from "effect"
 
 describe("portable paths", () => {
   test.each(["src/a.ts", "packages/runtime", "a/b.c/d", "README.md"])("accepts %s", (path) => {

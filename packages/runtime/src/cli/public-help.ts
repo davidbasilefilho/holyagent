@@ -1,28 +1,39 @@
-import { CODEX_CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
+import { CODEX_CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
+
+import { SETTINGS_PERMISSION } from "./settings.ts"
 import type { Command } from "./types.ts"
 
 const switches: Readonly<Record<string, string>> = {
-  force: "Resolve reviewed Codex integration conflicts in the selected profile.",
+  version:
+    "The published version to install, such as 0.5.1. Without it, the latest stable version is installed.",
+  force: "Replace conflicting Codex settings you have reviewed, in the chosen profile.",
   scope: "Choose user, project or local settings.",
-  undo: "Remove only unchanged settings recorded by setup.",
-  "dry-run": "Preview changes without writing.",
+  fix: "Run the setup steps behind each failed check, then check again.",
+  project: "Change this project's settings file in place of your own.",
+  integration: "Read the settings as this integration sees them (claude|pi|codex).",
+  undo: "Remove the settings that setup wrote and nobody changed since.",
+  "dry-run": "Show what would change and write nothing.",
   form: "Choose headless or normal setup.",
-  "non-interactive": "Run without prompts or browser handoff.",
-  "no-tui": "Use line-based setup.",
+  "non-interactive": "Ask nothing and open no browser.",
+  "no-tui": "Ask the questions line by line, with no full-screen interface.",
   worktrees: "Enable or disable new threads in worktrees (true|false).",
   "device-access": "Enable or disable device setup (true|false).",
-  "skip-ctx7": "Skip Context7 preparation.",
-  "codex-home": "Choose an explicit absolute Codex profile.",
-  "root-only-catalog": "Select the reviewed native root-only catalog.",
-  "browser-executable": "Add a portable browser executable to the graphical chooser.",
-  "browse-browser": "Choose the verified OpenCode Browse profile by id.",
-  "open-browse": "Open the Browse handoff after an eligible Pi setup.",
-  "no-open-browse": "Skip the Browse handoff.",
+  "skip-ctx7": "Do not set up Context7, which looks up library documentation.",
+  "codex-home": "The full path of the Codex profile to use.",
+  "root-only-catalog":
+    "The full path of a downloaded Codex model catalog, so that only the root agent delegates.",
+  "browser-executable":
+    "Add a browser that is not installed, by its path, to the ones you can choose.",
+  "browse-browser": "The id of the browser profile that OpenCode Browse uses.",
+  "open-browse": "Open the browser after setup to finish OpenCode Browse there.",
+  "no-open-browse": "Do not open the browser after setup.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
   "git-instructions":
-    "Claude Code's built-in git instructions stay in force; apply drops them, keep records that they stay (apply|keep).",
+    "Claude Code has Git instructions of its own: keep leaves them on, apply turns them off (apply|keep).",
+  "history-days":
+    "After how many days Claude Code deletes old conversations on this machine; it uses 30 when nothing is set.",
   compaction:
-    "Answer the compaction question: write HolyAgent's keys to the shared project settings, or keep a larger window you chose (apply|keep).",
+    "When Claude Code shortens a long conversation: apply uses HolyAgent's values, keep leaves a larger window you chose (apply|keep).",
 }
 
 /** Switches whose text names what they act on, keyed by the `setup <target>` command they belong to. */
@@ -33,6 +44,81 @@ const targetSwitches: Readonly<Record<string, Readonly<Record<string, string>>>>
       "Prepare a Codex Cloud environment from its Install script, with no questions (experimental).",
   },
 }
+
+/** What a command's help says to a person where its own text is written for an agent. */
+interface PersonHelp {
+  readonly summary?: string
+  readonly usage?: string
+  /** The lines under Details; a command without them shows none. */
+  readonly details?: ReadonlyArray<string>
+}
+
+const personHelp: Readonly<Record<string, PersonHelp>> = {
+  setup: { summary: "Set up HolyAgent for T3 Code with Pi, Claude Code or Codex (alias: install)" },
+  doctor: {
+    summary: "Check that everything HolyAgent needs is installed and set up",
+    details: [
+      "Each line starts with ok, FAIL or ~. FAIL says what to do about it, and ~ is a note that fails nothing.",
+      "It checks T3 Code, Bun, Pi with its packages, Context7 and the council when you turned it on.",
+      "--fix never installs Bun, Pi, Node or Pi packages: the line that fails names the command for those.",
+      "It exits with 1 when a check fails, so a script can use it.",
+    ],
+  },
+  update: { summary: "Update HolyAgent: its Pi package and its commands, together" },
+  settings: {
+    summary: "Read and change HolyAgent's settings",
+    details: [
+      "holyagent settings                                            show the groups of settings",
+      "holyagent settings list [group|prefix]                        list settings with their value and source",
+      "holyagent settings get <key>                                  show one setting and where its value comes from",
+      "holyagent settings set <key> <value> [--scope user|project] [--dry-run]  change a setting",
+      "holyagent settings unset <key> [--scope user|project]                    go back to the default",
+      "",
+      "A key is a path with dots, such as telemetry.enable. holyagent settings help lists every one.",
+      SETTINGS_PERMISSION,
+    ],
+  },
+  "settings set": {
+    summary: "Change a setting in your settings file, or in the project's with --scope project",
+    usage: "settings set <key> <value> [--scope user|project] [--dry-run]",
+    details: [
+      "The value is checked first, and nothing is written when it is refused.",
+      "Give a list with commas (vcs.allowWords=a,b) or as a JSON array, and a structured setting as JSON.",
+      "Some settings are yours alone, such as telemetry, so the project's file refuses them.",
+      "claude.enable, pi.enable and codex.enable turn an integration on or off. Off also takes back what its setup wrote, except what you changed since.",
+      SETTINGS_PERMISSION,
+    ],
+  },
+  "settings unset": {
+    summary: "Remove a setting from your settings file, or from the project's with --scope project",
+    usage: "settings unset <key> [--scope user|project]",
+    details: ["The default applies again, or the value of the other file.", SETTINGS_PERMISSION],
+  },
+  "settings get": {
+    summary: "Show one setting: its value, where it comes from, its type and its default",
+  },
+  "settings list": {
+    details: [
+      "Name a group, such as vcs, or the start of a key, such as pi.routes, to list only those.",
+    ],
+  },
+  "settings help": { details: [SETTINGS_PERMISSION] },
+}
+
+/** A command as the public program shows it, with what an agent needs to know left out. */
+export const forPeople = (command: Command): Command => {
+  const { summary, usage, details } = personHelp[command.path.join(" ")] ?? {}
+  return {
+    ...command,
+    summary: summary ?? command.summary,
+    usage: usage ?? command.usage,
+    notes: details ?? [],
+  }
+}
+
+/** The switches a command accepts and a person has no use for, which its help leaves out. */
+const unlisted = (command: Command): ReadonlySet<string> =>
+  new Set(command.path[0] === "settings" ? ["user-answer", "no-tui", "non-interactive"] : [])
 
 /** The help text of a switch, from the target's own wording first. */
 const switchText = (name: string, target: string | undefined): string | undefined =>
@@ -53,7 +139,7 @@ export const publicCommandHelp = (command: Command): string => {
   const flags =
     group === "setup"
       ? Object.entries(command.flags).filter(([name]) => switchText(name, target) !== undefined)
-      : Object.entries(command.flags)
+      : Object.entries(command.flags).filter(([name]) => !unlisted(command).has(name))
   const extraSetup =
     group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude"
   const rows: ReadonlyArray<readonly [string, string]> = [
@@ -87,8 +173,8 @@ export const publicCommandHelp = (command: Command): string => {
       ? basic
         ? [
             "",
-            "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
-            "Unattended bare setup targets Pi.",
+            "In a terminal, you choose T3 Code with Pi, Claude Code or Codex, and see every change before it is made.",
+            "With no terminal to ask in, holyagent setup sets up Pi.",
           ]
         : command.path[1] === "claude"
           ? [

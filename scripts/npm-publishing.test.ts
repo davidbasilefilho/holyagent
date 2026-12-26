@@ -12,7 +12,6 @@ import {
   publishArtifact,
   PublishError,
   readbackAttempts,
-  reportSuperseded,
   runPublishStep,
   settlePublication,
   STANDALONE_PACKAGE_DIRECTORY,
@@ -136,9 +135,15 @@ describe("packed npm publication", () => {
           calls.push([...args])
           return Effect.succeed(responses.shift() ?? fail("", "unexpected command"))
         }
+        // The standalone package's channel answers from the list and the main package's repeats it.
+        let channel: Response | undefined
         const request = (input: string) => {
+          if (input.endsWith("/holyagent/dist-tags") && channel !== undefined)
+            return Promise.resolve(channel)
           urls.push(input)
-          return Promise.resolve(github.shift() ?? new Response("", { status: 500 }))
+          const response = github.shift() ?? new Response("", { status: 500 })
+          if (input.endsWith("/dist-tags")) channel = response.clone()
+          return Promise.resolve(response)
         }
         const result = await Effect.runPromiseExit(
           publishArtifact(path, tag, context, run, request, Effect.void, undefined, afterWrite),
@@ -812,21 +817,6 @@ describe("protected dev publication recovery", () => {
     }
   })
 
-  test("records a superseded run as a step output beside the outputs already written", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "npm-superseded-"))
-    try {
-      const output = join(dir, "github-output")
-      writeFileSync(output, "earlier=1\n")
-      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
-      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
-      expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
-      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), undefined))
-      expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
   test("a package this call wrote is recorded in the step output, and only a recorded write counts", async () => {
     const dir = mkdtempSync(join(tmpdir(), "npm-written-"))
     try {
@@ -893,6 +883,8 @@ describe("the dev publication step across its two packages", () => {
     readonly npm: NpmResult[]
     readonly heads: Response[]
     readonly comparisons: Response[]
+    /** What the dev channel of a package holds at each read; this run's version when left out. */
+    readonly channels?: (name: string, read: number) => string
   }
 
   /**
@@ -909,6 +901,7 @@ describe("the dev publication step across its two packages", () => {
       const output = join(dir, "github-output")
       writeFileSync(output, "")
       const calls: string[][] = []
+      const reads: string[] = []
       const run: NpmRunner = (args) => {
         calls.push([...args])
         return Effect.succeed(world.npm.shift() ?? fail("", "unexpected command"))
@@ -917,7 +910,12 @@ describe("the dev publication step across its two packages", () => {
         if (url.endsWith("/branches/dev")) return Promise.resolve(world.heads.shift() ?? devHead())
         if (url.includes("/compare/"))
           return Promise.resolve(world.comparisons.shift() ?? new Response("", { status: 500 }))
-        if (url.endsWith("/dist-tags")) return Promise.resolve(devTag(version))
+        if (url.endsWith("/dist-tags")) {
+          const name = url.split("/").at(-2) ?? ""
+          reads.push(name)
+          const read = reads.filter((entry) => entry === name).length
+          return Promise.resolve(devTag(world.channels?.(name, read) ?? version))
+        }
         if (url.includes("/git/ref/tags/"))
           return Promise.resolve(new Response("", { status: 404 }))
         return Promise.resolve(new Response("{}"))
@@ -936,6 +934,7 @@ describe("the dev publication step across its two packages", () => {
         published: calls.filter(([command]) => command === "publish").map(([, path]) => path),
         main: main.path,
         output: await Bun.file(output).text(),
+        reads,
       }
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -978,12 +977,32 @@ describe("the dev publication step across its two packages", () => {
     expect(result.output).toBe("written=true\n")
   })
 
+  test("waits for npm once, after both packages are sent, until it shows both", async () => {
+    const result = await step(() => ({
+      npm: [missing, ok(), missing, ok()],
+      heads: [],
+      comparisons: [],
+      channels: (name, read) => (name === "pi-holyagent-skills" && read < 3 ? "previous" : version),
+    }))
+    expect(result.exits.every(Exit.isSuccess)).toBe(true)
+    expect(result.commands).toEqual(["view", "publish", "view", "publish"])
+    expect(result.reads.filter((name) => name === "pi-holyagent-skills")).toHaveLength(3)
+    // The skills package never shows up, so the run cannot report both as published.
+    const absent = await step(() => ({
+      npm: [missing, ok(), missing, ok()],
+      heads: [],
+      comparisons: [],
+      channels: (name) => (name === "pi-holyagent-skills" ? "previous" : version),
+    }))
+    expect(absent.exits[1]).toMatchObject(failure("dev was not confirmed"))
+  })
+
   test("a run that wrote the first package finishes the second although a descendant head landed", async () => {
     const result = await step(() => ({
       npm: [missing, ok(), missing, ok()],
       // Before the first write the head is the run's commit; the newer commit lands after it.
-      heads: [devHead(), devHead(other), devHead(other), devHead(other)],
-      comparisons: [ahead(), ahead(), ahead()],
+      heads: [devHead(), devHead(other), devHead(other)],
+      comparisons: [ahead(), ahead()],
     }))
     expect(result.exits.every(Exit.isSuccess)).toBe(true)
     expect(result.commands).toEqual(["view", "publish", "view", "publish"])
@@ -998,7 +1017,7 @@ describe("the dev publication step across its two packages", () => {
     ]) {
       const result = await step(() => ({
         npm: [missing, ok(), missing, ok()],
-        heads: [devHead(), devHead(), devHead(other)],
+        heads: [devHead(), devHead(other)],
         comparisons: [comparison],
       }))
       expect(result.exits.map(Exit.isSuccess)).toEqual([true, false])

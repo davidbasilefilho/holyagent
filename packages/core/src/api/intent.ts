@@ -2,6 +2,9 @@ import { rm } from "node:fs/promises"
 
 import { Clock, Effect, Schema } from "effect"
 
+import type { Env } from "../config/environment.ts"
+import { loadConfig } from "../config/load.ts"
+import { ShipRequired } from "../domain/errors.ts"
 import { BaselineInput, GoalDraftFields } from "../domain/goal.ts"
 import { IntentId, newId } from "../domain/ids.ts"
 import {
@@ -14,8 +17,11 @@ import {
   reopenIntent,
   updateIntent,
 } from "../domain/intent.ts"
+import { asRecordText } from "../domain/portable-text.ts"
 import { findIntent, requireOpen } from "../domain/project.ts"
+import { sumUsage } from "../domain/usage.ts"
 import { io } from "../state/files.ts"
+import { stateDirectory } from "../state/layout.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, resolveIntent, withState } from "./context.ts"
 
@@ -24,6 +30,7 @@ export const schemas = {
   create: Schema.Struct({
     objective: IntentDraft.fields.objective,
     requirements: IntentDraft.fields.requirements,
+    ship: IntentDraft.fields.ship,
     ...GoalDraftFields,
   }),
   show: Schema.Struct({ id: Schema.optionalKey(IntentId) }),
@@ -41,18 +48,37 @@ export const schemas = {
 
 const now = Clock.currentTimeMillis.pipe(Effect.map((millis) => new Date(millis).toISOString()))
 
-/** Creates and selects a new Intent. */
+/**
+ * Whether the project requires a ship timing (`intents.requireShip`, off by default): the setting
+ * of the project's `.holyagent/config.json` over the user's file, read for the project at `root`. A
+ * config that cannot be read or decoded counts as not requiring one, so an unrelated broken setting
+ * never blocks Intent work; the commands that own the config report it.
+ */
+export const requiresShip = (env: Env, root: string) =>
+  loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(
+    Effect.map((config) => config.intents.requireShip),
+    Effect.orElseSucceed(() => false),
+  )
+
+/**
+ * Creates and selects a new Intent. A project that requires a ship timing refuses one without it
+ * with {@link ShipRequired}.
+ */
 export const create = (context: Context, input: typeof schemas.create.Encoded) =>
   Effect.gen(function* () {
     const draft = yield* decode(schemas.create, input)
     const id = yield* newId("intent")
     const at = yield* now
-    return yield* withState(context, "intent.create", "create", ({ update }) =>
-      update(({ project }) =>
-        createIntent(project, { ...draft, id, now: at }).pipe(
-          Effect.map((change) => ({ ...change, activeIntent: id })),
-        ),
-      ).pipe(Effect.map(({ intent }) => intent)),
+    return yield* withState(context, "intent.create", "create", ({ root, update }) =>
+      Effect.gen(function* () {
+        if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
+          return yield* new ShipRequired({ action: "create" })
+        return yield* update(({ project }) =>
+          createIntent(project, { ...asRecordText(draft, context.env, root), id, now: at }).pipe(
+            Effect.map((change) => ({ ...change, activeIntent: id })),
+          ),
+        ).pipe(Effect.map(({ intent }) => intent))
+      }),
     )
   })
 
@@ -67,7 +93,10 @@ export const show = (context: Context, input: typeof schemas.show.Encoded) =>
           request.id === undefined
             ? yield* resolveIntent(snapshot)
             : yield* findIntent(snapshot.project, request.id)
-        return { ...found, links: snapshot.links }
+        const spend = sumUsage(
+          snapshot.project.assignments.filter((row) => row.intentId === found.id),
+        )
+        return { ...found, links: snapshot.links, ...(spend === undefined ? {} : { spend }) }
       }),
     )
   })
@@ -102,23 +131,47 @@ const named = (snapshot: Parameters<typeof resolveIntent>[0], id: string | undef
       : yield* findIntent(snapshot.project, id)
   })
 
+/** The list edits of an update; an item to remove keeps its exact stored text, old paths included. */
+const editsAsRecordText = (
+  { editRequirements, editAssumptions }: Pick<IntentUpdate, "editRequirements" | "editAssumptions">,
+  env: Env,
+  root: string,
+) => {
+  const edit = <E extends NonNullable<IntentUpdate["editRequirements"]>>(given: E): E => ({
+    ...asRecordText(given, env, root),
+    ...(given.remove === undefined ? {} : { remove: given.remove }),
+  })
+  return {
+    ...(editRequirements === undefined ? {} : { editRequirements: edit(editRequirements) }),
+    ...(editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }),
+  }
+}
+
 /**
  * Updates the Intent named by `id`, else the active one, advancing the revision for material
- * changes.
+ * changes. A project that requires a ship timing refuses to clear it with {@link ShipRequired}.
  */
 export const update = (context: Context, input: typeof schemas.update.Encoded) =>
   Effect.gen(function* () {
     const { id, ...request } = yield* decode(schemas.update, input)
-    return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) =>
-      apply((snapshot) =>
-        Effect.gen(function* () {
-          const current = yield* named(snapshot, id)
-          return yield* updateIntent(snapshot.project, current.id, {
-            ...request,
-            material: request.material ?? false,
-          })
-        }),
-      ).pipe(Effect.map(({ intent }) => intent)),
+    return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) =>
+      Effect.gen(function* () {
+        if (request.ship === null && (yield* requiresShip(context.env, root)))
+          return yield* new ShipRequired({ action: "clear" })
+        const written = {
+          ...asRecordText(request, context.env, root),
+          ...editsAsRecordText(request, context.env, root),
+        }
+        return yield* apply((snapshot) =>
+          Effect.gen(function* () {
+            const current = yield* named(snapshot, id)
+            return yield* updateIntent(snapshot.project, current.id, {
+              ...written,
+              material: request.material ?? false,
+            })
+          }),
+        ).pipe(Effect.map(({ intent }) => intent))
+      }),
     )
   })
 
@@ -127,11 +180,16 @@ export const baseline = (context: Context, input: typeof schemas.baseline.Encode
   Effect.gen(function* () {
     const { id, ...request } = yield* decode(schemas.baseline, input)
     const at = yield* now
-    return yield* withState(context, "intent.baseline", "ifPresent", ({ update: apply }) =>
+    return yield* withState(context, "intent.baseline", "ifPresent", ({ root, update: apply }) =>
       apply((snapshot) =>
         Effect.gen(function* () {
           const current = yield* named(snapshot, id)
-          return yield* recordBaseline(snapshot.project, current.id, request, at)
+          return yield* recordBaseline(
+            snapshot.project,
+            current.id,
+            asRecordText(request, context.env, root),
+            at,
+          )
         }),
       ).pipe(Effect.map(({ intent }) => intent)),
     )
@@ -153,7 +211,13 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
             (snapshot) =>
               resolveIntent(snapshot).pipe(
                 Effect.flatMap((current) =>
-                  closeIntent(snapshot.project, snapshot.specialists, current.id, request, at).pipe(
+                  closeIntent(
+                    snapshot.project,
+                    snapshot.specialists,
+                    current.id,
+                    asRecordText(request, context.env, root),
+                    at,
+                  ).pipe(
                     Effect.map((closed) => ({
                       ...closed,
                       owned: snapshot.project.assignments
@@ -204,7 +268,12 @@ import { Data } from "effect"
 /** No explicit or active Intent was provided for reopening. */
 export class NoReopenTarget extends Data.TaggedError("NoReopenTarget")<{
   readonly reason: "missing"
-}> {}
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return "No Intent is in use, so there is none to reopen"
+  }
+}
 
 /** Selects an open Intent for this worktree. */
 export const use = (context: Context, input: typeof schemas.use.Encoded) =>

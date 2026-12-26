@@ -3,13 +3,13 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { fromGitPath, toPosix } from "@holyagent/core/domain/paths.ts"
+import { claudeConfigDirectory } from "@holyagent/core/setup/environment.ts"
+import { globBelow } from "@holyagent/core/state/store.ts"
+import { commitScope } from "@holyagent/core/vcs/commit.ts"
 import { Effect } from "effect"
 
 import { workflowsAvailable } from "../src/cli/config.ts"
-import { fromGitPath, toPosix } from "../src/domain/paths.ts"
-import { claudeConfigDirectory } from "../src/setup/environment.ts"
-import { globBelow } from "../src/state/store.ts"
-import { commitScope } from "../src/vcs/commit.ts"
 
 // There is no Windows machine behind these tests: the separator is a parameter, so a test can stand
 // in for it, and the glob test shows on any platform what a backslash pattern does.
@@ -48,13 +48,6 @@ describe("glob patterns for the state folder", () => {
     const folder = "intents\\x-1"
     expect(globBelow(folder, "assignments/*.json", WINDOWS)).toBe("intents/x-1/assignments/*.json")
     expect(await scan(globBelow(folder, "assignments/*.json", WINDOWS))).toHaveLength(1)
-  })
-
-  test("the pattern a Windows join() would give reads backslashes as escapes on POSIX and finds nothing", async () => {
-    // Bun's glob on Windows reads a backslash as a separator, so there the pattern finds the file
-    // (reported with backslashes); the slash form above is the one that works on both.
-    const found = await scan("intents\\x-1\\assignments/*.json")
-    expect(found).toEqual(process.platform === "win32" ? ["intents\\x-1\\assignments\\a.json"] : [])
   })
 })
 

@@ -1,0 +1,137 @@
+/* The home page: five bands that share the height of the window, each in the colours of its vision. */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  color: #0b0c0e;
+}
+
+.home header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 32px;
+  padding: 24px clamp(16px, 4vw, 48px) 20px;
+}
+
+.home h1 {
+  margin: 0;
+  font-size: clamp(48px, 7vw, 80px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.home p {
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.home ul {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home li {
+  display: flex;
+  flex: 1;
+}
+
+.band {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 112px;
+  padding: 16px clamp(16px, 4vw, 48px);
+  background: var(--ground);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.band[data-vision="1"] {
+  --ground: #f1f3f5;
+  --ink: #0b0c0e;
+}
+
+.band[data-vision="2"] {
+  --ground: #cfeae0;
+  --ink: #0c3a3a;
+}
+
+.band[data-vision="3"] {
+  --ground: #0c0f2e;
+  --ink: #e9edff;
+}
+
+.band[data-vision="4"] {
+  --ground: #ffe100;
+  --ink: #000;
+}
+
+.band[data-vision="5"] {
+  --ground: #dcc6f6;
+  --ink: #3b1445;
+}
+
+.band > span {
+  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.band strong,
+.band span span {
+  display: block;
+}
+
+.band strong {
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.band span span {
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.band svg {
+  flex: none;
+  width: clamp(96px, 16vw, 190px);
+  height: auto;
+}
+
+.band:hover > span,
+.band:focus-visible > span {
+  transform: translateX(12px);
+}
+
+.band:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.band:active > span {
+  transform: translateX(6px);
+}
+
+.band:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: -8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band > span {
+    transition: none;
+  }
+}

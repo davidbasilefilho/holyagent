@@ -1,0 +1,69 @@
+.home {
+  max-width: 1040px;
+  padding: clamp(24px, 6vw, 72px) clamp(16px, 5vw, 64px);
+  color: #14181f;
+  line-height: 1.4;
+}
+
+.home h1 {
+  margin: 0;
+  font-size: clamp(48px, 9vw, 96px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.home p {
+  margin: 12px 0 40px;
+  font-size: 18px;
+}
+
+.vision {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 260px) minmax(0, 1fr);
+  gap: 2px 24px;
+  align-items: baseline;
+  padding: 18px 0;
+  color: inherit;
+  text-decoration: none;
+  border-top: 1px solid #c6cbd3;
+}
+
+.home li:last-child .vision {
+  border-bottom: 1px solid #c6cbd3;
+}
+
+.number {
+  color: #566070;
+}
+
+.name {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.vision:hover {
+  background: #f1f3f6;
+}
+
+.vision:hover .name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.vision:active {
+  background: #e2e6ec;
+}
+
+.vision:focus-visible {
+  outline: 3px solid #14181f;
+  outline-offset: 2px;
+}
+
+@media (max-width: 719px) {
+  .vision {
+    grid-template-columns: 1fr;
+  }
+}

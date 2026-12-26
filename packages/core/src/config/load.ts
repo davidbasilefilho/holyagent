@@ -79,8 +79,9 @@ export const userLocksOff = (user: unknown, path: ReadonlyArray<string>): boolea
 /**
  * Settings that only the user-level file decides, since they are security controls that a cloned
  * repository must not weaken (auto-review's switch and its policy text), the person's own choices
- * (telemetry), and the switches of Claude Code and Codex. A project file that holds them is read
- * and then ignored for these keys.
+ * (telemetry), the switches of Claude Code and Codex, and the council (the other subscriptions it
+ * spends are the person's to offer). A project file that holds them is read and then ignored for
+ * these keys.
  */
 const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["pi", "features", "autoReview"],
@@ -100,6 +101,9 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   // (see `FINAL_OFF`).
   ["claude", "enable"],
   ["codex", "enable"],
+  // The council spends the person's other subscriptions, so the person alone decides whether it is
+  // on and which integrations take part: a repository has no control over any of it.
+  ["council"],
 ]
 
 /**
@@ -244,7 +248,9 @@ export const mergeConfigLayers = ({ userPath, user, projectPath, project }: Conf
         (error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message }),
       ),
     )
-    const config = yield* Schema.decodeUnknownEffect(Config)(written).pipe(
+    const config = yield* Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })(
+      written,
+    ).pipe(
       Effect.mapError(
         (error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message }),
       ),

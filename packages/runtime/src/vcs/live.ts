@@ -1,7 +1,7 @@
+import { gitLive } from "@holyagent/core/vcs/git.ts"
+import { githubLive } from "@holyagent/core/vcs/github.ts"
 import { Layer } from "effect"
 
-import { gitLive } from "./git.ts"
-import { githubLive } from "./github.ts"
 import type { Env } from "./process.ts"
 
 /** Git and GitHub as they are on this machine, working in the project root. */

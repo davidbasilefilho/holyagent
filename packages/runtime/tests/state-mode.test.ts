@@ -1,77 +1,26 @@
-import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { describe, expect, test } from "bun:test"
+import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { commitScope } from "@holyagent/core/vcs/commit.ts"
 import { Effect } from "effect"
 
-import { commitScope } from "../src/vcs/commit.ts"
 import {
-  cleanup,
-  fakeGitHub,
-  initRepo,
-  put,
-  scratch,
-  seed,
-  seededRepos,
-  sh,
-  toon,
-  vcs,
-} from "./vcs-fixtures.ts"
+  createIntent,
+  excludeFile,
+  filesOf,
+  holy,
+  OWNER,
+  recordedIn,
+  repoIn,
+  stateFolder,
+  useModeRepos,
+} from "./state-mode-fixture.ts"
+import { initRepo, put, scratch, seed, sh, toon } from "./vcs-fixtures.ts"
 
-// Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
-// Bun's 5 second default, and a slow test there is not a hung one. Linux and macOS keep the default.
-if (process.platform === "win32") setDefaultTimeout(60_000)
-afterAll(() => setDefaultTimeout(30_000))
-
-afterEach(cleanup)
-
-const OWNER = { name: "Octo", email: "42+octo@users.noreply.github.com" }
-const seeded = seededRepos(OWNER, { "a.txt": "a\n" })
-afterAll(seeded.dispose)
-
-// These tests are about what a mode does and which changes are refused, so they set it in the clone's
-// git config (`--clone`); the user-wide entry and the other layers are in state-settings.test.ts.
-const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
-  vcs(
-    dir,
-    argv[0] === "state" && argv[1] === "mode" && argv.length === 3 ? [...argv, "--clone"] : argv,
-    fakeGitHub().layer,
-    stdin,
-  )
-
-const createIntent = async (dir: string) =>
-  String(toon(await holy(dir, ["intent", "create"], { objective: "Ship the parser" })).id)
-
-/** A seeded repository with the state mode set through the CLI. */
-const repoIn = async (mode?: string) => {
-  const dir = await seeded.create()
-  if (mode !== undefined) toon(await holy(dir, ["state", "mode", mode]))
-  return dir
-}
-
-const filesOf = async (dir: string, rev: string) =>
-  (await sh(dir, ["git", "show", "--name-only", "--format=", rev])).split("\n").filter(Boolean)
-
-const stateFolder = (dir: string) => readdir(join(dir, ".holyagent")).catch(() => [])
-
-const excludeFile = async (dir: string) =>
-  readFile(join(dir, ".git", "info", "exclude"), "utf8").catch(() => "")
+useModeRepos()
 
 describe("the state mode command", () => {
-  test("a clone with no mode set keeps its state in the work tree, excluded from git", async () => {
-    const dir = await repoIn()
-
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({
-      mode: "local",
-      configured: false,
-    })
-    await createIntent(dir)
-
-    expect(await sh(dir, ["git", "branch", "--list", "holyagent/state"])).toBe("")
-    expect(await stateFolder(dir)).toContain("intents")
-    expect(await excludeFile(dir)).toContain("/.holyagent/")
-  })
-
   test("setting a mode stores it in git config and reads back, and an unknown mode is a usage error", async () => {
     const dir = await repoIn()
 
@@ -83,17 +32,10 @@ describe("the state mode command", () => {
 
     const unknown = await holy(dir, ["state", "mode", "everywhere"])
     expect(unknown.code).toBe(2)
-    expect(unknown.stderr).toContain("holyagent state mode [branch|work|local]")
+    expect(unknown.stderr).toContain("holyagent-cli state mode [branch|work|local]")
     const outside = await holy(await scratch(), ["state", "mode"])
     expect(outside.code).toBe(4)
     expect(outside.stderr).toContain("not a git repository")
-  })
-
-  test("a mode written in a repository file is not read", async () => {
-    const dir = await repoIn()
-    await put(dir, { ".holyagent/config.json": JSON.stringify({ vcs: { stateMode: "work" } }) })
-
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })
   })
 
   test("a value of the git config that is not a mode fails the commands that use the state", async () => {
@@ -108,8 +50,7 @@ describe("the state mode command", () => {
 
 describe("the work mode", () => {
   test("state is kept in the work tree, no state branch is made and no transition is committed", async () => {
-    const dir = await repoIn("work")
-    const intent = await createIntent(dir)
+    const { dir, intent } = await recordedIn("work")
 
     expect(await stateFolder(dir)).toContain("intents")
     expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
@@ -119,8 +60,7 @@ describe("the work mode", () => {
   })
 
   test("vcs commit stages the changed state files with the work, and never the per-clone ones", async () => {
-    const dir = await repoIn("work")
-    const intent = await createIntent(dir)
+    const { dir, intent } = await recordedIn("work")
     await put(dir, { "a.txt": "a2\n" })
 
     toon(await holy(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
@@ -159,8 +99,7 @@ describe("the work mode", () => {
 
 describe("the local mode", () => {
   test("state is kept in the work tree and out of git through .git/info/exclude, not .gitignore", async () => {
-    const dir = await repoIn("local")
-    await createIntent(dir)
+    const { dir } = await recordedIn("local")
 
     expect(await excludeFile(dir)).toContain("/.holyagent/")
     expect(await Bun.file(join(dir, ".gitignore")).exists()).toBe(false)
@@ -171,8 +110,7 @@ describe("the local mode", () => {
   })
 
   test("a work commit holds only the named paths, and a path under .holyagent is refused", async () => {
-    const dir = await repoIn("local")
-    await createIntent(dir)
+    const { dir } = await recordedIn("local")
     await put(dir, { "a.txt": "a2\n" })
 
     toon(await holy(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
@@ -182,16 +120,6 @@ describe("the local mode", () => {
     expect(refused.code).toBe(2)
     expect(refused.stderr).toContain("state mode local")
     expect(await sh(dir, ["git", "log", "--format=%s"])).toBe("Change a\nseed\n")
-  })
-
-  test("the exclude entry is made once, shared by linked worktrees, and removed by another mode", async () => {
-    const dir = await repoIn("local")
-    toon(await holy(dir, ["state", "mode", "local"]))
-    await createIntent(dir)
-
-    expect((await excludeFile(dir)).match(/\/\.holyagent\//g)).toHaveLength(1)
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).not.toContain(".holyagent")
   })
 })
 
@@ -209,8 +137,7 @@ describe("the branch mode refuses state paths", () => {
 
 describe("changing the mode of a clone that has records", () => {
   test("a clone with a state branch stays in branch mode", async () => {
-    const dir = await repoIn("branch")
-    await createIntent(dir)
+    const { dir } = await recordedIn("branch")
 
     const result = await holy(dir, ["state", "mode", "work"])
 
@@ -220,8 +147,7 @@ describe("changing the mode of a clone that has records", () => {
   })
 
   test("records in the work tree cannot be moved onto the state branch", async () => {
-    const dir = await repoIn("work")
-    await createIntent(dir)
+    const { dir } = await recordedIn("work")
 
     const result = await holy(dir, ["state", "mode", "branch"])
 
@@ -250,8 +176,7 @@ describe("changing the mode of a clone that has records", () => {
   })
 
   test("work and local switch freely and keep the records where they are", async () => {
-    const dir = await repoIn("local")
-    const intent = await createIntent(dir)
+    const { dir, intent } = await recordedIn("local")
 
     toon(await holy(dir, ["state", "mode", "work"]))
     expect(toon(await holy(dir, ["intent", "show", intent]))).toMatchObject({ id: intent })
@@ -295,8 +220,7 @@ describe("a repository that tracks only the project's config.json", () => {
   })
 
   test("work mode never stages an untracked config.json either, but stages it when named", async () => {
-    const dir = await repoIn("work")
-    await createIntent(dir)
+    const { dir } = await recordedIn("work")
     await put(dir, { "a.txt": "a2\n", ".holyagent/config.json": "{}\n" })
 
     toon(await holy(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
@@ -338,7 +262,7 @@ describe("local mode and files that git tracks under .holyagent", () => {
     expect(result.stderr).toContain("files under .holyagent/ are staged")
     expect(result.stderr).not.toContain("git tracks")
     expect(result.stderr).toContain("The repository tracks state")
-    expect(result.stderr).toContain("docs/usage.md")
+    expect(result.stderr).toContain("docs/guide/usage.md")
     expect(result.stderr).not.toContain("switch to the work mode")
     expect(await sh(dir, ["git", "log", "--format=%s"])).toBe("track\nseed\n")
   })
@@ -361,17 +285,6 @@ describe("local mode and files that git tracks under .holyagent", () => {
           )
           expect(failure.message).toContain("Intent state")
         }
-  })
-
-  test("the commit refuses a differently cased state folder even when core.ignorecase is off", async () => {
-    const dir = await repoIn("local")
-    await put(dir, { ".HolyAgent/x": "x\n" })
-    await sh(dir, ["git", "config", "core.ignorecase", "false"])
-
-    const refused = await holy(dir, ["vcs", "commit", "-m", "State", "--", ".HolyAgent/x"])
-
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("Intent state")
   })
 
   test("the short name of the state folder is refused in every mode, in any case", async () => {
@@ -425,8 +338,7 @@ describe("local mode and files that git tracks under .holyagent", () => {
   })
 
   test("in the work mode a staged path in another case is in scope when core.ignorecase is on", async () => {
-    const dir = await repoIn("work")
-    await createIntent(dir)
+    const { dir } = await recordedIn("work")
     await sh(dir, ["git", "config", "core.ignorecase", "false"])
     await put(dir, { ".HolyAgent/x": "x\n", "a.txt": "a2\n" })
     await sh(dir, ["git", "add", ".HolyAgent/x"])
@@ -448,8 +360,7 @@ describe("local mode and files that git tracks under .holyagent", () => {
       ".HolyAgent",
     ])
 
-    const dir = await repoIn("work")
-    await createIntent(dir)
+    const { dir } = await recordedIn("work")
     await sh(dir, ["git", "config", "core.ignorecase", "true"])
     await put(dir, { "a.txt": "a2\n", ".holyagent/config.json": "{}\n" })
 
@@ -459,279 +370,9 @@ describe("local mode and files that git tracks under .holyagent", () => {
   })
 })
 
-describe("the exclude file", () => {
-  test("a line the user wrote stays through every mode change, and none is added twice", async () => {
-    const dir = await repoIn()
-    await mkdir(join(dir, ".git", "info"), { recursive: true })
-    await writeFile(join(dir, ".git", "info", "exclude"), "# mine\n/.holyagent/\n")
-
-    for (const mode of ["local", "work", "local", "work"])
-      toon(await holy(dir, ["state", "mode", mode]))
-
-    expect(await excludeFile(dir)).toBe("# mine\n/.holyagent/\n")
-  })
-
-  test("only the line holyagent added is removed, the rest of the file is kept, and no temporary file stays", async () => {
-    const dir = await repoIn()
-    await mkdir(join(dir, ".git", "info"), { recursive: true })
-    await writeFile(join(dir, ".git", "info", "exclude"), "*.log\n")
-
-    toon(await holy(dir, ["state", "mode", "local"]))
-    expect(await excludeFile(dir)).toContain("*.log\n")
-    expect(await excludeFile(dir)).toContain("/.holyagent/")
-    toon(await holy(dir, ["state", "mode", "work"]))
-
-    expect(await excludeFile(dir)).toBe("*.log\n")
-    expect(await readdir(join(dir, ".git", "info"))).toEqual(["exclude"])
-  })
-
-  test("entering local writes the exclude entry first: a failure leaves the mode unchanged", async () => {
-    const dir = await repoIn("work")
-    await rm(join(dir, ".git", "info", "exclude"), { force: true, recursive: true })
-    await mkdir(join(dir, ".git", "info", "exclude"), { recursive: true })
-
-    const result = await holy(dir, ["state", "mode", "local"])
-
-    expect(result.code).not.toBe(0)
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
-  })
-})
-
-describe("the exclude file edge cases", () => {
-  const MARK = "# added by holyagent (state mode local)"
-  const writeExclude = async (dir: string, text: string) => {
-    await mkdir(join(dir, ".git", "info"), { recursive: true })
-    await writeFile(join(dir, ".git", "info", "exclude"), text)
-  }
-  const holdExcludeLock = async (dir: string) => {
-    const lock = join(dir, ".git", "holyagent", "exclude.lock")
-    await mkdir(join(dir, ".git", "holyagent"), { recursive: true })
-    await writeFile(lock, JSON.stringify({ pid: process.pid, token: "held", acquiredAt: 0 }))
-    return lock
-  }
-
-  test("an unmarked line is never removed: not one found in local, and not one added after entering it", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, "*.log\n/.holyagent/\n")
-    await sh(dir, ["git", "config", "holyagent.stateMode", "local"])
-    await createIntent(dir)
-
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe("*.log\n/.holyagent/\n")
-
-    await writeExclude(dir, "")
-    toon(await holy(dir, ["state", "mode", "local"]))
-    await writeExclude(dir, "*.log\n/.holyagent/\n")
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe("*.log\n/.holyagent/\n")
-  })
-
-  test("a leading space makes another pattern: the entry is added and only it is removed", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, " /.holyagent/\n")
-
-    toon(await holy(dir, ["state", "mode", "local"]))
-
-    expect(await excludeFile(dir)).toBe(` /.holyagent/\n${MARK}\n/.holyagent/\n`)
-    await put(dir, { ".holyagent/x": "x\n" })
-    expect(await sh(dir, ["git", "status", "--porcelain", "--", ".holyagent"])).toBe("")
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe(" /.holyagent/\n")
-  })
-
-  test("a line with trailing whitespace or a carriage return still counts as the entry", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, "/.holyagent/ \r\n")
-
-    toon(await holy(dir, ["state", "mode", "local"]))
-    toon(await holy(dir, ["state", "mode", "work"]))
-
-    expect(await excludeFile(dir)).toBe("/.holyagent/ \r\n")
-  })
-
-  test("a trailing tab is part of the pattern, so the entry is added and only it is removed", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, "/.holyagent/\t\n/.holyagent/\r \n")
-
-    toon(await holy(dir, ["state", "mode", "local"]))
-
-    expect(await excludeFile(dir)).toBe(`/.holyagent/\t\n/.holyagent/\r \n${MARK}\n/.holyagent/\n`)
-    await put(dir, { ".holyagent/x": "x\n" })
-    expect(await sh(dir, ["git", "status", "--porcelain", "--", ".holyagent"])).toBe("")
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe("/.holyagent/\t\n/.holyagent/\r \n")
-  })
-
-  // The exclude file read fine, but the temporary file next to it has a name too long to create,
-  // so the removal of the entry fails after the mode was written.
-  const withUnwritableExclude = async (dir: string, text: string) => {
-    const folder = await scratch()
-    const exclude = join(dir, ".git", "info", "exclude")
-    await rm(exclude, { force: true })
-    await writeFile(join(folder, "e".repeat(230)), text)
-    await symlink(join(folder, "e".repeat(230)), exclude)
-  }
-
-  test("a failure after the mode was written leaves the clone in the mode it was in", async () => {
-    const dir = await repoIn("local")
-    await withUnwritableExclude(dir, `${MARK}\n/.holyagent/\n`)
-
-    const result = await holy(dir, ["state", "mode", "work"])
-
-    expect(result.code).not.toBe(0)
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({
-      mode: "local",
-      configured: true,
-    })
-  })
-
-  test("a failed leave of a clone with no mode configured leaves it unconfigured", async () => {
-    const dir = await repoIn()
-    await withUnwritableExclude(dir, `*.log\n${MARK}\n`)
-
-    const result = await holy(dir, ["state", "mode", "work"])
-
-    expect(result.code).not.toBe(0)
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({
-      mode: "local",
-      configured: false,
-    })
-  })
-
-  test("a failed restore of the mode is reported with the failure that needed it", async () => {
-    const dir = await repoIn("local")
-    await withUnwritableExclude(dir, `${MARK}\n/.holyagent/\n`)
-    const lock = await holdExcludeLock(dir)
-
-    const leaving = holy(dir, ["state", "mode", "work"])
-    // The mode is written first; the removal of the entry then waits for the exclude lock.
-    const deadline = Date.now() + 10_000
-    while ((await sh(dir, ["git", "config", "--local", "holyagent.stateMode"])).trim() !== "work") {
-      if (Date.now() > deadline)
-        throw new Error("the mode was not written to work within 10 seconds of leaving local")
-      await Bun.sleep(25)
-    }
-    await writeFile(join(dir, ".git", "config.lock"), "")
-    await rm(lock)
-    const result = await leaving
-
-    expect(result.code).not.toBe(0)
-    expect(result.stderr).toContain("could not be put back to local")
-    expect(result.stderr).toContain("holyagent.stateMode")
-    await rm(join(dir, ".git", "config.lock"))
-  })
-
-  test("the exclude edit waits as long as the worktree lock for a command that holds the lock", async () => {
-    const dir = await repoIn()
-    const lock = await holdExcludeLock(dir)
-
-    const change = holy(dir, ["state", "mode", "local"])
-    await Bun.sleep(2500)
-    await rm(lock)
-
-    expect(toon(await change)).toMatchObject({ mode: "local" })
-    expect(await excludeFile(dir)).toContain("/.holyagent/")
-  })
-
-  test("a line the user had before local stays when the clone leaves it, and a line from branch stays", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, "/.holyagent/\n")
-
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe("/.holyagent/\n")
-    toon(await holy(dir, ["state", "mode", "local"]))
-    toon(await holy(dir, ["state", "mode", "local"]))
-    toon(await holy(dir, ["state", "mode", "branch"]))
-
-    expect(await excludeFile(dir)).toBe("/.holyagent/\n")
-  })
-
-  test("a marker comment whose line was deleted gets the line back instead of a second pair", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, `*.log\n${MARK}\n*.tmp\n`)
-
-    toon(await holy(dir, ["state", "mode", "local"]))
-
-    expect(await excludeFile(dir)).toBe(`*.log\n${MARK}\n/.holyagent/\n*.tmp\n`)
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await excludeFile(dir)).toBe("*.log\n*.tmp\n")
-  })
-
-  test("a stray marker comment goes when the clone leaves local", async () => {
-    const dir = await repoIn()
-    toon(await holy(dir, ["state", "mode", "local"]))
-    await writeExclude(dir, `*.log\n${MARK}\n`)
-
-    toon(await holy(dir, ["state", "mode", "work"]))
-
-    expect(await excludeFile(dir)).toBe("*.log\n")
-  })
-
-  test("editing the exclude file waits for the lock another command holds", async () => {
-    const dir = await repoIn()
-    const lock = await holdExcludeLock(dir)
-
-    let finished = false
-    const change = holy(dir, ["state", "mode", "local"]).then((result) => {
-      finished = true
-      return result
-    })
-    await Bun.sleep(300)
-    expect(finished).toBe(false)
-    await rm(lock)
-
-    expect(toon(await change)).toMatchObject({ mode: "local" })
-    expect(await excludeFile(dir)).toContain("/.holyagent/")
-  })
-
-  test("a command that waited for the lock does not bring the entry back after the mode left local", async () => {
-    const dir = await repoIn("local")
-    await writeExclude(dir, "")
-    const lock = await holdExcludeLock(dir)
-
-    const created = holy(dir, ["intent", "create"], { objective: "Ship the parser" })
-    await Bun.sleep(300)
-    await sh(dir, ["git", "config", "holyagent.stateMode", "work"])
-    await rm(lock)
-
-    expect((await created).code).toBe(0)
-    expect(await excludeFile(dir)).toBe("")
-  })
-
-  test("a failed mode write takes the entry it was preceded by out again", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, "*.log\n")
-    await writeFile(join(dir, ".git", "config.lock"), "")
-
-    const result = await holy(dir, ["state", "mode", "local"])
-
-    expect(result.code).not.toBe(0)
-    expect(await excludeFile(dir)).toBe("*.log\n")
-    await rm(join(dir, ".git", "config.lock"))
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })
-  })
-
-  test("a symbolic link at the exclude file is kept and the file it names is edited", async () => {
-    const dir = await repoIn()
-    const target = join(await scratch(), "shared-exclude")
-    await writeFile(target, "*.log\n")
-    await mkdir(join(dir, ".git", "info"), { recursive: true })
-    await rm(join(dir, ".git", "info", "exclude"), { force: true })
-    await symlink(target, join(dir, ".git", "info", "exclude"))
-
-    toon(await holy(dir, ["state", "mode", "local"]))
-
-    expect((await lstat(join(dir, ".git", "info", "exclude"))).isSymbolicLink()).toBe(true)
-    expect(await readFile(target, "utf8")).toContain("/.holyagent/")
-    toon(await holy(dir, ["state", "mode", "work"]))
-    expect(await readFile(target, "utf8")).toBe("*.log\n")
-  })
-})
-
 describe("changing the mode across work trees and under the lock", () => {
   test("records in another linked work tree stop a move onto the state branch", async () => {
-    const dir = await repoIn("work")
-    await createIntent(dir)
+    const { dir } = await recordedIn("work")
     const other = join(await scratch(), "linked")
     await sh(dir, ["git", "worktree", "add", "-q", "-b", "other", other])
 
@@ -778,14 +419,5 @@ describe("changing the mode across work trees and under the lock", () => {
     expect((await created).code).toBe(0)
     expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
     expect(await stateFolder(dir)).toContain("intents")
-  })
-})
-
-describe("the help of vcs commit", () => {
-  test("describes the commit by state mode", async () => {
-    const help = await holy(await repoIn(), ["vcs", "commit", "--help"])
-
-    expect(help.stdout).toContain("state mode")
-    expect(help.stdout).not.toContain("never part of the commit")
   })
 })

@@ -1,4 +1,5 @@
-import { mkdtemp } from "node:fs/promises"
+import { afterAll } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -21,13 +22,22 @@ export const ROOT = REPOSITORY
 /** The built root plugin of the repository. */
 export const PLUGIN = join(ROOT, ROOT_PLUGIN_DIRECTORY)
 
-/** A repository root in a temporary folder holding a fresh build, made once for all tests. */
-export const fresh: Promise<string> = mkdtemp(join(tmpdir(), "holyagent-build-")).then(
-  async (root) => {
+let made: Promise<string> | undefined
+
+/**
+ * A repository root in a temporary folder holding a fresh build. The first test of a file that asks
+ * makes it, the others share it, and it is removed after the file.
+ */
+export const fresh = (): Promise<string> =>
+  (made ??= mkdtemp(join(tmpdir(), "holyagent-build-")).then(async (root) => {
     await build(root)
     return root
-  },
-)
+  }))
+
+afterAll(async () => {
+  if (made !== undefined) await rm(await made, { recursive: true, force: true })
+  made = undefined
+})
 
 /** The built root plugin inside a fresh build. */
-export const freshPlugin: Promise<string> = fresh.then((root) => join(root, ROOT_PLUGIN_DIRECTORY))
+export const freshPlugin = async (): Promise<string> => join(await fresh(), ROOT_PLUGIN_DIRECTORY)

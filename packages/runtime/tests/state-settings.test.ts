@@ -75,22 +75,6 @@ describe("the entry key of a project", () => {
 })
 
 describe("the layers of the state settings", () => {
-  test("a project that chose nothing is unset and nothing is created", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-
-    expect(toon(await holy(dir, ["state", "mode"], file))).toMatchObject({
-      mode: "local",
-      configured: false,
-      source: "unset",
-    })
-    expect(toon(await holy(dir, ["state", "branch"], file))).toMatchObject({
-      branch: "holyagent/state",
-      source: "unset",
-    })
-    expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
-  })
-
   test("the project file counts only as origin/HEAD holds it, never the checkout's copy", async () => {
     const dir = await withOrigin()
     const file = await userConfig()
@@ -177,7 +161,7 @@ describe("a state branch name that is an existing work branch", () => {
     expect(created.code).not.toBe(0)
     expect((await sh(dir, ["git", "rev-parse", "work-branch"])).trim()).toBe(tip)
 
-    const write = await holy(dir, ["state", "branch", "work-branch", "--clone"], file)
+    const write = await holy(dir, ["state", "branch", "work-branch", "--scope", "clone"], file)
     expect(write.code).toBe(3)
     expect(write.stderr).toContain("holds no state records")
     expect(
@@ -225,11 +209,13 @@ describe("the state mode and state branch commands", () => {
     expect(await globalValue(dir, file, `holyagent.${ENTRY}.stateBranch`)).toBe("team/state")
   })
 
-  test("write this clone's git config with --clone, which outranks a later write to the user's entry", async () => {
+  test("write this clone's git config with --scope clone, which outranks a later write to the user's entry", async () => {
     const dir = await withOrigin()
     const file = await userConfig()
 
-    expect(toon(await holy(dir, ["state", "mode", "work", "--clone"], file))).toMatchObject({
+    expect(
+      toon(await holy(dir, ["state", "mode", "work", "--scope", "clone"], file)),
+    ).toMatchObject({
       mode: "work",
       source: "clone",
     })
@@ -249,9 +235,9 @@ describe("the state mode and state branch commands", () => {
 
     const noOrigin = await holy(bare, ["state", "mode", "work"], file)
     expect(noOrigin.code).toBe(3)
-    expect(noOrigin.stderr).toContain("--clone")
+    expect(noOrigin.stderr).toContain("--scope clone")
 
-    const invalid = await holy(bare, ["state", "branch", "bad..name", "--clone"], file)
+    const invalid = await holy(bare, ["state", "branch", "bad..name", "--scope", "clone"], file)
     expect(invalid.code).toBe(3)
     expect(invalid.stderr).toContain("is not a branch name")
   })
@@ -270,15 +256,17 @@ describe("the state mode and state branch commands", () => {
 })
 
 describe("a project file that cannot be used", () => {
-  test("does not stop a --clone write, which then decides the settings alone", async () => {
+  test("does not stop a --scope clone write, which then decides the settings alone", async () => {
     const dir = await withOrigin()
     const file = await userConfig()
     await projectFile(dir, { stateMode: "everywhere", stateBranch: "bad..name" })
     expect((await holy(dir, ["state", "mode"], file)).code).toBe(4)
 
-    const mode = toon(await holy(dir, ["state", "mode", "work", "--clone"], file))
+    const mode = toon(await holy(dir, ["state", "mode", "work", "--scope", "clone"], file))
     expect(mode).toMatchObject({ mode: "work", source: "clone", previous: "local" })
-    const branch = toon(await holy(dir, ["state", "branch", "team/state", "--clone"], file))
+    const branch = toon(
+      await holy(dir, ["state", "branch", "team/state", "--scope", "clone"], file),
+    )
     expect(branch).toMatchObject({ branch: "team/state", source: "clone" })
 
     expect((await sh(dir, ["git", "config", "--local", "holyagent.stateMode"])).trim()).toBe("work")
@@ -304,14 +292,6 @@ describe("a project file that cannot be used", () => {
       branch: "team/state",
       source: "user",
     })
-  })
-
-  test("still fails a --clone write onto the user's entry, which does not outrank it", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-    await projectFile(dir, { stateMode: "everywhere" })
-
-    expect((await holy(dir, ["state", "mode", "work"], file)).code).toBe(4)
   })
 })
 

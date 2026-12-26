@@ -1,68 +1,84 @@
 model,effort,subscription_cost_usd,source_url,retrieved
-Fable 5.2,low,0.0219462,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-10
-Fable 5.2,medium,0.027505,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-10
-Fable 5.2,high,0.0461427,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-10
-Fable 5.2,xhigh,0.073038,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-10
-Fable 5.2,max,0.147169,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-10
-Opus 5.5,low,0.00497046,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-10
-Opus 5.5,medium,0.00794575,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-10
-Opus 5.5,high,0.0101852,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-10
-Opus 5.5,xhigh,0.0154628,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-10
-Opus 5.5,max,0.0286418,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-10
-Sonnet 5.5,low,0.00225567,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-10
-Sonnet 5.5,medium,0.00317346,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-10
-Sonnet 5.5,high,0.00542191,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-10
-Sonnet 5.5,xhigh,0.00870806,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-10
-Sonnet 5.5,max,0.0152061,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-10
-Haiku 5.5,low,0.000124081,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-10
-Haiku 5.5,medium,0.000250217,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-10
-Haiku 5.5,high,0.000400761,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-10
-Haiku 5.5,xhigh,0.000574622,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-10
-Haiku 5.5,max,0.0013288,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-10
-GPT-6.2 Astra,low,0.0354061,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-10
-GPT-6.2 Astra,medium,0.0535023,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-10
-GPT-6.2 Astra,high,0.0954695,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-10
-GPT-6.2 Astra,xhigh,0.148225,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-10
-GPT-6.2 Astra,max,0.295564,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-10
-GPT-6.2 Sol,low,0.0102216,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-10
-GPT-6.2 Sol,medium,0.0199695,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-10
-GPT-6.2 Sol,high,0.032105,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-10
-GPT-6.2 Sol,xhigh,0.0379498,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-10
-GPT-6.2 Sol,max,0.0533673,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-10
-GPT-6.1 Sol,low,0.00727633,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-10
-GPT-6.1 Sol,medium,0.010781,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-10
-GPT-6.1 Sol,high,0.0176792,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-10
-GPT-6.1 Sol,xhigh,0.0252629,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-10
-GPT-6.1 Sol,max,0.0339766,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-10
-GPT-6.1 Terra,low,0.00399446,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-10
-GPT-6.1 Terra,medium,0.00573007,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-10
-GPT-6.1 Terra,high,0.00651075,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-10
-GPT-6.1 Terra,xhigh,0.0105447,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-10
-GPT-6.1 Terra,max,0.0186516,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-10
-GPT-6.1 Terra,none,missing,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-10
-GPT-6 Luna,low,0.000916833,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-10
-GPT-6 Luna,medium,0.00184542,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-10
-GPT-6 Luna,high,0.00253733,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-10
-GPT-6 Luna,xhigh,0.00455314,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-10
-GPT-6 Luna,max,0.005001,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-10
-GPT-6 Luna,none,0.00141399,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-10
-GLM-5.3,low,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-10
-GLM-5.3,medium,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-10
-GLM-5.3,high,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-10
-GLM-5.3,xhigh,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-10
-GLM-5.3,max,0.0397205,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-10
-GLM-5.3-Flash,low,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-10
-GLM-5.3-Flash,medium,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-10
-GLM-5.3-Flash,high,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-10
-GLM-5.3-Flash,xhigh,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-10
-GLM-5.3-Flash,max,0.0174564,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-10
-Kimi K3.1 Pro,low,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-10
-Kimi K3.1 Pro,medium,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-10
-Kimi K3.1 Pro,high,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-10
-Kimi K3.1 Pro,xhigh,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-10
-Kimi K3.1 Pro,max,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-10
-MiniMax M4,low,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-10
-MiniMax M4,medium,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-10
-MiniMax M4,high,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-10
-MiniMax M4,xhigh,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-10
-MiniMax M4,max,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-10
+Fable 5.2,low,0.0760177,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,medium,0.0937319,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,high,0.223639,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,xhigh,0.371137,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,max,0.663203,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Opus 5.6,low,0.012593,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,medium,0.0141574,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,high,0.0191837,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,xhigh,0.0303408,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,max,0.100854,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,low,0.00660548,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,medium,0.00880005,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,high,0.0169188,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,xhigh,0.0335988,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,max,0.0936603,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Opus 5.5,low,0.0101598,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,medium,0.0254075,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,high,0.036358,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,xhigh,0.0645552,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,max,0.10665,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,low,0.00746325,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,medium,0.0111784,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,high,0.0235106,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,xhigh,0.0589502,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,max,0.145465,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,low,0.00197456,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,medium,0.00495257,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,high,0.00895561,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,xhigh,0.0142277,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,max,0.0244179,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,low,0.00778082,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,medium,0.0229892,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,high,0.0456417,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,xhigh,0.0642494,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,max,0.153907,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,persistent,missing,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,low,0.0373842,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,medium,0.0913955,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,high,0.117169,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,xhigh,0.142435,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,max,0.22587,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,low,0.00982668,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,medium,0.0211445,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,high,0.0289432,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,xhigh,0.0327062,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,max,0.0509864,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,low,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,medium,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,high,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,xhigh,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,max,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,low,0.00349424,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,medium,0.00909235,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,high,0.0139315,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,xhigh,0.0204994,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,max,0.0483197,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,none,0.0120266,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6 Luna,low,0.000357324,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,medium,0.00387097,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,high,0.0078298,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,xhigh,0.0118287,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,max,0.0199263,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,none,0.0118465,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GLM-5.3,low,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,medium,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,high,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,xhigh,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,max,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,low,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,medium,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,high,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,xhigh,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,max,0.134677,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,low,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,medium,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,high,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,xhigh,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,max,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+MiniMax M4,low,0.995236,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,medium,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,high,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,xhigh,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,max,1.27133,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22

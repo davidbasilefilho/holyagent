@@ -1,12 +1,13 @@
 import { mkdtemp } from "node:fs/promises"
 import { isAbsolute, join } from "node:path"
 
+import { readText, sha256Hex, writeFileAt } from "@holyagent/core/platform/index.ts"
 import { Data, Effect, Schema } from "effect"
 
 import {
   CODEX_ASSET_VERSION,
-  CODEX_DEFAULT_EFFORT,
-  CODEX_MODEL,
+  CODEX_ROOT_ONLY_EFFORT,
+  CODEX_ROOT_ONLY_MODEL,
   CODEX_ROOT_TEXT,
   codexMarketplaceFiles,
   codexRoleFiles,
@@ -48,8 +49,8 @@ export const codexStartupConfig = (rootOnlyCatalogPath?: string): string =>
   rootOnlyCatalogPath === undefined
     ? ""
     : [
-        `model = ${JSON.stringify(CODEX_MODEL)}`,
-        `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
+        `model = ${JSON.stringify(CODEX_ROOT_ONLY_MODEL)}`,
+        `model_reasoning_effort = ${JSON.stringify(CODEX_ROOT_ONLY_EFFORT)}`,
         `model_catalog_json = ${JSON.stringify(rootOnlyCatalogPath)}`,
         "",
         "[agents]",
@@ -78,10 +79,10 @@ const readRootOnlyCatalog = Effect.fn("readRootOnlyCatalog")(function* (file: st
   if (!isAbsolute(file))
     return yield* new StartupStageError({ detail: "Use an absolute path to the Codex catalog" })
   const text = yield* Effect.tryPromise({
-    try: () => Bun.file(file).text(),
+    try: () => readText(file),
     catch: (cause) => new StartupStageError({ detail: String(cause) }),
   })
-  if (Bun.CryptoHasher.hash("sha256", text, "hex") !== verifiedCatalog)
+  if (sha256Hex(text) !== verifiedCatalog)
     return yield* new StartupStageError({ detail: "Expected the unmodified Codex 0.172.0 catalog" })
   const original = yield* Schema.decodeUnknownEffect(Catalog)(text, {
     onExcessProperty: "error",
@@ -130,7 +131,7 @@ export const stageCodexStartup = Effect.fn("stageCodexStartup")(function* (
   const files = yield* codexStartupFiles(target, catalogFile)
   yield* Effect.forEach(files, ({ path, content }) =>
     Effect.tryPromise({
-      try: () => Bun.write(join(target, path), content),
+      try: () => writeFileAt(join(target, path), content),
       catch: (cause) => new StartupStageError({ detail: `${path}: ${String(cause)}` }),
     }),
   )

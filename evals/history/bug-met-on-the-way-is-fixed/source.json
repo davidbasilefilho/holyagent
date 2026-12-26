@@ -1,0 +1,8 @@
+{
+  "pr": 213,
+  "kind": "missed-bug",
+  "failure": "The root reported a bug it met while working as out of scope instead of fixing it.",
+  "requirement": "R-TURN-FIX",
+  "observed": "The root listed bugs it met on the way as out of scope in its report, and left them for the user to ask for.",
+  "proof": null
+}

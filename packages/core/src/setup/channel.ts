@@ -28,3 +28,24 @@ export const savedChannel = (
     }),
     Effect.orElseSucceed((): string | undefined => undefined),
   )
+
+/**
+ * The git ref of the HolyAgent repository a cloud session loads its plugin from for `channel`:
+ * `dev` for the dev channel, the release tag `holyagent-<version>` for an exact version. `latest`,
+ * and no channel at all, have none: claude.ai syncs the plugin itself, from the repository's main
+ * branch, which is what `latest` follows.
+ */
+export const pluginRef = (channel: string | undefined): string | undefined =>
+  channel === undefined || channel === "latest"
+    ? undefined
+    : channel === "dev"
+      ? "dev"
+      : `holyagent-${channel}`
+
+/**
+ * The `major.minor.patch` of a version, without its prerelease: a dev build is published as
+ * `0.5.1-dev.<date>.<commit>` while the plugin built from the same source says `0.5.1`, so the two
+ * are the same release for the cloud plugin check. Undefined when the text is no version.
+ */
+export const releaseCore = (version: string): string | undefined =>
+  /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1]

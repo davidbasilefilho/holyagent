@@ -12,13 +12,15 @@ OpenAI publishes one prompting section for the whole family, written from observ
 
 | Label | Page                                                                                                                                                                       |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1    | Using the latest model, "Prompting best practices": `developers.openai.com/api/docs/guides/latest-model`                                                                   |
+| P1    | Using GPT-6, "Prompting best practices": `developers.openai.com/api/docs/guides/latest-model/gpt-6-astra`                                                                  |
 | P2    | Rethinking skills and prompts for GPT-6 Astra: `developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra`                                                  |
 | P3    | A practical guide to building with GPT-6: `openai.com/index/practical-guide-building-gpt-6/`                                                                               |
 | P4    | Codex GPT-6 prompt text, the `instructions_template` of `gpt-6-astra` and `gpt-6.1-sol`: `raw.githubusercontent.com/openai/codex/main/codex-rs/models-manager/models.json` |
 | P5    | Codex's earlier generic prompt, not a GPT-6 prompt: `raw.githubusercontent.com/openai/codex/main/codex-rs/models-manager/prompt.md`                                        |
 | P6    | Model pages: `developers.openai.com/api/docs/models/gpt-6.1-sol`, `.../gpt-6.1-terra` and `.../gpt-6-luna`                                                                 |
 | M1    | The maintainer's observation of pages that GPT models built, not an OpenAI page: "gpt models always mess up padding and spacing in some places"                            |
+
+The URL of P1 without its `/gpt-6-astra` segment now serves the GPT-6.3 page (see the [GPT-6.3 guide](../gpt-6.3/guide.md)); the segment selects this family's page.
 
 ## Points
 
@@ -71,6 +73,7 @@ OpenAI publishes one prompting section for the whole family, written from observ
 - The text names the CLI as `holyagent-cli <command>` and every host tool by its function (the structured question tool, the task list tool, the patch tool), because no source names the tools of the host that will run this set. The integration that wires the family supplies the host's names.
 - A requirement outranks a point of this guide: where they differ, the requirement stands and the file carries the point as far as the requirement allows. R-ASK keeps one decision at a time against O21's bundling, and R-TASKLIST and R-ACK keep progress narration out of replies against O23's commentary updates.
 - Several points correct habits of the earlier model (O14, O15, the bias to action of O4). They are carried only where a requirement leaves room, so a rule is not repeated for a habit this family lacks.
+- O3 and O6 show strong ask-first and warning language being taken too seriously. A limit, a conflict-avoidance rule or a repeated warning is therefore phrased as the habit that gives the result, at the point of action and once, and most rules carry no such risk and stay plain. This is an inference from O3 and O6 and the maintainer's observation, not an OpenAI statement.
 
 ## Gaps
 

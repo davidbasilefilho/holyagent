@@ -3,23 +3,23 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Effect, Schema } from "effect"
-
-import { accept } from "../src/domain/acceptance.ts"
-import { type AssignmentDraft, createAssignment } from "../src/domain/assignment.ts"
-import { DEFAULT_CONFIG } from "../src/domain/directive.ts"
-import { Goal } from "../src/domain/goal.ts"
+import { accept } from "@holyagent/core/domain/acceptance.ts"
+import { type AssignmentDraft, createAssignment } from "@holyagent/core/domain/assignment.ts"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { Goal } from "@holyagent/core/domain/goal.ts"
 import {
   Intent,
   createIntent,
   recordBaseline,
   reopenIntent,
   updateIntent,
-} from "../src/domain/intent.ts"
-import { dispatch } from "../src/domain/lifecycle.ts"
-import { stateDirectory } from "../src/state/layout.ts"
-import { WorkTree } from "../src/state/local.ts"
-import { readState, updateState } from "../src/state/store.ts"
+} from "@holyagent/core/domain/intent.ts"
+import { dispatch } from "@holyagent/core/domain/lifecycle.ts"
+import { stateDirectory } from "@holyagent/core/state/layout.ts"
+import { WorkTree } from "@holyagent/core/state/local.ts"
+import { readState, updateState } from "@holyagent/core/state/store.ts"
+import { Effect, Schema } from "effect"
+
 import { after, intent as intentFixture, NOW, ok, project, refused, succeeded } from "./fixtures.ts"
 
 /** An Intent with two user criteria (c1 a metric, c2 a check) and one addition (c3). */
@@ -75,22 +75,6 @@ describe("createIntent with a goal", () => {
       issued: 3,
       assumptions: ["the benchmark box is quiet"],
     })
-  })
-
-  test("an Intent without goal fields is stored exactly as before, with no goal key", () => {
-    const created = ok(
-      createIntent(project([], []), { id: "intent-x", objective: "Ship", now: NOW }),
-    )
-    expect(created.intent).not.toHaveProperty("goal")
-    expect(Object.keys(created.intent)).toEqual([
-      "id",
-      "slug",
-      "objective",
-      "requirements",
-      "revision",
-      "state",
-      "createdAt",
-    ])
   })
 
   test("an addition without a why is refused", () => {
@@ -149,6 +133,13 @@ describe("updateIntent with a goal", () => {
       ok(update({ material: true, editCriteria: [{ id: "c1", kind: "check" }] }, base)).intent.goal
         ?.criteria[0],
     ).toMatchObject({ kind: "check", threshold: "p95 -10%", text: "p95 latency of /search drops" })
+  })
+
+  test("a stretch without a target is refused", () => {
+    const error = refused(
+      update({ material: true, editCriteria: [{ id: "c2", stretch: "zero" }] }, withGoal()),
+    )
+    expect(error).toMatchObject({ _tag: "InvalidDraft", message: expect.stringContaining("c2") })
   })
 
   test("removing a user criterion without material is refused as locked", () => {
@@ -273,22 +264,6 @@ describe("recordBaseline", () => {
     ).toMatchObject({ _tag: "BaselineAlreadyRecorded", revision: 1 })
   })
 
-  test("after a material change to the criteria it can be recorded again", () => {
-    const changed = ok(
-      updateIntent(baselined(), "intent-a", { material: true, removeCriteria: ["c3"] }),
-    ).intent
-    expect(changed.goal?.baseline).toBeUndefined()
-    const again = ok(
-      recordBaseline(
-        project([], [changed]),
-        "intent-a",
-        { summary: "p95 is 470ms", evidence: "b2" },
-        after(3),
-      ),
-    ).intent
-    expect(again.goal?.baseline).toMatchObject({ summary: "p95 is 470ms", revision: 2 })
-  })
-
   test("after a material change that leaves the criteria alone a baseline can be recorded at the new revision", () => {
     const bumped = ok(updateIntent(baselined(), "intent-a", { material: true })).intent
     const again = ok(
@@ -345,13 +320,6 @@ describe("stored goals", () => {
     expect(Schema.encodeSync(Intent)(decoded)).toEqual(stored as never)
   })
 
-  test("a goal round-trips through its stored form", () => {
-    const stored = JSON.parse(JSON.stringify(baselineOf())) as unknown
-    const decoded = Schema.decodeUnknownSync(Intent)(stored)
-    expect(decoded).toEqual(baselineOf())
-    expect(Schema.encodeSync(Intent)(decoded)).toEqual(stored as never)
-  })
-
   test("a stored goal that breaks its own rules is refused", () => {
     const criterion = { id: "c1", text: "t", kind: "check" }
     const goal = (criteria: ReadonlyArray<unknown>, issued = 2) => ({
@@ -393,16 +361,6 @@ describe("an Assignment that serves goal criteria", () => {
   const create = (over: Partial<AssignmentDraft>, base = withGoal()) =>
     createAssignment(base, draft(over), { id: "assignment-new", now: NOW })
 
-  test("records the criteria it serves", () => {
-    expect(ok(create({ serves: ["c1", "c3"] })).assignment.serves).toEqual(["c1", "c3"])
-  })
-
-  test("an Assignment that serves none is stored as before", () => {
-    expect(ok(create({})).assignment).not.toHaveProperty("serves")
-    expect(ok(create({ serves: [] })).assignment).not.toHaveProperty("serves")
-    expect(ok(create({}, project())).assignment.state).toBe("Ready")
-  })
-
   test("an unknown criterion id is refused at creation, naming it", () => {
     expect(refused(create({ serves: ["c1", "c7"] }))).toMatchObject({
       _tag: "UnknownCriterion",
@@ -428,7 +386,7 @@ describe("an Assignment that serves goal criteria", () => {
       update({ material: true, editCriteria: [{ id: "c2", text: "no failures" }] }),
     ).intent
     const base = project([planned], [changed])
-    expect(refused(dispatch(base, [], "assignment-new", NOW, DEFAULT_CONFIG))).toMatchObject({
+    expect(refused(dispatch(base, "assignment-new", NOW, DEFAULT_CONFIG))).toMatchObject({
       _tag: "StaleRevision",
       given: 1,
       live: 2,

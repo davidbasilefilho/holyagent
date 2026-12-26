@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test"
 
 import type { ExtensionAPI, ExtensionContext, ToolInfo } from "@earendil-works/pi-coding-agent"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
+import { Config } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
-import { Config } from "../../../runtime/src/config/schema.ts"
 import { MANUAL_APPROVAL_PREFIX } from "../../../runtime/src/pi/codex/auto-review/assessment.ts"
 import { CODEX_RESPONSES_URL } from "../../../runtime/src/pi/codex/auto-review/client.ts"
 import type { PolicyConfig } from "../../../runtime/src/pi/codex/auto-review/policy.ts"
@@ -12,13 +12,7 @@ import type {
   ReviewerClient,
   ReviewerRequest,
 } from "../../../runtime/src/pi/codex/auto-review/review.ts"
-import {
-  autoReviewChoice,
-  createAutoReviewSettings,
-  registerAutoReview,
-  toolTraits,
-} from "../src/auto-review.ts"
-import { codexSettings } from "../src/codex.ts"
+import { autoReviewChoice, registerAutoReview, toolTraits } from "../src/auto-review.ts"
 
 const decode = (value: unknown) =>
   Effect.runPromise(Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })(value))
@@ -60,7 +54,7 @@ const start = (
   const handlers = new Map<string, Array<Handler>>()
   const commands = new Map<string, (args: string, ctx: ExtensionContext) => Promise<void>>()
   const notices: Array<string> = []
-  const state = { aborts: 0, lookups: 0, walks: 0 }
+  const state = { aborts: 0 }
   const api = {
     on: (event: string, handler: Handler) =>
       void handlers.set(event, [...(handlers.get(event) ?? []), handler]),
@@ -76,42 +70,34 @@ const start = (
     ...(options.fetcher === undefined ? {} : { fetcher: options.fetcher }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   })
-  const context = (provider = "openai-codex") =>
+  const context = () =>
     ({
       cwd: "/work/project",
-      model: { provider },
+      model: { provider: "openai-codex" },
       abort: () => {
         state.aborts++
       },
       ui: { notify: (text: string) => void notices.push(text) },
       modelRegistry: {
-        getApiKeyForProvider: () => {
-          state.lookups++
-          return Promise.resolve("token" in options ? options.token : "secret-token")
-        },
+        getApiKeyForProvider: () =>
+          Promise.resolve("token" in options ? options.token : "secret-token"),
       },
       sessionManager: {
-        getBranch: () => {
-          state.walks++
-          return [
-            { type: "message", message: { role: "user", content: "clean the build output" } },
-            { type: "label", id: "x" },
-          ]
-        },
+        getBranch: () => [
+          { type: "message", message: { role: "user", content: "clean the build output" } },
+          { type: "label", id: "x" },
+        ],
       },
     }) as unknown as ExtensionContext
-  const emit = async (event: string, payload: object, provider?: string) => {
+  const emit = async (event: string, payload: object) => {
     const results: Array<unknown> = []
-    for (const handler of handlers.get(event) ?? [])
-      results.push(await handler(payload, context(provider)))
+    for (const handler of handlers.get(event) ?? []) results.push(await handler(payload, context()))
     return results
   }
-  const call = async (toolName: string, input: object, provider?: string): Promise<Block> => {
-    const [result] = (await emit(
-      "tool_call",
-      { toolName, input, toolCallId: "c" },
-      provider,
-    )) as Array<Block | undefined>
+  const call = async (toolName: string, input: object): Promise<Block> => {
+    const [result] = (await emit("tool_call", { toolName, input, toolCallId: "c" })) as Array<
+      Block | undefined
+    >
     return result ?? {}
   }
   const command = (name: string, args = "") => {
@@ -157,37 +143,6 @@ describe("what decides the auto-review settings", () => {
     ).toEqual({
       settings: undefined,
     })
-  })
-
-  test("a user config that could not be read supplies no opt-in", () => {
-    expect(autoReviewChoice(undefined)).toEqual({ settings: undefined })
-  })
-
-  test("is not tied to the config's provider: the Codex module's settings no longer carry it", async () => {
-    const codex = codexSettings(await decode({ pi: { provider: "openai-codex" } }))
-    expect(codex).toBeDefined()
-    expect(codex).not.toHaveProperty("autoReview")
-    expect(
-      autoReviewChoice(
-        await decode({ pi: { provider: "kimi-coding-global", features: { autoReview: true } } }),
-      ),
-    ).toEqual({
-      settings: {},
-    })
-  })
-
-  test("is fixed for the session by the first choice: a later one, from a rewritten config or a compaction, changes nothing", () => {
-    const session = createAutoReviewSettings()
-    expect(session.settings()).toBeUndefined()
-    session.fix({ settings: { policy: "First." } })
-    session.fix({ settings: undefined })
-    session.fix({ settings: {} })
-    expect(session.settings()).toEqual({ policy: "First." })
-
-    const off = createAutoReviewSettings()
-    off.fix({ settings: undefined })
-    off.fix({ settings: {} })
-    expect(off.settings()).toBeUndefined()
   })
 })
 
@@ -318,81 +273,11 @@ describe("the tool_call gate", () => {
     expect(requests).toHaveLength(5)
   })
 
-  test("a call that runs at once looks up no credentials and walks no history", async () => {
-    const { reviewer } = recording(answer("allow"))
-    const module = start({ current: {} }, { reviewer })
-    const fetched: Array<string> = []
-    const quiet = start(
-      { current: {} },
-      {
-        fetcher: (url) => {
-          fetched.push(url)
-          return Promise.reject(new Error("no network in tests"))
-        },
-      },
-    )
-    for (const [tool, input] of [
-      ["read", { path: "a.ts" }],
-      ["ls", {}],
-      ["bash", { command: "ls -la" }],
-      ["bash", { command: "git status" }],
-      ["write", { path: "src/a.ts", content: "x" }],
-    ] as const)
-      expect(await quiet.call(tool, input)).toEqual({})
-    expect(quiet.state.lookups).toBe(0)
-    expect(quiet.state.walks).toBe(0)
-    expect(fetched).toEqual([])
-    // A reviewed call does both, once.
-    await module.call("bash", RISKY)
-    expect(module.state.walks).toBe(1)
-    await quiet.call("bash", RISKY)
-    expect(quiet.state.lookups).toBe(1)
-    expect(quiet.state.walks).toBe(1)
-  })
-
   test("the policy text of the config reaches the reviewer", async () => {
     const { reviewer, requests } = recording(answer("allow"))
     const module = start({ current: { extraPolicy: "Vendor.example is trusted." } }, { reviewer })
     await module.call("bash", RISKY)
     expect(requests[0]?.instructions).toContain("Vendor.example is trusted.")
-  })
-
-  test("without the capability there is no gate at all: nothing is classified, reviewed or asked of the backend", async () => {
-    const { reviewer, requests } = recording(answer("deny"))
-    const fetched: Array<string> = []
-    const lookups = start(
-      { current: undefined },
-      {
-        reviewer,
-        fetcher: (url) => {
-          fetched.push(url)
-          return Promise.reject(new Error("no network in tests"))
-        },
-      },
-    )
-    expect(await lookups.call("bash", RISKY)).toEqual({})
-    expect(await lookups.call("write", { path: "/etc/hosts", content: "x" })).toEqual({})
-    expect(requests).toHaveLength(0)
-    expect(fetched).toEqual([])
-    expect(lookups.notices).toEqual([])
-    expect(lookups.state.aborts).toBe(0)
-  })
-
-  test("is inert under another provider, even with the capability on", async () => {
-    const { reviewer, requests } = recording(answer("deny"))
-    const module = start({ current: {} }, { reviewer })
-    expect(await module.call("bash", RISKY, "kimi-coding-global")).toEqual({})
-    expect(requests).toHaveLength(0)
-  })
-
-  test("turning the capability off between calls removes the gate for the next one", async () => {
-    const held: { current: PolicyConfig | undefined } = { current: {} }
-    const { reviewer, requests } = recording(answer("deny"))
-    const module = start(held, { reviewer })
-    expect((await module.call("bash", RISKY)).block).toBe(true)
-    held.current = undefined
-    expect(await module.call("bash", RISKY)).toEqual({})
-    expect(requests).toHaveLength(1)
   })
 })
 
@@ -469,12 +354,6 @@ describe("the /approve command", () => {
     expect(module.notices.at(-1)).toBe("No such denied action to approve.")
     await module.command("approve", "zero")
     expect(module.notices.at(-1)).toContain("Usage: /approve")
-  })
-
-  test("says auto-review is off when it is", async () => {
-    const module = start({ current: undefined })
-    await module.command("approve")
-    expect(module.notices).toEqual(["Auto-review is off, so there is nothing to approve."])
   })
 
   test("a new session forgets the denied actions", async () => {

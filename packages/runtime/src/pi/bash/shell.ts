@@ -2,6 +2,8 @@ import { statSync } from "node:fs"
 import { constants as osConstants } from "node:os"
 import { posix } from "node:path"
 
+import { cmdExeArguments, isBatchFile } from "@holyagent/core/pi/bash/cmd.ts"
+import { spawnProcess } from "@holyagent/core/platform/index.ts"
 import { Data, Effect, Stream } from "effect"
 import {
   Bash,
@@ -23,7 +25,6 @@ import {
 } from "just-bash"
 
 import { installStableWaitAsync } from "./atomics.ts"
-import { cmdExeArguments, isBatchFile } from "./cmd.ts"
 import { withNullDevice } from "./devices.ts"
 import { DONE, SNAPSHOT, watchExit } from "./exit.ts"
 import {
@@ -391,7 +392,7 @@ const runHost = (
     if (!launch.ok) return yield* Effect.fail(new ShellFailed({ reason: launch.reason }))
     const proc = yield* Effect.try({
       try: () =>
-        Bun.spawn({
+        spawnProcess({
           cmd: [...launch.cmd],
           cwd: toHostPath(ctx.cwd, run.drives, run.platform),
           env,

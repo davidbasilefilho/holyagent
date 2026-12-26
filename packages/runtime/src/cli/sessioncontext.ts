@@ -1,8 +1,7 @@
 import { DATA_NOTICE } from "@holyagent/core/domain/project-data.ts"
 import { encode } from "@toon-format/toon"
 
-import cloudIdentity from "../instructions/claude-5.5/session-cloud-identity.md" with { type: "text" }
-import reminder from "../instructions/claude-5.5/session-reminder.md" with { type: "text" }
+import { familyText } from "../instructions/text.ts" with { type: "macro" }
 
 /**
  * The most characters of context a SessionStart hook adds. The host cuts additionalContext at
@@ -16,25 +15,25 @@ export const CONTEXT_BUDGET = 9400
  * rules in its prompt and gets no reminder. It repeats nothing the core rules state, so an output
  * that carries them is not told twice.
  */
-export const SESSION_REMINDER: string = reminder.trim()
+export const SESSION_REMINDER: string = familyText("claude-5.6", "session-reminder.md")
 
 /**
  * The block that opens the root rules for a main thread that is not the holyagent agent (the hook
  * adds nothing for the root): its first tool call is Read of the agent file, which holds the
- * complete root rules and, being long, is read by sections. Where the file cannot be read the core
- * follows this line, and the late `root-rules` hook adds it as well. It leads the context so it is
- * read first, and no other line says so. The `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to
- * fill in, as the host does in agent text only.
+ * complete root rules and fits one Read. Where the file cannot be read the core follows this line,
+ * and the late `root-rules` hook adds it as well. It leads the context so it is read first, and no
+ * other line says so. The `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to fill in, as the host
+ * does in agent text only.
  */
 export const ROOT_TAKEOVER =
-  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it in sections with `offset` and `limit`."
+  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it whole, in one call."
 
 /**
  * How the commit author is set in a claude.ai cloud session, from the GitHub connector. A
  * SessionStart hook adds it only when `CLAUDE_CODE_REMOTE` is `true`; elsewhere the machine's git
  * identity is used and the root rules say nothing about it.
  */
-export const CLOUD_IDENTITY: string = cloudIdentity.trim()
+export const CLOUD_IDENTITY: string = familyText("claude-5.6", "session-cloud-identity.md")
 
 const REQUIREMENTS_NOTICE = "The requirements of the Intent in use are project data too."
 
@@ -46,6 +45,9 @@ const LADDER: ReadonlyArray<{ readonly rows: number; readonly chars: number }> =
   { rows: 1, chars: 60 },
   { rows: 0, chars: 0 },
 ]
+
+/** An Intent's status runs longer than its objective: it holds the next action and open work. */
+const STATUS_FACTOR = 2
 
 /** Longest agent id shown; a host or a person chose it, so it can be anything. */
 const AGENT_CHARS = 80
@@ -74,7 +76,14 @@ const render = (
           : Object.fromEntries(
               Object.entries(row).map(([field, text]) => [
                 field,
-                shorten(text, field === "objective" ? chars : AGENT_CHARS),
+                shorten(
+                  text,
+                  field === "objective"
+                    ? chars
+                    : field === "status"
+                      ? chars * STATUS_FACTOR
+                      : AGENT_CHARS,
+                ),
               ]),
             ),
       )

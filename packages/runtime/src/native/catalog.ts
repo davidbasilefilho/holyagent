@@ -11,11 +11,13 @@ import {
   stateMode,
   status,
 } from "@holyagent/core"
+import * as hillclimb from "@holyagent/core/api/hillclimb.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { Data, Effect, type Schema } from "effect"
 
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
+import { saveWithNotice } from "./hillclimb.ts"
 
 /** Native operation availability; privilege is supplied only by the host adapter. */
 export type Capability =
@@ -41,10 +43,28 @@ const reminderApproval = {
     "Silencing the end-of-work reminder needs the user's own answer in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
 } as const
 
+const hillclimbApproval = {
+  kind: "unsupported",
+  reason:
+    "Approving a hillclimb that came from another clone needs the user's own words in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
+} as const
+
 const reminderResume = {
   kind: "unsupported",
   reason:
     "Resuming a parked Intent takes no user answer, but the reminder controls (snooze, park and resume) stay together in the CLI; the native tools expose none of them.",
+} as const
+
+const councilRecord = {
+  kind: "unsupported",
+  reason:
+    "Council steps are recorded only through the CLI, beside the run of the member in its own harness; run `holyagent-cli assignment council` or `holyagent-cli intent council`.",
+} as const
+
+const councilRun = {
+  kind: "unsupported",
+  reason:
+    "Running a council member starts another harness's program with that harness's own permissions, which a native call has no approval contract for; run `holyagent-cli assignment council run` or `holyagent-cli intent council run`.",
 } as const
 
 /** Every CLI identity is classified, with unknown operations denied. */
@@ -69,8 +89,14 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent snooze": reminderApproval,
   "intent park": reminderApproval,
   "intent resume": reminderResume,
+  "hillclimb save": supported(hillclimb.schemas.save, saveWithNotice),
+  "hillclimb list": supported(hillclimb.schemas.list, hillclimb.list),
+  "hillclimb show": supported(hillclimb.schemas.show, hillclimb.show),
+  "hillclimb approve": hillclimbApproval,
+  "hillclimb remove": supported(hillclimb.schemas.remove, hillclimb.remove),
+  "hillclimb start": supported(hillclimb.schemas.start, hillclimb.start),
   "assignment create": supported(assignment.schemas.create, assignment.create),
-  "assignment edit": supported(assignment.schemas.edit, assignment.edit),
+  "assignment update": supported(assignment.schemas.update, assignment.update),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
   "assignment record": supported(assignment.schemas.record, assignment.record),
@@ -80,11 +106,24 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),
   "assignment snooze": reminderApproval,
+  "assignment council": councilRecord,
+  "assignment council run": councilRun,
+  "intent council": councilRecord,
+  "intent council run": councilRun,
+  "assignment raise": {
+    kind: "unsupported",
+    reason:
+      "Recording why a launch goes above the dispatched tier is a CLI step beside the launch; run `holyagent-cli assignment raise`.",
+  },
   plan: supported(overviewSchemas.plan, plan),
   status: supported(
     overviewSchemas.status,
     (context, input: typeof overviewSchemas.status.Encoded) =>
-      status(context, input).pipe(Effect.map(statusFrom)),
+      status(context, input).pipe(
+        Effect.map((snapshot) =>
+          statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip }),
+        ),
+      ),
   ),
   reconcile: supported(
     overviewSchemas.reconcile,
@@ -105,10 +144,20 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts.",
   },
+  "setup status": {
+    kind: "unsupported",
+    reason:
+      "Setup status runs gh to read the account's telemetry repository and prints the setup questions for the CLI's own setup flow; run `holyagent-cli setup status`.",
+  },
   doctor: {
     kind: "unsupported",
     reason:
       "Doctor --fix changes installation settings without an equivalent native approval contract.",
+  },
+  "render detect": {
+    kind: "unsupported",
+    reason:
+      "Probing for a browser starts the programs the environment names, which a native call has no approval contract for; run `holyagent-cli render detect`.",
   },
   "browser-server": {
     kind: "unsupported",
@@ -134,6 +183,16 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "telemetry sync": {
     kind: "unsupported",
     reason: "Pushing telemetry is a remote publication without a native approval contract.",
+  },
+  "telemetry register": {
+    kind: "unsupported",
+    reason:
+      "Registering the background sync job changes the operating system's scheduler for the account, which the owner does through the CLI, not a model tool call.",
+  },
+  "telemetry scheduled": {
+    kind: "unsupported",
+    reason:
+      "The scheduled sync is the operating system's job pushing telemetry, a remote publication without a native approval contract.",
   },
   "telemetry report": {
     kind: "unsupported",
@@ -185,6 +244,10 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     kind: "unsupported",
     reason:
       "Running an arbitrary command under the heavy-check lease belongs to the host's shell, not a model tool call.",
+  },
+  "lease status": {
+    kind: "unsupported",
+    reason: "It is read beside `lease run`, which runs from the host's shell.",
   },
   "vcs commit": {
     kind: "unsupported",

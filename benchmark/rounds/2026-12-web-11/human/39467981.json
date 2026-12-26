@@ -1,0 +1,2112 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v1",
+  "evaluator": {
+    "kind": "human",
+    "id": "davidbasilefilho"
+  },
+  "runs": [
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": ""
+            },
+            "contrast": {
+              "score": 800,
+              "note": ""
+            },
+            "composition": {
+              "score": 900,
+              "note": ""
+            },
+            "layout": {
+              "score": 900,
+              "note": ""
+            },
+            "spacing": {
+              "score": 900,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": ""
+            },
+            "placement": {
+              "score": 900,
+              "note": ""
+            },
+            "density": {
+              "score": 900,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 900,
+              "note": ""
+            },
+            "motion": {
+              "score": 900,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 800,
+              "versus": "worse"
+            },
+            "arrangement": {
+              "score": 900,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 900,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Button \"Add task\"",
+              "criterion": "all",
+              "note": "wrong styles here. it looks like a hyperlink, not a button\nand this button would be better placed in the top right next to the nav",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(1) > div > button",
+              "region": {
+                "x": 233,
+                "y": 161,
+                "width": 87,
+                "height": 32
+              },
+              "pattern": "button",
+              "id": "nmy0cx6w1"
+            },
+            {
+              "element": "Card \"Write the museum proposal 10:15 to 11:4…\"",
+              "criterion": "all",
+              "note": "I asked for good context menu usage. this would be a good place for this",
+              "widths": [
+                1280
+              ],
+              "selector": "div > ul > li:nth-of-type(4)",
+              "region": {
+                "x": 416,
+                "y": 332,
+                "width": 502,
+                "height": 120
+              },
+              "pattern": "card",
+              "id": "nmy0cxvra"
+            },
+            {
+              "element": "Button \"Done: Write the museum proposal\"",
+              "criterion": "all",
+              "note": "too small of a target to hit. generalize ux improvements",
+              "widths": [
+                1280
+              ],
+              "selector": "div > ul > li:nth-of-type(4) > button:nth-of-type(2)",
+              "region": {
+                "x": 854,
+                "y": 333,
+                "width": 32,
+                "height": 118
+              },
+              "pattern": "button",
+              "id": "nmy0cyazc"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "should not be here. I've already talked about context menu, and floating menus. it simply doesn't work well with this on the side so far from the origin",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 953,
+                "y": 557,
+                "width": 306,
+                "height": 257
+              },
+              "id": "nmy0d1ha5"
+            },
+            {
+              "element": "Component \"Category Studio Admin People Body Home\"",
+              "criterion": "all",
+              "note": "not sure if it the options can be aligned in a better way. but if it can, sure",
+              "widths": [
+                1280
+              ],
+              "selector": "form > div:nth-of-type(2)",
+              "region": {
+                "x": 439,
+                "y": 370,
+                "width": 402,
+                "height": 128
+              },
+              "pattern": "component",
+              "id": "nmy0d3ye3"
+            },
+            {
+              "element": "Navigation \"Views\"",
+              "criterion": "all",
+              "note": "still missing icons here. improve icon/figure usage",
+              "widths": [
+                375
+              ],
+              "selector": "main > nav",
+              "region": {
+                "x": 0,
+                "y": 758,
+                "width": 375,
+                "height": 57
+              },
+              "pattern": "navigation",
+              "id": "nmy0d6qsb"
+            },
+            {
+              "element": "Button \"Draft the map captions Studio, 1 h\"",
+              "criterion": "all",
+              "note": "if I drag this out but drag it in a scroll bar appears because of the animation\nthis kind of mistakes shouldn't happen, tune instructions",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(1) > ul > li:nth-of-type(1) > button:nth-of-type(2)",
+              "region": {
+                "x": 64,
+                "y": 209,
+                "width": 224,
+                "height": 40
+              },
+              "pattern": "button",
+              "id": "nmy0d8fx5"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 700,
+              "note": ""
+            },
+            "contrast": {
+              "score": 700,
+              "note": ""
+            },
+            "composition": {
+              "score": 400,
+              "note": ""
+            },
+            "layout": {
+              "score": 400,
+              "note": ""
+            },
+            "spacing": {
+              "score": 400,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 400,
+              "note": ""
+            },
+            "placement": {
+              "score": 400,
+              "note": ""
+            },
+            "density": {
+              "score": 400,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 300,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 300,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 500,
+              "note": ""
+            },
+            "motion": {
+              "score": 500,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 500,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 700,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 400,
+              "versus": "equal"
+            },
+            "adapts": {
+              "score": 300,
+              "versus": "equal"
+            },
+            "feel": {
+              "score": 500,
+              "versus": "equal"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Section \"Write the museum proposal\"",
+              "criterion": "all",
+              "note": "too low on the page",
+              "widths": [
+                375
+              ],
+              "selector": "div > section:nth-of-type(2)",
+              "region": {
+                "x": 16,
+                "y": 1134,
+                "width": 328,
+                "height": 368
+              },
+              "pattern": "section",
+              "id": "nmy0d8ynu"
+            },
+            {
+              "element": "Component \"06:00 07:00 08:00 09:00 10:00 11:00 12:…\"",
+              "criterion": "all",
+              "note": "should be a carousel, without a scrollbar. but scrolling with a mouse should work",
+              "widths": [
+                375
+              ],
+              "selector": "section:nth-of-type(1) > div:nth-of-type(2) > div",
+              "region": {
+                "x": 16,
+                "y": 312,
+                "width": 328,
+                "height": 242
+              },
+              "pattern": "component",
+              "id": "nmy0d9kjc"
+            },
+            {
+              "element": "Button \"Done\"",
+              "criterion": "all",
+              "note": "the container makes the buttons enlargen. they shouldn't. they should have sensical sizes to their contents",
+              "widths": [
+                375
+              ],
+              "selector": "section:nth-of-type(2) > button:nth-of-type(1)",
+              "region": {
+                "x": 16,
+                "y": 620,
+                "width": 130,
+                "height": 44
+              },
+              "pattern": "button",
+              "id": "nmy0dak6g"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "this part works better in baseline. there shouldn't be two rows of buttons\nactually check * (ref sign, gonna ask you to make this into a ref tag system so I can join two different notes)",
+              "widths": [
+                375
+              ],
+              "region": {
+                "x": 5,
+                "y": 101,
+                "width": 347,
+                "height": 163
+              },
+              "id": "nmy0dchlb"
+            },
+            {
+              "element": "Section \"Selected: Write the museum proposal\"",
+              "criterion": "all",
+              "note": "*\nthis section works much better in the baseline. but it lacks the style consistency of a design system",
+              "widths": [
+                375
+              ],
+              "selector": "main > section:nth-of-type(2)",
+              "region": {
+                "x": 16,
+                "y": 566,
+                "width": 328,
+                "height": 152
+              },
+              "pattern": "section",
+              "id": "nmy0ddodr"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "a lot of these size problems might be due to bad responsiveness",
+              "widths": [
+                375
+              ],
+              "region": {
+                "x": 16,
+                "y": 743,
+                "width": 320,
+                "height": 355
+              },
+              "id": "nmy0ded7c"
+            },
+            {
+              "element": "Component \"2 h 14 min of 6 h 15 min focused\"",
+              "criterion": "all",
+              "note": "works better in baseline",
+              "widths": [
+                375
+              ],
+              "selector": "header > div",
+              "region": {
+                "x": 16,
+                "y": 164,
+                "width": 328,
+                "height": 24
+              },
+              "pattern": "component",
+              "id": "nmy0deldz"
+            },
+            {
+              "element": "Heading \"Wednesday, 23 December\"",
+              "criterion": "all",
+              "note": "show be in two different lines and different priorities",
+              "widths": [
+                375
+              ],
+              "selector": "h1",
+              "region": {
+                "x": 16,
+                "y": 8,
+                "width": 255,
+                "height": 103
+              },
+              "pattern": "heading",
+              "id": "nmy0df12u"
+            },
+            {
+              "element": "Section \"Write the museum proposal\"",
+              "criterion": "all",
+              "note": "the styling in the baseline works better for this progress thing",
+              "widths": [
+                375
+              ],
+              "selector": "div > section:nth-of-type(2)",
+              "region": {
+                "x": 16,
+                "y": 1134,
+                "width": 328,
+                "height": 368
+              },
+              "pattern": "section",
+              "id": "nmy0dfidq"
+            },
+            {
+              "element": "Section \"Write the museum proposal\"",
+              "criterion": "all",
+              "note": "did I not mention this still has the vertical priority problem? this part shouldn't be at the end of the page nor should it be fixed in a part of the page I think\nI don't know if the other note in the same component just got hidden or if it got deleted\nbut I said that the progress thing style is much better styled in the baseline\nshould also be something to be in this save note component. I should be able to add and edit ref tags and choose which tag to check/edit\nand the little bubble shouldn't show just one number. it should be like two dots, three dots, four dots, relative to the amount of notes in the same component without overflowing",
+              "widths": [
+                375
+              ],
+              "selector": "div > section:nth-of-type(2)",
+              "region": {
+                "x": 16,
+                "y": 1134,
+                "width": 328,
+                "height": 368
+              },
+              "pattern": "section",
+              "id": "nmy0dglmm"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 1000,
+              "note": ""
+            },
+            "contrast": {
+              "score": 1000,
+              "note": ""
+            },
+            "composition": {
+              "score": 800,
+              "note": ""
+            },
+            "layout": {
+              "score": 800,
+              "note": ""
+            },
+            "spacing": {
+              "score": 800,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": ""
+            },
+            "placement": {
+              "score": 800,
+              "note": ""
+            },
+            "density": {
+              "score": 800,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 500,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 500,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 800,
+              "note": ""
+            },
+            "motion": {
+              "score": 800,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 800,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 500,
+              "versus": "worse"
+            },
+            "feel": {
+              "score": 800,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "in the smaller screen it has a page-wide horizontal scrollbar. that sucks. that should never occur in regular designs",
+              "widths": [
+                375
+              ],
+              "id": "nmy0dlwly"
+            },
+            {
+              "element": "Image",
+              "criterion": "all",
+              "note": "love this",
+              "widths": [
+                1280
+              ],
+              "selector": "div > svg",
+              "region": {
+                "x": 352,
+                "y": 156,
+                "width": 576,
+                "height": 576
+              },
+              "pattern": "image",
+              "id": "nmy0dmd3g"
+            },
+            {
+              "element": "List \"1 Swim at the harbour pool 06:45 2 Answ…\"",
+              "criterion": "all",
+              "note": "love this",
+              "widths": [
+                1280
+              ],
+              "selector": "ol",
+              "region": {
+                "x": 960,
+                "y": 124,
+                "width": 280,
+                "height": 380
+              },
+              "pattern": "list",
+              "id": "nmy0dmlf0"
+            },
+            {
+              "element": "Section \"Unscheduled\"",
+              "criterion": "all",
+              "note": "love this",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(1)",
+              "region": {
+                "x": 40,
+                "y": 88,
+                "width": 280,
+                "height": 755
+              },
+              "pattern": "section",
+              "id": "nmy0dmqro"
+            },
+            {
+              "element": "Component \"Write the museum proposal\"",
+              "criterion": "all",
+              "note": "same problem I already mentioned in other visions",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(2) > div:nth-of-type(2)",
+              "region": {
+                "x": 960,
+                "y": 561,
+                "width": 280,
+                "height": 282
+              },
+              "pattern": "component",
+              "id": "nmy0dn15g"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "colors are awesome as well as transitions. the transitions sort of feel slow in the dialog open though. don't know if it's missing elasticity",
+              "widths": [
+                1280
+              ],
+              "id": "nmy0dnulm"
+            },
+            {
+              "element": "Component \"Today Week\"",
+              "criterion": "all",
+              "note": "much better colors",
+              "widths": [
+                1280
+              ],
+              "selector": "header > div:nth-of-type(1)",
+              "region": {
+                "x": 546,
+                "y": 24,
+                "width": 188,
+                "height": 48
+              },
+              "pattern": "component",
+              "id": "nmy0do1qy"
+            },
+            {
+              "element": "Component",
+              "criterion": "all",
+              "note": "awesome glow",
+              "widths": [
+                1280
+              ],
+              "selector": "g:nth-of-type(22) > path",
+              "region": {
+                "x": 581,
+                "y": 180,
+                "width": 117,
+                "height": 75
+              },
+              "pattern": "component",
+              "id": "nmy0do8wq"
+            },
+            {
+              "element": "List item \"Draft the map captions 1 h\"",
+              "criterion": "all",
+              "note": "great hover state and transition",
+              "widths": [
+                1280
+              ],
+              "selector": "ul > li:nth-of-type(1)",
+              "region": {
+                "x": 40,
+                "y": 124,
+                "width": 280,
+                "height": 60
+              },
+              "pattern": "list-item",
+              "id": "nmy0donve"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "great typography, font choice and text put in the page",
+              "widths": [
+                1280
+              ],
+              "id": "nmy0dp2lt"
+            },
+            {
+              "element": "Heading \"Wednesday 23 December\"",
+              "criterion": "all",
+              "note": "two lines and different colors/priorities",
+              "widths": [
+                1280
+              ],
+              "selector": "h1",
+              "region": {
+                "x": 40,
+                "y": 34,
+                "width": 251,
+                "height": 28
+              },
+              "pattern": "heading",
+              "id": "nmy0dpp1t"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 700,
+              "note": ""
+            },
+            "contrast": {
+              "score": 700,
+              "note": ""
+            },
+            "composition": {
+              "score": 500,
+              "note": ""
+            },
+            "layout": {
+              "score": 500,
+              "note": ""
+            },
+            "spacing": {
+              "score": 500,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 500,
+              "note": ""
+            },
+            "placement": {
+              "score": 500,
+              "note": ""
+            },
+            "density": {
+              "score": 500,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 500,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 500,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 600,
+              "note": ""
+            },
+            "motion": {
+              "score": 600,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 600,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 700,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 500,
+              "versus": "worse"
+            },
+            "adapts": {
+              "score": 500,
+              "versus": "worse"
+            },
+            "feel": {
+              "score": 600,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "still too few color choices. like just the yellow being colorful sucks\nsame horizontal scrollbar problem",
+              "widths": [
+                375
+              ],
+              "id": "nmy0drpmt"
+            },
+            {
+              "element": "Component",
+              "criterion": "all",
+              "note": "much better, better than baseline",
+              "widths": [
+                375
+              ],
+              "selector": "section:nth-of-type(1) > div:nth-of-type(2)",
+              "region": {
+                "x": 12,
+                "y": 422,
+                "width": 336,
+                "height": 40
+              },
+              "pattern": "component",
+              "id": "nmy0ds9wl"
+            },
+            {
+              "element": "Component \"Fast clock, a minute a second\"",
+              "criterion": "all",
+              "note": "don't like this font with the other font(s)\nshould tune font choice",
+              "widths": [
+                375
+              ],
+              "selector": "#_R_6f2npfivb_-label",
+              "region": {
+                "x": 12,
+                "y": 538,
+                "width": 311,
+                "height": 32
+              },
+              "pattern": "component",
+              "id": "nmy0dsr45"
+            },
+            {
+              "element": "Form field",
+              "criterion": "all",
+              "note": "this font + this color really sucks\nand if this is a command it should have the / think that it had in previous versions",
+              "widths": [
+                375
+              ],
+              "selector": "#command",
+              "region": {
+                "x": 83,
+                "y": 0,
+                "width": 211,
+                "height": 48
+              },
+              "pattern": "form-field",
+              "id": "nmy0dt0ir"
+            },
+            {
+              "element": "Button \"Answer overnight email , 08:00 to 08:30…\"",
+              "criterion": "all",
+              "note": "the borders make no sense in either version",
+              "widths": [
+                375
+              ],
+              "selector": "li:nth-of-type(3) > div > button",
+              "region": {
+                "x": 59,
+                "y": 840,
+                "width": 146,
+                "height": 41
+              },
+              "pattern": "button",
+              "id": "nmy0dty8k"
+            },
+            {
+              "element": "List \"Draft the map captions 1 h Invoice the …\"",
+              "criterion": "all",
+              "note": "barely noticed that this was here\nthe visual hierarchy really sucks\nbut this horizontal scrollbar sucks",
+              "widths": [
+                375
+              ],
+              "selector": "div:nth-of-type(1) > section:nth-of-type(1) > ul",
+              "region": {
+                "x": 0,
+                "y": 636,
+                "width": 360,
+                "height": 75
+              },
+              "pattern": "list",
+              "id": "nmy0dusai"
+            },
+            {
+              "element": "Section \"Selected task\"",
+              "criterion": "all",
+              "note": "already mentioned",
+              "widths": [
+                375
+              ],
+              "selector": "div:nth-of-type(2) > section:nth-of-type(2)",
+              "region": {
+                "x": 0,
+                "y": 1503,
+                "width": 360,
+                "height": 220
+              },
+              "pattern": "section",
+              "id": "nmy0dv3fu"
+            },
+            {
+              "element": "Section \"Commands\"",
+              "criterion": "all",
+              "note": "terrible, should have just done it in another way\nthe baseline version is bad, but this sucks",
+              "widths": [
+                375
+              ],
+              "selector": "div:nth-of-type(1) > section:nth-of-type(2)",
+              "region": {
+                "x": 0,
+                "y": 1723,
+                "width": 360,
+                "height": 356
+              },
+              "pattern": "section",
+              "id": "nmy0dvcld"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 1000,
+              "note": ""
+            },
+            "contrast": {
+              "score": 1000,
+              "note": ""
+            },
+            "composition": {
+              "score": 900,
+              "note": ""
+            },
+            "layout": {
+              "score": 900,
+              "note": ""
+            },
+            "spacing": {
+              "score": 900,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": ""
+            },
+            "placement": {
+              "score": 900,
+              "note": ""
+            },
+            "density": {
+              "score": 900,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 700,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 700,
+              "note": ""
+            },
+            "motion": {
+              "score": 700,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 700,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 900,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 700,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 700,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Heading \"Wednesday 23 December\"",
+              "criterion": "all",
+              "note": "same problem I've seen over and over as well\ntwo lines and priorities",
+              "widths": [
+                375
+              ],
+              "selector": "h1",
+              "region": {
+                "x": 16,
+                "y": 12,
+                "width": 334,
+                "height": 36
+              },
+              "pattern": "heading",
+              "id": "nmy0dxfds"
+            },
+            {
+              "element": "Component \"3 of 8 done, 2 h 14 min of 6 h 15 min f…\"",
+              "criterion": "all",
+              "note": "too much text that could be icons or different elements. the new pebble in the baseline works better",
+              "widths": [
+                375
+              ],
+              "selector": "header > div",
+              "region": {
+                "x": 16,
+                "y": 54,
+                "width": 343,
+                "height": 44
+              },
+              "pattern": "component",
+              "id": "nmy0dydev"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "this is in every route here, but the route shouldn't really have that brighter background. it looks worse in the baseline though",
+              "widths": [
+                375
+              ],
+              "region": {
+                "x": 6,
+                "y": 701,
+                "width": 359,
+                "height": 111
+              },
+              "id": "nmy0dzm4e"
+            },
+            {
+              "element": "Navigation \"Views\"",
+              "criterion": "all",
+              "note": "experiment with floating bars\ncreativity is nice",
+              "widths": [
+                375
+              ],
+              "selector": "nav",
+              "region": {
+                "x": 0,
+                "y": 747,
+                "width": 375,
+                "height": 68
+              },
+              "pattern": "navigation",
+              "id": "nmy0dzxom"
+            },
+            {
+              "element": "Image",
+              "criterion": "all",
+              "note": "I still don't know what these things mean. it isn't clear at all\nit should be clear without overexplaining",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(3) > svg",
+              "region": {
+                "x": 704,
+                "y": 136,
+                "width": 224,
+                "height": 300
+              },
+              "pattern": "image",
+              "id": "nmy0e0pqc"
+            },
+            {
+              "element": "Section \"Last seven days 26 h 14 min\"",
+              "criterion": "all",
+              "note": "the scrollbar doesn't match the component",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(4)",
+              "region": {
+                "x": 960,
+                "y": 84,
+                "width": 296,
+                "height": 767
+              },
+              "pattern": "section",
+              "id": "nmy0e1gpx"
+            },
+            {
+              "element": "Button \"Reopen task\"",
+              "criterion": "all",
+              "note": "not enough padding on the right of the text",
+              "widths": [
+                1280
+              ],
+              "selector": "div:nth-of-type(2) > button:nth-of-type(1)",
+              "region": {
+                "x": 706,
+                "y": 577,
+                "width": 123,
+                "height": 46
+              },
+              "pattern": "button",
+              "id": "nmy0e1z2z"
+            },
+            {
+              "element": "Button \"Remove\"",
+              "criterion": "all",
+              "note": "not great border color/strength choice for this button type",
+              "widths": [
+                1280
+              ],
+              "selector": "div:nth-of-type(3) > div > button:nth-of-type(3)",
+              "region": {
+                "x": 709,
+                "y": 749,
+                "width": 214,
+                "height": 36
+              },
+              "pattern": "button",
+              "id": "nmy0e2pgz"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "same lack of context/floating/etc menus",
+              "widths": [
+                1280
+              ],
+              "id": "nmy0e360j"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r2",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": ""
+            },
+            "contrast": {
+              "score": 800,
+              "note": ""
+            },
+            "composition": {
+              "score": 700,
+              "note": ""
+            },
+            "layout": {
+              "score": 700,
+              "note": ""
+            },
+            "spacing": {
+              "score": 700,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": ""
+            },
+            "placement": {
+              "score": 700,
+              "note": ""
+            },
+            "density": {
+              "score": 700,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 600,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 600,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 500,
+              "note": ""
+            },
+            "motion": {
+              "score": 500,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 500,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 800,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 700,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 600,
+              "versus": "worse"
+            },
+            "feel": {
+              "score": 500,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Heading \"Wednesday 23 December 2026\"",
+              "criterion": "all",
+              "note": "like that it has a different color but hate that it's not a smaller size",
+              "widths": [
+                1280
+              ],
+              "selector": "h1",
+              "region": {
+                "x": 32,
+                "y": 49,
+                "width": 896,
+                "height": 184
+              },
+              "pattern": "heading",
+              "id": "nmy0e4lki"
+            },
+            {
+              "element": "Button \"New task\"",
+              "criterion": "all",
+              "note": "isn't a hyperlink",
+              "widths": [
+                1280
+              ],
+              "selector": "header > button",
+              "region": {
+                "x": 1186,
+                "y": 23,
+                "width": 62,
+                "height": 18
+              },
+              "pattern": "button",
+              "id": "nmy0e51r6"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "wasted space and those little components should be part of the component under this and that component under this should come up to cover the wasted space",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 930,
+                "y": 53,
+                "width": 349,
+                "height": 190
+              },
+              "id": "nmy0e615t"
+            },
+            {
+              "element": "Button \"Schedule Edit the interview clips\"",
+              "criterion": "all",
+              "note": "one of the few places where a hyperlink style makes sense. at least based on what the agent used this kind of style in for the bench",
+              "widths": [
+                1280
+              ],
+              "selector": "li:nth-of-type(1) > button:nth-of-type(2)",
+              "region": {
+                "x": 239,
+                "y": 306,
+                "width": 53,
+                "height": 16
+              },
+              "pattern": "button",
+              "id": "nmy0e6upl"
+            },
+            {
+              "element": "Tabs \"View\"",
+              "criterion": "all",
+              "note": "why the fuck is this placed here?",
+              "widths": [
+                1280
+              ],
+              "selector": "header > div",
+              "region": {
+                "x": 352,
+                "y": 16,
+                "width": 576,
+                "height": 32
+              },
+              "pattern": "tabs",
+              "id": "nmy0e75zs"
+            },
+            {
+              "element": "Component \"Tide\"",
+              "criterion": "all",
+              "note": "I don't know if I missed previous versions of this. but this is the project's title and it has no priority whatsoever right now",
+              "widths": [
+                1280
+              ],
+              "selector": "header > p",
+              "region": {
+                "x": 32,
+                "y": 23,
+                "width": 27,
+                "height": 18
+              },
+              "pattern": "component",
+              "id": "nmy0e7rqw"
+            },
+            {
+              "element": "Form field",
+              "criterion": "all",
+              "note": "oh my God these form components suck",
+              "widths": [
+                1280
+              ],
+              "selector": "#base-ui-_r_15_",
+              "region": {
+                "x": 424,
+                "y": 330,
+                "width": 432,
+                "height": 44
+              },
+              "pattern": "form-field",
+              "id": "nmy0e8mfr"
+            },
+            {
+              "element": "Button \"Cancel\"",
+              "criterion": "all",
+              "note": "no clarity at all",
+              "widths": [
+                1280
+              ],
+              "selector": "div:nth-of-type(4) > button:nth-of-type(1)",
+              "region": {
+                "x": 424,
+                "y": 574,
+                "width": 141,
+                "height": 44
+              },
+              "pattern": "button",
+              "id": "nmy0e8srr"
+            },
+            {
+              "element": "Component \"Place Edit the interview clips Edit the…\"",
+              "criterion": "all",
+              "note": "already said this",
+              "widths": [
+                1280
+              ],
+              "selector": "fieldset",
+              "region": {
+                "x": 352,
+                "y": 809,
+                "width": 576,
+                "height": 66
+              },
+              "pattern": "component",
+              "id": "nmy0ea4zq"
+            },
+            {
+              "element": "Card \"Walk along the harbour Health 16:15–17:…\"",
+              "criterion": "all",
+              "note": "the top border sucks",
+              "widths": [
+                1280
+              ],
+              "selector": "li:nth-of-type(5)",
+              "region": {
+                "x": 408,
+                "y": 412,
+                "width": 506,
+                "height": 63
+              },
+              "pattern": "card",
+              "id": "nmy0ed8c4"
+            },
+            {
+              "element": "Component \"Mark done Schedule Edit Remove\"",
+              "criterion": "all",
+              "note": "same wrong style choice problem",
+              "widths": [
+                1280
+              ],
+              "selector": "div:nth-of-type(2) > div:nth-of-type(2) > div",
+              "region": {
+                "x": 960,
+                "y": 614,
+                "width": 273,
+                "height": 72
+              },
+              "pattern": "component",
+              "id": "nmy0edkak"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "just saw this on baseline but there is a nice progress bar in the side here",
+              "widths": [
+                375
+              ],
+              "region": {
+                "x": 19,
+                "y": 363,
+                "width": 65,
+                "height": 145
+              },
+              "id": "nmy0ehmgb"
+            },
+            {
+              "element": "Navigation \"Sections\"",
+              "criterion": "all",
+              "note": "already mentioned",
+              "widths": [
+                375
+              ],
+              "selector": "nav",
+              "region": {
+                "x": 0,
+                "y": 762,
+                "width": 375,
+                "height": 53
+              },
+              "pattern": "navigation",
+              "id": "nmy0ehqo2"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": ""
+            },
+            "contrast": {
+              "score": 900,
+              "note": ""
+            },
+            "composition": {
+              "score": 800,
+              "note": ""
+            },
+            "layout": {
+              "score": 800,
+              "note": ""
+            },
+            "spacing": {
+              "score": 800,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": ""
+            },
+            "placement": {
+              "score": 800,
+              "note": ""
+            },
+            "density": {
+              "score": 800,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 800,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 800,
+              "note": ""
+            },
+            "motion": {
+              "score": 800,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 900,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 800,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 800,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 800,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Component \"1 h 49 min focused of 4 h 45 min planned\"",
+              "criterion": "all",
+              "note": "this is good",
+              "widths": [
+                1280
+              ],
+              "selector": "header > div:nth-of-type(2)",
+              "region": {
+                "x": 48,
+                "y": 109,
+                "width": 1169,
+                "height": 24
+              },
+              "pattern": "component",
+              "id": "nmy0ei3ka"
+            },
+            {
+              "element": "Heading \"Wednesday, 23 December\"",
+              "criterion": "all",
+              "note": "mentioned",
+              "widths": [
+                1280
+              ],
+              "selector": "h1",
+              "region": {
+                "x": 48,
+                "y": 10,
+                "width": 731,
+                "height": 101
+              },
+              "pattern": "heading",
+              "id": "nmy0ei91e"
+            },
+            {
+              "element": "Component \"78:00 12 min of 1 h 30 min focused\"",
+              "criterion": "all",
+              "note": "the baseline here is worse, but the r1 baseline is better in show it shows the progress",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(2) > div:nth-of-type(2)",
+              "region": {
+                "x": 573,
+                "y": 649,
+                "width": 620,
+                "height": 138
+              },
+              "pattern": "component",
+              "id": "nmy0eiwn7"
+            },
+            {
+              "element": "Component \"Done Start focus Move To the shelf Edit…\"",
+              "criterion": "all",
+              "note": "hover state isn't clear at all",
+              "widths": [
+                1280
+              ],
+              "selector": "main > section:nth-of-type(2) > div > div",
+              "region": {
+                "x": 554,
+                "y": 495,
+                "width": 679,
+                "height": 44
+              },
+              "pattern": "component",
+              "id": "nmy0ejlft"
+            },
+            {
+              "element": "Button \"Last week\"",
+              "criterion": "all",
+              "note": "lacking visibility while idle",
+              "widths": [
+                1280
+              ],
+              "selector": "header > div:nth-of-type(1) > button:nth-of-type(1)",
+              "region": {
+                "x": 924,
+                "y": 37,
+                "width": 139,
+                "height": 48
+              },
+              "pattern": "button",
+              "id": "nmy0ejvip"
+            },
+            {
+              "element": "Component \"Earlier Now Later\"",
+              "criterion": "all",
+              "note": "should be part of the view below this as a carousel",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(1) > div:nth-of-type(1) > div",
+              "region": {
+                "x": 972,
+                "y": 169,
+                "width": 245,
+                "height": 44
+              },
+              "pattern": "component",
+              "id": "nmy0ekes9"
+            },
+            {
+              "element": "Heading \"The day\"",
+              "criterion": "all",
+              "note": "badly placed",
+              "widths": [
+                1280
+              ],
+              "selector": "#river-day",
+              "region": {
+                "x": 48,
+                "y": 173,
+                "width": 86,
+                "height": 35
+              },
+              "pattern": "heading",
+              "id": "nmy0ekk5l"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "web 11 has much fewer text, works better. still some places where it puts too much text. this vision isn't an example of that though\noh this vision could have fit without a vertical scrollbar on desktop but it didn't. should tune as well",
+              "widths": [
+                1280
+              ],
+              "id": "nmy0elgo9"
+            },
+            {
+              "element": "Component \"On the shelf\"",
+              "criterion": "all",
+              "note": "if I have baseline on, it really stretches these components. saw the same thing with other visions. please add some way for me to enter the holyagent or baseline version in fullscreen, with a view transition. in its own route. with a floating menu that I can open and have that floating bar that this evaluate route already has\nmaybe /evaluate/{x}/fullscreen\nthen I can also move that floating bar around, and also quickly show the group rating floating menu on top of the page",
+              "widths": [
+                1280
+              ],
+              "selector": "main > div",
+              "region": {
+                "x": 0,
+                "y": 553,
+                "width": 1280,
+                "height": 890
+              },
+              "pattern": "component",
+              "id": "nmy0epnd1"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 700,
+              "note": ""
+            },
+            "contrast": {
+              "score": 700,
+              "note": ""
+            },
+            "composition": {
+              "score": 700,
+              "note": ""
+            },
+            "layout": {
+              "score": 700,
+              "note": ""
+            },
+            "spacing": {
+              "score": 700,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": ""
+            },
+            "placement": {
+              "score": 700,
+              "note": ""
+            },
+            "density": {
+              "score": 700,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 700,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 800,
+              "note": ""
+            },
+            "motion": {
+              "score": 800,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 700,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 700,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 700,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 800,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Button \"Place Edit the interview clips\"",
+              "criterion": "all",
+              "note": "should have been just an icon button\ndefinitely not a hyperlink",
+              "widths": [
+                1280
+              ],
+              "selector": "li:nth-of-type(1) > button:nth-of-type(2)",
+              "region": {
+                "x": 235,
+                "y": 154,
+                "width": 39,
+                "height": 20
+              },
+              "pattern": "button",
+              "id": "nmy0et4vl"
+            },
+            {
+              "element": "Section \"Write the launch post\"",
+              "criterion": "all",
+              "note": "mentioned",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(2)",
+              "region": {
+                "x": 965,
+                "y": 460,
+                "width": 275,
+                "height": 282
+              },
+              "pattern": "section",
+              "id": "nmy0eticp"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "r1 did this part better",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 304,
+                "y": 12,
+                "width": 644,
+                "height": 699
+              },
+              "id": "nmy0euau7"
+            },
+            {
+              "element": "Heading \"Wednesday 23 December\"",
+              "criterion": "all",
+              "note": "mentioned",
+              "widths": [
+                1280
+              ],
+              "selector": "h1",
+              "region": {
+                "x": 40,
+                "y": 30,
+                "width": 246,
+                "height": 28
+              },
+              "pattern": "heading",
+              "id": "nmy0eugj3"
+            },
+            {
+              "element": "Dialog \"New task\"",
+              "criterion": "all",
+              "note": "don't remember this in r1, but the category part works perfectly. its color doesn't have enough cntrast with the background. the items I mean, the -/+ buttons below have the same problem as well as the cancel button\nnot really the case for the form fields, the border has too much contrast with the background color and the form field color. and the form field color would have too much contrast with the background\nthe add task button could have a glow, same thing with the start focus button outside the dialog",
+              "widths": [
+                1280
+              ],
+              "selector": "#_r_4_",
+              "region": {
+                "x": 390,
+                "y": 158,
+                "width": 500,
+                "height": 536
+              },
+              "pattern": "dialog",
+              "id": "nmy0ex78j"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "the click animation on these items suck, it's too disorienting",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 967,
+                "y": 432,
+                "width": 286,
+                "height": 61
+              },
+              "id": "nmy0eyftm"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 700,
+              "note": ""
+            },
+            "contrast": {
+              "score": 700,
+              "note": ""
+            },
+            "composition": {
+              "score": 800,
+              "note": ""
+            },
+            "layout": {
+              "score": 800,
+              "note": ""
+            },
+            "spacing": {
+              "score": 800,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": ""
+            },
+            "placement": {
+              "score": 800,
+              "note": ""
+            },
+            "density": {
+              "score": 800,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 800,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 700,
+              "note": ""
+            },
+            "motion": {
+              "score": 700,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 700,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 700,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 800,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 800,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 700,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "why is everything yellow man. its unreadable",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 277,
+                "y": 204,
+                "width": 663,
+                "height": 612
+              },
+              "id": "nmy0ezmps"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "lacking color\nthere's the things I already mentioned as well\npriority, figures, contextual menus, etc",
+              "widths": [
+                1280
+              ],
+              "id": "nmy0ezvio"
+            },
+            {
+              "element": "Form field",
+              "criterion": "all",
+              "note": "no shortcut\nbad font again",
+              "widths": [
+                1280
+              ],
+              "selector": "#punch-command",
+              "region": {
+                "x": 33,
+                "y": 3,
+                "width": 486,
+                "height": 56
+              },
+              "pattern": "form-field",
+              "id": "nmy0f03r3"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 1000,
+              "note": ""
+            },
+            "contrast": {
+              "score": 1000,
+              "note": ""
+            },
+            "composition": {
+              "score": 700,
+              "note": ""
+            },
+            "layout": {
+              "score": 700,
+              "note": ""
+            },
+            "spacing": {
+              "score": 700,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": ""
+            },
+            "placement": {
+              "score": 700,
+              "note": ""
+            },
+            "density": {
+              "score": 700,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 900,
+              "note": ""
+            },
+            "motion": {
+              "score": 900,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 700,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 900,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "same things I already mentioned. I like the baseline floating bar\nthe baseline stream only misses the good hour scale on the sides that this has, but the rest of it is better",
+              "widths": [
+                375
+              ],
+              "id": "nmy0f3lck"
+            },
+            {
+              "element": "Section \"Write the launch post\"",
+              "criterion": "all",
+              "note": "I like this",
+              "widths": [
+                375
+              ],
+              "selector": "section:nth-of-type(4)",
+              "region": {
+                "x": 12,
+                "y": 571,
+                "width": 351,
+                "height": 176
+              },
+              "pattern": "section",
+              "id": "nmy0f3qfg"
+            },
+            {
+              "element": "Section \"The pile\"",
+              "criterion": "all",
+              "note": "I like the animation when changing routes",
+              "widths": [
+                375
+              ],
+              "selector": "section:nth-of-type(1)",
+              "region": {
+                "x": 12,
+                "y": 92,
+                "width": 351,
+                "height": 655
+              },
+              "pattern": "section",
+              "id": "nmy0f4doz"
+            },
+            {
+              "element": "Button \"Edit the interview clips 1 h , Deep work\"",
+              "criterion": "all",
+              "note": "I like the transitions in this page and this one when I select something",
+              "widths": [
+                375
+              ],
+              "selector": "ul > li:nth-of-type(1) > button",
+              "region": {
+                "x": 30,
+                "y": 154,
+                "width": 315,
+                "height": 50
+              },
+              "pattern": "button",
+              "id": "nmy0f4ywz"
+            },
+            {
+              "element": "Image",
+              "criterion": "all",
+              "note": "same problem as before",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(3) > svg",
+              "region": {
+                "x": 760,
+                "y": 134,
+                "width": 204,
+                "height": 215
+              },
+              "pattern": "image",
+              "id": "nmy0f5pg9"
+            },
+            {
+              "element": "Component \"Done Move To the pile Edit Remove\"",
+              "criterion": "all",
+              "note": "this one is quite bad on desktop",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(4) > div:nth-of-type(2)",
+              "region": {
+                "x": 760,
+                "y": 675,
+                "width": 204,
+                "height": 136
+              },
+              "pattern": "component",
+              "id": "nmy0f5wyh"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "this page works better on mobile btw\nshould tune instructions",
+              "widths": [
+                1280
+              ],
+              "id": "nmy0f65lt"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

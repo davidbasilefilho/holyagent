@@ -167,7 +167,7 @@ export const settingsFile = Effect.fn("settingsFile")(function* (
 /**
  * The folders a session started in `cwd` finds its project files in, without spawning anything:
  * `cwd` itself, then its nearest ancestor with a `.git` entry (the top of a repository, where
- * `settings set --project` writes) when that is another folder.
+ * `settings set --scope project` writes) when that is another folder.
  */
 export const projectRoots = Effect.fn("projectRoots")(function* (cwd: string) {
   const roots = [resolve(cwd)]

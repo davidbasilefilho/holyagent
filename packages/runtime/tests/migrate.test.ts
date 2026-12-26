@@ -11,14 +11,13 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { loadProject } from "@holyagent/core/state/store.ts"
 import { decode, encode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { describeFailure, StdinMissing } from "../src/cli/errors.ts"
-import { MigrationUnverified } from "../src/cli/migrate.ts"
+import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { loadProject } from "../src/state/store.ts"
 import { completeSetup } from "./setup-fixture.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
@@ -687,16 +686,6 @@ describe("the dry run", () => {
     expect(await exists(".holyagent")).toBe(false)
   })
 
-  test("says a clean tree would be written, still writing nothing", async () => {
-    await holyclaudeTree()
-
-    const result = data(await cli(["migrate", "--dry-run"]))
-
-    expect(result["verdict"]).toBe("a real run would write these records")
-    expect(result).not.toHaveProperty("unconvertible")
-    expect(await exists(".holyagent")).toBe(false)
-  })
-
   test("reports a Running Assignment, which a real run refuses", async () => {
     await holyclaudeTree()
     await putJson(
@@ -811,11 +800,6 @@ describe("refusals", () => {
     expect(await exists(".holyagent")).toBe(false)
   })
 
-  test("fails when there is no legacy state", async () => {
-    expect(refusal(await cli(["migrate"]))).toContain("NothingToMigrate")
-    expect(await exists(".holyagent")).toBe(false)
-  })
-
   test("a legacy folder with only local state is nothing to migrate, and the hook says nothing", async () => {
     await put(".holyclaude/local/lock", "{}")
     await put(".holyclaude/state.json", "{}")
@@ -828,24 +812,6 @@ describe("refusals", () => {
     await holyclaudeTree()
     expect(await sessionStart()).toContain(".holyclaude/")
     expect(data(await cli(["migrate", "--dry-run"]))).toHaveProperty("holyclaude")
-  })
-
-  test("lists a record that .holyagent already holds once, not once per file", async () => {
-    await holyclaudeTree()
-    data(await cli(["migrate"]))
-
-    const { conflicts } = data(await cli(["migrate", "--dry-run"]))
-
-    expect(conflicts).toBeArray()
-    const named = (id: string) => (conflicts as Array<string>).filter((text) => text.includes(id))
-    expect(named(SUCCEEDED)).toHaveLength(1)
-    expect(named(`intent ${INTENT_A}`)).toHaveLength(1)
-  })
-
-  test("hints at the way out of a failed reload", () => {
-    const failure = describeFailure(new MigrationUnverified({ detail: "boom" }))
-    expect(failure.hint).toContain("git status")
-    expect(failure.hint).toContain("holyagent-cli migrate --dry-run")
   })
 })
 

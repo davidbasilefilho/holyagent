@@ -1,9 +1,9 @@
 import { readFileSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 
+import { writeFileAtomic } from "@holyagent/core/setup/atomic-file.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
-import { writeFileAtomic } from "../../../core/src/setup/atomic-file.ts"
 import { sharedMachineFile } from "./machine.ts"
 import { savedRemoteProblem } from "./remote.ts"
 
@@ -91,10 +91,23 @@ export const clearSharedRemote = (env: Env): Effect.Effect<void, SharedRemoteFai
  * and runs no process, so the recorder can ask on every run; a folder that is no repository, or a
  * config that cannot be read, has none.
  */
-const hasOrigin = (folder: string): Effect.Effect<boolean> =>
+export const hasOrigin = (folder: string): Effect.Effect<boolean> =>
   Effect.try(() => readFileSync(join(folder, ".git", "config"), "utf8")).pipe(
     Effect.map((config) => /^\[remote "origin"\]/m.test(config)),
     Effect.orElseSucceed(() => false),
+  )
+
+/**
+ * Whether a sync of the repository in `folder` has somewhere to send to: it has an `origin`, or a
+ * remote is saved for it to adopt. Two small file reads and no process.
+ */
+export const hasRemote = (folder: string, env: Env): Effect.Effect<boolean> =>
+  hasOrigin(folder).pipe(
+    Effect.flatMap((has) =>
+      has
+        ? Effect.succeed(true)
+        : readSharedRemote(env).pipe(Effect.map((url) => url !== undefined)),
+    ),
   )
 
 /**

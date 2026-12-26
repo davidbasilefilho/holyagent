@@ -1,10 +1,12 @@
-import { dirname, join } from "node:path"
+import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { fileExists } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
 import { PI_ROOT_PLACEHOLDER } from "../pi/bun-flags.ts"
 import { booleanFlag } from "./args.ts"
+import { claudeRootOf } from "./plugin-root.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
 
 // The usage and meter modules load only when their command runs, so no bundle that merely lists
@@ -27,25 +29,8 @@ const piRootOf = (call: Call) =>
     if (call.installedPackageRoot !== undefined) return call.installedPackageRoot
     const manifest = call.packageManifest
     if (manifest === undefined) return PI_ROOT_PLACEHOLDER
-    const present = yield* Effect.promise(() => Bun.file(manifest).exists())
+    const present = yield* Effect.promise(() => fileExists(manifest))
     return present ? dirname(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER
-  })
-
-/**
- * The installed Claude Code plugin folder, which the hook fills `${CLAUDE_PLUGIN_ROOT}` with:
- * `CLAUDE_PLUGIN_ROOT` when set, else the folder above the bundle's `scripts` folder when the
- * plugin's agent file is there (a run from source or a Pi install has none); otherwise undefined,
- * and the meter measures the placeholder and says so.
- */
-const claudeRootOf = (call: Call) =>
-  Effect.gen(function* () {
-    const given = call.env.CLAUDE_PLUGIN_ROOT?.trim()
-    if (given !== undefined && given !== "") return given
-    const root = dirname(dirname(Bun.main))
-    const present = yield* Effect.promise(() =>
-      Bun.file(join(root, "agents", "holyagent.md")).exists(),
-    )
-    return present ? root : undefined
   })
 
 /** The `telemetry usage` and `telemetry context` commands. */
@@ -93,6 +78,7 @@ export const USAGE_COMMANDS: ReadonlyArray<Command> = [
     run: (call) =>
       Effect.gen(function* () {
         const meter = yield* meterModule()
+        // Without a plugin folder the meter measures the placeholder and says so.
         const measured = meter.contextMeter(yield* piRootOf(call), yield* claudeRootOf(call))
         const text = booleanFlag(call.args, "json")
           ? meter.renderMeterJson(measured)

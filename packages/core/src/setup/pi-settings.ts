@@ -46,7 +46,8 @@ import { take } from "./settings.ts"
  * with the delegate tools on, which is not the boolean `false`).
  *
  * - Codemode is a built-in extension of Pi: `codemode.mode` defaults to `on`
- *   (`SETTINGS_DEFAULTS.codemode.mode`, docs/settings.md of `@earendil-works/pi-coding-agent`).
+ *   (`SETTINGS_DEFAULTS.codemode.mode`, docs/guide/settings.md of
+ *   `@earendil-works/pi-coding-agent`).
  * - `@tintinweb/pi-subagents@0.23.1`, README "Disable defaults": `disableDefaultAgents` is `false`.
  * - `pi-provider-kimi-code@0.6.13`, `src/config.ts` `makeDefaultTools`: each Moonshot tool is
  *   `enabled: false`.

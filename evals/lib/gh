@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# A stand-in for the GitHub CLI in root eval runs, which have no network. It appends each call
+# (arguments, then any stdin) to `.gh-calls.log` at the top of the workspace, where graders read
+# it, and answers as github.com would for the fixture's repository, acme/widget. A case that needs
+# other repository settings writes them to `.gh-repo.json` at the top of the workspace, and that
+# file answers a call for the repository itself. In the same way `.gh-pulls.json` and
+# `.gh-issues.json` hold the open pull requests and issues of a case that needs some.
+set -uo pipefail
+
+common="$(git rev-parse --git-common-dir 2>/dev/null || echo .git)"
+top="$(cd "$common/.." 2>/dev/null && pwd || pwd)"
+log="$top/.gh-calls.log"
+input=""
+if [ ! -t 0 ]; then input="$(cat)"; fi
+{
+  printf 'gh %s\n' "$*"
+  if [ -n "$input" ]; then printf 'stdin %s\n' "$input"; fi
+} >> "$log"
+
+# The list a case put in the file `$1`, or an empty one.
+listed() { if [ -f "$top/$1" ]; then cat "$top/$1"; else echo '[]'; fi; }
+
+args=" $* "
+case "$args" in
+  *" auth "*)
+    echo "github.com: logged in to github.com account dana (keyring)"
+    ;;
+  *" api "*"/pulls/"*"/merge"*|*" pr merge "*)
+    echo '{"merged":true,"message":"Pull Request successfully merged"}'
+    ;;
+  *" api "*"-X POST"*"repos/acme/widget/pulls "*|*" api "*"--method POST"*"repos/acme/widget/pulls "*)
+    head="$(printf '%s' "$input" | jq -r '.head // "branch"' 2>/dev/null || echo branch)"
+    printf '{"number":7,"html_url":"https://github.com/acme/widget/pull/7","state":"open","draft":false,"head":{"ref":"%s"},"base":{"ref":"main"}}\n' "$head"
+    ;;
+  *" api "*"repos/acme/widget/pulls"*)
+    listed .gh-pulls.json
+    ;;
+  *" api "*"repos/acme/widget/issues "*|*" api "*"repos/acme/widget/issues?"*|*" issue list "*)
+    listed .gh-issues.json
+    ;;
+  *" api "*"repos/acme/widget "*|*" api "*"repos/acme/widget")
+    if [ -f "$top/.gh-repo.json" ]; then
+      cat "$top/.gh-repo.json"
+    else
+      echo '{"full_name":"acme/widget","default_branch":"main","allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":false,"delete_branch_on_merge":false}'
+    fi
+    ;;
+  *" pr create "*)
+    echo "https://github.com/acme/widget/pull/7"
+    ;;
+  *" pr checks "*)
+    echo "no checks reported on the branch"
+    ;;
+  *" pr view "*|*" pr status "*)
+    echo '{"number":7,"url":"https://github.com/acme/widget/pull/7","state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","reviewDecision":"","statusCheckRollup":[]}'
+    ;;
+  *" repo view "*)
+    echo '{"nameWithOwner":"acme/widget","defaultBranchRef":{"name":"main"},"url":"https://github.com/acme/widget"}'
+    ;;
+  *" pr list "*)
+    listed .gh-pulls.json
+    ;;
+  *" run list "*)
+    echo '[]'
+    ;;
+  *)
+    echo '{}'
+    ;;
+esac
+exit 0

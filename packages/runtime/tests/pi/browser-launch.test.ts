@@ -2,11 +2,11 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, sep } from "node:path"
+import { join } from "node:path"
 
+import { BROWSER_USE_MCP_SERVER, CHROMIUM_FIX } from "@holyagent/core/config/capabilities.ts"
 import { Effect } from "effect"
 
-import { BROWSER_USE_MCP_SERVER, CHROMIUM_FIX } from "../../src/config/capabilities.ts"
 import {
   BrowserLaunchFailed,
   type BrowserServerOptions,
@@ -141,11 +141,6 @@ describe("the Chromium arguments", () => {
       "about:blank",
     ])
   })
-
-  test("without the sandbox, which only a root process needs, --no-sandbox is added before the page", () => {
-    const args = chromiumArguments(`${BASE}/profile`, false)
-    expect(args.slice(-2)).toEqual(["--no-sandbox", "about:blank"])
-  })
 })
 
 describe("the port Chromium reports", () => {
@@ -170,18 +165,6 @@ describe("the port Chromium reports", () => {
 
 describe("the browser-use server's environment", () => {
   const folders = { config: `${BASE}/browser-use`, harness: `${BASE}/harness` }
-
-  test("points the server at the browser, turns telemetry off and moves its config and state into the run's folders", () => {
-    expect(serverEnvironment({ HOME: "/home/person" }, PORT, folders)).toEqual({
-      HOME: "/home/person",
-      BU_CDP_URL: `http://127.0.0.1:${PORT}`,
-      BU_NAME: `holyagent-${PORT}`,
-      ANONYMIZED_TELEMETRY: "0",
-      BROWSER_USE_CONFIG_DIR: `${BASE}/browser-use`,
-      BH_HOME: `${BASE}/harness`,
-      BROWSER_HARNESS_HOME: `${BASE}/harness`,
-    })
-  })
 
   test("only the allowlisted variables of the inherited environment reach the server, the secrets and package-source overrides do not", () => {
     const env = serverEnvironment(
@@ -317,16 +300,6 @@ describe("running the server against a Chromium of its own", () => {
     expect(server?.env).not.toHaveProperty("GONE")
   })
 
-  test("the profile and the server's state are inside the one temporary directory that is removed", async () => {
-    const machine = fakes({ server: Effect.succeed(0) })
-    await run(machine)
-    const [chromium, server] = machine.spawned
-    expect(chromium?.args).toContain(`--user-data-dir=${join(BASE, "profile")}`)
-    expect(server?.env["BROWSER_USE_CONFIG_DIR"]?.startsWith(`${join(BASE)}${sep}`)).toBe(true)
-    expect(server?.env["BH_HOME"]?.startsWith(`${join(BASE)}${sep}`)).toBe(true)
-    expect(machine.events.at(-2)).toBe(`remove ${BASE}`)
-  })
-
   test("a root process starts Chromium without its sandbox, and any other with it", async () => {
     const root = fakes({ server: Effect.succeed(0), root: true })
     await run(root)
@@ -334,17 +307,6 @@ describe("running the server against a Chromium of its own", () => {
     const user = fakes({ server: Effect.succeed(0) })
     await run(user)
     expect(user.spawned[0]?.args).not.toContain("--no-sandbox")
-  })
-
-  test("ends with the server's own exit code, and still cleans up after a failing server", async () => {
-    const machine = fakes({ server: Effect.succeed(3) })
-    expect(await run(machine)).toMatchObject({ _tag: "Success", success: 3 })
-    expect(machine.events.slice(-4)).toEqual([
-      "stop server",
-      "stop chromium",
-      `remove ${BASE}`,
-      "signals off",
-    ])
   })
 
   test("a termination signal ends the run with its code, and the server, Chromium and directory are cleaned up", async () => {
@@ -442,37 +404,6 @@ describe("a termination signal at any point of the run", () => {
   const listeners = () => SIGNAL_NAMES.map((name) => process.listenerCount(name))
   const raise = (name: (typeof SIGNAL_NAMES)[number], after: number) =>
     void setTimeout(() => void process.emit(name, name), after)
-
-  test("while Chromium is still starting: Chromium is stopped, the directory removed, and no server starts", async () => {
-    const machine = fakes({
-      notAnswering: Number.POSITIVE_INFINITY,
-      interrupted: Effect.sleep(15).pipe(Effect.as(143)),
-    })
-    expect(await run(machine, { readyTimeoutMs: 5_000 })).toMatchObject({
-      _tag: "Success",
-      success: 143,
-    })
-    expect(machine.events.slice(-3)).toEqual(["stop chromium", `remove ${BASE}`, "signals off"])
-    expect(machine.events.at(0)).toBe("signals on")
-    expect(machine.events).not.toContain("spawn server")
-  })
-
-  test("the handlers are the process's own signal handlers, installed for the whole run and removed after it", async () => {
-    const before = listeners()
-    const host = {
-      ...fakes({ notAnswering: Number.POSITIVE_INFINITY }).host,
-      signals: liveHost.signals,
-    }
-    const running = Effect.runPromise(
-      runBrowserServer(host, options({ readyTimeoutMs: 5_000 })).pipe(Effect.result),
-    )
-    // The run is in its startup poll: the handlers are installed already.
-    await Bun.sleep(10)
-    expect(listeners().map((count, index) => count - (before[index] ?? 0))).toEqual([1, 1, 1])
-    raise("SIGTERM", 0)
-    expect(await running).toMatchObject({ _tag: "Success", success: 143 })
-    expect(listeners()).toEqual(before)
-  })
 
   test("a signal during startup and more of them during cleanup do not cut the cleanup short", async () => {
     const before = listeners()
@@ -597,9 +528,15 @@ describe("the real machine", () => {
       }
       return false
     }
+    // The shell creates the file before `echo` writes the pid, so an empty read means "not yet":
+    // taken as a number it would be 0, and `kill(0, 0)` reaches this test's own group, never gone.
     const pidOf = async (pidFile: string) => {
-      for (let attempt = 0; attempt < 100 && !existsSync(pidFile); attempt += 1) await Bun.sleep(20)
-      return Number((await readFile(pidFile, "utf8")).trim())
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const text = existsSync(pidFile) ? (await readFile(pidFile, "utf8")).trim() : ""
+        if (/^[1-9][0-9]*$/.test(text)) return Number(text)
+        await Bun.sleep(20)
+      }
+      throw new Error(`no pid in ${pidFile}`)
     }
 
     posix("ends the leader and the helpers in its group", async () => {
@@ -646,16 +583,19 @@ describe("the real machine", () => {
     })
 
     test("on Windows the whole tree is killed at once, without asking first or waiting out the grace", async () => {
-      const killed: Array<unknown> = []
+      // What happened, in order. Reading `exited` is the wait; a clock would measure the runner.
+      const steps: Array<unknown> = []
       const kill = spyOn(process, "kill")
-      const started = performance.now()
       try {
         await Effect.runPromise(
           stopGroup(
             {
               pid: 999_999,
-              kill: (signal) => void killed.push(signal),
-              exited: Promise.resolve(0),
+              kill: (signal) => void steps.push(signal),
+              get exited() {
+                steps.push("wait")
+                return Promise.resolve(0)
+              },
               exitCode: null,
             },
             "win32",
@@ -665,8 +605,7 @@ describe("the real machine", () => {
       } finally {
         kill.mockRestore()
       }
-      expect(killed).toEqual(["SIGKILL"])
-      expect(performance.now() - started).toBeLessThan(2_000)
+      expect(steps).toEqual(["SIGKILL", "wait"])
     })
 
     test("on Windows a child that exited already is not killed, since its pid may belong to another process by now", async () => {

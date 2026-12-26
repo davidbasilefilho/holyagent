@@ -4,23 +4,30 @@ import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
 import {
+  compareReleases,
   MAJOR_CAP,
   newestAllowedRelease,
   newestPypiRelease,
   newestTag,
+  NO_RELEASE_GATE,
   nextMiseVersion,
   nextPackageRange,
   nextPypiRange,
   nextRange,
+  type NpmCliPin,
   packageDependencies,
   type PackageDependency,
   parseActionUses,
   parseMiseTools,
+  parseNpmCliPin,
   parseRelease,
   parseTags,
+  passesReleaseGate,
+  type ReleaseGate,
   renderPiPackages,
   rewriteActionUses,
   rewriteMiseTools,
+  rewriteNpmCliPin,
   type Tag,
   unreadableActionUses,
   withPackageRanges,
@@ -99,9 +106,10 @@ export type Mode = "apply" | "dry-run" | "check"
  * The kinds of pin the updater moves. Only an `action` is an exact commit, because a workflow
  * cannot name a range; every other kind is a minimum version at its line boundary: a zeroed caret
  * (`package`, `pi`), a PyPI bounds pair (`pypi`) or a mise prefix (`mise`). The Pkl schema URL of
- * `hk.pkl` is a `mise` pin too, an exact release because a Pkl package URL cannot name a range.
+ * `hk.pkl` is a `mise` pin too, an exact release because a Pkl package URL cannot name a range, and
+ * the npm CLI of the preview workflow (`npm`) is one because a checksum names a single archive.
  */
-export type PinKind = "action" | "mise" | "package" | "pi" | "pypi"
+export type PinKind = "action" | "mise" | "npm" | "package" | "pi" | "pypi"
 
 /** One pin: where it is, what it is now and what it would become. */
 export interface Pin {
@@ -125,6 +133,8 @@ export interface Survey {
   readonly mise: ReadonlyMap<string, string>
   /** The exact newest hk release, which the Pkl schema import of `hk.pkl` names; none when unread. */
   readonly hkSchema?: string
+  /** The npm CLI release and checksum the preview workflow should have; none when unread. */
+  readonly npmCli?: NpmCliPin
   /** The range every registry dependency should have, by manifest. */
   readonly packages: ReadonlyMap<string, ReadonlyArray<PackageDependency>>
   /** The zeroed caret every Pi package of `pi-packages.json` should have, by npm name. */
@@ -144,6 +154,8 @@ const open = <S extends Schema.Struct.Fields>(fields: S) =>
 const Packument = open({
   "dist-tags": open({ latest: Schema.String }),
   versions: Schema.Record(Schema.String, open({ deprecated: Schema.optionalKey(Schema.Unknown) })),
+  // The publish date of each version. Only the full packument has it, not the abbreviated one.
+  time: Schema.optionalKey(Schema.Unknown),
 })
 const PypiProject = open({
   releases: Schema.Record(
@@ -151,17 +163,18 @@ const PypiProject = open({
     Schema.Array(open({ yanked: Schema.optionalKey(Schema.Boolean) })),
   ),
 })
+const VersionManifest = open({ dist: open({ integrity: Schema.String }) })
 const REGISTRY = "https://registry.npmjs.org"
 const PYPI = "https://pypi.org"
 
 /** How long a registry request may take, from the request to the last byte of the answer. */
 export const REGISTRY_TIMEOUT_MS = 60_000
-const ABBREVIATED = "application/vnd.npm.install-v1+json"
 
 const GITHUB = "https://github.com"
 
 /** The mise tools whose releases are tags of a GitHub repository. */
 export const MISE_SOURCES: Record<string, { repository: string; prefix: string }> = {
+  arbitre: { repository: "jdx/arbitre", prefix: "v" },
   bun: { repository: "oven-sh/bun", prefix: "bun-v" },
   hk: { repository: "jdx/hk", prefix: "v" },
 }
@@ -171,6 +184,9 @@ export const PI_PACKAGE_PINS = "packages/core/src/config/pi-packages.json"
 
 /** The file that holds the minimum version, a bounds pair, of every PyPI package HolyAgent runs. */
 export const PYPI_PACKAGE_PINS = "packages/core/src/config/pypi-packages.json"
+
+/** The workflow that downloads an exact npm CLI and compares its checksum before it uses it. */
+export const NPM_CLI_WORKFLOW = ".github/workflows/pr.yml"
 
 const readText = (root: string, file: string) =>
   Effect.tryPromise({
@@ -204,20 +220,22 @@ const tagsOf = (repository: string) =>
  * The release a package moves to: the newest stable, non-deprecated version no higher than the
  * registry's `latest` dist-tag. A package with a {@link MAJOR_CAP} moves to the newest stable
  * version within the capped line instead, so an incompatible newer line is never selected. A
- * registry that takes longer than `timeoutMs` to answer fails with a `SourceError`, so a stalled
- * connection cannot hang the update.
+ * release that `gate` (the `bunfig.toml` release-age gate, see {@link readReleaseGate}) would make
+ * `bun install` refuse is skipped, so the range written is one that installs. A registry that takes
+ * longer than `timeoutMs` to answer fails with a `SourceError`, so a stalled connection cannot hang
+ * the update.
  */
 export const releaseOf = (
   name: string,
   registry: string = REGISTRY,
   timeoutMs: number = REGISTRY_TIMEOUT_MS,
+  gate: ReleaseGate = NO_RELEASE_GATE,
 ) =>
   Effect.gen(function* () {
     const source = `${registry}/${name.replace("/", "%2F")}`
     const response = yield* Effect.tryPromise({
       try: () =>
         fetch(source, {
-          headers: { accept: ABBREVIATED },
           signal: AbortSignal.timeout(timeoutMs),
         }),
       catch: (cause) => new SourceError({ source, cause }),
@@ -234,21 +252,27 @@ export const releaseOf = (
     )(body).pipe(Effect.mapError((cause) => new SourceError({ source, cause })))
     const latest = packument["dist-tags"].latest
     const cap = MAJOR_CAP[name]
-    const eligible =
-      cap === undefined
-        ? packument.versions
-        : Object.fromEntries(
-            Object.entries(packument.versions).filter(([version]) => {
-              const parsed = parseRelease(version)
-              return parsed !== undefined && parsed.major <= cap
-            }),
-          )
+    const time =
+      typeof packument.time === "object" &&
+      packument.time !== null &&
+      !Array.isArray(packument.time)
+        ? (packument.time as Readonly<Record<string, unknown>>)
+        : undefined
+    const eligible = Object.fromEntries(
+      Object.entries(packument.versions).filter(([version]) => {
+        const parsed = parseRelease(version)
+        return (
+          (cap === undefined || (parsed !== undefined && parsed.major <= cap)) &&
+          passesReleaseGate(name, version, time, gate)
+        )
+      }),
+    )
     const release = newestAllowedRelease(eligible, latest)
     return release === undefined
       ? yield* Effect.fail(
           new SourceError({
             source,
-            cause: `no stable, non-deprecated release at or below ${latest}`,
+            cause: `no stable, non-deprecated release at or below ${latest} that passes the release-age gate`,
           }),
         )
       : release
@@ -468,8 +492,48 @@ export const withoutNpmMise = (
   return result
 }
 
+const BunfigGate = open({
+  install: Schema.optionalKey(
+    open({
+      minimumReleaseAge: Schema.optionalKey(Schema.Number),
+      minimumReleaseAgeExcludes: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
+  ),
+})
+
+/** The file that holds the release-age gate `bun install` applies and the updater follows. */
+export const BUNFIG = "bunfig.toml"
+
+/**
+ * The release-age gate of `bunfig.toml` (`[install] minimumReleaseAge` in seconds, and
+ * `minimumReleaseAgeExcludes`), measured against `now`, so the updater picks only releases that
+ * `bun install` accepts and the file stays the one source of the age and the exclusions. A missing
+ * file or a missing `minimumReleaseAge` leaves the gate off, as in Bun.
+ */
+export const readReleaseGate = (root: string, now: number = Date.now()) =>
+  Effect.gen(function* () {
+    const fail = (cause: unknown) => new FileError({ file: BUNFIG, cause })
+    const present = yield* Effect.tryPromise({
+      try: () => Bun.file(join(root, BUNFIG)).exists(),
+      catch: fail,
+    })
+    if (!present) return { ...NO_RELEASE_GATE, now } satisfies ReleaseGate
+    const text = yield* readText(root, BUNFIG)
+    const parsed = yield* Effect.try({ try: () => Bun.TOML.parse(text), catch: fail })
+    const { install } = yield* Schema.decodeUnknownEffect(
+      BunfigGate,
+      strict,
+    )(parsed).pipe(Effect.mapError(fail))
+    return {
+      minimumAgeMs: (install?.minimumReleaseAge ?? 0) * 1000,
+      excludes: install?.minimumReleaseAgeExcludes ?? [],
+      now,
+    } satisfies ReleaseGate
+  })
+
 const surveyPackages = (root: string) =>
   Effect.gen(function* () {
+    const gate = yield* readReleaseGate(root)
     const files = yield* manifestFiles(root)
     const manifests = yield* Effect.forEach(files, (file) =>
       readText(root, file).pipe(
@@ -485,7 +549,7 @@ const surveyPackages = (root: string) =>
     )
     const releases = yield* resolveAll(
       manifests.flatMap(({ dependencies }) => dependencies.map(({ name }) => name)),
-      releaseOf,
+      (name) => releaseOf(name, REGISTRY, REGISTRY_TIMEOUT_MS, gate),
     )
     const pins: Array<Pin> = []
     const ranges = new Map<string, Array<PackageDependency>>(
@@ -522,14 +586,17 @@ const readPiPins = (root: string) =>
 
 /**
  * The minimum-version ranges of `pi-packages.json`, each looked up in the registry like a package
- * range: the zeroed caret of the newest stable, non-deprecated release no higher than `latest`,
- * never moving a range down a line. `registry` is the registry base URL, so a test can serve a
- * fixture.
+ * range: the zeroed caret of the newest stable, non-deprecated release no higher than `latest` that
+ * passes the `bunfig.toml` release-age gate, never moving a range down a line. `registry` is the
+ * registry base URL, so a test can serve a fixture.
  */
 export const surveyPiPackages = (root: string, registry: string = REGISTRY) =>
   Effect.gen(function* () {
     const table = yield* readPiPins(root)
-    const releases = yield* resolveAll(Object.keys(table), (name) => releaseOf(name, registry))
+    const gate = yield* readReleaseGate(root)
+    const releases = yield* resolveAll(Object.keys(table), (name) =>
+      releaseOf(name, registry, REGISTRY_TIMEOUT_MS, gate),
+    )
     const pins: Array<Pin> = []
     const latest = new Map<string, string>()
     for (const [name, current] of Object.entries(table)) {
@@ -539,6 +606,65 @@ export const surveyPiPackages = (root: string, registry: string = REGISTRY) =>
       pins.push({ kind: "pi", name, file: PI_PACKAGE_PINS, current, next })
     }
     return { pins, latest }
+  })
+
+/**
+ * The sha512 the registry publishes for the archive of one npm release, in base64. An answer
+ * without a sha512 fails, so the updater never writes a version beside a checksum it did not read.
+ */
+const npmCliDigest = (version: string, registry: string) =>
+  Effect.gen(function* () {
+    const source = `${registry}/npm/${version}`
+    const fail = (cause: unknown) => new SourceError({ source, cause })
+    const response = yield* Effect.tryPromise({
+      try: () => fetch(source, { signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS) }),
+      catch: fail,
+    })
+    if (!response.ok) return yield* Effect.fail(fail(`answered ${response.status}`))
+    const body = yield* Effect.tryPromise({
+      try: () => response.json() as Promise<unknown>,
+      catch: fail,
+    })
+    const { dist } = yield* Schema.decodeUnknownEffect(
+      VersionManifest,
+      strict,
+    )(body).pipe(Effect.mapError(fail))
+    const digest = /^sha512-([A-Za-z0-9+/]{86}==)$/.exec(dist.integrity)?.[1]
+    return digest === undefined
+      ? yield* Effect.fail(fail(`"${dist.integrity}" is not one sha512 checksum`))
+      : digest
+  })
+
+/**
+ * The exact npm CLI of the preview workflow ({@link NPM_CLI_WORKFLOW}): the newest stable release
+ * that passes the `bunfig.toml` release-age gate, never an older one than the pin, with the
+ * checksum the registry publishes for it. `registry` is the registry base URL, so a test can serve
+ * a fixture.
+ */
+export const surveyNpmCli = (root: string, registry: string = REGISTRY) =>
+  Effect.gen(function* () {
+    const file = NPM_CLI_WORKFLOW
+    const current = parseNpmCliPin(yield* readText(root, file))
+    if (current === undefined)
+      return yield* Effect.fail(
+        new FileError({ file, cause: "no NPM_CLI_VERSION line followed by its NPM_CLI_SHA512" }),
+      )
+    const gate = yield* readReleaseGate(root)
+    const release = yield* releaseOf("npm", registry, REGISTRY_TIMEOUT_MS, gate)
+    const from = parseRelease(current.version)
+    const to = parseRelease(release)
+    const next =
+      from !== undefined && to !== undefined && compareReleases(to, from) > 0
+        ? { version: release, sha512: yield* npmCliDigest(release, registry) }
+        : current
+    const pin: Pin = {
+      kind: "npm",
+      name: "npm CLI",
+      file,
+      current: current.version,
+      next: next.version,
+    }
+    return { pin, next }
   })
 
 const readPypiPins = (root: string) =>
@@ -573,9 +699,9 @@ export const surveyPypiPackages = (root: string, index: string = PYPI) =>
 
 /**
  * Looks at every pin without writing anything: the external actions of the workflows (a tag
- * resolved to its commit), the mise tools, the ranges of every `package.json`, and the ranges of
- * the Pi packages and of the PyPI packages. Each pin moves to the line of the newest stable
- * release, written as a minimum version; a prerelease is never chosen.
+ * resolved to its commit), the mise tools, the ranges of every `package.json`, the ranges of the Pi
+ * packages and of the PyPI packages, and the npm CLI of the preview workflow. Each pin moves to the
+ * line of the newest stable release, written as a minimum version; a prerelease is never chosen.
  */
 export const survey = (root: string) =>
   Effect.gen(function* () {
@@ -584,8 +710,9 @@ export const survey = (root: string) =>
     const packages = yield* surveyPackages(root)
     const pi = yield* surveyPiPackages(root)
     const pypi = yield* surveyPypiPackages(root)
+    const npmCli = yield* surveyNpmCli(root)
     return {
-      pins: [...actions.pins, ...mise.pins, ...packages.pins, ...pi.pins, ...pypi.pins],
+      pins: [...actions.pins, ...mise.pins, ...packages.pins, ...pi.pins, ...pypi.pins, npmCli.pin],
       skipped: [...actions.skipped, ...mise.skipped],
       actions: actions.latest,
       mise: mise.versions,
@@ -593,6 +720,7 @@ export const survey = (root: string) =>
       packages: packages.ranges,
       piPackages: pi.latest,
       pypiPackages: pypi.latest,
+      npmCli: npmCli.next,
     } satisfies Survey
   })
 
@@ -651,6 +779,31 @@ export const rewriteHkSchema = (text: string, version: string): string =>
   )
 
 /**
+ * The text of each workflow a survey moves, with its actions and, in {@link NPM_CLI_WORKFLOW}, the
+ * npm CLI set; nothing is written.
+ */
+export const renderWorkflows = (root: string, found: Survey) =>
+  Effect.forEach(
+    [
+      ...new Set(
+        found.pins.filter(({ kind }) => kind === "action" || kind === "npm").map((p) => p.file),
+      ),
+    ],
+    (file) =>
+      readText(root, file).pipe(
+        Effect.map((text) => {
+          const moved = rewriteActionUses(text, found.actions)
+          return [
+            file,
+            file === NPM_CLI_WORKFLOW && found.npmCli !== undefined
+              ? rewriteNpmCliPin(moved, found.npmCli)
+              : moved,
+          ] as const
+        }),
+      ),
+  )
+
+/**
  * Writes the moves a survey found. Everything that can fail on the network or on a file is done
  * first: the new texts of the workflows, `mise.toml`, the manifests and the Pi and PyPI package
  * pins are computed. Only then is anything written, and `bun update` then refreshes the lockfile
@@ -660,13 +813,7 @@ export const rewriteHkSchema = (text: string, version: string): string =>
  */
 export const applySurvey = (root: string, found: Survey) =>
   Effect.gen(function* () {
-    const workflows = yield* Effect.forEach(
-      [...new Set(found.pins.filter((p) => p.kind === "action").map((p) => p.file))],
-      (file) =>
-        readText(root, file).pipe(
-          Effect.map((text) => [file, rewriteActionUses(text, found.actions)] as const),
-        ),
-    )
+    const workflows = yield* renderWorkflows(root, found)
     const mise = rewriteMiseTools(yield* readText(root, "mise.toml"), found.mise)
     const hk =
       found.hkSchema === undefined
@@ -866,7 +1013,7 @@ export const main = (args: ReadonlyArray<string>, steps?: Steps) =>
       Console.error(`error: ${error._tag}: ${error.message}`).pipe(
         Effect.andThen(
           Effect.sync(() => {
-            process.exitCode = 1
+            process.exitCode = error._tag === "Usage" ? 2 : 1
           }),
         ),
       ),

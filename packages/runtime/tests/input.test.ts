@@ -63,7 +63,9 @@ const COMMANDS = [
     argv: ["intent", "update"],
     payload: { objective: "Ship it faster" },
     needsIntent: true,
-    printed: (out: Record<string, unknown>) => out["objective"] === "Ship it faster",
+    // The edit prints what it changed, not the whole record.
+    printed: (out: Record<string, unknown>) =>
+      Array.isArray(out["changed"]) && out["changed"].includes("objective"),
   },
   {
     name: "assignment create",
@@ -83,6 +85,35 @@ const COMMANDS = [
 
 const decoded = (stdout: string): Record<string, unknown> =>
   decode(stdout.split("\nprompt:\n")[0] ?? "") as Record<string, unknown>
+
+test("a draft is refused with every problem at once, the rules of a record included", async () => {
+  await cli(["intent", "create"], json(INTENT))
+  const refusal = async (draft: unknown) =>
+    (await cli(["assignment", "create", "--input", json(draft)])).stderr
+  const shape = await refusal({ ...DRAFT, objective: undefined, objetive: "x", criteria: [1] })
+  expect(shape).toContain('no excess property at ["objetive"]; Missing key at ["objective"]')
+  expect(shape).toContain('Expected a criterion: "<what must hold>", or {"text": ')
+  const rules = await refusal({ ...DRAFT, ownershipPaths: ["../a"], evidence: ["log", "log"] })
+  expect(rules).toContain('Invalid path "../a"')
+  expect(rules).toContain("Duplicate evidence label: log")
+})
+
+test("a draft takes a criterion as plain text and a folder with its glob", async () => {
+  await cli(["intent", "create"], json(INTENT))
+  const created = await cli([
+    "assignment",
+    "create",
+    "--input",
+    json({ ...DRAFT, criteria: ["The page loads"], ownershipPaths: ["src/a/**", "src/b/"] }),
+  ])
+  expect(created.stderr).toBe("")
+  const { id } = decoded(created.stdout) as { id: string }
+  const shown = decoded((await cli(["assignment", "show", id, "--full"])).stdout)
+  expect(shown).toMatchObject({
+    criteria: [{ text: "The page loads", blocking: true, dimension: "behavior" }],
+    paths: ["src/a", "src/b"],
+  })
+})
 
 describe.each(COMMANDS)("$name --input", (command) => {
   const start = () => (command.needsIntent ? cli(["intent", "create"], json(INTENT)) : undefined)
@@ -148,22 +179,5 @@ describe.each(COMMANDS)("$name --input", (command) => {
     expect(result.stderr).toBe("")
     expect(result.code).toBe(0)
     expect(command.printed(decoded(result.stdout))).toBe(true)
-  })
-})
-
-describe("help", () => {
-  test("names --input beside stdin on the top line and on each of the four commands", async () => {
-    expect((await cli(["--help"])).stdout).toContain("--input '<json>'")
-    for (const command of COMMANDS) {
-      const help = (await cli([...command.argv, "--help"])).stdout
-      expect(help).toContain("input (--input '<json>' or stdin):")
-    }
-  })
-
-  test("leaves the report commands on stdin", async () => {
-    const close = await cli(["assignment", "close", "assignment-x", "--help"])
-    expect(close.stdout).toContain("\nstdin: ")
-    const refused = await cli(["assignment", "close", "assignment-x", "--input", "{}"])
-    expect(refused.stderr).toContain("Unknown flag --input")
   })
 })

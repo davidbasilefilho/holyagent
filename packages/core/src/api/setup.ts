@@ -37,6 +37,7 @@ const Choices = Schema.Struct({
 const ClaudeChoices = Schema.Struct({
   gitInstructions: Schema.optionalKey(Schema.Literals(GIT_ANSWERS)),
   compaction: Schema.optionalKey(Schema.Literals(COMPACTION_ANSWERS)),
+  historyDays: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
 })
 
 /** Strict operation inputs; host environment and process access remain trusted services. */

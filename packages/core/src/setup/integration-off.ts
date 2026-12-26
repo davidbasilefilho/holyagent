@@ -6,7 +6,7 @@ import { recordedProjectToolSettings } from "./pi-settings.ts"
 import { readRecorded } from "./record.ts"
 import { hint, type Report } from "./report.ts"
 import { settingsFile } from "./scope.ts"
-import { undoUserSettings } from "./settings.ts"
+import { DEFAULT_CACHE_TTL, undoUserSettings } from "./settings.ts"
 import { asStep, setup } from "./steps.ts"
 
 /** What turning an integration off was asked to do. */
@@ -80,7 +80,7 @@ export const turnOffIntegration = Effect.fn("turnOffIntegration")(function* (
   options: TurnOffOptions,
 ) {
   const undone = yield* setup(env, {
-    subagentCacheTtl: "1h",
+    subagentCacheTtl: DEFAULT_CACHE_TTL,
     dryRun: options.dryRun,
     skipCtx7: true,
     undo: true,

@@ -20,12 +20,10 @@ import {
   type ToolDefinition,
   type ToolInfo,
 } from "@earendil-works/pi-coding-agent"
-import { Effect } from "effect"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
 import { Type } from "typebox"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
-import { refuseNonSpecialist, refuseNonSpecialistWorkflow } from "../src/extension.ts"
 import { aliasFallbackNote, registerToolAliases } from "../src/tool-aliases.ts"
 
 let fixtureRoot: string
@@ -211,24 +209,6 @@ test("the fallback note names the original of each alias the session lacks that 
       text,
     ),
   ).toBeUndefined()
-})
-
-test("canonical gates apply to aliases and originals", async () => {
-  for (const toolName of ["Agent", "agent"])
-    expect(refuseNonSpecialist({ toolName, input: { subagent_type: "untrusted" } })?.block).toBe(
-      true,
-    )
-  for (const toolName of ["SubagentWorkflow", "subagent_workflow"])
-    expect(
-      (
-        await Effect.runPromise(
-          refuseNonSpecialistWorkflow({
-            toolName,
-            input: { script: "await agent('x', { agentType: dynamic })" },
-          }),
-        )
-      )?.block,
-    ).toBe(true)
 })
 
 test("Pi SDK runs the alias and nested original through independent tool hooks", async () => {

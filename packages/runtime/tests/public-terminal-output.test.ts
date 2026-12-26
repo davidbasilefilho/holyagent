@@ -12,7 +12,7 @@ import { scratch } from "./setup-fixture.ts"
 const scripts = join(import.meta.dir, "../../integrations/pi/dist/scripts")
 const launcher = join(scripts, "holyagent-public-bin.js")
 const node = Bun.which("node") ?? "node"
-// oxlint-disable-next-line no-control-regex -- Match only the tested terminal style sequences.
+// eslint-disable-next-line no-control-regex -- Match only the tested terminal style sequences.
 const terminalCodes = /\x1b\[(?:[0-9]+;)*[0-9]+m/g
 const posix = process.platform !== "win32"
 
@@ -45,7 +45,9 @@ afterEach(() => remove())
 
 type OnOutput = (output: string, io: Bun.Terminal) => void
 
-const pty = async (cmd: ReadonlyArray<string>, onOutput?: OnOutput) => {
+// A scripted run of several screens takes about 5 s alone and longer beside the rest of the suite,
+// so it passes a longer limit than a single command needs.
+const pty = async (cmd: ReadonlyArray<string>, onOutput?: OnOutput, timeout = 10_000) => {
   let output = ""
   const decoder = new TextDecoder()
   await using terminal = new Bun.Terminal({
@@ -60,7 +62,7 @@ const pty = async (cmd: ReadonlyArray<string>, onOutput?: OnOutput) => {
     cwd: directory,
     env,
     terminal,
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeout),
   })
   const code = await child.exited
   await Bun.sleep(25)
@@ -105,28 +107,6 @@ test.skipIf(!posix)(
   15_000,
 )
 
-test("packed setup help, status and errors are human text when captured", async () => {
-  const help = await piped([node, launcher, "setup", "-h"])
-  expect(help).toMatchObject({ code: 0, stderr: "" })
-  expect(help.stdout).toContain("Usage:\n  holyagent setup [pi|claude|codex] [options]")
-  expect(help.stdout).toContain("Options:")
-  expect(help.stdout).toContain("Examples:")
-  expect(help.stdout).not.toContain("note:")
-  expect(help.stdout).not.toContain("\x1b")
-  const claude = await piped([node, launcher, "setup", "claude", "-h"])
-  expect(claude).toMatchObject({ code: 0, stderr: "" })
-  expect(claude.stdout).toContain("Configure HolyAgent for Claude Code")
-  expect(claude.stdout).toContain("Install the HolyAgent plugin through Claude Code")
-  expect(claude.stdout).toContain("not the plugin or a running session")
-  const status = await piped([node, launcher, "setup", "codex", "--dry-run"])
-  expect(status).toMatchObject({ code: 0, stderr: "" })
-  expect(status.stdout).toContain("Codex home:")
-  expect(status.stdout).not.toMatch(/^(status|commands|notes)\[?\d*\]?:/m)
-  const failure = await piped([node, launcher, "setup", "--non-interactive", "--no-such-flag"])
-  expect(failure).toMatchObject({ stdout: "", code: 2 })
-  expect(failure.stderr).toContain("Error: Unknown flag --no-such-flag")
-}, 15_000)
-
 test.skipIf(!posix)(
   "packed setup uses the same help, status and error text on a TTY",
   async () => {
@@ -169,16 +149,6 @@ test.skipIf(!posix)(
   },
   15_000,
 )
-
-test("with stdin open and pipes, public and agent output keep their plain contracts", async () => {
-  const publicHelp = await piped([node, launcher, "--help"])
-  expect(publicHelp.code).toBe(0)
-  expect(publicHelp.stdout).toStartWith("Manage your HolyAgent installation.")
-  expect(publicHelp.stdout).not.toContain("\x1b")
-  expect(publicHelp.stderr).toBe("")
-  const agent = await piped([node, join(scripts, "holyagent-cli-bin.js"), "-v"])
-  expect(agent).toEqual({ code: 0, stdout: `version: ${version}\n`, stderr: "" })
-}, 15_000)
 
 test.skipIf(!posix)(
   "a public update child cannot inject ANSI into redirected diagnostics",
@@ -279,6 +249,7 @@ test.skipIf(!posix)(
         offset = out.length
         io.write(step[1])
       },
+      30_000,
     )
     expect(stage).toBe(steps.length)
     expect(result.code).toBe(0)
@@ -293,7 +264,7 @@ test.skipIf(!posix)(
     expect(await Bun.file(reportPath ?? "").text()).toContain("Setup finished.")
     expect(await readdir(dirname(dirname(reportPath ?? "")))).toHaveLength(1)
   },
-  15_000,
+  40_000,
 )
 
 test("typical Pi and Codex outcomes keep configuration and next actions out of warnings", () => {

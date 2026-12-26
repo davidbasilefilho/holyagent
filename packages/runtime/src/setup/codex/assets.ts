@@ -1,6 +1,8 @@
-import { version } from "../../../../../package.json" with { type: "json" }
-import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
-import { CODEX_ROUTES } from "../../../../core/src/pi/codex/routes.ts"
+import type { Thinking } from "@holyagent/core/config/schema.ts"
+import { type RoleTask, ROUTES } from "@holyagent/core/domain/route.ts"
+import { CODEX_ROUTES, SOL } from "@holyagent/core/pi/codex/routes.ts"
+
+import { license, version } from "../../../../../package.json" with { type: "json" }
 import { SKILL_CATEGORIES } from "../../instructions/skills.ts"
 import catalog from "./catalog.generated.json" with { type: "json" }
 import { codexSpecialistInstructions } from "./instructions.ts"
@@ -18,11 +20,46 @@ export const CODEX_MARKETPLACE = "holyagent-local"
 /** The selector accepted by `codex plugin add`. */
 export const CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`
 
-/** The default model of the native Codex integration: the root's row of the Codex route table. */
-export const CODEX_MODEL = CODEX_ROUTES.root.model
+/**
+ * The name of the marketplace this repository publishes for `codex plugin marketplace add`, which
+ * lists the standalone plugins only. It differs from {@link CODEX_MARKETPLACE}, so Codex keeps the
+ * two marketplaces, their plugin settings and their caches apart.
+ */
+export const CODEX_PUBLIC_MARKETPLACE = "holyagent"
 
-/** The root reasoning effort for native Codex: the root's row of the Codex route table. */
-export const CODEX_DEFAULT_EFFORT = CODEX_ROUTES.root.thinking
+/**
+ * The folder of the published standalone plugins, relative to the repository root, which is the
+ * root of the published marketplace.
+ */
+export const CODEX_PUBLIC_PLUGINS = "packages/integrations/codex/dist"
+
+/**
+ * The marketplace file Codex reads at the repository root of a Git marketplace. It looks for it
+ * before `.claude-plugin/marketplace.json`, so a Codex user gets these plugins, not the Claude
+ * ones.
+ */
+export const CODEX_PUBLIC_MARKETPLACE_PATH = ".agents/plugins/marketplace.json"
+
+/**
+ * Every path the published marketplace's build writes, relative to the repository root. The build
+ * removes these before it writes and touches nothing else, so it never reaches `.agents/skills`,
+ * the symlink that holds this repository's own skills.
+ */
+export const CODEX_PUBLIC_PATHS: ReadonlyArray<string> = [
+  CODEX_PUBLIC_MARKETPLACE_PATH,
+  CODEX_PUBLIC_PLUGINS,
+]
+
+/**
+ * The model of the audited root-only V1 mode, the only profile that writes a root model. It is
+ * GPT-6.2 Sol, which the verified Codex 0.172.0 catalog lists; the root route is GPT-6.3 Astra
+ * (`CODEX_ROUTES.root`), which that catalog lacks, so the mode stays on Sol until its catalog is
+ * re-audited on Codex 0.177.0 or later.
+ */
+export const CODEX_ROOT_ONLY_MODEL = SOL
+
+/** The root reasoning effort of the audited root-only V1 mode. */
+export const CODEX_ROOT_ONLY_EFFORT: Thinking = "xhigh"
 
 /** One UTF-8 file to stage under the marketplace root or Codex home. */
 export interface CodexAsset {
@@ -48,6 +85,26 @@ const entry = (name: string, source: string, category: string) => ({
   policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
   category,
 })
+
+/**
+ * The files of the standalone plugins, one folder per category of {@link SKILL_CATEGORIES}: its
+ * `.codex-plugin/plugin.json` and its skills. Each path starts with the category's name, so the
+ * local and the published marketplace place the same files below their own folder.
+ */
+const standalonePluginFiles = (assetVersion: string): ReadonlyArray<CodexAsset> =>
+  SKILL_CATEGORIES.flatMap(({ name, description }) => [
+    {
+      path: `${name}/.codex-plugin/plugin.json`,
+      content: json({
+        name,
+        version: assetVersion,
+        description,
+        skills: "./skills/",
+        interface: { displayName: name.charAt(0).toUpperCase() + name.slice(1) },
+      }),
+    },
+    ...codexStandaloneFiles.filter(({ path }) => path.startsWith(`${name}/`)),
+  ])
 
 const holyagentFiles = (assetVersion: string): ReadonlyArray<CodexAsset> => [
   {
@@ -111,21 +168,49 @@ export const codexMarketplaceFiles = (
   },
   ...holyagentFiles(assetVersion),
   { path: `${plugin}/${CODEX_SETUP_SKILL.path}`, content: CODEX_SETUP_SKILL.content },
-  ...SKILL_CATEGORIES.flatMap(({ name, description }) => [
-    {
-      path: `plugins/${name}/.codex-plugin/plugin.json`,
-      content: json({
-        name,
-        version: assetVersion,
-        description,
-        skills: "./skills/",
-        interface: { displayName: name.charAt(0).toUpperCase() + name.slice(1) },
-      }),
-    },
-    ...codexStandaloneFiles
-      .filter(({ path }) => path.startsWith(`${name}/`))
-      .map(({ path, content }) => ({ path: `plugins/${path}`, content })),
-  ]),
+  ...standalonePluginFiles(assetVersion).map(({ path, content }) => ({
+    path: `plugins/${path}`,
+    content,
+  })),
+]
+
+/**
+ * Files of the marketplace this repository publishes at its root, for `codex plugin marketplace add
+ * <owner>/<repo>`: the standalone plugins alone, which need no HolyAgent setup, in the same form
+ * the local marketplace lists them. The marketplace sits at {@link CODEX_PUBLIC_MARKETPLACE_PATH}
+ * and each plugin below {@link CODEX_PUBLIC_PLUGINS}, with the portable `plugin.json` that Codex
+ * prefers for a new package beside the `.codex-plugin/plugin.json` overlay that carries its display
+ * name and keeps older Codex builds working. Every manifest carries `assetVersion`, the root
+ * package version.
+ */
+export const codexPublicMarketplaceFiles = (
+  assetVersion = CODEX_ASSET_VERSION,
+): ReadonlyArray<CodexAsset> => [
+  {
+    path: CODEX_PUBLIC_MARKETPLACE_PATH,
+    content: json({
+      name: CODEX_PUBLIC_MARKETPLACE,
+      interface: { displayName: "HolyAgent" },
+      plugins: SKILL_CATEGORIES.map(({ name }) =>
+        entry(name, `${CODEX_PUBLIC_PLUGINS}/${name}`, "Productivity"),
+      ),
+    }),
+  },
+  ...SKILL_CATEGORIES.map(({ name, description }) => ({
+    path: `${CODEX_PUBLIC_PLUGINS}/${name}/plugin.json`,
+    content: json({
+      $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+      name,
+      version: assetVersion,
+      description,
+      author: { name: "davidbasilefilho" },
+      license,
+    }),
+  })),
+  ...standalonePluginFiles(assetVersion).map(({ path, content }) => ({
+    path: `${CODEX_PUBLIC_PLUGINS}/${path}`,
+    content,
+  })),
 ]
 
 /**

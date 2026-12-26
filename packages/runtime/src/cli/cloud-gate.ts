@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { inCloudSession } from "../vcs/identity.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 
 // The entry of the `PreToolUse` hook of the root rules. Only a claude.ai cloud session needs that
 // hook, where the plugin's hooks can join after the first prompt, so everywhere else this exits

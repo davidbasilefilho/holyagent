@@ -1,3 +1,8 @@
 node_modules/
 *.tsbuildinfo
-/.holyagent/
+# HolyAgent state lives on the holyagent/state branch; only the project settings are tracked here.
+/.holyagent/*
+!/.holyagent/config.json
+# Root eval runs (evals/run.sh): each run's temporary home and the result reports.
+/.e/
+/evals/results/

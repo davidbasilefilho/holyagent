@@ -1,0 +1,233 @@
+/* The inbox column: tasks that wait for a slot. */
+
+.inbox {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: inherit;
+}
+
+.collapsible {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp2) var(--sp3);
+  min-height: 52px;
+  padding-top: var(--sp3);
+  border-top: 2px solid var(--ink);
+}
+
+.heading {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--t20);
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.chevron {
+  flex: none;
+  rotate: -90deg;
+  transition: rotate 160ms var(--ease);
+}
+
+.toggle[data-panel-open] .chevron {
+  rotate: 0deg;
+}
+
+.label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp2);
+}
+
+.count {
+  color: var(--ink-2);
+  font-size: var(--t14);
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.panel {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink) transparent;
+}
+
+.panel[data-open] {
+  animation: reveal 160ms var(--ease);
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.inbox[data-dropping] .panel {
+  outline: 2px dashed var(--ink);
+  outline-offset: -2px;
+  background: var(--fill);
+}
+
+.drop {
+  margin: 0;
+  padding: var(--sp3) var(--sp3) 0;
+  font-size: var(--t14);
+  font-weight: 600;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--sp4) 0;
+  color: var(--ink-2);
+  font-size: var(--t14);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "check title duration"
+    ". category actions";
+  align-items: center;
+  column-gap: var(--sp2);
+  padding: var(--sp3) 0 var(--sp1);
+  border-bottom: 1px solid var(--hair);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.row:hover {
+  background: var(--fill);
+}
+
+.row[data-dragging] {
+  opacity: 0.4;
+}
+
+.row[data-active] .title {
+  color: var(--cobalt);
+}
+
+.row[data-enter] {
+  animation: reveal 180ms var(--ease);
+}
+
+.check {
+  grid-area: check;
+  display: flex;
+}
+
+.title {
+  grid-area: title;
+  min-width: 0;
+  font-size: var(--t16);
+  font-weight: 600;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.row[data-done] .title {
+  color: var(--ink-2);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.duration {
+  grid-area: duration;
+  color: var(--ink-2);
+  font-size: var(--t14);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.category {
+  grid-area: category;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t14);
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  justify-self: end;
+}
+
+.row .actions button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A very narrow app, as at 200% zoom on a phone: one column per row. */
+@container app (max-width: 299px) {
+  .row {
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-areas:
+      "check title"
+      ". duration"
+      ". category"
+      ". actions";
+    row-gap: var(--sp1);
+  }
+
+  .actions {
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+
+  .row[data-enter],
+  .panel[data-open] {
+    animation-duration: 100ms;
+  }
+}

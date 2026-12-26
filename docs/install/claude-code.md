@@ -1,87 +1,190 @@
 # Claude Code
 
-HolyAgent maintains official support for its Claude Code integration. Claude Code itself is built by Anthropic. Use this route for Claude Code locally or in an Anthropic-hosted Claude Code cloud session, not for managed Codex Cloud or the Pi provider in T3 Code.
+HolyAgent maintains official support for its Claude Code integration, on your machine and in Anthropic's cloud. Claude Code itself is built by Anthropic. If you use Codex Cloud or Pi in T3 Code, pick another guide from [INSTALL.md](../../INSTALL.md).
 
 ## Local installation
 
-1. Keep a compatible Claude Code and Bun on PATH. Use Anthropic's [install and update instructions](https://code.claude.com/docs/en/setup) if the host is missing or too old. See [minimum features and versions](../requirements.md#claude-code-version), not the exact version CI happens to test.
-2. Choose the intended [Claude scope](../usage.md#install-scopes). For example, use `user` across your projects or `local` only in this repository. Add HolyAgent's marketplace and install the plugin through Claude Code:
+1. Check that you have Claude Code and Bun on your `PATH`. If Claude Code is missing or too old, use [Anthropic's instructions](https://code.claude.com/docs/en/setup). The minimum is in [requirements](requirements.md#claude-code-version).
+2. Add the marketplace and install the plugin:
 
    ```sh
    claude plugin marketplace add davidbasilefilho/holyagent
    claude plugin install holyagent@holyagent --scope user
    ```
 
-   This unpinned GitHub marketplace follows the repository's default branch. It does not select an npm dist-tag. Keep a working install and its channel unless the user explicitly chooses to change them. HolyAgent's marketplace is not Anthropic's official marketplace.
+   `user` covers all your projects. Use `local` for only this repository, or see [the other scopes](../guide/usage.md#install-scopes).
 
-3. Setup repairs itself: when ctx7 or a required settings key is missing, SessionStart adds a line and the model loads the `holyagent:setup` skill before your task. It installs ctx7 and merges the missing keys at once, because installing the plugin opted into them, and asks nothing: Claude Code's built-in git instructions stay in force, and the root's rules govern only where the two differ ([usage.md](../usage.md#opinionated-by-design)). To review or undo settings in a scope yourself, run `/holyagent:setup --scope user --dry-run` or `--undo` once the plugin is loaded. If the public HolyAgent CLI is already installed, the equivalent settings preview is:
+3. Start Claude Code and ask for something. The first session finishes the setup by itself: it installs ctx7 and adds the settings that are missing, without asking, because installing the plugin is what opted you in. It keeps the values you already have, and Claude Code's own git instructions [stay on](../guide/usage.md#claude-codes-git-instructions-stay-and-the-roots-rules-win-where-they-differ). It then asks you once about [telemetry](../guide/telemetry.md#choosing-at-setup).
 
-   ```sh
-   holyagent setup claude --scope user --non-interactive --dry-run
-   ```
+This is HolyAgent's own marketplace, not Anthropic's. It follows the repository's default branch, not an npm channel. If you already have a working install, keep it and its channel unless you want to change them.
 
-   Omit `--dry-run` only when the scoped changes are authorized. Setup fills missing keys and preserves existing values, including your own `includeGitInstructions`. It takes `--telemetry true|false`, `--telemetry-remote create|<url>|none` and `--telemetry-autosync true|false`, and `/holyagent:setup` asks those three choices once through the question tool ([Telemetry](../telemetry.md#choosing-at-setup)). It does not install the Claude Code plugin or prove that it loaded.
+### See or change the settings yourself
 
-4. To update, use Claude Code's Installed tab to update the plugin or `claude plugin update holyagent@holyagent --scope user` with the original scope. Use its marketplace controls to refresh the listing or opt into auto-update. Start a fresh session when verifying an update. Updating the npm CLI does not update the Claude plugin. [Install scopes and updates](https://code.claude.com/docs/en/plugins/install)
+Inside Claude Code, `/holyagent:setup --scope user --dry-run` shows what setup would write, and `--undo` takes it back. If you have the `holyagent` command from npm, this shows the same:
 
-For an explicit local root launch, use `claude --agent holyagent:holyagent` in the selected project after enabling the plugin. Check the startup header. Claude Code deprecates choosing the main agent from a plugin's own settings, so `holyagent setup` writes `agent: "holyagent:holyagent"` to your settings where `agent` is unset; a different agent you chose stays. The plugin keeps its own setting for older hosts and its SessionStart fallback when Claude starts with the default agent. [Run a session as a named agent](https://code.claude.com/docs/en/sub-agents#use-subagents)
+```sh
+holyagent setup claude --scope user --non-interactive --dry-run
+```
+
+Leave out `--dry-run` to apply it. This command does not install the Claude Code plugin or prove that it loaded. You can answer the telemetry questions with `--telemetry true|false`, `--telemetry-remote create|<url>|none` and `--telemetry-autosync true|false`. Every key is explained in [User settings](../guide/usage.md#user-settings).
+
+### Update
+
+Run this with the scope you installed at, or use the Installed tab in Claude Code's `/plugin`, and start a new session:
+
+```sh
+claude plugin update holyagent@holyagent --scope user
+```
+
+You can also turn on auto-update for the marketplace in `/plugin` ([Anthropic's guide](https://code.claude.com/docs/en/plugins/install)). Updating the npm package does not update the plugin.
+
+Claude Code names the installed version after a commit, such as `dcac796d8430`, so every push to the branch you follow is an update. In a session, `holyagent --version` prints it with the release it belongs to: `0.5.1 (dcac796d8430)`.
+
+To know whether you are behind, ask for `holyagent doctor` in a session. Its `plugin update:` line asks the repository, and names the command when there is something new. The start of a session tells you too, when Claude Code refreshed the marketplace and the plugin was not updated after it.
+
+**If you installed 0.5.0 or an early 0.5.1**, run that command once. Until then your copy cannot tell you that it is behind.
+
+### Try the development version
+
+The `dev` branch has what the next release will bring, before it is released. To install from it instead of the default branch:
+
+```sh
+claude plugin marketplace add davidbasilefilho/holyagent#dev
+claude plugin install holyagent@holyagent --scope user
+```
+
+The [update command](#update) is the same on `dev`.
+
+**To change a branch you already follow**, first edit the `ref` of the marketplace in `~/.claude/settings.json`, because Claude Code refuses an address that differs from that entry. To go back to releases, take `ref` out:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "holyagent": {
+      "source": { "source": "github", "repo": "davidbasilefilho/holyagent", "ref": "dev" }
+    }
+  }
+}
+```
+
+Then add the same address again and update:
+
+```sh
+claude plugin marketplace add davidbasilefilho/holyagent#dev     # without #dev for releases
+claude plugin update holyagent@holyagent --scope user
+```
+
+Do not use `claude plugin marketplace remove` to change it: that uninstalls the plugin and deletes its data, your unsynced [telemetry](../guide/telemetry.md) included.
+
+### Start the root by name
+
+Setup makes HolyAgent's root the main agent of your sessions, unless you chose another. To start it yourself in one project, run `claude --agent holyagent:holyagent` and check the header ([named agents](https://code.claude.com/docs/en/sub-agents#use-subagents)). If Claude starts with its default agent, the plugin's session-start hook still brings in the root's rules.
 
 ## Claude Code in the cloud
 
-Anthropic documents account-level plugin access for its hosted sessions. If the account permits adding a marketplace, add `davidbasilefilho/holyagent` in [Claude plugin settings](https://claude.ai/customize/plugins), enable HolyAgent there, and start a fresh Claude Code cloud session. An existing local or user-scope installation does not carry over. Repository settings may supply documented project configuration where the session reads them, but a settings entry alone is not an installation receipt. Do not change account or organization controls to get around a disallowed marketplace. [Plugins in cloud sessions](https://code.claude.com/docs/en/plugins/install#cloud-session) · [Cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web)
+A cloud session reads your claude.ai account, not your computer, so a local install does not carry over.
 
-Use the existing cloud environment's Bun to run the plugin's hooks. A setup script or a project settings file does not by itself enable an account plugin or verify native discovery. Follow the same account marketplace for updates and verify the selected version in a new session.
+1. In [Claude's plugin settings](https://claude.ai/customize/plugins), add the marketplace `davidbasilefilho/holyagent` and enable HolyAgent.
+2. In the environment's settings, add [the setup script](#the-environments-setup-script) below.
+3. Start a new cloud session.
+
+If your account or organization does not allow the marketplace, do not work around it. A setup script or a project's settings file does not enable the account's plugin, or prove that a session loaded it. The environment's own Bun runs the hooks. Updates come through the same marketplace, so check the version in a new session. Anthropic explains [plugins in cloud sessions](https://code.claude.com/docs/en/plugins/install#cloud-session) and [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web).
 
 ### The environment's setup script
 
-The plugin cannot set the user settings HolyAgent needs, and a running cloud session cannot change the ones it already read. The claude.ai environment can: its setup script runs as root before Claude Code starts, and the `~/.claude/settings.json` it writes is read by every session started afterwards (measured on 2026-12-07 with Claude Code 2.1.337). In the environment's settings, add this line as the setup script:
+A cloud session reads its settings once, when it starts, and the plugin cannot write them in time. The environment's setup script can. It runs as root before Claude Code, and every session started afterwards reads what it wrote (measured on 2026-12-07 with Claude Code 2.1.337). Add this line:
 
 ```sh
 (cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive) || true
 ```
 
-Use the line exactly as the SessionStart notice, `holyagent doctor` and the `/holyagent:setup` skill print it: it runs `latest`, the recommended default, so it never needs editing after a release, and it follows the [release channel](#the-release-channel) you chose. Its `|| true` keeps a failed run (the registry unreachable, a release that does not start) from stopping the session from starting; the run records its outcome and the SessionStart line reports a failed or missing run ([below](#when-the-script-fails)). The `cd ~` in a subshell keeps `bunx` away from a `bunfig.toml` or `.npmrc` in the working directory, which can be a repository checkout whose files could redirect the package registry. `/holyagent:setup --cloud` runs the same setup from inside a session through the plugin's own CLI; the settings it writes apply from the next session. Codex Cloud has its own route ([Managed Codex Cloud](codex-cloud.md)); the two are side by side in [Cloud setup by harness](../setup-surfaces.md#cloud-setup-by-harness).
+Copy it as the session-start notice prints it, since that one follows the [release channel](#the-release-channel) you chose. You do not have to edit it after a release.
 
-`--cloud` is chosen automatically when `CLAUDE_CODE_REMOTE=true`. The command never prompts. It writes `attribution`, `subagentPromptCacheTtl`, `agent: "holyagent:holyagent"`, `autoCompactWindow: 400000` and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97"` where they are unset and never over a value you set, and it installs ctx7 and checks anonymous documentation like any other setup. It writes no `extraKnownMarketplaces` or `enabledPlugins`: claude.ai syncs the plugin itself, and a second install from the GitHub marketplace is redundant. Claude Code's git instructions stay in force; append `--git-instructions apply` to drop them, and `--git-instructions keep` is accepted and writes nothing. Telemetry is not set unless you append `--telemetry true|false`, `--telemetry-remote <url>|none` or `--telemetry-autosync true|false`; the container is lost with each session, so the flags on this line are the only answers a new session finds. Give the URL of the repository, not `create`: it makes the repository once and fails on the second container when the name is taken. The URL also reaches the repository the hooks record into, whatever the plugin's data folder is called ([Telemetry](../telemetry.md#asking-once-per-environment)). A sync from the fresh container needs git push access to that repository from the container; HolyAgent only sets the remote and provides no credential. A missing or signed-out `gh` prints a `!` line and the run still exits 0 ([Telemetry](../telemetry.md#choosing-at-setup)).
+- **`|| true`** keeps a failed run from stopping your session. The next session [tells you about the failure](#when-the-script-fails).
+- **`cd ~`** matters for safety. `bunx` reads `bunfig.toml` and `.npmrc` from the current folder, which can be a repository, and those files could point it at another package registry.
+
+It asks nothing. It writes the root agent, `attribution`, `subagentPromptCacheTtl`, the compaction window and the root's effort ([the values](../guide/usage.md#user-settings)). It keeps the values you set, except the effort, installs ctx7 and checks that documentation works without an account. `--cloud` is implied when `CLAUDE_CODE_REMOTE=true`.
+
+Things you can add to the line:
+
+| Add                                                                                             | To                                                                              |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `--telemetry true\|false`, `--telemetry-remote <url>\|none`, `--telemetry-autosync true\|false` | Answer the telemetry questions for every new session                            |
+| `--git-instructions apply`                                                                      | Drop Claude Code's own git instructions (`keep` is accepted and writes nothing) |
+| `--skip-ctx7`                                                                                   | Skip ctx7 when the environment's network blocks the registry or Context7        |
+
+A container is lost when its session ends, so this line is the only place a new session finds your telemetry answers. Give the repository's URL, not `create`, which works once and then fails because the name is taken. To sync, the container also needs git push access to that repository; HolyAgent sets only the remote and gives no credential ([Telemetry](../guide/telemetry.md#asking-once-per-environment)). A missing or signed-out `gh` prints a `!` line and does not stop the session.
+
+`/holyagent:setup --cloud` runs the same setup from inside a session. Settings written there apply from the next one. Codex Cloud has [its own guide](codex-cloud.md); [this table](../guide/setup-surfaces.md#cloud-setup-by-harness) puts the two side by side.
 
 ### The release channel
 
-The release channel is the release the line runs as root every time a container starts. It is a saved answer, asked once: the `/holyagent:setup` skill puts the question when SessionStart says the channel is not chosen, with the other answers; the terminal setup puts it after it applied Claude Code (never for Pi or Codex); and `--channel latest|dev|<version>` answers it on a line. A run started as `bunx holyagent@latest` or `@dev` names that release in its `~ channel: not chosen yet (this run was started as holyagent@dev, which is not saved); ...` line but saves nothing unasked. It is `releaseChannel` in `~/.holyagent/config.json` (`holyagent settings set releaseChannel dev`), and only the user file decides it, because a repository must not point the environment's script at another release.
+The channel is the release that the line runs, as root, each time a container starts. You choose it once:
 
-| Channel  | The line runs                         | What it means                                                                                                                                         |
-| -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `latest` | `holyagent@latest`                    | The newest stable release at each container start, as root. The recommended default. A release reaches the next session without a change to the line. |
-| `dev`    | `holyagent@dev`                       | The newest prerelease at each container start, as root, for trying what is next.                                                                      |
-| `0.5.0`  | `holyagent@0.5.0 ... --channel 0.5.0` | That exact release, which never changes until you change it. A new release reaches the environment only when you change the line.                     |
+| Channel  | The line runs                         | What it means                                                                                         |
+| -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `latest` | `holyagent@latest`                    | The newest stable release. The recommended default. New releases reach the next session by themselves |
+| `dev`    | `holyagent@dev`                       | The newest prerelease, to try what is next                                                            |
+| `0.5.0`  | `holyagent@0.5.0 ... --channel 0.5.0` | Exactly that release, until you change the line                                                       |
 
-An answer is stated on the line as `--channel <channel>`, so the run records it whatever `bunx` does with its environment. With no answer the line runs `latest` and carries no flag, and the run says so (`~ channel: not chosen yet; the cloud setup line runs latest`). Two things differ from a pinned line, which earlier versions printed: a pin goes stale after every release and had to be edited by hand, and `latest` and `dev` run a release no one reviewed when a container starts. What the pin guarded against, a broken release going unseen, is covered by visibility instead ([below](#when-the-script-fails)); choose an exact version when you want the pin back. claude.ai syncs the plugin from the marketplace on its own, so the plugin and the CLI the line runs can be different releases, whatever the channel.
+`latest` and `dev` run a release that you have not reviewed. If that worries you, use an exact version, and remember that it goes stale until you edit it.
+
+The setup skill asks for the channel in a cloud session, because only the cloud line uses it. You can also answer with `--channel latest|dev|<version>`, or save it with `holyagent settings set releaseChannel dev`. Only your own config decides it, so a repository cannot point your environment at another release. The chosen channel is written on the line as `--channel <channel>`. Until you choose, the line runs `latest` and says so (`~ channel: not chosen yet; the cloud setup line runs latest`). Running `bunx holyagent@dev` by hand does not choose it for you.
+
+### The plugin a cloud session loads
+
+The line runs HolyAgent's command. The plugin your session loads is something else: claude.ai syncs it from the repository's main branch. On `latest` that is the one you get, so the two can be different releases for a while.
+
+claude.ai's plugin settings accept only `owner/repo` or a Git URL, and refuse a branch such as `davidbasilefilho/holyagent#dev`. So on `dev` or an exact version, setup picks the plugin through your settings. It writes this where unset:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "holyagent": {
+      "source": { "source": "github", "repo": "davidbasilefilho/holyagent", "ref": "dev" }
+    }
+  },
+  "enabledPlugins": { "holyagent@holyagent": true, "holyagent@synced": false }
+}
+```
+
+For an exact version, `ref` is its tag, such as `holyagent-0.5.0`. `holyagent@synced: false` is there to switch off the copy that claude.ai syncs, so the two do not load together. A value you set stays, and the report says so. When you change the channel, setup replaces its own entry if nobody edited it, and `holyagent setup claude --undo` removes only what setup wrote. The change reaches the next new session.
+
+**Not verified:** that `holyagent@synced: false` really switches the synced copy off in a cloud session. Installing the dev plugin through these entries did work, with Claude Code 2.1.348. The entries also work with no synced copy, so you can turn it off in your account. What would settle it is a cloud session of an account that syncs HolyAgent, with these entries written.
+
+If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. That check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. The doctor's `plugin update:` line compares commits, so it is the one that tells an old `dev` from the newest. A new session installs the newest by itself.
 
 ### When the script fails
 
-A cloud run exits 0 beside a failed step (a non-zero exit stops the session from starting), and the line's `|| true` does the same for a `bunx` that never reaches setup. Neither would be seen, so the run leaves a record, `~/.holyagent/cloud-setup.json` (the release that ran, the saved channel and the `!` line of each failed step; a dry run, an undo and a run outside the cloud leave none), and the SessionStart line of the next cloud session reads it:
+A failed step does not stop your session. The run writes its outcome to `~/.holyagent/cloud-setup.json`, and the next session's first line tells you:
 
-- a failed run: one line with the failed steps (each `!` line names its fix) and the instruction to load the setup skill; a new session runs the script again;
-- no record: the script did not run `holyagent setup claude --cloud` in this container, or ran a release that keeps no record; the line names the script, unless the incomplete-setup line already does;
-- a clean run whose channel is not chosen: one line that says the line runs `latest` and that the skill asks once;
-- a clean run with a chosen channel adds nothing.
+| What happened                                           | What you see                                                             |
+| ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| A step failed                                           | The failed steps, each with its fix. A new session runs the script again |
+| The script did not run, or ran a release with no record | A line that names the script                                             |
+| It ran, and you have not chosen a channel               | A line that says it runs `latest` and that you will be asked once        |
+| It ran, and the loaded plugin is another release        | Both versions and the fix, when the loaded plugin has this check         |
+| It ran, and all is well                                 | Nothing                                                                  |
 
-Codex Cloud has no SessionStart hook, so a failed Codex run is seen only in the script's log.
+A dry run, an undo and a run outside the cloud write no record.
 
-- A session that is already running keeps the settings it started with. Settings written during it, by `holyagent setup` or `holyagent doctor --fix`, apply only to sessions started afterwards.
-- While setup is incomplete, the SessionStart notice and `holyagent doctor` say so and name this line. They stop once the settings and ctx7 are in place, and a cloud check does not ask for the plugin entries.
-- While the telemetry choice is not saved, the SessionStart notice adds one line that tells the root to load `/holyagent:setup`. In a cloud session it asks the three questions, applies the answers in the session and saves them as flags on this line, through the host's environment tool when the session has one (the person approves a card) and otherwise as the line to paste. The line stops once a script run writes `telemetry.enable`; `HOLYAGENT_TELEMETRY=off` set on the environment ends it too.
-- A setup script that exits non-zero stops the session from starting, so the environment script's apply run (`--cloud`, or a run with `CLAUDE_CODE_REMOTE=true` outside a session) reports a failed step with its `!` line and a closing `~ cloud:` note and still exits 0; a dry run, an undo and a run inside a session exit 1 as anywhere else. The other steps run as usual, and a bad command line is still a usage error. Without `--cloud`, outside a cloud session, `setup` exits 1 when any step fails. `holyagent doctor` still fails for what is missing, such as a lacking settings key or a ctx7 that is not installed; it checks that ctx7 is installed, not the documentation lookup.
-- Context7's public allowance can run out. The ctx7 step then prints `! ctx7: anonymous ctx7 library lookup failed: the public usage quota was exceeded` (a spent short-term limit reads `the public rate limit was reached`) and the session starts anyway. Run `/holyagent:setup` once the allowance resets to check documentation again. Setup never adds a Context7 API key. If the environment's network blocks the package registry or Context7, add `--skip-ctx7` to leave readiness unverified without trying.
+**Settings changed during a session** apply only to sessions started afterwards. That includes what `holyagent setup` and the doctor's `--fix` write.
+
+**Exit codes.** A script that exits with an error stops the session from starting. So the environment's run reports failed steps with `!` lines and a `~ cloud:` note, and exits 0. A dry run, an undo and a run inside a session exit 1 when a step fails, and so does setup on your own machine. A wrong command line is always an error. The plugin's doctor still fails for a missing key or ctx7; it does not test the documentation lookup.
+
+**Context7 can run out.** You then see `! ctx7: anonymous ctx7 library lookup failed: the public usage quota was exceeded`, or `the public rate limit was reached`, and the session starts anyway. Run `/holyagent:setup` after the allowance resets. Setup never adds a Context7 API key.
+
+**Telemetry not answered.** One line asks the root to run the setup skill. The skill asks the three questions and saves your answers on the script line, through the environment tool when the session has one (you approve a card), or as a line for you to paste. The line stops once a script run writes `telemetry.enable`, or when you set `HOLYAGENT_TELEMETRY=off` on the environment.
 
 ## Standalone skills
 
-A skill that needs no root agent, CLI or HolyAgent state installs on its own, without the root, its hooks, its settings or the rest of HolyAgent. The marketplace groups these skills into one plugin per category:
+You can take some of HolyAgent's skills without HolyAgent. They come in four plugins, with no root, hooks or settings:
 
 | Plugin      | Skills                                                                      |
 | ----------- | --------------------------------------------------------------------------- |
 | `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
 | `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `user-busy`                                                      |
+| `delivery`  | `babysit`, `version-control`                                                |
 | `prompting` | `instruction-writing`                                                       |
 
 ```sh
@@ -89,10 +192,21 @@ claude plugin marketplace add davidbasilefilho/holyagent
 claude plugin install design@holyagent --scope user
 ```
 
-Claude loads each skill by its description, and `/design:web-design` (or `/iteration:hillclimb`, `/delivery:babysit`) invokes one by hand. Install only the categories you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root plugin ships its own copies of the same skills, which keep the orchestration (a design brief goes to the user through the question tool and checks go to specialists, and `hillclimb` records the criteria and baseline on the Intent), while these plugins' copies name no root, specialist, Intent, Assignment or CLI. Only `state-mode` depends on the root's state and is not published on its own. If you installed one of the earlier single-skill plugins (such as `hillclimb@holyagent`), uninstall it with `claude plugin uninstall <name>@holyagent` and install its category instead. The plugin formerly named `optimization` is now `iteration`; install it under the new name. [Which skill is which](../owned-skills.md#standalone-skills)
+Claude loads a skill when its description fits. You can also call one, as in `/design:web-design`. Install only the ones you want, because each skill adds its description to every session.
+
+The `holyagent` plugin has its own copies of these skills, which work with the root, its specialists and its records. The standalone copies mention none of that. Neither install brings the other. The remaining skills depend on the root and [are not published alone](../maintain/owned-skills.md#standalone-skills).
+
+If you have an older one-skill plugin, such as `hillclimb@holyagent`, remove it with `claude plugin uninstall <name>@holyagent` and install its group. The plugin once called `optimization` is now `iteration`.
 
 ## Verify the integration
 
-Check the enabled plugin and its version in the host first. Verify that the new session has the HolyAgent root and a named specialist, that a session hook supplies HolyAgent context, and that the root can load an applicable skill such as `babysit` from the installed plugin. Exercise the applicable feature rather than counting files. HolyAgent ships the Claude family's skills as native plugin skills (`skills/<name>/SKILL.md`, loaded through the Skill tool as `holyagent:<name>`) and routes each to the roles that use it. Pi lists the active model family's skills natively through its package, and Codex ships its family's skills as native plugin skills. Packaging checks verify shipped instructions, agents and hooks, not native startup or execution in the hosted service.
+In a new session, check that:
 
-If the host cannot show a component or an action is blocked, report the missing evidence without switching harnesses. [Plugin components](https://code.claude.com/docs/en/plugins/overview) · [HolyAgent hooks](../hooks.md)
+1. Claude Code shows the plugin enabled, at the version you expect.
+2. The session has the HolyAgent root and at least one named specialist.
+3. A session hook added HolyAgent's context.
+4. The root can load a skill from the plugin, such as `babysit`.
+
+Try the thing you installed it for; do not count files. HolyAgent's packaging checks cover the instructions, agents and hooks it ships, not native startup or execution in the hosted service.
+
+If Claude Code cannot show one of these, or blocks an action, say which evidence is missing. Do not switch to another tool to get around it. See [Claude Code's plugin overview](https://code.claude.com/docs/en/plugins/overview) and [HolyAgent's hooks](../guide/hooks.md).

@@ -1,6 +1,6 @@
+import { hasCode } from "@holyagent/core/state/files.ts"
 import { Effect } from "effect"
 
-import { hasCode } from "../state/files.ts"
 import { harnessOf } from "../telemetry/folder.ts"
 import { commandName, recordRun } from "../telemetry/record.ts"
 import type { Result } from "./engine.ts"
@@ -57,7 +57,7 @@ export const mainWith = (
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const argv = Bun.argv.slice(2)
+      const argv = process.argv.slice(2)
       const terminal = {
         stdin: Boolean(process.stdin.isTTY),
         stdout: Boolean(process.stdout.isTTY),
@@ -102,6 +102,7 @@ export const mainWith = (
           command: commandName(argv, commands),
           durationMs: performance.now(),
           exitCode: result.code,
+          ...(result.errorTag === undefined ? {} : { errorTag: result.errorTag }),
           harness: harnessOf(process.env),
           env: process.env,
         })

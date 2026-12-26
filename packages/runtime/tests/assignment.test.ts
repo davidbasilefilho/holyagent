@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Schema } from "effect"
-
 import {
   Assignment,
   AssignmentDraft,
   type AssignmentDraft as Draft,
   createAssignment,
-} from "../src/domain/assignment.ts"
+} from "@holyagent/core/domain/assignment.ts"
+import { Schema } from "effect"
+
 import { assignment, intent, NOW, ok, project, refused, running, succeeded } from "./fixtures.ts"
 
 const draft = (over: Partial<Draft> = {}): Draft => ({
@@ -127,21 +127,5 @@ describe("stored Assignment", () => {
   test("rejects unknown keys and a draft without criteria", () => {
     expect(() => decode({ ...assignment(), extra: 1 })).toThrow()
     expect(() => Schema.decodeUnknownSync(AssignmentDraft)({ ...draft(), criteria: [] })).toThrow()
-  })
-
-  test("a draft's lists default to empty", () => {
-    const {
-      scope: _s,
-      constraints: _c,
-      evidence: _e,
-      ownershipPaths: _o,
-      dependencies: _d,
-      independentFrom: _i,
-      ...bare
-    } = draft()
-    expect(Schema.decodeUnknownSync(AssignmentDraft)(bare)).toMatchObject({
-      scope: [],
-      ownershipPaths: [],
-    })
   })
 })

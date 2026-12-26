@@ -1,0 +1,182 @@
+/* The home page: one band for each vision, in that vision's own colours. */
+
+body:has(.page) {
+  background: #fff;
+  color: #101418;
+}
+
+.page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  font-family: var(--font-geist-sans), sans-serif;
+}
+
+.page header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  padding: 24px clamp(20px, 4vw, 56px);
+}
+
+.page h1 {
+  margin: 0;
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.page p {
+  margin: 0;
+  font-size: 18px;
+}
+
+.page ol {
+  display: grid;
+  grid-template-rows: repeat(5, minmax(112px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.band {
+  display: grid;
+  grid-template-columns: clamp(28px, 6vw, 88px) minmax(0, 1fr) clamp(84px, 14vw, 156px);
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 14px clamp(20px, 4vw, 56px);
+  background: var(--ground);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.band[data-vision="1"] {
+  --ground: #f2f4f7;
+  --ink: #000;
+  --shade: #c6ccd5;
+  --mark: #1038ff;
+}
+
+.band[data-vision="2"] {
+  --ground: #b9e6d9;
+  --ink: #0a4a45;
+  --shade: #5fbfa7;
+  --mark: #f3fbf8;
+}
+
+.band[data-vision="3"] {
+  --ground: #0c0f2e;
+  --ink: #edf1ff;
+  --shade: #5a62b4;
+  --mark: #8ff0c8;
+}
+
+.band[data-vision="4"] {
+  --ground: #ffe100;
+  --ink: #000;
+  --shade: #fff;
+  --mark: #000;
+}
+
+.band[data-vision="5"] {
+  --ground: #e3cffa;
+  --ink: #3a1247;
+  --shade: #a5d8f7;
+  --mark: #ffabc8;
+}
+
+.number {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.words {
+  display: grid;
+  gap: 4px;
+  transition: transform 220ms ease-out;
+}
+
+.words strong {
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.words span {
+  max-width: 60ch;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.band svg {
+  width: 100%;
+  overflow: hidden;
+  transition: transform 320ms ease-out;
+}
+
+.band:hover .words {
+  transform: translateX(10px);
+}
+
+.band:hover svg {
+  transform: scale(1.1);
+}
+
+.band:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.band:active .words {
+  transform: translateX(4px);
+}
+
+.band:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: -8px;
+}
+
+.hair,
+.line,
+.arc,
+.river {
+  fill: none;
+  stroke: var(--shade);
+  stroke-width: 1.5;
+}
+
+.line {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.arc {
+  stroke: var(--mark);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.river {
+  stroke-width: 34;
+}
+
+.solid {
+  fill: var(--shade);
+}
+
+.mark {
+  fill: var(--mark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .words,
+  .band svg {
+    transition: none;
+  }
+}

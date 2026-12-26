@@ -1,0 +1,191 @@
+/* The add, edit and remove dialogs. They grow out of the button that opened them. */
+
+.backdrop {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  background: rgb(10 12 40 / 66%);
+  transition: opacity var(--fade) ease;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.popup {
+  position: fixed;
+  z-index: 41;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  color: var(--ink);
+  scrollbar-color: var(--edge) transparent;
+  scrollbar-width: thin;
+  transition:
+    opacity var(--fade) ease,
+    transform 300ms var(--ease);
+}
+
+.popup::selection,
+.popup *::selection {
+  background: var(--lavender);
+  color: var(--ground);
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup {
+    transition: opacity var(--fade) ease;
+  }
+
+  .popup[data-starting-style],
+  .popup[data-ending-style] {
+    transform: none;
+  }
+}
+
+.confirm {
+  display: grid;
+  gap: var(--s4);
+  width: min(26rem, calc(100vw - 2rem));
+}
+
+.form {
+  display: grid;
+  gap: var(--s4);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+
+.field,
+.fieldset {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  padding: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px var(--s3);
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r-sm);
+  background: var(--ground);
+  caret-color: var(--lavender);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-md);
+  resize: vertical;
+}
+
+.input::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.75;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.input[data-invalid] {
+  border-color: var(--danger);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  background: rgb(255 154 154 / 16%);
+  font-size: var(--t-sm);
+  line-height: 1.45;
+}
+
+.error svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--danger);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border: 1.5px solid var(--edge);
+  border-radius: 999px;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color var(--quick) ease,
+    border-color var(--quick) ease;
+}
+
+.choice:hover:not([data-checked]) {
+  background: var(--raised-hi);
+}
+
+.choice[data-checked] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}

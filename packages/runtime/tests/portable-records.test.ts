@@ -12,7 +12,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { assignment, intent, makeContext } from "@holyagent/core"
-import { homeAsTilde, homeAsTildeIn } from "@holyagent/core/domain/portable-text.ts"
+import { asRecordText } from "@holyagent/core/domain/portable-text.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
@@ -25,14 +25,14 @@ afterAll(() => setDefaultTimeout(30_000))
 
 describe("the home directory is written as ~ in free text", () => {
   const env = { HOME: "/home/ada" }
+  const written = <A>(value: A, home: Parameters<typeof asRecordText>[1]) =>
+    asRecordText(value, home, "/srv/repository")
 
   test("replaces the whole directory wherever a path or a sentence names it", () => {
-    expect(homeAsTilde("diff at /home/ada/work/x.diff, log in /home/ada.", env)).toBe(
+    expect(written("diff at /home/ada/work/x.diff, log in /home/ada.", env)).toBe(
       "diff at ~/work/x.diff, log in ~.",
     )
-    expect(homeAsTilde("PATH=/usr/bin:/home/ada/bin (/home/ada)", env)).toBe(
-      "PATH=/usr/bin:~/bin (~)",
-    )
+    expect(written("PATH=/usr/bin:/home/ada/bin (/home/ada)", env)).toBe("PATH=/usr/bin:~/bin (~)")
   })
 
   test.each([
@@ -43,21 +43,21 @@ describe("the home directory is written as ~ in free text", () => {
     ["a relative path that looks like it", "../home/ada/x"],
     ["another directory of the same user", "/home/adam/x"],
   ])("leaves %s as it is", (_label, text) => {
-    expect(homeAsTilde(text, env)).toBe(text)
+    expect(written(text, env)).toBe(text)
   })
 
   test("writes a Windows home in either separator and any case of the drive", () => {
     const win = { USERPROFILE: String.raw`C:\Users\ada` }
-    expect(homeAsTilde(String.raw`C:\Users\ada\x.diff`, win)).toBe(String.raw`~\x.diff`)
-    expect(homeAsTilde("c:/users/ada/x.diff", win)).toBe("~/x.diff")
-    expect(homeAsTilde(String.raw`C:\Users\adam\x`, win)).toBe(String.raw`C:\Users\adam\x`)
+    expect(written(String.raw`C:\Users\ada\x.diff`, win)).toBe(String.raw`~\x.diff`)
+    expect(written("c:/users/ada/x.diff", win)).toBe("~/x.diff")
+    expect(written(String.raw`C:\Users\adam\x`, win)).toBe(String.raw`C:\Users\adam\x`)
   })
 
   test("takes HOME, else USERPROFILE, and replaces both when both are set", () => {
-    expect(homeAsTilde("/home/ada/a", { USERPROFILE: "/home/ada" })).toBe("~/a")
-    expect(
-      homeAsTilde("/home/ada/a /srv/ada/b", { HOME: "/home/ada", USERPROFILE: "/srv/ada" }),
-    ).toBe("~/a ~/b")
+    expect(written("/home/ada/a", { USERPROFILE: "/home/ada" })).toBe("~/a")
+    expect(written("/home/ada/a /srv/ada/b", { HOME: "/home/ada", USERPROFILE: "/srv/ada" })).toBe(
+      "~/a ~/b",
+    )
   })
 
   test.each([
@@ -67,7 +67,7 @@ describe("the home directory is written as ~ in free text", () => {
     ["a relative home", { HOME: "ada" }],
     ["a bare drive as home", { HOME: "C:" }],
   ])("changes nothing with %s", (_label, bare) => {
-    expect(homeAsTilde("see /home/ada/x and /x", bare)).toBe("see /home/ada/x and /x")
+    expect(written("see /home/ada/x and /x", bare)).toBe("see /home/ada/x and /x")
   })
 
   test("maps every string of a nested value and leaves the rest as it is", () => {
@@ -77,24 +77,11 @@ describe("the home directory is written as ~ in free text", () => {
       checks: [{ command: "bun test /home/ada/p", exit: 0 }],
       note: undefined,
     }
-    expect(homeAsTilde(value, env)).toEqual({
+    expect(written(value, env)).toEqual({
       status: "done",
       evidence: [{ key: "diff", support: "~/x.diff" }],
       checks: [{ command: "bun test ~/p", exit: 0 }],
       note: undefined,
-    })
-  })
-
-  test("homeAsTildeIn touches the named fields only, ownership and operational paths included", () => {
-    const input = {
-      id: "assignment-1",
-      report: "diff in /home/ada/x.diff",
-      ownershipPaths: ["/home/ada/p"],
-      operationalResources: [{ kind: "local-path", target: "/home/ada/out" }],
-    }
-    expect(homeAsTildeIn(input, ["report"], env)).toEqual({
-      ...input,
-      report: "diff in ~/x.diff",
     })
   })
 })

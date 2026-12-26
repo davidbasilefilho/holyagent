@@ -3,6 +3,16 @@ import { writeFileSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 
+import {
+  BROWSE_EXTENSION_IDS,
+  BROWSE_EXTENSION_STORE,
+  BROWSE_RANGE,
+  browserDirectories,
+  browsePairingFile,
+} from "@holyagent/core/setup/browse.ts"
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import { CODEX_CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
 import { Deferred, Effect, Fiber, Layer, Option } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
@@ -16,15 +26,6 @@ import {
   type BrowseTerminalMode,
 } from "../src/setup/browse-handoff.ts"
 import { browseRelaySafe, checkLocalBrowseRelay } from "../src/setup/browse-local-relay.ts"
-import {
-  BROWSE_EXTENSION_IDS,
-  BROWSE_EXTENSION_STORE,
-  BROWSE_RANGE,
-  browserDirectories,
-  browsePairingFile,
-} from "../src/setup/browse.ts"
-import type { Env } from "../src/setup/environment.ts"
-import { SetupFailure } from "../src/setup/errors.ts"
 import { fakeShell, scratch, writePiProbeExecutable } from "./setup-fixture.ts"
 
 const mode: BrowseTerminalMode = {
@@ -244,6 +245,10 @@ test("public Pi alone accepts the new flags and requires explicit terminal Brows
   expect(await pa(["setup", "pi", "--help"])).toMatchObject({
     code: 0,
     stdout: expect.stringContaining("--no-open-browse"),
+  })
+  // Each setup target's help carries its own install line, and Codex Cloud needs its exact command.
+  expect(await pa(["setup", "codex", "--help"])).toMatchObject({
+    stdout: expect.stringContaining(CODEX_CLOUD_SETUP_COMMAND),
   })
   expect(await pa(["setup", "pi", "--open-browse"])).toMatchObject({ code: 2 })
   expect(await pa(["setup", "pi", "--browse-browser", "chrome"])).toMatchObject({ code: 2 })

@@ -4,11 +4,13 @@ import { Effect, Schema } from "effect"
 
 import type { AcceptanceInput } from "../domain/acceptance.ts"
 import type { Assignment } from "../domain/assignment.ts"
+import { matchCriterion } from "../domain/criterion-match.ts"
 import { PI_WORKFLOW_AGENT_PREFIX } from "../domain/directive.ts"
 import { InsufficientAcceptance, InvalidDraft } from "../domain/errors.ts"
 import type { GoalCriterion } from "../domain/goal.ts"
 import { type AgentHost, CLAUDE_WORDS, type HostWords, PI_WORDS } from "../domain/host.ts"
 import { normalizedKey } from "../domain/key.ts"
+import { methodLine } from "../domain/methods.ts"
 import { WHOLE_TREE } from "../domain/paths.ts"
 import { agentFor, isHeadlessScreenAgent, routeFor, type ScreenForm } from "../domain/route.ts"
 import {
@@ -76,26 +78,45 @@ type Known = ReadonlyMap<string, ReadonlySet<string>>
 /** Whether a support says something: emphasis marks, backticks and punctuation alone do not. */
 const HAS_TEXT = /[\p{L}\p{N}]/u
 
+// A criterion number followed by its text restated in parentheses, `1 (the criterion): support`,
+// names the criterion by the number, so a paraphrase inside the parentheses does not hide it.
+const NUMBERED_RESTATEMENT = /^\s*((?:criteri(?:on|a)\s+)?#?\d+)\s*\(.*\)\s*$/is
+
 /**
  * The declared keys an entry belongs to and its support: the entry is `<key>: <support>`, where the
  * key matches declared criteria or labels after normalizing. A key may itself hold colons, so every
  * colon is tried and the longest head with a support wins ("Handles errors: network: ok" is the
  * support of "Handles errors: network", not of "Handles errors"). A key line whose support is empty
  * or only emphasis marks and punctuation (`**Key:**`) is returned with an empty support: it is a
- * key line all the same, and the lines that follow it may supply the support.
+ * key line all the same, and the lines that follow it may supply the support. An entry that names
+ * nothing exactly may still belong to what `fallback` makes of the text before one of its colons,
+ * the first colon first.
  */
 const ownerOf = (
   entry: string,
   known: Known,
+  fallback?: (head: string) => ReadonlySet<string> | undefined,
 ): { readonly keys: ReadonlySet<string>; readonly support: string } | undefined => {
   let bare: ReadonlySet<string> | undefined
   for (let at = entry.lastIndexOf(":"); at > 0; at = entry.lastIndexOf(":", at - 1)) {
-    const keys = known.get(normalizedKey(entry.slice(0, at)))
+    const head = entry.slice(0, at)
+    const numbered = NUMBERED_RESTATEMENT.exec(head)?.[1]
+    const keys =
+      known.get(normalizedKey(head)) ??
+      (numbered === undefined ? undefined : known.get(normalizedKey(numbered)))
     if (keys === undefined) continue
     const support = entry.slice(at + 1).trim()
     if (HAS_TEXT.test(support)) return { keys, support }
     bare ??= keys
   }
+  if (bare === undefined && fallback !== undefined)
+    // The shortest head first: the key is what comes before the first colon.
+    for (let at = entry.indexOf(":"); at > 0; at = entry.indexOf(":", at + 1)) {
+      const keys = fallback(entry.slice(0, at))
+      if (keys === undefined) continue
+      const support = entry.slice(at + 1).trim()
+      return { keys, support: HAS_TEXT.test(support) ? support : "" }
+    }
   return bare === undefined ? undefined : { keys: bare, support: "" }
 }
 
@@ -109,19 +130,23 @@ const labelOf = (text: string): string => {
  * Builds the acceptance of an Assignment from a report that ends with an `evidence:` block of
  * `<criterion or evidence label>: <support>` lines. A line belongs to a declared criterion or label
  * when its text before a colon matches it after normalizing (see {@link normalizedKey}); a
- * criterion is matched by its full text or by its label (the text before its first colon), where a
- * label that two criteria share names none of them. A line supports every key its text names, so a
- * criterion label equal to an evidence label (or to another criterion's full text) is supported by
- * one line. A line for any other text belongs to nothing. A key line with nothing after its colon
- * takes the list items (bullets or numbers) and indented lines directly below it as its support, up
- * to a blank line, the next key line or any other unindented line. Every blocking criterion and
- * every evidence label needs support; the failure lists the ones that have none. Each goal
- * criterion the Assignment serves (`goal`, with the Intent's live text) is named the same way by
- * its id or its full text, and needs support too; where its text is also an Assignment criterion or
- * label, only its id names it, so a line never supports both. Each declared text (criterion, label
- * or goal text) is named both as declared and as `fold` rewrites it, the way the report was
- * rewritten, so a key names what it named whether or not the rewrite changed it; the acceptance
- * keeps the declared texts.
+ * criterion is matched by its full text, by its label (the text before its first colon), where a
+ * label that two criteria share names none of them, or by its number in the brief (`1`, `#1`,
+ * `criterion 1`). A line that names no key exactly belongs to the one criterion whose text it
+ * starts or continues, or that holds clearly more of its content words than any other (see
+ * {@link matchCriterion}); an ambiguous line belongs to none, and a criterion some line names
+ * exactly keeps that line. A line supports every key its text names, so a criterion label equal to
+ * an evidence label (or to another criterion's full text) is supported by one line. A line for any
+ * other text belongs to nothing. A key line with nothing after its colon takes the list items
+ * (bullets or numbers) and indented lines directly below it as its support, up to a blank line, the
+ * next key line or any other unindented line. Every blocking criterion and every evidence label
+ * needs support; the failure lists the ones that have none, the numbers of the blocking criteria
+ * among them and the lines of the report that matched nothing. Each goal criterion the Assignment
+ * serves (`goal`, with the Intent's live text) is named the same way by its id or its full text,
+ * and needs support too; where its text is also an Assignment criterion or label, only its id names
+ * it, so a line never supports both. Each declared text (criterion, label or goal text) is named
+ * both as declared and as `fold` rewrites it, the way the report was rewritten, so a key names what
+ * it named whether or not the rewrite changed it; the acceptance keeps the declared texts.
  */
 export const acceptanceFrom = (
   assignment: Assignment,
@@ -155,6 +180,32 @@ export const acceptanceFrom = (
   for (const { id, text } of goal)
     for (const form of forms(text))
       if (!known.has(normalizedKey(form))) name(normalizedKey(form), goalKey(id))
+  // An Assignment criterion is also named by its number in the brief: `1`, `#1`, `criterion 1`.
+  assignment.criteria.forEach(({ text }, index) => {
+    const number = index + 1
+    for (const alias of [
+      `${number}`,
+      `#${number}`,
+      `criterion ${number}`,
+      `criterion #${number}`,
+      `criteria ${number}`,
+      `criteria #${number}`,
+    ])
+      name(normalizedKey(alias), text)
+  })
+  const entries = evidenceEntries(report)
+  // A line that names no criterion exactly may still start like one criterion or share most of its
+  // content words with one and clearly fewer with the others; a criterion some line names exactly
+  // keeps that line, so a loose match never takes its place.
+  const exactlyNamed = new Set<string>()
+  for (const entry of entries)
+    for (const key of ownerOf(entry.text, known)?.keys ?? []) exactlyNamed.add(key)
+  const candidates = assignment.criteria.map(({ text }) => ({ item: text, forms: forms(text) }))
+  const byStartOrMeaning = (head: string): ReadonlySet<string> | undefined => {
+    const text = matchCriterion(head, candidates)
+    return text === undefined || exactlyNamed.has(text) ? undefined : new Set([text])
+  }
+  const unmatched: Array<string> = []
   const supports = new Map<string, string>()
   const addSupport = (keys: ReadonlySet<string>, text: string) => {
     if (HAS_TEXT.test(text)) for (const key of keys) if (!supports.has(key)) supports.set(key, text)
@@ -165,11 +216,16 @@ export const acceptanceFrom = (
     if (open !== undefined) addSupport(open.keys, open.lines.join("; "))
     open = undefined
   }
-  for (const entry of evidenceEntries(report)) {
-    const owner = ownerOf(entry.text, known)
+  for (const entry of entries) {
+    const continuation = open !== undefined && entry.list && !entry.gap
+    const owner = ownerOf(entry.text, known, continuation ? undefined : byStartOrMeaning)
     if (owner === undefined) {
-      if (open !== undefined && entry.list && !entry.gap) open.lines.push(entry.text)
-      else close()
+      if (open !== undefined && continuation) open.lines.push(entry.text)
+      else {
+        close()
+        const key = entry.text.split(":", 1)[0]?.trim() ?? ""
+        if (entry.text.includes(":") && key !== "" && !unmatched.includes(key)) unmatched.push(key)
+      }
       continue
     }
     close()
@@ -195,13 +251,28 @@ export const acceptanceFrom = (
       .filter(({ support }) => support === undefined)
       .map(({ label }) => `evidence label "${label}"`),
   ]
-  if (missing.length > 0)
+  if (missing.length > 0) {
+    const uncovered = criteria.flatMap(({ criterion, support }, index) =>
+      criterion.blocking && support === undefined ? [index + 1] : [],
+    )
     return Effect.fail(
       new InsufficientAcceptance({
         id: assignment.id,
-        detail: `the report's evidence: block has no support for ${missing.join(", ")}`,
+        detail: [
+          `the report's evidence: block has no support for ${missing.join(", ")}`,
+          ...(uncovered.length === 0
+            ? []
+            : [`criteria left uncovered, by number: ${uncovered.join(", ")}`]),
+          ...(unmatched.length === 0
+            ? []
+            : [
+                `report lines that matched nothing: ${unmatched.map((key) => `"${key.slice(0, 80)}"`).join(", ")}`,
+              ]),
+          "name a criterion by its number (1, #1, criterion 1), its text, the start of its text or, when one criterion clearly fits, its meaning",
+        ].join("; "),
       }),
     )
+  }
   return Effect.succeed({
     rationale,
     criteria: criteria.flatMap(({ criterion, support }) =>
@@ -223,6 +294,10 @@ export const acceptanceFrom = (
 
 const section = (heading: string, items: ReadonlyArray<string>): ReadonlyArray<string> =>
   items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)]
+
+/** Heads the Intent's requirements in a reviewer's brief. */
+const REQUESTED =
+  "What the user asked for, as recorded (judge the work against it too; report what it asks and the work leaves out, and what the work adds that it does not ask for)"
 
 const PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/
 
@@ -246,6 +321,14 @@ const SCREEN_LINE =
 export const HEADLESS_SCREEN_LINE =
   "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it."
 
+/**
+ * The standing rule every brief carries: the quick checks of what the specialist changed run here,
+ * and where the repository has CI the full test suite and the slow checks are left to it. The root
+ * rules hold the same rule for the root's own work.
+ */
+export const CI_RULE_LINE =
+  "Standing rule: run here the checks that answer quickly for your change (type-check, lint, format, the build and the tests of what changed), and show that a fix fails before and passes after. Where the repository has CI, leave the full test suite, and any check that is slow or needs another platform, to CI and report it as left to CI. The user may be working on this machine: run checks one at a time at low priority, and leave to CI one that would load it for long. With no CI, run the full suite only when this Assignment asks for it: the root has it run once per branch. The user's limit or a project instruction on what runs locally outranks this rule."
+
 /** The work tree a brief sends its specialist to: its top folder and, when it has one, its branch. */
 export interface BriefWorkTree {
   readonly root: string
@@ -255,12 +338,15 @@ export interface BriefWorkTree {
 /**
  * The Assignment as the specialist reads it, in a fixed order: the role line (the marker
  * {@link dispatchedAssignment} reads back), objective, scope, constraints, ownership paths, the
- * screen capability when it carries one, acceptance criteria, required evidence and the closing
- * line that asks for the `evidence:` block {@link acceptanceFrom} reads. The goal criteria the
- * Assignment serves (`goal`) are listed after the evidence labels, each to be supported by its id.
- * With `workTree`, the work tree line follows the objective and the ownership paths are absolute
- * under it, so a specialist whose session starts elsewhere still works in the right checkout. It is
- * the text of the brief file, which the root never reads or re-emits: it sends
+ * screen capability when it carries one, the standing CI rule ({@link CI_RULE_LINE}), acceptance
+ * criteria, required evidence and the closing line that asks for the `evidence:` block
+ * {@link acceptanceFrom} reads. The goal criteria the Assignment serves (`goal`) are listed after
+ * the evidence labels, each to be supported by its id. With `workTree`, the work tree line follows
+ * the objective and the ownership paths are absolute under it, so a specialist whose session starts
+ * elsewhere still works in the right checkout. With `methods`, the folder of the host's method
+ * references, the line of {@link methodLine} names the ones the role reads. A reviewer also gets
+ * the Intent's requirements (`requested`), so it judges the request and not only the root's
+ * summary. It is the text of the brief file, which the root never reads or re-emits: it sends
  * {@link dispatchPrompt}.
  */
 export const renderPrompt = (
@@ -268,15 +354,21 @@ export const renderPrompt = (
   agent: string,
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
+  methods?: string,
+  requested: ReadonlyArray<string> = [],
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
     `Objective: ${assignment.objective}`,
+    ...[methods === undefined ? undefined : methodLine(assignment.roleTask, methods)].filter(
+      (line) => line !== undefined,
+    ),
     ...(workTree === undefined
       ? []
       : [
           `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`,
         ]),
+    ...(assignment.roleTask.startsWith("Reviewer.") ? section(REQUESTED, requested) : []),
     ...section("Scope", assignment.scope),
     ...section("Constraints", assignment.constraints),
     ...section(
@@ -290,19 +382,22 @@ export const renderPrompt = (
     ...(assignment.screen === true
       ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE]
       : []),
-    ...section(
-      "Acceptance criteria",
-      assignment.criteria.map(
-        ({ text, blocking, dimension }) =>
-          `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`,
-      ),
-    ),
+    CI_RULE_LINE,
+    ...(assignment.criteria.length === 0
+      ? []
+      : [
+          "Acceptance criteria:",
+          ...assignment.criteria.map(
+            ({ text, blocking, dimension }, index) =>
+              `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`,
+          ),
+        ]),
     ...section("Required evidence", assignment.evidence),
     ...section(
       "Goal criteria this Assignment serves (the goal's definition of better)",
       goal.map(
-        ({ id, text, kind, threshold }) =>
-          `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`,
+        ({ id, text, kind, threshold, stretch }) =>
+          `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`,
       ),
     ),
     ...(goal.length === 0
@@ -310,7 +405,7 @@ export const renderPrompt = (
       : [
           "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above.",
         ]),
-    "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon.",
+    "End your report with an `evidence:` line followed by one `<criterion number or evidence label>: <support>` line for each blocking criterion and each required evidence label above, keying each criterion by its number from the list (`1: <support>`). The criterion's text before its first colon works too.",
   ].join("\n")
 
 /**
@@ -338,9 +433,11 @@ export const briefText = (
   firstPass?: string,
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
+  methods?: string,
+  requested: ReadonlyArray<string> = [],
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent, goal, workTree)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

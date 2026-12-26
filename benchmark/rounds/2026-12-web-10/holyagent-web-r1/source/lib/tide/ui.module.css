@@ -1,0 +1,340 @@
+/* The structure of the parts every vision shares. Everything is in :where(), so any class of a
+   vision wins over it and each vision decides how its parts look and move. */
+
+:where(.hidden) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:where(.block) {
+  display: block;
+}
+
+:where(.clip) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.layer) {
+  z-index: 60;
+}
+
+:where(.button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+:where(.iconButton) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+:where(.popup) {
+  min-width: max(var(--anchor-width), 176px);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+}
+
+:where(.options) {
+  max-height: min(var(--available-height), 288px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:where(.option) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  outline: 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+:where(.option[data-disabled]) {
+  text-decoration: line-through;
+  cursor: default;
+}
+
+:where(.backdrop) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+:where(.dialog) {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  translate: -50% -50%;
+  outline: 0;
+}
+
+:where(.dialogTitle) {
+  margin: 0;
+}
+
+:where(.form) {
+  display: grid;
+  gap: 16px;
+}
+
+:where(.field) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+:where(.pair) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+:where(.input, .select, .stepper) {
+  width: 100%;
+  height: 44px;
+  font: inherit;
+  color: inherit;
+}
+
+:where(.input) {
+  padding: 0 12px;
+}
+
+:where(.select) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+:where(.stepper) {
+  display: flex;
+}
+
+:where(.stepInput) {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+:where(.step) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+:where(.radios) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:where(.radio) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+:where(.error) {
+  display: block;
+  margin: 0;
+}
+
+:where(.error[data-empty="true"]) {
+  display: none;
+}
+
+:where(.actions) {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+:where(.placing) {
+  position: fixed;
+  z-index: 30;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+:where(.placing[data-open="false"]) {
+  visibility: hidden;
+}
+
+:where(.placing p) {
+  margin: 0;
+}
+
+:where(.placingRow) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+:where(.slider) {
+  flex: 1;
+}
+
+:where(.sliderControl) {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+:where(.track) {
+  width: 100%;
+  height: 4px;
+}
+
+:where(.thumb) {
+  width: 24px;
+  height: 24px;
+}
+
+:where(.ghost) {
+  position: fixed;
+  z-index: 70;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+:where(.toasts) {
+  position: fixed;
+  z-index: 65;
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  outline: 0;
+}
+
+:where(.toast[data-limited]) {
+  display: none;
+}
+
+:where(.toastContent) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:where(.toastContent > div) {
+  flex: 1;
+  min-width: 0;
+}
+
+:where(.toastContent p) {
+  margin: 0;
+}
+
+:where(.fast) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+:where(.switch) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+:where(.switchThumb) {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+:where(.digits) {
+  display: inline-flex;
+}
+
+:where(.digit, .colon) {
+  display: inline-flex;
+  justify-content: center;
+  width: var(--digit, 0.62em);
+}
+
+:where(.colon) {
+  width: var(--colon, 0.3em);
+}
+
+:global(html[data-dragging]),
+:global(html[data-dragging]) * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.hidden {
+  pointer-events: none;
+}

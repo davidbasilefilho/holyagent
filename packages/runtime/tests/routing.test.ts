@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
+import { Config } from "@holyagent/core/config/schema.ts"
+import { nativeSearchInventory, routeModel } from "@holyagent/core/pi/provider.ts"
+import { toolArgs } from "@holyagent/core/pi/tools.ts"
 import {
   type Candidate,
   importEvidence,
@@ -7,10 +10,6 @@ import {
   selectRoute,
 } from "@holyagent/core/routing/evidence.ts"
 import { Effect, Schema } from "effect"
-
-import { Config } from "../src/config/schema.ts"
-import { nativeSearchInventory, routeModel } from "../src/pi/provider.ts"
-import { toolArgs } from "../src/pi/tools.ts"
 
 const date = "2026-11-13T00:00:00Z"
 const row = (model: string, quality: number, taskCostUsd: number) => ({
@@ -192,8 +191,8 @@ describe("Pi policy routes", () => {
         routes: { root: { model: "gpt-6.1-sol", thinking: "medium" } },
       },
     })
-    expect(routeModel(normal, "root").model).toBe("gpt-6.2-sol")
-    expect(routeModel(fast, "root").model).toBe("gpt-6.2-sol")
+    expect(routeModel(normal, "root").model).toBe("gpt-6.3-astra")
+    expect(routeModel(fast, "root").model).toBe("gpt-6.3-astra")
     expect(routeModel(fast, "root").spec).toBe(routeModel(normal, "root").spec)
     expect(routeModel(overridden, "root").spec).toBe("openai-codex/gpt-6.1-sol:medium")
   })

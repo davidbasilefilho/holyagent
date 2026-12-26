@@ -6,16 +6,21 @@ import {
 } from "../domain/assignment.ts"
 import type { Goal } from "../domain/goal.ts"
 import type { HostWords } from "../domain/host.ts"
+import { oneLine } from "../domain/project-data.ts"
+import { compareShip } from "../domain/ship.ts"
+import { sumUsage, usageView } from "../domain/usage.ts"
 import type { Snapshot } from "../state/store.ts"
 
-const present = (record: Readonly<Record<string, unknown>>) =>
+/** Drops absent values and empty lists, so a record prints only what it holds. */
+export const present = (record: Readonly<Record<string, unknown>>): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(record).filter(
       ([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0),
     ),
   )
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim()
-const byId = <T extends { readonly id: string }>(rows: ReadonlyArray<T>) =>
+
+/** Records in the order of their ids, which is the order they were made in. */
+export const byId = <T extends { readonly id: string }>(rows: ReadonlyArray<T>): Array<T> =>
   rows.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 const assignmentRow = (row: Assignment) => ({
   id: row.id,
@@ -28,17 +33,18 @@ const assignmentRow = (row: Assignment) => ({
 
 /**
  * An Intent's goal as the model reads it: each criterion with its id, source (`user`, or `addition:
- * <why>`), kind and threshold, the assumptions, and the baseline or a note that none is recorded
- * yet.
+ * <why>`), kind, threshold and stretch, the assumptions, and the baseline or a note that none is
+ * recorded yet.
  */
 export const goalView = (goal: Goal) =>
   present({
-    criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) =>
+    criteria: goal.criteria.map(({ id, source, why, kind, threshold, stretch, text }) =>
       present({
         id,
         source: source === "user" ? "user" : `addition: ${why ?? ""}`,
         kind,
         threshold,
+        stretch,
         text,
       }),
     ),
@@ -57,9 +63,42 @@ export const goalView = (goal: Goal) =>
           }),
   })
 
-/** Renders a core state snapshot as the CLI status view. */
-export const statusFrom = (snapshot: Snapshot) => {
-  const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open"))
+/**
+ * The goal as the status view and the session-start context print it: the criteria and baseline in
+ * full, since the work is judged against them, and no assumptions. Those grow with the work, so the
+ * Intent's row carries their count and `intent show` the list, which keeps the context a resumed
+ * session starts with small.
+ */
+export const goalSummary = (goal: Goal) => {
+  const { assumptions: _assumptions, ...rest } = goalView(goal)
+  return rest
+}
+
+/** What a row says for an Intent with no ship timing in a project that requires one. */
+export const SHIP_MISSING = "missing (required by intents.requireShip)"
+
+/** The `spend` entry of an Intent's row: the sum of its Assignments' measured spend, or nothing. */
+const spendOf = (rows: ReadonlyArray<Assignment>) => {
+  const spend = sumUsage(rows)
+  return spend === undefined ? {} : { spend: usageView(spend) }
+}
+
+/**
+ * Renders a core state snapshot as the CLI status view. The Intent in use shows its objective,
+ * status, the number of requirements and assumptions, its goal criteria and the open Assignments;
+ * the lists of requirements and assumptions stay in `intent show`. With `spend`, each Intent's row
+ * also carries what its agents spent (the `status` command); the context a session starts with
+ * leaves it out. The Intents are listed by ship timing (specific releases from the earliest, then
+ * `future`, then `whenever`, then those with none), by id within each; with `requireShip` (the
+ * project setting `intents.requireShip`) an Intent with no ship timing says it is missing.
+ */
+export const statusFrom = (
+  snapshot: Snapshot,
+  options: { readonly spend?: boolean; readonly requireShip?: boolean } = {},
+) => {
+  const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted(
+    (a, b) => compareShip(a.ship, b.ship),
+  )
   const openIds = new Set(open.map((intent) => intent.id))
   const live = byId(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)))
   const waiting = (id: string) => live.filter((row) => row.intentId === id)
@@ -74,10 +113,29 @@ export const statusFrom = (snapshot: Snapshot) => {
   // the root sees that work waits there without reading it.
   const mine = live.filter((row) => row.intentId === inUse)
   return {
-    intents: open.map(({ id, revision, objective, parked }) => ({
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
       id,
       revision,
       objective: oneLine(objective),
+      ...(ship === undefined
+        ? options.requireShip === true
+          ? { ship: SHIP_MISSING }
+          : {}
+        : { ship }),
+      // What the Intent's agents spent, as measured when their Assignments closed; absent until one is.
+      ...(options.spend === true
+        ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id))
+        : {}),
+      ...(id === inUse
+        ? present({
+            status: status === undefined ? undefined : oneLine(status),
+            requirements: requirements.length === 0 ? undefined : requirements.length,
+            assumptions:
+              goal === undefined || goal.assumptions.length === 0
+                ? undefined
+                : goal.assumptions.length,
+          })
+        : {}),
       // A parked Intent is open on purpose: the user left it unsolved, with this reason.
       ...(parked === undefined ? {} : { parked: oneLine(parked.reason) }),
       ...(id === inUse
@@ -89,7 +147,7 @@ export const statusFrom = (snapshot: Snapshot) => {
     })),
     ...present({
       inUse,
-      goal: active?.goal === undefined ? undefined : goalView(active.goal),
+      goal: active?.goal === undefined ? undefined : goalSummary(active.goal),
       running: mine
         .filter(isRunning)
         .map(assignmentRow)

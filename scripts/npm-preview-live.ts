@@ -1,6 +1,7 @@
 import { $ } from "bun"
 import { Console, Effect, Schema } from "effect"
 
+import { requestGitHub } from "./github-request.ts"
 import { comparePreviewControls, packPreview } from "./npm-preview-archive.ts"
 import {
   parsePreviewEvidence,
@@ -9,11 +10,11 @@ import {
   type PreviewEvidence,
   type PreviewPackage,
   previewPackages,
+  PreviewSourceMoved,
 } from "./npm-preview.ts"
 
 const repo = "davidbasilefilho/holyagent"
 const repoId = 1432373627
-const github = `https://api.github.com/repos/${repo}/`
 const npm = "https://registry.npmjs.org/"
 const open = <F extends Schema.Struct.Fields>(fields: F) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)])
@@ -110,15 +111,10 @@ export const readPreviewEvidence = (
   Effect.tryPromise({
     try: async () => {
       const git = async <A, I>(endpoint: string, schema: Schema.Codec<A, I>) => {
-        const response = await request(github + endpoint, {
-          headers: {
-            Accept: "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          redirect: "error",
-          cache: "no-store",
-          signal: AbortSignal.timeout(10000),
+        const response = await requestGitHub(repo, `/${endpoint}`, {
+          token,
+          timeout: 10000,
+          fetch: request,
         })
         if (!response.ok)
           throw denied(`Could not read complete GitHub preview evidence (HTTP ${response.status})`)
@@ -156,7 +152,9 @@ export const readPreviewEvidence = (
         .text()
         .trim()
       if (source.commit.sha !== checkout)
-        throw denied("Use a trusted checkout of the current protected dev SHA")
+        throw new PreviewSourceMoved({
+          detail: "Protected dev moved past the checkout before the evidence read",
+        })
       const validationOf = async (p: typeof Pull.Type) => {
         const runs = await git(
           `actions/workflows/validation.yml/runs?event=pull_request&head_sha=${p.head.sha}&per_page=100`,
@@ -307,12 +305,13 @@ export const readPreviewEvidence = (
         Promise.all(previewPackages.map((name) => registry(`-/package/${name}/dist-tags`))),
         main ? protectedBranch("main") : Promise.resolve(undefined),
       ])
+      if (current.commit.sha !== checkout)
+        throw new PreviewSourceMoved({ detail: "Protected dev moved during the evidence read" })
       if (
-        current.commit.sha !== checkout ||
         currentMain?.commit.sha !== main?.commit.sha ||
         JSON.stringify(observedPRs(all)) !== JSON.stringify(observedPRs(after))
       )
-        throw denied("Protected dev or the open PR set moved during the evidence read")
+        throw denied("Protected main or the open PR set moved during the evidence read")
       const [mainTags, skillsTags] = tagResponses
       if (!mainTags?.ok || !skillsTags?.ok)
         throw denied("The public npm dist-tags could not be read")
@@ -329,12 +328,13 @@ export const readPreviewEvidence = (
                 git(`pulls/${number}`, Pull),
                 main ? protectedBranch("main") : Promise.resolve(undefined),
               ])
+              if (protectedDev.commit.sha !== checkout)
+                throw new PreviewSourceMoved({ detail: "Protected dev moved before the write" })
               if (
-                protectedDev.commit.sha !== checkout ||
                 protectedMain?.commit.sha !== main?.commit.sha ||
                 JSON.stringify(observedPRs([exact])) !== JSON.stringify(observedPRs([selected]))
               )
-                throw denied("The protected source or selected PR moved before the write")
+                throw denied("Protected main or the selected PR moved before the write")
               const now = await validationOf(exact)
               if (now.state !== "success" || now.attempt !== observed.attempt)
                 throw denied("The successful validation attempt changed before the write")

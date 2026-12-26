@@ -16,7 +16,8 @@ import { basename, dirname, join, relative, sep } from "node:path"
 import { Effect, type Exit } from "effect"
 
 import { fromGitPath, toPosix } from "../domain/paths.ts"
-import { StateIo, type StateLocked, StateModeRefused } from "./errors.ts"
+import { forgetSettings, remembered } from "./answers.ts"
+import { StateConfigReadOnly, StateIo, type StateLocked, StateModeRefused } from "./errors.ts"
 import { commitFile, hasCode, io, readText } from "./files.ts"
 import { CONFIG_FILE, STATE_DIRECTORY, stateDirectory, TRACKED_STATE_PATHSPEC } from "./layout.ts"
 import {
@@ -48,7 +49,7 @@ import {
 import { MigrationRunnerConflict, runMigrationTransaction } from "./migration-runner.ts"
 import { STATE_BRANCH_KEY, STATE_MODE_KEY, type StateMode } from "./mode.ts"
 import { definedEnv, looksLikeAgent } from "./portable.ts"
-import { spawn, taskkillCommand } from "./process.ts"
+import { killGroup, spawn } from "./process.ts"
 import { scanFiles } from "./scan.ts"
 import {
   orNone,
@@ -58,6 +59,8 @@ import {
   type SettingSource,
   userKey,
 } from "./settings.ts"
+
+export { killGroup } from "./process.ts"
 
 // In the `branch` mode the Intent state lives on one branch of its own, checked out in one
 // linked worktree that every worktree of the clone shares. Work branches never carry `.holyagent/`,
@@ -135,7 +138,9 @@ export interface Ran {
 export const git = (cwd: string, env: Environment, args: ReadonlyArray<string>, input?: string) =>
   spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
     cwd,
-    env: gitEnvironment(env),
+    // The messages the state commands match (a branch the remote does not have) are English
+    // whatever the person's language is.
+    env: { ...gitEnvironment(env), LC_ALL: "C", LANGUAGE: "C" },
     stdin: input,
   }).pipe(
     Effect.catchDefect((cause) => Effect.fail(new StateIo({ path: cwd, cause }))),
@@ -146,11 +151,12 @@ export const git = (cwd: string, env: Environment, args: ReadonlyArray<string>, 
     })),
   )
 
+/** What a failed git command said: its exit code and the last lines it wrote. */
+const detailOf = (args: ReadonlyArray<string>, ran: Ran) =>
+  `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}\n${ran.stdout}`.trim().split("\n").slice(-10).join("\n")}`
+
 const failed = (cwd: string, args: ReadonlyArray<string>, ran: Ran) =>
-  new StateIo({
-    path: cwd,
-    cause: `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}\n${ran.stdout}`.trim().split("\n").slice(-10).join("\n")}`,
-  })
+  new StateIo({ path: cwd, cause: detailOf(args, ran) })
 
 /** Runs git and returns its trimmed output, failing with StateIo on a non-zero exit. */
 const gitText = (cwd: string, env: Environment, args: ReadonlyArray<string>, input?: string) =>
@@ -314,6 +320,61 @@ const excludeState = (top: string, common: string, env: Environment) =>
  */
 const unexcludeState = (top: string, common: string, env: Environment) =>
   editExclude(top, common, env, (lines) => Effect.succeed(withoutMarked(lines)))
+
+/**
+ * The lines with `entries` in place under the comment line `mark`: lines already there stay, the
+ * missing ones go directly below the comment (added first when it is absent, at the end).
+ */
+const withMarkedEntries = (
+  lines: ReadonlyArray<string>,
+  mark: string,
+  entries: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const missing = entries.filter((entry) => !lines.some((line) => gitPattern(line) === entry))
+  if (missing.length === 0) return lines
+  const at = lines.findIndex((line) => gitPattern(line) === mark)
+  return at >= 0
+    ? [...lines.slice(0, at + 1), ...missing, ...lines.slice(at + 1)]
+    : [...lines, mark, ...missing]
+}
+
+/**
+ * The folder where holyagent keeps what only this clone may decide: `holyagent/` in the clone's git
+ * common directory (where the migration markers live too), shared by every work tree of the clone.
+ * No checkout, fetched branch or commit supplies a file there, since git never tracks its own
+ * directory. Undefined outside a git repository.
+ */
+export const cloneFolder = (cwd: string, env: Environment) =>
+  locate(cwd, env).pipe(
+    Effect.map((repository) =>
+      repository === undefined ? undefined : join(repository.common, "holyagent"),
+    ),
+  )
+
+/**
+ * Keeps files holyagent generates out of git, in every work tree of the clone and in every state
+ * mode: it adds `entries` (exclude patterns, rooted at the work tree) to the clone's exclude file
+ * under the comment line `mark`, under the same lock as the state entry, and nothing outside a git
+ * repository. A pattern the user already wrote stays theirs. The lines are left in place when the
+ * generated files go, since another work tree may still hold some.
+ */
+export const excludeGenerated = (
+  cwd: string,
+  env: Environment,
+  mark: string,
+  entries: ReadonlyArray<string>,
+) =>
+  Effect.gen(function* () {
+    const repository = yield* locate(cwd, env)
+    if (repository === undefined) return
+    yield* editExclude(
+      repository.top,
+      repository.common,
+      env,
+      (lines) => Effect.succeed(withMarkedEntries(lines, mark, entries)),
+      (lines) => withMarkedEntries(lines, mark, entries) === lines,
+    )
+  })
 
 const isDirectory = (path: string) =>
   io(path, () => stat(path)).pipe(
@@ -592,38 +653,6 @@ export const fetchEnvironment = (
 }
 
 /**
- * Kills the process group of a detached child: git's helpers (ssh, credential helpers) are its
- * children, and a kill of git alone would leave them running. A group that is already gone is not
- * an error. Windows has no process groups, so `taskkill /T` ends the child and the tree of
- * processes below it, and the child is killed on its own as well in case that fails. `platform` is
- * a parameter so a test can stand in for either system.
- */
-export const killGroup = (
-  child: { readonly pid: number; readonly kill: (signal?: NodeJS.Signals | number) => unknown },
-  platform: string = process.platform,
-) => {
-  // A pid of 0 or 1 is no child's: a negative one reaches every process the user may signal.
-  const real = Number.isInteger(child.pid) && child.pid > 1
-  return platform === "win32"
-    ? (real
-        ? Effect.suspend(() => {
-            const taskkill = taskkillCommand(child.pid)
-            return spawn(taskkill.program, taskkill.args, {
-              cwd: taskkill.cwd,
-              env: gitEnvironment({}),
-            })
-          }).pipe(
-            Effect.catchDefect(() => Effect.void),
-            Effect.ignore,
-          )
-        : Effect.void
-      ).pipe(Effect.andThen(Effect.try(() => child.kill("SIGKILL"))), Effect.ignore)
-    : Effect.try(() => {
-        if (real) process.kill(-child.pid, "SIGKILL")
-      }).pipe(Effect.ignore)
-}
-
-/**
  * Releases a bounded child: when its use failed or was interrupted, kills its group unless the
  * child has already exited, because a reaped child's pid may belong to an unrelated group by now.
  */
@@ -851,10 +880,12 @@ const ensureWorktree = <E>(
       // may fetch it; starting it from the base here would shadow the remote one for good.
       if (!local && !remote && !options.online) return { kind: "absent" } satisfies Ensured
       const start = local || remote ? undefined : yield* baseStart(top, env)
+      // In a clone of one branch the remote's fetch refspec does not cover the state branch, and git
+      // then refuses `--track`, so the upstream is written to the config once the branch exists.
       const target = local
         ? [path, branch]
         : remote
-          ? ["--track", "-b", branch, path, `origin/${branch}`]
+          ? ["--no-track", "-b", branch, path, `origin/${branch}`]
           : start === undefined
             ? undefined
             : ["--no-track", "-b", branch, path, start]
@@ -871,6 +902,10 @@ const ensureWorktree = <E>(
       yield* io(path, () => mkdir(dirname(path), { recursive: true }))
       yield* authorize
       yield* gitText(top, env, [...add, ...target])
+      if (!local && remote) {
+        yield* gitText(top, env, ["config", `branch.${branch}.remote`, "origin"])
+        yield* gitText(top, env, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`])
+      }
       // Finish marking a completed checkout; an interrupted checkout is recovered on the next run.
       yield* Effect.uninterruptible(
         io(ready, () =>
@@ -1317,7 +1352,7 @@ const migrateWorkTree = <E>(
  * which stages those files by name (see {@link stageState}) whether or not this pattern matches.
  */
 const STATE_FILE =
-  /^(?:config\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/
+  /^(?:config\.json|hillclimbs\/[^/]+\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/
 
 /**
  * Stages the changes under `.holyagent/` of the state worktree: the changes and removals of what
@@ -1558,11 +1593,11 @@ export function resolveState<E = never>(
           cause: "terminal migration authority is unavailable or revoked",
         })
     }
-    const repository = yield* locate(cwd, env)
+    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env))
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) } satisfies StateTree
     const { top, common } = repository
-    const settings = yield* stateSettings(top, env)
+    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env))
     const mode = yield* stateModeOf(top, env, settings)
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
@@ -1857,6 +1892,10 @@ export interface StateBranchView {
   readonly mode: StateMode
 }
 
+/** How the clone's and the user's git config are named in messages. */
+const CLONE_CONFIG = "this clone's git config"
+const USER_CONFIG = "your global git config"
+
 /** Where a setting is written: the user's global git config entry for the project, or this clone. */
 export type SettingScope = "user" | "clone"
 
@@ -1903,6 +1942,23 @@ export const readStateBranch = (cwd: string, env: Environment) =>
   })
 
 /**
+ * The state branch of the project `cwd` is in, when this clone last saw it on `origin`; undefined
+ * when it did not. An earlier session of the project keeps its Intents there. Reads the clone only
+ * and asks the remote nothing.
+ */
+export const fetchedStateBranch = (cwd: string, env: Environment) =>
+  Effect.gen(function* () {
+    const { branch } = yield* readStateBranch(cwd, env)
+    const seen = yield* gitSucceeds(cwd, env, [
+      "show-ref",
+      "--verify",
+      "--quiet",
+      `refs/remotes/origin/${branch}`,
+    ])
+    return seen ? branch : undefined
+  })
+
+/**
  * Where a setting is written: the key and the git config scope. The user-wide key is the project's
  * entry (`holyagent.<host>/<owner>/<repo>.<setting>`) in the global git config, which needs an
  * origin to name the project.
@@ -1918,14 +1974,15 @@ const target = (
       return {
         flag: "--local",
         key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY,
+        where: CLONE_CONFIG,
       } as const
     const entry = yield* originEntry((args) => git(top, env, args))
     if (entry === undefined)
       return yield* new StateModeRefused({
         reason:
-          "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only",
+          "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --scope clone for this clone only",
       })
-    return { flag: "--global", key: userKey(entry, setting) } as const
+    return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG } as const
   })
 
 /**
@@ -2000,7 +2057,7 @@ export const setStateMode = (
           (yield* gitText(top, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) !== ""
         )
           return yield* new StateModeRefused({
-            reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/usage.md`,
+            reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/guide/usage.md`,
           })
         if (effective === "local") yield* excludeState(top, common, env)
         // Leaving local removes the entry after the mode write, so a failure there must put the
@@ -2009,13 +2066,28 @@ export const setStateMode = (
           effective === "local"
             ? undefined
             : yield* valueRestore(top, env, written.flag, written.key)
-        yield* gitText(top, env, ["config", written.flag, written.key, mode]).pipe(
-          Effect.tapError(() =>
-            effective === "local" && (previous !== "local" || !chosen)
-              ? unexcludeState(top, common, env).pipe(Effect.ignore)
-              : Effect.void,
-          ),
-        )
+        const wrote = yield* git(top, env, ["config", written.flag, written.key, mode])
+        if (wrote.code !== 0) {
+          // Local is what a project that chose nothing already gets, so where the config cannot be
+          // written the state stays local (with its exclude entry) and the choice is not recorded.
+          // Any other mode needs the record to take effect, so it fails.
+          const reason = detailOf(["config", written.flag, written.key, mode], wrote)
+          if (mode === "local" && previous === "local")
+            return {
+              previous,
+              mode: effective,
+              scope,
+              overridden: false,
+              notPersisted: `the choice was not persisted: ${written.where} cannot be written (${reason}); state stays local, as it is when no layer names a mode`,
+            }
+          if (effective === "local" && (previous !== "local" || !chosen))
+            yield* unexcludeState(top, common, env).pipe(Effect.ignore)
+          return yield* new StateConfigReadOnly({
+            where: written.where,
+            key: written.key,
+            reason,
+          })
+        }
         if (restoreMode !== undefined)
           yield* unexcludeState(top, common, env).pipe(
             Effect.catch((error) =>
@@ -2033,11 +2105,17 @@ export const setStateMode = (
               ),
             ),
           )
-        return { previous, mode: effective, scope, overridden: effective !== mode }
+        return {
+          previous,
+          mode: effective,
+          scope,
+          overridden: effective !== mode,
+          notPersisted: undefined,
+        }
       }),
       WORKTREE_PATIENCE,
     )
-  })
+  }).pipe(Effect.ensuring(forgetSettings))
 
 /**
  * Sets the name of the state branch in the user's entry for the project or in the clone's git
@@ -2082,10 +2160,16 @@ export const setStateBranch = (
           return yield* new StateModeRefused({
             reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`,
           })
-        yield* gitText(top, env, ["config", written.flag, written.key, branch])
+        const wrote = yield* git(top, env, ["config", written.flag, written.key, branch])
+        if (wrote.code !== 0)
+          return yield* new StateConfigReadOnly({
+            where: written.where,
+            key: written.key,
+            reason: detailOf(["config", written.flag, written.key, branch], wrote),
+          })
         const overridden = scope === "user" && settings.branchSource === "clone"
         return { previous, branch: overridden ? previous : branch, scope, overridden }
       }),
       WORKTREE_PATIENCE,
     )
-  })
+  }).pipe(Effect.ensuring(forgetSettings))

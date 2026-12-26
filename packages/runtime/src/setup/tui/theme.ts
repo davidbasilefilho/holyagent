@@ -1,4 +1,4 @@
-import { inCi } from "../form.ts"
+import { inCi } from "@holyagent/core/setup/form.ts"
 
 /**
  * The Tokyo Night tokens of holycodex's `TERMINAL_THEME` (v0.16.12, `packages/cli/src/help.ts`),

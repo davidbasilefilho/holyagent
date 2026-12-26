@@ -95,5 +95,12 @@ export const pullFile = (intentFolderPath: string, record: { readonly id: string
 export const legacyPullFile = (intentFolderPath: string, record: { readonly id: string }): string =>
   join(intentFolderPath, "pulls", `${record.id}.json`)
 
+/** The folder of the saved hillclimbs: `hillclimbs/` in the state folder. */
+export const hillclimbsFolder = (directory: string): string => join(directory, "hillclimbs")
+
+/** The file of a saved hillclimb: `hillclimbs/<name>.json`. */
+export const hillclimbFile = (directory: string, name: string): string =>
+  join(hillclimbsFolder(directory), `${name}.json`)
+
 /** A per-clone file. Everything under `local/` stays out of version control. */
 export const localFile = (directory: string, name: string): string => join(directory, "local", name)

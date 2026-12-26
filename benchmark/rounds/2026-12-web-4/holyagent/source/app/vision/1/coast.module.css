@@ -1,0 +1,641 @@
+/* Today: stones above the waterline, and the coast that holds the day from waking to sleep. */
+
+.coast {
+  position: relative;
+}
+
+/* Each kind of task is a differently worn stone, so the coast reads like real pebbles. */
+.coast [data-kind="deep"] {
+  --shape: 30px 26px 28px 24px / 24px 28px 22px 26px;
+}
+
+.coast [data-kind="admin"] {
+  --shape: 16px 20px 18px 22px / 18px 16px 22px 18px;
+}
+
+.coast [data-kind="meeting"] {
+  --shape: 26px / 24px;
+}
+
+.coast [data-kind="personal"] {
+  --shape: 34px 22px 30px 26px / 28px 22px 26px 24px;
+}
+
+.coast [data-kind="errand"] {
+  --shape: 22px 32px 24px 30px / 22px 26px 24px 28px;
+}
+
+.coast [data-kind="health"] {
+  --shape: 28px 34px 26px 32px / 26px 28px 24px 26px;
+}
+
+/* Above the waterline: a loose row of stones waiting for an hour. */
+
+.caption {
+  margin: 0 0 10px;
+  color: var(--sea-soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 16px;
+  min-height: 68px;
+  margin: -8px;
+  padding: 8px 8px 14px;
+  border-radius: 30px;
+  outline: 1.5px dashed transparent;
+  outline-offset: -2px;
+  transition:
+    outline-color 200ms ease,
+    background-color 200ms ease;
+}
+
+.row[data-target] {
+  outline-color: var(--sea-soft);
+  background: rgb(198 217 225 / 35%);
+}
+
+.pebbles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pebble {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: min(17rem, 100%);
+  min-height: 52px;
+  overflow: hidden;
+  border: 1.5px solid var(--sea);
+  border-radius: var(--shape, 26px);
+  background: var(--stone);
+  box-shadow: 0 2px 0 rgb(27 69 96 / 8%);
+  transition:
+    box-shadow 250ms ease,
+    opacity 250ms ease;
+}
+
+.pebble:nth-child(3n + 2) {
+  translate: 0 6px;
+}
+
+.pebble:nth-child(3n) {
+  translate: 0 2px;
+}
+
+.pebble:hover {
+  box-shadow: 0 5px 14px rgb(27 69 96 / 16%);
+}
+
+.pebble:has(.pebbleStone:active) {
+  transform: scale(0.98);
+}
+
+.pebble[data-done] {
+  border-color: var(--glass-edge);
+  background: var(--glass);
+}
+
+.pebble[data-done] .pebbleWater {
+  display: none;
+}
+
+.pebble[data-focus] {
+  border-width: 2.5px;
+}
+
+.pebble[data-moving] {
+  border-style: dashed;
+  opacity: 0.45;
+}
+
+.pebble[data-settle] {
+  animation: settle 480ms var(--ease);
+}
+
+.pebbleWater {
+  position: absolute;
+  inset: 0;
+  border-right: 2px solid var(--water);
+  background: var(--water-pale);
+  transform: translateX(calc((var(--fill) - 1) * 100%));
+  transition: transform 1.2s linear;
+}
+
+.pebbleStone {
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-content: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 4px 6px 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The ring sits outside the pebble, on the sand, so it never lands on the water fill (the dark
+   sea-blue ring on the water edge is only about 2.2:1). */
+.pebble .pebbleStone:focus-visible {
+  outline: 0;
+}
+
+.pebble:has(.pebbleStone:focus-visible) {
+  outline: 2px solid var(--sea);
+  outline-offset: 3px;
+}
+
+.pebbleStone:active {
+  cursor: grabbing;
+}
+
+.pebble[data-done] .pebbleStone {
+  padding-left: 30px;
+}
+
+.pebbleCheck {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 10px;
+  color: var(--glass-edge);
+}
+
+.pebbleTitle {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pebbleTime {
+  color: var(--sea-soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.pebbleMenu {
+  margin-right: 8px;
+}
+
+.empty {
+  margin: 0;
+  color: var(--sea-soft);
+  font-size: 0.9375rem;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px 0 16px;
+  border: 1.5px dashed var(--sea-soft);
+  border-radius: 26px;
+  background: transparent;
+  color: var(--sea);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+
+.add:hover {
+  background: var(--wash);
+}
+
+.add:active {
+  background: var(--wash-strong);
+}
+
+/* The coast: one wide band of sand from 7:00 to 23:00, with the sea along its lower edge. */
+
+.shore {
+  position: relative;
+  margin-top: clamp(36px, 8vh, 88px);
+}
+
+.scrollArea {
+  position: relative;
+  margin-inline: calc(-1 * var(--pad));
+}
+
+.scroller {
+  padding: 4px var(--pad) 16px;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: calc(var(--pad) + 24px);
+}
+
+.scroller:focus-visible {
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+
+/* A slim, always-visible thumb says the coast runs on past the edges. */
+.scrollbar {
+  display: flex;
+  height: 6px;
+  margin: 0 var(--pad) 2px;
+  border-radius: 3px;
+  background: rgb(27 69 96 / 8%);
+}
+
+.thumb {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--sea-soft);
+}
+
+.track {
+  --ppm: 2;
+  --lane-h: 136px;
+  position: relative;
+  width: calc(960px * var(--ppm));
+  height: calc(56px + var(--lanes) * var(--lane-h));
+}
+
+@media (min-width: 768px) {
+  .track {
+    --ppm: 1.8;
+  }
+}
+
+@media (min-width: 1100px) {
+  .track {
+    --ppm: 1.6;
+  }
+}
+
+.sand {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  bottom: 14px;
+  left: 0;
+  border-radius: 44px 64px 52px 32px / 22px 30px 26px 22px;
+  background: var(--shore);
+}
+
+.wet {
+  position: absolute;
+  top: 30px;
+  bottom: 14px;
+  left: 0;
+  width: 100%;
+  border-radius: 44px 0 0 32px / 22px 0 0 22px;
+  background: var(--wet);
+  transform: scaleX(calc(var(--now) / 960));
+  transform-origin: left;
+  transition: transform 1s linear;
+}
+
+.sea {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 18px;
+  background: radial-gradient(circle at 12px 0, transparent 9px, var(--water-pale) 9.5px) 0 0 / 24px
+    100% repeat-x;
+}
+
+.hours {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 28px;
+}
+
+.hour {
+  position: absolute;
+  top: 0;
+  left: calc(var(--at) * var(--ppm) * 1px);
+  width: 2.5em;
+  height: 28px;
+  color: var(--sea-soft);
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.hour::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 1px;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.hour[data-major]::after {
+  height: 6px;
+}
+
+.now {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 14px;
+  left: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(var(--coral), var(--coral)) 0 22px / 2px 100% no-repeat;
+  transform: translateX(calc(var(--now) * var(--ppm) * 1px));
+  transition: transform 1s linear;
+  pointer-events: none;
+}
+
+.nowTime {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  padding: 0 7px;
+  border: 1.5px solid var(--coral);
+  border-radius: 10px;
+  background: var(--sand);
+  color: var(--sea);
+  font-size: 0.75rem;
+  line-height: 18px;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+.stones {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.slot {
+  position: absolute;
+  top: calc(42px + var(--lane) * var(--lane-h));
+  left: calc(var(--at) * var(--ppm) * 1px);
+  width: calc(var(--len) * var(--ppm) * 1px);
+  min-width: 24px;
+  pointer-events: auto;
+}
+
+.stone {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--sea);
+  border-radius: var(--shape, 24px);
+  background: var(--stone);
+  color: inherit;
+  box-shadow: 0 2px 0 rgb(27 69 96 / 10%);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    box-shadow 250ms ease,
+    opacity 250ms ease,
+    transform 160ms var(--ease);
+}
+
+.stone:hover {
+  box-shadow: 0 5px 14px rgb(27 69 96 / 18%);
+}
+
+.stone:active {
+  cursor: grabbing;
+  transform: scale(0.97);
+}
+
+.stone[data-focus] {
+  border-width: 2.5px;
+}
+
+.stone[data-done] {
+  border-color: var(--glass-edge);
+  background: var(--glass);
+}
+
+.stone[data-done] .water {
+  display: none;
+}
+
+.stone[data-moving] {
+  border-style: dashed;
+  opacity: 0.4;
+}
+
+.stone[data-settle] {
+  animation: settle 480ms var(--ease);
+}
+
+/* The tide on a stone: it rises from the leading edge, so the dry part is what remains. */
+.water {
+  position: absolute;
+  inset: 0;
+  background: var(--water);
+  transform: translateX(calc((var(--fill) - 1) * 100%));
+  transition: transform 1.2s linear;
+}
+
+.water::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--water-pale);
+}
+
+.check {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--glass-edge);
+}
+
+.label {
+  position: absolute;
+  top: 52px;
+  left: 0;
+  display: grid;
+  width: calc(var(--reach) * var(--ppm) * 1px - 10px);
+  min-width: 100%;
+  max-width: 15rem;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  margin-top: 1px;
+}
+
+/* A narrow label wraps its times onto a second line rather than cutting them off. */
+.time {
+  position: relative;
+  min-width: 0;
+  color: var(--sea-soft);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.ghost {
+  position: absolute;
+  z-index: 3;
+  top: calc(42px + var(--lane) * var(--lane-h));
+  left: 0;
+  width: calc(var(--len) * var(--ppm) * 1px);
+  min-width: 24px;
+  height: 46px;
+  border: 2px dashed var(--sea);
+  border-radius: 24px;
+  background: rgb(198 217 225 / 55%);
+  transform: translateX(calc(var(--at) * var(--ppm) * 1px));
+  transition: transform 160ms ease-out;
+  pointer-events: none;
+}
+
+.ghostTime {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: -2px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--stone);
+  color: var(--sea);
+  font-size: 0.75rem;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.bare {
+  position: absolute;
+  top: 96px;
+  right: 0;
+  left: 0;
+  margin: 0;
+  color: var(--sea-soft);
+  font-size: 0.9375rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.hint {
+  min-height: 3.2em;
+  margin: 10px 0 0;
+  color: var(--sea-soft);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+@media (min-width: 768px) {
+  .hint {
+    min-height: 1.6em;
+  }
+}
+
+.avatar {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  min-width: 8rem;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1.5px solid var(--sea);
+  border-radius: 24px;
+  background: var(--stone);
+  color: var(--sea);
+  box-shadow: 0 14px 30px rgb(27 69 96 / 22%);
+  pointer-events: none;
+}
+
+.avatar[data-over="band"] {
+  border-color: var(--water);
+}
+
+.avatarTitle {
+  overflow: hidden;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes settle {
+  0% {
+    transform: translateY(-10px) scale(1.04);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .pebble,
+  .pebbleWater,
+  .stone,
+  .water,
+  .wet,
+  .now,
+  .ghost,
+  .add {
+    transition: none;
+  }
+
+  .pebble[data-settle],
+  .stone[data-settle] {
+    animation: none;
+  }
+}

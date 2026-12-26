@@ -1,7 +1,8 @@
 import { isAbsolute } from "node:path"
 
-import { Effect, Schema } from "effect"
+import { Effect, Schema, SchemaGetter } from "effect"
 
+import { CouncilStep } from "./council.ts"
 import {
   DuplicateRecord,
   InvalidDraft,
@@ -14,8 +15,9 @@ import {
 import { CriterionId } from "./goal.ts"
 import { AgentId, AssignmentId, IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
+import { claudeLaunchCheck, launchedFields, ranOn } from "./launch.ts"
 import { applyListEdit, immutableFields, listEdit, refuseImmutable } from "./list-edit.ts"
-import { OwnershipPath, ownershipProblem } from "./paths.ts"
+import { OwnershipPath, OwnershipPathInput, ownershipProblem } from "./paths.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import {
   type Change,
@@ -29,14 +31,15 @@ import { Snooze } from "./reminder.ts"
 import { AssignmentRole, roleOf, roleText, UNKNOWN } from "./role.ts"
 import {
   AgentKind,
-  AgentModel,
   IntendedLaunch,
   isWriter,
-  LaunchEffort,
+  caseInsensitive,
   RoleTask,
+  RoleTaskName,
   Tier,
 } from "./route.ts"
 import { Slug, slugOf } from "./slug.ts"
+import { AgentUsage } from "./usage.ts"
 
 /** What a mergeability check looks at. */
 export const Dimension = Schema.Literals([
@@ -59,6 +62,27 @@ export const Criterion = Schema.Struct({
 /** One acceptance criterion. */
 export type Criterion = typeof Criterion.Type
 
+/**
+ * A {@link Criterion} as it is given in a draft or an edit: its text alone, which makes a blocking
+ * criterion of behavior, or the whole object, its dimension in any case, so `Behavior` is
+ * `behavior`. Stored records keep the strict {@link Criterion}.
+ */
+export const CriterionInput = Schema.Union([
+  Text.pipe(
+    Schema.decodeTo(Criterion, {
+      decode: SchemaGetter.transform((text: string) => ({
+        text,
+        blocking: true,
+        dimension: "behavior" as const,
+      })),
+      encode: SchemaGetter.transform(({ text }: typeof Criterion.Encoded) => text),
+    }),
+  ),
+  Schema.Struct({ ...Criterion.fields, dimension: caseInsensitive(Dimension, "Dimension") }),
+]).annotate({
+  message: `Expected a criterion: "<what must hold>", or {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`,
+})
+
 /** The root's review of one Succeeded Assignment, with the support it found for each check. */
 export const Acceptance = Schema.Struct({
   /** The live Intent revision it was accepted at. */
@@ -78,19 +102,28 @@ export type Acceptance = typeof Acceptance.Type
  * The specialist an Assignment runs on. The agent id is known once the launch is recorded. Direct
  * work, which the root does itself, has none: `direct` marks it, and `model` and `effort` are the
  * route's pins, not a launch. A recorded launch holds what it really ran as: its `model` (opus
- * included) and `effort`, and the `tier` and `kind` of its base agent. A record from before
- * launches were kept this way, and a launch recorded without its agent type, has no tier or kind,
- * which reads as unknown.
+ * included) and `effort`, and the `tier` and `kind` of its base agent, next to the `dispatchedTier`
+ * the dispatch printed and the reason for a launch above it. A record from before launches were
+ * kept this way, and a launch recorded without its agent type, has no tier or kind, which reads as
+ * unknown. A launch on Pi or Codex names its `host`, and its `model` and `effort` are that host's
+ * own, absent when not known (see {@link launchedFields}); read them through {@link ranOn}, since an
+ * older record of those hosts holds the Claude alias.
  */
 export const Specialist = Schema.Struct({
   agentId: Schema.optionalKey(AgentId),
   direct: Schema.optionalKey(Schema.Literal(true)),
-  model: AgentModel,
-  effort: LaunchEffort,
+  ...launchedFields,
   /** The tier of the base agent the launch ran as; absent when unknown. */
   tier: Schema.optionalKey(Tier),
   /** The kind of the base agent the launch ran as; absent when unknown. */
   kind: Schema.optionalKey(AgentKind),
+  /**
+   * The tier of the agent `assignment dispatch` printed, kept beside the launched `tier` so a
+   * launch above it shows; absent in a record from before it was kept.
+   */
+  dispatchedTier: Schema.optionalKey(Tier),
+  /** Why the launch moves above the dispatched tier, recorded by `assignment raise`. */
+  raiseReason: Schema.optionalKey(Text),
   /** The requested route is not an observed host model. */
   intendedLaunch: Schema.optionalKey(IntendedLaunch),
   startedAt: Timestamp,
@@ -102,7 +135,7 @@ export const Specialist = Schema.Struct({
    * older record) counts for every work tree. It is kept in the clone's local files.
    */
   workTree: Schema.optionalKey(Text),
-})
+}).check(claudeLaunchCheck)
 /** A bound specialist. */
 export type Specialist = typeof Specialist.Type
 
@@ -129,7 +162,7 @@ export type OperationalResource = typeof OperationalResource.Type
 export const AssignmentDraft = Schema.Struct({
   intentId: IntentId,
   intentRevision: Revision,
-  roleTask: RoleTask,
+  roleTask: RoleTaskName,
   /**
    * The role the agent will have, in the root's own words: `security reviewer for the setup undo
    * paths` (see {@link roleOf}). Absent, the role is derived from the role task.
@@ -138,10 +171,12 @@ export const AssignmentDraft = Schema.Struct({
   objective: Text,
   scope: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   constraints: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
-  criteria: Schema.NonEmptyArray(Criterion),
+  criteria: Schema.NonEmptyArray(CriterionInput),
   evidence: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   // Checked by createAssignment, which names the offending path.
-  ownershipPaths: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  ownershipPaths: Schema.Array(OwnershipPathInput).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
   operationalResources: Schema.optionalKey(Schema.Array(OperationalResource)),
   dependencies: Schema.Array(AssignmentId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   independentFrom: Schema.Array(AssignmentId).pipe(
@@ -184,18 +219,31 @@ const fields = {
   specialist: Schema.optionalKey(Specialist),
   result: Schema.optionalKey(Text),
   acceptance: Schema.optionalKey(Acceptance),
+  /**
+   * What the agent spent, measured from its transcript when the Assignment closed; absent when the
+   * host gives no per-agent figures or the transcript could not be read, and in older records.
+   */
+  usage: Schema.optionalKey(AgentUsage),
   /** The user's approved snooze of the end-of-work reminder; absent when there is none. */
   snooze: Schema.optionalKey(Snooze),
+  /**
+   * The runs of council members (other integrations' models) around this Assignment, oldest first;
+   * absent when none ran, and in records from before the council. Steps are added only by
+   * `assignment council`.
+   */
+  council: Schema.optionalKey(Schema.Array(CouncilStep)),
   createdAt: Timestamp,
 }
 
 /** What a stored state requires of the record's other fields, or undefined when it is coherent. */
 const coherenceProblem = (row: Schema.Struct.Type<typeof fields>): string | undefined => {
-  const { state, specialist, result, acceptance } = row
+  const { state, specialist, result, acceptance, usage } = row
   if (state === "Ready")
-    return specialist || result || acceptance ? "a Ready Assignment has no run yet" : undefined
+    return specialist || result || acceptance || usage
+      ? "a Ready Assignment has no run yet"
+      : undefined
   if (state === "Running")
-    return specialist && !specialist.finishedAt && !result && !acceptance
+    return specialist && !specialist.finishedAt && !result && !acceptance && !usage
       ? undefined
       : "a Running Assignment has a started specialist and no result"
   if (!result) return `a ${state} Assignment records its result`
@@ -220,7 +268,9 @@ export const roleOfAssignment = (assignment: Pick<Assignment, "role">): string =
 /**
  * The launch of an Assignment as its views show it, such as `heavy-writer opus high`: the base
  * agent, its model and the effort it ran at. `direct` for work the root did itself, `unknown` for a
- * launch recorded without its base agent (an older record), and nothing for work not started.
+ * launch recorded without its base agent (an older record), and nothing for work not started. On Pi
+ * and Codex the model and effort are the host's own (`default-writer openai-codex/gpt-6.3-astra
+ * xhigh`), shown without a base agent too, and `unknown` stands for what is not known.
  */
 export const launchOfAssignment = (
   assignment: Pick<Assignment, "specialist">,
@@ -228,9 +278,17 @@ export const launchOfAssignment = (
   const { specialist } = assignment
   if (specialist === undefined) return undefined
   if (specialist.direct === true) return "direct"
-  return specialist.tier === undefined || specialist.kind === undefined
-    ? UNKNOWN
-    : `${specialist.tier}-${specialist.kind} ${specialist.model} ${specialist.effort}`
+  const base =
+    specialist.tier === undefined || specialist.kind === undefined
+      ? undefined
+      : `${specialist.tier}-${specialist.kind}`
+  const { host, model, effort } = ranOn(specialist)
+  if (base === undefined && host === undefined) return UNKNOWN
+  const ran =
+    model === undefined && effort === undefined
+      ? UNKNOWN
+      : `${model ?? UNKNOWN} ${effort ?? UNKNOWN}`
+  return base === undefined ? ran : `${base} ${ran}`
 }
 
 /** Who runs an Assignment, as its views show it: the agent id, `direct` for the root, else none. */
@@ -276,22 +334,27 @@ const requireCoherent = (
   >,
 ) =>
   Effect.gen(function* () {
+    const problems: Array<
+      MissingOwnership | InvalidPath | InvalidDraft | UnknownCriterion | UnknownRecord
+    > = []
     if (
       isWriter(shape.roleTask) &&
       shape.ownershipPaths.length === 0 &&
       !shape.operationalResources?.length
     )
-      return yield* new MissingOwnership({ roleTask: shape.roleTask })
+      problems.push(new MissingOwnership({ roleTask: shape.roleTask }))
     for (const path of shape.ownershipPaths) {
       const reason = ownershipProblem(path)
-      if (reason !== undefined) return yield* new InvalidPath({ path, reason })
+      if (reason !== undefined) problems.push(new InvalidPath({ path, reason }))
     }
     for (const resource of shape.operationalResources ?? []) {
       if (!isAbsolute(resource.target))
-        return yield* new InvalidPath({
-          path: resource.target,
-          reason: "operational target must be absolute",
-        })
+        problems.push(
+          new InvalidPath({
+            path: resource.target,
+            reason: "operational target must be absolute",
+          }),
+        )
     }
     for (const [what, labels] of [
       ["criterion", shape.criteria.map((criterion) => criterion.text)],
@@ -299,20 +362,26 @@ const requireCoherent = (
     ] as const) {
       const repeated = labels.find((label, index) => labels.indexOf(label) !== index)
       if (repeated !== undefined)
-        return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` })
+        problems.push(new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` }))
     }
     const served = shape.serves ?? []
     const repeatedServed = served.find((id, index) => served.indexOf(id) !== index)
     if (repeatedServed !== undefined)
-      return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` })
+      problems.push(new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` }))
     const missing = served.filter((id) => !heldGoal.includes(id))
     if (missing.length > 0)
-      return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal })
+      problems.push(new UnknownCriterion({ intentId, ids: missing, known: heldGoal }))
     const siblings = new Set(
       project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id),
     )
     const unknown = relatedIds(shape).find((id) => !siblings.has(id))
-    if (unknown !== undefined) return yield* new UnknownRecord({ kind: "assignment", id: unknown })
+    if (unknown !== undefined) problems.push(new UnknownRecord({ kind: "assignment", id: unknown }))
+    const [first, ...rest] = problems
+    if (first === undefined) return
+    // One problem keeps its own error; several are told together, so one correction settles them.
+    return yield* rest.length === 0
+      ? first
+      : new InvalidDraft({ message: problems.map((problem) => problem.message).join("; ") })
   })
 
 /** The ids of the goal criteria an Intent holds; an Intent without a goal holds none. */
@@ -385,7 +454,9 @@ export const IMMUTABLE_ASSIGNMENT_FIELDS = {
   specialist: "dispatch and record bind the specialist",
   result: "the result is the specialist's report, recorded by assignment close",
   acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+  usage: "it is measured from the agent's transcript when the Assignment closes",
   snooze: "the reminder snooze changes only through assignment snooze",
+  council: "council steps are added only through assignment council",
   createdAt: "the creation time is a record of history",
 } as const
 
@@ -398,14 +469,14 @@ export const IMMUTABLE_ASSIGNMENT_FIELDS = {
  * {@link roleOf}), and `screen` turns the capability on or off. The fields in
  * {@link IMMUTABLE_ASSIGNMENT_FIELDS} are accepted only to be refused with their reason.
  */
-export const AssignmentEdit = Schema.Struct({
+export const AssignmentUpdate = Schema.Struct({
   objective: Schema.optionalKey(Text),
   role: Schema.optionalKey(Text),
   scope: Schema.optionalKey(listEdit(Text)),
   constraints: Schema.optionalKey(listEdit(Text)),
-  criteria: Schema.optionalKey(listEdit(Criterion)),
+  criteria: Schema.optionalKey(listEdit(CriterionInput)),
   evidence: Schema.optionalKey(listEdit(Text)),
-  ownershipPaths: Schema.optionalKey(listEdit(Text)),
+  ownershipPaths: Schema.optionalKey(listEdit(OwnershipPathInput)),
   operationalResources: Schema.optionalKey(listEdit(OperationalResource)),
   dependencies: Schema.optionalKey(listEdit(AssignmentId)),
   independentFrom: Schema.optionalKey(listEdit(AssignmentId)),
@@ -415,7 +486,7 @@ export const AssignmentEdit = Schema.Struct({
   ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS),
 })
 /** A decoded Assignment edit. */
-export type AssignmentEdit = typeof AssignmentEdit.Type
+export type AssignmentUpdate = typeof AssignmentUpdate.Type
 
 /** Whether `from` depends on `target`, directly or through the dependencies of others. */
 const dependsOn = (project: Project, from: Assignment, target: string): boolean => {
@@ -449,9 +520,13 @@ const frozen = (assignment: Assignment, why: string) =>
  * record never change (see {@link IMMUTABLE_ASSIGNMENT_FIELDS}). The name of its file does not
  * change.
  */
-export const editAssignment = (project: Project, assignmentId: string, rawInput: AssignmentEdit) =>
+export const updateAssignment = (
+  project: Project,
+  assignmentId: string,
+  rawInput: AssignmentUpdate,
+) =>
   Effect.gen(function* () {
-    const input = yield* decodeInput(AssignmentEdit, rawInput)
+    const input = yield* decodeInput(AssignmentUpdate, rawInput)
     yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS)
     const editable = [
       input.objective,
@@ -601,16 +676,21 @@ export const Outcome = Schema.Literals(["Succeeded", "Failed", "Cancelled"])
 /** One way an Assignment ends. */
 export type Outcome = typeof Outcome.Type
 
-/** Moves an Assignment to a terminal state with its result, stamping when its specialist finished. */
+/**
+ * Moves an Assignment to a terminal state with its result, stamping when its specialist finished
+ * and keeping the spend measured for it, when there is one.
+ */
 export const settle = (
   assignment: Assignment,
   outcome: Outcome,
   result: string,
   now: string,
+  usage?: AgentUsage,
 ): Assignment => ({
   ...assignment,
   state: outcome,
   result,
+  ...(usage === undefined ? {} : { usage }),
   ...(assignment.specialist === undefined
     ? {}
     : { specialist: { ...assignment.specialist, finishedAt: now } }),

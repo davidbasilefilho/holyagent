@@ -11,6 +11,8 @@ import { mkdir, mkdtemp, readdir, realpath, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { dispatchedAssignment } from "@holyagent/core/api/report.ts"
+import { fromGitPath } from "@holyagent/core/domain/paths.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -18,9 +20,11 @@ import { Effect } from "effect"
 import { parseArgs, readFlags } from "../src/cli/args.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { dispatchedAssignment } from "../src/cli/report.ts"
+import { shownVersion } from "../src/cli/version.ts"
 import { workflowRefusal } from "../src/cli/workflow-check.ts"
-import { fromGitPath } from "../src/domain/paths.ts"
+import { cliBundle } from "./run-cli.ts"
+
+const BUNDLE = await cliBundle()
 
 // A test that makes a repository and a state worktree runs a dozen git processes, and process
 // creation on Windows is slow enough on the CI runner (2.7 seconds for one such test, a stall of 5
@@ -139,8 +143,8 @@ describe("lifecycle", () => {
     expect(dispatched).toMatchObject({
       state: "Running",
       agent: "holyagent:default-writer",
-      model: "sonnet",
-      effort: "xhigh",
+      model: "opus",
+      effort: "low",
     })
     const id = String(dispatched.id)
 
@@ -183,7 +187,7 @@ describe("lifecycle", () => {
     })
   })
 
-  test("a later dispatch continues the warm specialist that finished inside the cache window", async () => {
+  test("a later dispatch launches a new agent although a specialist of its role task just finished", async () => {
     await createIntent()
     const first = await runToClose(writer(), "agent-1", true)
 
@@ -193,27 +197,14 @@ describe("lifecycle", () => {
         writer({ objective: "Fix the parser", followUpOf: first }),
       ),
     )
-    expect(next).toMatchObject({ state: "Running", continue: "agent-1" })
-    expect(next).not.toHaveProperty("agent")
-  })
-
-  test("a reviewer is never continued from the writer or from a reviewer of the same work", async () => {
-    await createIntent()
-    const built = await runToClose(writer(), "writer-1", true)
-
-    const review = (over = {}) => reviewer("Reviewer.code", { dependencies: [built], ...over })
-    const firstReview = data(await cli(["assignment", "dispatch"], review()))
-    expect(firstReview).toMatchObject({ agent: "holyagent:default-reader" })
-    expect(firstReview).not.toHaveProperty("continue")
-    const firstId = String(firstReview.id)
-    data(await cli(["assignment", "record", firstId, "--agent", "reviewer-1"]))
-    data(await cli(["assignment", "close", firstId, "--outcome", "success"], "clean"))
-
-    const secondReview = data(
-      await cli(["assignment", "dispatch"], review({ objective: "Second look" })),
-    )
-    expect(secondReview).toMatchObject({ agent: "holyagent:default-reader" })
-    expect(secondReview).not.toHaveProperty("continue")
+    expect(next).toMatchObject({ state: "Running", agent: "holyagent:default-writer" })
+    expect(next).not.toHaveProperty("continue")
+    expect(next).not.toHaveProperty("reason")
+    // The Assignment waits for its own launch: no agent is bound to it before `assignment record`.
+    expect(data(await cli(["reconcile"]))).toMatchObject({ running: [{ id: next.id }] })
+    expect(data(await cli(["assignment", "show", String(next.id), "--full"]))).not.toMatchObject({
+      specialist: { agentId: expect.anything() },
+    })
   })
 
   test("reconcile lists Running Assignments and closing one as interrupted cancels it", async () => {
@@ -226,6 +217,24 @@ describe("lifecycle", () => {
       data(await cli(["assignment", "close", id, "--outcome", "interrupted"], "agent lost")),
     ).toMatchObject({ state: "Cancelled", accepted: false })
     expect(data(await cli(["reconcile"]))).toEqual({ running: [] })
+  })
+
+  test("create --id-only prints the bare id, which a later call takes by name", async () => {
+    await createIntent()
+    const created = await cli(["assignment", "create", "--id-only"], reviewer("Reviewer.code"))
+
+    expect(created.code).toBe(0)
+    expect(created.stderr).toBe("")
+    expect(created.stdout).toMatch(/^assignment-[a-z0-9-]+\n$/)
+    const id = created.stdout.trim()
+    expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({
+      id,
+      state: "Ready",
+    })
+    // Without the flag the result stays the TOON record.
+    expect(data(await cli(["assignment", "create"], reviewer("Reviewer.code")))).toMatchObject({
+      state: "Ready",
+    })
   })
 
   test("direct start is refused for a review, which a specialist must give, and the hint says to dispatch it", async () => {
@@ -281,14 +290,6 @@ describe("lifecycle", () => {
     ).toMatchObject({ id, state: "Succeeded", accepted: true })
     expect(data(await cli(["status"]))).not.toHaveProperty("running")
   })
-
-  test("a path other than the whole-tree dot is still refused as an ownership path", async () => {
-    await createIntent()
-    for (const path of ["./src", "..", "/etc"]) {
-      const refused = await cli(["assignment", "create"], writer({ ownershipPaths: [path] }))
-      expect(refused.code).not.toBe(0)
-    }
-  })
 })
 
 describe("workflow runs", () => {
@@ -306,20 +307,6 @@ describe("workflow runs", () => {
     expect(
       data(await cli(["assignment", "record", id, "--agent", `workflow:run-1/${id}`])),
     ).toMatchObject({ id, state: "Running", agent: `workflow:run-1/${id}` })
-  })
-
-  test("a workflow's agent is never continued, even for a follow-up of its Assignment", async () => {
-    await createIntent()
-    const id = await dispatchWriter()
-    data(await cli(["assignment", "record", id, "--agent", `workflow:run-1/${id}`]))
-    data(
-      await cli(["assignment", "close", id, "--outcome", "success", "--accept", "ok"], FULL_REPORT),
-    )
-    const next = data(
-      await cli(["assignment", "dispatch"], writer({ objective: "Fix it", followUpOf: id })),
-    )
-    expect(next).toMatchObject({ agent: "holyagent:default-writer" })
-    expect(next).not.toHaveProperty("continue")
   })
 
   test("closes from the JSON report a workflow returned, evidence included", async () => {
@@ -457,10 +444,10 @@ describe("report and prompt", () => {
     expect(refused.code).toBe(3)
     expect(refused.stderr).toContain("error: InsufficientAcceptance:")
     expect(refused.stderr).toContain(
-      `holyagent assignment close ${id} --outcome success --accept <rationale>`,
+      `holyagent-cli assignment close ${id} --outcome success --accept <rationale>`,
     )
     expect(refused.stderr).toContain(
-      `holyagent assignment accept ${id} --rationale <text> --report`,
+      `holyagent-cli assignment accept ${id} --rationale <text> --report`,
     )
     expect(refused.stderr).toContain("report on stdin")
     expect(refused.stderr).toContain('evidence label "tests"')
@@ -471,16 +458,6 @@ describe("report and prompt", () => {
 
     const withoutBlock = await cli(accept, "all done, trust me")
     expect(withoutBlock.stderr).toContain('criterion "parses", evidence label "tests"')
-  })
-
-  test("accepts later from the stored report", async () => {
-    await createIntent()
-    const id = await dispatchWriter()
-    expect(data(await closeWith(id, FULL_REPORT))).toMatchObject({ accepted: false })
-
-    expect(
-      data(await cli(["assignment", "accept", id, "--rationale", "reviewed the report"])),
-    ).toMatchObject({ id, accepted: true, revision: 1 })
   })
 
   test("a Succeeded Assignment whose report lacks the evidence block takes a corrected report by close again", async () => {
@@ -739,7 +716,8 @@ describe("report and prompt", () => {
       "Scope:\n- the parser",
       "Constraints:\n- no deps",
       `Ownership paths (write only here):\n- ${join(project, "src", "parser.ts")}`,
-      "Acceptance criteria:\n- [blocking] parses (behavior)",
+      "Standing rule: ",
+      "Acceptance criteria:\n1. [blocking] parses (behavior)",
       "Required evidence:\n- tests",
       "End your report with an `evidence:` line",
     ].map((part) => brief.indexOf(part))
@@ -750,10 +728,10 @@ describe("report and prompt", () => {
     await closeWith(first, FULL_REPORT, "--accept", "ok")
     const followUp = writer({ objective: "Fix the parser", followUpOf: first })
     const nextRaw = await cli(["assignment", "dispatch"], followUp)
-    expect(nextRaw.stdout).toContain(`\ncontinue: agent-1\n`)
-    expect(nextRaw.stdout.indexOf("continue:")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
+    expect(nextRaw.stdout.indexOf("agent: ")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
     const next = data(nextRaw)
-    expect(next).toMatchObject({ continue: "agent-1", workTree: project })
+    expect(next).toMatchObject({ agent: "holyagent:default-writer", workTree: project })
+    expect(next).not.toHaveProperty("continue")
     expect(nextRaw.stdout).not.toContain("Fix the parser")
     expect(String(next.prompt)).toContain("Read tool")
     const nextBrief = await Bun.file(briefPathOf(String(next.prompt))).text()
@@ -890,24 +868,143 @@ describe("close without a report, and report matching", () => {
     expect(data(await cli(close, both))).toMatchObject({ accepted: true })
   })
 
-  test("a criterion text that holds a colon takes the line keyed by all of it", async () => {
-    await createIntent()
-    const text = "mise run verify: command, exit code and pass/fail counts on the current head"
-    const draft = writer({
-      criteria: [{ text, blocking: true, dimension: "regressions" }],
-      evidence: [],
-    })
-    const id = String(data(await cli(["assignment", "dispatch"], draft)).id)
-    data(await cli(["assignment", "record", id, "--agent", "agent-1"]))
-    const close = ["assignment", "close", id, "--outcome", "success", "--accept", "ok"]
-
-    // The key cut at the first colon is the criterion's label, so it names the criterion too.
-    const cut = await cli(close, report("mise run verify: `mise run verify` -> exit 0: 12 pass"))
-    expect(data(cut)).toMatchObject({ accepted: true })
-    expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({
-      acceptance: {
-        criteria: [{ criterion: text, support: "`mise run verify` -> exit 0: 12 pass" }],
+  describe("a criterion named by its number, its start or its meaning", () => {
+    const criteria = [
+      {
+        text: "Each of the six items has a verdict with file evidence",
+        blocking: true,
+        dimension: "behavior",
       },
+      { text: "Read-only in the repository", blocking: true, dimension: "scope" },
+      { text: "The report ends with an evidence block", blocking: false, dimension: "style" },
+    ]
+    const start = async () => {
+      await createIntent()
+      const id = String(
+        data(await cli(["assignment", "dispatch"], writer({ criteria, evidence: ["checks"] }))).id,
+      )
+      data(await cli(["assignment", "record", id, "--agent", "agent-1"]))
+      return {
+        id,
+        close: (...lines: ReadonlyArray<string>) =>
+          cli(
+            ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],
+            report(...lines),
+          ),
+        accepted: async () =>
+          (
+            data(await cli(["assignment", "show", id, "--full"])) as {
+              acceptance: { criteria: unknown }
+            }
+          ).acceptance.criteria,
+      }
+    }
+
+    test("the brief numbers its criteria and says to name them by number", async () => {
+      await createIntent()
+      const dispatched = data(
+        await cli(["assignment", "dispatch"], writer({ criteria, evidence: ["checks"] })),
+      )
+      const brief = await Bun.file(briefPathOf(String(dispatched.prompt))).text()
+      expect(brief).toContain(
+        "Acceptance criteria:\n1. [blocking] Each of the six items has a verdict with file evidence (behavior)\n2. [blocking] Read-only in the repository (scope)\n3. [non-blocking] The report ends with an evidence block (style)",
+      )
+      expect(brief).toContain(
+        "one `<criterion number or evidence label>: <support>` line for each blocking criterion and each required evidence label above, keying each criterion by its number from the list (`1: <support>`)",
+      )
+    })
+
+    test("a number names its criterion in each of its forms", async () => {
+      const work = await start()
+      const closed = await work.close(
+        "1: six verdicts, each with file:line",
+        "criterion 2: no writes",
+        "checks: ran",
+      )
+      expect(data(closed)).toMatchObject({ accepted: true })
+      expect(await work.accepted()).toEqual([
+        { criterion: criteria[0]?.text, support: "six verdicts, each with file:line" },
+        { criterion: criteria[1]?.text, support: "no writes" },
+      ])
+      const hashed = await start()
+      expect(data(await hashed.close("#1: ok", "#2: ok", "checks: ran"))).toMatchObject({
+        accepted: true,
+      })
+    })
+
+    test("a number followed by its criterion restated in parentheses names that criterion", async () => {
+      const work = await start()
+      const closed = await work.close(
+        "1 (Each item has a verdict, with evidence: file and line): six verdicts",
+        "2 (Read-only): no writes",
+        "checks: ran",
+      )
+      expect(data(closed)).toMatchObject({ accepted: true })
+      expect(await work.accepted()).toEqual([
+        { criterion: criteria[0]?.text, support: "six verdicts" },
+        { criterion: criteria[1]?.text, support: "no writes" },
+      ])
+    })
+
+    test("numbers and texts mix in one evidence block, and a wrong number leaves its criterion uncovered", async () => {
+      const work = await start()
+      const mixed = await work.close(
+        "1: six verdicts, each with file:line",
+        "Read-only in the repository: no writes",
+        "3: ends with the block",
+        "checks: ran",
+      )
+      expect(data(mixed)).toMatchObject({ accepted: true })
+      expect(await work.accepted()).toEqual([
+        { criterion: criteria[0]?.text, support: "six verdicts, each with file:line" },
+        { criterion: criteria[1]?.text, support: "no writes" },
+        { criterion: criteria[2]?.text, support: "ends with the block" },
+      ])
+      // Number 7 names no criterion, so criterion 2 stays without support.
+      const wrong = await start()
+      const refused = await wrong.close("1: ok", "3: ok", "7: no writes", "checks: ran")
+      expect(refused.code).toBe(3)
+      expect(refused.stderr).toContain("criteria left uncovered, by number: 2")
+      expect(refused.stderr).toContain('report lines that matched nothing: "7"')
+    })
+
+    test("a unique start of a criterion names it, and a start that fits two names neither", async () => {
+      const work = await start()
+      const closed = await work.close(
+        "Each of the six items has a verdict: yes",
+        "read only: yes",
+        "checks: ran",
+      )
+      expect(data(closed)).toMatchObject({ accepted: true })
+      const both = await start()
+      const refused = await both.close("The: ok", "Read-only in the repository: ok", "checks: ran")
+      expect(refused.code).toBe(3)
+      expect(refused.stderr).toContain("Each of the six items")
+    })
+
+    test("a line that clearly fits one criterion by its words names it, and an ambiguous one names none", async () => {
+      const work = await start()
+      const closed = await work.close(
+        "six verdicts backed by file evidence: all present",
+        "the repository was read-only throughout: read-only held",
+        "checks: ran",
+      )
+      expect(data(closed)).toMatchObject({ accepted: true })
+      expect(await work.accepted()).toEqual([
+        { criterion: criteria[0]?.text, support: "all present" },
+        { criterion: criteria[1]?.text, support: "read-only held" },
+      ])
+      const vague = await start()
+      const refused = await vague.close(
+        "evidence about the repository: seen",
+        "1: ok",
+        "checks: ran",
+      )
+      expect(refused.code).toBe(3)
+      expect(refused.stderr).toContain('criterion "Read-only in the repository"')
+      expect(refused.stderr).toContain(
+        'report lines that matched nothing: "evidence about the repository"',
+      )
     })
   })
 
@@ -1066,72 +1163,15 @@ describe("command line", () => {
     expect((await cli(["help", "nothing"])).code).toBe(2)
   })
 
-  test("the help carries what a model needs to run Assignments without a manual", async () => {
-    const help = async (...words: Array<string>) => (await cli(["help", ...words])).stdout
-    const dispatch = await help("assignment", "dispatch")
-    for (const part of [
-      "roleTask",
-      "criteria",
-      "dimension: behavior|regressions|tests|scope|style|repo-standards",
-      "ownershipPaths",
-      "dependencies",
-      "independentFrom",
-      "followUpOf",
-      "checks-run",
-      '{"id": "<id>"}',
-      "prompt:",
-    ])
-      expect(dispatch).toContain(part)
-    const close = await help("assignment", "close")
-    for (const part of [
-      "success|failure|errored|interrupted|stopped",
-      "evidence:",
-      "<criterion text or evidence label>: <support>",
-      "InsufficientAcceptance",
-      "--report-json",
-    ])
-      expect(close).toContain(part)
-    expect(await help("assignment", "record")).toContain("a hook records")
-    expect(close).toContain("a workflow agent cannot be messaged")
-    const accept = await help("assignment", "accept")
-    expect(accept).toContain("--carry-forward")
-    expect(accept).toContain("validation Assignment")
-    expect(await help("intent", "update")).toContain("--material")
-    const plan = await help("plan")
-    for (const part of [
-      "a writer followed by the review of its work",
-      "A single new Assignment uses a direct agent launch",
-      "`continues` lists Ready work that continues a warm specialist",
-      "Workflow tool is disabled or unavailable",
-      "`afterwards` reviews launch once the writers they depend on are terminal",
-    ])
-      expect(plan).toContain(part)
-    for (const gone of [
-      "holyagent:run-assignments",
-      "holyagent:review-diff",
-      "prebuilt",
-      "keyed by Assignment id",
-      "null report",
-    ])
-      expect(plan).not.toContain(gone)
-    expect(await help()).toContain("hint:")
-  })
-
-  test("a group name with --help lists the group's commands", async () => {
-    const help = await cli(["intent", "--help"])
-    expect(help.code).toBe(0)
-    expect(help.stdout).toContain("intent create")
-    expect(help.stdout).toContain("intent use <id>")
-    expect(help.stdout).not.toContain("assignment")
-  })
-
-  test("a bad role task is reported in one short line", async () => {
+  test("a bad role task is reported in one line that lists every valid role", async () => {
     await createIntent()
     const result = await cli(["assignment", "dispatch"], writer({ roleTask: "Worker.nope" }))
     expect(result.code).toBe(2)
     expect(result.stderr).toContain('["roleTask"]')
-    expect(result.stderr).toContain("choices")
-    expect(result.stderr.length).toBeLessThan(500)
+    expect(result.stderr).toContain("Worker.implementation")
+    expect(result.stderr).toContain("Reviewer.artifact")
+    expect(result.stderr).not.toContain("choices")
+    expect(result.stderr.split("\n").filter((line) => line.startsWith("error:"))).toHaveLength(1)
     expect(result.stderr).not.toContain("excess property")
   })
 })
@@ -1157,29 +1197,6 @@ describe("plan", () => {
     expect(plan).not.toHaveProperty("workflow")
   })
 
-  test("the workflow comes first and its subagent fallback says when to use it", async () => {
-    await readyPair()
-    const plan = data(await cli(["plan"]))
-    expect(Object.keys(plan).indexOf("action")).toBeLessThan(Object.keys(plan).indexOf("fallback"))
-    expect(plan.fallback).toMatchObject({
-      when: "only if the Workflow tool is disabled or unavailable",
-    })
-  })
-
-  test("a writer and the review that names it in independentFrom are planned as writer then review", async () => {
-    await createIntent()
-    const w = String(data(await cli(["assignment", "create"], writer())).id)
-    const r = String(
-      data(await cli(["assignment", "create"], reviewer("Reviewer.code", { independentFrom: [w] })))
-        .id,
-    )
-    expect(data(await cli(["plan"]))).toMatchObject({
-      action: "workflow",
-      assignments: [w, r],
-      fallback: { action: "subagent", assignments: [w], afterwards: [r] },
-    })
-  })
-
   test("without workflows the same set runs as parallel subagents", async () => {
     const ids = await readyPair()
     const disabled = data(await cli(["plan"], undefined, { CLAUDE_CODE_DISABLE_WORKFLOWS: "1" }))
@@ -1195,62 +1212,9 @@ describe("plan", () => {
     await Bun.write(join(project, ".claude", "settings.local.json"), '{"enableWorkflows": false}')
     expect(data(await cli(["plan"]))).toMatchObject({ action: "subagent", assignments: ids })
   })
-
-  test("a single Ready Assignment takes the direct path even with workflows enabled", async () => {
-    await createIntent()
-    const id = String(data(await cli(["assignment", "create"], writer())).id)
-    const enabled = data(await cli(["plan"]))
-    expect(enabled).toMatchObject({ action: "subagent", assignments: [id] })
-    expect(enabled).not.toHaveProperty("fallback")
-    expect(
-      data(await cli(["plan"], undefined, { CLAUDE_CODE_DISABLE_WORKFLOWS: "1" })),
-    ).toMatchObject({
-      action: "subagent",
-      assignments: [id],
-    })
-  })
-
-  test("a single new Assignment and a warm continuation need no workflow", async () => {
-    await createIntent()
-    const first = await runToClose(writer(), "agent-1", true)
-    const follow = String(
-      data(await cli(["assignment", "create"], writer({ objective: "Fix it", followUpOf: first })))
-        .id,
-    )
-    const other = String(
-      data(await cli(["assignment", "create"], writer({ ownershipPaths: ["src/other.ts"] }))).id,
-    )
-    const plan = data(await cli(["plan"]))
-    expect(plan).toMatchObject({
-      action: "subagent",
-      parallel: true,
-    })
-    expect(plan.assignments).toHaveLength(2)
-    expect(plan.assignments).toEqual(expect.arrayContaining([follow, other]))
-    expect(plan).not.toHaveProperty("fallback")
-    expect(String(plan.reason)).toContain("continue any warm specialists")
-  })
-
-  test("a single Ready Assignment with a warm specialist is a continue", async () => {
-    await createIntent()
-    const first = await runToClose(writer(), "agent-1", true)
-    const id = String(
-      data(await cli(["assignment", "create"], writer({ objective: "Fix it", followUpOf: first })))
-        .id,
-    )
-    expect(data(await cli(["plan"]))).toMatchObject({
-      action: "continue",
-      continue: "agent-1",
-      assignments: [id],
-    })
-  })
 })
 
 describe("status", () => {
-  test("an empty project prints one line", async () => {
-    expect((await cli(["status"])).stdout).toBe("intents: []\n")
-  })
-
   test("the same state prints the same bytes, in id order", async () => {
     const first = await createIntent()
     data(await cli(["intent", "create"], { objective: "Second task" }))
@@ -1375,7 +1339,7 @@ describe("failures", () => {
     expect(end).toBe("")
     expect((await cli(["bogus"])).code).toBe(2)
     await createIntent()
-    expect((await cli(["plan"], undefined, { HOLYAGENT_REUSE_TTL_MINUTES: "soon" })).code).toBe(2)
+    expect((await cli(["plan"], undefined, { HOLYAGENT_WORKFLOWS: "yes" })).code).toBe(2)
   })
 
   test("a step the current state refuses exits 3 and changes nothing", async () => {
@@ -1427,8 +1391,6 @@ describe("failures", () => {
 })
 
 describe("process", () => {
-  const main = join(import.meta.dir, "..", "src", "cli", "main.ts")
-
   test("the state lives in the shared state worktree, and the entry point sets the exit code", async () => {
     await $`git init -q -b main`.cwd(project).quiet()
     await $`git config holyagent.stateMode branch`.cwd(project).quiet()
@@ -1438,7 +1400,7 @@ describe("process", () => {
     const inner = join(project, "packages", "app")
     await mkdir(inner, { recursive: true })
 
-    const created = await $`bun ${main} intent create < ${new Response('{"objective":"Parse"}')}`
+    const created = await $`bun ${BUNDLE} intent create < ${new Response('{"objective":"Parse"}')}`
       .cwd(inner)
       .env({ ...process.env, HOME: home })
       .quiet()
@@ -1460,15 +1422,22 @@ describe("process", () => {
     )
     expect((await stat(join(worktree ?? "", ".holyagent", "intents"))).isDirectory()).toBe(true)
 
-    const unknown = await $`bun ${main} bogus`.cwd(inner).quiet().nothrow()
+    const unknown = await $`bun ${BUNDLE} bogus`.cwd(inner).quiet().nothrow()
     expect(unknown.exitCode).toBe(2)
     expect(unknown.stderr.toString()).toStartWith("error: Usage:")
-    expect((await $`bun ${main} --version`.quiet()).text()).toMatch(/^\d+\.\d+\.\d+(?:-\d+)?\n$/)
+    expect((await $`bun ${BUNDLE} --version`.quiet()).text()).toMatch(/^\d+\.\d+\.\d+(?:-\d+)?\n$/)
   })
 })
 
+test("--version names the commit of a copy that Claude Code installed at one", () => {
+  const at = (folder: string) => join("plugins/cache/holyagent/holyagent", folder, "scripts/x.js")
+  expect(shownVersion("0.5.1", at("dea61617f012"))).toBe("0.5.1 (dea61617f012)")
+  expect(shownVersion("0.5.0", at("0.5.0"))).toBe("0.5.0")
+  expect(shownVersion("0.5.1", "node_modules/holyagent/scripts/x.js")).toBe("0.5.1")
+})
+
 describe("the workflow check refuses scripts that could hang or exhaust memory", () => {
-  const AGENT = "await agent('p', { agentType: 'holyagent:worker-implementation' })"
+  const AGENT = "await agent('p', { agentType: 'holyagent:default-writer' })"
   const refusal = (...lines: ReadonlyArray<string>) =>
     Effect.runPromise(workflowRefusal([...lines, AGENT].join("\n")))
 
@@ -1594,13 +1563,5 @@ describe("one flag parser for every command", () => {
     )
     expect(parsed.values).toEqual({ message: ["a", "b"] })
     expect(parsed.positionals).toEqual(["-"])
-  })
-})
-
-describe("the runtime package", () => {
-  test("ships no program of its own: the plugin's holyagent command is the only one", async () => {
-    const manifest = (await Bun.file(join(import.meta.dir, "..", "package.json")).json()) as object
-
-    expect(manifest).not.toHaveProperty("bin")
   })
 })

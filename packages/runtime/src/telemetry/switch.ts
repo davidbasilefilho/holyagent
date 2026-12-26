@@ -1,7 +1,7 @@
 import { loadSettings } from "@holyagent/core/config/settings-lazy.ts"
+import { errorMessage } from "@holyagent/core/setup/errors.ts"
 import { Effect } from "effect"
 
-import { errorMessage } from "../setup/errors.ts"
 import type { Harness } from "./folder.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -61,7 +61,7 @@ export const setRecording = (env: Env, harness: Harness, folder: string, on: boo
             Effect.flatMap(({ writeMarker }) => writeMarker(folder)),
             Effect.as<RecordingChange>({
               changed: true,
-              hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`,
+              hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`,
             }),
           ),
         ),

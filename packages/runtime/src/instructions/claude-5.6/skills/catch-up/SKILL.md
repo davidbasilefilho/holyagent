@@ -1,0 +1,50 @@
+---
+name: catch-up
+description: "@catalog"
+---
+
+# Catch up
+
+This skill reads where earlier work stands, decides whether it still matters, and then drops it or continues it. The user's request to resume the work or to clean it up is their ask for the clean-up under Drop, and for nothing beyond it. Any other request, a question about where the work stands included ("what happened to this"), asks for the finding: report it, and ask through AskUserQuestion before you close a pull request or remove a worktree. Your root rules still decide every other push, merge and destructive step, and branches stay unless the user asks to delete them.
+
+## Does it still matter?
+
+Find out from the repository and the host, not from memory of the task. `holyagent-cli intent show` lists the branches and pull requests this Intent recorded; start there, and fetch before reading any branch.
+
+- Its own pull request is merged or closed (`gh pr view <number> --json state,mergedAt,closedAt`).
+- The problem is already fixed on the default branch: the commits or the behavior the task set out to produce are there, and the check that showed the problem now passes.
+- Someone else is further along: a pull request or branch of theirs (`gh pr list --search <terms>`) covers the same change and is open or merged.
+
+Say in a line or two what the check found, with its evidence (the pull request state, the commit, the other pull request's link), then take the matching path. A check that settles nothing continues the work, since dropping needs evidence.
+
+## Many at once
+
+When the user asks to go through old work in general (old pull requests, issues, Intents, or all of them), list it all before changing anything:
+
+1. Collect the open pull requests, the open issues and the open Intents (`holyagent-cli intent list`) of the repository. Join the ones about the same work into one item.
+2. Check each item as under "Does it still matter?". An old date alone is no reason to close anything.
+3. Give the user one list with what each item is, whether you would close it or keep it, and the reason with its evidence. Put the ones to close first. Leave an item you could not settle open and say what is missing.
+4. Ask which ones to close, through AskUserQuestion. Close only what the answer names, and give the reason on each: a comment on the pull request or issue, `--reason` on the Intent. For an item HolyAgent recorded, follow Drop with that answer as the user's words.
+5. Someone else's pull request or issue is closed only when the answer names it. Branches stay.
+
+## Drop
+
+The work no longer matters. Clean up what the task itself created, found only through what HolyAgent recorded on the Intent: the branches and pull requests `intent show` lists, and the worktrees checked out on those branches. Everything else (a branch, pull request, stash or worktree the Intent did not record) stays, and a destructive step on it needs the user's own request.
+
+1. Close each listed pull request that is still open and that the task opened, with a comment saying why and without `--delete-branch` (`gh pr close <number> --comment "<reason and evidence>"`). A pull request the task only took over from someone else belongs to its author: leave it open.
+2. Remove each recorded worktree that holds no uncommitted change (`git worktree list`, then `git worktree remove <path>`); report one with changes and leave it.
+3. Delete a branch only when the user asked for it, local or remote. Where the work left branches that are worth removing, suggest it with the reason and the risk, as your root rules say, and remove them only on a yes.
+4. Settle the Intent with `holyagent-cli intent close --reason "<why it was dropped, with the evidence>"`, adding `--cancel "<reason>"` when Assignments are still open.
+
+## Continue
+
+The work still matters. Update the task's branch against its base the way the repository does, which is normally a merge of the base into the branch and never a rewrite of published history without the user's approval; the `version-control` skill holds the merge and push rules. Work in the task's own worktree, and in a cloud session never in the primary checkout. Rerun the check that proves the task, so the summary reports what the update changed.
+
+Then give a summary for someone who has not seen the work, under these four labels:
+
+- What it is: the work, in one sentence.
+- Where it stands: the branch, the pull request and its checks and reviews, and what the update brought in.
+- What is left: the remaining steps.
+- Next step: the one to take now.
+
+Take that step unless it needs the user's decision first, in which case ask for it through AskUserQuestion.

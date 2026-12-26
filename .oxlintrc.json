@@ -1,12 +1,10 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "promise"],
   "jsPlugins": [
     {
       "name": "jsdoc-js",
       "specifier": "eslint-plugin-jsdoc"
-    },
-    "./scripts/oxlint-effect-rules.mjs"
+    }
   ],
   "options": {
     "typeAware": true,
@@ -19,6 +17,57 @@
     "typescript/consistent-type-imports": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-namespace": "error",
+    "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description" }],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "node:child_process",
+            "message": "Start a process with spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and with the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+          },
+          {
+            "name": "child_process",
+            "message": "Start a process with spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and with the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+          },
+          {
+            "name": "bun",
+            "importNames": ["spawn", "spawnSync"],
+            "message": "Start a process with spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and with the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+          }
+        ]
+      }
+    ],
+    "no-restricted-modules": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "node:child_process",
+            "message": "require() of child_process starts a process directly: use spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+          },
+          {
+            "name": "child_process",
+            "message": "require() of child_process starts a process directly: use spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+          }
+        ]
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "Bun",
+        "property": "spawn",
+        "message": "Start a process with spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and with the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+      },
+      {
+        "object": "Bun",
+        "property": "spawnSync",
+        "message": "Start a process with spawnProcessSync in runtime and CLI source (packages/core/src/platform/process.ts) and with the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+      }
+    ],
     "jsdoc-js/require-jsdoc": [
       "error",
       {
@@ -44,13 +93,106 @@
       "rules": {
         "oxc/no-async-await": "error",
         "promise/avoid-new": "error",
-        "holyagent-effect/use-effect": "error"
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TryStatement",
+            "message": "Model failures with Effect and tagged errors instead of try/catch."
+          },
+          {
+            "selector": "CallExpression[callee.object.name='Promise']",
+            "message": "Compose effects with Effect instead of Promise statics."
+          }
+        ]
       }
     },
     {
-      "files": ["**/*.test.ts"],
+      "files": ["packages/runtime/src/instructions/**/scripts/**"],
+      "rules": { "oxc/no-async-await": "off", "no-restricted-syntax": "off" }
+    },
+    {
+      "files": ["**/*.node.test.ts"],
       "rules": {
-        "typescript/await-thenable": "off"
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "allowForKnownSafeCalls": [
+              { "from": "package", "package": "node:test", "name": ["describe", "test"] }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/core/src/platform/process.ts",
+        "packages/core/tests/migration-files-publish.test.ts",
+        "packages/core/src/state/migration-journal.ts",
+        "packages/core/tests/migration-names.test.ts",
+        "packages/core/tests/migration-worktrees.test.ts",
+        "packages/core/src/state/process.ts",
+        "packages/core/tests/application.test.ts",
+        "packages/core/tests/hillclimb.test.ts",
+        "packages/core/tests/host-application.test.ts",
+        "packages/core/tests/host-node-fixture.mjs",
+        "packages/core/tests/lease.test.ts",
+        "packages/core/tests/migration-files.test.ts",
+        "packages/core/tests/migration-index.test.ts",
+        "packages/core/tests/migration-journal.test.ts",
+        "packages/core/tests/migration-runner.test.ts",
+        "packages/core/tests/node-fixture.mjs",
+        "packages/core/tests/node-shell-fixture.mjs",
+        "packages/core/tests/revocation.test.ts",
+        "packages/core/tests/shell.test.ts",
+        "packages/integrations/claude/tests/hook-locks.test.ts",
+        "packages/integrations/claude/tests/hooks.test.ts",
+        "packages/integrations/pi/publishing.test.ts",
+        "packages/integrations/pi/src/bash.ts",
+        "packages/integrations/pi/src/launcher.js",
+        "packages/integrations/pi/tests/bundles.node.test.ts",
+        "packages/integrations/pi/tests/contract.test.ts",
+        "packages/integrations/pi/tests/extension.test.ts",
+        "packages/integrations/pi/tests/failover.test.ts",
+        "packages/integrations/pi/tests/launcher.test.ts",
+        "packages/integrations/pi/tests/native-default.test.ts",
+        "packages/integrations/pi/tests/native-direct.test.ts",
+        "packages/integrations/pi/tests/node-native-fixture.mjs",
+        "packages/integrations/pi/tests/node-routing-fixture.mjs",
+        "packages/integrations/pi/tests/pi.test.ts",
+        "packages/integrations/pi/tests/routing.test.ts",
+        "packages/integrations/pi/tests/scoped-skills.test.ts",
+        "packages/integrations/pi/tests/tool-aliases.test.ts",
+        "packages/integrations/pi/tests/wait-for-agents.test.ts",
+        "packages/runtime/tests/agent-cli-state.test.ts",
+        "packages/runtime/tests/cli-output.test.ts",
+        "packages/runtime/tests/launcher.test.ts",
+        "packages/runtime/tests/lease-cli.test.ts",
+        "packages/runtime/tests/public-help.test.ts",
+        "packages/runtime/tests/public-terminal-output.test.ts",
+        "packages/runtime/tests/schedule.test.ts",
+        "packages/runtime/tests/setup-cli.test.ts",
+        "packages/runtime/tests/setup-codex-tui-profile.test.ts",
+        "packages/runtime/tests/setup-scope.test.ts",
+        "packages/runtime/tests/state-long-path.test.ts",
+        "packages/runtime/tests/store.test.ts",
+        "packages/runtime/tests/telemetry-security.test.ts",
+        "scripts/benchmark/capture.ts",
+        "scripts/benchmark/harness.ts",
+        "scripts/benchmark/main.ts",
+        "scripts/benchmark/types/desktop/capture.ts",
+        "scripts/codex-cloud-install.mjs",
+        "scripts/codex-cloud-install.test.ts",
+        "scripts/codex-cloud-prepare-candidate.mjs",
+        "scripts/npm-preview.test.ts",
+        "scripts/npm-publishing.test.ts",
+        "scripts/pr-checks.test.ts",
+        "scripts/validated-tree.test.ts",
+        "scripts/workflows.test.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off",
+        "no-restricted-modules": "off",
+        "no-restricted-properties": "off"
       }
     }
   ],
@@ -61,6 +203,11 @@
     "/packages/integrations/pi/dist-standalone/**",
     "/packages/integrations/claude/src/wrapper.sh",
     "/.holyagent/**",
+    "/scripts/benchmark/starters/**",
+    "/scripts/benchmark/fixtures/**",
+    "/benchmark/rounds/**",
+    "/packages/designbench-app/src/routeTree.gen.ts",
+    "/packages/designbench-app/drizzle/**",
     "/.agents/skills/**",
     "/.claude/skills/bun-prefs/**",
     "/.claude/skills/bun-stack-prefs/**",

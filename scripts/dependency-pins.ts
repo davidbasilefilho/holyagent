@@ -122,6 +122,60 @@ export const parseTags = (output: string): ReadonlyArray<Tag> => {
 }
 
 /**
+ * The release-age gate of `bunfig.toml` (`[install] minimumReleaseAge` and
+ * `minimumReleaseAgeExcludes`), which `bun install` applies to every resolution.
+ */
+export interface ReleaseGate {
+  /** The youngest release `bun install` accepts, in milliseconds; zero or less disables the gate. */
+  readonly minimumAgeMs: number
+  /** `minimumReleaseAgeExcludes`: a package name, or `name@1.0.0 || 1.0.1` for exact versions. */
+  readonly excludes: ReadonlyArray<string>
+  /** The time the age is measured against, in milliseconds since the epoch. */
+  readonly now: number
+}
+
+/** The gate that accepts every release. */
+export const NO_RELEASE_GATE: ReleaseGate = { minimumAgeMs: 0, excludes: [], now: 0 }
+
+/**
+ * Whether a `minimumReleaseAgeExcludes` entry exempts `version` of `name`, as Bun reads the list: a
+ * bare name exempts every version, and `name@1.0.0 || 1.0.1` only those exact versions. An entry
+ * whose versions are not exact exempts nothing.
+ */
+const isExcluded = (excludes: ReadonlyArray<string>, name: string, version: string): boolean =>
+  excludes.some((entry) => {
+    const at = entry.indexOf("@", 1)
+    if (at === -1) return entry === name
+    return (
+      entry.slice(0, at) === name &&
+      entry
+        .slice(at + 1)
+        .split("||")
+        .some((exact) => exact.trim() === version)
+    )
+  })
+
+/**
+ * Whether `bun install` would accept `version` of `name` under `gate`, by the packument's `time`
+ * map (version to publish date). It is accepted when the gate is off, when the package or that
+ * version is excluded, when `time` has no entry for it (Bun passes a version without a `time`), or
+ * when it is at least the minimum age old. A `time` value that is not a date string `Date.parse`
+ * reads is refused, because its age is unknown, as Bun refuses it.
+ */
+export const passesReleaseGate = (
+  name: string,
+  version: string,
+  time: Readonly<Record<string, unknown>> | undefined,
+  gate: ReleaseGate,
+): boolean => {
+  if (gate.minimumAgeMs <= 0 || isExcluded(gate.excludes, name, version)) return true
+  const published = time?.[version]
+  if (published === undefined) return true
+  const at = typeof published === "string" ? Date.parse(published) : Number.NaN
+  return !Number.isNaN(at) && gate.now - at >= gate.minimumAgeMs
+}
+
+/**
  * The release a package should move to: the newest stable version that is not deprecated and is no
  * higher than the registry's `latest` dist-tag. The tag is the publisher's own statement of the
  * current release, so a version published above it (a canary, say) is not chosen as the range. It
@@ -239,6 +293,32 @@ export const rewriteActionUses = (
     const pin = latest.get(repository as string)
     return pin === undefined ? line : `${head}${repository}${path}@${pin.sha}${gap}${pin.version}`
   })
+
+/** The npm CLI archive a workflow downloads: an exact release and the sha512 of its tarball. */
+export interface NpmCliPin {
+  readonly version: string
+  /** The digest in base64, as `openssl base64` prints it, without the `sha512-` of an SRI string. */
+  readonly sha512: string
+}
+
+const NPM_CLI_PIN =
+  /^([ \t]+NPM_CLI_VERSION: )(\d+\.\d+\.\d+)([ \t]*\r?\n[ \t]+NPM_CLI_SHA512: )([A-Za-z0-9+/]{86}==)[ \t]*$/m
+
+/**
+ * The npm CLI pin of a workflow, or `undefined` when it has none. The version and the checksum are
+ * read as one pair of adjacent lines, so neither can be moved without the other.
+ */
+export const parseNpmCliPin = (text: string): NpmCliPin | undefined => {
+  const [, , version, , sha512] = NPM_CLI_PIN.exec(text) ?? []
+  return version === undefined || sha512 === undefined ? undefined : { version, sha512 }
+}
+
+/** Rewrites the npm CLI pin of a workflow, its version and its checksum together. */
+export const rewriteNpmCliPin = (text: string, pin: NpmCliPin): string =>
+  text.replace(
+    NPM_CLI_PIN,
+    (_line, version, _version, checksum) => `${version}${pin.version}${checksum}${pin.sha512}`,
+  )
 
 /** A tool entry of `mise.toml`'s `[tools]` table whose value is a plain string. */
 export interface MiseTool {
@@ -379,11 +459,21 @@ export const renderPiPackages = (table: Readonly<Record<string, string>>): strin
 /**
  * The newest release line (by major version) a registry package may move to. solid-js is held at
  * major 1: the newest @opentui/solid (0.9.2) declares a peer dependency on solid-js ^1.9.12, and
- * solid-js 2.0 fails at import time (it removed onMount), so 1.x is the newest usable line. The cap
+ * solid-js 2.0 fails at import time (it removed onMount), so 1.x is the newest usable line.
+ *
+ * @journeyapps/wa-sqlite is held at major 1: @tanstack/browser-db-sqlite-persistence (designbench)
+ * declares a peer dependency on it of ^1.4.1, so 2.x would break that peer. @babel/core is held
+ * at major 7: babel-plugin-react-compiler 1.0.0, the newest, builds on @babel/types 7 and under Babel
+ * 8 refuses every component with a default in its props pattern ("Expected object property value to
+ * be an LVal, got: AssignmentPattern"), so the compiler would skip them. The cap
  * applies both when the registry release is selected and when the range is computed, so a manifest
  * already on a capped-out line moves back down to the capped line.
  */
-export const MAJOR_CAP: Readonly<Record<string, number>> = { "solid-js": 1 }
+export const MAJOR_CAP: Readonly<Record<string, number>> = {
+  "solid-js": 1,
+  "@journeyapps/wa-sqlite": 1,
+  "@babel/core": 7,
+}
 
 /**
  * The version specifier a package dependency moves to: the caret range of {@link nextRange}, except
@@ -425,6 +515,13 @@ export const PI_HOST_PACKAGES: ReadonlyArray<string> = [
 export const isPiHostPeer = (field: string, name: string, range: unknown): boolean =>
   field === "peerDependencies" && range === "*" && PI_HOST_PACKAGES.includes(name)
 
+/**
+ * Whether a dependency is another package of this repository, which the registry does not have. It
+ * is written `*`, because npm refuses `workspace:*` and `pi install git:` runs npm.
+ */
+export const isSiblingPackage = (name: string, range: unknown): boolean =>
+  range === "*" && name.startsWith("@holyagent/")
+
 /** A package dependency read from a manifest. */
 export interface PackageDependency {
   readonly field: string
@@ -443,9 +540,10 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
     : {}
 
 /**
- * The registry dependencies of a parsed manifest, including catalogs and nested overrides.
- * Protocols, aliases, constrained or multi-line peer contracts, prerelease-only ranges and npm's
- * direct dependency references (e.g. "$react") are not rewritten by the stable updater.
+ * The registry dependencies of a parsed manifest, including catalogs and nested overrides. Packages
+ * of this repository, protocols, aliases, constrained or multi-line peer contracts, prerelease-only
+ * ranges and npm's direct dependency references (e.g. "$react") are not rewritten by the stable
+ * updater.
  */
 export const packageDependencies = (
   manifest: Readonly<Record<string, unknown>>,
@@ -460,7 +558,8 @@ export const packageDependencies = (
       if (
         !registryName.test(name) ||
         !registryRange.test(range) ||
-        isPiHostPeer(field, name, range)
+        isPiHostPeer(field, name, range) ||
+        isSiblingPackage(name, range)
       )
         return []
       const dependency = { field, name, range }

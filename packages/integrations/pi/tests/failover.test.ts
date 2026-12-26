@@ -5,10 +5,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { assignment, intent, makeContext } from "@holyagent/core"
+import { MINIMAX_MCP_SERVER, ZAI_MCP_SERVERS } from "@holyagent/core/config/capabilities.ts"
 import { readThreadAffinity } from "@holyagent/core/state/affinity.ts"
 import { Effect } from "effect"
 
-import { MINIMAX_MCP_SERVER, ZAI_MCP_SERVERS } from "../../../runtime/src/config/capabilities.ts"
 import {
   authenticatedPiModels,
   checkProfileLaunch,
@@ -21,6 +21,7 @@ const CATALOG = [
   { provider: "kimi-coding", id: "kimi-for-coding" },
   { provider: "kimi-coding", id: "k3.1-pro" },
   { provider: "openai-codex", id: "gpt-6.2-sol" },
+  { provider: "openai-codex", id: "gpt-6.3-astra" },
   { provider: "openai-codex", id: "gpt-6.1-terra" },
   { provider: "openai-codex", id: "gpt-6-luna" },
 ]

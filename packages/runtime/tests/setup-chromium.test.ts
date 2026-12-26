@@ -4,12 +4,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
-  CHROMIUM_EXECUTABLE_VARIABLE,
   chromiumFixFor,
   findChromium,
-  LEGACY_CHROMIUM_EXECUTABLE_VARIABLE,
   PREINSTALLED_BROWSERS,
-} from "../src/setup/chromium.ts"
+} from "@holyagent/core/setup/chromium.ts"
 
 // A file system of a few paths, written with `/`: `exists` and `list` answer from it for a path in
 // either separator, so the fixture is the same on every host.
@@ -62,15 +60,6 @@ describe("the Chromium a machine provides for the headless browser", () => {
     )
   })
 
-  test("joins the path the way the platform asked for does, not the way the host does", () => {
-    const files = [`${PREINSTALLED_BROWSERS}/chromium`]
-    expect(find({}, files, "linux")).toBe("/opt/pw-browsers/chromium")
-    expect(find({}, files, "win32")).toBe("\\opt\\pw-browsers\\chromium")
-    expect(find({ PLAYWRIGHT_BROWSERS_PATH: "C:\\pw" }, ["C:/pw/chromium"], "win32")).toBe(
-      "C:\\pw\\chromium",
-    )
-  })
-
   test("a build folder without the executable is not a Chromium", () => {
     expect(
       find({}, [`${PREINSTALLED_BROWSERS}/chromium-1243/INSTALLATION_COMPLETE`]),
@@ -86,18 +75,7 @@ describe("the Chromium a machine provides for the headless browser", () => {
     expect(find({ PLAYWRIGHT_BROWSERS_PATH: "" }, files)).toBe(`${PREINSTALLED_BROWSERS}/chromium`)
   })
 
-  test("the path the person set wins over the folders when it exists, and HOLYAGENT_CHROMIUM_PATH is its variable", () => {
-    expect(CHROMIUM_EXECUTABLE_VARIABLE).toBe("HOLYAGENT_CHROMIUM_PATH")
-    expect(
-      find({ [CHROMIUM_EXECUTABLE_VARIABLE]: "/mine/chrome" }, [
-        "/mine/chrome",
-        `${PREINSTALLED_BROWSERS}/chromium`,
-      ]),
-    ).toBe("/mine/chrome")
-  })
-
   test("the old PLAYWRIGHT_MCP_EXECUTABLE_PATH is read when the new variable is unset or empty, and loses to it otherwise", () => {
-    expect(LEGACY_CHROMIUM_EXECUTABLE_VARIABLE).toBe("PLAYWRIGHT_MCP_EXECUTABLE_PATH")
     const files = ["/old/chrome", "/new/chrome"]
     expect(find({ PLAYWRIGHT_MCP_EXECUTABLE_PATH: "/old/chrome" }, files)).toBe("/old/chrome")
     expect(

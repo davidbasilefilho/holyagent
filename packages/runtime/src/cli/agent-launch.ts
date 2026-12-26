@@ -1,17 +1,24 @@
-import { agentTypeName, launchProfile } from "@holyagent/core/domain/launch.ts"
+import { hostRoute } from "@holyagent/core/api/host-route.ts"
+import { dispatchedAssignment } from "@holyagent/core/api/report.ts"
+import { InvalidTransition } from "@holyagent/core/domain/errors.ts"
+import type { AgentHost } from "@holyagent/core/domain/host.ts"
+import {
+  agentTypeName,
+  type LaunchFacts,
+  launchedModel,
+  launchProfile,
+  unexplainedRaise,
+} from "@holyagent/core/domain/launch.ts"
+import { record } from "@holyagent/core/domain/lifecycle.ts"
+import { findAssignment } from "@holyagent/core/domain/project.ts"
+import { agentsFor, routeFor } from "@holyagent/core/domain/route.ts"
+import { writeLaunchNote } from "@holyagent/core/state/launches.ts"
+import { readOpenState, type Snapshot } from "@holyagent/core/state/store.ts"
+import { resolveState } from "@holyagent/core/state/tree.ts"
 import { Effect } from "effect"
 
-import { InvalidTransition } from "../domain/errors.ts"
-import type { AgentHost } from "../domain/host.ts"
-import { record } from "../domain/lifecycle.ts"
-import { findAssignment } from "../domain/project.ts"
-import { agentsFor, routeFor } from "../domain/route.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
-import { writeLaunchNote } from "../state/launches.ts"
-import { readOpenState, type Snapshot } from "../state/store.ts"
-import { resolveState } from "../state/tree.ts"
 import { AgentIdMissing, AgentMismatch, describeFailure, StateFolderMissing } from "./errors.ts"
-import { dispatchedAssignment } from "./report.ts"
 
 /** The plugin namespace the host knows the specialists under. */
 export const PLUGIN_NAMESPACE = "holyagent"
@@ -22,7 +29,9 @@ export const PLUGIN_NAMESPACE = "holyagent"
  * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
  * type that was launched must be one the Assignment's route allows, and the record keeps what the
  * launch really ran as: the base agent's tier and kind from that type, the model of the tier (opus
- * included) and the effort the launch passed, else the agent file's own.
+ * included) and the effort the launch passed, else the agent file's own; on Pi or Codex the model
+ * and effort are that host's (see `launchProfile`). The tier dispatch printed stays on the record
+ * beside it.
  */
 export const launchTransition = (
   snapshot: Snapshot,
@@ -34,6 +43,10 @@ export const launchTransition = (
     readonly effort?: unknown
     /** The host the launch ran on. */
     readonly host?: AgentHost | undefined
+    /** The `model` of the launch call, as the host reports it. */
+    readonly model?: unknown
+    /** What the host runs the role on when the launch passes nothing. */
+    readonly route?: LaunchFacts["route"]
   },
 ) =>
   Effect.gen(function* () {
@@ -49,12 +62,7 @@ export const launchTransition = (
         expected: agents.join(" or "),
         launched: launchedAs.type,
       })
-    const profile = launchProfile(
-      route,
-      launchedAs === undefined
-        ? {}
-        : { type: launchedAs.type, effort: launchedAs.effort, host: launchedAs.host },
-    )
+    const profile = launchProfile(route, launchedAs ?? {})
     return yield* record(
       snapshot.project,
       snapshot.specialists,
@@ -97,7 +105,9 @@ export interface LaunchedAgent {
    * is not an effort level, or none, records the agent file's own effort.
    */
   readonly effort?: unknown
-  /** The host the launch ran on; Claude Code's agent files fix an effort of their own. */
+  /** The `model` of the launch call, recorded on a host with models of its own. */
+  readonly model?: unknown
+  /** The host the launch ran on, which decides its agent type's prefix and whose model it ran on. */
   readonly host?: AgentHost
   /**
    * The agent id to record, already checked with {@link safeAgentId}; nothing when the result named
@@ -133,7 +143,7 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
     if (agentId === undefined) return yield* new AgentIdMissing()
     // Peek: nothing is made and no lock is taken, since launches run in parallel and the host
     // ends the hook after ten seconds. The state worktree exists, as `assignment dispatch` made it.
-    const { directory } = yield* resolveState(launch.cwd, launch.env, "peek", false)
+    const { root, directory } = yield* resolveState(launch.cwd, launch.env, "peek", false)
     // The state folder is not made here: a project without one has no Assignment to record.
     if (!(yield* hasStateFolder(directory))) return yield* new StateFolderMissing()
     const type = launch.type
@@ -141,10 +151,15 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
     // lays over the Assignment and the next state transition writes into its record.
     const { assignment } = yield* readOpenState(directory).pipe(
       Effect.flatMap((snapshot) =>
-        launchTransition(snapshot, id, agentId, {
-          type: typeof type === "string" ? type : undefined,
-          effort: launch.effort,
-          host: launch.host,
+        Effect.gen(function* () {
+          const found = yield* findAssignment(snapshot.project, id)
+          return yield* launchTransition(snapshot, id, agentId, {
+            type: typeof type === "string" ? type : undefined,
+            effort: launch.effort,
+            model: launch.model,
+            host: launch.host,
+            route: yield* hostRoute(launch.host, found, root, launch.env),
+          })
         }),
       ),
     )
@@ -158,12 +173,16 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
     yield* writeLaunchNote(directory, {
       assignmentId: assignment.id,
       agentId,
-      model: specialist.model,
-      effort: specialist.effort,
+      ...launchedModel(specialist),
       ...(specialist.tier === undefined ? {} : { tier: specialist.tier }),
       ...(specialist.kind === undefined ? {} : { kind: specialist.kind }),
     })
-    return `holyagent: recorded agent ${agentId} for ${id}.`
+    const recorded = `holyagent: recorded agent ${agentId} for ${id}.`
+    // Context only: the launch stands, and the root decides whether it was warranted.
+    const raised = unexplainedRaise(specialist)
+    return raised === undefined
+      ? recorded
+      : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Go above the dispatched tier when the work is open-ended, a miss is costly or an attempt fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`
   })
   return (launch.waitMs === undefined ? attempt : attempt.pipe(Effect.timeout(launch.waitMs))).pipe(
     Effect.catch((error) => {

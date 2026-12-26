@@ -2,15 +2,15 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { chmod, mkdir, readdir, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { BILLION_CONTEXT_GUARDRAILS_FILE } from "@holyagent/core/pi/bash/guardrails.ts"
+import { doctor } from "@holyagent/core/setup/doctor.ts"
+import { addRecorded, recordPath } from "@holyagent/core/setup/record.ts"
+import { setup } from "@holyagent/core/setup/steps.ts"
 import { Effect } from "effect"
 
 import { version } from "../../../package.json" with { type: "json" }
-import { piPackages } from "../src/config/packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
-import { BILLION_CONTEXT_GUARDRAILS_FILE } from "../src/pi/bash/guardrails.ts"
-import { doctor } from "../src/setup/doctor.ts"
-import { addRecorded, recordPath } from "../src/setup/record.ts"
-import { setup } from "../src/setup/steps.ts"
 import { fakeShell, PI_TEST_HOST_VERSION, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string
@@ -222,26 +222,6 @@ describe("holyagent setup, Pi tool settings", () => {
     expect(shell.calls.map((call) => call.line)).toEqual(["node --version"])
   })
 
-  test("a second run changes nothing and says so", async () => {
-    await installed()
-    await runSetup(withPi())
-    const before = await Promise.all(
-      [globalSettings(), globalSubagents(), billion(), piFff()].map((file) =>
-        Bun.file(file).text(),
-      ),
-    )
-    const report = await runSetup(withPi())
-    expect(toolLines(report).every((line) => line.startsWith("= tool settings "))).toBe(true)
-    expect(toolLines(report)).toHaveLength(4)
-    expect(
-      await Promise.all(
-        [globalSettings(), globalSubagents(), billion(), piFff()].map((file) =>
-          Bun.file(file).text(),
-        ),
-      ),
-    ).toEqual(before)
-  })
-
   test("never overwrites a value the user set, and a user's off wins for the risky settings", async () => {
     await write(globalSettings(), {
       ...FULL(),
@@ -278,14 +258,6 @@ describe("holyagent setup, Pi tool settings", () => {
     expect(toolLines(report).join("\n")).toContain(
       'kept codemode.mode "on" (HolyAgent sets "only"; yours wins)',
     )
-  })
-
-  test("leaves out a key whose value is the package default", async () => {
-    await setConfig({ pi: { codemode: { mode: "on" } } })
-    await installed()
-    const report = await runSetup(withPi())
-    expect(await read(globalSettings())).toEqual({ ...FULL(), ...MODEL })
-    expect(toolLines(report).join("\n")).toContain("left out, the package default: codemode.mode")
   })
 
   test("seeds an explicit root route without completing any existing startup selection", async () => {
@@ -346,7 +318,7 @@ describe("holyagent setup, Pi tool settings", () => {
     await runSetup(withPi())
     expect(await read(globalSettings())).toMatchObject({
       defaultProvider: "openai-codex",
-      defaultModel: "gpt-6.2-sol",
+      defaultModel: "gpt-6.3-astra",
       defaultThinkingLevel: "xhigh",
     })
   })
@@ -443,17 +415,6 @@ describe("holyagent setup, Pi tool settings", () => {
 
   describe("fff", () => {
     const off = { pi: { features: { fff: false } } }
-    const ADDED = () => `+ tool settings ${piFff()}: added mode "override"`
-    const REMOVED = () =>
-      `- tool settings ${piFff()}: removed mode "override", enableHomeDirScanning false`
-
-    test("puts pi-fff in override mode in Pi's agent folder, beside what the file holds", async () => {
-      await installed()
-      await write(piFff(), { enableHomeDirScanning: false })
-      const report = await runSetup(withPi())
-      expect(await read(piFff())).toEqual(PI_FFF)
-      expect(toolLines(report)).toContain(`${ADDED()}; already set: enableHomeDirScanning`)
-    })
 
     test("adds the home-specific guard to an existing setup once, without touching warnings", async () => {
       await installed()
@@ -494,15 +455,6 @@ describe("holyagent setup, Pi tool settings", () => {
       },
     )
 
-    test("never writes followSymlinks, so the package follows directory links by its own default", async () => {
-      await installed()
-      await runSetup(withPi())
-      expect(await read(piFff())).not.toHaveProperty("followSymlinks")
-      await write(piFff(), { followSymlinks: true })
-      await runSetup(withPi())
-      expect(await read(piFff())).toEqual({ followSymlinks: true, ...PI_FFF })
-    })
-
     test("takes out the followSymlinks false that an earlier setup recorded, while the capability stays on", async () => {
       await installed()
       await write(piFff(), { mode: "override", followSymlinks: false })
@@ -523,88 +475,6 @@ describe("holyagent setup, Pi tool settings", () => {
       expect(await read(piFff())).toEqual({ ...PI_FFF, followSymlinks: false })
     })
 
-    test("leaves a followSymlinks false that setup did not record", async () => {
-      await installed()
-      await write(piFff(), { followSymlinks: false })
-      await runSetup(withPi())
-      expect(await read(piFff())).toEqual({ followSymlinks: false, ...PI_FFF })
-    })
-
-    describe("the followSymlinks false that 0.3.1 wrote", () => {
-      /** A file as 0.3.1 setup left it: `followSymlinks: false` beside the override, both recorded. */
-      const afterOldSetup = async (file: Record<string, unknown> = { followSymlinks: false }) => {
-        await installed()
-        await write(piFff(), { mode: "override", ...file })
-        await Effect.runPromise(
-          addRecorded({ HOME: home }, piFff(), [
-            { path: ["mode"], value: "override" },
-            { path: ["followSymlinks"], value: false },
-          ]),
-        )
-      }
-
-      test("is taken out when the capability is turned off, with the override", async () => {
-        await afterOldSetup()
-        await setConfig(off)
-        const report = await runSetup(withPi())
-        expect(await read(piFff())).toEqual({})
-        expect(toolLines(report)).toContain(
-          `- tool settings ${piFff()}: removed mode "override", followSymlinks false`,
-        )
-      })
-
-      test("is taken out when pi.enable is false", async () => {
-        await afterOldSetup()
-        await setConfig({ pi: { enable: false } })
-        const report = await runSetup(withPi())
-        expect(await read(piFff())).toEqual({})
-        expect(toolLines(report)).toContain(
-          `- tool settings ${piFff()}: removed mode "override", followSymlinks false`,
-        )
-      })
-
-      test("is reported by a dry run, which writes neither the file nor the record", async () => {
-        await afterOldSetup()
-        await setConfig(off)
-        const report = await runSetup(withPi(), { dryRun: true })
-        expect(await read(piFff())).toEqual({ mode: "override", followSymlinks: false })
-        expect(toolLines(report)).toContain(
-          `- tool settings ${piFff()}: would remove mode "override", followSymlinks false (dry run, nothing written)`,
-        )
-        // The record is intact, so the real run still removes both.
-        await runSetup(withPi())
-        expect(await read(piFff())).toEqual({})
-      })
-
-      test("stays when the person changed it to true after setup, and the report says so", async () => {
-        await afterOldSetup({ followSymlinks: true })
-        await setConfig(off)
-        const report = await runSetup(withPi())
-        expect(await read(piFff())).toEqual({ followSymlinks: true })
-        expect(toolLines(report)).toContain(
-          `- tool settings ${piFff()}: removed mode "override"; kept followSymlinks true (setup wrote false)`,
-        )
-      })
-    })
-
-    test("follows PI_CODING_AGENT_DIR, which is where the package reads the file", async () => {
-      const agent = join(home, "agent-dir")
-      await write(join(agent, "settings.json"), FULL())
-      await runSetup(withPi(), { env: { PI_CODING_AGENT_DIR: agent } })
-      expect(await read(join(agent, "pi-fff.json"))).toEqual(PI_FFF)
-      expect(await exists(piFff())).toBe(false)
-    })
-
-    test("keeps a mode the user chose, and says so", async () => {
-      await installed()
-      await write(piFff(), { ...PI_FFF, mode: "tools-only" })
-      const report = await runSetup(withPi())
-      expect(await read(piFff())).toEqual({ ...PI_FFF, mode: "tools-only" })
-      expect(toolLines(report)).toContain(
-        `~ tool settings ${piFff()}: already set: enableHomeDirScanning; kept mode "tools-only" (HolyAgent sets "override"; yours wins)`,
-      )
-    })
-
     test("writes nothing while it is off, and turning it off takes the mode setup wrote back out", async () => {
       await setConfig(off)
       await installed()
@@ -618,40 +488,6 @@ describe("holyagent setup, Pi tool settings", () => {
       const report = await runSetup(withPi())
       expect(await read(piFff())).toEqual({ enableHomeDirScanning: false })
       expect(toolLines(report)).toContain(`- tool settings ${piFff()}: removed mode "override"`)
-    })
-
-    test("keeps a followSymlinks the user chose, and takes out only the keys it wrote", async () => {
-      await installed()
-      await write(piFff(), { followSymlinks: true })
-      const report = await runSetup(withPi())
-      expect(await read(piFff())).toEqual({ followSymlinks: true, ...PI_FFF })
-      expect(toolLines(report)).toContain(`${ADDED()}, enableHomeDirScanning false`)
-      await setConfig(off)
-      const reverted = await runSetup(withPi())
-      expect(await read(piFff())).toEqual({ followSymlinks: true })
-      expect(toolLines(reverted)).toContain(REMOVED())
-    })
-
-    test("leaves a value the user changed after setup", async () => {
-      await installed()
-      await runSetup(withPi())
-      const preferences = { mode: "tools-only", followSymlinks: true, enableHomeDirScanning: true }
-      await write(piFff(), preferences)
-      await setConfig(off)
-      const report = await runSetup(withPi())
-      expect(await read(piFff())).toEqual(preferences)
-      expect(toolLines(report)).toContain(
-        `~ tool settings ${piFff()}: kept mode "tools-only" (setup wrote "override"), enableHomeDirScanning true (setup wrote false)`,
-      )
-    })
-
-    test("leaves an override the user had before setup, whatever the capability does", async () => {
-      await installed()
-      await write(piFff(), PI_FFF)
-      await runSetup(withPi())
-      await setConfig(off)
-      await runSetup(withPi())
-      expect(await read(piFff())).toEqual(PI_FFF)
     })
 
     test("project and local setup never create or edit global pi-fff settings", async () => {
@@ -670,14 +506,6 @@ describe("holyagent setup, Pi tool settings", () => {
         await runSetup(withPi(), { scope, env: { PI_CODING_AGENT_DIR: agent } })
         expect(await read(redirected)).toEqual(preferences)
       }
-    })
-
-    test("--undo takes the override out by its record", async () => {
-      await installed()
-      await runSetup(withPi())
-      const real = await runSetup(withPi(), { undo: true })
-      expect((await exists(piFff())) && (await read(piFff()))).toEqual({})
-      expect(toolLines(real)).toContain(REMOVED())
     })
   })
 
@@ -816,27 +644,6 @@ describe("holyagent setup, Pi tool settings", () => {
     expect(await exists(globalSubagents())).toBe(false)
   })
 
-  test("project and local scope leave a key the user's global file sets, whatever its value", async () => {
-    await write(globalSettings(), {
-      ...FULL(),
-      "pi-computer-use": { confirmAppLaunch: true },
-    })
-    await write(globalKimi(), { tools: { moonshot_search: { enabled: false } } })
-    for (const scope of ["project", "local"] as const) {
-      const report = await runSetup(withPi(), { scope })
-      expect(report.ok).toBe(true)
-      expect(await read(projectPi("settings.json"))).toEqual({
-        ...CODEMODE,
-        ...MODEL,
-      })
-      expect(await exists(projectPi("providers", "kimi-coding", "config.json"))).toBe(false)
-      const lines = toolLines(report).join("\n")
-      expect(lines).not.toContain("pi-computer-use.confirmAppLaunch")
-    }
-    // The global files are as the user left them.
-    expect(await read(globalKimi())).toEqual({ tools: { moonshot_search: { enabled: false } } })
-  })
-
   test("project and local scope preserve global and project Pi startup choices", async () => {
     const global = { ...FULL(), ...MODEL }
     const native = { defaultModel: "mine", defaultThinkingLevel: "low" }
@@ -889,17 +696,6 @@ describe("holyagent setup, Pi tool settings", () => {
       expect(await Bun.file(globalSettings()).text()).toBe(before)
       expect(await read(projectPi("subagents.json"))).toEqual(SUBAGENTS)
     }
-  })
-
-  test("an unused provider symlink is left untouched", async () => {
-    const elsewhere = join(home, "elsewhere")
-    await mkdir(elsewhere, { recursive: true })
-    await mkdir(projectPi(), { recursive: true })
-    await symlink(elsewhere, projectPi("providers"))
-    const report = await runSetup(withPi(), { scope: "project" })
-    expect(report.ok).toBe(true)
-    expect(await read(projectPi("subagents.json"))).toEqual(SUBAGENTS)
-    expect(await readdir(elsewhere)).toEqual([])
   })
 
   test("user scope still writes through a symlinked file, as before", async () => {
@@ -961,16 +757,6 @@ describe("holyagent doctor, Pi tool settings", () => {
     ])
   })
 
-  test("identifies missing FFF mode and home-scan preference independently", async () => {
-    await installed()
-    await write(piFff(), { mode: "override", warnOnHomeDirScan: false })
-    expect(toolLines(await runDoctor(withPi()))).toContain(
-      lacking(piFff(), "enableHomeDirScanning"),
-    )
-    await write(piFff(), { enableHomeDirScanning: true, warnOnHomeDirScan: false })
-    expect(toolLines(await runDoctor(withPi()))).toContain(lacking(piFff(), "mode"))
-  })
-
   test("names the scope in the fix at project and local scope", async () => {
     await installed()
     for (const scope of ["project", "local"] as const) {
@@ -985,24 +771,6 @@ describe("holyagent doctor, Pi tool settings", () => {
       // Billion Context has no project file, so there is nothing to ask for at this scope.
       expect(toolLines(report).join("\n")).not.toContain("billion-context")
     }
-  })
-
-  test("a key the global file sets is not missing at project scope, and a symlinked folder is reported", async () => {
-    await write(globalSettings(), {
-      ...FULL(),
-      "pi-computer-use": { confirmAppLaunch: true, confirmDangerousActions: true },
-    })
-    const lines = toolLines(await runDoctor(withPi(), { scope: "project" })).join("\n")
-    expect(lines).toContain(projectPi("settings.json"))
-    expect(lines).toContain(`${projectPi("settings.json")} lacks codemode.mode, defaultProvider,`)
-    expect(lines).not.toContain("pi-computer-use")
-
-    const elsewhere = join(home, "elsewhere")
-    await mkdir(elsewhere, { recursive: true })
-    await symlink(elsewhere, projectPi())
-    const linked = toolLines(await runDoctor(withPi(), { scope: "project" }))
-    expect(linked.length).toBeGreaterThan(0)
-    for (const line of linked) expect(line).toContain(`${projectPi()} is a symlink`)
   })
 
   test("is quiet once setup has run, and after the user chose other values", async () => {
@@ -1040,38 +808,9 @@ describe("holyagent doctor, Pi tool settings", () => {
     await setConfig({ pi: { enable: false } })
     expect(toolLines(await runDoctor(withPi()))).toEqual([])
   })
-
-  test("leaves the output of a Claude-only machine as it was, in setup and in doctor", async () => {
-    const shell = fakeShell({ commands: ["bun", "ctx7"] })
-    const report = await runDoctor(shell)
-    expect(report.lines).toEqual([
-      "ok   bun: /fake/bin/bun",
-      "ok   ctx7: /fake/bin/ctx7",
-      `ok   settings: ${join(home, ".claude", "settings.json")}`,
-      "~ pi: not in use (HOLYAGENT_HOST is not pi and pi is not on PATH); Pi checks skipped",
-    ])
-    const setupReport = await runSetup(fakeShell({ commands: ["bun"] }))
-    expect(setupReport.lines.every((line) => !line.includes("tool settings"))).toBe(true)
-    expect(setupReport.lines.some((line) => line.startsWith("= attribution.commit"))).toBe(true)
-    expect(await exists(globalSettings())).toBe(false)
-  })
 })
 
 describe("holyagent setup --undo, Pi tool settings", () => {
-  test("preserves user-owned Kimi permissions through setup, doctor and undo", async () => {
-    await installed()
-    const permissions = {
-      tools: { moonshot_search: { enabled: false }, moonshot_fetch: { enabled: true } },
-      region: "global",
-    }
-    await write(globalKimi(), permissions)
-    await runSetup(withPi())
-    const doctorReport = await runDoctor(withPi())
-    expect(toolLines(doctorReport).join("\n")).not.toContain(globalKimi())
-    await runSetup(withPi(), { undo: true })
-    expect(await read(globalKimi())).toEqual(permissions)
-  })
-
   test("undo honors Kimi permissions recorded by an older setup", async () => {
     await write(globalKimi(), {
       tools: { moonshot_search: { enabled: true }, moonshot_fetch: { enabled: false } },

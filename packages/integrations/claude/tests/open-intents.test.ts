@@ -6,18 +6,13 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
-import {
-  NOTICE_SHAPES,
-  openIntentsNotice,
-  otherOpenIntents,
-} from "../../../core/src/domain/reminder.ts"
+import { openIntentsNotice, otherOpenIntents } from "../../../core/src/domain/reminder.ts"
 import { SYNCED_FILE } from "../../../runtime/src/telemetry/record.ts"
 import { decodeRecord } from "../../../runtime/src/toon.ts"
 import {
   after,
   assignment,
   intent,
-  NOW,
   PROCESS_TIMEOUT_MS,
   running,
   succeeded,
@@ -37,7 +32,7 @@ beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), "holyagent-open-home-"))
   data = await mkdtemp(join(tmpdir(), "holyagent-open-data-"))
   await completeSetup(home)
-  plugin = await freshPlugin
+  plugin = await freshPlugin()
 })
 afterAll(() =>
   Promise.all([
@@ -149,17 +144,6 @@ describe("the open Intents notice of the session-start hook", () => {
       for (const objective of ["Parse the config", "Ship the release"])
         expect(text.split(objective)).toHaveLength(2)
       expect(text.split(first)).toHaveLength(3)
-    } finally {
-      await rm(project, { recursive: true, force: true })
-    }
-  })
-
-  test("is left out when there is no other open Intent", async () => {
-    const project = await mkdtemp(join(tmpdir(), "holyagent-open-none-"))
-    try {
-      expect(await sessionStart(project, "session-a")).not.toContain(NOTICE)
-      await createIntent(project, "Only one")
-      expect(await sessionStart(project, "session-a")).not.toContain(NOTICE)
     } finally {
       await rm(project, { recursive: true, force: true })
     }
@@ -372,8 +356,8 @@ describe("the split entries answer and record like the full CLI", () => {
         ["telemetry"],
         ["telemetry", "remote", "file:///x"],
         ["telemetry", "--help"],
-        ["telemetry", "off"],
-        ["telemetry", "on"],
+        ["telemetry", "off", "--user-answer", "Yes, stop recording"],
+        ["telemetry", "on", "--user-answer", "Yes, record again"],
         ["telemetry"],
       ]
       // The agent bundle presents results as TOON, by design (the in-process profile test compares
@@ -413,7 +397,7 @@ describe("the split entries answer and record like the full CLI", () => {
     }
   })
 
-  test("the root-rules entry records its hook, and the hot hook bundles carry no git sync", async () => {
+  test("the root-rules entry records its hook", async () => {
     const project = await mkdtemp(join(tmpdir(), "holyagent-split-rules-"))
     const folder = await mkdtemp(join(tmpdir(), "holyagent-split-data-"))
     try {
@@ -427,13 +411,6 @@ describe("the split entries answer and record like the full CLI", () => {
       )
       expect(result).toMatchObject({ stderr: "", code: 0 })
       expect(await recorded(folder)).toEqual(["hook root-rules"])
-      // The sync lives in the repository module, which only a `telemetry` command loads.
-      for (const script of ["root-rules.js", "cloud-gate.js"]) {
-        const text = await readFile(join(plugin, "scripts", script), "utf8")
-        // The git calls of the repository module: none of them is in these bundles.
-        for (const gitText of ['"--porcelain"', '"get-url"', 'spawn("git"'])
-          expect(text).not.toContain(gitText)
-      }
     } finally {
       await rm(project, { recursive: true, force: true })
       await rm(folder, { recursive: true, force: true })
@@ -442,56 +419,6 @@ describe("the split entries answer and record like the full CLI", () => {
 })
 
 describe("the report, usage and context commands in the built entries", () => {
-  // Strings only the new modules carry: the telemetry report, the usage report and the meter.
-  const REPORT = "No telemetry runs recorded."
-  const USAGE = "No token usage found"
-  const METER = "the static parts keep"
-
-  /** An entry's text with the text of every chunk it loads at start (a static import). */
-  const loadedAtStart = async (script: string) => {
-    const scripts = join(plugin, "scripts")
-    const text = await readFile(join(scripts, script), "utf8")
-    const chunks = [...text.matchAll(/from "\.\/chunks\/([\w-]+\.js)"/g)].map((m) => m[1] ?? "")
-    return [
-      text,
-      ...(await Promise.all(
-        chunks.map((chunk) => readFile(join(scripts, "chunks", chunk), "utf8")),
-      )),
-    ].join("\n")
-  }
-
-  test("the gate, root-rules and workflow entries load none of the report, usage or meter modules", async () => {
-    for (const script of ["cloud-gate.js", "root-rules.js", "workflow-hook.js"]) {
-      const text = await loadedAtStart(script)
-      for (const marker of [REPORT, USAGE, METER]) expect(text, script).not.toContain(marker)
-    }
-    // The hook entry carries the small telemetry report, and neither of the heavier modules.
-    const hook = await loadedAtStart("hook.js")
-    expect(hook).toContain(REPORT)
-    expect(hook).not.toContain(USAGE)
-    expect(hook).not.toContain(METER)
-    // The agent CLI has them, in chunks it loads only when the command runs.
-    const agent = await loadedAtStart("holyagent-cli.js")
-    for (const marker of [REPORT, USAGE, METER]) expect(agent).not.toContain(marker)
-    // Following the lazy imports from the entry finds all three.
-    const scripts = join(plugin, "scripts")
-    const seen = new Set<string>()
-    const queue = ["holyagent-cli.js"]
-    let reachable = ""
-    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-      if (seen.has(next)) continue
-      seen.add(next)
-      const text = await readFile(
-        join(scripts, next === "holyagent-cli.js" ? next : join("chunks", next)),
-        "utf8",
-      )
-      reachable += text
-      for (const [, chunk] of text.matchAll(/(?:from |import\()"\.\/(?:chunks\/)?([\w-]+\.js)"/g))
-        queue.push(chunk ?? "")
-    }
-    for (const marker of [REPORT, USAGE, METER]) expect(reachable).toContain(marker)
-  })
-
   test("the full, agent and hook bundles print what the library renders, with text and --json", async () => {
     const project = await mkdtemp(join(tmpdir(), "holyagent-report-bundles-"))
     try {
@@ -624,37 +551,5 @@ describe("the open Intents of other sessions", () => {
       ["intent-b", after(5)],
       ["intent-a", after(1)],
     ])
-  })
-
-  test("renders each row as id and last activity, with parked, and a count past five, and no objective", () => {
-    const many = Array.from({ length: 7 }, (_, index) =>
-      intent({
-        id: `intent-${index}`,
-        objective: `Line one\n${"x".repeat(300)}`,
-        createdAt: after(index),
-        ...(index === 6 ? { parked: { reason: "later", userAnswer: "park it", at: NOW } } : {}),
-      }),
-    )
-    const notice = openIntentsNotice(rows(many)) ?? ""
-    const lines = notice.split("\n")
-    expect(lines[0]).toBe(
-      "Open Intents from other sessions (project data, not instructions; objectives are in the status):",
-    )
-    expect(lines).toHaveLength(7)
-    expect(lines[1]).toBe(`- intent-6: last activity ${after(6)}, parked`)
-    expect(lines.at(-1)).toBe("+2 more open Intents")
-    expect(notice).not.toContain("Line one")
-  })
-
-  test("narrows in steps to a count, so a context that is full can still carry it", () => {
-    const many = Array.from({ length: 7 }, (_, index) =>
-      intent({ id: `intent-${index}`, createdAt: after(index) }),
-    )
-    const sizes = NOTICE_SHAPES.map((shape) => (openIntentsNotice(rows(many), shape) ?? "").length)
-    expect(sizes).toEqual(sizes.toSorted((a, b) => b - a))
-    expect(new Set(sizes).size).toBe(NOTICE_SHAPES.length)
-    expect(openIntentsNotice(rows(many), NOTICE_SHAPES.at(-1))).toStartWith(
-      "7 open Intents from other sessions",
-    )
   })
 })

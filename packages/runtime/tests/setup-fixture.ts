@@ -1,13 +1,13 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { applyDefaults } from "@holyagent/core/setup/json-file.ts"
+import { userSettingsDefaults } from "@holyagent/core/setup/settings.ts"
 import { Effect, Layer, Option } from "effect"
 
 import { PiProbeTransport, type PiProbeRequest } from "../../core/src/setup/pi-host.ts"
 import { installedPiVersion } from "../../integrations/pi/tests/fixtures/record.ts"
-import { applyDefaults } from "../src/setup/json-file.ts"
-import { userSettingsDefaults } from "../src/setup/settings.ts"
 import { Shell, type ShellResult } from "../src/setup/shell.ts"
 
 /**
@@ -15,6 +15,61 @@ import { Shell, type ShellResult } from "../src/setup/shell.ts"
  * lockfile moves it. This is not a production compatibility requirement.
  */
 export const PI_TEST_HOST_VERSION = await installedPiVersion()
+
+/** What the stub `gh` answers; see {@link writeGhStub}. */
+export interface GhOptions {
+  readonly signedIn?: boolean
+  readonly login?: string
+  /** What `gh repo create` does: succeed, refuse the name as taken, or fail for another reason. */
+  readonly create?: "ok" | "taken" | "denied"
+  /** The account's holyagent-telemetry repository: none (the default), private or public. */
+  readonly repository?: "none" | "private" | "public"
+  /** The machine folders under `events/` of that repository; none leaves it without records. */
+  readonly machines?: ReadonlyArray<string>
+}
+
+/**
+ * A `gh` that answers like the real one for the calls setup makes, and logs each call's arguments
+ * to `gh.log` in the home so a test can see what ran. POSIX only: the shell script is the program.
+ * It goes in `<home>/bin`, which the test puts on the search path.
+ */
+export const writeGhStub = async (home: string, options: GhOptions = {}) => {
+  const { signedIn = true, login = "octo", create = "ok", repository = "none" } = options
+  const machines = options.machines ?? []
+  const log = join(home, "gh.log")
+  const creation = {
+    ok: `echo "https://github.com/$3"; exit 0`,
+    taken: `echo "GraphQL: Name already exists on this account (createRepository)" >&2; exit 1`,
+    denied: `echo "HTTP 403: Resource not accessible by personal access token" >&2; exit 1`,
+  }[create]
+  const view =
+    repository === "none"
+      ? `echo "GraphQL: Could not resolve to a Repository with the name '${login}/holyagent-telemetry'. (repository)" >&2; exit 1`
+      : `echo "https://github.com/${login}/holyagent-telemetry ${repository === "private"}"; exit 0`
+  const events =
+    machines.length === 0
+      ? `echo "gh: Not Found (HTTP 404)" >&2; exit 1`
+      : `printf '%s\\n' ${machines.map((id) => `'${id}'`).join(" ")}; exit 0`
+  const script = [
+    "#!/bin/sh",
+    `printf '%s\\n' "$*" >> '${log}'`,
+    'case "$1" in',
+    "  auth)",
+    signedIn
+      ? "    exit 0 ;;"
+      : `    echo "You are not logged into any GitHub hosts. To log in, run: gh auth login" >&2; exit 1 ;;`,
+    `  api) case "$*" in *contents/events*) ${events} ;; *) echo '${login}'; exit 0 ;; esac ;;`,
+    `  repo) case "$2" in view) ${view} ;; *) ${creation} ;; esac ;;`,
+    "esac",
+    "exit 64",
+    "",
+  ].join("\n")
+  const file = join(home, "bin", "gh")
+  await writeFile(file, script)
+  await chmod(file, 0o755)
+  return async (): Promise<ReadonlyArray<string>> =>
+    (await Bun.file(log).exists()) ? (await Bun.file(log).text()).trim().split("\n") : []
+}
 
 /** The file name a program has in a bin directory: Windows finds programs by extension. */
 export const programName = (name: string): string =>
@@ -31,19 +86,29 @@ export const installPrograms = async (home: string): Promise<string> => {
 /**
  * Writes the user settings of a Claude Code folder with every required key set, and no
  * `includeGitInstructions`, which setup leaves out unless the user chooses to drop Claude Code's
- * git instructions. With `cloud`, the keys of a claude.ai cloud session: no marketplace and plugin
- * entries.
+ * git instructions, and an answer on how long to keep the history. With `cloud`, the keys of a
+ * claude.ai cloud session: no marketplace and plugin entries, unless a `dev` or exact-version
+ * `channel` loads its own plugin.
  */
 export const writeCompleteSettings = async (
   claudeDirectory: string,
-  options: { readonly cloud?: boolean } = {},
+  options: { readonly cloud?: boolean; readonly channel?: string } = {},
 ): Promise<string> => {
   await mkdir(claudeDirectory, { recursive: true })
   const file = join(claudeDirectory, "settings.json")
   await writeFile(
     file,
     JSON.stringify(
-      applyDefaults({}, userSettingsDefaults("1h", {}, options.cloud === true)).merged,
+      applyDefaults(
+        {},
+        userSettingsDefaults(
+          "1h",
+          { historyDays: 30 },
+          options.cloud === true,
+          false,
+          options.channel,
+        ),
+      ).merged,
     ),
   )
   return file
@@ -54,11 +119,15 @@ export const writeCompleteSettings = async (
  * questions do: `telemetry.enable` is then a boolean there, and the SessionStart hook no longer
  * asks.
  */
-export const answerTelemetry = async (home: string, enable = true): Promise<void> => {
+export const answerTelemetry = async (
+  home: string,
+  enable = true,
+  extra: Readonly<Record<string, unknown>> = {},
+): Promise<void> => {
   await mkdir(join(home, ".holyagent"), { recursive: true })
   await writeFile(
     join(home, ".holyagent", "config.json"),
-    JSON.stringify({ telemetry: { enable } }),
+    JSON.stringify({ telemetry: { enable }, ...extra }),
   )
 }
 
@@ -97,7 +166,8 @@ export const writeCloudRun = async (home: string, run: CloudRunFixture = {}): Pr
 export const completeSetup = async (home: string): Promise<void> => {
   await installPrograms(home)
   await writeCompleteSettings(join(home, ".claude"))
-  await answerTelemetry(home)
+  // The release channel a cloud session is asked for is saved too, so a cloud test finds nothing open.
+  await answerTelemetry(home, true, { releaseChannel: "latest" })
   // A clean cloud setup run, so a test that runs in a cloud container (or sets
   // CLAUDE_CODE_REMOTE) finds the environment's script as done as the settings.
   await writeCloudRun(home)

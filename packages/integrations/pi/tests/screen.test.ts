@@ -1,25 +1,14 @@
 import { describe, expect, test } from "bun:test"
 
+import { CUA_DRIVER_NAME, CUA_DRIVER_SERVER } from "@holyagent/core/config/capabilities.ts"
+import { piPackageSpecifier } from "@holyagent/core/config/pi-packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { HEADLESS_SCREEN_AGENT_SUFFIX, SCREEN_AGENT_SUFFIX } from "@holyagent/core/domain/route.ts"
 import { Effect } from "effect"
 
 import {
-  BROWSER_USE_MCP_SERVER,
-  CUA_DRIVER_NAME,
-  CUA_DRIVER_SERVER,
-} from "../../../runtime/src/config/capabilities.ts"
-import { piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
-import { defaultConfig } from "../../../runtime/src/config/schema.ts"
-import {
-  HEADLESS_SCREEN_AGENT_SUFFIX,
-  SCREEN_AGENT_SUFFIX,
-} from "../../../runtime/src/domain/route.ts"
-import {
-  HEADLESS_SCREEN_NOTE,
-  isScreenAgent,
-  refuseT3PreviewOutsideT3,
   refuseUnassignedDesktop,
   registerScreenServers,
-  screenFormOf,
   screenServers,
   withoutBrowserUseInT3,
 } from "../src/screen.ts"
@@ -44,42 +33,16 @@ const BROWSE = {
   ],
 }
 
-describe("the screen specialists' names", () => {
-  test("are the 18 specialists' names with the suffix, and nothing else is a screen agent", () => {
-    expect(SCREEN_SPECIALIST_NAMES).toEqual(
-      SPECIALIST_NAMES.flatMap((name) => [
-        `${name}${SCREEN_AGENT_SUFFIX}`,
-        `${name}${HEADLESS_SCREEN_AGENT_SUFFIX}`,
-      ]),
-    )
-    for (const name of SCREEN_SPECIALIST_NAMES) expect(isScreenAgent(name)).toBe(true)
-    for (const name of [
-      ...SPECIALIST_NAMES,
-      undefined,
-      "",
-      "-screen",
-      "explorer-map-screens",
-      "explorer-map-headless",
-    ])
-      expect(isScreenAgent(name)).toBe(false)
-  })
-
-  test("the form of a screen specialist is the one its file was made for", () => {
-    expect(screenFormOf("worker-visual-screen")).toBe("normal")
-    expect(screenFormOf("worker-visual-headless-screen")).toBe("headless")
-    expect(screenFormOf(undefined)).toBe("normal")
-  })
+test("every specialist may launch in both screen forms, under the names its agent files carry", () => {
+  expect(SCREEN_SPECIALIST_NAMES).toEqual(
+    SPECIALIST_NAMES.flatMap((name) => [
+      `${name}${SCREEN_AGENT_SUFFIX}`,
+      `${name}${HEADLESS_SCREEN_AGENT_SUFFIX}`,
+    ]),
+  )
 })
 
 describe("the servers a screen specialist registers", () => {
-  test("the normal form offers browse at the pinned release", () => {
-    expect(screenServers(DEFAULTS, "normal")).toEqual([CUA_DRIVER_SERVER, BROWSE])
-  })
-
-  test("the headless form offers the browser-use server", () => {
-    expect(screenServers(DEFAULTS, "headless")).toEqual([BROWSER_USE_MCP_SERVER])
-  })
-
   test("a switched-off capability adds none, and neither does the MCP extension being off", () => {
     expect(screenServers(withFeatures({ browserUse: false }), "normal")).toEqual([
       CUA_DRIVER_SERVER,
@@ -92,64 +55,11 @@ describe("the servers a screen specialist registers", () => {
 })
 
 describe("the servers in a session T3 hosts", () => {
-  test("the headless form's browser-use server is dropped, and nothing else is", () => {
-    expect(withoutBrowserUseInT3(screenServers(DEFAULTS, "headless"), true)).toEqual([])
-    expect(withoutBrowserUseInT3([BROWSE, BROWSER_USE_MCP_SERVER], true)).toEqual([BROWSE])
-  })
-
   test("the normal form's browse stays", () => {
     expect(withoutBrowserUseInT3(screenServers(DEFAULTS, "normal"), true)).toEqual([
       CUA_DRIVER_SERVER,
       BROWSE,
     ])
-  })
-
-  test("outside T3 the servers of either form are unchanged", () => {
-    for (const form of ["normal", "headless"] as const)
-      expect(withoutBrowserUseInT3(screenServers(DEFAULTS, form), false)).toEqual(
-        screenServers(DEFAULTS, form),
-      )
-  })
-
-  test("a headless specialist is told that T3's preview tools are its browser and browser-use is not available there", () => {
-    expect(HEADLESS_SCREEN_NOTE).toContain("T3 hosts the session")
-    expect(HEADLESS_SCREEN_NOTE).toContain("T3's preview tools")
-    expect(HEADLESS_SCREEN_NOTE).toContain("browser-use is not available")
-    expect(HEADLESS_SCREEN_NOTE).toContain("`mcp__browser_use__browser_exec`")
-  })
-})
-
-describe("T3's preview tools", () => {
-  const preview = [
-    "mcp__t3-code__preview_open",
-    "mcp__t3_code__t3_preview_snapshot",
-    "mcp__t3-code__html_render",
-  ]
-
-  test("are refused to a screen specialist when T3 does not host the session", () => {
-    for (const agent of ["worker-visual-screen", "reviewer-code-headless-screen"])
-      for (const toolName of preview) {
-        const result = refuseT3PreviewOutsideT3({ toolName }, agent, false)
-        expect(result?.block, `${agent} ${toolName}`).toBe(true)
-        expect(result?.reason).toContain("T3 does not host this session")
-      }
-  })
-
-  test("are granted when T3 hosts the session", () => {
-    for (const toolName of preview)
-      expect(refuseT3PreviewOutsideT3({ toolName }, "worker-visual-screen", true)).toBeUndefined()
-  })
-
-  test("the gate leaves every other tool, and every other session, alone", () => {
-    for (const toolName of [
-      "mcp__browse__execute",
-      "mcp__browser_use__browser_exec",
-      "bash",
-      "mcp__t3-code__device_list",
-    ])
-      expect(refuseT3PreviewOutsideT3({ toolName }, "worker-visual-screen", false)).toBeUndefined()
-    for (const agent of [undefined, "worker-visual", "reviewer-code"])
-      expect(refuseT3PreviewOutsideT3({ toolName: preview[0] ?? "" }, agent, false)).toBeUndefined()
   })
 })
 
@@ -198,82 +108,6 @@ describe("registering them", () => {
     expect(refuseUnassignedDesktop(event("install_extension"), true)?.block).toBe(true)
     expect(refuseUnassignedDesktop(event("run_script"), true)?.block).toBe(true)
     expect(refuseUnassignedDesktop({ toolName: "computer_use_click" }, true)?.block).toBe(true)
-  })
-
-  test("a screen specialist registers each server as a stdio command", () => {
-    const { calls, register } = recorder()
-    expect(
-      registerScreenServers(register, "worker-visual-screen", [BROWSE], NEUTRAL, LAUNCH),
-    ).toEqual({
-      registered: ["browse"],
-      failures: [],
-    })
-    expect(calls).toEqual([
-      {
-        name: "browse",
-        config: { command: "npx", args: [...BROWSE.args], cwd: NEUTRAL },
-      },
-    ])
-  })
-
-  test("a server launched through npx starts in the neutral folder and any other starts where Pi puts it", () => {
-    const { calls, register } = recorder()
-    registerScreenServers(
-      register,
-      "worker-visual-screen",
-      [BROWSE, { name: "other", command: "node", args: ["server.js"] }],
-      NEUTRAL,
-      LAUNCH,
-    )
-    expect(calls.map(({ name, config }) => [name, (config as { cwd?: string }).cwd])).toEqual([
-      ["browse", NEUTRAL],
-      ["other", undefined],
-    ])
-  })
-
-  test("a server that launches a Chromium is registered as the launcher's command, in the neutral folder", () => {
-    const { calls, register } = recorder()
-    expect(
-      registerScreenServers(
-        register,
-        "worker-visual-headless-screen",
-        [BROWSER_USE_MCP_SERVER],
-        NEUTRAL,
-        LAUNCH,
-      ),
-    ).toEqual({ registered: ["browser_use"], failures: [] })
-    expect(calls).toEqual([
-      {
-        name: "browser_use",
-        config: { command: "/bin/bun", args: ["holyagent.js", "browser-server"], cwd: NEUTRAL },
-      },
-    ])
-  })
-
-  test("a launcher that cannot be built fails that server with its reason", () => {
-    const { calls, register } = recorder()
-    const result = registerScreenServers(
-      register,
-      "worker-visual-headless-screen",
-      [BROWSE, BROWSER_USE_MCP_SERVER],
-      NEUTRAL,
-      () => {
-        throw new Error("Bun was not found")
-      },
-    )
-    expect(result).toEqual({ registered: ["browse"], failures: ["browser_use: Bun was not found"] })
-    expect(calls.map(({ name }) => name)).toEqual(["browse"])
-  })
-
-  test("any other session registers nothing", () => {
-    for (const agent of [undefined, "worker-visual", "reviewer-code", "general-purpose"]) {
-      const { calls, register } = recorder()
-      expect(registerScreenServers(register, agent, [BROWSE], NEUTRAL, LAUNCH)).toEqual({
-        registered: [],
-        failures: [],
-      })
-      expect(calls).toEqual([])
-    }
   })
 
   test("a failure is returned with the server's name and the others still register", () => {

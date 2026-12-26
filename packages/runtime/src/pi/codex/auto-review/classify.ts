@@ -3,10 +3,10 @@ import { homedir } from "node:os"
 import { posix, win32 } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { type PiPackageName, piPackageSourceMatches } from "@holyagent/core/config/pi-packages.ts"
+import { READ_TOOLS } from "@holyagent/core/pi/tools.ts"
 import { Effect } from "effect"
 
-import { type PiPackageName, piPackageSourceMatches } from "../../../config/pi-packages.ts"
-import { READ_TOOLS } from "../../tools.ts"
 import { patchHeaderPaths } from "../apply-patch.ts"
 import { MAX_ACTION_STRING_TOKENS, truncateText } from "./transcript.ts"
 

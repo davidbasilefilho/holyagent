@@ -8,9 +8,7 @@ import { Effect } from "effect"
 import { version } from "../../../package.json" with { type: "json" }
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { run } from "../src/cli/program.ts"
-import { channelStep } from "../src/cli/setup-channel.ts"
-import { cloudRunNotice } from "../src/setup/cloud-run.ts"
-import { TelemetryPrompt } from "../src/telemetry/choices.ts"
+import { setupGaps } from "../src/setup/gaps.ts"
 import { installPrograms, scratch } from "./setup-fixture.ts"
 
 let home: string
@@ -123,29 +121,12 @@ describe("--channel", () => {
     expect(result.code).toBe(2)
     expect(existsSync(configFile())).toBe(false)
   })
-
-  test("a saved channel is changed by --channel alone", async () => {
-    await publicCli([...CLOUD, "--channel", "dev"])
-    const moved = await publicCli([...CLOUD, "--channel", "0.5.0"])
-    expect(moved.stdout).toContain("saved 0.5.0")
-    expect((await readJson(configFile()))["releaseChannel"]).toBe("0.5.0")
-  })
 })
 
 describe("a run that gives no channel", () => {
   const bunx = (selector: string) => ({
     installedPackageRoot: join(home, `bunx-1-holyagent@${selector}`, "node_modules", "holyagent"),
     env: { npm_command: "exec", npm_execpath: "/usr/bin/bunx" },
-  })
-
-  test("a cloud run says it runs latest, saves nothing and records that none is chosen", async () => {
-    const result = await publicCli(CLOUD)
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).toContain(
-      "~ channel: not chosen yet; the cloud setup line runs latest. Choose with --channel latest|dev|<version>",
-    )
-    expect(existsSync(configFile())).toBe(false)
-    expect((await readJson(recordFile()))["channel"]).toBeNull()
   })
 
   test("started as bunx holyagent@dev or @latest, it names that release but saves nothing, so the person is still asked", async () => {
@@ -160,10 +141,8 @@ describe("a run that gives no channel", () => {
       expect((await readJson(recordFile()))["channel"]).toBeNull()
       // The next session's SessionStart line is the cue that asks: no answer is on record.
       expect(
-        await Effect.runPromise(
-          cloudRunNotice(environment({ CLAUDE_CODE_REMOTE: "true" }), undefined),
-        ),
-      ).toContain("release channel of the environment's setup line is not chosen")
+        (await Effect.runPromise(setupGaps(environment({ CLAUDE_CODE_REMOTE: "true" })))).questions,
+      ).toContain("release channel")
     }
   })
 
@@ -193,40 +172,11 @@ describe("a run that gives no channel", () => {
     expect(given.stdout).toContain("! channel: could not save dev")
   })
 
-  test("started as bunx holyagent@<version>, it cannot tell, so it asks", async () => {
-    const result = await publicCli(CLOUD, bunx("0.5.0"))
-    expect(result.stdout).toContain("~ channel: not chosen yet")
-    expect(existsSync(configFile())).toBe(false)
-  })
-
   test("a saved channel is not replaced by the one the run was started as, and is not mentioned", async () => {
     await publicCli([...CLOUD, "--channel", "0.5.0"])
     const result = await publicCli(CLOUD, bunx("dev"))
     expect(result.stdout).not.toContain("channel:")
     expect((await readJson(configFile()))["releaseChannel"]).toBe("0.5.0")
-  })
-
-  test("a local run says nothing about the channel", async () => {
-    const result = await publicCli(["setup", "claude", "--non-interactive", "--skip-ctx7"])
-    expect(result.stdout).not.toContain("channel:")
-    expect(existsSync(configFile())).toBe(false)
-  })
-
-  test("the run the setup skill makes says the answer is open, which is the skill's cue to ask, until one is saved", async () => {
-    const skill = () =>
-      Effect.runPromise(
-        run(["setup", "--skip-ctx7"], {
-          cwd: home,
-          env: environment(),
-          stdin: Effect.die("the skill's run reads no input"),
-        }),
-      )
-    const open = await skill()
-    expect(open.code, open.stdout + open.stderr).toBe(0)
-    expect(open.stdout).toContain("~ channel: not chosen yet")
-    const answered = await publicCli([...CLOUD, "--channel", "latest"])
-    expect(answered.code).toBe(0)
-    expect((await skill()).stdout).not.toContain("channel:")
   })
 })
 
@@ -286,71 +236,28 @@ describe("the record of a cloud setup run", () => {
   })
 })
 
-describe("the question interactive setup asks once", () => {
-  const scripted = (answers: ReadonlyArray<string | undefined>) => {
-    const asked: Array<string> = []
-    return {
-      asked,
-      service: TelemetryPrompt.of({
-        ask: (question) =>
-          Effect.sync(() => {
-            asked.push(question)
-            return answers[asked.length - 1]
-          }),
-      }),
-    }
-  }
-  const ask = (
-    prompt: ReturnType<typeof scripted>,
-    options: { readonly choice?: string; readonly dryRun?: boolean } = {},
-  ) =>
-    Effect.runPromise(
-      channelStep({
-        env: environment(),
-        choice: options.choice,
-        dryRun: options.dryRun ?? false,
-        ask: true,
-      }).pipe(Effect.provideService(TelemetryPrompt, prompt.service)),
-    )
-  const saved = async () =>
-    existsSync(configFile()) ? (await readJson(configFile()))["releaseChannel"] : undefined
+describe("the release channel is a question in a cloud session only", () => {
+  const gapsIn = (extra: Record<string, string>) =>
+    Effect.runPromise(setupGaps(environment(extra)).pipe(Effect.map(({ questions }) => questions)))
 
-  test("an empty answer takes the recommended latest, and the question names what each channel does", async () => {
-    const prompt = scripted([""])
-    const step = await ask(prompt)
-    expect(step.lines).toEqual([expect.stringContaining("+ channel: saved latest")])
-    expect(await saved()).toBe("latest")
-    expect(prompt.asked).toHaveLength(1)
-    expect(prompt.asked[0]).toContain("as root each time a container starts")
-    expect(prompt.asked[0]).toContain("1) latest")
-    expect(prompt.asked[0]).toContain("(recommended)")
-    expect(prompt.asked[0]).toContain("2) dev")
-    expect(prompt.asked[0]).toContain("3) An exact version")
+  test("a cloud session has the question while none is saved, and a local session never does", async () => {
+    expect(await gapsIn({ CLAUDE_CODE_REMOTE: "true" })).toContain("release channel")
+    expect(await gapsIn({})).not.toContain("release channel")
+    await publicCli([...CLOUD, "--channel", "dev"])
+    expect(await gapsIn({ CLAUDE_CODE_REMOTE: "true" })).not.toContain("release channel")
   })
 
-  test("dev, or an exact version asked for after the third choice", async () => {
-    await ask(scripted(["2"]))
-    expect(await saved()).toBe("dev")
-    await Bun.write(configFile(), "{}")
-    await ask(scripted(["3", "0.5.2"]))
-    expect(await saved()).toBe("0.5.2")
-  })
-
-  test("an answer that is no version, three times, leaves the setting as it was", async () => {
-    const prompt = scripted(["3", "latestest", "^1", "1.x"])
-    const step = await ask(prompt)
-    expect(step.lines).toEqual([])
-    expect(await saved()).toBeUndefined()
-    expect(prompt.asked.at(-1)).toContain("a release channel is latest, dev or an exact version")
-  })
-
-  test("is not asked again once an answer is saved, nor with --channel, nor in a dry run", async () => {
-    const prompt = scripted(["2"])
-    await ask(prompt, { choice: "0.5.0" })
-    await ask(prompt)
-    await ask(scripted(["2"]), { dryRun: true })
-    expect(prompt.asked).toEqual([])
-    expect(await saved()).toBe("0.5.0")
+  test("--channel is saved wherever it is given", async () => {
+    const local = await publicCli([
+      "setup",
+      "claude",
+      "--non-interactive",
+      "--skip-ctx7",
+      "--channel",
+      "dev",
+    ])
+    expect(local.code, local.stdout + local.stderr).toBe(0)
+    expect((await readJson(configFile()))["releaseChannel"]).toBe("dev")
   })
 })
 

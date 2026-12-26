@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "runId": "holyagent-web-r1",
+  "condition": "holyagent",
+  "build": {
+    "version": "0.5.1",
+    "commit": "7e88af9118b4e335c266cf060a6cd8d625efbc17",
+    "ref": "7e88af9118b4e335c266cf060a6cd8d625efbc17",
+    "channel": "development",
+    "source": "packages/integrations/claude/dist/holyagent",
+    "pluginHash": "d4d649d9f4f635df9f5a26094ef86a3d0ea6f0ae27934a0840dcb0d90f569f38"
+  },
+  "sessionStartedAt": "2026-12-22T16:58:00.181Z",
+  "stream": {
+    "costUsd": 14.207322000000003,
+    "tokens": {
+      "input": 2679,
+      "output": 314916,
+      "cacheCreation": 635396,
+      "cacheRead": 14075590
+    },
+    "models": {
+      "claude-opus-5-6": {
+        "input": 2679,
+        "output": 314916,
+        "cacheCreation": 635396,
+        "cacheRead": 14075590,
+        "costUsd": 14.207322000000003,
+        "cacheCreation5m": 0,
+        "cacheCreation1h": 635396,
+        "thinking": 79188,
+        "outputNotInStream": 7752
+      }
+    },
+    "turns": 263,
+    "wakes": 0,
+    "wallMs": 4838831,
+    "rootActiveMs": 4838063,
+    "waitMs": 768,
+    "apiMs": 2270182,
+    "calls": {
+      "root": 69,
+      "subagent": 0
+    },
+    "subagents": {
+      "spawned": 0,
+      "completed": 0,
+      "failed": 0,
+      "stopped": 0,
+      "unfinished": 0,
+      "resumed": 0,
+      "resumeFailed": 0
+    },
+    "permissionDenials": 8,
+    "idle": {
+      "gaps": 0,
+      "totalMs": 0,
+      "longestMs": 0
+    }
+  },
+  "holyagent": {
+    "status": "recorded",
+    "records": 28,
+    "total": {
+      "count": 28,
+      "failures": 1,
+      "totalMs": 1923.9,
+      "p50Ms": 43.8,
+      "p95Ms": 206.4
+    },
+    "commands": {
+      "vcs commit": {
+        "count": 1,
+        "failures": 1,
+        "totalMs": 206.4,
+        "p50Ms": 206.4,
+        "p95Ms": 206.4
+      }
+    },
+    "hooks": {
+      "hook destructive-git": {
+        "count": 22,
+        "failures": 0,
+        "totalMs": 1044.2,
+        "p50Ms": 43.7,
+        "p95Ms": 63.2
+      },
+      "hook root-rules": {
+        "count": 2,
+        "failures": 0,
+        "totalMs": 69.6,
+        "p50Ms": 30.3,
+        "p95Ms": 39.3
+      },
+      "hook session-start": {
+        "count": 2,
+        "failures": 0,
+        "totalMs": 459,
+        "p50Ms": 205.7,
+        "p95Ms": 253.3
+      },
+      "hook stop-reminder": {
+        "count": 1,
+        "failures": 0,
+        "totalMs": 144.7,
+        "p50Ms": 144.7,
+        "p95Ms": 144.7
+      }
+    },
+    "failuresByError": {
+      "AgentIdentity": 1
+    }
+  },
+  "iterations": [
+    {
+      "vision": null,
+      "startMs": 0,
+      "endMs": 10011,
+      "stream": {
+        "tokens": {
+          "input": 6,
+          "output": 1074,
+          "cacheCreation": 55761,
+          "cacheRead": 38980
+        },
+        "messages": 2,
+        "subagentsSpawned": 0,
+        "denials": 0,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": {
+        "records": 6,
+        "total": {
+          "count": 6,
+          "failures": 0,
+          "totalMs": 397.6,
+          "p50Ms": 40.1,
+          "p95Ms": 205.7
+        },
+        "commands": {},
+        "hooks": {
+          "hook destructive-git": {
+            "count": 4,
+            "failures": 0,
+            "totalMs": 161.6,
+            "p50Ms": 40.1,
+            "p95Ms": 42.5
+          },
+          "hook root-rules": {
+            "count": 1,
+            "failures": 0,
+            "totalMs": 30.3,
+            "p50Ms": 30.3,
+            "p95Ms": 30.3
+          },
+          "hook session-start": {
+            "count": 1,
+            "failures": 0,
+            "totalMs": 205.7,
+            "p50Ms": 205.7,
+            "p95Ms": 205.7
+          }
+        },
+        "failuresByError": {}
+      }
+    },
+    {
+      "vision": 1,
+      "startMs": 10011,
+      "endMs": 1136063,
+      "stream": {
+        "tokens": {
+          "input": 42,
+          "output": 113197,
+          "cacheCreation": 140912,
+          "cacheRead": 2655736
+        },
+        "messages": 21,
+        "subagentsSpawned": 0,
+        "denials": 5,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": {
+        "records": 8,
+        "total": {
+          "count": 8,
+          "failures": 0,
+          "totalMs": 350.4,
+          "p50Ms": 43.1,
+          "p95Ms": 51.4
+        },
+        "commands": {},
+        "hooks": {
+          "hook destructive-git": {
+            "count": 7,
+            "failures": 0,
+            "totalMs": 311.1,
+            "p50Ms": 43.8,
+            "p95Ms": 51.4
+          },
+          "hook root-rules": {
+            "count": 1,
+            "failures": 0,
+            "totalMs": 39.3,
+            "p50Ms": 39.3,
+            "p95Ms": 39.3
+          }
+        },
+        "failuresByError": {}
+      }
+    },
+    {
+      "vision": 2,
+      "startMs": 1136063,
+      "endMs": 1486389,
+      "stream": {
+        "tokens": {
+          "input": 10,
+          "output": 38384,
+          "cacheCreation": 56286,
+          "cacheRead": 1128220
+        },
+        "messages": 5,
+        "subagentsSpawned": 0,
+        "denials": 0,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": {
+        "records": 0,
+        "total": {
+          "count": 0,
+          "failures": 0,
+          "totalMs": 0,
+          "p50Ms": 0,
+          "p95Ms": 0
+        },
+        "commands": {},
+        "hooks": {},
+        "failuresByError": {}
+      }
+    },
+    {
+      "vision": 3,
+      "startMs": 1486389,
+      "endMs": 1831699,
+      "stream": {
+        "tokens": {
+          "input": 10,
+          "output": 44844,
+          "cacheCreation": 52661,
+          "cacheRead": 1407686
+        },
+        "messages": 5,
+        "subagentsSpawned": 0,
+        "denials": 0,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": {
+        "records": 0,
+        "total": {
+          "count": 0,
+          "failures": 0,
+          "totalMs": 0,
+          "p50Ms": 0,
+          "p95Ms": 0
+        },
+        "commands": {},
+        "hooks": {},
+        "failuresByError": {}
+      }
+    },
+    {
+      "vision": 4,
+      "startMs": 1831699,
+      "endMs": 2337193,
+      "stream": {
+        "tokens": {
+          "input": 14,
+          "output": 56274,
+          "cacheCreation": 181916,
+          "cacheRead": 1074566
+        },
+        "messages": 7,
+        "subagentsSpawned": 0,
+        "denials": 0,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": {
+        "records": 3,
+        "total": {
+          "count": 3,
+          "failures": 0,
+          "totalMs": 362,
+          "p50Ms": 58.1,
+          "p95Ms": 253.3
+        },
+        "commands": {},
+        "hooks": {
+          "hook destructive-git": {
+            "count": 2,
+            "failures": 0,
+            "totalMs": 108.7,
+            "p50Ms": 50.6,
+            "p95Ms": 58.1
+          },
+          "hook session-start": {
+            "count": 1,
+            "failures": 0,
+            "totalMs": 253.3,
+            "p50Ms": 253.3,
+            "p95Ms": 253.3
+          }
+        },
+        "failuresByError": {}
+      }
+    },
+    {
+      "vision": 5,
+      "startMs": 2337193,
+      "endMs": 4838831,
+      "stream": {
+        "tokens": {
+          "input": 58,
+          "output": 53391,
+          "cacheCreation": 147860,
+          "cacheRead": 7420996
+        },
+        "messages": 29,
+        "subagentsSpawned": 0,
+        "denials": 3,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": {
+        "records": 11,
+        "total": {
+          "count": 11,
+          "failures": 1,
+          "totalMs": 813.9,
+          "p50Ms": 54.8,
+          "p95Ms": 206.4
+        },
+        "commands": {
+          "vcs commit": {
+            "count": 1,
+            "failures": 1,
+            "totalMs": 206.4,
+            "p50Ms": 206.4,
+            "p95Ms": 206.4
+          }
+        },
+        "hooks": {
+          "hook destructive-git": {
+            "count": 9,
+            "failures": 0,
+            "totalMs": 462.8,
+            "p50Ms": 46.3,
+            "p95Ms": 74.5
+          },
+          "hook stop-reminder": {
+            "count": 1,
+            "failures": 0,
+            "totalMs": 144.7,
+            "p50Ms": 144.7,
+            "p95Ms": 144.7
+          }
+        },
+        "failuresByError": {
+          "AgentIdentity": 1
+        }
+      }
+    }
+  ]
+}

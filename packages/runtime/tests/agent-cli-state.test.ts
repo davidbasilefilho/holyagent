@@ -103,82 +103,115 @@ test("the packed npm package installs distinct human and structured agent CLIs",
         execute([...command(name), ...args])
     const publicCli = installed("holyagent")
     const agentCli = installed("holyagent-cli")
-    const humanVersion = await publicCli("--version")
+
+    // Commands that keep no state start together; what each prints is checked after them.
+    const [humanVersion, shortVersion, publicHelp, setupHelp, privateCommand] = await Promise.all([
+      publicCli("--version"),
+      publicCli("-v"),
+      publicCli("--help"),
+      publicCli("setup", "--help"),
+      publicCli("intent", "list"),
+    ])
     expect(humanVersion.code).toBe(0)
     expect(humanVersion.stdout.trim()).toBe(version)
-    expect(await publicCli("-v")).toEqual(humanVersion)
-    const publicHelp = await publicCli("--help")
+    expect(shortVersion).toEqual(humanVersion)
     expect(publicHelp.code).toBe(0)
     for (const operation of ["install", "setup", "doctor", "update"])
       expect(publicHelp.stdout).toContain(operation)
     expect(publicHelp.stdout).not.toContain("intent create")
-    expect((await publicCli("setup", "--help")).stdout).toContain("T3 Code")
-    const privateCommand = await publicCli("intent", "list")
+    expect(setupHelp.stdout).toContain("T3 Code")
     expect(privateCommand.code).toBe(2)
     expect(privateCommand.stderr).toContain("Unknown command")
 
     // Project-level Bun startup code must never run before either installed command.
     await Bun.write(join(directory, "bunfig.toml"), 'preload = ["./preload.ts"]\n')
     await Bun.write(join(directory, "preload.ts"), 'console.log("unexpected project preload")\n')
-    expect(await publicCli("--version")).toEqual(humanVersion)
-    const help = await agentCli("--help")
+    const [preloadedVersion, help, bareHelp, shortHelp, helpCommand] = await Promise.all([
+      publicCli("--version"),
+      agentCli("--help"),
+      agentCli(),
+      agentCli("-h"),
+      agentCli("help"),
+    ])
+    expect(preloadedVersion).toEqual(humanVersion)
     expect(toon(help)).toMatchObject({ usage: expect.any(String), commands: expect.any(Array) })
     expect(help.stdout).toContain("intent create")
     expect(help.stdout).toContain("setup codex cloud [")
-    for (const args of [[], ["-h"], ["help"]]) expect(await agentCli(...args)).toEqual(help)
-    const agentVersion = await agentCli("--version")
+    for (const same of [bareHelp, shortHelp, helpCommand]) expect(same).toEqual(help)
+
+    const [agentVersion, shortAgentVersion, subcommand, shortSubcommand, agentSetup] =
+      await Promise.all([
+        agentCli("--version"),
+        agentCli("-v"),
+        agentCli("intent", "create", "--help"),
+        agentCli("intent", "create", "-h"),
+        agentCli("setup"),
+      ])
     expect(toon(agentVersion)).toEqual({ version })
-    expect(await agentCli("-v")).toEqual(agentVersion)
-    expect(toon(await agentCli("-v", "extra"), 2)).toMatchObject({ error: { code: 2 } })
-    expect(toon(await agentCli("--project"), 2)).toMatchObject({ error: { code: 2 } })
-    const subcommand = await agentCli("intent", "create", "--help")
+    expect(shortAgentVersion).toEqual(agentVersion)
     expect(toon(subcommand)).toMatchObject({ usage: expect.any(String) })
     expect(subcommand.stdout).toContain("--objective")
     expect(subcommand.stdout).not.toContain("--input")
-    expect(await agentCli("intent", "create", "-h")).toEqual(subcommand)
+    expect(shortSubcommand).toEqual(subcommand)
+    expect(toon(agentSetup)).toMatchObject({
+      commands: expect.arrayContaining([
+        expect.objectContaining({ usage: expect.stringContaining("setup codex cloud [") }),
+        expect.objectContaining({ usage: "setup status" }),
+      ]),
+    })
 
-    const missing = await agentCli("intent", "create")
+    const [missing, ...misused] = await Promise.all([
+      agentCli("intent", "create"),
+      agentCli("-v", "extra"),
+      agentCli("--project"),
+      agentCli("intent", "create", "--input", '{"objective":"old payload"}'),
+      agentCli("intent", "create", "--objective", "   "),
+      agentCli("intent", "close"),
+    ])
     expect(toon(missing, 2)).toMatchObject({ error: { code: 2, message: expect.any(String) } })
     expect(missing.stdout).toContain("--objective")
+    for (const result of misused) expect(toon(result, 2)).toMatchObject({ error: { code: 2 } })
+
     const cloud = ["setup", "codex", "cloud"]
     const cloudOutput = ["--output", "candidate.zip"]
-    const agentSetup = await agentCli("setup")
-    expect(toon(agentSetup)).toMatchObject({
-      commands: [{ usage: expect.stringContaining("setup codex cloud [") }],
-    })
-    const publicCodexHelp = await publicCli("setup", "codex", "--help")
+    const cloudZip = join(directory, "candidate.zip")
+    const [publicCodexHelp, publicCloud, publicInstall, instructions, applyPreview, cloudPreview] =
+      await Promise.all([
+        publicCli("setup", "codex", "--help"),
+        publicCli(...cloud, ...cloudOutput),
+        publicCli("install", ...cloud.slice(1), ...cloudOutput),
+        agentCli(...cloud),
+        agentCli(...cloud, "--apply", "--dry-run"),
+        agentCli(...cloud, ...cloudOutput, "--dry-run"),
+      ])
     expect(publicCodexHelp.code).toBe(0)
     expect(publicCodexHelp.stdout).not.toContain("setup codex cloud")
     expect(publicHelp.stdout).not.toContain("setup codex cloud")
-    expect((await publicCli(...cloud, ...cloudOutput)).code).toBe(2)
-    expect((await publicCli("install", ...cloud.slice(1), ...cloudOutput)).code).toBe(2)
-    expect(await Bun.file(join(directory, "candidate.zip")).exists()).toBe(false)
-
-    const nativeCloudHome = env.CODEX_HOME
-    expect(toon(await agentCli(...cloud))).toMatchObject({
+    expect(publicCloud.code).toBe(2)
+    expect(publicInstall.code).toBe(2)
+    expect(toon(instructions)).toMatchObject({
       status: "instructions",
       version,
       cloudActivation: "unverified",
     })
-    expect(toon(await agentCli(...cloud, "--apply", "--dry-run"))).toMatchObject({
+    expect(toon(applyPreview)).toMatchObject({
       status: "preview",
       version,
-      codexHome: nativeCloudHome,
+      codexHome: env.CODEX_HOME,
       cloudActivation: "unverified",
       steps: expect.arrayContaining([
         expect.stringContaining("agents/holyagent-explorer-map.toml"),
       ]),
     })
-    await expect(stat(nativeCloudHome)).rejects.toMatchObject({ code: "ENOENT" })
-
-    const cloudPreview = await agentCli(...cloud, ...cloudOutput, "--dry-run")
     expect(toon(cloudPreview)).toMatchObject({
       status: "preview",
       version,
       cloudActivation: "unverified",
     })
-    const cloudZip = join(directory, "candidate.zip")
+    // Neither the refusals nor the previews wrote a file.
     expect(await Bun.file(cloudZip).exists()).toBe(false)
+    await expect(stat(env.CODEX_HOME)).rejects.toMatchObject({ code: "ENOENT" })
+
     expect(toon(await agentCli(...cloud, ...cloudOutput))).toMatchObject({
       status: "exported",
       version,
@@ -200,13 +233,6 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     })
     expect(Buffer.from(await Bun.file(cloudZip).arrayBuffer())).toEqual(archiveBytes)
     await expect(stat(env.CODEX_HOME)).rejects.toMatchObject({ code: "ENOENT" })
-    expect(
-      toon(await agentCli("intent", "create", "--input", '{"objective":"old payload"}'), 2),
-    ).toMatchObject({ error: { code: 2 } })
-    expect(toon(await agentCli("intent", "create", "--objective", "   "), 2)).toMatchObject({
-      error: { code: 2 },
-    })
-    expect(toon(await agentCli("intent", "close"), 2)).toMatchObject({ error: { code: 2 } })
 
     // Keep redirected stdin open so a regression that tries to read it cannot succeed via EOF.
     const pendingInput = Bun.spawn([...command("holyagent-cli"), "intent", "create"], {
@@ -249,14 +275,15 @@ test("the packed npm package installs distinct human and structured agent CLIs",
           child.terminal?.close()
         }
       }
-      await tty(["--help"], help)
-      await tty(["--version"], agentVersion)
-      await tty(["intent", "create"], missing)
-      await tty(["setup"], agentSetup)
-      await tty(
-        [...cloud, "--output", "tty-preview.zip", "--dry-run"],
-        await agentCli(...cloud, "--output", "tty-preview.zip", "--dry-run"),
-      )
+      const preview = [...cloud, "--output", "tty-preview.zip", "--dry-run"]
+      const [, , , , printed] = await Promise.all([
+        tty(["--help"], help),
+        tty(["--version"], agentVersion),
+        tty(["intent", "create"], missing),
+        tty(["setup"], agentSetup),
+        agentCli(...preview),
+      ])
+      await tty(preview, printed)
     }
 
     // Record written by the bundled CLI in the published 0.3.3 tarball.
@@ -299,7 +326,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     const updated = { ...previous, objective: "Update the record at its new path", revision: 2 }
     expect(
       toon(await agentCli("intent", "update", "--objective", updated.objective, "--material")),
-    ).toMatchObject({ id: previous.id, objective: updated.objective, revision: 2 })
+    ).toMatchObject({ id: previous.id, revision: 2, changed: ["objective"] })
     expect(await Bun.file(file).json()).toEqual(updated)
 
     const corrupt = `${JSON.stringify({ ...updated, unrecognized: true }, null, 2)}\n`
@@ -377,7 +404,8 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       expect(
         toon(
           {
-            code: redirected.exitCode,
+            // `null` when a signal ended the run, which no expected code matches.
+            code: redirected.exitCode ?? -1,
             stdout: redirected.stdout.toString(),
             stderr: redirected.stderr.toString(),
           },

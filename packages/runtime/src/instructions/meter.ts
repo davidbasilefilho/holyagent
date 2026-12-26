@@ -6,7 +6,7 @@ import {
 } from "../cli/sessioncontext.ts"
 import { PI_REMINDERS, piRootCore } from "../hooks/pi-context.ts"
 import { CODEX_PROJECT_DOC_BYTES, CODEX_ROOT_TEXT } from "../setup/codex/assets.ts"
-import { ROOT_CORE } from "./claude-5.5/root-core.ts"
+import { ROOT_CORE } from "./claude-5.6/root-core.ts"
 import type { Family, PiFamily } from "./families.ts"
 
 /**
@@ -140,7 +140,7 @@ export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter 
     headroom: STATUS_HEADROOM,
     claudeRootFilled: claudeRoot !== undefined,
     rows: [
-      row("claude-5.5", "claude", [
+      row("claude-5.6", "claude", [
         ["root core", fill(ROOT_CORE)],
         ["takeover", fill(ROOT_TAKEOVER)],
         ["cloud identity", CLOUD_IDENTITY],
@@ -168,7 +168,7 @@ const n = (value: number): string => value.toLocaleString("en-US")
 /** The meter as plain text: one block per family and harness, each part's size and the room left. */
 export const renderMeterText = (meter: ContextMeter): string =>
   [
-    `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status where a status is injected (Codex injects none). Codex's row counts the bytes of its AGENTS.md against Codex's project_doc_max_bytes instead: Codex does not cut that file, and warns at session start when it is over.`,
+    `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status where a status is injected (Codex injects none). Codex's row counts the bytes of its AGENTS.md against Codex's project_doc_max_bytes instead: Codex does not cut that file, and warns at session start when it is over. The Pi rows name \`bun\` in their commands, as a session does when Bun is on the PATH; a session that finds Bun elsewhere, or no Bun, names the program's full path, so its core is longer by about that path.`,
     ...(meter.claudeRootFilled
       ? []
       : [

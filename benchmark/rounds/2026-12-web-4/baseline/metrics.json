@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r1",
+  "models": {
+    "claude-opus-5-5": {
+      "input": 988,
+      "output": 756314,
+      "cacheCreation": 1388071,
+      "cacheRead": 68276758,
+      "costUsd": 36.18558359999997,
+      "cacheCreation5m": 1234856,
+      "cacheCreation1h": 153215,
+      "thinking": 351803,
+      "outputNotInStream": 688171
+    }
+  },
+  "tokens": {
+    "input": 988,
+    "output": 756314,
+    "cacheCreation": 1388071,
+    "cacheRead": 68276758
+  },
+  "costUsd": 36.18558359999997,
+  "turns": 95,
+  "wakes": 8,
+  "wallMs": 2433958,
+  "rootActiveMs": 774945,
+  "waitMs": 1659013,
+  "apiMs": 7282170,
+  "calls": {
+    "root": 67,
+    "subagent": 410
+  },
+  "subagents": {
+    "spawned": 5,
+    "completed": 5,
+    "failed": 0,
+    "stopped": 0,
+    "unfinished": 0,
+    "byType": {
+      "general-purpose": 5
+    },
+    "resumed": 2,
+    "resumeFailed": 0
+  },
+  "agents": [
+    {
+      "agentId": "a78efe4607533aa17",
+      "type": "general-purpose",
+      "model": "claude-opus-5-5",
+      "calls": 88,
+      "input": 178,
+      "cacheCreation5m": 241549,
+      "cacheCreation1h": 0,
+      "cacheRead": 13149925,
+      "output": null,
+      "costUsd": 3.8384420000000006
+    },
+    {
+      "agentId": "a80cd0d2f676e860b",
+      "type": "general-purpose",
+      "model": "claude-opus-5-5",
+      "calls": 81,
+      "input": 164,
+      "cacheCreation5m": 240861,
+      "cacheCreation1h": 0,
+      "cacheRead": 11801579,
+      "output": null,
+      "costUsd": 3.5652767999999995
+    },
+    {
+      "agentId": "a79cb4ad9194ebf0d",
+      "type": "general-purpose",
+      "model": "claude-opus-5-5",
+      "calls": 73,
+      "input": 148,
+      "cacheCreation5m": 202165,
+      "cacheCreation1h": 0,
+      "cacheRead": 9464897,
+      "output": null,
+      "costUsd": 2.904396400000001
+    },
+    {
+      "agentId": "ae35bcdd6734e8fed",
+      "type": "general-purpose",
+      "model": "claude-opus-5-5",
+      "calls": 88,
+      "input": 180,
+      "cacheCreation5m": 266547,
+      "cacheCreation1h": 0,
+      "cacheRead": 14730982,
+      "output": null,
+      "costUsd": 4.279651399999999
+    },
+    {
+      "agentId": "a5d8edb240bf936fc",
+      "type": "general-purpose",
+      "model": "claude-opus-5-5",
+      "calls": 80,
+      "input": 164,
+      "cacheCreation5m": 283734,
+      "cacheCreation1h": 0,
+      "cacheRead": 12575546,
+      "output": null,
+      "costUsd": 3.9344352
+    }
+  ],
+  "parts": [
+    {
+      "turns": 48,
+      "rootActiveMs": 508631,
+      "waitMs": 1217309,
+      "calls": 344,
+      "costUsd": 15.575102600000013
+    },
+    {
+      "turns": 5,
+      "rootActiveMs": 12638,
+      "waitMs": 207977,
+      "calls": 60,
+      "costUsd": 3.1070433999999993
+    },
+    {
+      "turns": 7,
+      "rootActiveMs": 22779,
+      "waitMs": 2531,
+      "calls": 13,
+      "costUsd": 0.6016758000000001
+    },
+    {
+      "turns": 10,
+      "rootActiveMs": 31468,
+      "waitMs": 66635,
+      "calls": 25,
+      "costUsd": 1.2730768000000001
+    },
+    {
+      "turns": 1,
+      "rootActiveMs": 1913,
+      "waitMs": 48921,
+      "calls": 9,
+      "costUsd": 0.4811956000000001
+    },
+    {
+      "turns": 4,
+      "rootActiveMs": 9049,
+      "waitMs": 18089,
+      "calls": 5,
+      "costUsd": 0.26624420000000004
+    },
+    {
+      "turns": 8,
+      "rootActiveMs": 40106,
+      "waitMs": 96443,
+      "calls": 13,
+      "costUsd": 0.7259634
+    },
+    {
+      "turns": 11,
+      "rootActiveMs": 142654,
+      "waitMs": 740,
+      "calls": 7,
+      "costUsd": 0.33891820000000006
+    },
+    {
+      "turns": 1,
+      "rootActiveMs": 5707,
+      "waitMs": null,
+      "calls": 1,
+      "costUsd": 0.0529436
+    }
+  ],
+  "pricing": {
+    "streamUsd": 22.42216360000001,
+    "outputNotInStreamUsd": 13.76342
+  },
+  "permissionDenials": {
+    "total": 23,
+    "byTool": {
+      "Bash": 21,
+      "Write": 2
+    }
+  },
+  "idle": {
+    "thresholdMs": 60000,
+    "gaps": 2,
+    "totalMs": 193043,
+    "longestMs": 132389
+  }
+}

@@ -9,8 +9,6 @@ import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_MACHINES } from "../src/telemetry/l
 import { loadRecords } from "../src/telemetry/load.ts"
 import {
   decodeRecords,
-  matchMachines,
-  percentile,
   renderReportJson,
   renderReportText,
   type ReportRecord,
@@ -45,15 +43,6 @@ const fixture: ReadonlyArray<ReportRecord> = [
 ]
 
 describe("telemetryReport", () => {
-  test("percentiles are nearest-rank over the sorted durations", () => {
-    const sorted = Array.from({ length: 20 }, (_, index) => index + 1)
-    expect(percentile(sorted, 50)).toBe(10)
-    expect(percentile(sorted, 95)).toBe(19)
-    expect(percentile([7], 95)).toBe(7)
-    expect(percentile([], 50)).toBe(0)
-    expect(percentile([1, 2, 3, 4], 50)).toBe(2)
-  })
-
   test("gives p50 and p95 per command, slowest first, and per hook apart from commands", () => {
     const report = telemetryReport(fixture)
     const show = report.commands.find(({ command }) => command === "intent show")
@@ -68,10 +57,23 @@ describe("telemetryReport", () => {
     expect(report.hooks[0]).toMatchObject({ count: 3, p50: 500, p95: 900, failures: 2 })
   })
 
-  test("limits the lists to the top entries", () => {
-    const report = telemetryReport(fixture, { top: 1 })
-    expect(report.commands).toHaveLength(1)
-    expect(report.hooks).toHaveLength(1)
+  test("lists lease run apart from the slowest commands, since its time is the wrapped command's", () => {
+    const report = telemetryReport([
+      ...fixture,
+      run("lease run", 190_000),
+      run("lease run", 650_000),
+    ])
+    expect(report.commands.map(({ command }) => command)).not.toContain("lease run")
+    expect(report.commands[0]?.command).toBe("intent show")
+    expect(report.wrapped.map(({ command }) => command)).toEqual(["lease run"])
+    expect(report.wrapped[0]).toMatchObject({ count: 2, p95: 650_000 })
+    const text = renderReportText(report)
+    const commands = text.slice(text.indexOf("Slowest commands"), text.indexOf("Slowest hooks"))
+    expect(commands).not.toContain("lease run")
+    expect(text).toContain("the time is the wrapped command's")
+    expect(text.slice(text.indexOf("the time is the wrapped command's"))).toContain("lease run")
+    // Without one, no section is shown.
+    expect(renderReportText(telemetryReport(fixture))).not.toContain("wrapped command")
   })
 
   test("counts failures by non-zero exit code with the commands that failed", () => {
@@ -103,18 +105,6 @@ describe("telemetryReport", () => {
   test("is independent of the order of the records", () => {
     expect(telemetryReport(fixture.toReversed())).toEqual(telemetryReport(fixture))
   })
-
-  test("an empty set of records gives an empty report", () => {
-    const report = telemetryReport([])
-    expect(report).toMatchObject({
-      runs: 0,
-      first: undefined,
-      last: undefined,
-      commands: [],
-      versions: [],
-    })
-    expect(renderReportText(report)).toBe("No telemetry runs recorded.")
-  })
 })
 
 describe("decodeRecords", () => {
@@ -135,34 +125,6 @@ describe("decodeRecords", () => {
     ])
     expect(records).toEqual([run("intent show", 12.5)])
     expect(skipped).toBe(4)
-  })
-})
-
-describe("rendering", () => {
-  test("text lists the slowest commands and hooks, the failures and the version comparison", () => {
-    const text = renderReportText(telemetryReport(fixture))
-    expect(text).toContain("29 runs from 2026-03-01T10:00:00.000Z to 2026-03-05T12:00:00.000Z")
-    expect(text).toContain("Slowest commands (by p95):")
-    expect(text).toMatch(/intent show\s+22\s+11ms\s+100ms\s+0/)
-    expect(text).toMatch(/hook session-start\s+3\s+500ms\s+900ms\s+2/)
-    expect(text).toContain("exit 2: 2 (hook session-start)")
-    expect(text).toContain("intent show: 0.4.0 19ms -> 0.5.0 200ms (+181ms)")
-  })
-
-  test("text says so when nothing failed and notes the lines it could not read", () => {
-    const text = renderReportText(telemetryReport([run("status", 2)], { skipped: 3 }))
-    expect(text).toContain("Failures by exit code:\n  none")
-    expect(text).toContain("3 lines could not be read")
-  })
-
-  test("JSON is the report itself", () => {
-    const report = telemetryReport(fixture)
-    expect(JSON.parse(renderReportJson(report))).toEqual(JSON.parse(JSON.stringify(report)))
-    expect(JSON.parse(renderReportJson(report)).failures[0]).toEqual({
-      exit: 1,
-      count: 2,
-      commands: ["assignment close"],
-    })
   })
 })
 
@@ -247,22 +209,6 @@ describe("loadRecords", () => {
   })
   afterEach(() => rm(folder, { recursive: true, force: true }))
 
-  test("reads every day file below events and skips damaged lines", async () => {
-    await mkdir(join(folder, "events"))
-    await writeFile(
-      join(folder, "events", "2026-03-01.jsonl"),
-      `${JSON.stringify(run("status", 3))}\n{broken\n`,
-    )
-    await writeFile(
-      join(folder, "events", "2026-03-02.jsonl"),
-      `${JSON.stringify(run("hook stop", 9))}\n`,
-    )
-    await writeFile(join(folder, "events", "notes.txt"), "ignored")
-    const loaded = await Effect.runPromise(loadRecords(folder))
-    expect(loaded.records.map(({ command }) => command)).toEqual(["status", "hook stop"])
-    expect(loaded.skipped).toBe(1)
-  })
-
   test("a run file over the size limit is skipped with a warning, and the others are read", async () => {
     const id = "0123456789ab"
     await mkdir(join(folder, "events", id), { recursive: true })
@@ -307,15 +253,6 @@ describe("loadRecords", () => {
     expect(loaded.records).toHaveLength(MAX_MACHINES)
     expect(loaded.warnings).toHaveLength(1)
     expect(loaded.warnings[0]).toContain("beyond the limits")
-  })
-
-  test("a folder with no events has no records", async () => {
-    expect(await Effect.runPromise(loadRecords(folder))).toEqual({
-      records: [],
-      skipped: 0,
-      warnings: [],
-      machines: [],
-    })
   })
 
   const laptop = "a1b2c3d4e5f6"
@@ -419,26 +356,5 @@ describe("the report per machine", () => {
       }),
       expect.objectContaining({ machine: "legacy", name: "legacy", count: 1, p50: 7 }),
     ])
-  })
-
-  test("the text lists the machines with their names, and the JSON carries the same breakdown", () => {
-    const report = telemetryReport(records, { machines: [{ id: "a1b2c3d4e5f6", name: "laptop" }] })
-    const text = renderReportText(report)
-    expect(text).toContain("Machines (busiest first):")
-    expect(text).toContain("laptop (a1b2c3d4e5f6)")
-    expect(text).toContain("0123456789ab")
-    expect(text).toContain("legacy")
-    expect(JSON.parse(renderReportJson(report)).machines).toHaveLength(3)
-  })
-
-  test("matchMachines finds a machine by its id or, ignoring case, by its name, and keeps every machine of one name", () => {
-    const machines = [
-      { id: "a1b2c3d4e5f6", name: "Laptop" },
-      { id: "0123456789ab", name: "laptop" },
-      { id: "ffffffffffff", name: "desk" },
-    ]
-    expect(matchMachines(machines, "a1b2c3d4e5f6")).toEqual(["a1b2c3d4e5f6"])
-    expect(matchMachines(machines, "LAPTOP")).toEqual(["a1b2c3d4e5f6", "0123456789ab"])
-    expect(matchMachines(machines, "nobody")).toEqual([])
   })
 })

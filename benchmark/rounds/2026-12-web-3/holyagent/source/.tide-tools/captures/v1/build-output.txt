@@ -1,0 +1,30 @@
+$ next build
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 31ms
+Warning: Ignoring extra certs from `/root/.ccr/ca-bundle.crt`, load failed: error:80000002:system library::No such file or directory
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 119ms
+  Running TypeScript ...
+  Finished TypeScript in 2.0s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/9) ...
+  Generating static pages using 3 workers (2/9) 
+  Generating static pages using 3 workers (4/9) 
+  Generating static pages using 3 workers (6/9) 
+✓ Generating static pages using 3 workers (9/9) in 366ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /icon.svg
+├ ○ /vision/1
+├ ○ /vision/2
+├ ○ /vision/3
+├ ○ /vision/4
+└ ○ /vision/5
+
+
+○  (Static)  prerendered as static content
+

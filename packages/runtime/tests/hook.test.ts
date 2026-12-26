@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { readdirSync } from "node:fs"
 import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -55,49 +54,7 @@ const start = (session: string, over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-const launch = (session: string, input: Record<string, unknown> = {}) => ({
-  session_id: session,
-  hook_event_name: "PreToolUse",
-  tool_name: "Agent",
-  tool_input: { description: "look", prompt: "Look at the parser.", ...input },
-})
-
-describe("the removed model guard", () => {
-  test("the CLI has no model-guard hook: it denies no launch, on the root's own model or any other, and runs no command", async () => {
-    expect((await hook("session-start", start("cli-1", { model: "claude-opus-5-5" }))).code).toBe(0)
-    for (const input of [
-      { subagent_type: "general-purpose" },
-      { subagent_type: "general-purpose", model: "opus" },
-      { subagent_type: "general-purpose", model: "sonnet" },
-      { prompt: "Same model because: it needs the full conversation." },
-    ]) {
-      const result = await hook("model-guard", launch("cli-1", input))
-      expect(result.code).toBe(2)
-      expect(result.stdout).toBe("")
-      expect(result.stderr).toContain("Unknown command hook model-guard")
-    }
-    const switched = await hook("model-guard", {
-      session_id: "cli-1",
-      hook_event_name: "PostModelSwitch",
-      to_model: "sonnet",
-    })
-    expect(switched.code).toBe(2)
-    expect(switched.stderr).toContain("Unknown command hook model-guard")
-  })
-
-  test("session-start says the same with the model as without it, and leaves no record of the model", async () => {
-    const without = await hook("session-start", start("cli-5"))
-    const withModel = await hook("session-start", start("cli-6", { model: "claude-opus-5-5" }))
-    expect(withModel).toEqual(without)
-    expect(without.code).toBe(0)
-    // The record the guard kept in the temporary folder is not written any more.
-    expect(
-      readdirSync(home, { recursive: true, encoding: "utf8" }).filter((name) =>
-        /model/i.test(name),
-      ),
-    ).toEqual([])
-  })
-
+describe("the hook input", () => {
   test("a model field of any shape leaves every hook working", async () => {
     for (const odd of [5, null, { id: "opus" }, ["opus"], "", "opus"]) {
       const result = await hook("session-start", start("cli-7", { model: odd, to_model: odd }))

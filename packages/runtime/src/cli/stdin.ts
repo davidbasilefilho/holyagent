@@ -1,3 +1,4 @@
+import { readStdin } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
 import { StdinMissing } from "./errors.ts"
@@ -7,7 +8,7 @@ export const stdin = Effect.suspend(() =>
   process.stdin.isTTY
     ? Effect.fail(new StdinMissing({ reason: "stdin is a terminal" }))
     : Effect.tryPromise({
-        try: () => Bun.stdin.text(),
+        try: () => readStdin(),
         catch: (cause) => new StdinMissing({ reason: String(cause) }),
       }),
 )

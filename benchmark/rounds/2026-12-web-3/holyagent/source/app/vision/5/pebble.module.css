@@ -1,0 +1,599 @@
+/*
+ * A pebble: an organic rounded shape in its category tone (set by tones.module.css), outlined in
+ * the tone's dark edge so it reads against every surface. Water rises inside it as focus time
+ * is spent. All motion is transform or opacity and only under no-preference.
+ */
+
+.pebble {
+  --shape: 38px 52px 44px 56px / 44px 36px 50px 40px;
+  position: relative;
+  display: block;
+  height: 100%;
+  border: 2px solid var(--edge);
+  border-radius: var(--shape);
+  background: var(--fill);
+  color: var(--ink);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.55),
+    inset 0 -4px 0 rgb(43 18 65 / 0.1);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transform-origin: 50% 80%;
+  transition: opacity 180ms ease;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 180ms ease,
+      transform 260ms var(--spring);
+  }
+}
+
+.shape0 {
+  --shape: 38px 52px 44px 56px / 44px 36px 50px 40px;
+}
+
+.shape1 {
+  --shape: 54px 36px 56px 40px / 38px 50px 40px 54px;
+}
+
+.shape2 {
+  --shape: 44px 58px 36px 52px / 52px 40px 46px 36px;
+}
+
+.shape3 {
+  --shape: 56px 40px 50px 34px / 40px 54px 36px 48px;
+}
+
+.pebble[data-layout="pile"] {
+  min-height: 92px;
+  touch-action: pan-x;
+  transform: rotate(var(--tilt, 0deg));
+
+  &[data-pressed] {
+    transform: rotate(0deg) scale(1.03, 0.94);
+  }
+}
+
+.pebble[data-pressed] {
+  transform: scale(1.025, 0.94);
+}
+
+.pebble[data-lifted] {
+  opacity: 0.4;
+}
+
+.pebble[data-active] {
+  border-width: 3px;
+}
+
+.pebble[data-anim="pop"] {
+  animation: appear 220ms ease both;
+}
+
+.pebble[data-anim="settle"] {
+  animation: appear 220ms ease both;
+}
+
+.pebble[data-anim="nudge"] {
+  animation: appear 220ms ease both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pebble[data-anim="pop"] {
+    animation: pop 340ms var(--spring) both;
+  }
+
+  .pebble[data-anim="settle"] {
+    animation: settle 380ms var(--spring) both;
+  }
+
+  .pebble[data-anim="nudge"] {
+    animation: nudge 300ms ease both;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0.2;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes settle {
+  0% {
+    transform: translateY(-12px) scale(1.05, 0.93);
+  }
+
+  45% {
+    transform: translateY(2px) scale(0.97, 1.05);
+  }
+
+  75% {
+    transform: translateY(-1px) scale(1.01, 0.99);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes nudge {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  25% {
+    transform: translateX(-7px);
+  }
+
+  75% {
+    transform: translateX(7px);
+  }
+}
+
+/* The water. Its level is the share of planned time already focused, set as --level. */
+
+.clip {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.water {
+  position: absolute;
+  inset: 0;
+  background: var(--deep);
+  transform: translateY(calc((1 - var(--level, 0)) * 100%));
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 320ms linear;
+  }
+}
+
+.water[data-empty] {
+  opacity: 0;
+}
+
+.wave {
+  position: absolute;
+  top: -7px;
+  right: -28px;
+  left: -28px;
+  height: 8px;
+  background: var(--deep);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 8'%3E%3Cpath d='M0 8V4c4-4 10-4 14 0s10 4 14 0v4Z'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 28px 8px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 8'%3E%3Cpath d='M0 8V4c4-4 10-4 14 0s10 4 14 0v4Z'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 28px 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pebble[data-running] .wave {
+    animation: drift 2.4s linear infinite;
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(28px);
+  }
+}
+
+/* The inside: checkbox, text, focus button and menu in one row. */
+
+.content {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  height: 100%;
+  padding: 8px 8px 8px 12px;
+}
+
+.pebble[data-size="xs"] .content,
+.pebble[data-size="sm"] .content {
+  align-items: center;
+  padding-block: 0;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+/* In the pile there is little width: the title takes all of it and the buttons sit under it. */
+.pebble[data-layout="pile"][data-size] .content {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 4px;
+  align-items: start;
+  padding: 10px 10px 10px 12px;
+}
+
+.pebble[data-layout="pile"][data-size] .actions {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+
+.pebble[data-layout="pile"][data-size] .meta {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  padding-right: 40px;
+  overflow: visible;
+  clip-path: none;
+  align-content: center;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.pebble[data-layout="pile"][data-active] .meta {
+  padding-right: 76px;
+}
+
+.pebble[data-layout="pile"][data-size] .title {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &[data-checked] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 240ms var(--spring);
+
+    &:active {
+      transform: scale(0.85);
+    }
+  }
+}
+
+.checkMark {
+  display: inline-flex;
+
+  &[data-starting-style] {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      transform 240ms var(--spring),
+      opacity 140ms ease;
+
+    &[data-starting-style] {
+      transform: scale(0.4);
+    }
+  }
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: var(--w-semi);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.pebble[data-size="xs"] .title,
+.pebble[data-size="sm"] .title {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.pebble[data-done] .title {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
+.metaIcon {
+  flex: none;
+}
+
+/* A 15 minute pebble has room for the title only; the times stay for screen readers. */
+.pebble[data-size="xs"] .meta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pebble[data-size="sm"] .meta {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.pebble[data-size="sm"] .meta > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The end time already says the length, so a 30 minute pebble keeps it for screen readers only
+   and the time range stays whole. */
+.pebble[data-size="sm"][data-layout="stream"] .meta > span:nth-of-type(2) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.notes {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.clock {
+  flex: none;
+  padding-inline: 4px;
+  font-size: 1.0625rem;
+  font-weight: var(--w-heavy);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.clockLine {
+  font-size: 1.375rem;
+  font-weight: var(--w-heavy);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 0;
+  }
+
+  &[data-popup-open] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: rgb(43 18 65 / 0.14);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 240ms var(--spring);
+
+    &:active {
+      transform: scale(0.85);
+    }
+  }
+}
+
+.pebble[data-size="xs"] .action {
+  width: 26px;
+  height: 26px;
+}
+
+/* Below 300 px the stream pebbles keep the checkbox and the title; see today.module.css. */
+@container pebble (max-width: 299px) {
+  .pebble:not([data-layout="pile"]) .actions {
+    display: none;
+  }
+
+  .pebble:not([data-layout="pile"]) .content {
+    gap: 2px;
+    padding-inline: 8px 6px;
+  }
+
+  .pebble:not([data-layout="pile"]) .check {
+    width: 22px;
+    height: 22px;
+  }
+
+  .pebble:not([data-layout="pile"]) .body {
+    padding-inline: 4px;
+  }
+
+  .pebble:not([data-layout="pile"]) .title {
+    font-size: 0.9375rem;
+  }
+
+  .pebble:not([data-layout="pile"]) .meta {
+    column-gap: 4px;
+    font-size: 0.75rem;
+  }
+
+  .pebble[data-layout="pile"] .meta > span {
+    white-space: nowrap;
+  }
+}
+
+/* The copy under the pointer while dragging. */
+
+.clone {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  height: auto;
+  min-height: 0;
+  cursor: grabbing;
+  pointer-events: none;
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.55),
+    inset 0 -4px 0 rgb(43 18 65 / 0.1),
+    0 10px 0 rgb(43 18 65 / 0.22);
+  will-change: transform;
+  transition: none;
+}
+
+.clone .content {
+  align-items: center;
+}
+
+/* The menu of one pebble. */
+
+.positioner {
+  z-index: 70;
+}
+
+.menu {
+  min-width: 232px;
+  padding: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 24px 28px 24px 28px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 6px 0 rgb(43 18 65 / 0.2);
+  transform-origin: var(--transform-origin);
+  transition: opacity 140ms ease;
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 140ms ease,
+      transform 260ms var(--spring);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      transform: scale(0.82);
+    }
+  }
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 16px;
+  font-weight: var(--w-semi);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+
+  &[data-highlighted] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+}
+
+.itemDanger {
+  color: var(--danger);
+
+  &[data-highlighted] {
+    background: var(--danger);
+    color: var(--paper);
+  }
+}

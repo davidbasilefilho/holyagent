@@ -1,0 +1,347 @@
+/*
+ * The dial. Tokens come from .theme on the page root. All motion here is slow and soft:
+ * arcs draw in with stroke-dashoffset, the highlight beam turns, and a glow breathes while
+ * the timer runs. Under prefers-reduced-motion arcs simply appear and nothing pulses.
+ */
+
+.box {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, max(20rem, calc(100dvh - 15rem)), 780px);
+  aspect-ratio: 1;
+}
+
+.svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.center > * {
+  pointer-events: auto;
+}
+
+/* A name tag for the arc under the mouse; it stays inside the dial's box. */
+.peek {
+  position: absolute;
+  top: var(--y);
+  left: clamp(5.5rem, var(--x), calc(100% - 5.5rem));
+  z-index: 2;
+  display: grid;
+  gap: 1px;
+  width: max-content;
+  max-width: 11rem;
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #123349;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: peekIn 220ms var(--ease-soft) both;
+}
+
+.peekTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.peekTime {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--cyan);
+}
+
+@keyframes peekIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Rings, ticks and hour numerals */
+
+.track {
+  fill: none;
+  stroke: #0a2132;
+  stroke-linecap: round;
+}
+
+.trailTrack {
+  fill: none;
+  stroke: #0d2a3c;
+  stroke-linecap: round;
+}
+
+.ripple {
+  fill: none;
+  stroke: rgba(127, 243, 255, 0.08);
+  stroke-width: 1;
+}
+
+.minorTicks {
+  fill: none;
+  stroke: #3a7088;
+  stroke-width: 1;
+}
+
+.hourTicks {
+  fill: none;
+  stroke: #7fb0c3;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.hourLabel {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  fill: var(--text-mid);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.moonMark {
+  fill: none;
+  stroke: var(--cyan);
+  opacity: 0.85;
+}
+
+@container (max-width: 559px) {
+  .hourLabel {
+    font-size: 19px;
+  }
+
+  .hourLabel:not([data-keep]) {
+    display: none;
+  }
+}
+
+/* The highlight that turns to the chosen task */
+
+.beam {
+  transform-origin: 300px 300px;
+  transition:
+    transform 650ms var(--ease),
+    opacity 450ms var(--ease-soft);
+}
+
+/* Task arcs: an outlined vessel that fills like a rising tide */
+
+.arc {
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 450ms var(--ease-soft);
+}
+
+.arc[data-done] {
+  opacity: 0.62;
+}
+
+.arc[data-dragging] {
+  opacity: 0.3;
+}
+
+.hit {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+.halo {
+  fill: none;
+  stroke: #ffffff;
+  opacity: 0;
+  transition: opacity 350ms var(--ease-soft);
+}
+
+.arc[data-selected] .halo {
+  opacity: 0.2;
+}
+
+.arc:focus-visible .halo {
+  opacity: 1;
+}
+
+.vessel {
+  fill: none;
+}
+
+.hollow {
+  stroke: #071a29;
+}
+
+.tint {
+  opacity: 0.2;
+  transition: opacity 350ms var(--ease-soft);
+}
+
+@media (hover: hover) {
+  .arc:hover .tint {
+    opacity: 0.34;
+  }
+}
+
+.tide {
+  transition: stroke-dasharray 1s linear;
+}
+
+.glow {
+  fill: none;
+  opacity: 0.45;
+}
+
+/* The sweep that grows from where the session began to now */
+
+.sweep {
+  stroke: var(--cyan);
+  transition: stroke-dasharray 1s linear;
+}
+
+.sweepGlow {
+  stroke: var(--cyan);
+  opacity: 0.55;
+  transition: stroke-dasharray 1s linear;
+}
+
+.trail {
+  stroke: var(--cyan);
+  opacity: 0.34;
+}
+
+.hand {
+  transform-origin: 300px 300px;
+  transition:
+    transform 1s linear,
+    opacity 600ms var(--ease-soft);
+}
+
+.hand line {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.hand circle {
+  fill: var(--text);
+  stroke: var(--ground);
+  stroke-width: 3;
+}
+
+.hand[data-outside] {
+  opacity: 0.45;
+}
+
+/* The preview of where a dragged or keyboard-moved task would land */
+
+.ghost {
+  outline: none;
+}
+
+.ghostHalo {
+  stroke: #ffffff;
+  opacity: 0.85;
+}
+
+.ghostBody {
+  opacity: 0.8;
+}
+
+/* Draw-in. Two identical animations let a moved arc draw again without remounting. */
+
+.drawA {
+  animation: drawA 700ms var(--ease) var(--delay, 0ms) both;
+}
+
+.drawB {
+  animation: drawB 700ms var(--ease) var(--delay, 0ms) both;
+}
+
+@keyframes drawA {
+  from {
+    stroke-dashoffset: var(--hidden);
+  }
+  to {
+    stroke-dashoffset: var(--shown);
+  }
+}
+
+@keyframes drawB {
+  from {
+    stroke-dashoffset: var(--hidden);
+  }
+  to {
+    stroke-dashoffset: var(--shown);
+  }
+}
+
+.pulse {
+  animation: breathe 3.8s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawA,
+  .drawB {
+    animation: appear 160ms linear var(--delay, 0ms) both;
+  }
+
+  .pulse {
+    animation: none;
+  }
+
+  .beam,
+  .hand,
+  .tide,
+  .sweep,
+  .sweepGlow {
+    transition: none;
+  }
+
+  .arc,
+  .halo,
+  .tint {
+    transition-duration: 120ms;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

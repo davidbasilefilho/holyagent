@@ -1,0 +1,366 @@
+/* The dial: a clock face for the day. Everything here is a child of the page root's theme. */
+
+.dial {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  margin: 0 auto;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rotor {
+  transform-origin: 320px 320px;
+  transition: transform var(--turn) var(--ease);
+}
+
+.face {
+  fill: var(--face);
+}
+
+.track {
+  fill: none;
+  stroke: var(--raised);
+  stroke-width: 52px;
+}
+
+.tick,
+.tickMajor {
+  stroke: var(--ink-soft);
+  stroke-linecap: round;
+}
+
+.tick {
+  stroke-width: 1.5px;
+  opacity: 0.6;
+}
+
+.tickMajor {
+  stroke-width: 2.5px;
+}
+
+.dot {
+  fill: var(--ink-soft);
+  opacity: 0.55;
+}
+
+.hourLabel {
+  fill: var(--ink-soft);
+  font-size: 22px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.orbit {
+  transform-origin: 320px 320px;
+  transition: transform var(--turn) var(--ease);
+}
+
+.upright {
+  transition: transform var(--turn) var(--ease);
+}
+
+/* Task arcs. Each is a dashed circle: `--rot` turns it into place and `--len` is its length. */
+.arc {
+  cursor: grab;
+  outline: none;
+}
+
+.shape {
+  fill: none;
+  transform-origin: 320px 320px;
+  transform: rotate(calc(var(--rot) * 1deg));
+  stroke-dasharray: var(--len) 4000;
+  transition:
+    transform var(--turn) var(--ease),
+    stroke-dasharray var(--turn) var(--ease),
+    opacity var(--fade) ease;
+}
+
+.dial[data-dragging] .shape {
+  transition: none;
+}
+
+.dial[data-dragging] .arc {
+  cursor: grabbing;
+}
+
+.draw {
+  animation: draw var(--turn) var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw {
+    animation: fade-in var(--fade) ease both;
+    animation-delay: 0ms;
+  }
+}
+
+.body {
+  stroke: var(--cat);
+  stroke-width: 44px;
+}
+
+.halo {
+  stroke: var(--ink);
+  stroke-width: 53px;
+  opacity: 0;
+}
+
+.arc[data-selected] .halo {
+  opacity: 1;
+}
+
+.hollow {
+  stroke: var(--raised);
+  stroke-width: 36px;
+}
+
+.arc[data-moving] .body,
+.arc[data-moving] .hollow {
+  opacity: 0.3;
+}
+
+.focusOuter,
+.focusGap {
+  display: none;
+}
+
+.focusOuter {
+  stroke: var(--ink);
+  stroke-width: 68px;
+}
+
+.focusGap {
+  stroke: var(--ground);
+  stroke-width: 60px;
+}
+
+.arc:focus-visible .focusOuter,
+.arc:focus-visible .focusGap {
+  display: inline;
+}
+
+.groove {
+  stroke: var(--ground);
+  stroke-width: 13px;
+  stroke-linecap: round;
+}
+
+.filled {
+  stroke: var(--amber);
+  stroke-width: 9px;
+  stroke-linecap: round;
+}
+
+.hit {
+  stroke: transparent;
+  stroke-width: 66px;
+  pointer-events: stroke;
+  touch-action: none;
+}
+
+.badge {
+  fill: var(--ground);
+  font-size: 21px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.arc[data-done] .badge {
+  fill: var(--cat);
+}
+
+/* The preview of a drop: a ghost arc, hatched when it would overlap another task. */
+.ghost {
+  pointer-events: none;
+}
+
+.ghostBody {
+  stroke: var(--cat);
+  stroke-width: 44px;
+  opacity: 0.7;
+}
+
+.ghostHalo {
+  stroke: var(--ink);
+  stroke-width: 54px;
+  opacity: 0.9;
+}
+
+.ghost[data-conflict] .ghostBody {
+  stroke: url(#nocturne-hatch);
+  opacity: 1;
+}
+
+.ghost[data-mode="pointer"] .shape {
+  transition: none;
+}
+
+.ghost[data-mode="keyboard"] .shape {
+  transition: transform var(--quick) ease;
+}
+
+.hatchBase {
+  fill: var(--ground);
+}
+
+.hatchLine {
+  stroke: var(--ink);
+  stroke-width: 4px;
+}
+
+/* The hands: the moon rides the now position, and amber sweeps the running focus session. */
+.hand {
+  transform-origin: 320px 320px;
+  transition: transform calc(var(--turn) * 1.6) linear;
+}
+
+.nowLine {
+  stroke: var(--ink);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+
+.moon {
+  fill: var(--ink);
+  stroke: var(--ground);
+  stroke-width: 3px;
+}
+
+.sweep {
+  transition: transform 260ms linear;
+}
+
+.sweepShadow {
+  stroke: var(--ground);
+  stroke-width: 9px;
+  stroke-linecap: round;
+}
+
+.sweepLine {
+  stroke: var(--amber);
+  stroke-width: 4px;
+  stroke-linecap: round;
+}
+
+.sweepHead {
+  fill: var(--amber);
+  stroke: var(--ground);
+  stroke-width: 3px;
+}
+
+.sweep[data-paused] .sweepLine {
+  stroke-dasharray: 3 7;
+}
+
+/* The readout in the middle of the dial, sized from the dial's own width. */
+.center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.centerInner {
+  display: grid;
+  justify-items: center;
+  gap: 1.4cqw;
+  width: 52cqw;
+}
+
+.centerLabel {
+  margin: 0;
+  font-size: max(0.8125rem, 2.5cqw);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.centerValue {
+  margin: 0;
+  font-size: 12.4cqw;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.centerValue[data-kind="clock"] {
+  font-size: 9.4cqw;
+}
+
+.centerValue[data-kind="word"] {
+  font-size: 8cqw;
+}
+
+.centerInner[data-state="running"] .centerValue,
+.centerInner[data-state="running"] .centerLabel {
+  color: var(--amber);
+}
+
+.centerInner[data-state="paused"] .centerLabel {
+  color: var(--amber);
+}
+
+.centerSub {
+  display: -webkit-box;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: max(0.9375rem, 3cqw);
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* A very small dial (a phone at 200% zoom) has no room for the title under the countdown; the
+   details panel and the live region carry it. */
+@container (max-width: 300px) {
+  .centerSub {
+    display: none;
+  }
+}
+
+.conflict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}

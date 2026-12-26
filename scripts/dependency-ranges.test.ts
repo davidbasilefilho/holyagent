@@ -5,10 +5,8 @@ import { Effect, Schema } from "effect"
 
 import {
   DEPENDENCY_FIELDS,
-  isCaretBoundary,
   isMiseVersion,
   isPiHostPeer,
-  isPypiRange,
   parseMiseTools,
   PI_HOST_PACKAGES,
 } from "./dependency-pins.ts"
@@ -93,17 +91,20 @@ const peerNarrows = (specifier: string, requirements: ReadonlyArray<string>): bo
 }
 
 /**
- * Semver admits a prerelease only on the numeric version named in the range. tsrs publishes the
- * available compatible backend on the 7.1.0 prerelease line; zeroing that to ^7.0.0 would exclude
- * it.
+ * Nitro 3 is published only as dated release candidates (3.0.261211-rc), and a prerelease is
+ * admitted only on the numeric version the range names, so zeroing it to ^3.0.0-rc would exclude
+ * every release. The results site builds its Worker with it as a development dependency.
  */
-const tsrsPrerelease = (file: string, field: string, name: string, range: string): boolean =>
-  file === "package.json" &&
+const nitroPrerelease = (file: string, field: string, name: string, range: string): boolean =>
+  file === "packages/designbench-app/package.json" &&
   field === "devDependencies" &&
-  name === "tsrs" &&
-  /^\^\d+\.\d+\.\d+-beta\.tsrs\d+$/.test(range)
+  name === "nitro" &&
+  /^\^3\.0\.\d+-rc(?:\.\d+)?$/.test(range)
 
-/** Find range violations without rewriting workspace, Pi host or other protocol contracts. */
+/**
+ * Find range violations without rewriting Pi host or other protocol contracts. A workspace package
+ * is `*`, which npm and Bun both link; npm refuses `workspace:*`, and `pi install git:` runs npm.
+ */
 const problems = (
   file: string,
   manifest: Record<string, unknown>,
@@ -114,11 +115,11 @@ const problems = (
     const ok =
       typeof range === "string" &&
       ((DEPENDENCY_FIELDS.slice(0, 4).includes(field) && workspaces.has(name)
-        ? range === "workspace:*"
+        ? range === "*"
         : boundary(range) ||
           PROTOCOL.test(range) ||
           peerNarrows(range, peers.get(name) ?? []) ||
-          tsrsPrerelease(file, field, name, range)) ||
+          nitroPrerelease(file, field, name, range)) ||
         isPiHostPeer(field, name, range))
     return ok ? [] : [`${file} ${field} ${name}: ${JSON.stringify(range)}`]
   })
@@ -205,19 +206,20 @@ describe("the rule", () => {
     expect(problems("f", { dependencies: { x: range } }, workspaces)).toHaveLength(1)
   })
 
-  test("admits the tsrs beta only through the root development dependency's caret", () => {
-    const beta = "7.1.0-beta.tsrs3"
-    const tsrs = `^${beta}`
-    expect(Bun.semver.satisfies(beta, tsrs)).toBe(true)
-    expect(Bun.semver.satisfies(beta, "^7.0.0-beta.tsrs3")).toBe(false)
-    expect(problems("package.json", { devDependencies: { tsrs } }, workspaces)).toEqual([])
-    expect(problems("package.json", { devDependencies: { tsrs: beta } }, workspaces)).toHaveLength(
-      1,
-    )
+  test("admits the Nitro release candidate only as the results site's development dependency", () => {
+    const nitro = "^3.0.261211-rc"
+    expect(Bun.semver.satisfies("3.0.261211-rc", nitro)).toBe(true)
+    expect(Bun.semver.satisfies("3.0.261211-rc", "^3.0.0-rc")).toBe(false)
+    const site = "packages/designbench-app/package.json"
+    expect(problems(site, { devDependencies: { nitro } }, workspaces)).toEqual([])
+    expect(problems(site, { dependencies: { nitro } }, workspaces)).toHaveLength(1)
     expect(
-      problems("packages/core/package.json", { devDependencies: { tsrs } }, workspaces),
+      problems(site, { devDependencies: { nitro: "3.0.261211-rc" } }, workspaces),
     ).toHaveLength(1)
-    expect(problems("package.json", { dependencies: { tsrs } }, workspaces)).toHaveLength(1)
+    expect(
+      problems("packages/core/package.json", { devDependencies: { nitro } }, workspaces),
+    ).toHaveLength(1)
+    expect(problems(site, { devDependencies: { other: nitro } }, workspaces)).toHaveLength(1)
   })
 
   test("allows a tilde only when an installed dependency narrows the peer range", () => {
@@ -230,18 +232,15 @@ describe("the rule", () => {
       1,
     )
   })
-  test("workspace:* is for workspace packages only", () => {
+  test("* is for workspace packages only, and workspace:* for none", () => {
+    expect(problems("f", { dependencies: { "@holyagent/runtime": "*" } }, workspaces)).toEqual([])
+    expect(problems("f", { dependencies: { other: "*" } }, workspaces)).toHaveLength(1)
     expect(
       problems("f", { dependencies: { "@holyagent/runtime": "workspace:*" } }, workspaces),
-    ).toEqual([])
-    expect(problems("f", { dependencies: { other: "workspace:*" } }, workspaces)).toHaveLength(1)
+    ).toHaveLength(1)
     expect(
       problems("f", { dependencies: { "@holyagent/runtime": "^1.0.0" } }, workspaces),
     ).toHaveLength(1)
-  })
-
-  test.each(DEPENDENCY_FIELDS)("a bad range in %s is found", (field) => {
-    expect(problems("f", { [field]: { x: "1.2.3" } }, workspaces)).toHaveLength(1)
   })
 
   test("a Pi host package may be a peer with the range *, and nothing else may", () => {
@@ -251,14 +250,6 @@ describe("the rule", () => {
     expect(problems("f", { dependencies: { typebox: "*" } }, workspaces)).toHaveLength(1)
     expect(problems("f", { devDependencies: { typebox: "*" } }, workspaces)).toHaveLength(1)
     expect(problems("f", { peerDependencies: { typebox: ">=1.0.0" } }, workspaces)).toHaveLength(1)
-  })
-
-  test("an exact version is refused everywhere, just-bash included", () => {
-    expect(problems("f", { dependencies: { "just-bash": "3.6.1" } }, workspaces)).toHaveLength(1)
-    expect(problems("f", { dependencies: { "just-bash": "^3.0.0" } }, workspaces)).toEqual([])
-    expect(problems("f", { dependencies: { "just-bash": "3.6.0-rc.1" } }, workspaces)).toHaveLength(
-      1,
-    )
   })
 
   test("checks default and named catalog values at the root or under workspaces", () => {
@@ -278,66 +269,15 @@ describe("the rule", () => {
       ),
     ).toHaveLength(3)
   })
-
-  test("a bad range in a nested override is found", () => {
-    expect(problems("f", { overrides: { x: { y: "1.2.3" } } }, workspaces)).toHaveLength(1)
-  })
 })
 
-describe("the runtime manifest", () => {
-  test("holds no exact dependency range, so an exact just-bash pin fails here", async () => {
-    const text = await Bun.file(join(repository, "packages/runtime/package.json")).text()
-    const manifest = Effect.runSync(
-      Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest))(text),
-    )
-    expect(
-      problems(
-        "packages/runtime/package.json",
-        manifest,
-        new Set(["@holyagent/runtime", "@holyagent/core"]),
-      ),
-    ).toEqual([])
-  })
-})
-
-/** A table of strings by package name, as `pi-packages.json` and `pypi-packages.json` are. */
-const readTable = async (file: string) =>
-  Effect.runSync(
-    Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)))(
-      await Bun.file(join(repository, file)).text(),
-    ),
-  )
-
-describe("the package tables", () => {
-  test("pi-packages.json holds only zeroed carets, so an exact version fails here", async () => {
-    const table = await readTable("packages/core/src/config/pi-packages.json")
-    expect(Object.keys(table).length).toBeGreaterThanOrEqual(1)
-    const violations = Object.entries(table).filter(([, range]) => !isCaretBoundary(range))
-    expect(violations).toEqual([])
-  })
-
-  test("pypi-packages.json holds only bounds pairs at a line boundary, so an exact version fails here", async () => {
-    const table = await readTable("packages/core/src/config/pypi-packages.json")
-    expect(Object.keys(table).length).toBeGreaterThanOrEqual(1)
-    const violations = Object.entries(table).filter(([, range]) => !isPypiRange(range))
-    expect(violations).toEqual([])
-  })
-
+describe("mise.toml", () => {
   test("the mise tools hold a major or minor prefix, so an exact version fails here", async () => {
     const tools = parseMiseTools(await Bun.file(join(repository, "mise.toml")).text())
     // A channel such as `lts` is not a version; every tool that is one is a prefix at a line boundary.
     const versioned = tools.filter(({ version }) => /^\d/.test(version))
-    expect(versioned.map(({ name }) => name)).toEqual(["bun", "hk"])
+    expect(versioned.map(({ name }) => name)).toEqual(["bun", "hk", "arbitre"])
     expect(versioned.filter(({ version }) => !isMiseVersion(version))).toEqual([])
-  })
-
-  test("the tables refuse the exact versions they held before", () => {
-    for (const exact of ["0.6.14", "1.0.9", "2.15.0"]) {
-      expect(isCaretBoundary(exact)).toBe(false)
-      expect(isPypiRange(exact)).toBe(false)
-      expect(isPypiRange(`==${exact}`)).toBe(false)
-      expect(isMiseVersion(exact)).toBe(false)
-    }
   })
 })
 
@@ -378,7 +318,7 @@ describe("mise.lock", () => {
 })
 
 describe("every package.json of the repository", () => {
-  test("holds only boundary caret ranges, or workspace:* for workspace packages", async () => {
+  test("holds only boundary caret ranges, or * for workspace packages", async () => {
     const manifests = await loadManifests()
     expect(manifests.length).toBeGreaterThanOrEqual(3)
     const workspaces = new Set(

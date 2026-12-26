@@ -1,0 +1,210 @@
+/*
+ * Nocturne tokens and the few pieces every component shares: buttons, chips, the hidden text
+ * helper. The custom properties live on `.theme`, which the page root and every portaled popup
+ * carry, so a dialog (rendered outside the root) still gets the same night.
+ */
+
+.theme {
+  color-scheme: dark;
+
+  /* Surfaces: a deep indigo night, lifted a little for each layer. */
+  --ground: #191c4b;
+  --face: #1f2358;
+  --raised: #252a70;
+  --raised-hi: #2e3484;
+  --hairline: rgb(185 190 255 / 18%);
+  --edge: #858cdb;
+
+  /* Text: moonlight and a softer moon haze. */
+  --ink: #eeecf7;
+  --ink-soft: #b8bbe6;
+
+  /* Categories, as muted pastels. Amber is reserved for the running focus session. */
+  --lavender: #b9a9f5;
+  --mint: #8fe0c3;
+  --peach: #f7bb98;
+  --sky: #8fcbf6;
+  --rose: #f5a5c6;
+  --amber: #ffc85c;
+  --danger: #ff9a9a;
+
+  /* Spacing scale. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  /* Type scale. */
+  --t-xs: 0.8125rem;
+  --t-sm: 0.9375rem;
+  --t-md: 1.0625rem;
+  --t-lg: 1.375rem;
+  --t-xl: 1.875rem;
+
+  /* Radii step up with the size of the thing. */
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+
+  /* Slow, celestial turns for the dial; quick feedback for controls. */
+  --turn: 380ms;
+  --fade: 220ms;
+  --quick: 150ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  font-family: "Space Grotesk Variable", system-ui, sans-serif;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme {
+    --turn: 1ms;
+    --quick: 1ms;
+  }
+}
+
+/* Category colors by data attribute, usable on any element. */
+.cat[data-category="deep"] {
+  --cat: var(--lavender);
+}
+
+.cat[data-category="admin"] {
+  --cat: var(--sky);
+}
+
+.cat[data-category="meeting"] {
+  --cat: var(--rose);
+}
+
+.cat[data-category="personal"] {
+  --cat: var(--peach);
+}
+
+.cat[data-category="health"] {
+  --cat: var(--mint);
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--cat);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Buttons: one shape, three weights. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--quick) ease,
+    border-color var(--quick) ease,
+    transform var(--quick) ease;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--raised-hi);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+  background: var(--raised);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.button:disabled {
+  border-color: var(--hairline);
+  color: var(--ink-soft);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.primary:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.primary:active:not(:disabled) {
+  background: #dcd9ee;
+}
+
+/* The running focus session wears amber, and nothing else does. */
+.focus {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: var(--ground);
+}
+
+.focus:hover:not(:disabled) {
+  background: #ffd57e;
+}
+
+.focus:active:not(:disabled) {
+  background: #f0b94a;
+}
+
+.quiet {
+  border-color: transparent;
+}
+
+.quiet:hover:not(:disabled) {
+  border-color: var(--hairline);
+}
+
+.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--ground);
+}
+
+.danger:hover:not(:disabled) {
+  background: #ffb0b0;
+}
+
+.danger:active:not(:disabled) {
+  background: #f08484;
+}
+
+.icon {
+  flex: none;
+}

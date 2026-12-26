@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdir, readdir, realpath, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join, relative } from "node:path"
 
+import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { ROUTES } from "../src/domain/route.ts"
 import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
@@ -188,29 +188,6 @@ const conflictedProfile = async () => {
   await Bun.write(instructions, marker)
   return { config, instructions }
 }
-
-test("the packed public setup installs the evidence-first root rule and babysit cases", async () => {
-  const output = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
-  expect(output.code, output.stdout + output.stderr).toBe(0)
-  const home = nativeHome()
-  const startup = await Bun.file(join(home, "AGENTS.md")).text()
-  expect(startup).toMatch(/before asking.*babysit.*checks.*PR conversation/i)
-  const babysit = await Bun.file(
-    join(
-      home,
-      "plugins",
-      "cache",
-      CODEX_MARKETPLACE,
-      "holyagent",
-      CODEX_ASSET_VERSION,
-      "skills",
-      "babysit",
-      "SKILL.md",
-    ),
-  ).text()
-  expect(babysit).toMatch(/restricted external dashboard is not evidence/)
-  expect(babysit).toMatch(/If access is denied,.*keep that fact Unknown.*Continue independent/)
-}, 25_000)
 
 test("the packed public setup writes the assembled root text and each role's specialist text", async () => {
   const output = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])

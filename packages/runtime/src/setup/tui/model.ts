@@ -1,6 +1,7 @@
-import { PiProvider } from "../../config/schema.ts"
+import { PiProvider } from "@holyagent/core/config/schema.ts"
+
+import { cells, clip, pad, wrap, wrapItems } from "./cells.ts"
 import { resultHeadline, summarizeResult } from "./result.ts"
-import { cells, clip, pad, wrap, wrapItems } from "./text.ts"
 import { glyphs, type Look, type Tone } from "./theme.ts"
 import type {
   Applied,

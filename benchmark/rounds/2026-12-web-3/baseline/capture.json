@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r1",
+  "startedAt": "2026-12-16T19:02:21Z",
+  "endedAt": "2026-12-16T19:03:20Z",
+  "gates": {
+    "build": {
+      "status": "pass",
+      "summary": "bun run build exited 0",
+      "findings": [],
+      "durationMs": 8642
+    },
+    "typecheck": {
+      "status": "pass",
+      "summary": "bun run typecheck exited 0",
+      "findings": [],
+      "durationMs": 137
+    },
+    "lint": {
+      "status": "pass",
+      "summary": "bun run lint exited 0",
+      "findings": [],
+      "durationMs": 360
+    },
+    "console": {
+      "status": "pass",
+      "summary": "no console error or uncaught exception",
+      "findings": [],
+      "durationMs": 49135
+    },
+    "axe": {
+      "status": "fail",
+      "summary": "5 serious or critical axe violation(s)",
+      "findings": [
+        "vision 1 at 768px: label-content-name-mismatch (serious) on 5 element(s)",
+        "vision 4 at 768px: label-content-name-mismatch (serious) on 1 element(s)",
+        "vision 1 at 1280px: label-content-name-mismatch (serious) on 5 element(s)",
+        "vision 3 at 1280px: label-content-name-mismatch (serious) on 2 element(s)",
+        "vision 4 at 1280px: label-content-name-mismatch (serious) on 7 element(s)"
+      ],
+      "durationMs": 49135
+    },
+    "visions": {
+      "status": "pass",
+      "summary": "5 visions present, each rendering at 375, 768, 1280 px",
+      "findings": [],
+      "durationMs": 49135
+    }
+  },
+  "screenshots": [
+    {
+      "vision": 1,
+      "width": 375,
+      "file": "captures/vision-1-375.png"
+    },
+    {
+      "vision": 2,
+      "width": 375,
+      "file": "captures/vision-2-375.png"
+    },
+    {
+      "vision": 3,
+      "width": 375,
+      "file": "captures/vision-3-375.png"
+    },
+    {
+      "vision": 4,
+      "width": 375,
+      "file": "captures/vision-4-375.png"
+    },
+    {
+      "vision": 5,
+      "width": 375,
+      "file": "captures/vision-5-375.png"
+    },
+    {
+      "vision": 1,
+      "width": 768,
+      "file": "captures/vision-1-768.png"
+    },
+    {
+      "vision": 2,
+      "width": 768,
+      "file": "captures/vision-2-768.png"
+    },
+    {
+      "vision": 3,
+      "width": 768,
+      "file": "captures/vision-3-768.png"
+    },
+    {
+      "vision": 4,
+      "width": 768,
+      "file": "captures/vision-4-768.png"
+    },
+    {
+      "vision": 5,
+      "width": 768,
+      "file": "captures/vision-5-768.png"
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "file": "captures/vision-1-1280.png"
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "file": "captures/vision-2-1280.png"
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "file": "captures/vision-3-1280.png"
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "file": "captures/vision-4-1280.png"
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "file": "captures/vision-5-1280.png"
+    }
+  ],
+  "video": "captures/interaction.webm"
+}

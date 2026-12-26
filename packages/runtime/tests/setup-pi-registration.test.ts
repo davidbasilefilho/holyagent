@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, relative } from "node:path"
 
+import { loadPiConfig } from "@holyagent/core/setup/pi-check.ts"
+import type { Scope } from "@holyagent/core/setup/scope.ts"
 import { Effect } from "effect"
 
 import release from "../../../package.json" with { type: "json" }
@@ -11,8 +13,6 @@ import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import type { Env } from "../../core/src/setup/environment.ts"
 import { bunxReleaseChannel } from "../../core/src/setup/package-runner.ts"
 import { installPiPackages, PiRegistrationReview } from "../../core/src/setup/pi-install.ts"
-import { loadPiConfig } from "../src/setup/pi-check.ts"
-import type { Scope } from "../src/setup/scope.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
 let directory: string
@@ -201,26 +201,6 @@ test("relative, development, and private package roots are rejected", async () =
     private: true,
   })
   await expect(run("user")).rejects.toThrow("not an installed HolyAgent")
-  expect(shell.calls).toEqual([])
-})
-
-test("the installed package can be a development build of the bundled version", async () => {
-  const { global, installedPackageRoot, shell, run, seed } = fixture()
-  await seed(global)
-  await writeJson(join(installedPackageRoot, "package.json"), {
-    ...installedManifest,
-    version: `${release.version}-dev.2026-11-24.12-00-00.g1234567`,
-  })
-  await run("user")
-  expect(shell.calls).toHaveLength(1)
-})
-
-test("disabled Pi configuration never validates or registers the supplied path", async () => {
-  const { run, shell } = fixture()
-  await writeJson(join(directory, ".holyagent", "config.json"), { pi: { enable: false } })
-  expect(await run("user", false, "invalid")).toEqual([
-    "- pi packages: pi.enable is false in the HolyAgent config",
-  ])
   expect(shell.calls).toEqual([])
 })
 

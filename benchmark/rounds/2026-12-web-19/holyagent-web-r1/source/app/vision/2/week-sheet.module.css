@@ -1,0 +1,264 @@
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(11 63 59 / 28%);
+  transition: opacity 420ms var(--ui-ease);
+}
+
+.sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 51;
+  width: min(720px, 100vw);
+  padding: 36px 40px 40px;
+  overflow-y: auto;
+  border-radius: 36px 0 0 36px;
+  background: #fff;
+  color: var(--deep);
+  outline: none;
+  transition:
+    translate 460ms var(--ui-ease),
+    opacity 320ms ease;
+}
+
+.veil[data-starting-style],
+.veil[data-ending-style] {
+  opacity: 0;
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  opacity: 0;
+  translate: 64px 0;
+}
+
+.sheet header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 16px;
+  padding-right: 56px;
+}
+
+.sheet h2,
+.sheet h3,
+.sheet p,
+.sheet ul,
+.sheet ol,
+.sheet figure {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet h2 {
+  font-family: var(--font-serif), serif;
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 52px;
+  letter-spacing: -0.02em;
+}
+
+.sheet header p {
+  color: var(--soft);
+  font-size: 17px;
+}
+
+.sheet header button {
+  position: absolute;
+  top: 36px;
+  right: 32px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--foam);
+  color: inherit;
+}
+
+.sheet header button:hover {
+  background: var(--mint);
+}
+
+.sheet header button:active {
+  background: var(--mint-deep);
+}
+
+.sheet .lead {
+  max-width: 34em;
+  padding: 10px 0 28px;
+  font-size: 17px;
+  line-height: 26px;
+}
+
+.sheet .chart {
+  position: relative;
+  padding-top: 24px;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: 200px;
+  border-radius: 0 0 20px 20px;
+  overflow: visible;
+}
+
+.area {
+  fill: var(--mint);
+  transform-origin: bottom;
+  animation: come-in 1100ms 160ms var(--ui-ease) both;
+}
+
+.planned {
+  fill: none;
+  stroke: var(--water);
+  stroke-width: 2;
+  stroke-dasharray: 3 7;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+@keyframes come-in {
+  from {
+    transform: scaleY(0.12);
+  }
+}
+
+.chart ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.chart li {
+  padding-top: 8px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.chart figcaption {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  display: flex;
+  gap: 18px;
+  font-size: 15px;
+}
+
+.chart figcaption span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart figcaption span::before {
+  width: 18px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--mint);
+  content: "";
+}
+
+.chart figcaption [data-kind="planned"]::before {
+  height: 0;
+  border-top: 2px dashed var(--water);
+  border-radius: 0;
+  background: none;
+}
+
+.sheet table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet caption {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.sheet th,
+.sheet td {
+  height: 38px;
+  padding: 0 0 0 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sheet th:first-child {
+  padding-left: 12px;
+  border-radius: 14px 0 0 14px;
+  text-align: left;
+}
+
+.sheet td:last-child {
+  padding-right: 12px;
+  border-radius: 0 14px 14px 0;
+}
+
+.sheet thead th {
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.sheet thead th:last-child {
+  padding-right: 12px;
+}
+
+.sheet tbody th {
+  font-weight: 600;
+}
+
+.sheet tbody tr:nth-child(odd) > * {
+  background: var(--foam);
+}
+
+.sheet h3 {
+  padding: 28px 0 14px;
+  font-family: var(--font-serif), serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.sheet ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sheet ul li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px 9px 12px;
+  border-radius: 20px;
+  background: var(--tint);
+  font-size: 16px;
+}
+
+@media (max-width: 719px) {
+  .sheet {
+    padding: 20px 16px 32px;
+    border-radius: 0;
+  }
+
+  .sheet header button {
+    top: 18px;
+    right: 14px;
+  }
+
+  .sheet h2 {
+    font-size: 36px;
+    line-height: 44px;
+  }
+
+  .sheet .lead {
+    padding-bottom: 36px;
+  }
+}

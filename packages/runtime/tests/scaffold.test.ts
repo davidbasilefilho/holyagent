@@ -42,6 +42,15 @@ describe("scaffold", () => {
     }
   })
 
+  test("creates nothing for a family that inherits, whose missing files are its base's", async () => {
+    await Bun.write(family("claude-5.6", "top.md"), "its own\n")
+    expect(await run(["claude-5.5", "claude-5.6"])).toEqual([
+      "claude-5.5/nested/deep/leaf.md",
+      "claude-5.5/top.md",
+    ])
+    expect(await readdir(family("claude-5.6"))).toEqual(["top.md"])
+  })
+
   test("creates nothing when run again", async () => {
     await run()
     expect(await run()).toEqual([])

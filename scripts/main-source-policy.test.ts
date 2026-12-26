@@ -7,7 +7,9 @@ import { $ } from "bun"
 import { Schema } from "effect"
 
 const repository = "davidbasilefilho/holyagent"
-const template = Bun.file(new URL("../docs/examples/main-source-policy.yml", import.meta.url))
+const template = Bun.file(
+  new URL("../docs/maintain/examples/main-source-policy.yml", import.meta.url),
+)
 const Gate = Schema.Struct({
   name: Schema.Literal("Trusted HolyAgent main source"),
   on: Schema.Struct({
@@ -56,11 +58,11 @@ test.skipIf(process.platform !== "linux")(
           base: { ref: baseRef, repo: { full_name: repository } },
         },
       })
-      const correct = { ref: "dev", repo: { full_name: repository }, sha: "a".repeat(40) }
+      const correct = { ref: "next", repo: { full_name: repository }, sha: "a".repeat(40) }
       const cases = [
         { name: "protected source", payload: pr(correct), code: 0 },
         {
-          name: "fork named dev at the allowed SHA",
+          name: "fork named next at the allowed SHA",
           payload: pr({ ...correct, repo: { full_name: "fork/holyagent" } }, "main", 2),
           code: 1,
         },

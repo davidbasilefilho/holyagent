@@ -2,7 +2,28 @@ name: Validation
 
 # Runs on pull requests, and stable.yml and dev.yml call it for main and dev pushes so nothing is
 # tagged unvalidated. The job names below (check, windows, installers, branch-model, version) are the
-# status check contexts of pull requests; the rulesets in docs/development.md require them by name.
+# status check contexts of pull requests; the rulesets in docs/maintain/development.md require them by name.
+#
+# Three rules decide which jobs and tests run (see "Validation" in docs/maintain/development.md):
+# - The `reuse` job lets check, windows, macos and installers be skipped when a pull request run of
+#   this repository already validated the same tree: on a push to dev or main, on the release pull
+#   request into main, and on an edit that did not change the base. Skipped jobs report as passed, so
+#   the required check names keep reporting. Whenever the lookup finds nothing, or anything but a
+#   green run, those jobs run in full.
+# - An edit that changed the base branch validates in full, with no lookup.
+# - A pull request not into main runs only the tests a change can affect (scripts/test-impact.ts),
+#   and every other run runs the full suite: every push to dev and main, a pull request into main
+#   (the release), and any change the import graph cannot judge. The type check, lint and format
+#   check always run in full. Each job that runs tests computes the choice from its own checkout,
+#   which needs the parent commits of the merge commit GitHub checks out for a pull request, hence
+#   fetch-depth 2. The process that runs the tests writes the mode of the choice, and only a run of
+#   the full suite for a plain reason (`full`) records the tree it tested, so the lookup above never
+#   reuses a run that chose tests, or one that fell back to the full suite because something failed.
+#
+# The work runs in parallel parts, and `check` and `windows` are the jobs that wait for them: `check`
+# for `static` and the shards of `tests`, `windows` for the shards of `windows-tests`. Each passes
+# only when all of its parts did, so the required names keep one meaning whatever the split.
+# branch-model and version run on every pull request event.
 on:
   # `edited` also covers a changed base branch, which the branch-model job must see again.
   pull_request:
@@ -14,11 +35,56 @@ permissions:
 
 # Only a pull request run is cancelled by a newer one. A push run is called by stable.yml or dev.yml,
 # which queue pushes themselves; cancelling it would fail that publish and leave the commit untagged.
+# An edit that did not change the base has a group of its own, so the run it starts neither cancels
+# the full run of the latest push nor is replaced by it.
 concurrency:
-  group: validation-${{ github.workflow }}-${{ github.ref }}
+  group: validation-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'edited' && github.event.changes.base.ref.from == null && '-edited' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Looks for a pull request run of this repository that already validated the tree under test (see
+  # scripts/validated-tree.ts): on a push to protected dev or main, on the release pull request from
+  # next into main, and on an edit of a same-repository pull request that did not change the base,
+  # which would otherwise report passed jobs it never ran. It holds no write permission, and a
+  # lookup that fails or cannot decide leaves `reuse` unset, which makes the jobs below validate in
+  # full.
+  reuse:
+    if: >-
+      ${{ (github.event_name == 'push' &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.ref_protected) ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.action == 'edited' && github.event.changes.base.ref.from == null) ||
+      (github.event.action != 'edited' && github.base_ref == 'main' &&
+      github.event.pull_request.head.ref == 'next'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Even a crashed lookup must not fail the run: it only means nothing is reused.
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reuse: ${{ steps.lookup.outputs.reuse }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Look for a pull request run that validated this tree
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+        run: bun scripts/validated-tree.ts reuse
+
   # Checks the release branch model. This PR workflow is defense in depth, not an independent
   # GitHub ruleset binding the identity of the source branch.
   branch-model:
@@ -40,20 +106,23 @@ jobs:
           fi
 
       # Every pull request squashes into one commit whose message is its title, so the title is a
-      # Conventional Commit. It arrives through the environment, never inside the script.
+      # Conventional Commit led by the emoji shortcode of its type. The pairs and scopes are in
+      # scripts/commit-title.ts, which cannot be imported here (nothing is checked out yet), and
+      # scripts/commit-title.test.ts keeps this pattern and error text equal to it. The title
+      # arrives through the environment, never inside the script.
       - name: Require a Conventional Commits title
         shell: bash
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'
+          pattern='^(:tada: (feat|perf|release)|:wrench: fix|:blue_book: docs|:broom: (chore|refactor|test|ci|build|style|revert))(\((agents|ci|claude|cli|codex|core|council|deps|designbench|designbench-app|evals|history|hooks|instructions|pi|pricing|release|routing|runtime|setup|skills|state|telemetry|vcs)\))?!?: [^ ]'
           if [[ ! "$PR_TITLE" =~ $pattern ]]; then
-            echo '::error::Give the pull request a Conventional Commits title, type(scope): summary, for example "fix(setup): keep the recorded answers"; it becomes the squash commit message.'
+            echo '::error::Give the pull request a title "<emoji> <type>(<scope>): <summary>", for example ":wrench: fix(setup): keep the recorded answers". The emoji follows the type (:tada: feat, perf or release; :wrench: fix; :blue_book: docs; :broom: chore, refactor, test, ci, build, style or revert). The scope is optional and one of agents, ci, claude, cli, codex, core, council, deps, designbench, designbench-app, evals, history, hooks, instructions, pi, pricing, release, routing, runtime, setup, skills, state, telemetry or vcs. The title becomes the squash commit message.'
             exit 1
           fi
 
-      # Compare the source ref and exact commit to the live protected dev branch before checkout.
-      - name: Require the current protected dev source for main
+      # Compare the source ref and exact commit to the live protected next branch before checkout.
+      - name: Require the current protected next source for main
         if: github.base_ref == 'main'
         shell: bash
         env:
@@ -61,14 +130,14 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [[ "$HEAD_REF" != dev || ! "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]; then
-            echo '::error::Only the current protected dev branch may target main.'
+          if [[ "$HEAD_REF" != next || ! "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+            echo '::error::Only the current protected next branch may target main.'
             exit 1
           fi
-          if ! current=$(gh api --hostname github.com "repos/$GITHUB_REPOSITORY/branches/dev" \
-            --jq 'select(.name == "dev" and .protected == true) | .commit.sha') ||
+          if ! current=$(gh api --hostname github.com "repos/$GITHUB_REPOSITORY/branches/next" \
+            --jq 'select(.name == "next" and .protected == true) | .commit.sha') ||
             [[ "$current" != "$HEAD_SHA" ]]; then
-            echo '::error::The protected dev head moved or could not be verified.'
+            echo '::error::The protected next head moved or could not be verified.'
             exit 1
           fi
 
@@ -81,7 +150,7 @@ jobs:
 
       - name: Set up tools
         if: github.base_ref != 'main'
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Install dependencies
         if: github.base_ref != 'main'
@@ -100,13 +169,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Require a dev head in this repository
+      - name: Require a next head in this repository
         env:
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          if [[ "$HEAD_REF" != dev || "${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}" ]]; then
-            echo '::error::Only dev from this repository may target main.'
+          if [[ "$HEAD_REF" != next || "${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}" ]]; then
+            echo '::error::Only next from this repository may target main.'
             exit 1
           fi
 
@@ -124,7 +193,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up tools
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -132,9 +201,16 @@ jobs:
       - name: Check the version
         run: bun scripts/pr-checks.ts version main .
 
-  check:
+  # Every gate that is not a test: the type check, lint, workflow lint, format check, Node tests and
+  # generated files, in full on every run.
+  static:
+    needs: reuse
+    # Skipped, which reports as passed, only when the `reuse` job found the tree already validated.
+    # `!cancelled()` runs the job when `reuse` was skipped (an ordinary pull request, or an edit that
+    # changed the base) or failed (validate in full).
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,7 +218,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up tools
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -150,8 +226,8 @@ jobs:
       - name: Validate the Git hooks configuration
         run: mise x hk -- hk validate
 
-      - name: Verify
-        run: mise run verify
+      - name: Verify everything but the tests
+        run: mise run verify:static
 
       - name: Check generated integrations and repository skill isolation
         run: |
@@ -160,9 +236,12 @@ jobs:
           # Porcelain output lists modified, deleted and untracked build outputs.
           status="$(git status --porcelain --ignored -- \
             .claude-plugin/marketplace.json \
+            .agents/plugins/marketplace.json \
             packages/runtime/src/setup/codex/catalog.generated.json \
             packages/runtime/src/setup/codex/standalone.generated.json \
+            packages/runtime/src/setup/codex/instructions \
             packages/integrations/claude/dist \
+            packages/integrations/codex/dist \
             packages/integrations/pi/dist \
             packages/integrations/pi/dist-standalone)"
           if [ -n "$status" ]; then
@@ -188,64 +267,214 @@ jobs:
               HOLYAGENT_HOST_NETNS="$host_netns" \
               "$bun_bin" --no-env-file scripts/validate-claude-plugin.ts
 
-      - name: Lint the install script
-        run: |
-          if [ -f install/wsl-install.sh ]; then
-            shellcheck install/wsl-install.sh
-          fi
-
-  # Runs the OS-sensitive tests on native Windows with the same toolchain as `check`, so a
-  # Windows-only break shows up on every pull request. `check` runs the full suite once; the list
-  # is scripts/os-sensitive-tests.txt (see docs/development.md).
-  windows:
-    runs-on: windows-latest
-    # Real Git worktree fixtures are slower here; leave time for the tests and dependency setup.
-    timeout-minutes: 30
+  # The test suite, or the tests the change can affect, in parts that the recorded durations keep
+  # about equal (`bun test --shard`).
+  tests:
+    needs: reuse
+    # The same gate as `static`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # One failure does not hide the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # The jobs of a matrix share one set of outputs, so each shard writes its own.
+    outputs:
+      mode-1: ${{ steps.tests.outputs.mode-1 }}
+      mode-2: ${{ steps.tests.outputs.mode-2 }}
+      mode-3: ${{ steps.tests.outputs.mode-3 }}
+      mode-4: ${{ steps.tests.outputs.mode-4 }}
     steps:
+      # Depth 2 keeps both parents of the merge commit a pull request run checks out, so the change
+      # is `git diff HEAD^1 HEAD` (scripts/test-impact.ts).
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up tools
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # Bun's package cache only, keyed on the lockfile: a hit skips the downloads, and the install
-      # below still verifies the lockfile and runs the lifecycle scripts.
-      - name: Cache Bun packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~\.bun\install\cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-
-      # Use the native mise supplied above; exercise trusted lifecycle scripts on Windows too.
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # The hosted image's real SDK Manager can demonstrate refusal without user input. This
-      # observation is separate from the hermetic package/consent tests in the list below.
-      - name: Observe SDK Manager EOF on a fresh Windows SDK
-        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
-        continue-on-error: true
-        timeout-minutes: 3
-        run: bun --no-env-file scripts/validate-windows-android-license.ts
+      # What the last push of this pull request already tested. A test runs again only when a file it
+      # read has changed (scripts/test-cache.ts). A cache made by a pull request is out of reach of
+      # every other branch, and a push or a pull request into main never restores one.
+      - name: Restore the test results
+        id: results
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-
 
-      - name: Test the OS-sensitive files
-        run: mise run test:os
+      # Chooses the tests and runs this shard of them. Once they pass it writes the step output
+      # `mode-<shard>`: `full` (the full suite, for a reason that needs no judgment), `reused` (the
+      # same, with saved results at hand), `fallback` (the full suite after a failure to choose) or
+      # `impact`.
+      - name: Test
+        id: tests
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: mise run test:impact -- --shard "$SHARD" --reuse
 
-  # The type check, lint, format check and generated files do not depend on the OS and run in
-  # `check`, so macOS runs only the OS-sensitive tests.
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 15
+      # Also after a failure, so the push that fixes it repeats only what it has to.
+      - name: Save the test results
+        if: ${{ !cancelled() && steps.results.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.results.outputs.cache-primary-key }}
+
+  # The check the rulesets require. It passes only when `static` and every shard of `tests` did.
+  check:
+    needs: [reuse, static, tests]
+    # The same gate as `static`. It also runs after a part failed, to fail rather than be skipped,
+    # which would report as passed.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
+      - name: Require every part to have passed
+        id: parts
+        env:
+          RESULTS: ${{ needs.static.result }} ${{ needs.tests.result }}
+          MODES: ${{ needs.tests.outputs.mode-1 }} ${{ needs.tests.outputs.mode-2 }} ${{ needs.tests.outputs.mode-3 }} ${{ needs.tests.outputs.mode-4 }}
+        run: |
+          echo "static and tests: $RESULTS; test modes: $MODES"
+          test "$RESULTS" = "success success"
+          if [ "$MODES" = "full full full full" ]; then echo "mode=full" >> "$GITHUB_OUTPUT"; fi
+
+      # The rest records the tree, so it exists only for a tree whose parts all passed. The tree is
+      # read from the commit GitHub checked out, which for a pull request is the merge with the base,
+      # not the head; the other jobs check out the same commit. A later push, or the release pull
+      # request, finds this run by the artifact name (scripts/validated-tree.ts). Only a run of the
+      # full suite records, by the mode each shard wrote after its tests passed: a run that chose
+      # tests proves less than its tree, and a record would let the lookup skip the full suite a push
+      # to dev or main must run.
       - name: Check out
+        if: steps.parts.outputs.mode == 'full'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up tools
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        if: steps.parts.outputs.mode == 'full'
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      - name: Install dependencies
+        if: steps.parts.outputs.mode == 'full'
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Record the tested tree
+        id: tree
+        if: steps.parts.outputs.mode == 'full'
+        run: bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"
+
+      - name: Upload the tested tree
+        if: steps.parts.outputs.mode == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/tested-tree.txt
+          if-no-files-found: error
+          overwrite: true
+
+  # Runs the OS-sensitive tests on native Windows with the same toolchain as `tests`, so a
+  # Windows-only break shows up on every pull request. The list is scripts/os-sensitive-tests.txt,
+  # which a pull request limits to the files the change can affect (see
+  # docs/maintain/development.md).
+  windows-tests:
+    needs: reuse
+    # The same gate as `static`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
+    runs-on: windows-latest
+    # Real Git worktree fixtures are slower here; leave time for the tests and dependency setup.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # Depth 2, as in `tests`: the script that limits the list reads the merge commit's parents.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      # Use the native mise supplied above; exercise trusted lifecycle scripts on Windows too. Bun's
+      # package cache sits on the drive of the checkout: from another drive it copies every file,
+      # where on the same one it links them.
+      - name: Install dependencies
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
+        run: bun install --frozen-lockfile
+
+      # As in `tests`.
+      - name: Restore the test results
+        id: results
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: windows-tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: windows-tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-
+
+      - name: Test the OS-sensitive files
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        # The runner's default shell here is PowerShell, which does not read $SHARD.
+        shell: bash
+        run: mise run test:os -- --shard "$SHARD" --reuse
+
+      # As in `tests`.
+      - name: Save the test results
+        if: ${{ !cancelled() && steps.results.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.results.outputs.cache-primary-key }}
+
+  # The check the rulesets require. It passes only when every shard of `windows-tests` did.
+  windows:
+    needs: [reuse, windows-tests]
+    # As in `check`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every part to have passed
+        env:
+          RESULT: ${{ needs.windows-tests.result }}
+        run: test "$RESULT" = success
+
+  # The type check, lint, format check and generated files do not depend on the OS and run in
+  # `static`, so macOS runs only the OS-sensitive tests, limited as in `windows`.
+  macos:
+    needs: reuse
+    # The same gate as `static`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      # Depth 2, as in `tests`.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -254,30 +483,40 @@ jobs:
         run: mise run test:os
 
   installers:
+    needs: reuse
+    # The same gate as `static`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Syntax only: neither installer runs, since both change the machine they run on.
-      - name: Parse the WSL installer
-        run: bash -n install/wsl-install.sh
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # ubuntu-latest ships PowerShell (pwsh), so the Windows installer is parsed there too.
-      - name: Parse the Windows installer
-        shell: pwsh
+      # The generated package is committed, so packing it needs no build. Both package managers install
+      # the tarball into a temporary prefix, which is what a person's `install -g` does to a real one, so
+      # no lockfile can cover it and arbitre's rule about that does not apply.
+      - name: Pack the package
         run: |
-          $errors = $null
-          $tokens = $null
-          $file = Join-Path $PWD 'install/windows-install.ps1'
-          [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors) | Out-Null
-          foreach ($e in $errors) {
-            Write-Host "::error file=install/windows-install.ps1,line=$($e.Extent.StartLineNumber)::$($e.Message)"
-          }
-          if ($errors.Count -gt 0) { exit 1 }
+          mkdir "$RUNNER_TEMP/pack"
+          (cd packages/integrations/pi/dist && bun pm pack --destination "$RUNNER_TEMP/pack")
+
+      - name: Install and start it with Bun
+        run: | # arbitre ignore=adhoc-packages
+          export BUN_INSTALL="$RUNNER_TEMP/bun-prefix"
+          bun add -g "$RUNNER_TEMP"/pack/holyagent-*.tgz
+          "$BUN_INSTALL/bin/holyagent" --version
+          "$BUN_INSTALL/bin/holyagent-cli" --help > /dev/null
+
+      - name: Install and start it with npm
+        run: | # arbitre ignore=adhoc-packages
+          npm install -g --prefix "$RUNNER_TEMP/npm-prefix" "$RUNNER_TEMP"/pack/holyagent-*.tgz
+          "$RUNNER_TEMP/npm-prefix/bin/holyagent" --version
+          "$RUNNER_TEMP/npm-prefix/bin/holyagent-cli" --help > /dev/null
 
   # The job name captures the immutable pull_request event tuple for this attempt.
   # The associated PR objects in the workflow-runs API can reflect live refs.
@@ -285,7 +524,8 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id &&
-      (github.base_ref == 'dev' || github.base_ref == 'main')
+      (github.base_ref == 'dev' || github.base_ref == 'main') &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null)
     name: >-
       preview-evidence repo=${{ github.repository_id }}
       pr=${{ github.event.pull_request.number }}

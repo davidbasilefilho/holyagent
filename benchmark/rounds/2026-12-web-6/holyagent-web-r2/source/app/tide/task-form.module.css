@@ -1,0 +1,340 @@
+/*
+ * The bones of the task form. Each vision sets the --form-* values on its root and restyles the
+ * parts it wants different through its own theme class.
+ */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--form-shade);
+  transition: opacity var(--form-time) var(--form-ease);
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.popup {
+  width: min(100%, 460px);
+  padding: 24px;
+  border: var(--form-border);
+  border-radius: var(--form-radius);
+  background: var(--form-ground);
+  color: var(--form-ink);
+  outline: none;
+  transition:
+    opacity var(--form-time) var(--form-ease),
+    transform var(--form-time) var(--form-ease);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style],
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  transform: var(--form-from);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -10px -8px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--form-corner);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.form {
+  display: grid;
+  gap: 20px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: var(--form-strong);
+}
+
+.input,
+.trigger {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: var(--form-rule);
+  border-radius: var(--form-corner);
+  background: var(--form-field);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.input[data-invalid],
+.trigger[aria-invalid="true"] {
+  border-color: var(--form-wrong);
+}
+
+.chevron {
+  display: grid;
+}
+
+.error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--form-corner);
+  background: color-mix(in srgb, var(--form-wrong) 14%, transparent);
+  color: var(--form-ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.choices,
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: var(--form-rule);
+  border-radius: var(--form-corner);
+  background: var(--form-field);
+  font-size: 15px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.steps .choice {
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.choice:hover,
+.trigger:hover,
+.close:hover,
+.quiet:hover {
+  background: var(--form-hover);
+}
+
+.choice[data-checked] {
+  border-color: var(--form-picked);
+  background: var(--form-picked);
+  color: var(--form-on-picked);
+}
+
+.between {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+}
+
+.slide {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.control {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.track {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--form-track);
+}
+
+.indicator {
+  border-radius: 4px;
+  background: var(--form-accent);
+}
+
+.thumb {
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--form-accent);
+  border-radius: 50%;
+  background: var(--form-ground);
+}
+
+.thumb:has(:focus-visible) {
+  outline: 3px solid var(--form-focus);
+  outline-offset: 2px;
+}
+
+.positioner {
+  z-index: 70;
+  outline: none;
+}
+
+.menu {
+  min-width: var(--anchor-width);
+  border: var(--form-border);
+  border-radius: var(--form-corner);
+  background: var(--form-ground);
+  color: var(--form-ink);
+  outline: none;
+  overflow: hidden;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--form-time) var(--form-ease),
+    transform var(--form-time) var(--form-ease);
+}
+
+.menu[data-starting-style],
+.menu[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.list {
+  max-height: min(280px, var(--available-height));
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: calc(var(--form-corner) - 2px);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  outline: none;
+}
+
+.item[data-highlighted] {
+  background: var(--form-picked);
+  color: var(--form-on-picked);
+}
+
+.check {
+  display: grid;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.quiet,
+.save {
+  min-height: 44px;
+  padding: 0 20px;
+  border: var(--form-rule);
+  border-radius: var(--form-corner);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--form-strong);
+  cursor: pointer;
+}
+
+.save {
+  border-color: var(--form-accent);
+  background: var(--form-accent);
+  color: var(--form-on-accent);
+}
+
+.save:hover {
+  filter: brightness(0.92);
+}
+
+.save:active,
+.quiet:active,
+.choice:active {
+  transform: translateY(1px);
+}
+
+@media (max-width: 480px) {
+  .popup {
+    padding: 20px 16px;
+  }
+
+  .choice {
+    min-height: 44px;
+  }
+
+  .steps {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .popup,
+  .menu {
+    transition: none;
+  }
+}

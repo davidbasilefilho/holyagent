@@ -4,7 +4,8 @@ import { Effect, Schema } from "effect"
 import { type PreviewPackage, PreviewBlocked, previewVersion } from "./npm-preview.ts"
 
 const piRoot = "packages/integrations/pi"
-const bytesLimit = 24 * 1024 * 1024
+// Room above the 25 MB the Pi package holds, so a package that suddenly doubles is still refused.
+const bytesLimit = 32 * 1024 * 1024
 const fileLimit = 512
 const pattern = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/
 const windowsDevice = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
@@ -39,7 +40,14 @@ const specs = {
     directories: new Set(["agents", "extensions", "families", "prompts", "scripts", "skills"]),
     // Executable entry points the manifest's `bin` names.
     executables: ["scripts/holyagent-public-bin.js", "scripts/holyagent-cli-bin.js"],
-    fields: [...commonFields, "bin", "dependencies", "peerDependencies", "peerDependenciesMeta"],
+    fields: [
+      ...commonFields,
+      "engines",
+      "bin",
+      "dependencies",
+      "peerDependencies",
+      "peerDependenciesMeta",
+    ],
     manifest: Schema.StructWithRest(
       Schema.Struct({
         ...identity("holyagent", `${piRoot}/dist`),

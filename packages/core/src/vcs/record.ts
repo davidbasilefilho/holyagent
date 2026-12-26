@@ -25,19 +25,20 @@ import { linkBranch, linkPull } from "../domain/links.ts"
 import { readOpenState } from "../state/store.ts"
 
 /**
- * What recording a step on the Intent in use came to: the Intent that now holds the record, a
- * reason it could not be recorded (the step itself had already happened), or nothing when no Intent
- * is in use.
+ * What recording a step on the Intent in use came to: the Intent that now holds the record, or the
+ * reason nothing holds it. The step itself had already happened either way.
  */
-export type Recorded =
-  | { readonly intent: string }
-  | { readonly unrecorded: string }
-  | Record<never, never>
+export type Recorded = { readonly intent: string } | { readonly unrecorded: string }
+
+/** Why a step was not recorded when no Intent is in use, and the command that settles it. */
+const noIntentInUse = (open: number) =>
+  open === 0
+    ? "no Intent is in use, so only this conversation knows of this work. If anything is left after it, an open pull request included, load the state-mode skill and run `intent create`"
+    : `no Intent is in use, so only this conversation knows of this work. ${open} open: run \`intent use <id>\` for the one that matches, or \`intent create\``
 
 /**
  * Runs a recorder against the Intent in use and folds its failure into the result. Nothing is
- * written when the project has no Intent to attach to, so a repository that does not use holyagent
- * state is left alone.
+ * written when the project has no Intent to attach to: the result says so and the step stands.
  */
 const onIntentInUse = (
   call: Pick<VcsState, "directory" | "read">,
@@ -45,13 +46,11 @@ const onIntentInUse = (
 ): Effect.Effect<Recorded> =>
   (call.read === undefined ? readOpenState(call.directory) : call.read()).pipe(
     Effect.flatMap(resolveIntent),
-    Effect.map(({ id }): string | undefined => id),
-    Effect.catchTag("NoActiveIntent", () => Effect.succeed(undefined)),
-    Effect.flatMap((id) =>
-      id === undefined
-        ? Effect.succeed<Recorded>({})
-        : record(id).pipe(Effect.map((intent): Recorded => ({ intent }))),
+    Effect.map(({ id }) => record(id).pipe(Effect.map((intent): Recorded => ({ intent })))),
+    Effect.catchTag("NoActiveIntent", ({ open }) =>
+      Effect.succeed(Effect.succeed<Recorded>({ unrecorded: noIntentInUse(open.length) })),
     ),
+    Effect.flatten,
     Effect.catch((error) =>
       Effect.succeed<Recorded>({ unrecorded: describeFailure(error).message }),
     ),

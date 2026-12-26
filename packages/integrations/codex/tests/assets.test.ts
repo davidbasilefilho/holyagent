@@ -15,29 +15,19 @@ import {
   SKILL_CATEGORIES,
   skillCategories,
   skillFiles,
-  SPECIALIST_SKILL_TIMING,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
-import { PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
 import { codexSpecialistInstructions } from "../../../runtime/src/setup/codex/instructions.ts"
 import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
-import { agentFiles } from "../../pi/src/agents.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
-  CODEX_PROJECT_DOC_BYTES,
+  CODEX_ROOT_ONLY_MODEL,
   CODEX_ROOT_TEXT,
-  CODEX_SETUP_SKILL,
   codexMarketplaceFiles,
   codexRoleFiles,
 } from "../src/assets.ts"
-import {
-  CODEX_SPECIALIST_LEAD,
-  checkEditKeys,
-  codexInstructionFiles,
-  codexRootText,
-  codexSpecialistTexts,
-} from "../src/instructions.ts"
+import { checkEditKeys, codexInstructionFiles } from "../src/instructions.ts"
 import { CODEX_STARTUP_MARKETPLACE, codexStartupConfig, stageCodexStartup } from "../src/startup.ts"
 
 test("the local marketplace ships the family skills as native skills, not startup rules", async () => {
@@ -69,11 +59,6 @@ test("the local marketplace ships the family skills as native skills, not startu
     version,
     skills: "./skills/",
   })
-  expect(files.has(`${plugin}/skills/holyagent-workflow/SKILL.md`)).toBe(false)
-  const devServer = files.get(`${plugin}/skills/dev-server/SKILL.md`)
-  expect(devServer).toContain("## Visual work")
-  expect(devServer).toContain("## Target record")
-  expect(devServer).not.toMatch(/openai-codex\/|AskUserQuestion|wait_agent/)
   const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-catalog-"))
   try {
     const profile = await Effect.runPromise(stageCodexStartup(scratch))
@@ -95,101 +80,8 @@ test("the local marketplace ships the family skills as native skills, not startu
 const OTHER_HOST_CONTROLS =
   /Workflow|subagent_workflow|SendMessage|Agent tool|holyagent_|codemode|\bFFF\b|\bPi\b|\bT3\b|SessionStart|Stop reminder|PreToolUse|HOLYAGENT_PI_ROOT|wait_for_agents|get_subagent_result|TaskCreate|TodoWrite|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bagent\(|\bpipeline\(|first-pass|agent-device|reviewer without a shell|Without a shell, review/
 
-const headings = (text: string): ReadonlyArray<string> =>
-  text.split("\n").filter((line) => /^#{1,4} /.test(line))
-
-const bytes = (text: string): number => new TextEncoder().encode(text).length
-
-test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the profile's AGENTS.md", async () => {
-  // The generated file is the generator's current output: a change to a family file that was not rebuilt fails here.
-  expect(CODEX_ROOT_TEXT).toBe(codexRootText())
-  expect(CODEX_ROOT_TEXT.startsWith(CODEX_SPECIALIST_LEAD)).toBe(true)
-  const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-agents-md-"))
-  try {
-    const profile = await Effect.runPromise(stageCodexStartup(scratch))
-    expect(await Bun.file(join(profile, "AGENTS.md")).text()).toBe(CODEX_ROOT_TEXT)
-  } finally {
-    await rm(scratch, { recursive: true, force: true })
-  }
-  // Same sections as Pi's GPT-6.2 root, in its order; only the sections that name a Pi control differ.
-  const pi = headings(PI_ROOT_PROMPTS["gpt-6.2"])
-  // The visual rules ship once, in the on-demand `dev-server` skill; the root keeps a short
-  // `## Visual work` that says which work is visual and loads that skill.
-  const dropped = new Set(["## Workflows", "## Native tools", "### The screen capability"])
-  expect(headings(CODEX_ROOT_TEXT)).toEqual(
-    pi.flatMap((heading) =>
-      heading === "## Workflows" ? ["## Launching"] : dropped.has(heading) ? [] : [heading],
-    ),
-  )
-  const devServer = (await Effect.runPromise(skillFiles("gpt-6.2", () => ""))).find(
-    ({ path }) => path === "dev-server/SKILL.md",
-  )?.content
-  expect(devServer).toContain("## Visual work")
-  // A bounded fix to what renders still reaches the skill that holds the visual rules.
-  expect(CODEX_ROOT_TEXT).toContain(
-    "a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill",
-  )
-  expect(CODEX_ROOT_TEXT).toContain("repair rules of the HolyAgent `dev-server` skill")
-  // A plain-text question carries no option list, so the option rules name the question tool.
-  expect(CODEX_ROOT_TEXT).toContain("Give it as choices where `request_user_input` is listed.")
-  for (const rule of [
-    "## Evidence arbitration",
-    "## Version control",
-    "## Asking",
-    "names the work to be independent from (`independentFrom`)",
-    "Recheck head, approvals, checks and protections before merging",
-  ])
-    expect(CODEX_ROOT_TEXT, rule).toContain(rule)
-  expect(CODEX_ROOT_TEXT).not.toContain("Your final pass decides visual acceptance")
-  expect(CODEX_ROOT_TEXT).toContain("At the start of a session, run `holyagent-cli status`")
-  expect(CODEX_ROOT_TEXT).not.toContain("Use `AGENTS.md` as the canonical file")
+test("the root text offers no control only another host has", () => {
   expect(CODEX_ROOT_TEXT).not.toMatch(OTHER_HOST_CONTROLS)
-})
-
-test("the root text names the Codex controls as Codex 0.172.0 has them, for V1 and V2", () => {
-  const text = CODEX_ROOT_TEXT.replace(/\s+/g, " ")
-  for (const control of [
-    // Launching: both versions, with the history left out (V2 forks the whole history by default).
-    "Launch each specialist with `spawn_agent`",
-    'pass `fork_turns: "none"` where the call takes `fork_turns` (it defaults to `all`) and leave `fork_context` out',
-    // Messaging and waiting: V1 `send_input` and V2 `followup_task`; `wait_agent` in both.
-    "Steer a running specialist with `send_input` or `followup_task`",
-    "call `wait_agent` for the running specialists, with a timeout of minutes where it takes `timeout_ms`",
-    // Resuming and closing: only V1 has `resume_agent` and `close_agent`; V2 has `interrupt_agent`.
-    "(`resume_agent` first if it was closed)",
-    "Honor cancellation or loss of authorization promptly with `close_agent` or `interrupt_agent`, whichever the session lists",
-    "A closed agent takes no message until `resume_agent` reopens it, where the session lists it",
-    "Where the session lists `close_agent`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed",
-    "shut the specialist down with `close_agent` unless you expect to continue it",
-    // Questions: `request_user_input` is listed in Plan mode; Default mode asks in plain text.
-    "through `request_user_input` when the session lists it, recommended option first",
-    "ask one concise question in plain text, as the last thing in the message",
-    "no multiple-choice list",
-  ])
-    expect(text, control).toContain(control)
-  // No version is pinned, since the model cannot tell V1 from V2, and no text calls a plain question a defect.
-  expect(text).not.toMatch(/0\.172|timeout_ms: \d|\bV1\b|\bV2\b/)
-  expect(text).not.toMatch(/question tool|question control|a question in prose is a defect/)
-  // Codex's lead covers every thread of the profile that is not the user-facing root.
-  expect(CODEX_SPECIALIST_LEAD).toContain("not the user-facing root thread")
-})
-
-test("the root text loads skills proactively and routes multi-step work to hillclimb", () => {
-  expect(CODEX_ROOT_TEXT).toContain("without waiting for the user to name it")
-  expect(CODEX_ROOT_TEXT).toContain("name it in that specialist's brief")
-  expect(CODEX_ROOT_TEXT).toContain("judged against a baseline over several trials")
-  expect(CODEX_ROOT_TEXT).toContain("load `hillclimb` when the work is judged against a baseline")
-  expect(CODEX_ROOT_TEXT).toContain("a single change and check and a single question stay direct")
-  // A specialist loads a skill itself, by the same timing rule the other hosts give it.
-  expect(codexSpecialistInstructions("worker-implementation")).toContain(SPECIALIST_SKILL_TIMING)
-})
-
-test("the root text does not outgrow the Pi GPT-6.2 root it mirrors", () => {
-  // Codex 0.172.0 warns at session start above project_doc_max_bytes (32 KiB) and cuts nothing from
-  // the profile's own AGENTS.md, so the text may exceed it; it may not outgrow the Pi root it
-  // mirrors. The heading test above holds its structure, so no lower bound is needed here.
-  expect(CODEX_PROJECT_DOC_BYTES).toBe(32 * 1024)
-  expect(bytes(CODEX_ROOT_TEXT)).toBeLessThanOrEqual(bytes(PI_ROOT_PROMPTS["gpt-6.2"]))
 })
 
 test("an edit table that names a file or agent no longer in the sources fails the build", () => {
@@ -201,14 +93,12 @@ test("an edit table that names a file or agent no longer in the sources fails th
   ).toThrow("the edits name root files that no longer exist (gone.md)")
 })
 
-test("the native role files carry the specialist text the Pi specialist of the same role gets", async () => {
+test("the native role files carry each role's model and text, and no control only another host has", async () => {
   const files = codexRoleFiles()
   expect(files.map(({ path }) => path)).toEqual(
     ROUTES.map(({ agent }) => `agents/holyagent-${agent}.toml`),
   )
   expect(new Set(files.map(({ path }) => path)).size).toBe(ROUTES.length)
-  const fresh = await codexSpecialistTexts()
-  const pi = await agentFiles("gpt-6.2")
   const parsed = files.map(({ content }) => Bun.TOML.parse(content) as Record<string, string>)
   for (const [index, config] of parsed.entries()) {
     const role = ROUTES[index]!
@@ -217,20 +107,8 @@ test("the native role files carry the specialist text the Pi specialist of the s
     expect(config.model).toBe(CODEX_ROUTES[role.roleTask].model)
     expect(config.model_reasoning_effort).toMatch(/^(medium|high|xhigh)$/)
     expect(config.description?.length).toBeGreaterThan(0)
-    // The generated file is the generator's current output.
-    expect(instructions, role.agent).toBe(fresh.get(role.agent)?.trim() ?? "missing")
     expect(instructions, role.agent).toBe(codexSpecialistInstructions(role.agent))
     expect(instructions.startsWith(`You are the holyagent ${role.agent} specialist.`)).toBe(true)
-    // The sections of the Pi specialist of the same role, with the same conditional ones.
-    const piFile = pi.find(({ path }) => path.endsWith(`/agents/${role.agent}.md`))
-    const piBody = (piFile?.content ?? "").replace(/^---\n[\s\S]*?\n---\n/, "")
-    expect(headings(instructions), role.agent).toEqual(headings(piBody))
-    expect(bytes(instructions), role.agent).toBeLessThanOrEqual(bytes(piBody))
-    // The method of a role is a reference of the `methods` skill, not text of the role.
-    expect(instructions).not.toContain("## Library documentation")
-    expect(instructions).toContain("## Leave state changes to the root")
-    expect(instructions).toContain("Respond tersely")
-    expect(instructions).not.toContain("## Judging on evidence")
     expect(instructions, role.agent).not.toMatch(OTHER_HOST_CONTROLS)
     expect(Object.keys(config).sort()).toEqual([
       "description",
@@ -240,59 +118,6 @@ test("the native role files carry the specialist text the Pi specialist of the s
       "name",
     ])
   }
-  const profile = (name: string) => parsed.find((config) => config.name === `holyagent-${name}`)
-  expect(profile("explorer-lookup")?.model_reasoning_effort).toBe("medium")
-  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("medium")
-  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("medium")
-  expect(profile("worker-visual")?.model_reasoning_effort).toBe("xhigh")
-  expect(profile("worker-implementation")?.developer_instructions).toContain(
-    "Name failed, skipped and unknown checks and why",
-  )
-  expect(profile("worker-implementation")?.developer_instructions).toContain(
-    "Load the relevant HolyAgent skill from your skill list",
-  )
-  // The method of each role is a reference of the `methods` skill, which the profile names.
-  const methods = new Map(
-    (await Effect.runPromise(skillFiles("gpt-6.2", () => ""))).map(({ path, content }) => [
-      path,
-      content,
-    ]),
-  )
-  const reference = (name: string) => methods.get(`methods/references/${name}.md`)
-  for (const name of ["reviewer-security", "librarian-lookup", "reviewer-visual"])
-    expect(profile(name)?.developer_instructions).toContain("`methods`")
-  expect(reference("security-review")).toContain("Treat each finding as a claim to verify")
-  expect(reference("library-documentation")).toContain("unauthenticated lookup")
-  expect(reference("visual")).toContain("read-only capture and inspection tools")
-  expect(reference("visual")).toContain("Report missing or unviewable evidence as Unknown")
-})
-
-test("Codex roles keep their shell, and the method references they reach make no promise Codex cannot keep", async () => {
-  const instructions = (agent: string) => codexSpecialistInstructions(agent)
-  for (const { agent } of ROUTES)
-    expect(instructions(agent), agent).not.toContain("you have no shell")
-  expect(instructions("reviewer-visual")).not.toContain("You have no shell")
-  const files = await Effect.runPromise(skillFiles("gpt-6.2", () => ""))
-  const references = new Map(
-    files
-      .filter(({ path }) => path.startsWith("methods/references/"))
-      .map(({ path, content }) => [path, content]),
-  )
-  expect(references.size).toBeGreaterThan(0)
-  for (const [path, content] of references)
-    expect({ path, shell: /\bno shell\b/i.test(content) }).toEqual({ path, shell: false })
-  const reference = (name: string) => references.get(`methods/references/${name}.md`)
-  // The web tools of the host, or a read-only request through the shell where it has no fetch tool.
-  expect(reference("research")).toContain("the host's search tool")
-  expect(reference("research")).toContain("a read-only `curl` request")
-  // The first-pass prompt exists only where a launcher puts it; the review runs on the range without it.
-  expect(reference("code-review")).toContain("otherwise review that range directly")
-  expect(reference("security-review")).toContain(
-    "Read the diff of the range from the file the Assignment names",
-  )
-  expect(instructions("worker-implementation")).toContain(
-    "Search through the shell with `rg` and `fd`",
-  )
 })
 
 test("every read-only role's developer_instructions says it inspects and reports without editing project files", () => {
@@ -378,6 +203,32 @@ test("the optional V1 profile exposes the root namespace and withholds V2 native
   })
 })
 
+// The 0.172.0 catalog is 650 KB and is not in the repository; point this variable at it to run the test.
+const rootOnlyCatalog = Bun.env.HOLYAGENT_TEST_CODEX_ROOT_ONLY_CATALOG
+
+test.skipIf(rootOnlyCatalog === undefined)(
+  "the V1 profile's model is listed by the verified Codex 0.172.0 catalog it stages, which GPT-6.3 Astra is not",
+  async () => {
+    if (rootOnlyCatalog === undefined) throw new Error("Expected the Codex 0.172.0 catalog")
+    const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-v1-model-"))
+    try {
+      const profile = await Effect.runPromise(stageCodexStartup(scratch, rootOnlyCatalog))
+      const config = Bun.TOML.parse(await Bun.file(join(profile, "config.toml")).text()) as {
+        model: string
+      }
+      const staged = JSON.parse(await Bun.file(join(profile, "root-only-models.json")).text()) as {
+        models: ReadonlyArray<{ slug: string }>
+      }
+      const listed = staged.models.map(({ slug }) => slug)
+      expect(listed).toContain(config.model)
+      expect(config.model).toBe(CODEX_ROOT_ONLY_MODEL)
+      expect(listed).not.toContain(CODEX_ROUTES.root.model)
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
+    }
+  },
+)
+
 test.skipIf(codex === undefined)(
   "native Codex loads the packaged skills without forcing delegation in a staged profile",
   async () => {
@@ -437,54 +288,6 @@ test.skipIf(codex === undefined)(
   },
   60_000,
 )
-
-test("the local marketplace lists the HolyAgent plugin and the four thematic plugins with their descriptions", () => {
-  const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
-  const listed = (
-    JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "") as {
-      plugins: ReadonlyArray<{ name: string }>
-    }
-  ).plugins.map(({ name }) => name)
-  expect(listed).toEqual(["holyagent", "design", "iteration", "delivery", "prompting"])
-  for (const { name, description } of SKILL_CATEGORIES)
-    expect(JSON.parse(files.get(`plugins/${name}/.codex-plugin/plugin.json`) ?? "")).toMatchObject({
-      name,
-      description,
-    })
-  const shipped = (name: string) =>
-    [...files.keys()]
-      .flatMap(
-        (path) => new RegExp(`^plugins/${name}/skills/([^/]+)/SKILL\\.md$`).exec(path)?.[1] ?? [],
-      )
-      .sort()
-  expect(shipped("design")).toEqual(
-    ["dev-server", "desktop-design", "mobile-design", "tui-design", "web-design"].sort(),
-  )
-  expect(shipped("iteration")).toEqual(["hillclimb"])
-  expect(shipped("delivery")).toEqual(["babysit", "user-busy"])
-  expect(shipped("prompting")).toEqual(["instruction-writing"])
-})
-
-test("the HolyAgent plugin ships a setup skill that previews and applies the Codex setup and undoes it through the off switch", () => {
-  const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
-  const skill = files.get("plugins/holyagent/skills/setup/SKILL.md") ?? ""
-  expect(skill).toBe(CODEX_SETUP_SKILL.content)
-  const frontmatter = /^---\nname: setup\ndescription: (.+)\n---\n/.exec(skill)
-  expect(frontmatter).not.toBeNull()
-  const description = frontmatter?.[1] ?? ""
-  expect(description).toContain("finish, repair or review HolyAgent's Codex setup")
-  expect(description).toContain("undo HolyAgent's Codex settings")
-  // The skill ships inside the HolyAgent plugin, so it cannot load when that plugin is missing.
-  expect(description).not.toContain("does not show the HolyAgent plugin")
-  expect(description).toContain("`holyagent setup codex`")
-  expect(skill).toContain("holyagent setup codex --non-interactive --dry-run")
-  expect(skill).toContain("run `holyagent settings set codex.enable false` when the user asks")
-  expect(skill).toContain("--codex-home")
-  // A standalone plugin and the earlier one-plugin layout carry no setup skill.
-  expect([...files.keys()].filter((path) => path.endsWith("/setup/SKILL.md"))).toEqual([
-    "plugins/holyagent/skills/setup/SKILL.md",
-  ])
-})
 
 test("the local marketplace lists a standalone plugin for each category beside the HolyAgent plugin", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))

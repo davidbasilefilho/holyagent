@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "runId": "holyagent-web-r1",
+  "round": "2026-12-web-14",
+  "condition": "holyagent",
+  "cell": {
+    "holyagent": {
+      "version": "0.5.1",
+      "commit": "69377b4935c9ca5ede5bd8c872f7cff8f8bbec6d"
+    },
+    "harness": {
+      "name": "claude-code",
+      "version": "2.1.356"
+    },
+    "model": "opus",
+    "effort": "high",
+    "type": "web",
+    "promptVersion": "tide-v3",
+    "briefsVersion": "visions-v3",
+    "starterVersion": "web-v3",
+    "repeat": 1
+  },
+  "hashes": {
+    "prompt": "986d2dfff1b5c6f69e99840b573d040d1d0e96f370c053819c52d6f92e370982",
+    "starter": "e40c6d899ec55e68d676189725eb0d303fcb54af9de9cc5c48a0c0bb2f111c61",
+    "briefs": "1ec4a6c07d091cbbf9b08b6de5a57fa18107b966d7da4be195b10a2a2e916a43"
+  },
+  "startedAt": "2026-12-23T21:57:06Z",
+  "endedAt": "2026-12-23T22:47:43Z",
+  "exit": {
+    "status": "completed",
+    "code": 0
+  },
+  "timeoutMs": 5400000,
+  "turns": 327,
+  "tokens": {
+    "input": 1849,
+    "output": 299273,
+    "cacheCreation": 569456,
+    "cacheRead": 11303971
+  },
+  "costUsd": 12.809298199999999,
+  "loaded": {
+    "skills": [
+      "deep-research",
+      "holyagent:asking-questions",
+      "holyagent:babysit",
+      "holyagent:catch-up",
+      "holyagent:desktop-design",
+      "holyagent:dev-server",
+      "holyagent:hillclimb",
+      "holyagent:instruction-writing",
+      "holyagent:methods",
+      "holyagent:mobile-design",
+      "holyagent:orchestration",
+      "holyagent:setup",
+      "holyagent:state-mode",
+      "holyagent:tui-design",
+      "holyagent:version-control",
+      "holyagent:web-design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "claude-api",
+      "workflow-authoring",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring"
+    ],
+    "plugins": [
+      "holyagent"
+    ],
+    "agents": [
+      "claude",
+      "claude-code-guide",
+      "Explore",
+      "general-purpose",
+      "holyagent:default-inspector",
+      "holyagent:default-reader",
+      "holyagent:default-visual",
+      "holyagent:default-writer",
+      "holyagent:heavy-inspector",
+      "holyagent:heavy-reader",
+      "holyagent:heavy-visual",
+      "holyagent:heavy-writer",
+      "holyagent:holyagent",
+      "holyagent:light-reader",
+      "holyagent:light-writer",
+      "Plan",
+      "statusline-setup",
+      "web-fetch"
+    ],
+    "builtin": [
+      "cc-plugin-agents-md",
+      "cc-plugin-telemetry",
+      "cc-plugin-privacy",
+      "cc-plugin-plugin-authoring",
+      "cc-plugin-flag-gate",
+      "cc-plugin-flag",
+      "cc-plugin-verbs"
+    ],
+    "access": {
+      "tools": [
+        "Task",
+        "Bash",
+        "CronCreate",
+        "CronDelete",
+        "CronList",
+        "Edit",
+        "ListAgents",
+        "McpTaskCheck",
+        "Monitor",
+        "PushNotification",
+        "Read",
+        "RemoteTrigger",
+        "ReportFindings",
+        "SavePlugin",
+        "ScheduleWakeup",
+        "SendMessage",
+        "Skill",
+        "TaskStop",
+        "ToolSearch",
+        "Workflow",
+        "Write"
+      ],
+      "mcpServers": [],
+      "permissionMode": "dontAsk",
+      "sandbox": true
+    }
+  },
+  "render": {
+    "source": "BENCHMARK_BROWSER",
+    "executable": "/opt/pw-browsers/chromium_headless_shell",
+    "version": "159.0.8154.112",
+    "headless": "launched"
+  },
+  "attempts": [
+    {
+      "startedAt": "2026-12-23T21:57:06Z",
+      "endedAt": "2026-12-23T22:47:43Z",
+      "outcome": "finished"
+    }
+  ]
+}

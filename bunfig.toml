@@ -1,3 +1,21 @@
+[install]
+# A release must be a day old before `bun install` resolves it, and the dependency updater picks only
+# such releases (scripts/update-dependencies.ts reads this age and the list below).
+minimumReleaseAge = 86400
+# The Pi host and the packages it pins to its own version, which are published together, so a young
+# release of one must not be refused while its siblings are exempt. Every @earendil-works package of
+# bun.lock is named, because Bun matches names exactly; scripts/update-dependencies.test.ts checks it.
+minimumReleaseAgeExcludes = [
+  "@earendil-works/pi-agent-core",
+  "@earendil-works/pi-ai",
+  "@earendil-works/pi-codemode",
+  "@earendil-works/pi-coding-agent",
+  "@earendil-works/pi-mcp",
+  "@earendil-works/pi-schema",
+  "@earendil-works/pi-telemetry",
+  "@earendil-works/pi-tui",
+]
+
 [test]
 # Tests dispatch several writers and must not depend on how busy the machine running them is.
 preload = ["./scripts/test-setup.ts"]

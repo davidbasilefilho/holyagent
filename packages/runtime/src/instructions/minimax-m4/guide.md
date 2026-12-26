@@ -60,6 +60,7 @@ MiniMax gives no prompt-writing advice for M4, so the prompt style of this famil
 - H9: Keep argument details in the tool schema and the system prompt on role, workflow and boundaries (K28, K36).
 - H10: Run independent tool calls together so one failure leaves the other results visible (K34).
 - H11: Treat truncated output as not final (K33).
+- H12: State the reader and shape in place of a size count, and phrase a conflict-avoidance rule or a repeated warning once, as the step to take at the point of action (K7 and the maintainer's observation that a model told to stay under a limit, or to avoid conflicts, rehearses the worry while it works).
 
 ## Where thinking and tool rules live
 
@@ -67,7 +68,7 @@ The integration, not the instruction text, carries M1 to M9 and M11: it sets the
 
 ## Gaps
 
-- No MiniMax page covers system prompts, instruction style, delimiters, few-shot use, output length, reference-text answers or classification for M4 or M3.1-Flash, so H1 to H11 stand on HolyAgent's judgment.
+- No MiniMax page covers system prompts, instruction style, delimiters, few-shot use, output length, reference-text answers, classification, skills or `AGENTS.md` for M4 or M3.1-Flash, so H1 to H12 stand on HolyAgent's judgment.
 - Parallel tool calls are not addressed by the pages read; the tool guide's examples read only the first call.
 - No M4 or M3.1-Flash failure-mode list is published. B1 says only that "a substantial gap remains compared with the very best overseas models" and that cyber capabilities were reduced in the public release.
 - B1 says the open weights are expected "within the next few weeks" and links no model card, and the tech report at `github.com/MiniMax-AI/MiniMax-M4` was not read.

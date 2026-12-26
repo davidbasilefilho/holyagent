@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
+    "target": "ES2026",
     "module": "Preserve",
     "moduleResolution": "bundler",
     "strict": true,
@@ -15,5 +15,5 @@
     "noUncheckedIndexedAccess": true
   },
   "include": ["packages", "scripts"],
-  "exclude": ["**/node_modules"]
+  "exclude": ["**/node_modules", "scripts/benchmark/starters", "scripts/benchmark/fixtures"]
 }

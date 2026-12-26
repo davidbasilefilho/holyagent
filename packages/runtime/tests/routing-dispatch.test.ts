@@ -4,11 +4,11 @@ import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
 import { AA_PI_COMPARISON } from "@holyagent/core/routing/evidence.ts"
+import { readState } from "@holyagent/core/state/store.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { readState } from "../src/state/store.ts"
 
 const now = new Date().toISOString()
 const row = (harness: "pi" | "claude", model: string, quality: number, taskCostUsd: number) => ({
@@ -190,7 +190,7 @@ describe("actual subscription dispatch", () => {
     )
     try {
       const dispatched = await f.fields(["assignment", "dispatch"], draft)
-      expect(dispatched.model).toBe("sonnet")
+      expect(dispatched.model).toBe("opus")
       expect(dispatched.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
       expect(dispatched.routing).not.toHaveProperty("score")
     } finally {
@@ -214,12 +214,17 @@ describe("actual subscription dispatch", () => {
       }
     }
   })
-  test("unverified model identity does not reuse a profile worker after a route change", async () => {
+  test("a route change after a finished profile worker launches a new agent on the new route", async () => {
     const f = await fixture("pi", { pi: { provider: "openai-codex" }, routing }, "fast")
     try {
       const first = await f.fields(["assignment", "dispatch"], draft)
       const id = String(first.id)
       await f.fields(["assignment", "record", id, "--agent", "pi:agent-1"])
+      const recorded = await Effect.runPromise(readState(join(f.root, ".holyagent")))
+      expect(recorded.specialists[0]?.intendedLaunch).toMatchObject({
+        model: "openai-codex/gpt-6.1-sol",
+        profile: "fast",
+      })
       await f.fields(["assignment", "close", id, "--outcome", "success"], "fixture report")
       const changed = {
         ...routing,
@@ -241,12 +246,9 @@ describe("actual subscription dispatch", () => {
       })
       expect(second.model).toBe("openai-codex/gpt-6.1-terra")
       expect(second).not.toHaveProperty("continue")
+      // The finished specialist left the registry when its Assignment closed.
       const snapshot = await Effect.runPromise(readState(join(f.root, ".holyagent")))
-      expect(snapshot.specialists.map((entry) => entry.agentId)).toContain("pi:agent-1")
-      expect(snapshot.specialists[0]?.intendedLaunch).toMatchObject({
-        model: "openai-codex/gpt-6.1-sol",
-        profile: "fast",
-      })
+      expect(snapshot.specialists.map((entry) => entry.agentId)).not.toContain("pi:agent-1")
     } finally {
       await rm(f.base, { recursive: true, force: true })
     }
@@ -286,9 +288,25 @@ describe("actual subscription dispatch", () => {
     const f = await fixture("claude", { routing: changed }, "fast")
     try {
       const result = await f.fields(["assignment", "dispatch"], draft)
-      expect(result.model).toBe("sonnet")
+      expect(result.model).toBe("opus")
       expect(result.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
       expect(result.routing).not.toHaveProperty("score")
+    } finally {
+      await rm(f.base, { recursive: true, force: true })
+    }
+  })
+
+  test("Claude ranks a candidate at low, the effort its light and default tiers run at", async () => {
+    const changed = {
+      ...routing,
+      candidates: [{ ...candidate("claude", "opus"), effort: "low" }],
+      evidence: { ...routing.evidence, rows: [{ ...row("claude", "opus", 1, 1), effort: "low" }] },
+    }
+    const f = await fixture("claude", { routing: changed }, "fast")
+    try {
+      const result = await f.fields(["assignment", "dispatch"], draft)
+      expect(result).toMatchObject({ model: "opus", effort: "low" })
+      expect(result.routing).toMatchObject({ kind: "ranked" })
     } finally {
       await rm(f.base, { recursive: true, force: true })
     }
@@ -304,7 +322,7 @@ describe("actual subscription dispatch", () => {
     const f = await fixture("claude", { routing: changed }, "fast")
     try {
       const result = await f.fields(["assignment", "dispatch"], draft)
-      expect(result.model).toBe("sonnet")
+      expect(result.model).toBe("opus")
       expect(result.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
     } finally {
       await rm(f.base, { recursive: true, force: true })
@@ -382,7 +400,7 @@ describe("actual subscription dispatch", () => {
     const f = await fixture("claude", { unsupportedOldSetting: true })
     try {
       const selected = await f.fields(["assignment", "dispatch"], draft)
-      expect(selected.model).toBe("sonnet")
+      expect(selected.model).toBe("opus")
       expect(selected).not.toHaveProperty("routing")
     } finally {
       await rm(f.base, { recursive: true, force: true })
@@ -552,7 +570,7 @@ describe("actual mixed Pi dispatch", () => {
     async () => {
       const f = await fixture("pi", { pi: { providers: twoProviders } }, undefined, [
         "kimi-coding kimi-for-coding 1000000",
-        "openai-codex gpt-6.2-sol 400000",
+        "openai-codex gpt-6.3-astra 400000",
       ])
       try {
         const first = await f.fields(["assignment", "dispatch"], draft)
@@ -564,7 +582,7 @@ describe("actual mixed Pi dispatch", () => {
         expect(first.routing).not.toHaveProperty("score")
         expect(second.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
         expect(new Set([first.model, second.model])).toEqual(
-          new Set(["openai-codex/gpt-6.2-sol", "kimi-coding/kimi-for-coding"]),
+          new Set(["openai-codex/gpt-6.3-astra", "kimi-coding/kimi-for-coding"]),
         )
         expect(await Bun.file(f.commands).text()).toBe("--list-models\n--list-models\n")
       } finally {

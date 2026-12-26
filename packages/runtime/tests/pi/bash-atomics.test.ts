@@ -57,18 +57,6 @@ const endedAfterTurns = async (wait: Wait) => {
 }
 
 describe("waiting on a shared cell, as just-bash's synchronous bridge does", () => {
-  test("a notify that leaves the awaited value in place does not end the wait", async () => {
-    const cells = cell(2)
-    const wait = stableWaitAsync(nativeWaitAsync)(cells, 0, 2)
-    Atomics.notify(cells, 0)
-    expect(await endedAfterTurns(wait)).toBe(false)
-    Atomics.notify(cells, 0)
-    expect(await endedAfterTurns(wait)).toBe(false)
-    Atomics.store(cells, 0, 0)
-    Atomics.notify(cells, 0)
-    expect(await pending(wait)).toBe("ok")
-  })
-
   test("a wait that finds another value, and a wait with a timeout, are the engine's own", async () => {
     const wait = stableWaitAsync(nativeWaitAsync)
     expect(wait(cell(1), 0, 2)).toEqual({ async: false, value: "not-equal" })
@@ -86,6 +74,8 @@ describe("waiting on a shared cell, as just-bash's synchronous bridge does", () 
     )
     const cells = cell(2)
     const wait = Atomics.waitAsync(cells, 0, 2)
+    Atomics.notify(cells, 0)
+    expect(await endedAfterTurns(wait)).toBe(false)
     Atomics.notify(cells, 0)
     expect(await endedAfterTurns(wait)).toBe(false)
     Atomics.store(cells, 0, 0)

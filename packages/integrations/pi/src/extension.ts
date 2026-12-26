@@ -23,26 +23,46 @@ import {
 } from "@holyagent/core"
 import { resolveIntent } from "@holyagent/core/api/context.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
-import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
-import { isSessionId } from "@holyagent/core/state/delivery.ts"
-import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
-import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
-import type { Snapshot } from "@holyagent/core/state/store.ts"
-import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
-
-import type { IntentRequirements } from "../../../runtime/src/cli/sessioncontext.ts"
-import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
 import {
   BROWSER_SERVER_COMMAND,
   type CapabilityForm,
   CUA_DRIVER_NAME,
   type McpServer,
   type ProviderMcpServer,
-} from "../../../runtime/src/config/capabilities.ts"
-import { type Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
-import { canonicalPiToolName, wordsFor } from "../../../runtime/src/domain/host.ts"
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import { agentFor, ROUTES } from "../../../runtime/src/domain/route.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
+import { canonicalPiToolName, wordsFor } from "@holyagent/core/domain/host.ts"
+import { toPosix } from "@holyagent/core/domain/paths.ts"
+import { agentFor, ROUTES } from "@holyagent/core/domain/route.ts"
+import { cmdExeArguments, type CmdLaunch } from "@holyagent/core/pi/bash/cmd.ts"
+import { justBashOn } from "@holyagent/core/pi/bash/settings.ts"
+import {
+  enabledPiProviders,
+  nativeSearchInventory,
+  providerEnv,
+  WEB_KIT_TOOLS,
+} from "@holyagent/core/pi/provider.ts"
+import {
+  deactivatedT3Tools,
+  POWERSHELL_ENTRY,
+  rootActiveTools,
+  type ToolArgs,
+  toolArgs,
+  toolMatches,
+} from "@holyagent/core/pi/tools.ts"
+import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
+import { homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { detectForm } from "@holyagent/core/setup/form.ts"
+import { isSessionId } from "@holyagent/core/state/delivery.ts"
+import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
+import { STATE_DIRECTORY } from "@holyagent/core/state/layout.ts"
+import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
+import type { Snapshot } from "@holyagent/core/state/store.ts"
+import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
+
+import type { IntentRequirements } from "../../../runtime/src/cli/sessioncontext.ts"
+import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
+import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
 import {
   DEFAULT_PI_ROLE,
   PI_ROLES,
@@ -52,32 +72,18 @@ import {
   type ProjectState,
 } from "../../../runtime/src/hooks/pi-context.ts"
 import { hasStateFolder } from "../../../runtime/src/hooks/state-folder.ts"
-import { cmdExeArguments, type CmdLaunch } from "../../../runtime/src/pi/bash/cmd.ts"
+import {
+  compareVersions,
+  installedPackageVersion,
+  versionChangeNotice,
+} from "../../../runtime/src/hooks/version-notice.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
-import { justBashOn } from "../../../runtime/src/pi/bash/settings.ts"
-import { bunFlags, fillPackageRoot } from "../../../runtime/src/pi/bun-flags.ts"
+import { bunFlags, fillPackageRoot, NODE_FLAGS } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
 import { APPLY_PATCH_TOOL } from "../../../runtime/src/pi/codex/apply-patch.ts"
 import { mixedProviderCheck } from "../../../runtime/src/pi/mixed-check.ts"
-import {
-  enabledPiProviders,
-  nativeSearchInventory,
-  providerEnv,
-  WEB_KIT_TOOLS,
-} from "../../../runtime/src/pi/provider.ts"
 import { type CommandRunner, requireProviderReady } from "../../../runtime/src/pi/readiness.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
-import {
-  deactivatedT3Tools,
-  POWERSHELL_ENTRY,
-  rootActiveTools,
-  type ToolArgs,
-  toolArgs,
-  toolMatches,
-} from "../../../runtime/src/pi/tools.ts"
-import { homeDirectory } from "../../../runtime/src/setup/environment.ts"
-import { detectForm } from "../../../runtime/src/setup/form.ts"
-import { STATE_DIRECTORY } from "../../../runtime/src/state/layout.ts"
 import {
   type AutoReviewChoice,
   autoReviewChoice,
@@ -88,6 +94,7 @@ import {
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
+import { registerSkillReload } from "./hillclimb-reload.ts"
 import { subagentEventsKnown } from "./host-features.ts"
 import { registerLaunchRecord } from "./launch-record.ts"
 import { drivenByPerson, nativeRootGranted, registerNativeTools } from "./native-tools.ts"
@@ -165,6 +172,48 @@ export const WORKFLOWS_ENV = "HOLYAGENT_WORKFLOWS"
  * (one hour on providers that have it).
  */
 export const CACHE_RETENTION_ENV = "PI_CACHE_RETENTION"
+
+/**
+ * The environment variable a user sets to `short` to give the specialists the five-minute cache on
+ * Anthropic, whose writes cost less. Without it they keep the root's long retention, because a
+ * specialist waits for long commands and a cache that ends meanwhile is written again whole. Pi's
+ * retention variable is shared by the whole process, so the extension applies this one to each
+ * specialist's own requests.
+ */
+export const SUBAGENT_CACHE_RETENTION_ENV = "HOLYAGENT_SUBAGENT_CACHE_RETENTION"
+
+/**
+ * Drops the one-hour lifetime from every `cache_control` block of an Anthropic Messages payload,
+ * which leaves the five-minute default, and returns the new payload; `undefined` when the payload
+ * has no such block, so the request goes out as it is.
+ *
+ * @example
+ *   shortenCacheTtl({ system: [{ cache_control: { type: "ephemeral", ttl: "1h" } }] })
+ *   // { system: [{ cache_control: { type: "ephemeral" } }] }
+ */
+export const shortenCacheTtl = (payload: unknown): unknown => {
+  let changed = false
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (typeof value !== "object" || value === null) return value
+    const entries = Object.entries(value).flatMap(([key, inner]): Array<[string, unknown]> => {
+      if (
+        key === "cache_control" &&
+        typeof inner === "object" &&
+        inner !== null &&
+        "ttl" in inner
+      ) {
+        changed = true
+        const { ttl: _ttl, ...rest } = inner
+        return [[key, rest]]
+      }
+      return [[key, walk(inner)]]
+    })
+    return Object.fromEntries(entries)
+  }
+  const shortened = walk(payload)
+  return changed ? shortened : undefined
+}
 
 /** The name of the package's tool that launches a specialist. */
 export const AGENT_TOOL = "Agent"
@@ -775,6 +824,13 @@ export interface ExtensionOptions {
    * its own to stand in for a machine with Bun in a given place.
    */
   readonly bunSearch?: BunSearch
+  /**
+   * The Node that starts the package's bundles when no Bun is found: the one that runs Pi and this
+   * extension by default. When the extension runs on Bun (a Pi built with Bun, or Pi run by it) its
+   * executable is Bun, which would read a project's `.env` and `bunfig.toml`, so by default there
+   * is no Node then and a missing Bun is a failure. A test passes its own.
+   */
+  readonly node?: string | undefined
 }
 
 /** The data used to collect one session context, supplied by core in normal operation. */
@@ -825,8 +881,28 @@ export interface BunSearch {
 
 /** The result of looking for Bun: the program to start, or where it was looked for. */
 export type BunLookup =
-  | { readonly found: true; readonly program: string }
-  | { readonly found: false; readonly looked: string }
+  | {
+      readonly found: true
+      readonly program: string
+      /** Whether the program is on `PATH`, so that the bare name `bun` finds it, as a shell would. */
+      readonly onPath: boolean
+    }
+  | {
+      readonly found: false
+      readonly looked: string
+      /** True when a Bun exists but could not be started, which a person can fix. */
+      readonly refused: boolean
+    }
+
+/**
+ * The Node that runs this process, as the program that starts a bundle when no Bun is found; none
+ * when the process runs on Bun, whose own executable is no Node (it would load the project's `.env`
+ * and `bunfig.toml`, and a Pi compiled with Bun would start Pi itself).
+ */
+export const nodeExecutable = (
+  versions: Readonly<Record<string, string | undefined>> = process.versions,
+  execPath: string = process.execPath,
+): string | undefined => (versions["bun"] === undefined ? execPath : undefined)
 
 const isFile = (path: string): boolean =>
   Effect.runSync(
@@ -886,8 +962,9 @@ export const findBun = (
     .split(windows ? ";" : ":")
     .map((folder) => (windows ? folder.replace(/^"(.*)"$/, "$1") : folder))
     .filter((folder) => ABSOLUTE_FOLDER[windows ? "win32" : "posix"].test(folder))
+  const searched = onPath.flatMap((folder) => names.map((name) => platformPath.join(folder, name)))
   const candidates = [
-    ...onPath.flatMap((folder) => names.map((name) => platformPath.join(folder, name))),
+    ...searched,
     ...installs.map((folder) => platformPath.join(folder, names[0] ?? "bun")),
   ]
   const refused: Array<string> = []
@@ -898,9 +975,10 @@ export const findBun = (
     return reason === undefined
   })
   return program !== undefined
-    ? { found: true, program }
+    ? { found: true, program, onPath: searched.includes(program) }
     : {
         found: false,
+        refused: refused.length > 0,
         looked:
           refused.length > 0
             ? `Bun was found but cannot be started: ${refused.join("; ")}`
@@ -933,6 +1011,16 @@ export const scriptArgs = (
   ...bunFlags(platformPath.join(packageRoot, "scripts", "empty-bunfig.toml")),
   platformPath.join(packageRoot, "scripts", script),
 ]
+
+/**
+ * The Node arguments that run one of the package's bundles from its `scripts` folder: the Node
+ * fallback of {@link scriptArgs}.
+ */
+export const nodeScriptArgs = (
+  packageRoot: string,
+  script: string,
+  platformPath: Pick<typeof nodePath, "join"> = nodePath,
+): ReadonlyArray<string> => [...NODE_FLAGS, platformPath.join(packageRoot, "scripts", script)]
 
 /**
  * What `cmd.exe` reports as the exit code of a program it cannot find. Pi's `exec` starts a program
@@ -1147,15 +1235,17 @@ export const createExtension =
     platformPath = nodePath,
     platform = process.platform,
     bunSearch = {},
+    node = nodeExecutable(),
     coreServices,
   }: ExtensionOptions = {}) =>
   (pi: ExtensionAPI): void => {
-    const bundled = runtimeArgs(packageRoot, platformPath)
     const windows = platform === "win32"
     // Bun is looked up when first needed, since the extension may load before an install finishes;
     // a miss is looked up again, a hit is kept until it is gone or cmd.exe cannot start it with a
     // command's arguments.
     let bun: string | undefined
+    // Whether the shell the model's commands run in finds that Bun by its bare name.
+    let bunOnPath = true
     // The text the model reads names the package folder with `/` only, for the same reason.
     const root = toPosix(packageRoot, platformPath.sep)
     const isChild = () => childAgent(pi.getSessionName()) !== undefined
@@ -1227,34 +1317,76 @@ export const createExtension =
       argv: ReadonlyArray<string>,
     ):
       | { readonly ok: true; readonly program: string }
-      | { readonly ok: false; readonly reason: string } => {
+      | { readonly ok: false; readonly reason: string; readonly refused: boolean } => {
       if (bun === undefined || !launchOf(bun, argv).ok) {
         const lookup = findBun(platform, platformPath, bunSearch, (candidate) => {
           const launch = launchOf(candidate, argv)
           return launch.ok ? undefined : launch.reason
         })
-        if (!lookup.found) return { ok: false, reason: lookup.looked }
+        if (!lookup.found) return { ok: false, reason: lookup.looked, refused: lookup.refused }
         bun = lookup.program
+        bunOnPath = lookup.onPath
       }
       return { ok: true, program: bun }
     }
 
-    // The bash tool's shell: Bun on the package's `scripts/just-bash.js`, started in the package's
-    // folder like every other program, and found the same way as for the CLI. It is registered
-    // once a collection finds the capability on, and runs Pi's own bash while it is off.
-    const shellLaunch = (): ShellLaunch => {
-      const argv = scriptArgs(packageRoot, SHELL_BUNDLE, platformPath)
+    // One of the package's bundles with arguments after it, as a program to start: Bun, found as
+    // above and started with the wrapper's flags, else the Node that runs Pi and this extension, so
+    // a machine with no Bun still runs HolyAgent (Bun stays the first choice, being faster). The
+    // Node start says why Bun was not used (`fallback`), and with no Node (Pi runs on Bun, whose
+    // own executable is not one) a missing Bun fails with that reason.
+    const bundleLaunch = (
+      script: string,
+      rest: ReadonlyArray<string> = [],
+    ):
+      | {
+          readonly ok: true
+          readonly program: string
+          readonly args: ReadonlyArray<string>
+          readonly fallback?: { readonly reason: string; readonly refused: boolean }
+        }
+      | { readonly ok: false; readonly reason: string } => {
+      const argv = [...scriptArgs(packageRoot, script, platformPath), ...rest]
       const found = bunFor(argv)
-      if (!found.ok) return found
+      if (!found.ok)
+        return node === undefined
+          ? { ok: false, reason: `${found.reason}; there is no Node to run it on instead` }
+          : {
+              ok: true,
+              program: node,
+              args: [...nodeScriptArgs(packageRoot, script, platformPath), ...rest],
+              fallback: { reason: found.reason, refused: found.refused },
+            }
       const launch = launchOf(found.program, argv)
       return launch.ok
         ? {
             ok: true,
             program: isShim(found.program) ? "cmd.exe" : found.program,
             args: launch.args,
-            cwd: packageRoot,
           }
         : { ok: false, reason: launch.reason }
+    }
+
+    // The program the model's commands name for the agent CLI, with `/` separators: the Node that
+    // runs Pi when no Bun is found, or the full path of a Bun found where a shell would not look
+    // (`~/.bun/bin` of a Pi started from a desktop, whose shell has no such `PATH`); nothing while
+    // the bare name `bun` finds it, so the commands name Bun. A `.cmd` shim stays a bare name,
+    // since only `cmd.exe` starts it.
+    const modelRuntime = (): { readonly node?: string; readonly bun?: string } => {
+      const found = bunFor(scriptArgs(packageRoot, "holyagent-cli.js", platformPath))
+      if (!found.ok) return node === undefined ? {} : { node: toPosix(node, platformPath.sep) }
+      return bunOnPath || isShim(found.program)
+        ? {}
+        : { bun: toPosix(found.program, platformPath.sep) }
+    }
+    const fill = (text: string) => fillPackageRoot(text, packageRoot, platformPath, modelRuntime())
+
+    // The bash tool's shell: the package's `scripts/just-bash.js`, started in the package's folder
+    // like every other program, on Bun found the same way as for the CLI or else on Node. It is
+    // registered once a collection finds the capability on, and runs Pi's own bash while it is off.
+    const shellLaunch = (): ShellLaunch => {
+      const launch = bundleLaunch(SHELL_BUNDLE)
+      return launch.ok ? { ...launch, cwd: packageRoot } : launch
     }
     const bash = createBash(pi, {
       active: () => held?.justBash === true,
@@ -1488,7 +1620,7 @@ export const createExtension =
           const status =
             snapshot === undefined
               ? yield* coreServices!.status(project, signal)
-              : statusFrom(snapshot)
+              : statusFrom(snapshot, { requireShip: snapshot.requireShip })
           const reconcile = RECONCILED.has(reason)
             ? coreServices === undefined && nativeContext !== undefined
               ? reconcileRows(yield* coreReconcile(nativeContext, {}), wordsFor("pi"))
@@ -1526,6 +1658,7 @@ export const createExtension =
               configured.uniformCodex === true ? configured.codex?.rootFamily : undefined,
             ),
             legacy,
+            modelRuntime(),
           )
           // The provider is checked only after a collection that ended well: a failed one already
           // carries a notice, and the checks would start commands after its deadline.
@@ -1774,18 +1907,15 @@ export const createExtension =
     }
 
     // A server that drives a Chromium it does not start is registered as `holyagent browser-server`:
-    // Bun on the package's bundled runtime, which starts the Chromium, runs the server against it
+    // the package's bundled runtime on Bun (else Node), which starts the Chromium, runs the server against it
     // and removes both when the server ends. Found and started like the bash tool's shell.
     const browserLauncher = (): {
       readonly command: string
       readonly args: ReadonlyArray<string>
     } => {
-      const argv = [...bundled, BROWSER_SERVER_COMMAND]
-      const found = bunFor(argv)
-      if (!found.ok) throw new Error(found.reason)
-      const launch = launchOf(found.program, argv)
+      const launch = bundleLaunch("holyagent.js", [BROWSER_SERVER_COMMAND])
       if (!launch.ok) throw new Error(launch.reason)
-      return { command: isShim(found.program) ? "cmd.exe" : found.program, args: launch.args }
+      return { command: launch.program, args: launch.args }
     }
 
     // A newer collection stops the older one, and the result of a stopped one is dropped: nobody
@@ -1909,6 +2039,17 @@ export const createExtension =
                 ),
               )
           }
+          if (isRoot()) {
+            // A Bun that exists and cannot be started is something to fix; no Bun at all is a
+            // choice the Node start already covers, and with no Node either nothing can run.
+            const launch = bundleLaunch("holyagent-cli.js")
+            const why = launch.ok
+              ? launch.fallback?.refused === true
+                ? `${launch.fallback.reason}; HolyAgent runs on Node meanwhile`
+                : undefined
+              : launch.reason
+            if (why !== undefined) taken.setupNotice = joinOptional(taken.setupNotice, notice(why))
+          }
           if (result?.config !== undefined) startProviderCheck(taken, result.config)
           if (result?.tools !== undefined) {
             const notApplied = applyRootTools(result.tools, taken.t3)
@@ -2022,15 +2163,10 @@ export const createExtension =
                   packageRoot,
                 )
             : undefined
-          const filled =
-            own === undefined ? undefined : fillPackageRoot(own, packageRoot, platformPath)
+          const filled = own === undefined ? undefined : fill(own)
           const rootText =
             !child && taken?.rootPrompt === true
-              ? fillPackageRoot(
-                  family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family],
-                  packageRoot,
-                  platformPath,
-                )
+              ? fill(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family])
               : undefined
           const rooted = rootText === undefined ? undefined : `${rootText}\n\n${event.systemPrompt}`
           const given = rooted ?? filled
@@ -2075,8 +2211,40 @@ export const createExtension =
         if (held !== undefined) held[slot] = undefined
         return message === undefined ? undefined : { message }
       }
+    // Root and specialists share the process's retention variable, so a user's short cache for the
+    // specialists alone is applied to the child's own requests.
+    pi.on("before_provider_request", (event) =>
+      isChild() && env[SUBAGENT_CACHE_RETENTION_ENV] === "short"
+        ? shortenCacheTtl(event.payload)
+        : undefined,
+    )
     pi.on("before_agent_start", noticeOnce("setupNotice"))
     pi.on("before_agent_start", noticeOnce("readiness"))
+    // Pi loads the extension once per process and an install replaces the package in place, so the
+    // code of a running session can be older than the `package.json` on disk. The first run after
+    // an update says so, once for each newer version, and nothing is said while the versions match.
+    // A specialist's short run is never told. One small file read per run; no network, no git.
+    let announcedVersion: string | undefined
+    pi.on(
+      "before_agent_start",
+      (): Promise<BeforeAgentStartEventResult | undefined> | undefined => {
+        if (isChild()) return undefined
+        return Effect.runPromise(
+          installedPackageVersion(packageRoot).pipe(
+            Effect.map((installed): BeforeAgentStartEventResult | undefined => {
+              if (
+                installed === undefined ||
+                installed === announcedVersion ||
+                compareVersions(installed, BUNDLED_VERSION) <= 0
+              )
+                return undefined
+              announcedVersion = installed
+              return { message: notice(versionChangeNotice(BUNDLED_VERSION, installed)) }
+            }),
+          ),
+        )
+      },
+    )
     // Only a specialist ever has this notice (the root's `apply_patch` is never activated, and no
     // server of the screen capability is registered for it).
     pi.on("before_agent_start", (): BeforeAgentStartEventResult | undefined => {
@@ -2233,13 +2401,16 @@ export const createExtension =
     // unless the user switched HolyAgent off.
     registerReminder(pi, { env, isChild, off: () => held?.gatesOff === true })
 
+    // A hillclimb that wrote a skill file is listed by Pi only after a reload, which this starts once the turn ends.
+    registerSkillReload(pi, { isChild, off: () => held?.gatesOff === true })
+
     // The launcher records a dispatched Assignment's specialist, as the Claude hook does.
     registerLaunchRecord(pi, {
       env,
       // A package child that is not a specialist is not the root either, as `isRoot` reads it.
       isChild: () => isChild() || packageChildName(pi.getSessionName()),
       off: () => held?.gatesOff === true,
-      fill: (text) => fillPackageRoot(text, packageRoot, platformPath),
+      fill,
     })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own

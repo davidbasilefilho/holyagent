@@ -1,0 +1,119 @@
+/* The home page: a band for each vision, in its own colours and face. */
+.home {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+}
+
+.home h1 {
+  margin: 0;
+  padding: 20px clamp(20px, 4vw, 48px);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.home ul {
+  display: grid;
+  grid-auto-rows: minmax(112px, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+  align-content: center;
+  align-items: baseline;
+  height: 100%;
+  padding: 16px clamp(20px, 4vw, 48px);
+  background: #ffffff;
+  color: #000000;
+  font-size: 18px;
+  line-height: 26px;
+  text-decoration: none;
+}
+
+.name {
+  flex: 0 0 min(100%, 8.5em);
+  font-size: clamp(34px, 4.4vw, 60px);
+  font-weight: 600;
+  line-height: 1.15;
+  transition: translate 260ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.vision:hover .name {
+  translate: 12px 0;
+}
+
+.vision:active .name {
+  translate: 4px 0;
+}
+
+.vision:focus-visible {
+  outline: 4px solid currentcolor;
+  outline-offset: -8px;
+}
+
+.vision[data-vision="1"] {
+  background: #0a3dff;
+  color: #ffffff;
+}
+
+.vision[data-vision="2"] {
+  background: #d3ebe3;
+  color: #0c3b3a;
+  font-family: var(--font-source-sans), sans-serif;
+}
+
+.vision[data-vision="2"] .name {
+  font-family: var(--font-literata), serif;
+  font-weight: 400;
+}
+
+.vision[data-vision="3"] {
+  background: #101338;
+  color: #e6eaff;
+  font-family: var(--font-outfit), sans-serif;
+}
+
+.vision[data-vision="3"] .name {
+  font-weight: 300;
+}
+
+.vision[data-vision="4"] {
+  background: #ffdd00;
+  font-family: var(--font-courier-prime), monospace;
+}
+
+.vision[data-vision="4"] .name {
+  font-family: var(--font-archivo), sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.vision[data-vision="5"] {
+  background: #e6d3fa;
+  color: #431a50;
+  font-family: var(--font-fredoka), sans-serif;
+}
+
+.vision[data-vision="5"] .name {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name {
+    transition: none;
+  }
+
+  .vision:hover .name,
+  .vision:active .name {
+    translate: none;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+}

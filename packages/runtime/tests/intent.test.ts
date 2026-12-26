@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test"
 
-import { Schema } from "effect"
-
 import {
   closeIntent,
   createIntent,
   Intent,
   reopenIntent,
   updateIntent,
-} from "../src/domain/intent.ts"
+} from "@holyagent/core/domain/intent.ts"
+import { Schema } from "effect"
+
 import {
   assignment,
   entry,
@@ -51,7 +51,7 @@ describe("intent transitions", () => {
       project([running()]),
       [],
       "intent-a",
-      { reason: "r", drop: " " },
+      { reason: "r", cancel: " " },
       NOW,
     )
     expect(refused(blankDrop)._tag).toBe("InvalidDraft")
@@ -103,7 +103,7 @@ describe("intent transitions", () => {
         "intent-a",
         {
           reason: "obsolete",
-          drop: "user changed course",
+          cancel: "user changed course",
         },
         NOW,
       ),
@@ -112,7 +112,7 @@ describe("intent transitions", () => {
       ["assignment-a", "Cancelled", "user changed course"],
       ["assignment-b", "Cancelled", "user changed course"],
     ])
-    expect(result.registry[0]).toMatchObject({ running: false, lastFinishedAt: NOW })
+    expect(result.registry).toEqual([])
   })
 
   test("reopen bumps the revision and clears the reason; an open Intent cannot reopen", () => {

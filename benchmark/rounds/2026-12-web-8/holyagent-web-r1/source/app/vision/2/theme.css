@@ -1,0 +1,46 @@
+/* What reaches outside the vision's own markup: its tokens, for dialogs and the sheet, and the
+   page's ground. */
+:root:has([data-vision="2"]) {
+  --ground: #e7f4ef;
+  --panel: #ffffff;
+  --teal: #0b4a45;
+  --teal-deep: #06332f;
+  --soft: #3d6b66;
+  --line: #b5d5cb;
+  --water: #cfeee2;
+  --water-past: #b3e2d2;
+  --water-deep: #7ccab4;
+  --deep: #d2e6f6;
+  --people: #c6eddd;
+  --admin: #dfeaea;
+  --body: #dfebc4;
+  --home: #d5dff4;
+  --flow: 420ms cubic-bezier(0.33, 0, 0.2, 1);
+  --touch: 200ms ease-out;
+  background: var(--ground);
+}
+
+:root:has([data-vision="2"]) body {
+  background: var(--ground);
+  color: var(--teal);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 24px;
+  caret-color: var(--teal);
+  accent-color: var(--teal);
+}
+
+:root:has([data-vision="2"]) ::selection {
+  background: var(--water-deep);
+  color: var(--teal-deep);
+}
+
+:root:has([data-vision="2"]) * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--water-deep) transparent;
+}
+
+:where(:root:has([data-vision="2"]) :focus-visible) {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}

@@ -28,18 +28,25 @@ import {
   win32,
 } from "node:path"
 
-import { Effect, Option, Schema } from "effect"
-
+import {
+  globMatch,
+  importBunFfi,
+  parseToml as parseTomlText,
+  semverOrder,
+  sha256Hex,
+} from "@holyagent/core/platform/index.ts"
 import {
   type Env,
   firstNonEmpty,
   homeDirectory,
   nativeEnvValue,
   nativeUserHome,
-} from "../../../../core/src/setup/environment.ts"
-import { reportSetupActivity, withSetupPhase } from "../../../../core/src/setup/progress.ts"
-import type { ManagedSetupConflict } from "../../../../core/src/setup/report.ts"
-import { Shell } from "../../../../core/src/setup/shell.ts"
+} from "@holyagent/core/setup/environment.ts"
+import { reportSetupActivity, withSetupPhase } from "@holyagent/core/setup/progress.ts"
+import type { ManagedSetupConflict } from "@holyagent/core/setup/report.ts"
+import { Shell } from "@holyagent/core/setup/shell.ts"
+import { Effect, Option, Schema } from "effect"
+
 import {
   type CodexAsset,
   CODEX_ASSET_VERSION,
@@ -80,7 +87,7 @@ const PluginList = Schema.Struct({
 })
 const receiptFile = join("holyagent", "setup-v1.json")
 const delegationLock = join("holyagent", ".delegation-migration.lock")
-const digest = (content: string) => Bun.CryptoHasher.hash("sha256", content, "hex")
+const digest = (content: string) => sha256Hex(content)
 // The last shipped three-skill payload, not the source of any current skill. These pins let an
 // unreceipted profile adopt only byte-identical earlier assets, without carrying a second catalog.
 const legacySkillDigests = new Map(
@@ -98,6 +105,15 @@ const legacySkillDigests = new Map(
 // earlier release provisioned still holds those files, and the digests are what prove they are
 // HolyAgent's and unedited, so the migration may remove them and nothing else.
 const retiredSkillDigests = {
+  // Shipped by the development versions of 0.5.1 only.
+  "asking-questions": [
+    "978338ed36a83a077aa28283ad4b2f289c483d88a53de7d1aca3056b09d1529f",
+    "cd34d84f705d281e503eaa4d408d10c897d5785acf794a1e31788dcbb274b5d4",
+    "0df501f2eaf2ae1846f84acfc0dde6c8302043af1fdec2308d717f281877f679",
+    "4e155facb42c18237a6927803484e5e017a23eb8466afc3994e33c3e27fdbc89",
+    "fe9a6ca625963303f23f85cb4953a3a77dd00427b79f84f1d78ebeb86bc9995e",
+    "b5a6e225468666dbc6c9e30cd051daa22ccdf0aa857ec1727c44b41a2a56e5a2",
+  ],
   "ci-watch": ["3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
   "hillclimb-iteration": ["a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
   "holyagent-workflow": [
@@ -133,7 +149,7 @@ const verifiedRootOnlyRelease = "0.172.0"
 const verifiedRootOnly = (release: string | undefined): boolean =>
   release !== undefined &&
   !release.includes("-") &&
-  Bun.semver.order(release, verifiedRootOnlyRelease) >= 0
+  semverOrder(release, verifiedRootOnlyRelease) >= 0
 const nativeQueries = [
   { path: ["plugin", "marketplace", "add"], flags: ["json"] },
   { path: ["plugin", "add"], flags: ["json"] },
@@ -258,8 +274,8 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
     : {}
 
 const parseToml = (content: string) =>
-  Effect.try({
-    try: () => record(Bun.TOML.parse(content)),
+  Effect.tryPromise({
+    try: () => parseTomlText(content).then(record),
     catch: () => fail("Invalid Codex config.toml; left it unchanged"),
   })
 
@@ -668,8 +684,7 @@ export const planCodexHost = Effect.fn("planCodexHostAnnouncement")(function* (b
   // Codex matches the patterns case-insensitively.
   const visible = included.some(
     (pattern) =>
-      typeof pattern === "string" &&
-      new Bun.Glob(pattern.toLowerCase()).match(hostVariable.toLowerCase()),
+      typeof pattern === "string" && globMatch(pattern.toLowerCase(), hostVariable.toLowerCase()),
   )
   if (included.length > 0 && !visible)
     return {
@@ -701,7 +716,7 @@ const replaceWindowsConfig = Effect.fn("replaceWindowsCodexConfig")(function* (
   created: () => void,
 ) {
   if (process.arch !== "x64" && process.arch !== "arm64") return false
-  const ffi = yield* Effect.tryPromise(() => import("bun:ffi")).pipe(Effect.option)
+  const ffi = yield* Effect.tryPromise(() => importBunFfi()).pipe(Effect.option)
   if (Option.isNone(ffi)) return false
   const { dlopen, FFIType, ptr } = ffi.value
   const utf16 = (entry: string) => Buffer.from(win32.toNamespacedPath(entry) + "\0", "utf16le")

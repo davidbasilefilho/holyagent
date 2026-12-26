@@ -3,23 +3,23 @@ import { chmod, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { recommend } from "@holyagent/core/domain/plan.ts"
+import { validateOperationalResources } from "@holyagent/core/state/operational.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { DEFAULT_CONFIG } from "../src/domain/directive.ts"
-import { recommend } from "../src/domain/plan.ts"
-import { validateOperationalResources } from "../src/state/operational.ts"
-import { assignment, NOW, project } from "./fixtures.ts"
+import { assignment, project } from "./fixtures.ts"
 
 let base: string
 let root: string
 let home: string
 beforeEach(async () => {
   base = await realpath(await mkdtemp(join(tmpdir(), "holyagent-operational-")))
-  expect(Bun.spawnSync(["git", "-C", base, "rev-parse", "--show-toplevel"]).exitCode).not.toBe(0)
+  expect((await $`git -C ${base} rev-parse --show-toplevel`.quiet().nothrow()).exitCode).not.toBe(0)
   root = join(base, "repo")
   home = join(base, "home")
   await Promise.all([mkdir(root), mkdir(home)])
@@ -238,9 +238,7 @@ test("plan does not schedule an operational writer beside another writer", () =>
     ownershipPaths: [],
   })
   const second = assignment({ id: "assignment-b", ownershipPaths: ["src/other.ts"] })
-  expect(recommend(project([first, second]), [], NOW, DEFAULT_CONFIG)?.assignmentIds).toEqual([
-    first.id,
-  ])
+  expect(recommend(project([first, second]), DEFAULT_CONFIG)?.assignmentIds).toEqual([first.id])
 })
 
 describe.each(["claude", "pi"])("%s host", (host) => {

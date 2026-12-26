@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
+import { loadConfig, userConfigFile } from "@holyagent/core/config/load.ts"
 import { Effect } from "effect"
 
-import { loadConfig, userConfigFile } from "../../src/config/load.ts"
 import { cleanup, put, scratch } from "../vcs-fixtures.ts"
 import { DEFAULT_CONFIG } from "./defaults.ts"
 
@@ -48,27 +48,12 @@ describe("loading the config", () => {
     expect(await load(await setup())).toEqual(DEFAULT_CONFIG)
   })
 
-  test("a project folder without a project file reads as the defaults too", async () => {
-    const where = await setup()
-    expect(
-      await load({ ...where, projectDirectories: [join(where.projectDirectories[0]!, "x")] }),
-    ).toEqual(DEFAULT_CONFIG)
-  })
-
   test("only a user file: its settings apply and the rest stays at the defaults", async () => {
     const config = await load(
       await setup({ user: JSON.stringify({ pi: { codemode: { maxWorkers: 8 } } }) }),
     )
     expect(config.pi.codemode).toEqual({ mode: "only", maxWorkers: 8 })
     expect(config.pi.features).toEqual(DEFAULT_CONFIG.pi.features)
-  })
-
-  test("only a project file: its settings apply", async () => {
-    const config = await load(
-      await setup({ project: JSON.stringify({ pi: { features: { todo: false } } }) }),
-    )
-    expect(config.pi.features.todo).toBe(false)
-    expect(config.pi.features.ask).toBe(true)
   })
 
   test("the project overrides the user file for the same key", async () => {

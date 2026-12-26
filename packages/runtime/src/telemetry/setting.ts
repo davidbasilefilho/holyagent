@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs"
 
 import { isMachineName } from "@holyagent/core/config/machine-name.ts"
+import { DEFAULT_SYNC_INTERVAL, isSyncInterval } from "@holyagent/core/config/sync-interval.ts"
 import { userConfigFile } from "@holyagent/core/config/user-file.ts"
 import { Effect, Option, Schema } from "effect"
+
+import { HARNESSES } from "./folder.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -66,6 +69,34 @@ export const telemetryFlags = (env: Env, integration: string): Effect.Effect<Tel
     Effect.orElseSucceed(() => ({ enable: true, autosync: false })),
   )
 
+/**
+ * Whether any integration of this machine has the background sync on: the one job a machine has
+ * serves every harness, so it is wanted while one of them opted in (`telemetry.autosync`, or an
+ * integration's own value of it). One read of the user config.
+ */
+export const telemetryAutosyncAny = (env: Env): Effect.Effect<boolean> =>
+  Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
+    Effect.map((config) =>
+      HARNESSES.some((integration) => resolved(config, integration, "autosync") === true),
+    ),
+    Effect.orElseSucceed(() => false),
+  )
+
+/**
+ * The minutes between background syncs: `telemetry.syncInterval` of the user config, which the
+ * scheduled job and the cloud loop both follow, or {@link DEFAULT_SYNC_INTERVAL} when it is unset,
+ * unreadable or not a period the scheduler accepts (`isSyncInterval`). A project file never decides
+ * it. Read like the flags above: one small file, no schema.
+ */
+export const telemetrySyncInterval = (env: Env): Effect.Effect<number> =>
+  Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
+    Effect.map((config) => {
+      const value = objectAt(objectAt(config, "telemetry"), "syncInterval")
+      return isSyncInterval(value) ? value : DEFAULT_SYNC_INTERVAL
+    }),
+    Effect.orElseSucceed(() => DEFAULT_SYNC_INTERVAL),
+  )
+
 /** Whether the settings let this integration record runs: `telemetry.enable`, on by default. */
 export const telemetryEnabled = (env: Env, integration: string): Effect.Effect<boolean> =>
   telemetrySetting(env, integration, "enable", true)
@@ -78,21 +109,23 @@ export const telemetryAutosync = (env: Env, integration: string): Effect.Effect<
   telemetrySetting(env, integration, "autosync", false)
 
 /**
- * Whether the user config already holds the person's choice about recording: `telemetry.enable`, or
- * an integration's own `telemetry.enable`, is a boolean there. Setup's telemetry questions are put
- * once, while this is false, and the answers write `telemetry.enable`, so a later setup does not
- * ask again. A missing, unreadable or invalid file reads as undecided.
+ * Whether the user config holds a telemetry choice: `telemetry.enable` or `telemetry.autosync`,
+ * shared or an integration's own, is a boolean there. Both are choices the person makes (setup's
+ * questions, `telemetry on|off`, `settings set`), and either ends the questions. A missing,
+ * unreadable or invalid file holds none.
  */
-export const telemetryDecided = (env: Env): Effect.Effect<boolean> =>
+export const telemetryConfigured = (env: Env): Effect.Effect<boolean> =>
   Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
     Effect.map((config) =>
-      [undefined, "claude", "pi", "codex"].some(
-        (integration) =>
-          flagAt(config, [
-            ...(integration === undefined ? [] : [integration]),
-            "telemetry",
-            "enable",
-          ]) !== undefined,
+      [undefined, ...HARNESSES].some((integration) =>
+        (["enable", "autosync"] as const).some(
+          (name) =>
+            flagAt(config, [
+              ...(integration === undefined ? [] : [integration]),
+              "telemetry",
+              name,
+            ]) !== undefined,
+        ),
       ),
     ),
     Effect.orElseSucceed(() => false),

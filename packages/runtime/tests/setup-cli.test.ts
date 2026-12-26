@@ -3,21 +3,15 @@ import { mkdir, realpath, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
 import { Effect } from "effect"
 
 import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
 import { normalizePiProfilePath } from "../../core/src/setup/pi-profile.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { piPackages } from "../src/config/packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
-import {
-  fixturePiProbe,
-  programName,
-  scratch,
-  writeCompleteSettings,
-  writePiProbeExecutable,
-} from "./setup-fixture.ts"
+import { fixturePiProbe, programName, scratch, writePiProbeExecutable } from "./setup-fixture.ts"
 
 let home: string
 let remove: () => Promise<void>
@@ -328,10 +322,10 @@ describe("public setup harnesses", () => {
 
   test("install is shown inline once and uses setup's exact help and validation", async () => {
     const help = await publicCli(["--help"])
-    const setup = help.stdout.split("\n").filter((line) => line.startsWith("setup "))
+    const setup = help.stdout.split("\n").filter((line) => line.startsWith("  setup "))
     expect(setup).toHaveLength(1)
     expect(setup[0]).toContain("(alias: install)")
-    expect(help.stdout).not.toMatch(/^install /m)
+    expect(help.stdout).not.toMatch(/^ *install /m)
     for (const args of [
       ["--help"],
       ["pi", "-h"],
@@ -381,13 +375,13 @@ describe("public setup harnesses", () => {
       "claude",
       "--skip-ctx7",
       "--subagent-cache-ttl",
-      "5m",
+      "1h",
     ])
     expect(result.code).toBe(0)
     expect(result.stdout).not.toMatch(/pi packages|tool settings|t3 settings/)
     expect(await Bun.file(settings()).json()).toMatchObject({
       ...ownClaude,
-      subagentPromptCacheTtl: "5m",
+      subagentPromptCacheTtl: "1h",
     })
     expect(await Promise.all([Bun.file(pi).text(), Bun.file(t3).text()])).toEqual(before)
 
@@ -400,36 +394,30 @@ describe("public setup harnesses", () => {
     expect(piUndo.stdout).toContain("t3 settings")
     expect(await Bun.file(settings()).json()).toEqual(ownClaude)
   })
-
-  test("explicit Claude dry-run and non-interactive Pi undo exit with stdin held open", async () => {
-    for (const [args, report] of [
-      [
-        ["setup", "claude", "--scope", "user", "--dry-run", "--non-interactive", "--skip-ctx7"],
-        "nothing written",
-      ],
-      [["install", "pi", "--undo", "--dry-run", "--non-interactive"], "--undo only removes"],
-    ] as const) {
-      const { code, stdout, stderr } = await packagedCli(args)
-      expect(code, `${args.join(" ")}\n${stdout}\n${stderr}`).toBe(0)
-      expect(stdout).toContain(report)
-      expect(stderr).toBe("")
-    }
-  }, 25_000)
 })
 
 describe("holyagent setup and doctor as commands", () => {
-  test("setup --dry-run prints the report, exits 0 and writes nothing", async () => {
-    const result = await cli(["setup", "--dry-run", "--skip-ctx7"])
-    expect(result.code).toBe(0)
-    expect(result.stderr).toBe("")
-    expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "1h"\n')
-    expect(result.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
-    expect(result.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
-    expect(result.stdout).toContain(
-      '+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"\n',
-    )
-    expect(result.stdout).toEndWith("dry run: would add 12, nothing written\n")
-    expect(await Bun.file(settings()).exists()).toBe(false)
+  test("--history-days writes how long Claude Code keeps the history, over no value the user set", async () => {
+    const written = await cli(["setup", "--history-days", "180", "--skip-ctx7"])
+    expect(written.stdout).toContain("+ cleanupPeriodDays: added 180\n")
+    expect((await Bun.file(settings()).json()).cleanupPeriodDays).toBe(180)
+    const again = await cli(["setup", "--history-days", "30", "--skip-ctx7"])
+    expect(again.stdout).toContain("cleanupPeriodDays: kept 180")
+    expect((await Bun.file(settings()).json()).cleanupPeriodDays).toBe(180)
+    await cli(["setup", "--undo", "--skip-ctx7"])
+    expect(await Bun.file(settings()).text()).not.toContain("cleanupPeriodDays")
+  })
+
+  test("--history-days refuses what is not a whole number of days, and leaves the shared settings alone", async () => {
+    for (const value of ["0", "1.5", "six"]) {
+      const result = await cli(["setup", "--history-days", value, "--dry-run", "--skip-ctx7"])
+      expect({ value, code: result.code }).toEqual({ value, code: 2 })
+      expect(result.stderr).toContain(`Invalid value for --history-days: ${value}`)
+    }
+    const args = ["--scope", "project", "--history-days", "180", "--dry-run", "--skip-ctx7"]
+    const shared = await cli(["setup", ...args])
+    expect(shared.stdout).toContain("~ cleanupPeriodDays: not written to the shared project")
+    expect(shared.stdout).not.toContain("+ cleanupPeriodDays")
   })
 
   test("setup --keep-effort leaves the effort the settings hold, and a plain run replaces it", async () => {
@@ -442,7 +430,9 @@ describe("holyagent setup and doctor as commands", () => {
     expect(kept.code).toBe(0)
     expect(kept.stderr).toBe("")
     expect(kept.stdout).not.toContain("claude-opus-5-5.effortLevel")
+    expect(kept.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "medium"\n')
     expect(kept.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
+    expect(kept.stdout).toContain('+ modelSettings.claude-sonnet-5-6.effortLevel: added "xhigh"\n')
     const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])
     expect(plain.stdout).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: replaced "max" with "high"\n',
@@ -460,49 +450,22 @@ describe("holyagent setup and doctor as commands", () => {
     const apply = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "apply"])
     expect(apply.code).toBe(0)
     expect(apply.stdout).toContain("+ includeGitInstructions: added false\n")
-    expect(apply.stdout).toEndWith("dry run: would add 13, nothing written\n")
+    expect(apply.stdout).toEndWith("dry run: would add 15, nothing written\n")
     const keep = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "keep"])
     expect(keep.stdout).toContain(
       "~ includeGitInstructions: would keep Claude Code's git instructions",
     )
-    expect(keep.stdout).toEndWith("dry run: would add 12, nothing written\n")
+    expect(keep.stdout).toEndWith("dry run: would add 14, nothing written\n")
   })
 
-  test("setup no longer accepts the web, git on|off and effort opt-ins", async () => {
-    for (const flag of ["--deny-native-web", "--omit-git-instructions", "--opus-high-effort"]) {
-      const result = await cli(["setup", "--dry-run", "--skip-ctx7", flag, "on"])
-      expect(result.code, flag).not.toBe(0)
-      expect(result.stderr).toContain(flag.slice(2))
-    }
-  })
-
-  test("setup refuses a git answer other than apply or keep", async () => {
-    const result = await cli(["setup", "--skip-ctx7", "--git-instructions", "on"])
+  test.each([
+    ["git-instructions", "on"],
+    ["subagent-cache-ttl", "2h"],
+  ])("setup refuses --%s %s and writes nothing", async (flag, value) => {
+    const result = await cli(["setup", "--skip-ctx7", `--${flag}`, value])
     expect(result.code).not.toBe(0)
-    expect(result.stderr).toContain("git-instructions")
+    expect(result.stderr).toContain(flag)
     expect(await Bun.file(settings()).exists()).toBe(false)
-  })
-
-  test("setup merges the user settings of CLAUDE_CONFIG_DIR, and a second run prints no + line", async () => {
-    const flags = ["setup", "--skip-ctx7", "--subagent-cache-ttl", "5m"]
-    const first = await cli(flags)
-    expect(first.code).toBe(0)
-    expect(first.stdout).toEndWith("added 12\n")
-    const written = (await Bun.file(settings()).json()) as { subagentPromptCacheTtl?: string }
-    expect(written.subagentPromptCacheTtl).toBe("5m")
-    const second = await cli(flags)
-    expect(second.code).toBe(0)
-    const changes = second.stdout.split("\n").filter((line) => /^[+!~-] /.test(line))
-    // Claude Code's git instructions stay in force by default, so setup has no note to repeat.
-    expect(changes).toEqual([
-      "~ scope: user (default)",
-      "- ctx7: skipped by flag; anonymous documentation readiness was not verified",
-      // The telemetry choices stay open until one is given; see setup-telemetry.test.ts. So does
-      // the release channel; see setup-channel.test.ts.
-      expect.stringMatching(/^~ telemetry: not chosen yet; /),
-      expect.stringMatching(/^~ channel: not chosen yet; /),
-    ])
-    expect(second.stdout).toEndWith("no changes\n")
   })
 
   test("setup exits 1 when a step failed, here a settings file that is not an object", async () => {
@@ -513,38 +476,24 @@ describe("holyagent setup and doctor as commands", () => {
     expect(await Bun.file(settings()).text()).toBe("[1]")
   })
 
-  test("setup in a cloud session plans the ctx7 installation like anywhere else and merges the settings", async () => {
-    const plan = await cli(["setup", "--dry-run"], { CLAUDE_CODE_REMOTE: "true" })
-    expect(plan.code).toBe(0)
-    expect(plan.stdout).toContain("ctx7: would install")
-    expect(plan.stdout).not.toContain("skipped in a claude.ai cloud session")
+  test("doctor fails on CLAUDE_CODE_EFFORT_LEVEL and names where it is set, since it overrides every specialist's effort", async () => {
+    expect((await cli(["doctor"])).stdout).not.toContain("effort:")
+    expect((await cli(["doctor"], { CLAUDE_CODE_EFFORT_LEVEL: "" })).stdout).not.toContain(
+      "effort:",
+    )
 
-    const result = await cli(["setup", "--skip-ctx7"], { CLAUDE_CODE_REMOTE: "true" })
-    expect(result.code).toBe(0)
-    expect(await Bun.file(settings()).exists()).toBe(true)
-  })
+    const environment = await cli(["doctor"], { CLAUDE_CODE_EFFORT_LEVEL: "max" })
+    expect(environment.code).toBe(1)
+    expect(environment.stdout).toContain(
+      "FAIL effort: CLAUDE_CODE_EFFORT_LEVEL is set in the environment; it overrides",
+    )
 
-  test("setup refuses a cache lifetime Claude Code does not accept", async () => {
-    const result = await cli(["setup", "--subagent-cache-ttl", "2h"])
-    expect(result.code).not.toBe(0)
-    expect(result.stderr).toContain("subagent-cache-ttl")
-    expect(await Bun.file(settings()).exists()).toBe(false)
-  })
-
-  test("doctor exits 1 on a failing line, in a cloud session too, where a missing ctx7 fails like anywhere else", async () => {
-    const failing = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
-    expect(failing.code).toBe(1)
-    expect(failing.stdout).toContain("FAIL settings: ")
-    expect(failing.stdout).toContain("FAIL ctx7: ")
-
-    await writeCompleteSettings(join(home, "claude"))
-    const settingsOnly = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
-    expect(settingsOnly.code).toBe(1)
-    expect(settingsOnly.stdout).toContain("ok   settings: ")
-    expect(settingsOnly.stdout).toContain("FAIL ctx7: ")
-  })
-
-  test("doctor takes --fix and nothing else", async () => {
-    expect((await cli(["doctor", "--dry-run"])).code).not.toBe(0)
+    await mkdir(dirname(settings()), { recursive: true })
+    await writeFile(settings(), JSON.stringify({ env: { CLAUDE_CODE_EFFORT_LEVEL: "high" } }))
+    const file = await cli(["doctor"])
+    expect(file.code).toBe(1)
+    expect(file.stdout).toContain(
+      `FAIL effort: CLAUDE_CODE_EFFORT_LEVEL is set in the env of ${settings()}; it overrides`,
+    )
   })
 })

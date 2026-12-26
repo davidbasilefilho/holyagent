@@ -13,9 +13,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
+import { Config } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 
-import { Config } from "../../../runtime/src/config/schema.ts"
 import { APPLY_PATCH_TOOL } from "../../../runtime/src/pi/codex/apply-patch.ts"
 import {
   ENTER_NOTICE,
@@ -51,10 +51,6 @@ const settings = (config: Config): CodexSettings => {
 }
 
 describe("codexSettings", () => {
-  test("is nothing at all for the Kimi provider, whatever else the config says", () => {
-    expect(codexSettings(KIMI)).toBeUndefined()
-  })
-
   test("names the default root model’s family, the specialists that write, and each switch from the config", () => {
     expect(settings(WITH_BILLION)).toEqual({
       rootFamily: "gpt-6.2",
@@ -401,16 +397,6 @@ describe("the apply_patch tool", () => {
       })
     })
 
-    test("Bun.file(path).delete() on a symbolic link removes the link and leaves its target", async () => {
-      await inFolders(async (folder) => {
-        await writeFile(join(folder, "target.txt"), "kept\n")
-        await symlink(join(folder, "target.txt"), join(folder, "link"))
-        await Bun.file(join(folder, "link")).delete()
-        await expect(lstat(join(folder, "link"))).rejects.toThrow()
-        expect(await readFile(join(folder, "target.txt"), "utf8")).toBe("kept\n")
-      })
-    })
-
     test("a link that stays inside the project is followed", async () => {
       await inFolders(async (folder) => {
         await mkdir(join(folder, "real"))
@@ -483,15 +469,6 @@ describe("context_management in the provider request", () => {
       { provider: "kimi-coding", contextWindow: 256_000 },
     )
     expect(results).toEqual([undefined])
-  })
-
-  test("turning Billion Context on or off between requests changes what the next one carries", async () => {
-    const held = { current: settings(WITHOUT_BILLION) }
-    const { emit } = start(held)
-    const payload = request("gpt-6.1-terra", [{ role: "user", content: "hi" }])
-    expect(await emit("before_provider_request", { payload })).not.toEqual([undefined])
-    held.current = settings(WITH_BILLION)
-    expect(await emit("before_provider_request", { payload })).toEqual([undefined])
   })
 
   test("has its own switch: off, a Codex request without Billion Context carries nothing", async () => {

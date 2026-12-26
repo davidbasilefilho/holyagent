@@ -1,9 +1,8 @@
-// Node supplies atomic replacement and Windows long-path writes, which Bun.write does not support.
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
-import { dirname } from "node:path"
+import { lstat, readFile } from "node:fs/promises"
 
 import { Effect, Schema } from "effect"
 
+import { writeFileAtomic } from "../setup/atomic-file.ts"
 import { CorruptRecord, StateIo } from "./errors.ts"
 
 /** Runs a file operation, reporting a failure as StateIo for the path. */
@@ -57,22 +56,26 @@ export const encodeJson = <S extends Schema.Codec<unknown, unknown, never, never
   )
 
 /**
- * Writes a file through a temporary neighbour and a rename, so a reader sees the old content or the
- * new, never half. A failure leaves no temporary file. Missing directories are created.
+ * Writes a state file whole (see {@link writeFileAtomic}), reporting a failure as StateIo for the
+ * path. The readers of the state skip `.tmp` files, so one that a killed process left is ignored.
  */
-export const commitFile = (path: string, content: string) => {
-  const temporary = `${path}.${process.pid}.${crypto.randomUUID()}.tmp`
-  const write = io(path, () => mkdir(dirname(temporary), { recursive: true })).pipe(
-    Effect.andThen(io(path, () => writeFile(temporary, content))),
+export const commitFile = (path: string, content: string) =>
+  writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(
+    Effect.mapError(({ cause }) => new StateIo({ path, cause })),
   )
-  return write.pipe(
-    Effect.andThen(io(path, () => rename(temporary, path))),
-    Effect.tapError(() => io(temporary, () => rm(temporary, { force: true })).pipe(Effect.ignore)),
-  )
-}
 
 /** A file ready to be written: its path and its encoded text. */
 export interface File {
   readonly path: string
   readonly content: string
 }
+
+/** Whether something is at `path`, a broken link included. */
+export const exists = (path: string) =>
+  io(path, () => lstat(path)).pipe(
+    Effect.as(true),
+    Effect.catchIf(
+      (error) => hasCode(error.cause, "ENOENT"),
+      () => Effect.succeed(false),
+    ),
+  )

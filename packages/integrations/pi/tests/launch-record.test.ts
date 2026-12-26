@@ -54,7 +54,11 @@ const agentOf = async (context: Awaited<ReturnType<typeof stateOf>>, id: string)
   (await Effect.runPromise(assignment.show(context, { id }))).specialist?.agentId
 
 /** The launch tool's handler of `tool_result`, registered on a stand-in for Pi's API. */
-const register = (options: Partial<LaunchRecordOptions> = {}, cwd = project) => {
+const register = (
+  options: Partial<LaunchRecordOptions> = {},
+  cwd = project,
+  session: Readonly<Record<string, unknown>> = {},
+) => {
   const handlers: Array<Handler> = []
   registerLaunchRecord(
     {
@@ -72,8 +76,7 @@ const register = (options: Partial<LaunchRecordOptions> = {}, cwd = project) => 
     },
   )
   return {
-    count: handlers.length,
-    emit: async (event: unknown) => await handlers[0]?.(event, { cwd }),
+    emit: async (event: unknown) => await handlers[0]?.(event, { cwd, ...session }),
   }
 }
 
@@ -99,10 +102,6 @@ const launched = (
 const line = (id: string, agentId: string) => `holyagent: recorded agent ${agentId} for ${id}.`
 
 describe("the launch record", () => {
-  test("registers one handler, for the result of a tool call", () => {
-    expect(register().count).toBe(1)
-  })
-
   test("records the launched agent as pi:<id> and says so in the result, for a background and a finished launch", async () => {
     const { id, prompt, agent, context } = await dispatched()
     expect(await agentOf(context, id)).toBeUndefined()
@@ -125,13 +124,14 @@ describe("the launch record", () => {
       })
   })
 
-  // The package's `thinking` is the effort a launch ran at. Reviewer.testing's route pins xhigh,
-  // which a launch that passes none, or something that is not a level, keeps.
+  // The package's `thinking` is the effort a launch ran at. A launch that passes none, or
+  // something that is not a level, is recorded at the effort of the role's row in Pi's route table.
   test.each([
     ["medium", "medium"],
     [" LOW ", "low"],
-    [undefined, "xhigh"],
-    ["turbo", "xhigh"],
+    ["minimal", "minimal"],
+    [undefined, "high"],
+    ["turbo", "high"],
   ] as const)("records the effort of the launch (thinking %p) as %p", async (thinking, effort) => {
     const { id, prompt, agent, context } = await dispatched()
     const { emit } = register()
@@ -144,6 +144,33 @@ describe("the launch record", () => {
     expect((await Effect.runPromise(assignment.show(context, { id }))).specialist?.effort).toBe(
       effort,
     )
+  })
+
+  test("records the model the launch passed, else the role's route", async () => {
+    const { id, prompt, agent, context } = await dispatched()
+    const { emit } = register()
+    const event = launched(prompt, agent)
+    const ran = async () => (await Effect.runPromise(assignment.show(context, { id }))).specialist
+    await emit(event)
+    expect(await ran()).toMatchObject({ host: "pi", model: "kimi-coding/kimi-for-coding" })
+    // Another launch of the Assignment replaces the first.
+    const second = launched(prompt, agent, { status: "background", agentId: "def456" })
+    await emit({ ...second, input: { ...second.input, model: "zai/glm-5.4", thinking: "max" } })
+    expect(await ran()).toMatchObject({ host: "pi", model: "zai/glm-5.4", effort: "max" })
+  })
+
+  test("records the session's model and thinking for a launch that passed none", async () => {
+    const { id, prompt, agent, context } = await dispatched()
+    const { emit } = register({}, project, {
+      model: { provider: "zai", id: "glm-5.4" },
+      thinkingLevel: "medium",
+    })
+    await emit(launched(prompt, agent))
+    expect((await Effect.runPromise(assignment.show(context, { id }))).specialist).toMatchObject({
+      host: "pi",
+      model: "zai/glm-5.4",
+      effort: "medium",
+    })
   })
 
   test("a launch without the dispatch marker records nothing", async () => {

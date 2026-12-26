@@ -1,17 +1,18 @@
 import { expect } from "bun:test"
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { appendFile, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
+import { GitHubFailed } from "@holyagent/core/vcs/errors.ts"
+import { gitLive } from "@holyagent/core/vcs/git.ts"
+import { GitHub, type RestRequest } from "@holyagent/core/vcs/github.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect, Layer } from "effect"
 
+import { removeTemporary } from "../../integrations/pi/tests/temp-folder.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { GitHubFailed } from "../src/vcs/errors.ts"
-import { gitLive } from "../src/vcs/git.ts"
-import { GitHub, type RestRequest } from "../src/vcs/github.ts"
 
 /** Environment that keeps git off the machine's own configuration. */
 export const GIT_ENV = {
@@ -46,15 +47,24 @@ export const scratch = async (prefix = "holyagent-vcs-") => {
   return dir
 }
 
-/** Removes every scratch directory. */
+/**
+ * Removes every scratch directory. Windows reports a folder busy or locked while a git process that
+ * just ended still holds a handle in it, so each goes through `removeTemporary`, which retries
+ * that.
+ */
 export const cleanup = async () => {
-  await Promise.all(made.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+  await Promise.all(made.splice(0).map((dir) => removeTemporary(dir)))
 }
+
+/** Gives a repository its committer identity, with no git process. */
+export const identify = (
+  dir: string,
+  { name, email }: { readonly name: string; readonly email: string },
+) => appendFile(join(dir, ".git", "config"), `[user]\n\tname = ${name}\n\temail = ${email}\n`)
 
 const initIn = async (dir: string, identity: { name: string; email: string }) => {
   await sh(dir, ["git", "init", "-q", "-b", "main", "."])
-  await sh(dir, ["git", "config", "user.name", identity.name])
-  await sh(dir, ["git", "config", "user.email", identity.email])
+  await identify(dir, identity)
   return dir
 }
 
@@ -80,37 +90,69 @@ export const seed = async (dir: string, files: Record<string, string>) => {
 }
 
 /**
- * Reuses only the inert starting repository for tests that want the same seed. Git builds the
- * template once. Each test receives independent copies of the worktree and Git metadata (including
- * objects, refs and index), never a linked checkout or hardlinks. Dispose the template in the
- * calling suite's afterAll.
+ * Points the linked worktrees that a copied repository keeps below its own `.git` (the state
+ * worktree) at the copy: Git writes the absolute path of each side in the other. Only the name of
+ * the folder differs between the two, so replacing it keeps the form Git gave the path.
  */
-export const seededRepos = (
-  identity: { name: string; email: string },
-  files: Record<string, string>,
-) => {
-  let template: Promise<string> | undefined
+const repointWorktrees = async (dir: string, from: string) => {
+  const admin = join(dir, ".git", "worktrees")
+  const repoint = async (file: string) => {
+    const text = (await readFile(file, "utf8")).replace(basename(from), basename(dir))
+    await writeFile(file, text)
+    return text.trim()
+  }
+  for (const name of await readdir(admin).catch(() => []))
+    await repoint(await repoint(join(admin, name, "gitdir")))
+}
+
+/**
+ * Hands out copies of a repository that `prepare` builds once, for tests that want the same start:
+ * git runs for the first one only, and starting it is what a test pays for on Windows. `prepare`
+ * gets an empty folder and returns what each test should know about it, such as the id of a record.
+ * Each test receives independent copies of the worktree and Git metadata (including objects, refs,
+ * index and a state worktree), never a linked checkout or hardlinks. A worktree outside the folder
+ * is not copied. Dispose the template in the calling suite's afterAll.
+ */
+export const preparedRepos = <A>(prepare: (dir: string) => Promise<A>) => {
+  let template: Promise<{ readonly root: string; readonly made: A }> | undefined
   let root: string | undefined
-  const prepare = async () => {
+  const build = async () => {
     root = await mkdtemp(join(tmpdir(), "holyagent-vcs-template-"))
-    await initIn(root, identity)
-    await seed(root, files)
-    return root
+    const made = await prepare(root)
+    // Fourteen files Git never reads, which every copy would write again.
+    const hooks = join(root, ".git", "hooks")
+    for (const name of await readdir(hooks))
+      if (name.endsWith(".sample")) await rm(join(hooks, name))
+    return { root, made }
   }
   return {
     create: async () => {
-      const source = await (template ??= prepare())
+      const source = await (template ??= build())
       const dir = await scratch()
-      await cp(source, dir, { recursive: true, preserveTimestamps: true })
-      return dir
+      await cp(source.root, dir, { recursive: true, preserveTimestamps: true })
+      await repointWorktrees(dir, source.root)
+      return { dir, ...source.made }
     },
     dispose: async () => {
       await template?.catch(() => undefined)
-      if (root !== undefined) await rm(root, { recursive: true, force: true })
+      if (root !== undefined) await removeTemporary(root)
       template = undefined
       root = undefined
     },
   }
+}
+
+/** {@link preparedRepos} of the inert starting repository: one commit of `files` on `main`. */
+export const seededRepos = (
+  identity: { name: string; email: string },
+  files: Record<string, string>,
+) => {
+  const repos = preparedRepos(async (dir) => {
+    await initIn(dir, identity)
+    await seed(dir, files)
+    return {}
+  })
+  return { create: async () => (await repos.create()).dir, dispose: repos.dispose }
 }
 
 /** What a recorded call to the fake GitHub looked like. */

@@ -1,29 +1,84 @@
 # Managed Codex Cloud
 
-> **Experimental and untested; test and fix pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud routes are untested, both the setup-script line below and the installer after it. Testing them in a real Codex Cloud environment and fixing what you find are welcome as pull requests. An agent following a Cloud route proceeds and reports that the route is untested.
+Use this guide to have HolyAgent ready in the tasks that Codex runs in OpenAI's cloud. The short way is [one line](#the-setup-script-line) in your environment's Install script. Codex on your own machine has [its own guide](codex-native.md).
 
-Take this route when the host identifies the task as managed Codex Cloud. Codex Cloud documents no signal a process can use to detect it, so setup never infers it: the environment's Install script runs either route below explicitly. A Claude Code cloud session has its own route ([Cloud setup by harness](../setup-surfaces.md#cloud-setup-by-harness)). Ask **zero questions**, even if native questions are available. Do not run local Codex, Pi or Claude setup, start another task on the user's behalf, or edit project `AGENTS.md`. Give the owner the instructions below. Keep installation, native discovery and runtime use as separate results.
+> **Experimental and untested; test and fix pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported. Only the two Cloud routes on this page are untested. If you try one in a real environment and fix what you find, a pull request is welcome.
+
+## If you are an agent
+
+Take this route when the host says the task is managed Codex Cloud. Codex Cloud documents no signal that a process can use to detect it, so setup never guesses.
+
+Ask **zero questions**, even if native questions are available. Do not run local Codex, Pi or Claude setup, start another task for the person, or edit the project's `AGENTS.md`. Give the owner the steps below, go ahead, and report that the route is untested. Keep three results apart: what was installed, what Codex discovered, and what was actually used.
+
+A Claude Code cloud session has [a different route](../guide/setup-surfaces.md#cloud-setup-by-harness).
 
 ## The setup-script line
 
-Like Claude Code's cloud route, this one needs only the script the environment runs before the agent starts, which Codex Cloud calls the **Install script**. In **Settings → Codex Cloud → Environments**, **Edit** the personal environment and add this one line to it, keeping its other commands:
+Codex Cloud runs a script before the agent starts, called the **Install script**.
 
-```sh
-(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive)
-```
+1. Open **Settings → Codex Cloud → Environments** and choose **Edit** on your personal environment.
+2. Add this line to the Install script, and keep the commands that are already there:
 
-`latest` is the default release channel: the line runs whatever is published under that tag when the container starts. To follow prereleases or stay on one release, choose `dev` or an exact version (`setup --channel latest|dev|<version>` saves the choice, and the line then reads `holyagent@<channel>` and ends its flags with `--channel <channel>`; [what each channel means](claude-code.md#the-release-channel)). The line has no `|| true`, so a `bunx` that never reaches setup fails the script; a failed setup step still exits 0 with a `~ cloud:` note. Read the script's log for `!` lines, since Codex Cloud has no SessionStart hook to report a failure at the next start. The line runs from the home directory in a subshell, because `bunx` reads `bunfig.toml` and `.npmrc` from the working directory, which can be a repository checkout whose files could redirect the package registry. Bun must be on the container's PATH, and the public npm registry and the public Context7 documentation endpoint must be reachable under the environment's policy.
+   ```sh
+   (cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive)
+   ```
 
-`setup codex --cloud` asks no questions and does what [native Codex setup](codex-native.md) does for one profile: it writes HolyAgent's instruction file, named `agents/*.toml` profiles and configuration, registers the local marketplace, installs the plugin with the container's own `codex` CLI, checks the enabled version, and installs or reuses `ctx7` with an anonymous documentation check (`--skip-ctx7` leaves that out). The profile is the environment's `CODEX_HOME` when it sets one, else Codex's default `~/.codex`; `--codex-home <absolute-directory>` overrides both. Existing settings it does not own are kept. A conflicting `AGENTS.md` fails without writes unless `--force` is given, as in the native setup. A non-empty `AGENTS.override.md` always fails without writes, because it would hide HolyAgent's startup guidance, and `--force` does not lift that: empty or remove the file first, or select another profile with `--codex-home`. It never installs or updates Codex itself (the platform provides it) and never touches a running task. Add `--dry-run` to the command to preview; it writes nothing. Telemetry is not changed unless you append `--telemetry true|false`, `--telemetry-remote create|<url>|none` or `--telemetry-autosync true|false`; a `create` that cannot run (no `gh`, not signed in, name taken) prints a `!` line and the run still exits 0 ([Telemetry](../telemetry.md#choosing-at-setup)).
+3. Run the script and read its log for lines that start with `!`. Each one is a step that did not happen.
+4. Save, publish the environment, and check a **new managed task** as in [Verify the new managed task](#verify-the-new-managed-task).
 
-A failed step does not fail the run. The step prints its `!` line and the run ends with a `~ cloud:` note and exit code 0, so a failing ctx7 check (Context7's public allowance can run out), a refused `AGENTS.override.md` or a missing `codex` cannot fail the Install script. Read the script's log for `!` lines before publishing: each one is a step that did not happen, and Codex caches the container state once the script has run, and the command can be run again after its cause is fixed. `holyagent doctor` checks ctx7 but not the Codex profile. A bad command line is still a usage error, and a failure before setup runs, such as `bunx` failing to fetch the package from a blocked registry, still exits non-zero; end the line with `|| true` if the script should succeed regardless. If the network blocks Context7, add `--skip-ctx7` to leave documentation readiness unverified without trying.
+The container needs Bun on its `PATH`, and network access to the public npm registry and Context7's public documentation. The line starts from the home folder because `bunx` reads `bunfig.toml` and `.npmrc` from the current one, and a repository's files could point it at another registry.
 
-This route does not verify that Codex Cloud's managed launcher reads that profile; see [Provision the effective managed profile](#provision-the-effective-managed-profile). It is also untested in a real Codex Cloud environment. After saving, publish the environment and check a **new managed task** as in [Verify the new managed task](#verify-the-new-managed-task). It stays beside the Install-script installer below until it has been tested; use one of the two, not both.
+### What it sets up
+
+It does what [native Codex setup](codex-native.md) does, for one profile and with no questions. It writes HolyAgent's instruction file, the `agents/*.toml` profiles and the configuration, registers the local marketplace, installs the plugin with the container's own `codex`, checks the version, and installs or reuses `ctx7`.
+
+The profile is the environment's `CODEX_HOME`, else `~/.codex`. Settings it does not own stay. It never installs or updates Codex, which the platform provides, and never touches a running task.
+
+You can add to the line:
+
+| Add                                                                                                     | To                                                                                             |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `--dry-run`                                                                                             | Preview, writing nothing                                                                       |
+| `--codex-home <absolute-directory>`                                                                     | Use another profile                                                                            |
+| `--channel dev`, or an exact version                                                                    | Follow prereleases or stay on one release. The line then starts with `holyagent@<channel>` too |
+| `--skip-ctx7`                                                                                           | Leave ctx7 out, when the network blocks Context7                                               |
+| `--force`                                                                                               | Replace an `AGENTS.md` that conflicts. Without it, setup fails and writes nothing              |
+| `--telemetry true\|false`, `--telemetry-remote create\|<url>\|none`, `--telemetry-autosync true\|false` | Set [telemetry](../guide/telemetry.md#choosing-at-setup), which otherwise does not change      |
+
+`latest` runs whatever is published when the script runs ([what each channel means](claude-code.md#the-release-channel)).
+
+An `AGENTS.override.md` with any text always stops setup, even with `--force`, because it would hide HolyAgent's instructions. Empty it, remove it or choose another profile.
+
+### When something fails
+
+A failed step does not fail the script. It prints a `!` line, the run ends with a `~ cloud:` note, and the exit code is 0. That covers a failed ctx7 check (Context7's public allowance can run out), a refused `AGENTS.override.md`, a missing `codex`, and a telemetry `create` that cannot run.
+
+So read the log before you publish. Codex keeps the container as the script left it, and nothing at the start of the next task will tell you. Fix the cause and run the command again. `holyagent doctor` checks ctx7, not the Codex profile.
+
+A wrong command line is an error, and so is a `bunx` that cannot fetch the package. Those do fail the script. Add `|| true` at the end if you want it to succeed anyway.
+
+### What is not known
+
+Nobody has shown that Codex Cloud's launcher reads this profile. [Provision the effective managed profile](#provision-the-effective-managed-profile) explains the gap. Use this line or the installer below, not both.
+
+## Verify the new managed task
+
+Installing proves only that files were prepared. Check these in order, in a new task:
+
+1. **Native origin first.** Before shell commands or manually opening any `SKILL.md`, write down the skills Codex itself lists, or its load trace, with each name, source and version. If Codex hides the source or the list is incomplete, record Unknown. Names, files and the repository prove nothing about discovery.
+2. **Snapshot delivery.** Match the expected `install-receipt.json` to the saved setup log: the marker, global manager, prefix, bin directory and exact release. For a candidate, match the commit and tarball digest too. Run `--version` through both absolute paths in the receipt. Then check whether the task's own shell finds each command by name, at the same launcher and version. Record absolute execution and name lookup separately. A `PATH` you change for one test can show the lookup there, not persistence or native activation. An older launcher, even one in `/workspace/.holyagent-cloud/bin`, does not count. If the receipt, a path or the runtime is missing, delivery failed. Do not reinstall in the new task or repeat the test.
+3. **Anonymous documentation.** Compare the version of `ctx7` with the receipt. With that exact launcher, a throwaway home and no Context7 credentials or endpoint settings, run `library react "useState React 19 API" --json`. Once that confirms the public ID, run `docs /reactjs/react.dev "React useState initial state" --json` and check that the answer is about `useState`. An answer at setup time does not prove that the task can reach Context7. If the service refuses or cannot be reached, report it as blocked and do not ask for login or keys.
+4. **Native discovery.** Compare the first list with the catalog of the release you approved. It passes only when Codex's own list shows that the skills came from the prepared environment, with nothing loaded by hand or copied into the repository. Without that evidence, report native loading as unverified. One failed snapshot or cut-off list does not prove that discovery always fails.
+5. **Native use.** Only after verified discovery, use the observed native `holyagent` skills (such as `babysit`) for a check that only reads. For example, compare two options by a stated criterion, report evidence or Unknown for each, and change neither. In the same task, invoke one HolyAgent subagent profile by its exact native name for another small read-only check. Confirm that Codex launched that role, not a generic subagent instructed to imitate it. Record the two results separately. A config file on disk, a nested Codex process, a local marketplace, an archive or a skill you opened by hand cannot show this.
+
+The one-line route writes no `install-receipt.json`. That file and its two launcher paths belong to the installer below, so with the line, compare against the script's log.
 
 ## Personal account: prepare the existing environment
 
-1. On the web or in the desktop app, open **Settings → Codex Cloud → Environments** and choose **Edit** on the existing personal environment. Keep its repositories, sharing, network, credentials, and **Start skill** as they are. The Start skill is for starting services and checking readiness. Use the Install script to prepare HolyAgent. [Customize installation and startup](https://learn.chatgpt.com/docs/environments/cloud-environments#customize-installation-and-startup)
-2. Append the [JavaScript installer](../../scripts/codex-cloud-install.mjs) to the environment's **Install script**, keeping its other commands. Copy the entire linked JavaScript in place of the `throw` line below. The shell only runs the JavaScript. It needs Node.js 22.13 or newer, trusted Bun on PATH outside the checkout and temporary package runners, npm if the Bun global operation fails, and access to the public npm registry and the public Context7 documentation endpoint under the existing policy.
+This is the longer route, with an installer that checks more and leaves a receipt. Use it in place of the line above.
+
+1. Open **Settings → Codex Cloud → Environments**, on the web or in the desktop app, and choose **Edit** on your personal environment. Leave its repositories, sharing, network, credentials and **Start skill** as they are. The Start skill starts services and checks that they are ready; HolyAgent goes in the Install script ([OpenAI's guide](https://learn.chatgpt.com/docs/environments/cloud-environments#customize-installation-and-startup)).
+2. Add the [JavaScript installer](../../scripts/codex-cloud-install.mjs) to the **Install script**, after the commands already there. Paste the whole file in place of the `throw` line:
 
    ```sh
    HOLYAGENT_CLOUD_VERSION=latest node --input-type=module <<'HOLYAGENT_INSTALL'
@@ -31,24 +86,86 @@ This route does not verify that Codex Cloud's managed launcher reads that profil
    HOLYAGENT_INSTALL
    ```
 
-   Keep `latest` for the stable release, use `dev` only when deliberately testing a development build, or set an exact approved version. The installer resolves a tag to one exact release at preparation time, installs it globally for the environment in a version-specific prefix under `/workspace/.holyagent-cloud/global/releases`, and checks both CLI versions by absolute path and by name on a staged process PATH. It prefers Bun global and falls back to npm global for the same exact release if Bun cannot install it; Bun is still required to execute HolyAgent. It does not change the environment-wide PATH. If a trusted Bun is installed outside PATH, expose it to this Install script process first; npm can install the package but cannot execute the packaged launcher in place of Bun. It installs or reuses the required `ctx7` CLI and checks a public library lookup and real documentation in a disposable profile without login, an account or an API key. A refusal, rate limit or unreachable endpoint leaves setup blocked. Do not run `ctx7 setup` or request credentials. The bootstrap does not invoke another setup by itself. Use the explicit profile mode below when the startup binding is known. Do not silently switch channels or assume a command documented on `dev` exists on `latest`. [Context7 CLI](https://context7.com/docs/clients/cli)
+   Keep `latest` for the stable release, use `dev` only when deliberately testing a development build, or set an exact approved version. Do not switch channels without saying so, or assume that a command documented on `dev` exists on `latest`.
 
-3. If the managed startup profile is known and the package exposes `--apply`, enable the explicit [profile step](#provision-the-effective-managed-profile) in the same Install script. Otherwise stop before changing a Codex profile and record that gate.
-4. Run the Install script in the environment setup. Before publishing, check the successful installation log for the exact HolyAgent version, the selected global manager and bin directory, both absolute launcher paths, the verified anonymous `ctx7` check and the path to `install-receipt.json`. Confirm that receipt exists in the prepared filesystem and matches the log. The receipt's `holyagent-codex-cloud-install/v2` marker is inert data identifying this installer protocol. If profile setup was requested, also require the separate successful profile log. A failed or missing log or receipt means the corresponding setup gate is still open. **Save** the confirmed changes, then select **Republish** for an already published environment or **Publish** if it was never published. Select the same named personal environment when starting a **new managed task**, for example a published **Default Cloud** rather than the generic **Default environment**. Saving alone does not publish the prepared files. Existing tasks keep their own state. A background repository refresh does not rerun the Install script or Start skill, and moving npm tags do not update a published environment automatically. To pick up a new release, run preparation again in that environment and republish. [Reuse and update saved state](https://learn.chatgpt.com/docs/environments/cloud-environments#reuse-and-update-saved-state)
+3. If you know which profile the managed startup uses, and the package has `--apply`, turn on the [profile step](#provision-the-effective-managed-profile) in the same script. If not, stop before you change a Codex profile, and note that this is still open.
+4. Run the script and read the log. A successful installation log names the exact HolyAgent version, the global manager and its bin directory, both absolute launcher paths, the `ctx7` check and the path of `install-receipt.json`. Check that the receipt exists and matches the log. If you asked for the profile step, its own log must succeed too. A missing or failed log or receipt means that step is not done.
+5. **Save** the confirmed changes, then choose **Republish**, or **Publish** the first time. Saving alone does not publish the files.
+6. Start a **new managed task** and choose that same environment by name, for example a published **Default Cloud** rather than the generic **Default environment**. Tasks that already exist keep their own state.
+
+A background refresh of the repository does not run the Install script or the Start skill again, and moving npm tags do not update a published environment automatically. For a new release, run the script again and republish ([saved state](https://learn.chatgpt.com/docs/environments/cloud-environments#reuse-and-update-saved-state)).
+
+### What the installer needs and does
+
+**It needs** Node.js 22.13 or newer, a trusted Bun on `PATH` (outside the checkout and temporary package runners), and access to the public npm registry and Context7's public documentation. It also needs npm if Bun cannot install the package. If your Bun is outside `PATH`, make it visible to the script first. npm can install the package, but only Bun can run it.
+
+**It installs one exact release.** A tag such as `latest` is resolved when the script runs. The release goes in its own folder under `/workspace/.holyagent-cloud/global/releases`. It prefers Bun global and falls back to npm global for the same release. It checks both commands by full path and by name, and does not change the environment's `PATH`.
+
+**It checks documentation.** It installs or reuses the required `ctx7` CLI and looks up a public library and a real page in a throwaway profile, without login, an account or an API key. A refusal, a rate limit or an unreachable service leaves setup blocked. Do not run `ctx7 setup` or ask for credentials ([Context7 CLI](https://context7.com/docs/clients/cli)).
+
+**It runs no other setup by itself.** The receipt's `holyagent-codex-cloud-install/v2` marker is inert data that names the version of the installer's format.
 
 ## Resolve the CLI by name without changing PATH
 
-If the personal environment already has `$HOME/.local/bin` on the initial task PATH and lets its Install script write there, set `HOLYAGENT_CLOUD_LINK_TASK_BIN=1` on the Install script's command line. The script places two stable launchers there and selects the verified release. It refuses existing unmanaged or shadowing launchers. A channel update changes the selected release, not the user's PATH or profile settings. The launchers can reuse the trusted Bun and Node locations from preparation without exposing either as a new global PATH entry.
+A new task may not find `holyagent` by name, because the installer leaves `PATH` alone. If your environment already has `$HOME/.local/bin` on the initial task PATH and its Install script may write there, set `HOLYAGENT_CLOUD_LINK_TASK_BIN=1` on the script's command line.
 
-This is separate from applying the Codex profile. Require the successful user-launcher log during preparation and still verify both names on the unchanged initial PATH of the new task. If the directory, the runtime, or the files do not persist, report that result separately. Do not change shell startup files or add a system PATH entry to make a verification pass.
+The script puts two launchers there that point at the verified release. It refuses to replace a launcher it does not manage, or one that would be hidden by another. When you change the channel, the launchers move to the new release, and your `PATH` and profile stay as they are. They can use the Bun and Node found during the script without adding either to `PATH`.
+
+This is separate from applying the Codex profile. The log must say that the launchers were installed, and you still check both names on the unchanged initial PATH of the new task. If the folder, the runtime or the files are not there, report that on its own. Do not edit shell startup files or the system `PATH` to make the check pass.
+
+## Provision the effective managed profile
+
+The one-line route applies the profile for you. This section is the same step for the installer.
+
+HolyAgent needs more than its package. As in [native Codex setup](codex-native.md), it puts its instruction file and named `agents/*.toml` profiles separately from the skill plugin, into the profile named by `--codex-home`, then `CODEX_HOME`, then the default. It keeps settings it does not own, registers the marketplace, installs the plugin and checks the version. Role and skill files inside the npm package are not registered by themselves ([custom agents](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)).
+
+### Turn it on
+
+If the platform confirms that the environment's absolute `CODEX_HOME` is the profile its startup uses, add `HOLYAGENT_CLOUD_CONFIGURE_CODEX=1` to the line that has `HOLYAGENT_CLOUD_VERSION`. Check the installed command's `--help` first. The script then runs the profile step with the launcher it just verified. It keeps working when you change the channel, without a version-specific command or another bootstrap. Limit any `PATH` change to that one process.
+
+To preview or repeat it by hand, with the verified package:
+
+```sh
+holyagent-cli setup codex cloud --apply --dry-run
+holyagent-cli setup codex cloud --apply
+```
+
+`holyagent-cli setup codex cloud`, alone or with `--instructions`, prints the steps to prepare the environment and changes nothing.
+
+`--apply` reuses native setup. It requires `CODEX_HOME` rather than choosing a local default. It checks that the installed Codex has the marketplace and plugin commands, not only its version. If one is missing it stops; do not install or update Codex in the cloud to get around that. It does not start a session or run the installer again, and the ctx7 check stays with the installer.
+
+A successful run reports `profile-configured` and still says `cloudActivation: unverified`.
+
+### Why it stays unverified
+
+The `PATH` and `CODEX_HOME` you see in a shell describe that shell, not necessarily the pre-launch runtime's effective profile. OpenAI documents that skills in a checkout are discovered. That does not establish that the managed launcher reads the Install script's home, Codex configuration or plugin cache.
+
+What is missing is a supported way for the owner to bind the prepared profile to the managed launcher before startup. Ask OpenAI Support how to do it for your personal environment. Mention user config, native agent files, skills in a different checkout, and a lasting way to add the global bin directory to a new task's `PATH`. No snapshot change or new task is needed for that check. Do not set paths globally or write to a profile you only observed, just to guess ([Cloud limitations](https://learn.chatgpt.com/docs/environments/cloud-environments#current-limitations)).
+
+### Compare the evidence, even when the install fails
+
+Keep the `HolyAgent evidence` lines from the exact run. They hold no raw output, query text, proxy addresses or credentials.
+
+| Event                | What it tells you                                                                                                                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profile-resolution` | Comes before any network check. `selected`: an explicit `CODEX_HOME` passed. `not-requested`: no profile will be configured, even if an `observedProfileId` is shown for the shell. `refused`: the check failed        |
+| `context7-anonymous` | The exact CLI version, the public endpoint and the results of both lookups. A category such as `proxy-tunnel-reported` comes from the CLI's failure. It is not a captured HTTP response and does not prove who refused |
+| `install-receipt`    | `not-verified` after a failed check. Do not publish that preparation                                                                                                                                                   |
+| `profile-apply`      | `configured`, or `not-run` when an earlier check failed. `unverified` means it was tried, so look before you try again                                                                                                 |
+
+A verified receipt and a configured profile are separate results, and neither shows that a managed task uses them.
+
+Profile ids are hashes of the folder's real path, comparable only when the path resolves the same way. They do not prove access or startup. Compare the `profileId` from the Install run with a folder that the **managed launcher** reports, if it reports one. On the machine that resolves that path, run `node <same-reviewed-installer-file> --profile-id <launcher-reported-absolute-directory>`, which installs, starts and writes nothing. A path from a task's shell, or one you picked, is not a report from the launcher. If the launcher shows none, record Unknown. Matching ids do not prove that the files persisted or were loaded.
 
 ## One controlled personal Cloud retest
 
-Propose one fresh managed task only after a concrete change has been published to the named personal environment. Require the successful Install script log, matching prepared receipt, exact approved release, and confirmation that this preparation was published. If the evidence is missing, record that blocker. Do not duplicate the previous run, ask for another blind republish, or change account or environment settings just to retest.
+A retest costs a task, so propose one fresh managed task only after a concrete change has been published to that environment. You need the successful log, the matching prepared receipt, the exact approved release and confirmation that this preparation is the published one. If something is missing, write that down as the blocker. Do not duplicate the previous run, ask for another blind republish, or change the account or environment just to test again.
+
+Use the environment that produced the log, with a different, already authorized repository whose checkout does not provide the HolyAgent catalog. Do not add access, check out HolyAgent in that task, copy its skills or load them by hand. If you cannot meet those conditions, say so and stop. Confirm discovery from the prepared environment itself.
 
 ### Prepare an unpublished candidate in a disposable environment
 
-Use the **Install script** in a separate disposable personal environment, never your existing Default Cloud, for a commit that has not reached the registry. Replace the placeholder with the full reviewed commit SHA from the pull request and run this block in the editor:
+To try a commit that is not on npm yet, use the **Install script** of a separate, disposable personal environment, never your existing Default Cloud. Put the full reviewed commit SHA from the pull request in place of the placeholder:
 
 ```sh
 set -eu
@@ -61,57 +178,22 @@ git -C "$checkout" checkout --detach FETCH_HEAD
 node "$checkout/scripts/codex-cloud-prepare-candidate.mjs" --disposable "$candidate"
 ```
 
-The [candidate helper](../../scripts/codex-cloud-prepare-candidate.mjs) checks the commit, packs the checked-in distribution from its Git tree, and installs that exact npm tarball in a commit-specific prefix. It records the commit and tarball SHA-256 in the installation log and receipt. It does not resolve HolyAgent on the registry or publish anything. The environment's current policy still needs to allow GitHub and anonymous access to the public dependencies. Use the existing Node.js and Bun requirements above.
+The [candidate helper](../../scripts/codex-cloud-prepare-candidate.mjs) checks the commit, packs the distribution from its Git tree and installs exactly that package in a folder of its own. It records the commit and tarball SHA-256 in the installation log and receipt. It does not resolve HolyAgent on the registry or publish anything. It needs the same Node.js and Bun as the installer, and the environment must allow GitHub and the public dependencies.
 
-For a disposable environment whose test profile and user bin are already known, add `HOLYAGENT_CLOUD_CONFIGURE_CODEX=1` and `HOLYAGENT_CLOUD_LINK_TASK_BIN=1` before `node` to exercise those gates too. Omit the corresponding flag if its prerequisite is unknown, and report that gap. Stop in the editor and check the commit, digest and successful preparation logs before publishing the disposable environment. The temporary source checkout is removed by the block and cannot supply skills to the later test. An offline native prompt diagnostic can report the skill inventory and available role names, but it does not run a named role or prove what a new managed task will load.
+If the test profile and user bin are known, add `HOLYAGENT_CLOUD_CONFIGURE_CODEX=1` and `HOLYAGENT_CLOUD_LINK_TASK_BIN=1` before `node` to try those steps too. Leave out the one you cannot meet, and report it.
 
-Use the same named personal environment that produced the preparation logs, with a different, already authorized repository whose checkout does not provide the HolyAgent catalog. Do not add or switch access, check out HolyAgent in that task, copy its skills, or manually load them. If the repo or launcher cannot meet those conditions, report the limitation and stop. Confirm discovery from the prepared environment itself.
-
-## Provision the effective managed profile
-
-The setup-script line above applies this profile in one step. The rest of this section is the installer route's explicit profile step.
-
-On a supported local profile, [native Codex setup](codex-native.md) selects `--codex-home`, then `CODEX_HOME`, then the native default. It stages HolyAgent's instruction file and named `agents/*.toml` profiles separately from the skill plugin. It preserves existing settings it does not own, registers the local marketplace, installs the plugin, and checks the enabled version with the native CLI. The npm package's role and skill files alone are not those registrations. [Custom agent discovery](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)
-
-From the installed CLI, `holyagent-cli setup codex cloud` or `--instructions` prints the environment preparation steps without changes.
-
-If the platform confirms the environment-supplied absolute `CODEX_HOME` is the profile used by managed startup, add `HOLYAGENT_CLOUD_CONFIGURE_CODEX=1` on the same command line as `HOLYAGENT_CLOUD_VERSION` in the **Install script**. After verifying preparation, the script calls the exact global launcher it just verified. The saved opt-in continues to work on later approved channel updates without a version-specific command or another bootstrap. Scope PATH changes to the child. Check the installed command's `--help` before opting in. Use these commands from the verified package to preview or explicitly rerun profile setup:
-
-```sh
-holyagent-cli setup codex cloud --apply --dry-run
-holyagent-cli setup codex cloud --apply
-```
-
-The apply command reuses native setup. It requires `CODEX_HOME` rather than choosing a local default. It checks the installed Codex CLI's actual marketplace and plugin commands, not just its version banner. It writes the named agents and configuration to the selected profile, preserves other settings and does not install another Codex, start a session or call the global bootstrap again. The bootstrap owns the separate anonymous Context7 check. A successful apply reports `profile-configured` and still reports `cloudActivation: unverified`. A missing native command blocks apply. Do not install or update Codex in Cloud to work around it.
-
-A shell's `PATH` and `CODEX_HOME` describe that shell, not necessarily the pre-launch runtime's effective profile. Cloud documents checkout skill discovery, but does not establish that the managed launcher reads the Install script's home, Codex configuration, or local plugin cache. The missing prerequisite is a supported way for the owner to bind the prepared profile to the managed launcher before startup. Ask OpenAI Support to confirm the supported procedure for this personal environment, including user config, native agent files, skill discovery in a different checkout, and a persistent way to add the global bin directory to a new task's PATH. No snapshot change or new task is needed for that check. Do not set paths globally or write the observed profile just to guess. [Cloud limitations](https://learn.chatgpt.com/docs/environments/cloud-environments#current-limitations)
-
-### Compare profile evidence even when install fails
-
-Keep the `HolyAgent evidence` lines from the exact Install run. The `profile-resolution` event precedes network checks. `selected` means an explicit `CODEX_HOME` passed preflight. `not-requested` means the installer will not configure a profile, even if it reports an `observedProfileId` for the Install shell. `refused` means preflight failed. Profile identifiers are hashes of canonical directory paths, not the directory names or a proof of access or startup. They are comparable only for the same resolved path representation.
-
-Compare the Install `profileId` with a profile directory reported by the **managed launcher**, if that surface exposes it. Run `node <same-reviewed-installer-file> --profile-id <launcher-reported-absolute-directory>` on the host that resolves that path. This mode does not install packages, start Codex, or write files. An ID from a task shell or a manually selected path is not a launcher report. If native startup does not expose its effective directory, mark the comparison Unknown. Matching IDs do not prove the prepared files persisted or were loaded.
-
-The `context7-anonymous` events report the exact CLI version, the intended public endpoint and the results of the library and documentation checks. A category such as `proxy-tunnel-reported` is derived from the CLI failure, not a captured HTTP response or proof of who refused it. The evidence excludes raw subprocess output, query text, proxy addresses and credentials. A failed check leaves the `install-receipt` event `not-verified` and a requested `profile-apply` event `not-run`; do not publish that preparation. A verified package receipt is separate from `profile-apply` being `configured`, and neither verifies managed activation. An attempted apply marked `unverified` warrants inspection before retrying.
-
-## Verify the new managed task
-
-1. **Native origin first.** Before shell commands or manually opening any `SKILL.md`, record the host-native skill inventory or load trace if exposed. Preserve each expected name, source identity and version or revision. If the host hides the source or the inventory is incomplete, record that as Unknown. Do not infer discovery from names, files, or the repository.
-2. **Snapshot delivery.** Match the expected `install-receipt.json` to the saved setup log, including the protocol marker, global manager, prefix, bin directory and exact release. For a candidate, also match the commit and tarball digest. Run `--version` using both absolute launcher paths from that receipt. Check whether the unmodified task shell resolves each CLI by name to the expected installer-managed launcher and reports the same version. Record absolute execution and name lookup separately. A PATH change limited to a diagnostic subprocess can prove name lookup there, not persistence or native activation. An older or alternate launcher, even one in `/workspace/.holyagent-cloud/bin`, is not a substitute. If the receipt, paths or runtime are missing, mark delivery as failed. Do not reinstall in the new task or repeat the test. Verified receipt and CLI versions prove preparation only.
-3. **Anonymous documentation.** Compare the `ctx7` launcher's `--version` with the receipt. With that exact launcher, a disposable home and no inherited Context7 credentials or endpoint overrides, run `library react "useState React 19 API" --json`, then `docs /reactjs/react.dev "React useState initial state" --json` once the public ID is confirmed. Check for actual documentation about `useState`. A setup-time response does not prove that the task can reach Context7. Report a refused or unreachable public endpoint as blocked and do not ask for login or keys.
-4. **Native discovery.** Compare the initial recorded source and version with the expected catalog for the approved release. Automatic discovery passes only when the native inventory proves the skills came from the prepared environment, without manual loading or repository copies. If authoritative native evidence is missing, report native loading as unverified. A failed snapshot or a truncated inventory does not prove native discovery always fails.
-5. **Native use.** Only after verified discovery, use the observed native `holyagent` skills (for example `babysit`) for a read-only check. For example, compare two supplied options by a stated criterion, report evidence or Unknown for each, and change neither. In the same managed task, invoke one HolyAgent subagent profile by its exact native name for a bounded read-only check. Verify the host actually launched that custom role, not a generic subagent instructed to imitate it. Record both invocations and results separately. A config file present on disk, a nested Codex process, local marketplace, archive or manually read skill cannot verify this.
+Before you publish the disposable environment, check the commit, the digest and the logs. The block deletes its checkout, so that copy cannot supply skills to the test. An offline prompt diagnostic can list skills and role names, but it runs no role and does not show what a new task will load.
 
 ## Working in the HolyAgent repository
 
-The checkout shares project-specific skills through `.agents/skills`, a symlink to
-`.claude/skills`. It does not expose copies of the HolyAgent plugin skills. For activation tests,
-verify the skill origin in a new task; a skill discovered from any repository does not prove
-that the plugin loaded. A repository-only success
-does not install the npm package, prove plugin loading or make HolyAgent available to other projects. [Repository skills](https://learn.chatgpt.com/docs/build-skills)
+In this repository, Codex finds the project's own skills through `.agents/skills`, a link to `.claude/skills`. Those are not the HolyAgent plugin's skills, and a skill found in a repository does not show that the plugin loaded. For an activation test, check where the skill came from in a new task.
+
+A success in this repository alone does not install the npm package, prove plugin loading or make HolyAgent available to other projects ([repository skills](https://learn.chatgpt.com/docs/build-skills)).
 
 ## Optional agent internet access
 
-Do not change network settings to make the installer pass. Preparing the snapshot needs access to the public npm registry and Context7 service. Test the Context7 endpoint in the fresh task, where the effective agent policy may differ. If existing policy blocks preparation or runtime, report the unmet requirement. Additional access is a separate operator choice. Prefer **Enable package manager domains** or a narrow list in **Additional allowed domains** over full public internet access. Keep **Who can use** and HTTP secrets unchanged. [Current Cloud network controls](https://learn.chatgpt.com/docs/environments/cloud-environments#connect-to-services)
+Do not change network settings to make the installer pass. Preparing needs the public npm registry and Context7. The task may have a different policy from the script, so test Context7 there too. If the current policy blocks something, report it.
 
-The legacy Codex Cloud surface uses a separate setup/maintenance-script and agent internet model. Do not use its cached-task behavior to explain how current published environments update. [Legacy environments](https://learn.chatgpt.com/docs/cloud/internet-access#configuring-agent-internet-access)
+More access is your choice. Prefer **Enable package manager domains** or a short list in **Additional allowed domains** over full internet access, and leave **Who can use** and HTTP secrets as they are ([network controls](https://learn.chatgpt.com/docs/environments/cloud-environments#connect-to-services)).
+
+The older Codex Cloud works differently, with separate setup and maintenance scripts and its own internet settings. Its cached tasks do not explain how today's published environments update ([legacy environments](https://learn.chatgpt.com/docs/cloud/internet-access#configuring-agent-internet-access)).

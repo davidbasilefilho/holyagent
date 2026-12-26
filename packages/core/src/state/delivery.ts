@@ -1,12 +1,13 @@
 // `open` with the `wx` flag is the atomic create-if-absent: Bun has no exclusive-create API, and
 // the hooks of parallel tool calls run at the same time, so a check followed by a write could
 // deliver twice.
-import { lstat, mkdir, open } from "node:fs/promises"
+import { lstat, mkdir, open, rm, writeFile } from "node:fs/promises"
 import { tmpdir, userInfo } from "node:os"
 import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { readTextPrefix } from "../platform/index.ts"
 import { StateIo } from "./errors.ts"
 import { hasCode, io } from "./files.ts"
 
@@ -89,3 +90,43 @@ export const markRulesDelivered = (sessionId: string) => create(sessionId).pipe(
  * the id with {@link isSessionId}.
  */
 export const claimRulesDelivery = create
+
+/** The marker that holds the version a session started with, beside the marker of the rules. */
+const startedOf = (sessionId: string) => markerOf(`${sessionId}.started`)
+
+/**
+ * Records the HolyAgent version a session runs, in a marker of its own that holds the version as
+ * text. A record of an earlier start is replaced, since a resumed session may be a new process that
+ * loaded a newer plugin; the file is removed and made again with the exclusive-create flag, so no
+ * write follows a link. Fails when the marker folder is unusable. The caller checks the id with
+ * {@link isSessionId}.
+ */
+export const recordStartedVersion = (sessionId: string, version: string) => {
+  const file = startedOf(sessionId)
+  return ensureMarkers().pipe(
+    Effect.andThen(
+      io(file, () =>
+        rm(file, { force: true }).then(() => writeFile(file, version, { flag: "wx" })),
+      ),
+    ),
+    Effect.asVoid,
+  )
+}
+
+/** The longest record {@link readStartedVersion} reads: a version is far shorter. */
+const STARTED_BYTES = 80
+
+/**
+ * The text {@link recordStartedVersion} stored for a session, trimmed; undefined when none was
+ * stored, when it is empty or when the marker folder or file cannot be read. At most the first
+ * {@link STARTED_BYTES} bytes are read, so a file that is not a record costs nothing. The caller
+ * checks the id with {@link isSessionId} and the text before it uses it.
+ */
+export const readStartedVersion = (sessionId: string): Effect.Effect<string | undefined> => {
+  const file = startedOf(sessionId)
+  return ensureMarkers().pipe(
+    Effect.andThen(io(file, () => readTextPrefix(file, STARTED_BYTES))),
+    Effect.map((text) => text.trim() || undefined),
+    Effect.orElseSucceed(() => undefined),
+  )
+}

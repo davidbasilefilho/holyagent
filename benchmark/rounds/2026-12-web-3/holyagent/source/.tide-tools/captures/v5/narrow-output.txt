@@ -1,0 +1,15 @@
+320: 3 tabpanel roles, 1 visible tablist
+320 Today: page overflow=false; outside viewport: div.lt-P_W_wave 48..328 | div.lt-P_W_wave 48..328 | div.lt-P_W_wave 48..328 | div.lt-P_W_wave 48..328 | div.lt-P_W_wave -9..251 | li.m25FVW_pileItem 236..444 | div.lt-P_W_pebble 233..445 | div.lt-P_W_clip 235..443 | div.lt-P_W_water 239..446 | div.lt-P_W_wave 210..471 | div.lt-P_W_content 235..443 | button.lt-P_W_body 278..432
+320 Focus: page overflow=false; outside viewport: g.[object -69..431 | g.[object -69..431 | g.[object -69..431 | path.[object -69..431 | path.[object -69..431 | rect.[object -69..431
+320 Week: page overflow=false; outside viewport: none
+187: 3 tabpanel roles, 1 visible tablist
+187 Today: page overflow=false; outside viewport: div.lt-P_W_wave 16..201 | div.lt-P_W_wave 16..201 | div.lt-P_W_wave 16..201 | div.lt-P_W_wave 16..201 | div.lt-P_W_wave -8..193 | li.m25FVW_pileItem 178..327 | div.lt-P_W_pebble 174..328 | div.lt-P_W_clip 176..326 | div.lt-P_W_water 180..330 | div.lt-P_W_wave 152..354 | div.lt-P_W_content 176..326 | span.lt-P_W_check 189..216
+187 Focus: page overflow=false; outside viewport: g.[object -49..261 | g.[object -49..261 | g.[object -49..261 | path.[object -49..261 | path.[object -49..261 | rect.[object -49..261
+187 Week: page overflow=false; outside viewport: none
+640: 3 tabpanel roles, 1 visible tablist
+640 Today: page overflow=false; outside viewport: div.lt-P_W_wave 48..648 | div.lt-P_W_wave 48..648 | div.lt-P_W_wave 48..648 | div.lt-P_W_wave 48..648 | div.lt-P_W_wave -9..251 | li.m25FVW_pileItem 456..664 | div.lt-P_W_pebble 452..665 | div.lt-P_W_clip 454..663 | div.lt-P_W_water 459..668 | div.lt-P_W_wave 431..691 | div.lt-P_W_content 454..663 | button.lt-P_W_body 497..651
+640 Focus: page overflow=false; outside viewport: none
+640 Week: page overflow=false; outside viewport: none
+768: 0 tabpanel roles, 0 visible tablist
+1280: 0 tabpanel roles, 0 visible tablist
+narrow: no page overflow, console clean

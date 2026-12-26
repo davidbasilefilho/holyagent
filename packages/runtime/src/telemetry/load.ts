@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
 
 import { isMachineName } from "@holyagent/core/config/machine-name.ts"
+import { readText } from "@holyagent/core/platform/index.ts"
 import { Effect, Schema } from "effect"
 
 import {
@@ -45,8 +46,7 @@ const entries = (folder: string) =>
     catch: unreadable,
   })
 
-const text = (file: string) =>
-  Effect.tryPromise({ try: () => Bun.file(file).text(), catch: unreadable })
+const text = (file: string) => Effect.tryPromise({ try: () => readText(file), catch: unreadable })
 
 /**
  * Reads every run record below the `events` folder of a telemetry folder (see `telemetryFolder`):

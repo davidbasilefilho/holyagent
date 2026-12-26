@@ -53,7 +53,7 @@ test("the public entry keeps the private Pi config protocol and agent commands o
   expect(help.stdout.toString()).toContain("update")
   expect(help.stdout.toString()).not.toContain("assignment dispatch")
   const setupHelp = launch("pi-public-entry.ts", "setup", "-h")
-  expect(setupHelp.stdout.toString()).toContain("interactive screen")
+  expect(setupHelp.stdout.toString()).toContain("see every change before it is made")
   expect(setupHelp.stdout.toString()).not.toContain("internal Claude")
   const publicVersion = launch("pi-public-entry.ts", "-v")
   expect(publicVersion.exitCode).toBe(0)

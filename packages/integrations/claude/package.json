@@ -1,7 +1,10 @@
 {
   "name": "@holyagent/claude",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "The holyagent integration for Claude Code: generates the plugin from the runtime.",
   "license": "Apache-2.0",
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@holyagent/core": "*"
+  }
 }

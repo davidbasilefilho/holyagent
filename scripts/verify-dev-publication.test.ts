@@ -7,7 +7,6 @@ import { Effect } from "effect"
 
 import {
   AUDIT_ATTEMPTS,
-  auditReason,
   type DevPublicationDependencies,
   verifyDevPublication,
 } from "./verify-dev-publication.ts"
@@ -316,12 +315,47 @@ test("does not treat a malformed or mismatched local archive as a missing public
   expect(registryCalls).toEqual([])
 })
 
+test("a lone attestation is pending, since npm can serve a fresh version without the other", async () => {
+  for (const drop of ["shift", "pop"] as const) {
+    const lone = auditEvidence()
+    lone.verified[0]?.attestationBundles[drop]()
+    const result = await Effect.runPromise(
+      Effect.result(
+        verifyDevPublication(archive, expected, {
+          waitForAudit: Effect.void,
+          request: request(),
+          audit: () => output(lone),
+        }),
+      ),
+    )
+    expect(result._tag).toBe("Failure")
+    if (result._tag !== "Failure") throw Error("Unexpected successful proof")
+    expect(result.failure).toMatchObject({
+      pending: true,
+      detail: "Both verified npm publish and SLSA provenance attestations are required",
+    })
+    expect(result.failure.unpublished).not.toBe(true)
+  }
+})
+
 test("refuses failed npm audits, missing attestations and malformed provenances", async () => {
-  const justPublish = auditEvidence()
-  justPublish.verified[0]?.attestationBundles.pop()
+  const none = auditEvidence()
+  none.verified[0]?.attestationBundles.splice(0)
+  const doubled = auditEvidence()
+  const first = doubled.verified[0]?.attestationBundles[0]
+  if (first) doubled.verified[0]?.attestationBundles.splice(1, 1, first)
+  const foreign = auditEvidence()
+  const kept = foreign.verified[0]?.attestationBundles[0]
+  if (kept)
+    foreign.verified[0]?.attestationBundles.splice(0, 2, {
+      ...kept,
+      predicateType: "https://example.invalid/other",
+    })
   for (const [audit, detail] of [
     [() => output(auditEvidence(), 1), "npm rejected"],
-    [() => output(justPublish), "Both verified npm publish and SLSA"],
+    [() => output(none), "Both verified npm publish and SLSA"],
+    [() => output(doubled), "Both verified npm publish and SLSA"],
+    [() => output(foreign), "Malformed npm signature audit evidence"],
     [() => output(auditEvidence(slsa(), published(), "!bad certificate")), "Missing or malformed"],
     [() => output({ ...auditEvidence(), invalid: [{ name: "holyagent" }] }), "did not verify"],
   ] as const)
@@ -488,10 +522,4 @@ test("an audit that exits cleanly with a bad report is not read again", async ()
     "did not verify",
   )
   expect(audits).toBe(1)
-})
-
-test("npm's reason is one bounded line, and absent when npm printed nothing", () => {
-  expect(auditReason({ exitCode: 1, stdout: "", stderr: "" })).toBe("")
-  expect(auditReason({ exitCode: 1, stdout: '{"error":"E"}' })).toBe(': {"error":"E"}')
-  expect(auditReason({ exitCode: 1, stdout: "", stderr: "x".repeat(900) })).toHaveLength(402)
 })

@@ -4,11 +4,15 @@ import { chmod, lstat, readlink, realpath, symlink } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { agentFor, RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
+import { CODEX_PROVIDER_ID } from "@holyagent/core/pi/codex/routes.ts"
+import { enabledPiProviders, PROVIDERS, routeModel } from "@holyagent/core/pi/provider.ts"
+import { toolArgs } from "@holyagent/core/pi/tools.ts"
+import { readBytes, readText, removeFile, writeFileAt } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 import { Type } from "typebox"
 
-import type { Config } from "../../../runtime/src/config/schema.ts"
-import { agentFor, RoleTask, routeFor } from "../../../runtime/src/domain/route.ts"
 import type { PiFamily } from "../../../runtime/src/instructions/families.ts"
 import {
   APPLY_PATCH_DESCRIPTION,
@@ -35,9 +39,6 @@ import {
   toReserve,
   UsageStatusUnavailable,
 } from "../../../runtime/src/pi/codex/luna-reserve.ts"
-import { CODEX_PROVIDER_ID } from "../../../runtime/src/pi/codex/routes.ts"
-import { enabledPiProviders, PROVIDERS, routeModel } from "../../../runtime/src/pi/provider.ts"
-import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { codexFamily } from "./families.ts"
 
 /**
@@ -157,7 +158,7 @@ const snapshotOf = (path: string): Effect.Effect<Snapshot | undefined, PatchFile
     if (stats === undefined) return undefined
     if (stats.isSymbolicLink()) return { kind: "link", target: yield* linkTarget(path) }
     const bytes = yield* Effect.tryPromise({
-      try: () => Bun.file(path).bytes(),
+      try: () => readBytes(path),
       catch: fileFailure(path),
     })
     return { kind: "file", bytes, mode: stats.mode & 0o7777 }
@@ -166,31 +167,30 @@ const snapshotOf = (path: string): Effect.Effect<Snapshot | undefined, PatchFile
 /** The patch's file system over the disk, through Bun's file API: what the tool runs on. */
 export const nodePatchFs: PatchFs = {
   read: (path) =>
-    Effect.tryPromise({ try: () => Bun.file(path).text(), catch: fileFailure(path) }).pipe(
+    Effect.tryPromise({ try: () => readText(path), catch: fileFailure(path) }).pipe(
       Effect.catch((error) => (isMissing(error) ? Effect.succeed(undefined) : Effect.fail(error))),
     ),
   // `Bun.write` creates the folders above the file.
   write: (path, text) =>
-    Effect.tryPromise({ try: () => Bun.write(path, text), catch: fileFailure(path) }).pipe(
+    Effect.tryPromise({ try: () => writeFileAt(path, text), catch: fileFailure(path) }).pipe(
       Effect.asVoid,
     ),
   // Deleting a link unlinks the link and leaves its target.
-  remove: (path) =>
-    Effect.tryPromise({ try: () => Bun.file(path).delete(), catch: fileFailure(path) }),
+  remove: (path) => Effect.tryPromise({ try: () => removeFile(path), catch: fileFailure(path) }),
   real: realPath,
   kind: kindOf,
   snapshot: snapshotOf,
   restore: (path, saved) =>
     saved.kind === "link"
       ? // A file written over the link's name goes first, since `symlink` refuses a name in use.
-        Effect.tryPromise({ try: () => Bun.file(path).delete(), catch: fileFailure(path) }).pipe(
+        Effect.tryPromise({ try: () => removeFile(path), catch: fileFailure(path) }).pipe(
           Effect.catch((error) => (isMissing(error) ? Effect.void : Effect.fail(error))),
           Effect.andThen(
             Effect.tryPromise({ try: () => symlink(saved.target, path), catch: fileFailure(path) }),
           ),
         )
       : Effect.tryPromise({
-          try: () => Bun.write(path, saved.bytes),
+          try: () => writeFileAt(path, saved.bytes),
           catch: fileFailure(path),
         }).pipe(
           // `Bun.write` makes a deleted file with the default mode, so the mode is set back.

@@ -1,17 +1,8 @@
 import { dirname, join } from "node:path"
 
-import { Effect, Schema } from "effect"
-
-import { BROWSE_PACKAGE } from "../../../core/src/config/capabilities.ts"
+import { BROWSE_PACKAGE } from "@holyagent/core/config/capabilities.ts"
+import { userConfigFile } from "@holyagent/core/config/load.ts"
 import {
-  readJsonObjectSnapshot,
-  writeJsonObject,
-  writeJsonObjectIfUnchanged,
-} from "../../../core/src/setup/json-file.ts"
-import { packageRunner, type PackageRunner } from "../../../core/src/setup/package-runner.ts"
-import { userConfigFile } from "../config/load.ts"
-import {
-  BROWSE_EXTENSION_STORE,
   type BrowsePairing,
   type BrowseProfile,
   type BrowseState,
@@ -22,10 +13,18 @@ import {
   describeBrowseState,
   findBrowseProfiles,
   readBrowsePairing,
-} from "./browse.ts"
-import { type Env, homeDirectory } from "./environment.ts"
-import { SetupFailure } from "./errors.ts"
-import { added, hint, present, type Report, skipped } from "./report.ts"
+} from "@holyagent/core/setup/browse.ts"
+import { type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import {
+  readJsonObjectSnapshot,
+  writeJsonObject,
+  writeJsonObjectIfUnchanged,
+} from "@holyagent/core/setup/json-file.ts"
+import { packageRunner, type PackageRunner } from "@holyagent/core/setup/package-runner.ts"
+import { added, hint, present, type Report, skipped } from "@holyagent/core/setup/report.ts"
+import { Effect, Schema } from "effect"
+
 import { Shell } from "./shell.ts"
 import { plain } from "./tui/load.ts"
 
@@ -133,28 +132,6 @@ export const planBrowse = Effect.fn("planBrowse")(function* (
 const browseProfileLabel = ({ browser, profile }: BrowseProfile): string => `${browser}, ${profile}`
 const targetNeeds = ({ target, guidance }: BrowseTarget): string =>
   `${NAME}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`
-
-/** Select handoff steps for the chosen browser profile without opening channels or changing it. */
-export const browseForProfile = (plan: BrowsePlan, index: number): BrowsePlan => {
-  if (plan.next === "none" || plan.next === "paired") return plan
-  const profile = plan.profiles?.[index]
-  const target =
-    profile === undefined
-      ? "a compatible Chromium-family browser profile"
-      : browseProfileLabel(profile)
-  const guidance =
-    profile?.extension === "enabled"
-      ? undefined
-      : profile?.extension === "disabled"
-        ? `enable the Browse extension in ${target}`
-        : `add the official Browse extension in ${target} from ${BROWSE_EXTENSION_STORE}`
-  return {
-    ...plan,
-    next: profile?.extension === "enabled" ? "pair" : "extension",
-    target,
-    ...(guidance === undefined ? {} : { guidance }),
-  }
-}
 
 /** The same detected state and action is shown in combined, targeted and dry-run review. */
 export const browseReview = (

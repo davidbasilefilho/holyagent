@@ -1,0 +1,121 @@
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(32px, 8vh, 96px) 24px;
+  color: #101418;
+}
+
+.page h1 {
+  margin: 0;
+  font-size: clamp(56px, 9vw, 104px);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+}
+
+.page p {
+  margin: 12px 0 40px;
+  font-size: 20px;
+  line-height: 28px;
+  color: #525c66;
+}
+
+.page ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page li {
+  border-top: 1px solid #d3d9df;
+}
+
+.page li:last-child {
+  border-bottom: 1px solid #d3d9df;
+}
+
+.page a {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 5fr) minmax(0, 8fr);
+  align-items: center;
+  gap: 24px;
+  padding: 16px 0;
+  color: inherit;
+  text-decoration: none;
+  transition: background 160ms ease-out;
+}
+
+.page a:hover {
+  background: #f1f3f6;
+}
+
+.page a:active {
+  background: #e1e6eb;
+}
+
+.page a:focus-visible {
+  outline: 2px solid #0a45f5;
+  outline-offset: 2px;
+}
+
+.name {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.about {
+  font-size: 17px;
+  line-height: 24px;
+  color: #525c66;
+}
+
+/* Each swatch is its vision's ground with the one thing that moves on it. */
+.swatch {
+  height: 48px;
+}
+
+.swatch[data-vision="1"] {
+  background:
+    linear-gradient(#0a45f5, #0a45f5) 24px 20px / 32px 12px no-repeat,
+    repeating-linear-gradient(#fff 0 11px, #d3d9df 11px 12px);
+  box-shadow: inset 0 0 0 1px #d3d9df;
+}
+
+.swatch[data-vision="2"] {
+  border-radius: 24px;
+  background: linear-gradient(90deg, #86cdbb 55%, #e5f2ec 55%);
+}
+
+.swatch[data-vision="3"] {
+  background:
+    radial-gradient(circle, #11122c 11px, transparent 12px),
+    conic-gradient(from -20deg at 50% 50%, #9fd4ff 0 50deg, #f1e294 60deg 100deg, #282b5c 100deg);
+  mask: linear-gradient(#000, #000);
+  border-radius: 24px;
+  width: 48px;
+  justify-self: center;
+}
+
+.swatch[data-vision="4"] {
+  border: 3px solid #000;
+  background: repeating-linear-gradient(90deg, #ffd60a 0 14px, #000 14px 17px);
+}
+
+.swatch[data-vision="5"] {
+  border-radius: 54% 46% 48% 52% / 58% 52% 48% 42%;
+  border: 3px solid #ad3263;
+  background: #ffa9c6;
+}
+
+@media (max-width: 639px) {
+  .page a {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 2px 16px;
+  }
+
+  .swatch {
+    grid-row: 1 / 3;
+  }
+}

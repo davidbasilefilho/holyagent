@@ -1,0 +1,195 @@
+/* A task on the band. The slot moves with a transform; the width is set once and never animated. */
+
+.slot {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  height: calc(100% - 24px);
+  transition: translate 300ms ease-in-out;
+}
+
+.slot[data-arrived] {
+  animation: arrive 320ms ease-in-out backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+.block {
+  --tint: var(--tint-deep);
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--control);
+  border-radius: 18px;
+  background: var(--tint);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    transform 150ms ease-in-out,
+    opacity 150ms ease-in-out;
+}
+
+.block[data-category="admin"] {
+  --tint: var(--tint-admin);
+}
+
+.block[data-category="meeting"] {
+  --tint: var(--tint-meeting);
+}
+
+.block[data-category="personal"] {
+  --tint: var(--tint-personal);
+}
+
+.block[data-category="health"] {
+  --tint: var(--tint-health);
+}
+
+.block:hover {
+  transform: translateY(-2px);
+}
+
+.block[data-selected] {
+  border-color: var(--ink);
+  border-width: 2.5px;
+  box-shadow: 0 0 0 4px var(--sand);
+}
+
+.block[data-lifted] {
+  opacity: 0.35;
+  border-style: dashed;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 10px 9px;
+}
+
+.top,
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.bottom {
+  justify-content: flex-start;
+}
+
+.time {
+  white-space: nowrap;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.22;
+}
+
+.check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--kelp);
+  color: #fff;
+}
+
+.over {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--coral-soft);
+  color: var(--coral);
+  font-variant-numeric: tabular-nums;
+}
+
+.block[data-narrow] .content {
+  padding: 8px 8px 7px;
+}
+
+.block[data-narrow] .title {
+  font-size: 0.8125rem;
+  overflow-wrap: break-word;
+}
+
+/* Under 60 px wide the title reads sideways, from the bottom up, in up to two lines. */
+.block[data-compact] .content {
+  justify-content: flex-start;
+  align-items: center;
+  padding: 10px 4px;
+}
+
+.block[data-compact] .title {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  max-width: 100%;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  overflow: hidden;
+  overflow-wrap: normal;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.block[data-compact] .top,
+.block[data-compact] .bottom {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot {
+    transition: none;
+  }
+
+  .slot[data-arrived] {
+    animation: arrive-fade 250ms ease-in-out backwards;
+  }
+
+  .block {
+    transition: none;
+  }
+
+  .block:hover {
+    transform: none;
+  }
+}
+
+@keyframes arrive-fade {
+  from {
+    opacity: 0;
+  }
+}

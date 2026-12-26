@@ -1,16 +1,19 @@
 # The Agent Skills standard, as it applies to distributed skills
 
-Sources (fetched 2026-11-07; re-check them for limits, which change):
+Sources (fetched 2026-12-15; re-check them for limits, which change):
 
 - S1 Specification: https://agentskills.io/specification
 - S2 What are skills: https://agentskills.io/what-are-skills
-- S3 Integrate skills (client behavior): https://agentskills.io/integrate-skills
+- S3 Add skills support (client behavior): https://agentskills.io/client-implementation/adding-skills-support
 - S4 Reference validator: https://github.com/agentskills/agentskills/blob/main/skills-ref/src/skills_ref/validator.py and its README (`skills-ref`, "for demonstration purposes only")
 - S5 Anthropic skill authoring best practices (stricter than the standard): https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+- S6 Best practices for skill creators: https://agentskills.io/skill-creation/best-practices
+- S7 Optimizing descriptions: https://agentskills.io/skill-creation/optimizing-descriptions
+- S8 Evaluating skills: https://agentskills.io/skill-creation/evaluating-skills
 
-The S5 fetch was truncated after its "Advanced: executable code" section, so its "Checklist for effective Skills" and runtime-environment sections were not read; check them before relying on this list as complete.
+S1, S4, S5, S6, S7 and S8 were read in full for this fetch and S3 for the points under Portability; the limits below match S1 and S4 on that date. S2 was not read again, and its point (three loading levels) is also in S1.
 
-Contents: layout, frontmatter, Anthropic constraints, body, progressive disclosure, optional directories, file references, validation, portability.
+Contents: layout, frontmatter, Anthropic constraints, body, progressive disclosure, optional directories, file references, validation, portability, practice.
 
 ## Layout (S1, S2, S3)
 
@@ -79,3 +82,12 @@ Every description therefore costs context in every session; keep it as short as 
 - Clients may be lenient on a name mismatch or an over-long name, but skip a skill with no description or unparseable YAML. Write to the strict rules.
 - A project skill overrides a user skill of the same name, and a client may gate project skills from an untrusted repository behind a trust check.
 - Test a skill on every model that will load it: a smaller model may need more detail, a larger one less (S5).
+
+## Practice (S5, S6, S7, S8)
+
+- Start from real expertise: complete a task with an agent, then extract the steps that worked, the corrections you made, the formats and the project facts the agent lacked (S6). A skill drafted from general knowledge comes out generic.
+- Ask of each piece of content whether the agent would get it wrong without it; cut it if not (S6). Prefer a default with an escape hatch to a menu, a reusable method to one task's answer, and a gotchas list of the non-obvious corrections kept in `SKILL.md` (S6).
+- Descriptions: imperative ("Use this skill when…"), about the user's intent and not the skill's mechanics, and listing contexts where the skill applies even when the user does not name the domain (S7). The hard limit is 1024 characters. This agrees with S5's third person: "Use when…" is neither "I can help" nor "You can use this".
+- Test triggering with about 20 realistic queries, half that should load the skill and half near-misses that share its keywords; run each about three times, count a trigger rate (0.5 as a starting threshold) and keep a held-out part (about 40%) to check the description generalizes (S7).
+- Test output with and without the skill (or with the previous version) on a few varied prompts that include a boundary case, each in a clean context; add assertions after the first run shows what to check (S8).
+- Read execution traces, not only final outputs: wasted steps point to vague instructions, instructions that do not apply, or menus without a default (S6).

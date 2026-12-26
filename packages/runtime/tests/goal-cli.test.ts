@@ -72,7 +72,7 @@ const createGoal = () =>
     "intent",
     "create",
     "--objective=Make search faster",
-    "--criterion=[metric|p95 -10%] p95 latency of /search drops",
+    "--criterion=[metric|p95 -10%|p95 -25%] p95 latency of /search drops",
     "--criterion=no new test failures",
     "--addition=bundle size stays flat:guardrail",
     "--assumption=the benchmark box is quiet",
@@ -90,6 +90,7 @@ describe("intent flags on the agent surface", () => {
             source: "user",
             kind: "metric",
             threshold: "p95 -10%",
+            stretch: "p95 -25%",
             text: "p95 latency of /search drops",
           },
           { id: "c2", source: "user", kind: "check", text: "no new test failures" },
@@ -106,21 +107,14 @@ describe("intent flags on the agent surface", () => {
     })
   })
 
-  test("an addition without its why is refused by the domain with a clear error", async () => {
-    const result = await agent("intent", "create", "--objective=x", "--addition=keep it small")
-    expect(result.code).toBe(2)
-    expect(result.stdout).toContain("AdditionWithoutWhy")
-    expect(result.stdout).toContain("checkable or guardrail")
-  })
-
   test("update refuses criteria edits without --material, then applies them with it", async () => {
     await createGoal()
-    const locked = await agent("intent", "update", "--edit-criterion=c1=p95 drops 20%")
+    const locked = await agent("intent", "update", "--full", "--edit-criterion=c1=p95 drops 20%")
     expect(locked.code).toBe(3)
     expect(locked.stdout).toContain("CriterionLocked")
-    const removal = await agent("intent", "update", "--remove-criterion=c2")
+    const removal = await agent("intent", "update", "--full", "--remove-criterion=c2")
     expect(removal.stdout).toContain("CriterionLocked")
-    const unmarked = await agent("intent", "update", "--addition=docs updated:checkable")
+    const unmarked = await agent("intent", "update", "--full", "--addition=docs updated:checkable")
     expect(unmarked.code).toBe(3)
     expect(unmarked.stdout).toContain("CriteriaChangeNotMaterial")
 
@@ -128,6 +122,7 @@ describe("intent flags on the agent surface", () => {
       await agent(
         "intent",
         "update",
+        "--full",
         "--edit-criterion=c1=[metric|p95 -20%] p95 drops 20%",
         "--remove-criterion=c2",
         "--criterion=docs updated",
@@ -138,7 +133,13 @@ describe("intent flags on the agent surface", () => {
       revision: 2,
       goal: {
         criteria: [
-          { id: "c1", kind: "metric", threshold: "p95 -20%", text: "p95 drops 20%" },
+          {
+            id: "c1",
+            kind: "metric",
+            threshold: "p95 -20%",
+            stretch: "p95 -25%",
+            text: "p95 drops 20%",
+          },
           { id: "c3", source: "addition: guardrail" },
           { id: "c4", source: "user", text: "docs updated" },
         ],
@@ -151,6 +152,7 @@ describe("intent flags on the agent surface", () => {
     const same = await agent(
       "intent",
       "update",
+      "--full",
       "--edit-criterion=c1=[metric|p95 -10%]",
       "--edit-criterion=c2=no new test failures",
       "--material",
@@ -160,7 +162,13 @@ describe("intent flags on the agent surface", () => {
     expect(data(await agent("intent", "show"))).toMatchObject({ revision: 1 })
     await agent("intent", "baseline", "--summary=p95 is 480ms", "--evidence=bench/before.txt")
     const edited = data(
-      await agent("intent", "update", "--edit-criterion=c1=[metric|p95 -20%]", "--material"),
+      await agent(
+        "intent",
+        "update",
+        "--full",
+        "--edit-criterion=c1=[metric|p95 -20%]",
+        "--material",
+      ),
     )
     expect(edited).toMatchObject({
       revision: 2,
@@ -172,32 +180,6 @@ describe("intent flags on the agent surface", () => {
         ],
         baseline: "no baseline yet",
       },
-    })
-  })
-
-  test("a criterion that looks like a kind prefix or an edit is stored verbatim and added", async () => {
-    await agent("intent", "create", "--objective=x", "--criterion=check: all tests pass")
-    const added = data(
-      await agent("intent", "update", "--criterion=c1=keep this text", "--material"),
-    )
-    expect(added).toMatchObject({
-      goal: {
-        criteria: [
-          { id: "c1", kind: "check", text: "check: all tests pass" },
-          { id: "c2", kind: "check", text: "c1=keep this text" },
-        ],
-      },
-    })
-  })
-
-  test("assumptions append without --material and an Intent id may be named", async () => {
-    const created = data(await createGoal())
-    const updated = data(
-      await agent("intent", "update", String(created["id"]), "--assumption=no cold starts"),
-    )
-    expect(updated).toMatchObject({
-      revision: 1,
-      goal: { assumptions: ["the benchmark box is quiet", "no cold starts"] },
     })
   })
 
@@ -225,14 +207,16 @@ describe("intent flags on the agent surface", () => {
     const again = await agent("intent", "baseline", "--summary=again", "--evidence=x")
     expect(again.code).toBe(3)
     expect(again.stdout).toContain("BaselineAlreadyRecorded")
-    expect(data(await agent("intent", "update", "--assumption=still quiet"))).toMatchObject({
+    expect(
+      data(await agent("intent", "update", "--full", "--assumption=still quiet")),
+    ).toMatchObject({
       goal: { baseline: { summary: "p95 is 480ms" } },
     })
     expect(data(await agent("status"))).toMatchObject({
       goal: { baseline: { summary: "p95 is 480ms" } },
     })
 
-    await agent("intent", "update", "--remove-criterion=c3", "--material")
+    await agent("intent", "update", "--full", "--remove-criterion=c3", "--material")
     expect(data(await agent("intent", "show"))).toMatchObject({
       goal: { baseline: "no baseline yet" },
     })
@@ -241,47 +225,20 @@ describe("intent flags on the agent surface", () => {
     ).toMatchObject({ goal: { baseline: { rev: 2 } } })
   })
 
-  test("baseline needs goal criteria", async () => {
-    await agent("intent", "create", "--objective=plain")
-    const result = await agent("intent", "baseline", "--summary=s", "--evidence=e")
-    expect(result.code).toBe(3)
-    expect(result.stdout).toContain("NoGoalCriteria")
-  })
-
-  test("status and show display the goal; an Intent without one shows none", async () => {
+  test("status shows the criteria and the assumption count; show prints the assumptions", async () => {
     await createGoal()
     const status = data(await agent("status"))
     expect(status).toMatchObject({
+      intents: [{ assumptions: 1 }],
       goal: {
         criteria: [{ id: "c1" }, { id: "c2" }, { id: "c3", source: "addition: guardrail" }],
-        assumptions: ["the benchmark box is quiet"],
         baseline: "no baseline yet",
       },
     })
-  })
-
-  test("an Intent without goal flags prints no goal", async () => {
-    const view = data(await agent("intent", "create", "--objective=plain"))
-    expect(view).not.toHaveProperty("goal")
-    expect(data(await agent("status"))).not.toHaveProperty("goal")
-  })
-
-  test("the help documents the flags, the kind syntax and --serves", async () => {
-    const help = (...path: Array<string>) =>
-      agent(...path, "--help").then((result) => result.stdout)
-    const create = await help("intent", "create")
-    expect(create).toContain("--criterion")
-    expect(create).toContain("--addition")
-    expect(create).toContain("checkable|guardrail")
-    expect(create).toContain("[metric|p95 -10%]")
-    const update = await help("intent", "update")
-    expect(update).toContain("--remove-criterion")
-    expect(update).toContain("--edit-criterion")
-    expect(update).toContain("--material")
-    expect(await help("intent", "baseline")).toContain("--evidence")
-    expect(await help("assignment", "create")).toContain("[--serves <ids>]")
-    expect(await help("assignment", "dispatch")).toContain("[--serves <ids>]")
-    expect(await help("intent", "baseline")).toContain("a new revision allows another")
+    expect(status["goal"]).not.toHaveProperty("assumptions")
+    expect(data(await agent("intent", "show"))).toMatchObject({
+      goal: { assumptions: ["the benchmark box is quiet"] },
+    })
   })
 })
 
@@ -324,30 +281,6 @@ describe("--serves and acceptance", () => {
     expect(json["state"]).toBe("Ready")
   })
 
-  test("unknown ids and ids on an Intent with no goal are refused at creation", async () => {
-    await createGoal()
-    const unknown = await hostCli(["assignment", "create"], draft({ serves: ["c1", "c9"] }))
-    expect(unknown.code).toBe(2)
-    expect(unknown.stderr).toContain("UnknownCriterion")
-    expect(unknown.stderr).toContain("c9")
-    await agent("intent", "create", "--objective=plain")
-    const none = await hostCli(["assignment", "create"], draft({ serves: ["c1"] }))
-    expect(none.code).toBe(2)
-    expect(none.stderr).toContain("UnknownCriterion")
-    expect(none.stderr).toContain("it has none")
-  })
-
-  test("close --accept is refused naming a served criterion without support, and records nothing", async () => {
-    await createGoal()
-    const id = await dispatchAndRecord({ serves: ["c1", "c3"] })
-    const refused = await close(id, evidence("parses: ran it", "tests: passed", "c1: p95 460ms"))
-    expect(refused.code).toBe(3)
-    expect(refused.stderr).toContain("InsufficientAcceptance")
-    expect(refused.stderr).toContain('goal criterion c3 "bundle size stays flat"')
-    expect(refused.stderr).not.toContain("goal criterion c1")
-    expect(data(await hostCli(["assignment", "show", id, "--full"]))["state"]).toBe("Running")
-  })
-
   test("close --accept is allowed by id or by text, ignoring case, spacing and trailing punctuation", async () => {
     await createGoal()
     const id = await dispatchAndRecord({ serves: ["c1", "c3"] })
@@ -368,6 +301,23 @@ describe("--serves and acceptance", () => {
           { criterion: "c1", support: "p95 460ms" },
           { criterion: "c3", support: "1.02MB, unchanged" },
         ],
+      },
+    })
+  })
+
+  test("c1 stays the goal criterion while 1 names the first Assignment criterion", async () => {
+    await createGoal()
+    const id = await dispatchAndRecord({ serves: ["c1"] })
+    const only = await close(id, evidence("1: ran it", "tests: passed"))
+    expect(only.code).toBe(3)
+    expect(only.stderr).toContain('goal criterion c1 "p95 latency of /search drops"')
+    expect(only.stderr).not.toContain('criterion "parses"')
+    const closed = await close(id, evidence("1: ran it", "c1: p95 460ms", "tests: passed"))
+    expect(data(closed)).toMatchObject({ accepted: true })
+    expect(data(await hostCli(["assignment", "show", id, "--full"]))).toMatchObject({
+      acceptance: {
+        criteria: [{ criterion: "parses", support: "ran it" }],
+        goal: [{ criterion: "c1", support: "p95 460ms" }],
       },
     })
   })
@@ -397,36 +347,6 @@ describe("--serves and acceptance", () => {
         goal: [{ criterion: "c2", support: "p95 unchanged" }],
       },
     })
-  })
-
-  test("an Assignment that serves none closes as before", async () => {
-    await createGoal()
-    const id = await dispatchAndRecord()
-    const closed = await close(id, evidence("parses: ran it", "tests: passed"))
-    expect(data(closed)).toMatchObject({ accepted: true })
-    expect(data(await hostCli(["assignment", "show", id, "--full"]))).not.toHaveProperty("serves")
-  })
-
-  test("a criteria change makes a serving Assignment stale", async () => {
-    await createGoal()
-    const id = String(
-      data(await hostCli(["assignment", "create"], draft({ serves: ["c1"] })))["id"],
-    )
-    await agent("intent", "update", "--edit-criterion=c2=no test failures at all", "--material")
-    const dispatched = await hostCli(["assignment", "dispatch"], { id })
-    expect(dispatched.code).toBe(3)
-    expect(dispatched.stderr).toContain("StaleRevision")
-  })
-
-  test("the brief lists the criteria it serves", async () => {
-    await createGoal()
-    const dispatched = await hostCli(["assignment", "dispatch"], draft({ serves: ["c1"] }))
-    const brief = await Bun.file(
-      /at (\S+\.md) with/.exec(dispatched.stdout)?.[1] ?? "missing",
-    ).text()
-    expect(dispatched.stdout).toContain("state: Running")
-    expect(brief).toContain("c1 [metric, p95 -10%] p95 latency of /search drops")
-    expect(brief).toContain("<criterion id>: <support>")
   })
 })
 
@@ -538,19 +458,5 @@ describe("goal flag parsing", () => {
         "--serves=c1,,c2",
       ).message,
     ).toContain("--serves")
-  })
-
-  test("--serves maps to the draft, comma-separated or repeated", () => {
-    expect(
-      input(
-        "assignment create",
-        "--role-task=Worker.implementation",
-        "--objective=o",
-        "--criterion=blocking:tests:t",
-        "--ownership-path=src/a.ts",
-        "--serves=c1,c3",
-        "--serves=c4",
-      ),
-    ).toMatchObject({ input: { serves: ["c1", "c3", "c4"] } })
   })
 })

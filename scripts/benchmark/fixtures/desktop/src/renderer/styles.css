@@ -1,0 +1,8 @@
+:root { font-family: system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--fg); }
+main { display: flex; flex-direction: var(--direction); gap: 1rem; padding: 1.5rem; min-height: 100vh; box-sizing: border-box; }
+section { border: 2px solid var(--accent); border-radius: var(--radius); padding: 1rem; flex: 1; }
+h1 { margin: 0 0 0.5rem; color: var(--accent); }
+li { padding: 0.25rem 0.5rem; list-style: none; }
+li[aria-selected="true"] { background: var(--accent); color: var(--bg); }
+.slot { display: inline-block; min-width: 4rem; padding: 0.25rem; border: 1px dashed var(--accent); }

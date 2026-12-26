@@ -37,8 +37,8 @@ export const ROLE_DOMAIN: Readonly<Record<RoleTask, Exclude<Domain, "orchestrati
 
 /**
  * What an order entry rests on. `maintainer` is the maintainer's ranking, which wins where the data
- * disagrees; `evidence` cites the row of docs/routing-evidence.md that places the provider. Every
- * entry carries one, so a placement is never an unexplained preference.
+ * disagrees; `evidence` cites the row of docs/reference/routing-evidence.md that places the
+ * provider. Every entry carries one, so a placement is never an unexplained preference.
  */
 export type Basis =
   | {
@@ -68,26 +68,27 @@ const GO_LAST = evidence(
 
 /**
  * The providers of each domain, best first. Where the maintainer's ranking and the collected data
- * disagree, the ranking decides and docs/routing-evidence.md lists the conflict. A provider that is
- * enabled but absent from an order (none today) would follow the named ones in written order.
+ * disagree, the ranking decides and docs/reference/routing-evidence.md lists the conflict. A
+ * provider that is enabled but absent from an order (none today) would follow the named ones in
+ * written order.
  *
- * The maintainer's ranking: (1) Codex's gpt-6.2-sol leads orchestration, then MiniMax M4 above
+ * The maintainer's ranking: (1) Codex's gpt-6.3-astra leads orchestration, then MiniMax M4 above
  * GLM-5.4; (2) MiniMax M4 beats Kimi K3.1 Pro in everything except writing, but not Codex in
  * everything: visual and cheap work go to MiniMax first, writing to Kimi first, the rest to Codex
- * first; (3) GLM-5.4 serves debugging, reviewing and some implementation, below gpt-6.2-sol, above
- * gpt-6.1-terra on visual work only (Terra may rank above it elsewhere), and MiniMax M4 beats it in
- * visual and orchestration. Where the ranking is silent the evidence decides: quality is the AA
- * Coding Agent Index at max (E1) with FrontierCode 2.0 per level (E12, 1 of its 3 components) and
- * the arena.ai leaderboards (E5 to E11), cost is MyPriors (E2, E3), and E4 divides E1 or E12 by
- * E2.
+ * first; (3) GLM-5.4 serves debugging, reviewing and some implementation, below Codex's
+ * gpt-6.3-astra and gpt-6.2-sol, above gpt-6.1-terra on visual work only (Terra may rank above it
+ * elsewhere), and MiniMax M4 beats it in visual and orchestration. Where the ranking is silent the
+ * evidence decides: quality is the AA Coding Agent Index at max (E1) with FrontierCode 2.0 per
+ * level (E12, 1 of its 3 components) and the arena.ai leaderboards (E5 to E11), cost is MyPriors
+ * (E2, E3), and E4 divides E1 or E12 by E2.
  */
 export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> = {
   orchestration: [
     {
       provider: "openai-codex",
       basis: maintainer(
-        "(1) the root uses gpt-6.2-sol when Codex is enabled",
-        "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 57.18 above Sol 55.52 at max, inside the 2-point near-tie: a conflict",
+        "(1) the root uses gpt-6.3-astra when Codex is enabled",
+        "E7 and E8 hold no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14) and E1 has no index for it (no SWE-Atlas-QnA row), so the data neither supports nor contradicts the choice; the root boards put GPT-6.1 Sol max 1282 above Sol 1244 and Terra level with Sol",
       ),
     },
     {
@@ -131,13 +132,13 @@ export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> =
     {
       provider: "openai-codex",
       basis: evidence(
-        "E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi",
+        "E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0211445 = 1,811 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi",
       ),
     },
     {
       provider: "zai",
       basis: evidence(
-        "E2: MyPriors GLM-5.3-Flash $0.02 per task; Kimi has one tier and no published task cost",
+        "E2: MyPriors GLM-5.3-Flash $0.13 per task; Kimi has one tier and no published task cost",
       ),
     },
     {
@@ -179,14 +180,14 @@ export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> =
     {
       provider: "openai-codex",
       basis: maintainer(
-        "(2) everything else goes to Codex first; (3) gpt-6.2-sol above GLM-5.4",
-        "E11: Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514: a conflict with Sol first",
+        "(2) everything else goes to Codex first; (3) gpt-6.3-astra above GLM-5.4",
+        "E11 holds no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14); Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514, which the light roles still run: a conflict with Codex first",
       ),
     },
     {
       provider: "zai",
       basis: maintainer(
-        "(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.2-sol; gpt-6.1-terra may rank above it outside visual work",
+        "(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.3-astra; gpt-6.1-terra may rank above it outside visual work",
         "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees",
       ),
     },

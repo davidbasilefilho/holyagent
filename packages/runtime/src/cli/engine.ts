@@ -2,17 +2,21 @@ import { constants, fstatSync, type Stats } from "node:fs"
 import { open, stat } from "node:fs/promises"
 import { resolve } from "node:path"
 
+import { UnknownRecord } from "@holyagent/core/domain/errors.ts"
+import { type AgentHost, type HostWords, wordsFor } from "@holyagent/core/domain/host.ts"
+import { AssignmentId, IntentId } from "@holyagent/core/domain/ids.ts"
+import { mainScript } from "@holyagent/core/platform/index.ts"
+import { withAnswers } from "@holyagent/core/state/answers.ts"
+import { StateIo } from "@holyagent/core/state/errors.ts"
+import { stateDirectory } from "@holyagent/core/state/layout.ts"
+import { WorkTree } from "@holyagent/core/state/local.ts"
+import { updateState } from "@holyagent/core/state/store.ts"
+import { resolveState } from "@holyagent/core/state/tree.ts"
 import { Cause, Effect, Schema } from "effect"
 
-import { type AgentHost, type HostWords, wordsFor } from "../domain/host.ts"
 import { PI_PROJECT_FLAG, projectOf } from "../hooks/pi-project.ts"
 import type { SetupResult } from "../setup/tui/result-file.ts"
 import type { PublicHelp, TerminalOutputLine } from "../setup/tui/types.ts"
-import { StateIo } from "../state/errors.ts"
-import { stateDirectory } from "../state/layout.ts"
-import { WorkTree } from "../state/local.ts"
-import { updateState } from "../state/store.ts"
-import { resolveState } from "../state/tree.ts"
 import { encodeRecord } from "../toon.ts"
 import { vcsLive } from "../vcs/live.ts"
 import type { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
@@ -20,7 +24,9 @@ import { INPUT_FLAG, parseArgs, stringFlag } from "./args.ts"
 import { agentHostOf, loadConfig } from "./config.ts"
 import { decodeInputValueBy, decodeJsonInputBy, readInputBy, readReport } from "./context.ts"
 import { describeFailure, plainText, StdinMissing, Usage } from "./errors.ts"
+import { suggestCommands } from "./suggest.ts"
 import {
+  Bare,
   type Call,
   type CliSurface,
   type Command,
@@ -30,13 +36,18 @@ import {
   Verbatim,
   WithTrailer,
 } from "./types.ts"
-import { cliVersion } from "./version.ts"
+import { cliVersion, shownVersion } from "./version.ts"
 
 /** What one run prints and the exit code it ends with. */
 export interface Result {
   readonly stdout: string
   readonly stderr: string
   readonly code: number
+  /**
+   * The `_tag` of the error the run failed with, for the telemetry record, which keeps it only when
+   * it is a listed name (see `errorName`). Never the message.
+   */
+  readonly errorTag?: string
   /** Public setup presentation data, separate from its plain stdout. */
   readonly setupResult?: SetupResult
   /** Extra layout information for bare public help, independent of its plain stdout. */
@@ -112,12 +123,14 @@ const topHelp = (commands: ReadonlyArray<Command>, words: HostWords, surface: Cl
           "Run holyagent <command> [args]. Give JSON with --input '<json>' or stdin; results use TOON.",
           "Errors go to stderr with a hint: line. Exit codes: 2 for usage, 3 for refused work, 4 for state or I/O failure.",
         ]),
-    ...commands
-      .filter((command) => surface !== "public" || command.path.length === 1)
-      .map((command) => {
-        const { usage, summary } = forWords(command, words)
-        return `${usage}  ${summary}`
-      }),
+    ...(surface === "public"
+      ? commands
+          .filter(({ path }) => path.length === 1)
+          .map(({ path, summary }) => `  ${path.join(" ").padEnd(10)}${summary}`)
+      : commands.map((command) => {
+          const { usage, summary } = forWords(command, words)
+          return `${usage}  ${summary}`
+        })),
     "Run holyagent help [command] for details.",
   ].join("\n")
 
@@ -157,10 +170,21 @@ const agentCommandHelp = (
   }
 }
 
+// `settings` and `--help` exist in both programs, so the shared text names the person's and the
+// agent's copy names its own. Every other command is written with the one program that has it.
 const agentCommandNames = (text: string) =>
-  text.replaceAll(/(`|Usage: )holyagent (?=[a-z-])/g, (prefix) =>
-    prefix.replace("holyagent", "holyagent-cli"),
-  )
+  text.replaceAll(/(`|Usage: )holyagent (?=settings\b|--help|<command>)/g, "$1holyagent-cli ")
+
+/**
+ * Refuses, as a record nobody has, a first argument that cannot be the id its command takes: the
+ * answer is the one a well-formed unknown id gets. `assignment reports` takes a path instead.
+ */
+const refuseBadId = ([group, action]: ReadonlyArray<string>, id: string | undefined) => {
+  if ((group !== "intent" && group !== "assignment") || action === "reports") return Effect.void
+  if (id === undefined || Schema.is(group === "intent" ? IntentId : AssignmentId)(id))
+    return Effect.void
+  return Effect.fail(new UnknownRecord({ kind: group, id }))
+}
 
 const showHelp = (
   commands: ReadonlyArray<Command>,
@@ -223,10 +247,10 @@ const publicStatus = (value: unknown): string => {
     .join("\n")
 }
 
-const agentReportError = (path: string) =>
+const agentReportError = (path: string, flag = "--report-file") =>
   new Usage({
-    message: `Could not read a nonempty regular report file at ${path}`,
-    hint: "Pass a readable file with --report-file.",
+    message: `Could not read a nonempty regular ${flag === "--report-file" ? "report " : ""}file at ${path}`,
+    hint: `Pass a readable file with ${flag}.`,
   })
 
 // The model can invoke the Bun bundle directly. A redirected /dev/stdin may look like a regular
@@ -237,9 +261,9 @@ const aliasesStdin = (file: Stats) =>
     Effect.orElseSucceed(() => false),
   )
 
-const readAgentReport = (path: string) =>
+const readAgentReport = (path: string, flag?: string) =>
   Effect.gen(function* () {
-    const fail = () => agentReportError(path)
+    const fail = () => agentReportError(path, flag)
     const file = yield* Effect.tryPromise({ try: () => stat(path), catch: fail })
     if (!file.isFile() || (yield* aliasesStdin(file))) return yield* fail()
     return yield* Effect.acquireUseRelease(
@@ -272,6 +296,7 @@ const callFor = (
   surface: CliSurface,
   input: unknown,
   report: string | undefined,
+  fileFlag = "--report-file",
 ) =>
   Effect.gen(function* () {
     // A stateless command never reads the state, so a git failure must not stop it.
@@ -293,7 +318,7 @@ const callFor = (
     const inputBy: Call["inputBy"] = (pick) => {
       if (surface !== "agent") return readInputBy(host, pick, inline)
       if (input !== undefined) return decodeInputValueBy(input, pick, "flags")
-      return report === undefined ? missingReport : decodeJsonInputBy(report, pick, "--report-file")
+      return report === undefined ? missingReport : decodeJsonInputBy(report, pick, fileFlag)
     }
     return {
       args,
@@ -412,13 +437,18 @@ const execute = (
           }
         : result
     }
-    if (first === "--version" || first === "-v") {
+    // `version` is read as `--version` where no command is named so, because agents type it.
+    if (
+      first === "--version" ||
+      first === "-v" ||
+      (first === "version" && !commands.some(({ path }) => path[0] === "version"))
+    ) {
       if (surface === "agent" && argv.length > 1)
         return yield* new Usage({
           message: "The version flag takes no arguments",
           hint: "Run holyagent-cli --version.",
         })
-      const version = yield* cliVersion(host.packageManifest)
+      const version = shownVersion(yield* cliVersion(host.packageManifest), mainScript())
       return surface === "agent"
         ? toon({ version })
         : { stdout: `${version}\n`, stderr: "", code: 0 }
@@ -444,12 +474,26 @@ const execute = (
         return showHelp(listed(group, agent), agent, surface, profile, [first])
       }
       const program = surface === "agent" ? "holyagent-cli" : "holyagent"
+      const agent = yield* hostForText(host.env)
+      const renamed = commands.find(({ formerly }) => formerly === argv.slice(0, 2).join(" "))
+      if (renamed !== undefined)
+        return yield* new Usage({
+          message: `\`${renamed.formerly}\` is now \`${renamed.path.join(" ")}\``,
+          hint: `Run \`${program} ${renamed.path.join(" ")} --help\` for its options.`,
+        })
+      const suggested = suggestCommands(
+        argv,
+        listed(commands, agent).map(({ path }) => path),
+      )
+      const closest = suggested.map((path) => `\`${program} ${path}\``)
       return yield* new Usage({
         message: `Unknown command ${argv.slice(0, 2).join(" ")}`,
-        hint:
+        hint: [
+          ...(closest.length === 0 ? [] : [`Did you mean ${closest.join(" or ")}?`]),
           group.length > 0
             ? `Run \`${program} ${first} --help\` for its commands.`
             : `Run \`${program} --help\` for the commands.`,
+        ].join(" "),
       })
     }
     if (
@@ -460,7 +504,7 @@ const execute = (
       !second.startsWith("-")
     )
       return yield* new Usage({
-        message: `Unknown setup harness ${second}`,
+        message: `setup does not know ${second}`,
         hint: "Choose pi, claude or codex. Run `holyagent setup --help` for options.",
       })
     const provided = argv.slice(command.path.length)
@@ -478,17 +522,20 @@ const execute = (
     const args =
       command.raw === true
         ? { positionals: rest, flags: {} }
-        : yield* parseArgs(rest, command.flags, usage, command.shortFlags)
+        : yield* parseArgs(rest, command.flags, usage, command.shortFlags, command.renamedFlags)
     const count = args.positionals.length
     if (
       command.raw !== true &&
       count !== command.positionals &&
-      !(command.optional && count === command.positionals - 1)
+      !(command.optional && count === command.positionals - 1) &&
+      !(command.repeats && count > command.positionals)
     )
       return yield* new Usage({
         message: `Expected ${command.positionals} argument(s), got ${count}`,
         hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`,
       })
+    for (const id of command.repeats ? args.positionals : args.positionals.slice(0, 1))
+      yield* refuseBadId(command.path, id)
     const emitted: Array<string> = []
     const capture = (text: string) => Effect.sync(() => void emitted.push(text))
     const write = surface === "agent" ? capture : (host.emit ?? capture)
@@ -496,7 +543,7 @@ const execute = (
     const report =
       adapted?.reportFile === undefined
         ? undefined
-        : yield* readAgentReport(resolve(host.cwd, adapted.reportFile))
+        : yield* readAgentReport(resolve(host.cwd, adapted.reportFile), adapted.fileFlag)
     if (surface === "agent" && command.path.join(" ") === "assignment reports") {
       const path = resolve(host.cwd, args.positionals[0] ?? "")
       const source = yield* Effect.tryPromise(() => stat(path)).pipe(
@@ -507,7 +554,16 @@ const execute = (
     }
     if (report !== undefined && args.flags["report-json"] === true)
       yield* decodeJsonInputBy(report, () => Schema.Unknown, "--report-file")
-    const call = yield* callFor(args, host, emit, command, surface, adapted?.input, report)
+    const call = yield* callFor(
+      args,
+      host,
+      emit,
+      command,
+      surface,
+      adapted?.input,
+      report,
+      adapted?.fileFlag,
+    )
     // The Intent in use is kept per work tree: every read and write of the run resolves it from here.
     const output = yield* command.run(call).pipe(Effect.provideService(WorkTree, call.root))
     const view = profile.publicView
@@ -520,24 +576,35 @@ const execute = (
       }
     if (output instanceof Presented)
       return { stdout: output.text, stderr: "", code: 0, presented: output.lines }
+    if (output instanceof Bare)
+      return { stdout: `${plainText(output.text)}\n`, stderr: "", code: 0 }
     if (surface === "agent") {
       const stdout = emitted.join("")
       if (output instanceof Verbatim)
-        return toon(
-          { exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr },
-          output.code,
-        )
+        return {
+          ...toon(
+            { exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr },
+            output.code,
+          ),
+          ...(output.errorTag === undefined ? {} : { errorTag: output.errorTag }),
+        }
       if (output instanceof Streamed)
         return toon({ exitCode: output.code, stdout, stderr: "" }, output.code)
+      const hints = adapted?.hints === undefined ? {} : { hints: adapted.hints }
       if (output instanceof WithTrailer)
-        return toon({ ...output.fields, [output.label]: output.text })
-      return toon(output)
+        return toon({ ...output.fields, ...hints, [output.label]: output.text })
+      return toon(
+        typeof output === "object" && output !== null && !Array.isArray(output)
+          ? { ...output, ...hints }
+          : output,
+      )
     }
     if (output instanceof Verbatim)
       return {
         stdout: plainText(output.stdout),
         stderr: plainText(output.stderr),
         code: output.code,
+        ...(output.errorTag === undefined ? {} : { errorTag: output.errorTag }),
       }
     if (output instanceof Streamed)
       return { stdout: emitted.join(""), stderr: "", code: output.code }
@@ -551,7 +618,8 @@ const agentHint = (tag: string, hint: string) => {
     return "Check the typed flags in the command's --help. Unknown fields are refused."
   if (tag === "InsufficientAcceptance")
     return "Save the corrected specialist report to a regular file and pass it with --report-file to assignment close or assignment accept."
-  return agentCommandNames(hint)
+  // A usage line in the error of a command names that command, which the agent ran as holyagent-cli.
+  return agentCommandNames(hint).replaceAll("Usage: holyagent ", "Usage: holyagent-cli ")
 }
 
 const failed = (error: unknown, env: Host["env"], surface: CliSurface) =>
@@ -559,9 +627,18 @@ const failed = (error: unknown, env: Host["env"], surface: CliSurface) =>
     Effect.map((agent): Result => {
       const { tag, message, hint, code } = describeFailure(error, wordsFor(agent))
       if (surface === "agent")
-        return toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code)
-      if (surface === "public") return { stdout: "", stderr: `Error: ${message}\n${hint}\n`, code }
-      return { stdout: "", stderr: `error: ${tag}: ${message}\nhint: ${hint}\n`, code }
+        return {
+          ...toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code),
+          errorTag: tag,
+        }
+      if (surface === "public")
+        return { stdout: "", stderr: `Error: ${message}\n${hint}\n`, code, errorTag: tag }
+      return {
+        stdout: "",
+        stderr: `error: ${tag}: ${message}\nhint: ${hint}\n`,
+        code,
+        errorTag: tag,
+      }
     }),
   )
 
@@ -582,6 +659,7 @@ export const runWith = (
     surface,
     profile,
   ).pipe(
+    withAnswers,
     Effect.catch((error) => failed(error, host.env, surface)),
     Effect.catchCause((cause) =>
       failed({ _tag: "Defect", message: Cause.pretty(cause) }, host.env, surface),

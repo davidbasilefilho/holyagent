@@ -86,7 +86,7 @@ try {
     cwd,
     env,
     host: "pi",
-    execution: { host: "pi", ttlMinutes: 55, workflowsAvailable: false },
+    execution: { host: "pi", workflowsAvailable: false },
     authorize: () => true,
   }
   const run = Effect.runPromise
@@ -151,7 +151,7 @@ try {
   await writeFile(join(cwd, "file.txt"), "fixture\n")
   const state = {
     directory: join(cwd, ".holyagent"),
-    read: () => Effect.fail({ _tag: "NoActiveIntent" }),
+    read: () => Effect.fail({ _tag: "NoActiveIntent", open: [] }),
     update: () => Effect.die("unexpected state write"),
   }
   const done = await run(

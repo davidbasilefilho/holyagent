@@ -115,6 +115,28 @@ describe("agent typed flags", () => {
     ).toMatchObject({ roleTask: "Reviewer.code", criteria: [{ dimension: "tests" }] })
   })
 
+  test("tells every problem of a draft in one refusal, with the shape of a criterion", () => {
+    const { message } = invalid(
+      "assignment create",
+      "--role-task=Worker.nope",
+      "--objektive",
+      "Build",
+      "--criterion=foo",
+      "--criterion=blocking:nope:Text",
+      "--intent-revision=0",
+    )
+    for (const problem of [
+      "Unknown flag --objektive",
+      "Missing --objective",
+      '--criterion "foo" expects <blocking|advisory>:<dimension>:<text>',
+      "--intent-revision expects",
+      'Role "Worker.nope" is not known',
+      'Dimension "nope" is not known',
+    ])
+      expect(message).toContain(problem)
+    expect(message).not.toContain("positional")
+  })
+
   test("validates draft fields with the same constraints as persisted records", () => {
     expect(
       invalid("assignment create", "--role-task=Reviewer.code", "--objective=Review").message,
@@ -136,6 +158,17 @@ describe("agent typed flags", () => {
           `--intent-revision=${revision}`,
         ).message,
       ).toContain("positive safe integer")
+  })
+
+  test("create passes --id-only on as a switch and dispatch refuses it", () => {
+    const draft = [
+      "--role-task=Worker.implementation",
+      "--objective=Implement the release gate",
+      "--criterion=blocking:behavior:Works",
+    ]
+    expect(input("assignment create", ...draft, "--id-only").argv).toEqual(["--id-only"])
+    expect(input("assignment create", ...draft).argv).toEqual([])
+    expect(invalid("assignment dispatch", ...draft, "--id-only").message).toContain("Unknown flag")
   })
 
   test("uses only explicit report files for close and accept", () => {
@@ -168,7 +201,12 @@ describe("agent typed flags", () => {
     expect(invalid("assignment close", "assignment-run", "--outcome=success").message).toContain(
       "--report-file",
     )
-    expect(invalid("assignment close", "assignment-run", "--outcome=failed")._tag).toBe("Usage")
+    expect(invalid("assignment close", "assignment-run", "--outcome=finished")._tag).toBe("Usage")
+    // A word that means an outcome is read as it, and the hint says so.
+    expect(input("assignment close", "assignment-run", "--outcome=failed")).toEqual({
+      argv: ["assignment-run", "--outcome=failure"],
+      hints: ["--outcome failed was read as failure"],
+    })
     expect(
       invalid("assignment close", "assignment-run", "--outcome=stopped", "--report-json").message,
     ).toContain("--report-file")

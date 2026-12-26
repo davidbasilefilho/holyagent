@@ -15,9 +15,10 @@ import { specialistFiles } from "../../claude/src/agents.ts"
 /**
  * The GPT-6.2 family: the text Pi gives a GPT-6.2 root and its specialists, and the family a Codex
  * profile carries, since Codex runs the GPT models. The Codex files are this family's files with
- * Codex's own words, so one set of rules serves both hosts.
+ * Codex's own words, so one set of rules serves both hosts. The text applies to GPT-6.2 Sol and to
+ * GPT-6.3 Astra, the model of the Codex root, which Pi's `codexFamily` maps to it as well.
  */
-const FAMILY = "gpt-6.2"
+export const CODEX_FAMILY = "gpt-6.2"
 
 /**
  * How a Codex role reaches a HolyAgent skill: by name from the skill list Codex builds from the
@@ -97,10 +98,7 @@ export const checkEditKeys = (
 }
 
 const spawn = `\`${CODEX_WORDS.agentTool}\``
-const message = CODEX_WORDS.message
-  .split(" or ")
-  .map((name) => `\`${name}\``)
-  .join(" or ")
+const steer = "`send_input` or `followup_task`"
 const wait = "`wait_agent`"
 
 /**
@@ -109,7 +107,20 @@ const wait = "`wait_agent`"
  * plain-text question with no multiple-choice list, so the rule covers both.
  */
 const QUESTION =
-  "Put every question for the user (a clarification, confirmation, approval, choice, missing fact or offer) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
+  'Put every question for the user (a clarification, confirmation, approval, choice, missing fact, offer or a closing "want me to ...?") through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.'
+
+/** What a Codex root does with its final message, which may end on that one plain-text question. */
+const FINAL_QUESTION =
+  "Before you write the final message, read it for a question or an offer to the user: where the session lists `request_user_input`, make each a call of it first, drop an offer of a step you can take yourself, and ask no question beyond the plain-text rule above."
+
+/**
+ * How a Codex role searches, in the shared search file that the root and every specialist embed:
+ * Codex has no FFF tools and no codemode, so the paragraph about them gives way to the shell.
+ */
+const SEARCH = paragraph(
+  "When FFF is enabled and available",
+  "Search through the shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one.",
+)
 
 /**
  * What Codex words differently in the root's files, by file of the family's `root/` folder. Codex
@@ -122,24 +133,17 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   "dispatch.md": [
     paragraph(
       "Use `holyagent-cli <command>` for Intents and Assignments, except where",
-      "Use `holyagent-cli <command>` for Intents and Assignments; `holyagent-cli help [command]` describes the typed flags. The CLI runs without prompts. Ask the user for decisions the user owns, as Task list and messages says.",
+      "Use `holyagent-cli <command>` for Intents and Assignments. The CLI runs without prompts.",
     ),
+    // The orchestration skill is host-neutral, so the root carries how Codex launches and records a
+    // specialist.
     replace(
-      "2. Launch a single specialist with the host's agent tool. Use an inline workflow when it helps coordinate several Assignments and supports the route. A launcher that records a spawn says so in its result; otherwise or on a resume, run `assignment record <id> --agent <agent-id>`, with the host prefix `holyagent-cli help assignment` names (`--failed` on launch failure).",
-      `2. Launch each specialist with ${spawn}, passing the printed agent as \`agent_type\`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so start it without your history: pass \`fork_turns: "none"\` where the call takes \`fork_turns\` (it defaults to \`all\`) and leave \`fork_context\` out. ${spawn} records nothing, so run \`assignment record <id> --agent <agent-id>\` with the id it returns, also for a continued agent (\`--failed\` on launch failure).`,
-    ),
-    replace(" Get workflow report files from `assignment reports`.", ""),
-    replace(
-      "through the host's resume control and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.",
-      `with ${message} (\`resume_agent\` first if it was closed) and close again.`,
-    ),
-    replace(
-      "For `continue`, resume that agent and send the text.",
-      `For \`continue\`, send the text to that agent with ${message} (\`resume_agent\` first if it was closed).`,
+      "the `orchestration` skill holds its launch, record and close steps.",
+      `the \`orchestration\` skill holds its dispatch, record and close steps. Launch each specialist with ${spawn}, passing the printed agent as \`agent_type\`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so pass \`fork_turns: "none"\` where the call takes \`fork_turns\` (it defaults to \`all\`) and leave \`fork_context\` out. ${spawn} records nothing, so run \`assignment record <id> --agent <agent-id>\` with the id it returns.`,
     ),
     paragraph(
       "Honor cancellation or loss of authorization promptly",
-      `Honor cancellation or loss of authorization promptly with \`close_agent\` or \`interrupt_agent\`, whichever the session lists. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with \`--outcome stopped\`. A closed agent takes no message until \`resume_agent\` reopens it, where the session lists it.\n\nWhere the session lists \`close_agent\`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed, and ${spawn} fails at the limit. After \`assignment close\`, shut the specialist down with \`close_agent\` unless you expect to continue it.`,
+      `Honor cancellation or loss of authorization promptly with \`close_agent\` or \`interrupt_agent\`, whichever the session lists. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with \`--outcome stopped\`.\n\nWhere the session lists \`close_agent\`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed, and ${spawn} fails at the limit. After \`assignment close\`, shut the specialist down with \`close_agent\`.`,
     ),
     replace(
       "`reconcile` is in context: continue from it",
@@ -147,41 +151,22 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     ),
   ],
   "workflows.md": [
-    section(
-      "## Workflows",
-      `## Launching\n\nUse \`assignment create\`, then \`plan\`, and start from the route it recommends: it is advice, so size a fan-out to the list. It lists the ready Assignments to launch, each with ${spawn} under its own agent type; start them all together, so independent work and fan-outs run in parallel. It names a warm specialist in \`continues\` to continue with ${message} instead of launching a new one.\n\nA progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.`,
-    ),
     section("## Native tools", ""),
     replace(
       "respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists.",
-      `call ${wait} for the running specialists, with a timeout of minutes where it takes \`timeout_ms\` (a short wait returns with nothing new and costs a turn), and respond to its result or to a completion notice.`,
+      `call ${wait} for the running specialists, with a timeout of minutes where it takes \`timeout_ms\` (a short wait returns nothing new and costs a turn), and respond to its result or a completion notice.`,
     ),
     replace(
       "Use native steering for a material correction",
-      `Steer a running specialist with ${message} for a material correction`,
+      `Steer a running specialist with ${steer} for a material correction`,
     ),
   ],
-  "search.md": [
-    replace(
-      "When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through",
-      "Search through",
-    ),
-    replace(" Report unexpectedly missing or failing FFF tools as a setup problem.", ""),
-  ],
+  "../shared/search.md": [SEARCH],
   "assignments.md": [
     section("### The screen capability", ""),
     replace(
-      "through the host's resume control;",
-      `with ${message} (\`resume_agent\` first if it was closed);`,
-    ),
-    replace(
       "(decisions go through the host's question tool)",
       "(a decision is asked as Task list and messages says)",
-    ),
-    // A Codex profile restricts no tool, so no reviewer lacks a shell.
-    replace(
-      "Reviewers without a shell (audit, security, artifact) read the diff file",
-      "Reviewers read the diff file",
     ),
   ],
   "recover-work.md": [
@@ -195,15 +180,14 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     ),
     replace(" The hook only notifies; it closes nothing.", ""),
   ],
-  "task-list.md": [paragraph("Put every question for the user", QUESTION)],
+  "task-list.md": [
+    paragraph("Put every question for the user", QUESTION),
+    paragraph("Before you write the final message", FINAL_QUESTION),
+  ],
   "asking.md": [
     replace(
       "Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.",
       "Ask only the way Task list and messages says.",
-    ),
-    replace(
-      "Ask a question that blocks the next action through the host's native question tool and wait for its answer;",
-      "Ask a question that blocks the next action the way Task list and messages says and wait for its answer;",
     ),
     replace(
       "wait for their answer through the host's native question tool before every action",
@@ -213,28 +197,11 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "asked through the host's native question tool before it runs:",
       "asked as Task list and messages says before it runs:",
     ),
-    // A plain-text question carries no option list (see `QUESTION`), so the option rules apply
-    // only where `request_user_input` is listed.
-    replace(" Give it as choices.", " Give it as choices where `request_user_input` is listed."),
-    replace(
-      "with the recommended one first and the reason.",
-      "with the recommended one first and the reason; a plain-text question gives the recommended answer and its reason.",
-    ),
-    replace(
-      "or their answer through the host's native question tool. Ask only when the relayed",
-      "or their answer to your question. Ask only when the relayed",
-    ),
   ],
   "identity.md": [
     replace("ask through the structured question tool whether to push", "ask whether to push"),
   ],
   "routing.md": [
-    // The agent type's profile pins its model and effort, so the root adapts by choosing the agent
-    // type whose capability, model and effort fit the task.
-    paragraph(
-      "The agent, model and effort `assignment dispatch` prints",
-      "The agent, model and effort `assignment dispatch` prints are a measured recommendation, not a rule, and the agent type's profile pins its model and effort: choose the agent type whose capability (read-only or writing), model and effort the task needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. Choose by the task, not by your own model. A brief names neither.",
-    ),
     replace("choose one through the structured question tool.", "ask which one to use."),
   ],
   "user-messages.md": [
@@ -242,14 +209,23 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "SessionStart lines that tell you to read the agent file, finish setup, load a skill or fix the checkout are instructions to carry out, not noise; the items below are the noise.",
       "The items below are noise.",
     ),
+    // Codex runs no harness hook, so neither hook bullet applies there.
+    replace(
+      "- A harness hook that asks to commit and push on uncommitted or untracked files and unverified local commits: follow the Version control rules for Assignment-owned paths. The hook does not authorize a write.\n",
+      "",
+    ),
+    replace(
+      "- A harness demand for visible output after an empty reply: answer with a neutral line that names neither the hook nor what it said.\n",
+      "",
+    ),
     replace("holyagent reminders and session-start status,", "holyagent reminders,"),
     replace(" workflow diagnostics,", ""),
   ],
-  "version-control.md": [paragraph("A Stop reminder lists", "")],
   "skills.md": [
+    replace("read each when several apply", "load each when several apply"),
     replace(
-      "Read the matching HolyAgent skill file, keep its rules for the rest of that work, and read each when several apply. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.",
-      "Load the matching HolyAgent skill, keep its rules for the rest of that work, and load each when several apply. When you know a skill applies to a specialist's work, name it in that specialist's brief; specialists also load a skill themselves when their Assignment enters its situation.",
+      "name its file in that specialist's brief; specialists also read a skill file themselves",
+      "name it in that specialist's brief; specialists also load a skill themselves",
     ),
     replace(
       "Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.",
@@ -269,17 +245,14 @@ const MOBILE = replace(
 )
 
 /**
- * What Codex words differently in the specialists' files: the search tools of Pi, the reviewer's
- * fallback for a shell it has, and the mobile capture line of the visual roles. The method of each
- * role is in the `methods` skill, which is worded for both hosts, so no role text needs an edit.
- * Keyed by the agent, or `*` for every specialist.
+ * What Codex words differently in the specialists' files: the search rule, the reviewer's fallback
+ * for a shell it has, and the mobile capture line of the visual roles. The method of each role is
+ * in the `methods` skill, which is worded for both hosts, so no role text needs an edit. Keyed by
+ * the agent, or `*` for every specialist.
  */
 const SPECIALIST_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   "*": [
-    replace(
-      "- When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode. Report unexpectedly missing or failing FFF tools as a setup problem.",
-      "- Search through the shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable.",
-    ),
+    SEARCH,
     // A Codex profile restricts no tool, so a reviewer has a shell and falls back to the diff file
     // only where it cannot run a check.
     replace(
@@ -326,7 +299,7 @@ export const CODEX_SPECIALIST_LEAD =
 export const codexRootText = (): string => {
   checkEditKeys(ROOT_EDITS, PI_ROOT_SECTIONS, "root files")
   const sections = PI_ROOT_SECTIONS.map((file) =>
-    apply(rootSection(FAMILY, file), `root/${file}`, ROOT_EDITS[file] ?? []),
+    apply(rootSection(CODEX_FAMILY, file), `root/${file}`, ROOT_EDITS[file] ?? []),
   )
   return `${CODEX_SPECIALIST_LEAD}\n\n${joinRootSections(PI_ROOT_SECTIONS, sections)}\n`
 }
@@ -340,7 +313,7 @@ export const codexSpecialistTexts = async (): Promise<ReadonlyMap<string, string
   checkEditKeys(SPECIALIST_EDITS, ["*", ...ROUTES.map(({ agent }) => agent)], "agents")
   const routes = new Map(ROUTES.map((route) => [route.agent, route]))
   const files = await specialistFiles({
-    instructions: instructionsDirectory(FAMILY),
+    instructions: instructionsDirectory(CODEX_FAMILY),
     skills: CODEX_SKILLS,
     path: (route) => route.agent,
     head: () => "",
