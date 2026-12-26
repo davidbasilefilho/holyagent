@@ -49,6 +49,14 @@ The `holyagent-cli telemetry context` command measures the root text of the prof
 
 Use the environment's Install script, with either the [one setup line](../../../docs/install/codex-cloud.md#the-setup-script-line) or the [installer in your existing personal environment](../../../docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment). Verify native discovery and use separately in a new managed task. The local `CODEX_HOME` setup above does not configure Cloud.
 
-## Select the profile in T3 Code
+## Updates
 
-For a native Codex test, add a separate Codex provider instance under **Settings → Providers**. Set **CODEX_HOME path** to the profile directory and leave **Shadow home path** empty. T3 Code sets this path before spawning Codex. This is not the Pi provider or its OpenAI Codex model adapter. Follow [T3 Code's Codex provider guide](https://github.com/pingdotgg/t3code/blob/v0.1.12/docs/user/providers-codex.md#manage-multiple-codex-accounts) for account setup. A separate profile may need its own sign-in, and threads from another profile cannot continue there. Profile selection is documented upstream. The actual first turn and effective tool policy on this surface still need verification.
+`holyagent setup codex` gives every plugin of the local marketplace the version of the installed HolyAgent package, stable or `dev`. Codex renews its copy of a local plugin when that version differs, so a new package always arrives, for the standalone plugins you added from `holyagent-local` too. A marketplace added from this repository's Git address is renewed whenever its commit moves, whatever the version says (`codex-rs/core-plugins/src/manager.rs` and `loader.rs`, Codex 0.180.0, read from the source).
+
+The one case that is held back is setup run from a source checkout twice at the same version. Setup then refuses a changed `holyagent` plugin and says so, and Codex keeps the old copy of a standalone one.
+
+## In T3 Code
+
+T3 Code starts Codex on the profile its provider names. For a profile other than `~/.codex`, open **Settings → Providers**, set **CODEX_HOME path** to its folder and leave **Shadow home path** empty. This is not the Pi provider or its OpenAI Codex model adapter. [T3 Code's Codex provider guide](https://github.com/pingdotgg/t3code/blob/v0.1.12/docs/user/providers-codex.md#manage-multiple-codex-accounts) explains accounts. A separate profile may need its own sign-in, and threads from another profile cannot continue there.
+
+The root text has a section for T3 Code that applies only in one of its threads ([the rules](../../../docs/guide/t3-code.md)). It is in the text, and not in a hook, because Codex runs a hook only after you trust it. **Not verified:** a real thread with this profile.

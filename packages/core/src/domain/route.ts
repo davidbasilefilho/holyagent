@@ -1,6 +1,6 @@
 import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect"
 
-import { INTEGRATIONS } from "../config/integrations.ts"
+import { COUNCIL_INTEGRATIONS } from "../config/integrations.ts"
 
 /** The kind of specialist: what it is for. */
 export const Role = Schema.Literals(["Explorer", "Librarian", "Worker", "Reviewer"])
@@ -218,9 +218,12 @@ export const LaunchEffort = Schema.Literals(["low", "medium", "high", "xhigh", "
 /** One effort level of a launch. */
 export type LaunchEffort = typeof LaunchEffort.Type
 
-/** A planned profile launch; this records intent, not the model observed by the host. */
+/**
+ * A planned profile launch; this records intent, not the model observed by the host. Its host is
+ * one whose models HolyAgent chooses, which `agy`, whose specialists run on the root's, is not.
+ */
 export const IntendedLaunch = Schema.Struct({
-  host: Schema.Literals(INTEGRATIONS),
+  host: Schema.Literals(COUNCIL_INTEGRATIONS),
   provider: Schema.String,
   model: Schema.String,
   effort: Schema.String,

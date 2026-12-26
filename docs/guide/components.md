@@ -63,7 +63,7 @@ Setup runs in steps. Each one looks at what is already there and changes only wh
 4. **Pi tool settings.** Setup writes the settings those packages read, only where a key is unset and differs from the package's default. A file that is not a JSON object is reported and left alone.
 5. **Claude Code settings.** Setup adds the missing [user settings](usage.md#user-settings).
 
-Which of these run depends on what you set up. `holyagent setup pi` does the Pi steps and `holyagent setup claude` the Claude Code one. The Pi steps are skipped in a claude.ai cloud session. While `pi.enable` is `false`, setup installs and removes nothing. Turning it off with `holyagent settings set pi.enable false` is what [takes back what setup recorded](usage.md#turning-an-integration-off).
+Which of these run depends on what you set up. `holyagent setup pi` does the Pi steps and `holyagent setup claude` the Claude Code one. `holyagent setup agy` writes the plugin for the [Antigravity CLI](../install/antigravity.md), and `holyagent setup t3-code` the [T3 Code settings](t3-code.md#t3-codes-own-settings) you choose. The Pi steps are skipped in a claude.ai cloud session. While `pi.enable` is `false`, setup installs and removes nothing. Turning it off with `holyagent settings set pi.enable false` is what [takes back what setup recorded](usage.md#turning-an-integration-off).
 
 Setup does not install the Claude Code plugin or Pi. `--undo` takes back only settings, each while it still has the value setup wrote; ctx7 and the Pi packages stay.
 

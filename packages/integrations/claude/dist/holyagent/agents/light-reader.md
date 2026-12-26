@@ -4,7 +4,6 @@ name: light-reader
 description: "Use for bounded reading whose result is easy to check: finding or mapping code, a documentation lookup, a validation run, a check against stated requirements. Reads, searches, runs commands and uses the web; cannot edit files. Runs on sonnet, the cheaper model; the brief names the role."
 model: sonnet
 effort: low
-background: true
 tools: Read, Bash, WebSearch, WebFetch, Skill, Monitor, Grep, Glob
 ---
 

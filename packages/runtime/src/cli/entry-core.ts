@@ -96,8 +96,9 @@ export const mainWith = (
       yield* write(process.stdout, stdout)
       yield* write(process.stderr, stderr)
       process.exitCode = result.code
-      // The public installer is not a hook or agent run, and has no plugin data folder.
-      if (surface !== "public")
+      // The public installer is not a hook or agent run, and has no plugin data folder. A run under
+      // agy has no harness of its own in telemetry, so it is not recorded as another's.
+      if (surface !== "public" && process.env["HOLYAGENT_HOST"] !== "agy")
         yield* recordRun({
           command: commandName(argv, commands),
           durationMs: performance.now(),

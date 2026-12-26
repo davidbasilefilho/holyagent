@@ -9,7 +9,7 @@ description: Use when a behavior requirement of HolyAgent's instructions is crea
 
 ## Requirement format
 
-- One line per requirement: `- R-NAME: the behavior`. The id is `R-` plus upper-case words, unique across the whole tree: other requirements and the id-coverage test refer to it, and a duplicate hides a missing translation.
+- One line per requirement: `- R-NAME: the behavior`. The id is `R-` plus upper-case words (digits allowed), unique across the whole tree: other requirements and the id-coverage test refer to it, and a duplicate hides a missing translation.
 - State the behavior and its boundary in plain prose with no model, wording or tag detail: each family's translation owns those, and a requirement that carries them cannot be translated freely.
 - Refer to another requirement by its id, never by a copy of its text: one owner per rule keeps the copies from drifting. In a file that a requirement defined elsewhere also governs, add a line `- See: R-A, R-B` (comma-separated ids); `requirements.ts` parses it, and a test fails when a listed id is not defined in exactly one other file. Any other line is prose and is not read.
 - Put a requirement in the file whose family counterpart holds its translation; a new topic gets a new file. File names are lower-case kebab words.

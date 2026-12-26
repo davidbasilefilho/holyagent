@@ -44,6 +44,9 @@ hooks {
             "packages/integrations/codex/dist",
             "packages/integrations/pi/dist",
             "packages/integrations/pi/dist-standalone",
+            "packages/runtime/src/setup/agy/instructions",
+            "packages/runtime/src/setup/agy/skills.generated.json",
+            "packages/runtime/src/setup/instructions.generated.json",
           )
         }
       }

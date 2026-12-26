@@ -1,4 +1,4 @@
-import type { Integration } from "../config/integrations.ts"
+import type { CouncilIntegration } from "../config/integrations.ts"
 import type { Config, RouteKey } from "../config/schema.ts"
 import { type CouncilRole } from "../domain/council.ts"
 import {
@@ -22,12 +22,12 @@ export const CODEX_MEMBER_PROVIDER = "openai"
  */
 export type MemberStatus =
   | {
-      readonly member: Integration
+      readonly member: CouncilIntegration
       readonly roles: ReadonlyArray<CouncilRole>
       readonly eligible: true
     }
   | {
-      readonly member: Integration
+      readonly member: CouncilIntegration
       readonly roles: ReadonlyArray<CouncilRole>
       readonly eligible: false
       /** Why the member is skipped, with what to do when the user can fix it. */
@@ -75,7 +75,7 @@ export const rowOf = (target: CouncilTarget): RouteKey =>
  */
 export const memberLaunch = (
   config: Config,
-  member: Integration,
+  member: CouncilIntegration,
   target: CouncilTarget,
 ): IntendedLaunch => {
   const key = rowOf(target)
@@ -124,7 +124,7 @@ export interface CouncilAssignment {
 
 /** One resolved member launch, as a row of the plan's and dispatch's `council` list. */
 export interface CouncilRow {
-  readonly member: Integration
+  readonly member: CouncilIntegration
   readonly role: CouncilRole
   /** The Assignment the row is for; absent for `opine`, which helps decide direction. */
   readonly assignment?: string
@@ -141,7 +141,7 @@ export interface CouncilRow {
 export const councilRows = (
   config: Config,
   members: ReadonlyArray<{
-    readonly member: Integration
+    readonly member: CouncilIntegration
     readonly roles: ReadonlyArray<CouncilRole>
   }>,
   assignments: ReadonlyArray<CouncilAssignment>,
@@ -169,7 +169,7 @@ export interface CouncilReport {
   /** The resolved launches of the members that can take part. */
   readonly members: ReadonlyArray<CouncilRow>
   /** The configured members that are skipped, each with the reason. */
-  readonly skipped: ReadonlyArray<{ readonly member: Integration; readonly reason: string }>
+  readonly skipped: ReadonlyArray<{ readonly member: CouncilIntegration; readonly reason: string }>
 }
 
 /**

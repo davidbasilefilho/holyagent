@@ -103,11 +103,12 @@ description = "Run only the test files whose result can depend on the host OS (s
 run = "bun scripts/test-os.ts"
 
 [tasks.build]
-description = "Generate integrations, the Codex skill payload and the published Codex marketplace from the instruction and runtime sources"
+description = "Generate integrations, the Codex and agy payloads and the published Codex marketplace from the instruction and runtime sources"
 # The Codex marketplace reads the payload the first command writes, so it runs after it.
 run = [
   "bun packages/runtime/scripts/codex-repository-skills.ts",
   "bun packages/integrations/codex/build.ts",
+  "bun packages/integrations/agy/build.ts",
   "bun packages/integrations/claude/build.ts",
   "bun packages/integrations/pi/build.ts",
 ]
