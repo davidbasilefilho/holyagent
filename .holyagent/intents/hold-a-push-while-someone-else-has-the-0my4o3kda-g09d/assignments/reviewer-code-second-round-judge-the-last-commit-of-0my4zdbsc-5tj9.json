@@ -35,6 +35,7 @@
   ],
   "followUpOf": "assignment-0my4yf44o-51bw",
   "specialist": {
+    "agentId": "a929992ee8005f4d5",
     "model": "opus",
     "effort": "low",
     "dispatchedTier": "default",
