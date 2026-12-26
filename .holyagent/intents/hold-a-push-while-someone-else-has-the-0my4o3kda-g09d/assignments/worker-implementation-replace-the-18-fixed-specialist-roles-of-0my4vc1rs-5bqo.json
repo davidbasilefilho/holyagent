@@ -68,6 +68,7 @@
     "model": "opus",
     "effort": "low",
     "dispatchedTier": "default",
+    "raiseReason": "How a tier gets its model on each provider is an open design question across core, Pi, Codex, setup and the migration of existing settings",
     "startedAt": "2026-12-26T20:25:04.504Z"
   },
   "createdAt": "2026-12-26T20:25:04.504Z"
