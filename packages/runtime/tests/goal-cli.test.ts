@@ -72,7 +72,7 @@ const createGoal = () =>
     "intent",
     "create",
     "--objective=Make search faster",
-    "--criterion=[metric|p95 -10%] p95 latency of /search drops",
+    "--criterion=[metric|p95 -10%|p95 -25%] p95 latency of /search drops",
     "--criterion=no new test failures",
     "--addition=bundle size stays flat:guardrail",
     "--assumption=the benchmark box is quiet",
@@ -90,6 +90,7 @@ describe("intent flags on the agent surface", () => {
             source: "user",
             kind: "metric",
             threshold: "p95 -10%",
+            stretch: "p95 -25%",
             text: "p95 latency of /search drops",
           },
           { id: "c2", source: "user", kind: "check", text: "no new test failures" },
@@ -132,7 +133,13 @@ describe("intent flags on the agent surface", () => {
       revision: 2,
       goal: {
         criteria: [
-          { id: "c1", kind: "metric", threshold: "p95 -20%", text: "p95 drops 20%" },
+          {
+            id: "c1",
+            kind: "metric",
+            threshold: "p95 -20%",
+            stretch: "p95 -25%",
+            text: "p95 drops 20%",
+          },
           { id: "c3", source: "addition: guardrail" },
           { id: "c4", source: "user", text: "docs updated" },
         ],

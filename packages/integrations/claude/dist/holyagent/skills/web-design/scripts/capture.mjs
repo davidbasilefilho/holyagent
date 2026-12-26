@@ -86,6 +86,25 @@ const inspect = (phone) => {
   const seen = (element) =>
     element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
     element.closest("[inert], [aria-hidden=true]") === null
+  const side = (style, name) => parseFloat(style[`border${name}Width`]) > 0
+  // With less motion asked for, a control that changes at once is right.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+  /** The space between a button's side and the words nearest to it, or Infinity where they pass it. */
+  const labelRoom = (element, box) => {
+    const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    let room = Infinity
+    while (words.nextNode()) {
+      range.selectNodeContents(words.currentNode)
+      const { left, right, width } = range.getBoundingClientRect()
+      const holder = words.currentNode.parentElement.getBoundingClientRect()
+      // Words in a box of one pixel are for screen readers only.
+      if (width === 0 || holder.width <= 1) continue
+      const nearest = Math.min(left - box.left, box.right - right)
+      if (nearest >= 0) room = Math.min(room, nearest)
+    }
+    return room
+  }
   /** Whether an element draws a box of its own on the page: a fill, a frame or a shadow. */
   const boxed = (element, box, style) => {
     if (box.width < 160 || box.height < 40 || (box.left <= 0 && box.right >= innerWidth))
@@ -98,8 +117,7 @@ const inspect = (phone) => {
     const card = acts === element && box.height >= 56 && element.childElementCount > 1
     if (acts !== null && !card) return false
     if (style.boxShadow !== "none") return true
-    const sides = ["Top", "Right", "Bottom", "Left"]
-    if (sides.every((side) => parseFloat(style[`border${side}Width`]) > 0)) return true
+    if (["Top", "Right", "Bottom", "Left"].every((name) => side(style, name))) return true
     const clear = "rgba(0, 0, 0, 0)"
     if (style.backgroundColor === clear) return false
     let under = element.parentElement
@@ -131,6 +149,21 @@ const inspect = (phone) => {
     if (element.matches("button, a, input, select, [role=button]")) {
       if ((box.width < least || box.height < least) && style.display !== "inline")
         add(`target ${Math.round(box.width)}x${Math.round(box.height)}`, element)
+    }
+    if (words && parseInt(style.fontWeight, 10) < 400 && parseFloat(style.fontSize) < 40)
+      add(`thin text, weight ${style.fontWeight}`, element)
+    if (element.matches("input, select, textarea")) {
+      const bare = style.backgroundColor === "rgba(0, 0, 0, 0)" && style.boxShadow === "none"
+      if (bare && side(style, "Bottom") && !side(style, "Top") && !side(style, "Left"))
+        add("field with only a line under it", element)
+    }
+    if (element.matches("button, [role=button]")) {
+      const framed = style.backgroundColor !== "rgba(0, 0, 0, 0)" || side(style, "Left")
+      // A tall button is a card that acts, and a label past the edge is found as wider than its box.
+      if (framed && box.height < 56 && labelRoom(element, box) < 12)
+        add("label under 12 px from the side of its button", element)
+      if (!still && style.transitionDuration.split(", ").every((time) => parseFloat(time) === 0))
+        add("no transition between its states", element)
     }
     if (element.matches("button, a, input, h1, h2, h3, li, [role=row]")) {
       // A wide heading's words sit at its start, so the middle alone would miss a cover there.
@@ -198,6 +231,26 @@ const inspect = (phone) => {
     )
   return lines
 }
+
+/**
+ * Runs in the page: the items with actions of their own that open no context menu, by name. It
+ * sends the event of a secondary press, which a page that has a menu for the item takes over.
+ */
+const withoutMenu = () =>
+  [...document.querySelectorAll("li, article, tr, [role=row], [role=listitem], [role=option]")]
+    .filter((item) => item.checkVisibility() && item.querySelector("button, [role=button]"))
+    // A list around other items is no item, and a navigation bar has no actions of its own.
+    .filter((item) => !item.querySelector("li, article, tr") && !item.closest("nav, [role=menu]"))
+    // Its main control may be what carries the menu, so the press goes to that and rises from there.
+    .filter((item) => {
+      const target = item.querySelector("button, [role=button]")
+      const { x, y } = target.getBoundingClientRect()
+      const at = { clientX: x + 4, clientY: y + 4, button: 2 }
+      return target.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at }),
+      )
+    })
+    .map((item) => item.textContent.trim().replace(/\s+/g, " ").slice(0, 40))
 
 /** Runs in the page: takes each running animation that has an end to it, and counts them. */
 const finishAnimations = () => {
@@ -352,6 +405,13 @@ export const capture = async ({ browser, site, folder }) => {
       const { words, style } = await page.evaluate(appearance)
       if (label !== "entry") await measure(page, `${name} ${label}`)
       await shot(page, `${name}-${label}`)
+      // Last, since it opens the menus that are there.
+      const bare = label === "1280" ? await page.evaluate(withoutMenu) : []
+      if (bare.length > 0)
+        add(
+          `${name} ${label}`,
+          `no context menu on ${bare.length} items with actions: "${bare[0]}"`,
+        )
       await page.context().close()
       return { label, words, style }
     }

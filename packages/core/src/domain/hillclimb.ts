@@ -78,12 +78,18 @@ export const HillclimbCriterion = Schema.Struct({
   why: Schema.optionalKey(AdditionWhy),
   kind: CriterionKind,
   threshold: Schema.optionalKey(Line),
+  stretch: Schema.optionalKey(Line),
   checks: Schema.Array(CheckId).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
 }).check(
   Schema.makeFilter((criterion) =>
     (criterion.source === "addition") === (criterion.why !== undefined)
       ? undefined
       : "an addition says why it was added, and a user criterion does not",
+  ),
+  Schema.makeFilter((criterion) =>
+    criterion.stretch === undefined || criterion.threshold !== undefined
+      ? undefined
+      : "a stretch goes with a target",
   ),
 )
 /** One criterion of a saved hillclimb. */
@@ -151,7 +157,9 @@ const textsOf = (fields: Fields): ReadonlyArray<string> => [
   fields.trigger,
   fields.objective,
   fields.record,
-  ...fields.criteria.flatMap((c) => [c.text, ...(c.threshold === undefined ? [] : [c.threshold])]),
+  ...fields.criteria.flatMap((c) =>
+    [c.text, c.threshold, c.stretch].filter((text) => text !== undefined),
+  ),
   ...fields.checks.flatMap((c) => [
     c.judges,
     ...(c.command === undefined ? [] : [c.command]),
@@ -317,6 +325,7 @@ export const intentDraftOf = (record: Hillclimb) => ({
       text: criterion.text,
       kind: criterion.kind,
       ...(criterion.threshold === undefined ? {} : { threshold: criterion.threshold }),
+      ...(criterion.stretch === undefined ? {} : { stretch: criterion.stretch }),
     })),
   additions: record.criteria
     .filter((criterion) => criterion.source === "addition")
@@ -325,6 +334,7 @@ export const intentDraftOf = (record: Hillclimb) => ({
       kind: criterion.kind,
       why: criterion.why ?? "guardrail",
       ...(criterion.threshold === undefined ? {} : { threshold: criterion.threshold }),
+      ...(criterion.stretch === undefined ? {} : { stretch: criterion.stretch }),
     })),
 })
 

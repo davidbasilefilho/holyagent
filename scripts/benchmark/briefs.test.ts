@@ -122,6 +122,7 @@ describe("the committed brief set", () => {
     expect(versions).toContain("visions-v1")
     expect(versions).toContain("visions-v2")
     expect(versions).toContain("visions-v3")
+    expect(versions).toContain("visions-v4")
     expect(Object.keys(await Effect.runPromise(readPins())).toSorted()).toEqual(versions)
     for (const version of versions) {
       const loaded = await Effect.runPromise(loadBriefSet(version))

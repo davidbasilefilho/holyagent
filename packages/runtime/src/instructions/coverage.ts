@@ -1126,6 +1126,10 @@ const CONSOLIDATED = {
     section: HILLCLIMB,
     phrase: "it is the primary criterion, used as stated",
   },
+  "R-HILLCLIMB-TARGET": {
+    section: HILLCLIMB,
+    phrase: "a stretch goes only with a target",
+  },
   "R-HILLCLIMB-ADAPT": {
     section: HILLCLIMB,
     phrase:
@@ -1213,6 +1217,18 @@ const QUALITY_AXES_COVERAGE = {
   "R-DESIGN-BOXES": {
     section: "design-core/core.md",
     phrase: "not the default way to lay out an interface",
+  },
+  "R-DESIGN-REGION": {
+    section: "design-core/core.md",
+    phrase: "a region that goes on past its edge shows it",
+  },
+  "R-DESIGN-WEIGHT": {
+    section: "design-core/core.md",
+    phrase: "enough weight to read as solid",
+  },
+  "R-DESIGN-MOTION-LAYOUT": {
+    section: "design-core/core.md",
+    phrase: "what stays slides to its new place",
   },
   "R-DESIGN-COMPOSITION": {
     section: "design-core/core.md",

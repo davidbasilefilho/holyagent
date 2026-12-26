@@ -52,7 +52,7 @@ const userAnswer = (call: Call, name: string) =>
   })
 
 const DEFINITION_GRAMMAR =
-  "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- threshold:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- target:`, `- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line"
+  "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- threshold:`, `- stretch:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- target:`, `- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line"
 
 const SKILL_NOTES: ReadonlyArray<string> = [
   "an approved hillclimb is generated as hillclimb-<name>/SKILL.md in .claude/skills/ (Claude Code) and .agents/skills/ (Pi and Codex) of the work tree, excluded from git through .git/info/exclude in every state mode; the output names the path to read now (`read`) and says when the session lists it",

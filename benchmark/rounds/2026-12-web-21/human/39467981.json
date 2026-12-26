@@ -1,0 +1,1413 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v1",
+  "evaluator": {
+    "kind": "human",
+    "id": "davidbasilefilho"
+  },
+  "runs": [
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": ""
+            },
+            "contrast": {
+              "score": 900,
+              "note": ""
+            },
+            "composition": {
+              "score": 700,
+              "note": ""
+            },
+            "layout": {
+              "score": 700,
+              "note": ""
+            },
+            "spacing": {
+              "score": 700,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": ""
+            },
+            "placement": {
+              "score": 700,
+              "note": ""
+            },
+            "density": {
+              "score": 700,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 700,
+              "note": ""
+            },
+            "motion": {
+              "score": 700,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 700,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 900,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 700,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 700,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "everything looks so thin?",
+              "widths": [
+                1280
+              ],
+              "id": "nmy3fuhz4"
+            },
+            {
+              "element": "Card \"Book the train to Porto Admin, 30 min\"",
+              "criterion": "all",
+              "note": "stuff here has no transitions and some places elsewhere have\nshould have done transitions here",
+              "widths": [
+                1280
+              ],
+              "selector": "ul > li:nth-of-type(1)",
+              "region": {
+                "x": 40,
+                "y": 193,
+                "width": 284,
+                "height": 57
+              },
+              "pattern": "card",
+              "id": "nmy3fuzqa"
+            },
+            {
+              "element": "Dialog \"New task\"",
+              "criterion": "all",
+              "note": "looks thin as well",
+              "widths": [
+                1280
+              ],
+              "selector": "#_r_k_",
+              "region": {
+                "x": 400,
+                "y": 238,
+                "width": 480,
+                "height": 472
+              },
+              "pattern": "dialog",
+              "id": "nmy3fvj98"
+            },
+            {
+              "element": "Component \"Fix the login redirect Deep work 43:48 …\"",
+              "criterion": "all",
+              "note": "no transitions when I interact here and the layout changes a bit\na state change that changes the layout probably should have a transition",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(3) > div",
+              "region": {
+                "x": 956,
+                "y": 193,
+                "width": 284,
+                "height": 303
+              },
+              "pattern": "component",
+              "id": "nmy3fw2ok"
+            },
+            {
+              "element": "Component",
+              "criterion": "all",
+              "note": "barely visible and the background is pretty much invisible",
+              "widths": [
+                1280
+              ],
+              "selector": "section:nth-of-type(3) > div > div:nth-of-type(1)",
+              "region": {
+                "x": 956,
+                "y": 376,
+                "width": 284,
+                "height": 4
+              },
+              "pattern": "component",
+              "id": "nmy3fwx4f"
+            },
+            {
+              "element": "Component \"1 min of 45 min focused, planned 18:15 …\"",
+              "criterion": "all",
+              "note": "not enough weight\nactually there's a ton of weight problems in this page",
+              "widths": [
+                1280
+              ],
+              "selector": "p:nth-of-type(3)",
+              "region": {
+                "x": 956,
+                "y": 391,
+                "width": 281,
+                "height": 17
+              },
+              "pattern": "component",
+              "id": "nmy3fxa8t"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "bunch of wasted space  that could have been used for something new or something that already exists",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 351,
+                "y": 35,
+                "width": 576,
+                "height": 109
+              },
+              "id": "nmy3fy1fk"
+            },
+            {
+              "element": "Component \"79%\"",
+              "criterion": "all",
+              "note": "pretty much invisible background",
+              "widths": [
+                1280
+              ],
+              "selector": "tbody > tr:nth-of-type(1) > td:nth-of-type(1)",
+              "region": {
+                "x": 110,
+                "y": 230,
+                "width": 590,
+                "height": 60
+              },
+              "pattern": "component",
+              "id": "nmy3fys0m"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": ""
+            },
+            "contrast": {
+              "score": 800,
+              "note": ""
+            },
+            "composition": {
+              "score": 1000,
+              "note": ""
+            },
+            "layout": {
+              "score": 1000,
+              "note": ""
+            },
+            "spacing": {
+              "score": 1000,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 1000,
+              "note": ""
+            },
+            "placement": {
+              "score": 1000,
+              "note": ""
+            },
+            "density": {
+              "score": 1000,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 1000,
+              "note": ""
+            },
+            "motion": {
+              "score": 1000,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 1000,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 800,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 1000,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "do not consider what I said about barely visible things\nhdr ain't working well",
+              "widths": [
+                1280
+              ],
+              "id": "nmy3l3r8q"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "tried really hard to find issues",
+              "widths": [
+                375
+              ],
+              "id": "nmy3l5unv"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": ""
+            },
+            "contrast": {
+              "score": 900,
+              "note": ""
+            },
+            "composition": {
+              "score": 700,
+              "note": ""
+            },
+            "layout": {
+              "score": 700,
+              "note": ""
+            },
+            "spacing": {
+              "score": 700,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": ""
+            },
+            "placement": {
+              "score": 700,
+              "note": ""
+            },
+            "density": {
+              "score": 700,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 1000,
+              "note": ""
+            },
+            "motion": {
+              "score": 1000,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 1000,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 900,
+              "versus": "worse"
+            },
+            "arrangement": {
+              "score": 700,
+              "versus": "worse"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 1000,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Link \"Tide\"",
+              "criterion": "all",
+              "note": "agent tried to link the pages, shouldn't have\nbenchmak problem",
+              "widths": [
+                1280
+              ],
+              "selector": "a",
+              "region": {
+                "x": 32,
+                "y": 30,
+                "width": 34,
+                "height": 20
+              },
+              "pattern": "link",
+              "id": "nmy3l6lxi"
+            },
+            {
+              "element": "Image \"The day as a ring from 06:00 to 24:00, …\"",
+              "criterion": "all",
+              "note": "unless it's the broken hdr colors I can't see that nice glow previous versions had\nit's also way too low\na ton of wasted space",
+              "widths": [
+                1280
+              ],
+              "selector": "div > svg",
+              "region": {
+                "x": 360,
+                "y": 204,
+                "width": 520,
+                "height": 520
+              },
+              "pattern": "image",
+              "id": "nmy3l7fi8"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": ""
+            },
+            "contrast": {
+              "score": 800,
+              "note": ""
+            },
+            "composition": {
+              "score": 800,
+              "note": ""
+            },
+            "layout": {
+              "score": 800,
+              "note": ""
+            },
+            "spacing": {
+              "score": 800,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": ""
+            },
+            "placement": {
+              "score": 800,
+              "note": ""
+            },
+            "density": {
+              "score": 800,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 800,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 1000,
+              "note": ""
+            },
+            "motion": {
+              "score": 1000,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 1000,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 800,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 800,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 800,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 1000,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "besides the fact I already told you many times that just yellow isn't gonna work. it's perfect",
+              "widths": [
+                1280
+              ],
+              "id": "nmy3lcqre"
+            },
+            {
+              "element": "Button \"Draft the pricing proposal , Deep work,…\"",
+              "criterion": "all",
+              "note": "small thing, the text is in too tight of a space",
+              "widths": [
+                1280
+              ],
+              "selector": "ol > li:nth-of-type(3) > button",
+              "region": {
+                "x": 362,
+                "y": 305,
+                "width": 563,
+                "height": 37
+              },
+              "pattern": "button",
+              "id": "nmy3ldb3o"
+            },
+            {
+              "element": "Form \"> Run Ready. Press / to type a command.\"",
+              "criterion": "all",
+              "note": "run should be in the far right and no need for that ready and that other thing\njust replace the > with a / with a hotkey style and that's it\nthe ready. also is wasteful typography",
+              "widths": [
+                1280
+              ],
+              "selector": "form",
+              "region": {
+                "x": 106,
+                "y": 15,
+                "width": 870,
+                "height": 50
+              },
+              "pattern": "form",
+              "id": "nmy3leere"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "either the page is quite unperformant or the designbench eval page is quite unperformant",
+              "widths": [
+                1280
+              ],
+              "id": "nmy3lf47c"
+            },
+            {
+              "element": "Button \"Queue\"",
+              "criterion": "all",
+              "note": "switching tabs glitches the viewport\nshould fix all I say in the design skills",
+              "widths": [
+                375
+              ],
+              "selector": "nav > button:nth-of-type(2)",
+              "region": {
+                "x": 99,
+                "y": 0,
+                "width": 89,
+                "height": 48
+              },
+              "pattern": "button",
+              "id": "nmy3lguri"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 700,
+              "note": ""
+            },
+            "contrast": {
+              "score": 700,
+              "note": ""
+            },
+            "composition": {
+              "score": 700,
+              "note": ""
+            },
+            "layout": {
+              "score": 700,
+              "note": ""
+            },
+            "spacing": {
+              "score": 700,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": ""
+            },
+            "placement": {
+              "score": 700,
+              "note": ""
+            },
+            "density": {
+              "score": 700,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 900,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 900,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 800,
+              "note": ""
+            },
+            "motion": {
+              "score": 800,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 700,
+              "versus": "worse"
+            },
+            "arrangement": {
+              "score": 700,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 900,
+              "versus": "equal"
+            },
+            "feel": {
+              "score": 800,
+              "versus": "equal"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "the two mouse buttons are for the context menu instead of just the secondary",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 483,
+                "y": 221,
+                "width": 358,
+                "height": 368
+              },
+              "id": "nmy3libl4"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "this traced bubble is way too confusing",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 615,
+                "y": 717,
+                "width": 132,
+                "height": 111
+              },
+              "id": "nmy3lj603"
+            },
+            {
+              "element": "Component \"Schedule a task\"",
+              "criterion": "all",
+              "note": "this is way to intrusive",
+              "widths": [
+                1280
+              ],
+              "selector": "fieldset",
+              "region": {
+                "x": 732,
+                "y": 696,
+                "width": 486,
+                "height": 148
+              },
+              "pattern": "component",
+              "id": "nmy3ljcz5"
+            },
+            {
+              "element": "Component \"Schedule a task\"",
+              "criterion": "all",
+              "note": "on mobile this works",
+              "widths": [
+                375
+              ],
+              "selector": "fieldset",
+              "region": {
+                "x": 12,
+                "y": 615,
+                "width": 351,
+                "height": 148
+              },
+              "pattern": "component",
+              "id": "nmy3ljn9g"
+            },
+            {
+              "element": "Section \"Waiting pebbles\"",
+              "criterion": "all",
+              "note": "oh just realized\nit's all in fucking cards\nI already said cards are not the only and shouldn't be this often used as the main way to build a ui\nit shouldn't be the main element separator\nstop ignoring the things I say as they are important",
+              "widths": [
+                375
+              ],
+              "selector": "section:nth-of-type(1)",
+              "region": {
+                "x": 8,
+                "y": 70,
+                "width": 359,
+                "height": 705
+              },
+              "pattern": "section",
+              "id": "nmy3lkp28"
+            },
+            {
+              "element": "Link \"Tide\"",
+              "criterion": "all",
+              "note": "did the thing again\nfix",
+              "widths": [
+                375
+              ],
+              "selector": "a",
+              "region": {
+                "x": 16,
+                "y": 15,
+                "width": 64,
+                "height": 40
+              },
+              "pattern": "link",
+              "id": "nmy3llcw2"
+            },
+            {
+              "element": "Image",
+              "criterion": "all",
+              "note": "OH THIS ISN'T A CARD. THIS IS CORRECT\nwell except how it cuts off everything that is out of the frame instead of having some way to signal that it continues, like a scroll thing. to signal that it scrolls",
+              "widths": [
+                375
+              ],
+              "selector": "div > svg",
+              "region": {
+                "x": 8,
+                "y": 70,
+                "width": 359,
+                "height": 705
+              },
+              "pattern": "image",
+              "id": "nmy3ln50z"
+            },
+            {
+              "element": "Component",
+              "criterion": "all",
+              "note": "I wasn't able to figure out what these are still\nI still have no idea what these rocks are\nand what changes them\nand I couldn't change them while testing this time\nthis vision has had a major regresion\nyou took some of the things I said, and made it so absolute in such a weird manner that it broke things",
+              "widths": [
+                375
+              ],
+              "selector": "section:nth-of-type(3) > svg > path:nth-of-type(1)",
+              "region": {
+                "x": 65,
+                "y": 192,
+                "width": 245,
+                "height": 334
+              },
+              "pattern": "component",
+              "id": "nmy3lo611"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "please for the love of God\nread everyone of my notes and fix these terrible things I've been complaining about for weeks",
+              "widths": [
+                768
+              ],
+              "id": "nmy3lq2ix"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r2",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 700,
+              "note": ""
+            },
+            "contrast": {
+              "score": 700,
+              "note": ""
+            },
+            "composition": {
+              "score": 800,
+              "note": ""
+            },
+            "layout": {
+              "score": 800,
+              "note": ""
+            },
+            "spacing": {
+              "score": 800,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": ""
+            },
+            "placement": {
+              "score": 800,
+              "note": ""
+            },
+            "density": {
+              "score": 800,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 800,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 800,
+              "note": ""
+            },
+            "motion": {
+              "score": 800,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 700,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 800,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 800,
+              "versus": "worse"
+            },
+            "feel": {
+              "score": 800,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Form field",
+              "criterion": "all",
+              "note": "I ALREADY FUCKING SAID THESE FIELDS WITH ONLY BORDER BOTTOM SUCK",
+              "widths": [
+                1280
+              ],
+              "selector": "#base-ui-_r_2t_",
+              "region": {
+                "x": 395,
+                "y": 301,
+                "width": 490,
+                "height": 42
+              },
+              "pattern": "form-field",
+              "id": "nmy3lrkct"
+            },
+            {
+              "element": "Button \"Day\"",
+              "criterion": "all",
+              "note": "weird border right bug\nhappens on both rounds",
+              "widths": [
+                1280
+              ],
+              "selector": "header > div > nav > button:nth-of-type(1)",
+              "region": {
+                "x": 1015,
+                "y": 72,
+                "width": 28,
+                "height": 42
+              },
+              "pattern": "button",
+              "id": "nmy3ls1il"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "this has no context menus like I encouraged",
+              "widths": [
+                1280
+              ],
+              "id": "nmy3lsuoh"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": ""
+            },
+            "contrast": {
+              "score": 900,
+              "note": ""
+            },
+            "composition": {
+              "score": 800,
+              "note": ""
+            },
+            "layout": {
+              "score": 800,
+              "note": ""
+            },
+            "spacing": {
+              "score": 800,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": ""
+            },
+            "placement": {
+              "score": 800,
+              "note": ""
+            },
+            "density": {
+              "score": 800,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 800,
+              "note": ""
+            },
+            "motion": {
+              "score": 800,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 900,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 800,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 800,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "don't know I just didn't notice in the other round\nbut these earlier and later buttons should be in the carousel not far away like it is here",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 977,
+                "y": 79,
+                "width": 281,
+                "height": 47
+              },
+              "id": "nmy3lvl63"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "this page also has the all cards problem",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 6,
+                "y": 12,
+                "width": 1300,
+                "height": 829
+              },
+              "id": "nmy3lwxow"
+            },
+            {
+              "element": "Button \"Deep work: Prepare the workshop slides …\"",
+              "criterion": "all",
+              "note": "missed the context menus",
+              "widths": [
+                375
+              ],
+              "selector": "ol > li:nth-of-type(4) > button",
+              "region": {
+                "x": 37,
+                "y": 180,
+                "width": 202,
+                "height": 122
+              },
+              "pattern": "button",
+              "id": "nmy3lxven"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": ""
+            },
+            "contrast": {
+              "score": 800,
+              "note": ""
+            },
+            "composition": {
+              "score": 400,
+              "note": ""
+            },
+            "layout": {
+              "score": 400,
+              "note": ""
+            },
+            "spacing": {
+              "score": 400,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 400,
+              "note": ""
+            },
+            "placement": {
+              "score": 400,
+              "note": ""
+            },
+            "density": {
+              "score": 400,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 900,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 900,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 700,
+              "note": ""
+            },
+            "motion": {
+              "score": 700,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 700,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 800,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 400,
+              "versus": "worse"
+            },
+            "adapts": {
+              "score": 900,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 700,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "wasted space. looks weird",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 15,
+                "y": 39,
+                "width": 472,
+                "height": 245
+              },
+              "id": "nmy3lydnj"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "weirdly spaced",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 769,
+                "y": 39,
+                "width": 471,
+                "height": 243
+              },
+              "id": "nmy3lyigy"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "could have been lower to try and compensate a bit at least\nbut all of the elements below are too low\nnot the first time this happens\nthis has been a major regression overall in both rounds",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 16,
+                "y": 13,
+                "width": 1252,
+                "height": 66
+              },
+              "id": "nmy3lz4gr"
+            },
+            {
+              "element": "Image",
+              "criterion": "all",
+              "note": "the glows are here nice",
+              "widths": [
+                1280
+              ],
+              "selector": "div > svg",
+              "region": {
+                "x": 336,
+                "y": 170,
+                "width": 588,
+                "height": 588
+              },
+              "pattern": "image",
+              "id": "nmy3lzyle"
+            },
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "no context menus",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 501,
+                "y": 143,
+                "width": 294,
+                "height": 167
+              },
+              "id": "nmy3m05ny"
+            },
+            {
+              "element": "Button \"Start focus\"",
+              "criterion": "all",
+              "note": "another weird spacing issue\nthe text is too large for the button width\nshould fix this entirely\nthis shouldn't be a problem at all",
+              "widths": [
+                375
+              ],
+              "selector": "section:nth-of-type(1) > ul > li:nth-of-type(1) > button",
+              "region": {
+                "x": 16,
+                "y": 483,
+                "width": 63,
+                "height": 52
+              },
+              "pattern": "button",
+              "id": "nmy3m17ef"
+            },
+            {
+              "element": "Navigation \"Views\"",
+              "criterion": "all",
+              "note": "the tab switch transition is better on the baseline",
+              "widths": [
+                375
+              ],
+              "selector": "nav",
+              "region": {
+                "x": 16,
+                "y": 64,
+                "width": 343,
+                "height": 52
+              },
+              "pattern": "navigation",
+              "id": "nmy3m23wr"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "the tab switch should also slide the route basically\nboth got this wrong",
+              "widths": [
+                375
+              ],
+              "id": "nmy3m2lsf"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": ""
+            },
+            "contrast": {
+              "score": 800,
+              "note": ""
+            },
+            "composition": {
+              "score": 500,
+              "note": ""
+            },
+            "layout": {
+              "score": 500,
+              "note": ""
+            },
+            "spacing": {
+              "score": 500,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 500,
+              "note": ""
+            },
+            "placement": {
+              "score": 500,
+              "note": ""
+            },
+            "density": {
+              "score": 500,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 700,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 600,
+              "note": ""
+            },
+            "motion": {
+              "score": 600,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 600,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 800,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 500,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 700,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 600,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Area",
+              "criterion": "all",
+              "note": "same problems as before\ngonna give a random score\nchange the db so it reflects my notes\nit's better than the baseline",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 901,
+                "y": 76,
+                "width": 502,
+                "height": 535
+              },
+              "id": "nmy3m36hq"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": ""
+            },
+            "contrast": {
+              "score": 800,
+              "note": ""
+            },
+            "composition": {
+              "score": 700,
+              "note": ""
+            },
+            "layout": {
+              "score": 700,
+              "note": ""
+            },
+            "spacing": {
+              "score": 700,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": ""
+            },
+            "placement": {
+              "score": 700,
+              "note": ""
+            },
+            "density": {
+              "score": 700,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 700,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 600,
+              "note": ""
+            },
+            "motion": {
+              "score": 600,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 600,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 800,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 700,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 700,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 600,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "all",
+              "note": "better than the other round, still some of the same problems\nbetter than baselinee",
+              "widths": [
+                1280
+              ],
+              "id": "nmy3m4ozs"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

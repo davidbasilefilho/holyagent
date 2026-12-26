@@ -37,7 +37,7 @@ describe("the type registry", () => {
     expect(web.pinnedHashes["web-v1"]).not.toBe(web.pinnedHashes["web-v2"])
   })
 
-  test("tide-v3 names every gate of the web capture in its Done list, the axe check and why it matters included", async () => {
+  test("tide-v4 names every gate of the web capture in its Done list, the axe check and why it matters included", async () => {
     const { text } = await Effect.runPromise(loadPrompt(typeSpec("web").promptVersion))
     const done = text.slice(text.indexOf("## Done"))
     // One phrase for each gate id, so a gate added to the capture fails here until the prompt names it.

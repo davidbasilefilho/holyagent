@@ -73,13 +73,13 @@ const SHIP_NOTE =
   "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first"
 
 const GOAL_DRAFT_SHAPE =
-  "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]"
+  "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?, stretch?}], assumptions?: [text]"
 
 const ITEM_EDIT =
   "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}"
 
 const GOAL_NOTES: ReadonlyArray<string> = [
-  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each",
+  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check; threshold is the target, which has to be met, and stretch what to try for after it (it needs a threshold). Assignments name the criteria they serve with serves: [id], and acceptance needs support for each",
 ]
 
 /** The `intent` commands. */
@@ -123,7 +123,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary:
       "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",

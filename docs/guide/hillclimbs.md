@@ -91,18 +91,18 @@ Cut the build time without changing what it produces.
 docs/faster-build
 ```
 
-| Section     | What to write                                                                                                                                                                          |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Name`      | Lower-case words joined by hyphens, at most 54 characters, without `claude` or `anthropic`. The skill is called `hillclimb-<name>`                                                     |
-| `Use when`  | The situation that should load the skill. It completes the sentence "Use when ..."                                                                                                     |
-| `Objective` | What the loop is for                                                                                                                                                                   |
-| `Criteria`  | What you want, in your words. Each takes a `kind` (`metric`, `check`, `rubric` or `observation`; `check` if you leave it out), an optional `threshold`, and the `checks` that judge it |
-| `Additions` | Criteria that are not from you, with the same fields and a `why`: `checkable` or `guardrail`                                                                                           |
-| `Checks`    | `k1`, `k2` and so on. Each is a `command`, a `rubric` or an `observation`, with optional `repeat` and `cost`                                                                           |
-| `Levers`    | What a try may change                                                                                                                                                                  |
-| `Frozen`    | What must stay the same, because changing it would change the judge                                                                                                                    |
-| `Stop`      | A `target`, a number of tries with `no gain`, or both. `ceiling` is an optional point at which to ask you                                                                              |
-| `Record`    | The path in the repository where tries are logged                                                                                                                                      |
+| Section     | What to write                                                                                                                                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`      | Lower-case words joined by hyphens, at most 54 characters, without `claude` or `anthropic`. The skill is called `hillclimb-<name>`                                                                                                             |
+| `Use when`  | The situation that should load the skill. It completes the sentence "Use when ..."                                                                                                                                                             |
+| `Objective` | What the loop is for                                                                                                                                                                                                                           |
+| `Criteria`  | What you want, in your words. Each takes a `kind` (`metric`, `check`, `rubric` or `observation`; `check` if you leave it out), an optional `threshold` (the target), an optional `stretch` to try for after it, and the `checks` that judge it |
+| `Additions` | Criteria that are not from you, with the same fields and a `why`: `checkable` or `guardrail`                                                                                                                                                   |
+| `Checks`    | `k1`, `k2` and so on. Each is a `command`, a `rubric` or an `observation`, with optional `repeat` and `cost`                                                                                                                                   |
+| `Levers`    | What a try may change                                                                                                                                                                                                                          |
+| `Frozen`    | What must stay the same, because changing it would change the judge                                                                                                                                                                            |
+| `Stop`      | A `target`, a number of tries with `no gain`, or both. `ceiling` is an optional point at which to ask you                                                                                                                                      |
+| `Record`    | The path in the repository where tries are logged                                                                                                                                                                                              |
 
 The format is strict. An unknown section, an unknown field or a repeated one is refused with its line number. Each criterion must name a check that exists, so nothing is left that nobody can judge. The text may not name a folder in someone's home, because the file can be shared. Text between the title and the first section is ignored, so use it to say how to use the file.
 

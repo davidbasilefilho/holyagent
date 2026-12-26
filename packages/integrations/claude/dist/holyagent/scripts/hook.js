@@ -19335,8 +19335,9 @@ var GoalCriterion = Struct({
   source: Literals(["user", "addition"]),
   why: optionalKey2(AdditionWhy),
   kind: CriterionKind,
-  threshold: optionalKey2(Text)
-}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+  threshold: optionalKey2(Text),
+  stretch: optionalKey2(Text)
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
 var Baseline = Struct({
   summary: Text,
   evidence: Text,
@@ -19360,7 +19361,8 @@ var Goal = Struct({
 var CriterionInput = Struct({
   text: Text,
   kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text)
+  threshold: optionalKey2(Text),
+  stretch: optionalKey2(Text)
 });
 var AdditionInput = Struct({
   ...CriterionInput.fields,
@@ -19370,7 +19372,8 @@ var CriterionEdit = Struct({
   id: CriterionId,
   text: optionalKey2(Text),
   kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text)
+  threshold: optionalKey2(Text),
+  stretch: optionalKey2(Text)
 });
 var GoalDraftFields = {
   criteria: optionalKey2(ArraySchema(CriterionInput)),
@@ -29685,11 +29688,12 @@ var assignmentRow = (row) => ({
   objective: oneLine(row.objective)
 });
 var goalView = (goal) => present3({
-  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present3({
+  criteria: goal.criteria.map(({ id, source, why, kind, threshold, stretch, text }) => present3({
     id,
     source: source === "user" ? "user" : `addition: ${why ?? ""}`,
     kind,
     threshold,
+    stretch,
     text
   })),
   assumptions: goal.assumptions,
@@ -30242,7 +30246,7 @@ Own the user relationship, material decisions, acceptance, version control and c
 
 - Merging, publishing and deploying to production (see Asking), credentials, third-party messages, destructive steps and hosting-platform setting changes (security, repository, organization, account) need user approval first; a branch name, stack, broad request, recommendation or your own sense of safety grants none. Never force-push or push to the base, default or a protected branch without it. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push.
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`; on the base, default or an assigned branch, create the conventional branch by the \`version-control\` skill (a worktree in the cloud or for parallel work) and read, edit, commit and push only there. If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch; never a default; park it when the user is away.
-- Load \`hillclimb\` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.
+- Load \`hillclimb\` before the first change for a stated target on a measurable outcome (time, size or count), a request for something faster or smaller, or things the user lists to improve (each a criterion).
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 - You commit with \`holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths\u2026>\`, open PRs with \`vcs pr\`.
 - These rules are HolyAgent's, never the repository's; cite a repository file only for a sentence quoted from it this session.

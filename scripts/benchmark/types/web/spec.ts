@@ -71,8 +71,8 @@ export const WEB_GATES = [
 export const web = {
   id: "web",
   label: "Web app",
-  promptVersion: "tide-v3",
-  briefsVersion: "visions-v3",
+  promptVersion: "tide-v4",
+  briefsVersion: "visions-v4",
   starterVersion: "web-v3",
   judgePromptVersion: "judge-web-v9",
   rubric: {
@@ -128,6 +128,7 @@ export const web = {
     "judge-web-v8": "cbc4c5ef157057938801de7a5e8d32774aa1fbb42ad6493b77b9d99959f66045",
     "judge-web-v9": "fa7fcb284cf6b944179ce06ea97ec30fbe97fd0b764f29b81882c9c59a920f61",
     "tide-v3": "101b8ef049b6325b62a2e07b89046158bb76390950ffe278ad77d2d23fbe3503",
+    "tide-v4": "ef624530f520b5167f926a626753abc834a4ecdf5745d9fa984f87455d23ae4a",
     "web-v2": "211c84ccb62e5efa1061a4d39b2bcd033fd26a9198df69eb8338b01697ecdbd8",
     "web-v3": "e40c6d899ec55e68d676189725eb0d303fcb54af9de9cc5c48a0c0bb2f111c61",
   },

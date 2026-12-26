@@ -27,7 +27,8 @@ export type AdditionWhy = typeof AdditionWhy.Type
 
 /**
  * One criterion of an Intent's goal. A `user` criterion is the user's own; an `addition` is one the
- * root added and must say why (`why` is present exactly when the source is `addition`).
+ * root added and must say why (`why` is present exactly when the source is `addition`). `threshold`
+ * is its target, which has to be met, and `stretch` what is tried for once the target is met.
  */
 export const GoalCriterion = Schema.Struct({
   id: CriterionId,
@@ -36,11 +37,17 @@ export const GoalCriterion = Schema.Struct({
   why: Schema.optionalKey(AdditionWhy),
   kind: CriterionKind,
   threshold: Schema.optionalKey(Text),
+  stretch: Schema.optionalKey(Text),
 }).check(
   Schema.makeFilter((criterion) =>
     (criterion.source === "addition") === (criterion.why !== undefined)
       ? undefined
       : "an addition says why it was added, and a user criterion does not",
+  ),
+  Schema.makeFilter((criterion) =>
+    criterion.stretch === undefined || criterion.threshold !== undefined
+      ? undefined
+      : "a stretch goes with a target",
   ),
 )
 /** One goal criterion. */
@@ -85,6 +92,7 @@ export const CriterionInput = Schema.Struct({
   text: Text,
   kind: Schema.optionalKey(CriterionKind),
   threshold: Schema.optionalKey(Text),
+  stretch: Schema.optionalKey(Text),
 })
 /** A decoded user criterion input. */
 export type CriterionInput = typeof CriterionInput.Type
@@ -97,12 +105,16 @@ export const AdditionInput = Schema.Struct({
 /** A decoded addition input. */
 export type AdditionInput = typeof AdditionInput.Type
 
-/** A change to one criterion, which at least one of `text`, `kind` and `threshold` carries. */
+/**
+ * A change to one criterion, which at least one of `text`, `kind`, `threshold` and `stretch`
+ * carries.
+ */
 export const CriterionEdit = Schema.Struct({
   id: CriterionId,
   text: Schema.optionalKey(Text),
   kind: Schema.optionalKey(CriterionKind),
   threshold: Schema.optionalKey(Text),
+  stretch: Schema.optionalKey(Text),
 })
 /** A decoded criterion edit. */
 export type CriterionEdit = typeof CriterionEdit.Type
@@ -142,6 +154,7 @@ const criterionOf = (
   ...(source === "addition" && input.why !== undefined ? { why: input.why } : {}),
   kind: input.kind ?? "check",
   ...(input.threshold === undefined ? {} : { threshold: input.threshold }),
+  ...(input.stretch === undefined ? {} : { stretch: input.stretch }),
 })
 
 /** What a goal change asks for, as decoded from a draft or an update. */
@@ -188,12 +201,13 @@ export const changeGoal = (
       return (
         (edit.text === undefined || edit.text === criterion?.text) &&
         (edit.kind === undefined || edit.kind === criterion?.kind) &&
-        (edit.threshold === undefined || edit.threshold === criterion?.threshold)
+        (edit.threshold === undefined || edit.threshold === criterion?.threshold) &&
+        (edit.stretch === undefined || edit.stretch === criterion?.stretch)
       )
     })
     if (idle !== undefined)
       return yield* new InvalidDraft({
-        message: `The edit of criterion ${idle.id} changes nothing: give a text, kind or threshold that differs from its own`,
+        message: `The edit of criterion ${idle.id} changes nothing: give a text, kind, threshold or stretch that differs from its own`,
       })
     const added = [...(change.criteria ?? []), ...additions]
     const changesCriteria = added.length + edits.length + removals.length > 0
@@ -218,11 +232,8 @@ export const changeGoal = (
               ...criterion,
               text: edit.text ?? criterion.text,
               kind: edit.kind ?? criterion.kind,
-              ...(edit.threshold === undefined
-                ? criterion.threshold === undefined
-                  ? {}
-                  : { threshold: criterion.threshold }
-                : { threshold: edit.threshold }),
+              ...(edit.threshold === undefined ? {} : { threshold: edit.threshold }),
+              ...(edit.stretch === undefined ? {} : { stretch: edit.stretch }),
             }
       })
     const created = [
@@ -236,6 +247,13 @@ export const changeGoal = (
       }),
     ]
     const criteria = [...kept, ...created]
+    const loose = criteria.find(
+      ({ threshold, stretch }) => stretch !== undefined && threshold === undefined,
+    )
+    if (loose !== undefined)
+      return yield* new InvalidDraft({
+        message: `Criterion ${loose.id} has a stretch and no target: give the threshold that has to be met first`,
+      })
     const texts = criteria.map((criterion) => criterion.text)
     const keys = texts.map(normalizedKey)
     const repeatedText = texts.find((_, index) => keys.indexOf(keys[index] ?? "") !== index)

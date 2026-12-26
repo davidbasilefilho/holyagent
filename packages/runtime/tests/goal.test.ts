@@ -135,6 +135,13 @@ describe("updateIntent with a goal", () => {
     ).toMatchObject({ kind: "check", threshold: "p95 -10%", text: "p95 latency of /search drops" })
   })
 
+  test("a stretch without a target is refused", () => {
+    const error = refused(
+      update({ material: true, editCriteria: [{ id: "c2", stretch: "zero" }] }, withGoal()),
+    )
+    expect(error).toMatchObject({ _tag: "InvalidDraft", message: expect.stringContaining("c2") })
+  })
+
   test("removing a user criterion without material is refused as locked", () => {
     expect(refused(update({ removeCriteria: ["c2"] }))).toMatchObject({
       _tag: "CriterionLocked",
