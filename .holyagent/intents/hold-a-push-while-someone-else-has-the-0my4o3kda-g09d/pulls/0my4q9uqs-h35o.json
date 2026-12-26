@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my4q9uqs-h35o",
+  "intentId": "intent-0my4o3kda-g09d",
+  "number": 554,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/554",
+  "branch": "release/0.5.2/fix/keep-the-scope",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-26T18:03:24.004Z"
+}
