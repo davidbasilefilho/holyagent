@@ -50,6 +50,7 @@
   "independentFrom": [],
   "followUpOf": "assignment-0my4vc1rs-5bqo",
   "specialist": {
+    "agentId": "a2f489274fbc13229",
     "model": "opus",
     "effort": "low",
     "dispatchedTier": "default",
