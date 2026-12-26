@@ -513,7 +513,7 @@ A release made from `dev` before `next` existed is handled the same way, on `dev
 **After a push to `next`**, it brings into `dev` each pull request that `next` gained, with nothing for you to do:
 
 - **Changes that do not touch each other** both stay.
-- **Where both changed the same lines**, the version from `next` stays, because it ships first. The pull request gets a comment that names the files. When `dev` had the better version, bring it back with a pull request into `dev`.
+- **Where both changed the same lines**, the version from `dev` stays, so the version in development is not overwritten. The pull request gets a comment that names the files. When the fix is still missing there, bring it with a pull request into `dev`.
 - **The version number** stays the one of `dev`, and the generated files are built again.
 - **If the result does not build or pass the type-check**, nothing is pushed and the run says why. The rest of the checks run on `dev` after the push, before anything is published.
 
