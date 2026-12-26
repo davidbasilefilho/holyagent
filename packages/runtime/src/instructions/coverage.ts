@@ -1104,7 +1104,8 @@ const CONSOLIDATED = {
   },
   "R-PERFORMANCE-TRIGGER": {
     section: "root/identity.md",
-    phrase: "Load `hillclimb` before the first change for a stated target on a measurable outcome",
+    phrase:
+      "Load `hillclimb` before the first change for a stated target, a request to make something better",
   },
   "R-HILLCLIMB-ORCHESTRATE": {
     section: HILLCLIMB,
@@ -1878,6 +1879,10 @@ const REVISED: Readonly<
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
     },
+    "R-SOLVE": {
+      section: "root/skills.md",
+      phrase: "is where solving starts, not a result to hand over",
+    },
     "R-REPEAT": {
       section: "root/task-list.md",
       phrase: "Fix the cause of a mistake that recurs",
@@ -1969,10 +1974,14 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
     },
     "R-REPEAT": {
       section: "root/task-list.md",
@@ -2059,10 +2068,14 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
     },
     "R-REPEAT": {
       section: "root/task-list.md",
@@ -2153,10 +2166,14 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
     },
     "R-REPEAT": {
       section: "root/task-list.md",
