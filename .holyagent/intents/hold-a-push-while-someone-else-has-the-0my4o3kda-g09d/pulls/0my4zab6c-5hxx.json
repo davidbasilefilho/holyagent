@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my4zab6c-5hxx",
+  "intentId": "intent-0my4o3kda-g09d",
+  "number": 562,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/562",
+  "branch": "release/0.5.2/feat/aot-builds",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-26T22:15:41.844Z"
+}
