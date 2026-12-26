@@ -34,7 +34,7 @@ type Step = {
   with?: Record<string, string>
   env?: Record<string, string>
 }
-type Job = { needs?: string | string[]; steps: Step[] }
+type Job = { needs?: string | string[]; outputs?: Record<string, string>; steps: Step[] }
 const workflow = (name: string) =>
   Bun.YAML.parse(readFileSync(join(root, `.github/workflows/${name}.yml`), "utf8")) as {
     jobs: Record<string, Job>
@@ -132,24 +132,18 @@ describe("npm publication", () => {
         step.uses?.startsWith("actions/download-artifact@"),
       )!
       const attach = release.steps.find((step) =>
-        step.run?.includes(
-          name === "stable" ? "gh release upload" : "scripts/dev-prerelease-recovery.ts current",
-        ),
+        name === "stable"
+          ? step.uses?.startsWith("davidbasilefilho/worker-app/release@")
+          : step.run?.includes("scripts/dev-prerelease-recovery.ts current"),
       )!
       expect(publish.steps.indexOf(pack)).toBeLessThan(publish.steps.indexOf(npm))
       expect(publish.steps.indexOf(npm)).toBeLessThan(publish.steps.indexOf(upload))
-      if (name === "stable") {
-        const tag = release.steps.find((step) => step.uses === "./.github/actions/tag-release")!
-        expect(release.steps.indexOf(download)).toBeLessThan(release.steps.indexOf(tag))
-        expect(release.steps.indexOf(tag)).toBeLessThan(release.steps.indexOf(attach))
-      } else {
-        expect(release.steps.indexOf(download)).toBeLessThan(release.steps.indexOf(attach))
-        expect(attach.env?.["GH_TOKEN"]).toBe("${{ github.token }}")
-      }
+      expect(release.steps.indexOf(download)).toBeLessThan(release.steps.indexOf(attach))
+      if (name === "dev") expect(attach.env?.["GH_TOKEN"]).toBe("${{ github.token }}")
       expect(publish.steps.some((step) => step.run === "bun install --frozen-lockfile")).toBe(true)
       expect(upload.with?.["name"]).toBe(download.with?.["name"])
       expect(upload.with?.["path"]).toBe("${{ runner.temp }}/*holyagent-*.tgz")
-      expect(download.with?.["path"]).toBe("${{ runner.temp }}")
+      expect(download.with?.["path"]).toBe(name === "stable" ? "packages" : "${{ runner.temp }}")
       mkdirSync(join(dir, "packages/integrations/pi/dist"), { recursive: true })
       mkdirSync(join(dir, "packages/integrations/pi/dist-standalone"), { recursive: true })
       mkdirSync(join(dir, "bin"))
@@ -199,15 +193,6 @@ fi
 `,
         { mode: 0o755 },
       )
-      writeFileSync(
-        join(dir, "bin/gh"),
-        `#!/bin/sh
-printf '%s\\n' "$@" > "$RUNNER_TEMP/gh-args"
-cp "$4" "$RUNNER_TEMP/attached.tgz"
-if [ "$5" != "--clobber" ]; then cp "$5" "$RUNNER_TEMP/attached-skills.tgz" || exit 1; fi
-`,
-        { mode: 0o755 },
-      )
       const script = `set -e
 REAL_BUN="$(command -v bun)"; export REAL_BUN
 export PATH="$PWD/bin:$PATH"
@@ -220,7 +205,7 @@ mkdir "$PWD/transfer"
 cp ${String(upload.with?.["path"]).replace("${{ runner.temp }}", '"$RUNNER_TEMP"')} "$PWD/transfer/"
 rm "$RUNNER_TEMP"/holyagent-*.tgz "$RUNNER_TEMP"/pi-holyagent-skills-*.tgz
 cp "$PWD/transfer/"*.tgz "$RUNNER_TEMP/"
-${attach.run}
+${attach.run ?? ""}
 `
       writeFileSync(join(dir, "github-output"), "")
       const result = Bun.spawnSync(["bash", "-c", script], {
@@ -240,27 +225,38 @@ ${attach.run}
       const version = name === "dev" ? "0.3.3-dev.2026-11-13.12-30-00.g0123456" : "0.3.3"
       const archive = join(dir, "runner", `holyagent-${version}.tgz`)
       expect(readFileSync(join(dir, "runner/npm.tgz"))).toEqual(readFileSync(archive))
-      expect(readFileSync(join(dir, "runner/attached.tgz"))).toEqual(readFileSync(archive))
       expect(readFileSync(join(dir, "runner/npm-args"), "utf8")).toContain(
         `holyagent-${version}.tgz\n${name === "dev" ? "dev" : "latest"}\n`,
       )
       expect(readFileSync(join(dir, "runner/npm-args"), "utf8")).toContain(`holyagent-${version}\n`)
       expect(npm.env?.["GH_TOKEN"]).toBe("${{ github.token }}")
       if (name === "dev") {
+        expect(readFileSync(join(dir, "runner/attached.tgz"))).toEqual(readFileSync(archive))
         const [script, mode, path] = readFileSync(join(dir, "runner/reconcile-args"), "utf8")
           .trim()
           .split("\n")
         expect([script, mode]).toEqual(["scripts/dev-prerelease-recovery.ts", "current"])
         expect(path?.replaceAll("\\", "/")).toEndWith(`/runner/holyagent-${version}.tgz`)
       } else {
-        expect(readFileSync(join(dir, "runner/gh-args"), "utf8")).toContain(
-          `holyagent-${version}\n`,
-        )
-        // The release job runs on a fresh runner, so the skills tarball must survive the artifact
-        // transfer to be attached.
-        expect(readFileSync(join(dir, "runner/attached-skills.tgz"))).toEqual(
-          readFileSync(join(dir, "runner", `pi-holyagent-skills-${version}.tgz`)),
-        )
+        expect(readFileSync(join(dir, "github-output"), "utf8")).toBe(`version=${version}\n`)
+        expect(jobs["publish"]?.outputs?.["version"]).toBe("${{ steps.publish.outputs.version }}")
+        expect(attach.with).toMatchObject({
+          version: "${{ needs.publish.outputs.version }}",
+          "tag-prefix": "holyagent-",
+          name: "HolyAgent",
+        })
+        // The release job runs on a fresh runner, so both tarballs must survive the artifact
+        // transfer to be attached, and each pattern must name one.
+        const attached = String(attach.with?.["files"])
+          .trim()
+          .split("\n")
+          .map((pattern) => [
+            ...new Bun.Glob(pattern.replace(/^packages\//, "")).scanSync(join(dir, "transfer")),
+          ])
+        expect(attached).toEqual([
+          [`holyagent-${version}.tgz`],
+          [`pi-holyagent-skills-${version}.tgz`],
+        ])
       }
       const manifest = Bun.spawnSync(["tar", "-xOzf", archive, "package/package.json"])
       expect(manifest.exitCode).toBe(0)
