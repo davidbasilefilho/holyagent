@@ -17,7 +17,7 @@ import {
   isAncestor,
   merge,
   mergeOurs,
-  mergeTheirs,
+  mergePreferOurs,
   parentsOf,
   push,
   resolve,
@@ -223,7 +223,7 @@ export const reconcileMainIntoDev = (ctx: Context) =>
 
 // --- next into dev --------------------------------------------------------------------------
 
-/** What `reconcileNextIntoDev` did. `kept` names the pull requests whose version won a conflict. */
+/** What `reconcileNextIntoDev` did. `kept` names the pull requests that lost lines to `dev`. */
 export type NextOutcome =
   | { readonly _tag: "NoNext" }
   | { readonly _tag: "AlreadyReconciled" }
@@ -245,9 +245,10 @@ const generated = /(^|\/)dist(-standalone)?\//
 /**
  * Brings one first-parent commit of `next` into the checked-out `dev`. The squash of a promotion
  * (`dev` into `next`) and a merge that changed nothing hold only what `dev` already has, so `dev`
- * keeps its files. The squash of any other merged pull request brings its change, and wins where
- * both changed the same lines: `next` is the version about to ship. Anything else fails, because a
- * commit that no merged pull request made was reviewed and tested by nothing.
+ * keeps its files. The squash of any other merged pull request brings its change, except where both
+ * changed the same lines: there `dev` stays, so the version in development is not overwritten.
+ * Anything else fails, because a commit that no merged pull request made was reviewed and tested by
+ * nothing.
  */
 const bringCommit = (ctx: Context, dev: string, commit: string) =>
   Effect.gen(function* () {
@@ -288,7 +289,7 @@ const bringCommit = (ctx: Context, dev: string, commit: string) =>
     }
     const merged = yield* merge(repo, commit, message)
     if (merged._tag === "Merged") return { number: pull.number, files: [] }
-    yield* mergeTheirs(repo, commit, message)
+    yield* mergePreferOurs(repo, commit, message)
     return {
       number: pull.number,
       files: merged.files.filter((file) => !generated.test(file)),
@@ -320,11 +321,11 @@ const keptMarker = "<!-- reconcile-next-kept -->"
 
 const keptComment = (ctx: Context, merge: string, files: ReadonlyArray<string>) =>
   [
-    `This is now in \`dev\` too (\`${merge.slice(0, 12)}\`). \`dev\` had changed the same lines, and the version from \`next\` was kept in:`,
+    `This is now in \`dev\` too (\`${merge.slice(0, 12)}\`). \`dev\` had changed the same lines, and its version was kept in:`,
     "",
     ...listFiles(files),
     "",
-    "Compare them with what `dev` had. Where `dev`'s version is the better one, bring it back with a pull request into `dev`.",
+    "Check that what this fixes is fixed there too. Where it is not, or the version from `next` is the better one, bring it with a pull request into `dev`.",
     "",
     footer(ctx),
     keptMarker,
@@ -333,9 +334,9 @@ const keptComment = (ctx: Context, merge: string, files: ReadonlyArray<string>) 
 /**
  * Brings everything `next` has gained into `dev`, one pull request at a time and with no question:
  * `next` closes the current version and `dev` develops the one after it, so `dev` must hold every
- * fix. Where both changed the same lines `next` wins, and the pull request gets a comment naming
- * the files, so whoever merged it can restore `dev`'s version where that is better. `dev` keeps its
- * own version number, the generated files are rebuilt, and a result that does not build or
+ * fix. Where both changed the same lines `dev` stays, and the pull request gets a comment naming
+ * the files, so whoever merged it can bring the change there where it is still needed. `dev` keeps
+ * its own version number, the generated files are rebuilt, and a result that does not build or
  * type-check is not pushed. The push is a plain fast-forward.
  */
 export const reconcileNextIntoDev = (ctx: Context) =>
@@ -367,7 +368,7 @@ export const reconcileNextIntoDev = (ctx: Context) =>
           Effect.mapError(
             (error) =>
               new ReconcileError({
-                detail: `${error.message}${kept.length === 0 ? "" : ` (next's version was kept in ${kept.flatMap((change) => change.files).join(", ")})`}`,
+                detail: `${error.message}${kept.length === 0 ? "" : ` (dev's version was kept in ${kept.flatMap((change) => change.files).join(", ")})`}`,
               }),
           ),
         )

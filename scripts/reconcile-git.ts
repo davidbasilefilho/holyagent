@@ -251,15 +251,15 @@ export const merge = (repo: GitRepo, commit: string, message: string) =>
   })
 
 /**
- * Merges `commit` into the checked-out commit and keeps `commit`'s side wherever the two changed
- * the same lines, or one deleted what the other changed. Everything else merges as usual.
+ * Merges `commit` into the checked-out commit and keeps the checked-out side wherever the two
+ * changed the same lines, or one deleted what the other changed. Everything else merges as usual.
  */
-export const mergeTheirs = (repo: GitRepo, commit: string, message: string) =>
+export const mergePreferOurs = (repo: GitRepo, commit: string, message: string) =>
   Effect.gen(function* () {
     const result = yield* git(repo, [
       "merge",
       "-X",
-      "theirs",
+      "ours",
       "--no-ff",
       "--no-edit",
       "-m",
@@ -275,7 +275,7 @@ export const mergeTheirs = (repo: GitRepo, commit: string, message: string) =>
         detail: `git merge failed (${result.code}): ${`${result.stderr}${result.stdout}`.trim().slice(-400)}`,
       })
     for (const file of files) {
-      const kept = yield* git(repo, ["checkout", "--theirs", "--", `:(literal)${file}`])
+      const kept = yield* git(repo, ["checkout", "--ours", "--", `:(literal)${file}`])
       yield* gitOut(
         repo,
         kept.code === 0

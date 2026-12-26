@@ -859,7 +859,7 @@ describe("next into dev", () => {
     expect((await succeeds(reconcileNextIntoDev(contextFor(box, api))))._tag).toBe("NoNext")
   })
 
-  test("brings each change, lets next win the same lines, keeps dev's version and says what was kept", async () => {
+  test("brings each change, keeps dev's lines and version number where both changed, and says what was kept", async () => {
     const { box, api, state } = await split(
       [
         { files: { "b.txt": "b\n" }, number: 5 },
@@ -888,7 +888,7 @@ describe("next into dev", () => {
       ),
     )
     expect(outcome).toMatchObject({ kept: [{ number: 6, files: ["a.txt", "package.json"] }] })
-    expect(await show(box, "a.txt")).toBe("next")
+    expect(await show(box, "a.txt")).toBe("dev")
     expect(await show(box, "b.txt")).toBe("b")
     expect(await show(box, "c.txt")).toBe("c")
     expect(await show(box, "dist/a.js")).toBe("rebuilt")
@@ -899,7 +899,7 @@ describe("next into dev", () => {
     expect(state.comments.get(6)?.[0]).toContain("- `a.txt`")
   })
 
-  test("settles a file that one side deleted and the other changed as next has it", async () => {
+  test("settles a file that one side deleted and the other changed as dev has it", async () => {
     const { box, api } = await split(
       [
         { files: { "a.txt": "fixed\n" }, number: 5 },
@@ -912,7 +912,7 @@ describe("next into dev", () => {
     await g(box.seed, "commit", "-q", "-m", "refactor: drop a")
     await g(box.seed, "push", "-q", "origin", "dev")
     await succeeds(reconcileNextIntoDev(contextFor(box, api)))
-    expect(await show(box, "a.txt")).toBe("fixed again")
+    expect(await g(box.remote, "ls-tree", "--name-only", "dev", "a.txt")).toBe("")
   })
 
   test("pushes nothing when the result does not build, or when no pull request made the commit", async () => {
