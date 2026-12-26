@@ -45,6 +45,8 @@ The full list shows `pi.routes.*` as one line, because it has a row for each rol
 
 **Writing values.** Use `true` or `false`, whole numbers, one of the listed words, a comma-separated list or a JSON array, and JSON for structured settings. A word setting that can be switched off, such as `pi.features.web`, also takes `false`.
 
+**Two off switches are environment variables**, not settings: `HOLYAGENT_TELEMETRY=off` ([telemetry](telemetry.md#with-an-environment-variable)) and `HOLYAGENT_AOT=off`, which keeps Claude Code's hooks and commands on JavaScript and stops the download of [their faster build](../maintain/aot-builds.md#turn-it-off).
+
 ## Where a value comes from
 
 The project's file wins over yours, key by key, and the default fills in the rest. `get` and `list` show which one it was: `default`, `user` or `project`.

@@ -144,6 +144,7 @@
         "packages/core/tests/node-shell-fixture.mjs",
         "packages/core/tests/revocation.test.ts",
         "packages/core/tests/shell.test.ts",
+        "packages/integrations/claude/src/launch.ts",
         "packages/integrations/claude/tests/hook-locks.test.ts",
         "packages/integrations/claude/tests/hooks.test.ts",
         "packages/integrations/pi/publishing.test.ts",

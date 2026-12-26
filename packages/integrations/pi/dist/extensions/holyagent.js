@@ -21517,6 +21517,8 @@ import { join as join21 } from "node:path";
 
 var bunRuntime = () => globalThis.Bun;
 var isBun = () => bunRuntime() !== undefined;
+var script;
+var startedScript = () => script;
 var STRING_END = "(?:\\u001b\\\\|\\u009c)";
 var ANSI = new RegExp([
   `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
@@ -21775,7 +21777,7 @@ var findCommand = (env, command, options, lookup = which) => {
   const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
   return fromNullishOr(options?.directory !== undefined ? isAbsolute7(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
 };
-var EMPTY_BUNFIG = join20(dirname10(fileURLToPath(import.meta.url)), "empty-bunfig.toml");
+var EMPTY_BUNFIG = join20(dirname10(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
 
 class Shell extends Service()("holyagent/Shell") {
   static live = (env) => {

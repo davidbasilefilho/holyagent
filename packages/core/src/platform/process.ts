@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
 import { nodeFileSystem } from "../ports/filesystem.ts"
 import { whichWith } from "../setup/shell.ts"
-import { bunRuntime } from "./bun.ts"
+import { bunRuntime, startedScript } from "./bun.ts"
 
 /** What a child's standard stream is connected to. */
 export type StdioMode = "inherit" | "ignore" | "pipe"
@@ -321,9 +321,10 @@ export const which = (
 
 /**
  * The absolute path of the script the process started with: `Bun.main` on Bun, the script argument
- * of Node.
+ * of Node, and in an ahead-of-time build the script it stands in for.
  */
-export const mainScript = (): string => bunRuntime()?.main ?? resolve(process.argv[1] ?? "")
+export const mainScript = (): string =>
+  startedScript() ?? bunRuntime()?.main ?? resolve(process.argv[1] ?? "")
 
 /**
  * Whether the module whose `import.meta` this is the script the process started with:
