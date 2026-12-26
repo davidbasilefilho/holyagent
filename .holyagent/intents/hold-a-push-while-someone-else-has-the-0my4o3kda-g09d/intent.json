@@ -24,7 +24,7 @@
   ],
   "revision": 3,
   "state": "Open",
-  "status": "All five parts asked for 0.5.2 are merged into next: #548, #554, #556, #557, #559, #560, #561, #562, #563. Next: see that the development version with #563 is on npm. Later in 0.5.2: watch the new rules in a long session, try the writing rule and the removed limits on the other models, warn about a person's own .pi/agents file with an old role name, a new benchmark round. A stable release waits for the maintainer.",
+  "status": "The five parts asked for 0.5.2 are merged and in 0.5.2-dev.2026-12-26.22-43-33. #564 makes the heavy agents run at the root's effort (medium), as the maintainer asked: heavy always equals the root, default stays Opus 5.6 low, and both may change with new models. Next: merge it into next when its checks pass. Later in 0.5.2: a long session under the new rules, the writing rule on other models, a warning about a person's own .pi/agents file with an old role name, a new benchmark round. A stable release waits for the maintainer.",
   "ship": "0.5.2",
   "createdAt": "2026-12-26T17:02:31.390Z"
 }
