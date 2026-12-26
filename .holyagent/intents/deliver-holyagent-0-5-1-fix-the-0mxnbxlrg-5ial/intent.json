@@ -141,8 +141,8 @@
     "Maintainer (2026-12-26, verbatim): 'No PR pingdotgg/t3code 65928, o mantenedor (Julius) tinha assumido o PR, e ele estava na fila automática dele, com uma etiqueta avisando. A sessão do meu fork do T3 Code enviou dois commits no meio disso sem olhar a etiqueta, e o PR saiu da fila. Agora uma pessoa precisa aceitar à mão. Não era pra acontecer isso, e quero que o HolyAgent evite isso por padrão.'"
   ],
   "revision": 33,
-  "state": "Open",
-  "status": "HolyAgent 0.5.1 is released. The maintainer said yes on 2026-12-26 and #549 was squashed into main as 4d7f3467c. holyagent and pi-holyagent-skills 0.5.1 are npm latest and match the files of the GitHub release holyagent-0.5.1. Reconcile put main into next and next into dev. Nothing of 0.5.1 is left. For 0.5.2: the new benchmark round, which also measures the revised design rules (no page was built with them yet); taking dev into next with no wasted CI run; the npm setup of a next channel, which waits for the maintainer; refreshing the plan values after January 3, 2027 (mise run benchmark -- plan-value).",
+  "state": "Closed",
+  "closeReason": "0.5.1 released: #549 merged into main as 4d7f3467c, both packages are npm latest and match the GitHub release, main is in next and next is in dev.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
