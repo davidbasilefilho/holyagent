@@ -377,8 +377,9 @@ Three branches carry the work. Every pull request merges by squash.
 | `next` | The current version, while it is being finished. Only fixes and what it is missing |
 | `main` | What is released                                                                   |
 
-- Send a fix for the current version to `next`, and everything else to `dev`. What reaches `next` [goes to `dev` by itself](#from-next-to-dev).
-- When there is work for the version after it to start, a pull request takes `dev` into `next`, and the first change on `dev` raises the version. Stack one on another only when it needs the other's unmerged code.
+- Send work for the current version to `next`, and work for the version after it to `dev`. What reaches `next` [goes to `dev` by itself](#from-next-to-dev).
+- While `dev` has nothing of its own, both are the same commit. The first change for the version after it goes to `dev` with the new version number, and that is what separates them.
+- When the version on `next` is released, [what is on `dev` moves to `next`](#from-dev-to-next) by itself, and its work goes on there. Stack one on another only when it needs the other's unmerged code.
 - Only this repository's own `next` can open a release pull request into `main`, with a version newer than the one there.
 - [AGENTS.md](../../AGENTS.md) has the full rules.
 
@@ -529,6 +530,20 @@ It takes only squashes of pull requests into `next`, and the merges it made itse
 - Otherwise it leaves the branch alone and comments with the files in conflict, once for each state of the branch.
 
 Forks, protected branches, `holyagent/state` and pull requests into another base are left alone. You can run it again at any time: it looks at the branches as they are now, not at the event that started it.
+
+#### From `dev` to `next`
+
+`scripts/next-and-dev.ts` runs in the same workflow, before and after the action. It moves one of the two branches forward to the commit of the other, with no pull request and no merge commit, in these cases:
+
+- **The version on `next` was released and `dev` has a newer one:** `next` moves to `dev`. The version that was being developed is now the current one.
+- **Both have the same version:** they are the same work, so the one that is behind moves. A pull request that was already open into `dev` can still be merged there.
+- **`dev` has nothing of its own:** it moves to `next`.
+
+It moves a branch only when the other one has all of its commits, and GitHub refuses the move if someone pushed meanwhile.
+
+This is also what keeps the number of runs low. `next` gets a commit that `dev` already tested, so nothing is tested again, and no open pull request has to change its base. A push to `next` that `dev` already has starts nothing there, and the workflow skips the pushes the App itself makes to `dev`.
+
+Two habits keep it that way. Open the release pull request when the version is ready, because each push to `next` tests an open one in full. Before you raise the version on `dev`, merge the pull requests of the current version that still point there, or change their base to `next`.
 
 #### When a run fails
 

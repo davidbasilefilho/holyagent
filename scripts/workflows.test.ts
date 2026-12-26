@@ -683,23 +683,39 @@ describe("reconcile.yml", () => {
     })
     expect(Object.keys(workflow.jobs)).toEqual(["start-on-dev", "reconcile"])
     const start = workflow.jobs["start-on-dev"]
-    expect(start?.permissions).toEqual({ actions: "write" })
+    expect(start?.permissions).toEqual({ actions: "write", contents: "read" })
     expect(start?.if).toContain("github.ref == 'refs/heads/next'")
     expect(start?.steps).toHaveLength(1)
-    expect(start?.steps?.[0]?.run).toBe(
-      'gh workflow run reconcile.yml --repo "$GITHUB_REPOSITORY" --ref dev',
-    )
+    // The dispatch happens only when dev lacks the pushed commit.
+    const dispatched = (aheadBy: string) => {
+      const stub = `gh() { if [ "$1" = api ]; then echo ${aheadBy}; else echo "started $*"; fi; }`
+      const result = Bun.spawnSync(["bash", "-c", `${stub}\n${start?.steps?.[0]?.run}`], {
+        env: { ...process.env, GITHUB_REPOSITORY: "o/r", GITHUB_SHA: "1".repeat(40) },
+      })
+      expect(result.exitCode).toBe(0)
+      return result.stdout
+        .toString()
+        .includes("started workflow run reconcile.yml --repo o/r --ref dev")
+    }
+    expect(dispatched("2")).toBe(true)
+    expect(dispatched("0")).toBe(false)
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
-    // One group per ref: a pending dev run must never replace a pending main run.
-    expect(workflow.concurrency.group).toBe("reconcile-${{ github.ref }}")
+    // One group per ref: a pending dev run must never replace a pending main run, and the run of the
+    // App's own push to dev, which does nothing, must replace none.
+    const own =
+      "github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.actor == 'holyagent-reconcile[bot]'"
+    expect(workflow.concurrency.group).toBe(
+      `reconcile-\${{ github.ref }}\${{ ${own} && format('-{0}', github.run_id) || '' }}`,
+    )
+    expect(job?.if).toContain(`!(${own})`)
   })
 
   test("holds no write permission: the writes use a GitHub App token from the environment's secrets", () => {
     expect(workflow.permissions).toEqual({ contents: "read" })
     expect(job?.permissions).toBeUndefined()
     expect(job?.environment).toBe("reconcile")
-    expect(job?.if).toBe(
-      "github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected",
+    expect(job?.if).toStartWith(
+      "github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected && ",
     )
   })
 
@@ -725,25 +741,33 @@ describe("reconcile.yml", () => {
     expect(mint?.id).toBe("app-token")
     // Minted after the tools are set up, so it lives only for the reconcile.
     const names = steps.map(({ name }) => name)
-    expect(names.indexOf("Mint the GitHub App token")).toBe(names.length - 2)
+    expect(names.slice(names.indexOf("Mint the GitHub App token") + 1)).toEqual([
+      "Move dev to next where dev has nothing of its own",
+      "Reconcile",
+      "Hand the version on dev to next once the one there is released",
+    ])
     expect(read(file)).not.toContain("skip-token-revoke")
   })
 
-  test("gives the token to the reconcile action alone, which knows next as the branch that closes a version", () => {
+  test("gives the token to the reconcile action and the moves around it, and the action knows next as the branch that closes a version", () => {
     const steps = job?.steps ?? []
-    const reconcile = steps.at(-1)
+    const reconcile = steps.find(({ name }) => name === "Reconcile")
     expect(reconcile?.uses).toMatch(/^davidbasilefilho\/worker-app\/squash-reconcile@[0-9a-f]{40}$/)
     expect(reconcile?.with).toMatchObject({
       token: "${{ steps.app-token.outputs.token }}",
       "stabilization-branch": "next",
     })
     // No expression inside a command, the secrets reach only the mint step and the token only the
-    // reconcile step.
+    // reconcile step and the two that move next and dev.
     for (const step of steps) expect(step.run ?? "").not.toContain("${{")
     const naming = (text: string) =>
       steps.filter((step) => JSON.stringify(step).includes(text)).map(({ name }) => name)
     expect(naming("secrets.")).toEqual(["Mint the GitHub App token"])
-    expect(naming("steps.app-token.outputs.token")).toEqual(["Reconcile"])
+    expect(naming("steps.app-token.outputs.token")).toEqual([
+      "Move dev to next where dev has nothing of its own",
+      "Reconcile",
+      "Hand the version on dev to next once the one there is released",
+    ])
     expect(steps.find(({ uses }) => uses?.startsWith("actions/checkout@"))?.with).toEqual({
       "persist-credentials": false,
     })
