@@ -133,7 +133,7 @@
   ],
   "revision": 33,
   "state": "Open",
-  "status": "PR #537 (notes of round web-21 turned into design rules and capture checks; approvals stop only their own step; implicit hillclimb goals with target and stretch) is open into dev: merge by squash when CI is green. Then open the release PR dev -> main titled ':tada: release: HolyAgent 0.5.1' for the maintainer's ok; merging into main and publishing wait for their yes; #511 stays out.",
+  "status": "PR #537 is merged into dev. The release PR #538 (dev into main, 0.5.1) is open and waits for the maintainer: merging it and publishing need their yes. #511 stays out. After the release: start 0.5.2 from dev (intent-0my3c01ex-vx8a).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
