@@ -126,11 +126,12 @@ Every commit and pull request title reads `<emoji> <type>(<scope>): <summary>`, 
 
 The title matters because every pull request merges by squash, so its title becomes the commit on `dev` or `main`. The `branch-model` check refuses a pull request whose title does not match, and the `commit-msg` hook checks the first line of every commit. Subjects that Git writes itself (merge, revert, fixup, squash, amend) pass. The rule is in `scripts/commit-title.ts` and, because that check runs before any checkout, also in the workflow. `scripts/commit-title.test.ts` fails when the two disagree.
 
-Three titles are fixed:
+Two titles are fixed:
 
 - a release pull request: `:tada: release: HolyAgent <version>`
 - the version bump commit: `:broom: chore(release): bump the version to <version>`
-- the reconcile commit on `dev`: `:broom: chore: reconcile main into dev after the release squash (#N)`
+
+The reconcile workflow writes its own, without the emoji: `chore: reconcile main into next after the release squash (#N)`.
 
 This convention is for this repository only. `holyagent-cli vcs` and the instructions HolyAgent distributes follow whatever convention the target repository has.
 
@@ -497,14 +498,13 @@ Then check the exact pull request: it comes from this repository's `next`, its h
 
 ### Reconciling after a squash
 
-`.github/workflows/reconcile.yml` keeps the branches in step after every push to `main`, `next` and `dev`. You normally do nothing. It runs apart from publishing, so a failure here never blocks a release that is under way.
+`.github/workflows/reconcile.yml` keeps the branches in step after every push to `main`, `next` and `dev`, with the action [`squash-reconcile`](https://github.com/davidbasilefilho/worker-app). You normally do nothing. It runs apart from publishing, so a failure here never blocks a release that is under way. The action's page on [how it works](https://github.com/davidbasilefilho/worker-app/blob/main/docs/squash-reconcile.md) has the detail.
 
 **After a release**, it puts `main` into the branch the release came from, `next`, with a merge that changes no file (`git merge -s ours`). It does so only when it can prove that nothing is lost:
 
 1. The head of `main` must be the squash of exactly one pull request from `next`, with the same files as that pull request's head, and that commit must be in `next`'s history. If not, the run fails and a person decides.
 2. It makes the merge and checks that `next`'s files stay the same.
-3. Just before the push, it fetches `next` again and checks once more that merging changes nothing.
-4. It pushes without force. If `next` moved meanwhile, it starts over, three attempts at most.
+3. It pushes only if `next` is still the commit the merge was made on. If `next` moved meanwhile, it starts over, three attempts at most.
 
 A release made from `dev` before `next` existed is handled the same way, on `dev`.
 
@@ -514,8 +514,10 @@ A release made from `dev` before `next` existed is handled the same way, on `dev
 
 - **Changes that do not touch each other** both stay.
 - **Where both changed the same lines**, the version from `dev` stays, so the version in development is not overwritten. The pull request gets a comment that names the files. When the fix is still missing there, bring it with a pull request into `dev`.
-- **The version number** stays the one of `dev`, and the generated files are built again.
+- **The version number** stays the one of `dev`, and the generated files are built again. `.github/squash-reconcile/after-merge.sh` does both, and the action finds it there.
 - **If the result does not build or pass the type-check**, nothing is pushed and the run says why. The rest of the checks run on `dev` after the push, before anything is published.
+
+The comment leaves out the files that `.gitattributes` marks as `linguist-generated`, because a build writes them again.
 
 It takes only squashes of pull requests into `next`, and the merges it made itself. A commit pushed there by hand stops the run.
 
@@ -524,24 +526,20 @@ It takes only squashes of pull requests into `next`, and the merges it made itse
 - If `dev` merges cleanly, it leaves the branch alone. Updating it would only start its checks again, and `dev` does not ask for an up-to-date branch.
 - If it merges cleanly but still holds commits that were already squashed, it adds a merge commit, never by force, so that the pull request shows only its own changes.
 - If it conflicts only because of commits that were already squashed, it resolves the conflict and keeps the branch's files.
-- Otherwise it leaves the branch alone and comments with the files in conflict, once for each state of the branch and with at most 30 paths.
+- Otherwise it leaves the branch alone and comments with the files in conflict, once for each state of the branch.
 
 Forks, protected branches, `holyagent/state` and pull requests into another base are left alone. You can run it again at any time: it looks at the branches as they are now, not at the event that started it.
 
 #### When a run fails
 
-- **"Reconcile is not set up"** means that the environment lacks a secret. On `dev` it is only a warning, but nothing is reconciled. On `main` it is an error. Do the [setup](#set-up-the-reconcile-app).
-- **`RECONCILE_TOKEN is not set` or `is malformed`**, or a refused push that names the bypass actor, means that the App is not installed or not allowed on `dev`.
+- **The step that mints the App token fails** when the environment lacks a secret or the App is not installed on this repository. Do the [setup](#set-up-the-reconcile-app).
+- **"GitHub refused the push"** means that the App is not on the bypass list of `dev` and `next`.
+- **"after-merge.sh failed"** means that `next` merges into `dev` but does not build or pass the type-check there. Merge `next` into a branch of `dev`, fix it and open a pull request into `dev`.
 - **A run on `main` that keeps failing** has to be fixed before the next release pull request.
 
-A rerun on `main` uses the script as it was in that commit, so it cannot pick up a fix. The next push to `dev` that carries the fix heals it. If no push is coming, the owner of the repository can run the fixed script by hand, from a clean checkout of `dev` only:
+The action's page explains [the other messages](https://github.com/davidbasilefilho/worker-app/blob/main/docs/squash-reconcile.md#when-a-run-fails).
 
-1. Run `bun install --frozen-lockfile --ignore-scripts`, with `origin` set to `https://github.com/davidbasilefilho/holyagent`.
-2. Generate a new private key for the App. Use it to request an installation token for this repository with Contents, Pull requests and Workflows write.
-3. Run `RECONCILE_TOKEN=<token> GITHUB_REPOSITORY=davidbasilefilho/holyagent bun scripts/reconcile-branches.ts main`.
-4. Delete that private key on the App's page. The token expires within an hour.
-
-It makes the same checks as the workflow, so it can push nothing else. If `main` fails the checks themselves, it fails here too. The owner then decides between a reviewed change to the check, through `dev`, and a change to the ruleset.
+A rerun on `main` uses the workflow as it was in that commit, so it cannot pick up a fix. The next run on `dev` that carries the fix repairs `main` too. If no push is coming, start one with `gh workflow run reconcile.yml --ref dev`. If `main` fails the checks themselves, it fails there too. The owner then decides between a reviewed change, through `dev`, and a change to the ruleset.
 
 #### Set up the reconcile App
 
@@ -567,9 +565,9 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
 
 **Anyone who can merge into `dev`, `next` or `main` controls code that runs with the App's key.** `dev` requires no approving review, and the checks run from the pull request's own files. That person could read the key or push to `dev` past every rule, force pushes and deletion included. The key keeps working after the commit that exposed it is reverted.
 
-For a single owner that adds no risk. Before you give someone else merge access, require an approving review on every pull request into `dev`, or use separate Apps for `dev` and `main`. A review rule for certain paths is not enough, because Bun and mise also load `bunfig.toml`, `tsconfig.json`, `.env`, `package.json` and `.mise.toml` from the checkout. None of this is set up today.
+For a single owner that adds no risk. Before you give someone else merge access, require an approving review on every pull request into `dev`, or use separate Apps for `dev` and `main`. A review rule for certain paths is not enough, because the workflow is not the only file the job runs: mise reads its configuration from the checkout, and `after-merge.sh` runs the repository's own build. None of this is set up today.
 
-The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the script and is revoked when the job ends. Merges run in a separate folder, so a branch's files cannot replace the running script. Only fetch and push get the credential.
+The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the action and is revoked when the job ends. The action merges in a clone of its own, outside the checkout, gives the token only to fetch and push, and does not pass it to `after-merge.sh`.
 
 **To replace the key**, when someone leaves or it may have leaked: generate a new one on the App's page, replace the `APP_PRIVATE_KEY` secret, then delete the old one. To stop the App at once, take it off the `dev` bypass list or uninstall it.
 

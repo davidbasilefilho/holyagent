@@ -703,29 +703,7 @@ describe("reconcile.yml", () => {
     )
   })
 
-  test("before the App setup, a dev run warns and passes, a main run fails, and nothing else runs", () => {
-    const steps = job?.steps ?? []
-    // A boolean of the two secrets, never their values.
-    expect(job?.env).toEqual({
-      APP_CONFIGURED: "${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}",
-    })
-    const [report, ...rest] = steps
-    expect(report?.name).toBe("Report a missing App setup")
-    expect(report?.if).toBe("env.APP_CONFIGURED != 'true'")
-    expect(report?.env).toEqual({ BRANCH: "${{ github.ref_name }}" })
-    expect(report?.run).toContain('if [ "$BRANCH" = main ]; then')
-    expect(report?.run).toContain("::error title=Reconcile is not set up::")
-    expect(report?.run).toContain("::warning title=Reconcile is not set up::")
-    expect(report?.run).toContain("docs/maintain/development.md")
-    // The error and its exit come before the warning, inside the main branch of the test.
-    const run = report?.run ?? ""
-    expect(run.indexOf("exit 1")).toBeGreaterThan(run.indexOf("::error"))
-    expect(run.indexOf("exit 1")).toBeLessThan(run.indexOf("::warning"))
-    expect(rest.length).toBeGreaterThan(0)
-    for (const step of rest) expect(step.if).toBe("env.APP_CONFIGURED == 'true'")
-  })
-
-  test("mints the App token with a pinned action, scoped to this repository, and only for the script", () => {
+  test("mints the App token with a pinned action, scoped to this repository, and only for the reconcile", () => {
     const steps = job?.steps ?? []
     const mint = steps.find(({ uses }) => uses?.startsWith("actions/create-github-app-token@"))
     // Pin and version comment are checked for every workflow above; this names the action itself.
@@ -733,7 +711,7 @@ describe("reconcile.yml", () => {
     expect(usesLines(read(file)).find(({ value }) => value === mint?.uses)?.comment).toMatch(
       /^# v\d+\.\d+\.\d+$/,
     )
-    // The two secrets and the three permissions the script writes with, and no owner or repositories
+    // The two secrets and the three permissions of the reconcile, and no owner or repositories
     // input: the token covers this repository only, cut down from the App's grant to branches and
     // merges (contents), pull request comments (pull-requests) and workflow files (workflows, which
     // GitHub requires to push a commit that changes one). The action revokes it when the job ends.
@@ -745,44 +723,33 @@ describe("reconcile.yml", () => {
       "permission-workflows": "write",
     })
     expect(mint?.id).toBe("app-token")
-    // Minted after the dependencies are installed, so it lives only for the script.
+    // Minted after the tools are set up, so it lives only for the reconcile.
     const names = steps.map(({ name }) => name)
     expect(names.indexOf("Mint the GitHub App token")).toBe(names.length - 2)
-    expect(read(file)).not.toMatch(/skip-token-revoke|RECONCILE_TOKEN: \$\{\{ secrets\./)
+    expect(read(file)).not.toContain("skip-token-revoke")
   })
 
-  test("passes the branch and the token to the script through the environment only", () => {
+  test("gives the token to the reconcile action alone, which knows next as the branch that closes a version", () => {
     const steps = job?.steps ?? []
-    const script = steps.find(({ run }) => run?.includes("scripts/reconcile-branches.ts"))
-    expect(script?.run).toBe('bun scripts/reconcile-branches.ts "$BRANCH"')
-    expect(script?.env).toEqual({
-      RECONCILE_TOKEN: "${{ steps.app-token.outputs.token }}",
-      BRANCH: "${{ github.ref_name }}",
+    const reconcile = steps.at(-1)
+    expect(reconcile?.uses).toMatch(/^davidbasilefilho\/worker-app\/squash-reconcile@[0-9a-f]{40}$/)
+    expect(reconcile?.with).toMatchObject({
+      token: "${{ steps.app-token.outputs.token }}",
+      "stabilization-branch": "next",
     })
-    // No expression inside a script, the secrets reach only the mint step and the token only the
-    // script step.
+    // No expression inside a command, the secrets reach only the mint step and the token only the
+    // reconcile step.
     for (const step of steps) expect(step.run ?? "").not.toContain("${{")
-    expect(
-      steps.filter(({ with: inputs }) => JSON.stringify(inputs ?? {}).includes("secrets.")),
-    ).toHaveLength(1)
-    expect(steps.filter(({ env }) => JSON.stringify(env ?? {}).includes("secrets."))).toHaveLength(
-      0,
-    )
-    expect(
-      steps
-        .filter((step) => JSON.stringify(step).includes("steps.app-token.outputs.token"))
-        .map(({ name }) => name),
-    ).toEqual([script?.name])
+    const naming = (text: string) =>
+      steps.filter((step) => JSON.stringify(step).includes(text)).map(({ name }) => name)
+    expect(naming("secrets.")).toEqual(["Mint the GitHub App token"])
+    expect(naming("steps.app-token.outputs.token")).toEqual(["Reconcile"])
+    expect(steps.find(({ uses }) => uses?.startsWith("actions/checkout@"))?.with).toEqual({
+      "persist-credentials": false,
+    })
     expect(read(file)).not.toMatch(
       /pull_request_target|workflow_run|npm-publishing|id-token|persist-credentials: true/,
     )
-  })
-
-  test("checks out full history without keeping credentials", () => {
-    const checkout = job?.steps.find(({ uses }) => uses?.startsWith("actions/checkout@")) as
-      | { with?: Record<string, unknown> }
-      | undefined
-    expect(checkout?.with).toEqual({ "fetch-depth": 0, "persist-credentials": false })
   })
 })
 
