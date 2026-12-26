@@ -111,6 +111,7 @@ describe("the workflows", () => {
       ".github/workflows/dev.yml#prerelease:contents",
       ".github/workflows/dev.yml#publish:id-token",
       ".github/workflows/pr.yml#reconcile:id-token",
+      ".github/workflows/reconcile.yml#start-on-dev:actions",
       ".github/workflows/stable.yml#publish:id-token",
       ".github/workflows/stable.yml#release:contents",
     ])
@@ -675,9 +676,19 @@ describe("reconcile.yml", () => {
   }
   const job = workflow.jobs["reconcile"]
 
-  test("runs only on pushes to main and dev, queued per branch and never cancelled", () => {
-    expect(workflow.on).toEqual({ push: { branches: ["main", "dev"] } })
-    expect(Object.keys(workflow.jobs)).toEqual(["reconcile"])
+  test("runs on main and dev, queued per branch and never cancelled, and a push to next starts it on dev", () => {
+    expect(workflow.on).toEqual({
+      push: { branches: ["main", "dev", "next"] },
+      workflow_dispatch: null,
+    })
+    expect(Object.keys(workflow.jobs)).toEqual(["start-on-dev", "reconcile"])
+    const start = workflow.jobs["start-on-dev"]
+    expect(start?.permissions).toEqual({ actions: "write" })
+    expect(start?.if).toContain("github.ref == 'refs/heads/next'")
+    expect(start?.steps).toHaveLength(1)
+    expect(start?.steps?.[0]?.run).toBe(
+      'gh workflow run reconcile.yml --repo "$GITHUB_REPOSITORY" --ref dev',
+    )
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
     // One group per ref: a pending dev run must never replace a pending main run.
     expect(workflow.concurrency.group).toBe("reconcile-${{ github.ref }}")
@@ -688,7 +699,7 @@ describe("reconcile.yml", () => {
     expect(job?.permissions).toBeUndefined()
     expect(job?.environment).toBe("reconcile")
     expect(job?.if).toBe(
-      "github.repository == 'davidbasilefilho/holyagent' && github.ref_protected",
+      "github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected",
     )
   })
 
@@ -763,7 +774,7 @@ describe("reconcile.yml", () => {
         .map(({ name }) => name),
     ).toEqual([script?.name])
     expect(read(file)).not.toMatch(
-      /pull_request_target|workflow_run|workflow_dispatch|npm-publishing|id-token|persist-credentials: true/,
+      /pull_request_target|workflow_run|npm-publishing|id-token|persist-credentials: true/,
     )
   })
 
@@ -983,7 +994,7 @@ describe("validation.yml", () => {
   test("branch-model and version guard their source before checkout", () => {
     for (const [id, name] of [
       ["branch-model", "Require a head in this repository"],
-      ["version", "Require a dev head in this repository"],
+      ["version", "Require a next head in this repository"],
     ] as const) {
       const steps = validation.jobs[id]?.steps ?? []
       expect(steps[0]?.name).toBe(name)
@@ -999,11 +1010,11 @@ describe("validation.yml", () => {
     const job = validation.jobs["branch-model"]
     const steps = job?.steps ?? []
     const liveIndex = steps.findIndex(
-      (step) => step.name === "Require the current protected dev source for main",
+      (step) => step.name === "Require the current protected next source for main",
     )
     const live = steps[liveIndex]
     expect(job?.permissions).toEqual({ contents: "read" })
-    expect(live?.name).toBe("Require the current protected dev source for main")
+    expect(live?.name).toBe("Require the current protected next source for main")
     expect(live?.if).toBe("github.base_ref == 'main'")
     expect(live?.env).toEqual({
       GH_TOKEN: "${{ github.token }}",
@@ -1029,11 +1040,11 @@ describe("validation.yml", () => {
   })
 
   test.skipIf(process.platform !== "linux")(
-    "the main source script rejects same-SHA aliases, forks and unverified live dev",
+    "the main source script rejects same-SHA aliases, forks and unverified live next",
     () => {
       const sourceChecks = [
         "Require a head in this repository",
-        "Require the current protected dev source for main",
+        "Require the current protected next source for main",
       ]
       const scripts = validation.jobs["branch-model"]?.steps
         ?.filter(({ name }) => sourceChecks.includes(name ?? ""))
@@ -1042,11 +1053,11 @@ describe("validation.yml", () => {
         throw new Error("missing main source checks")
       const repository = "owner/repo"
       const head = "a".repeat(40)
-      const dev = { name: "dev", protected: true, commit: { sha: head } }
+      const next = { name: "next", protected: true, commit: { sha: head } }
       const cases = [
-        { name: "current protected dev", pass: true, lookup: true },
+        { name: "current protected next", pass: true, lookup: true },
         { name: "same SHA work branch", ref: "feature/x" },
-        { name: "same SHA fork named dev", repository: "fork/repo" },
+        { name: "same SHA fork named next", repository: "fork/repo" },
         { name: "missing head repository", repository: "" },
         { name: "case-sensitive ref", ref: "DEV" },
         { name: "retired promotion route", ref: "release/0.4.0/promote/a/b/c" },
@@ -1054,17 +1065,21 @@ describe("validation.yml", () => {
         { name: "retired integration branch", ref: "release/0.3.4/integration" },
         { name: "missing SHA", sha: "" },
         { name: "malformed SHA", sha: "a" },
-        { name: "moved dev", state: { ...dev, commit: { sha: "b".repeat(40) } }, lookup: true },
-        { name: "unprotected dev", state: { ...dev, protected: false }, lookup: true },
-        { name: "protection is not a boolean", state: { ...dev, protected: "true" }, lookup: true },
-        { name: "missing dev", state: {}, lookup: true },
-        { name: "wrong live ref", state: { ...dev, name: "other" }, lookup: true },
+        { name: "moved next", state: { ...next, commit: { sha: "b".repeat(40) } }, lookup: true },
+        { name: "unprotected next", state: { ...next, protected: false }, lookup: true },
+        {
+          name: "protection is not a boolean",
+          state: { ...next, protected: "true" },
+          lookup: true,
+        },
+        { name: "missing next", state: {}, lookup: true },
+        { name: "wrong live ref", state: { ...next, name: "other" }, lookup: true },
         { name: "API failure", unavailable: true, lookup: true },
       ] as const
       const gh = `gh() {
-        printf '%s\\n' 'looked up dev' >&2
+        printf '%s\\n' 'looked up next' >&2
         [[ "$#" == 6 && "$1" == api && "$2" == --hostname && "$3" == github.com &&
-          "$4" == "repos/$GITHUB_REPOSITORY/branches/dev" && "$5" == --jq ]] || return 2
+          "$4" == "repos/$GITHUB_REPOSITORY/branches/next" && "$5" == --jq ]] || return 2
         [[ "$FIXTURE_UNAVAILABLE" == 0 ]] || return 1
         printf '%s' "$FIXTURE_BRANCH" | jq -r "$6"
       }`
@@ -1076,9 +1091,9 @@ describe("validation.yml", () => {
               PATH: process.env["PATH"],
               GITHUB_REPOSITORY: repository,
               HEAD_REPOSITORY: "repository" in item ? item.repository : repository,
-              HEAD_REF: "ref" in item ? item.ref : "dev",
+              HEAD_REF: "ref" in item ? item.ref : "next",
               HEAD_SHA: "sha" in item ? item.sha : head,
-              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : dev),
+              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : next),
               FIXTURE_UNAVAILABLE: "unavailable" in item ? "1" : "0",
             },
             stdout: "pipe",
@@ -1086,7 +1101,9 @@ describe("validation.yml", () => {
           },
         )
         expect(result.exitCode, item.name).toBe("pass" in item ? 0 : 1)
-        expect(result.stderr.toString().includes("looked up dev"), item.name).toBe("lookup" in item)
+        expect(result.stderr.toString().includes("looked up next"), item.name).toBe(
+          "lookup" in item,
+        )
       }
     },
   )

@@ -181,6 +181,14 @@ const EXISTING_COVERAGE = {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
+    "R-CI-SLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "a pipeline spends its time waiting",
+    },
+    "R-PR-FOLLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Follow an open PR until it is merged or closed",
+    },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
       phrase: "the merge ends that PR's follow-up",
@@ -680,6 +688,14 @@ const EXISTING_COVERAGE = {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
+    "R-CI-SLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "a pipeline spends its time waiting",
+    },
+    "R-PR-FOLLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Follow an open PR until it is merged or closed",
+    },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
       phrase: "the merge ends that PR's follow-up",
@@ -1022,6 +1038,14 @@ const EXISTING_COVERAGE = {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
+    "R-CI-SLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "a pipeline spends its time waiting",
+    },
+    "R-PR-FOLLOW": {
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Follow an open PR until it is merged or closed",
+    },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
       phrase: "the merge ends that PR's follow-up",
@@ -1125,6 +1149,14 @@ const CONSOLIDATED = {
   "R-HILLCLIMB-OBJECTIVE": {
     section: HILLCLIMB,
     phrase: "it is the primary criterion, used as stated",
+  },
+  "R-HILLCLIMB-MEASURE": {
+    section: HILLCLIMB,
+    phrase: "shows the present state against the starting one",
+  },
+  "R-HILLCLIMB-WHOLE": {
+    section: HILLCLIMB,
+    phrase: "where you have looked so far and not the limit",
   },
   "R-HILLCLIMB-TARGET": {
     section: HILLCLIMB,
@@ -2282,6 +2314,10 @@ const SKILL_MOVES_SHARED = {
   "R-CLOUD-CHECKOUT": {
     section: "skills/version-control/SKILL.md",
     phrase: "leave the primary checkout on the assigned branch at its start commit",
+  },
+  "R-COMMIT-UPSTREAM": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "In a repository the user does not maintain",
   },
   "R-COMMIT-CONVENTION": {
     section: "skills/version-control/SKILL.md",
