@@ -16,7 +16,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "#548 is merged into dev. Open into dev: the fix that makes intent update --requirement add to the list instead of replacing it (on 2026-12-26 it wiped the 135 requirements of the 0.5.1 Intent, restored from Git the same hour); merge by squash when its checks pass. Next: see the push rule work in a long session (six short replays held the push with the old text as well, so they prove nothing about it); the new benchmark round, moved here from 0.5.1. #511 no longer has to wait for 0.5.1: it needs dev merged in, with conflicts in the hooks and tests, and waits for the maintainer's yes to push to its branch. #547 waits for who records the checksums.",
+  "status": "Merged into dev: #548 (hold a push while someone else has the pull request), #551 (intent update --requirement adds to the list) and #554 (a new message changes the scope and not the target; work branches pushed where a platform names another; pushes and merges outside production without a question; cloud setup on dev installs the plugin before the session opens, because until then sessions ran without HolyAgent). Next: push the merge of dev into #511 (conflicts resolved and the new rules carried to its gemini-4 text; its branch waits for the maintainer's yes in the session), then its checks; make the cloud environment run its setup script again, which the maintainer approves; see the push, scope and branch rules followed in a long session, which no test proves; the new benchmark round, moved here from 0.5.1. #547 waits for who records the checksums.",
   "ship": "0.5.2",
   "createdAt": "2026-12-26T17:02:31.390Z"
 }
