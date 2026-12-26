@@ -10,6 +10,9 @@ name: Reconcile
 # A push to next starts the run on dev, which brings next's changes into dev before the pull requests.
 # The environment gives its secrets to main and dev only, so next asks for that run with the workflow
 # token, which may start a workflow by dispatch.
+#
+# Around the action, scripts/next-and-dev.ts moves next and dev forward to each other while they are
+# one line of work, so a release hands dev's version to next with no pull request.
 on:
   push:
     branches: [main, dev, next]
@@ -20,9 +23,10 @@ permissions:
 
 # One run per branch, queued behind a running one and never cancelled. A newer pending run replaces an
 # older pending one, which loses nothing: the action reads the current branch heads, not the event.
-# main and dev have separate groups so that a dev run can never replace a pending main run.
+# main and dev have separate groups so that a dev run can never replace a pending main run. A push the
+# App made to dev is skipped below, and has a group of its own so that it replaces no pending run.
 concurrency:
-  group: reconcile-${{ github.ref }}
+  group: reconcile-${{ github.ref }}${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.actor == 'holyagent-reconcile[bot]' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -32,14 +36,27 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
+      contents: read
     steps:
+      # A dev that already holds the push, as after a move of next to dev, has nothing to bring over.
       - name: Start the reconcile of dev
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run reconcile.yml --repo "$GITHUB_REPOSITORY" --ref dev
+        run: |
+          set -euo pipefail
+          missing="$(gh api "repos/$GITHUB_REPOSITORY/compare/dev...$GITHUB_SHA?per_page=1" --jq .ahead_by)"
+          if [ "$missing" = 0 ]; then
+            echo "dev already holds $GITHUB_SHA."
+            exit 0
+          fi
+          gh workflow run reconcile.yml --repo "$GITHUB_REPOSITORY" --ref dev
 
   reconcile:
-    if: github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected
+    # The run that pushed to dev as the App goes on to the pull requests itself.
+    if: >-
+      github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' &&
+      github.ref_protected && !(github.event_name == 'push' && github.ref == 'refs/heads/dev' &&
+      github.actor == 'holyagent-reconcile[bot]')
     # Holds APP_CLIENT_ID and APP_PRIVATE_KEY and restricts them to runs on main and dev; see
     # docs/maintain/development.md.
     environment: reconcile
@@ -54,6 +71,8 @@ jobs:
           persist-credentials: false
       - name: Set up tools
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
       # With no owner or repositories the token covers this repository only. Workflows is needed
       # because GitHub refuses a push that changes a workflow file without it.
       - name: Mint the GitHub App token
@@ -65,6 +84,11 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write
+      # Before the action, so a dev with nothing of its own takes next as it is, with no merge commit.
+      - name: Move dev to next where dev has nothing of its own
+        env:
+          RECONCILE_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: bun scripts/next-and-dev.ts
       - name: Reconcile
         uses: davidbasilefilho/worker-app/squash-reconcile@ee8687ba83edbb3f28ec894d6a411fcf208e905c # v0.2.0
         with:
@@ -73,3 +97,8 @@ jobs:
           skip-branches: |
             holyagent/state
             release/*/integration
+      # After the action, which has put the release into dev by now.
+      - name: Hand the version on dev to next once the one there is released
+        env:
+          RECONCILE_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: bun scripts/next-and-dev.ts
