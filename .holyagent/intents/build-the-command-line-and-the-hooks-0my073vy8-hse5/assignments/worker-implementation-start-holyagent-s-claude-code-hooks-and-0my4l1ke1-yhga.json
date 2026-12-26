@@ -9,7 +9,7 @@
   },
   "slug": "start-holyagent-s-claude-code-hooks-and",
   "objective": "Start HolyAgent's Claude Code hooks and command line from a Bun ahead-of-time build where the installed Bun matches, and from today's JavaScript otherwise, with the same output, so each call starts in tens of milliseconds.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Scope chosen by the maintainer: the command line and the hooks, not the results site, and no other Cloudflare service.",
@@ -62,7 +62,59 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-26T15:36:59.257Z"
+    "startedAt": "2026-12-26T15:36:59.257Z",
+    "finishedAt": "2026-12-26T16:21:02.065Z"
+  },
+  "result": "result: All three blockers are fixed. Each has a test that failed before the fix and passes now. The small items, the off switch and the `aot:pin` comparison are also in. One consequence needs a decision: the `BUN_OPTIONS` rule keeps `holyagent-cli` on JavaScript in this session's Bash tool (see questions).\n\n**Blockers**\n1. **Clean-up:** it now deletes only regular files whose names this code writes: `<x.y.z>-<12 hex>.aot`, its `.ok`, and their temporary names. An `aot` folder that is itself a link is refused before anything is read or written.\n2. **Damage with the same size and time:**\n   - Every `session-start` now starts the detached fetch, which hashes the build.\n   - On a mismatch it removes all approvals of that program first, then downloads again, so an offline machine returns to JavaScript.\n   - The file is flushed with `fsync` before the first run and the approval.\n   - **Remaining gap:** a start cannot see this damage. The `session-start` that finds it, and any hook or command before the background check finishes, can still fail. The guide says so.\n3. **`BUN_OPTIONS`:** any non-empty value now means JavaScript, and no download.\n\n**Small items**\n- Size and time are read before hashing, and the approval name comes from that reading. A downloaded file is also read back and hashed after it is written.\n- The SHA-256 is in the approval name.\n- The download stops once it passes the known unpacked size. The packed size is not in the checksums file.\n- The guide now says that someone with write access to releases can replace files and checksums together before the pin. It also says a push to `next` is skipped until that branch is protected.\n- `aot:pin` rebuilds its own system and refuses a different checksum. It was only a few lines.\n\n**Off switch:** `HOLYAGENT_AOT=off`, named and read like `HOLYAGENT_TELEMETRY=off` (case and surrounding spaces ignored). It is on by default, and `off` also stops the download. Documented in `aot-builds.md`, `settings.md` and `hooks.md`.\n\nchanged (this round):\n- `packages/integrations/claude/src/{aot,aot-fetch,launch}.ts`, `packages/integrations/claude/tests/aot.test.ts`, `scripts/aot.ts`\n- `docs/maintain/aot-builds.md`, `docs/guide/{hooks,settings}.md` (`settings.md` is new to the change)\n- Regenerated: `packages/integrations/claude/dist/holyagent/scripts/**`. The paths from my first report still apply.\n\nchecks (Bun 1.5.0):\n- `aot.test.ts` with the new tests on the old code -> 5 pass, 4 fail: the three blockers and the off switch. After the fix -> 9 pass, 0 fail.\n- On the final tree, `aot`, `plugin`, `hooks`, `open-intents`, `source-policy`, `workflows`, `repo-paths` and `telemetry-error` tests -> 487 pass, 0 fail.\n- `mise run check`, `lint`, `lint:workflows`, `fmt:check` -> exit 0. `mise run build` -> all integrations built.\n- `bun scripts/aot.ts pin` -> exit 1 with HTTP 404, as expected with nothing published. Its rebuild-and-compare step has therefore not run.\n- Left to CI: the full suite, `test:node`, macOS and Windows.\n\nblockers: none\n\nquestions:\n- **Should `BUN_OPTIONS=--smol` alone be allowed?** This session's Bash tool exports exactly that, so `holyagent-cli` run by an agent through such a shell gets none of the speed-up. Hooks do not go through that shell. A ready build ran correctly with `--smol` in all my first-round tests and timings. I followed your instruction as written; allowing only that exact value would be a one-line change. I did not check whether other Claude Code installations export it too.\n- Still open from the first report: who commits the checksums, a person with `aot:pin` or the reconcile App.\n\nnotes:\n- `aot:pin` fails closed. I showed identical bytes for two folders on this one machine only. If the compiler's output depends on the processor, a correct build could be refused. It also needs one of the three published systems.\n- The link check covers the `aot` folder only. A linked `~/.claude`, common with dotfiles, still works.\n- The existing removal test was rewritten for the new names, as you asked. It now also checks that foreign files stay and that a link is refused.\n\nevidence:\n1: `aot.test.ts` \"answers every command and hook as the JavaScript does\" still passes (stdout, stderr and exit code over 14 runs). Speed is under `timings`.\n2: The earlier fallback tests still pass. New tests cover `BUN_OPTIONS=--preload` (exit 0 from JavaScript), `HOLYAGENT_AOT=off`, and a zero-filled file with the same size and time, which returns to JavaScript offline and to a working build online after one `session-start`.\n3: `docs/maintain/aot-builds.md` now also covers damage checks, the off switch, `BUN_OPTIONS`, the limits of trust before the pin, and the state of `next`.\n4: type-check, lint, workflow lint, format and the affected tests pass, as listed under checks.\nchecks-run: see checks; the full suite, `test:node`, macOS and Windows are left to CI.\nchanged-paths: see changed.\ntimings: median of 30 runs each, in turns, with `BUN_OPTIONS` unset, JavaScript -> previous launcher -> this one. `hook session-start` 225 -> 65 -> 66 ms, so always starting the check costs about 1 ms. `hook stop-reminder` 161 -> 38 -> 37 ms; `hook root-rules` 55 -> 32 -> 30 ms; `holyagent-cli help` 140 -> 33 -> 33 ms. The detached check of a ready build takes 78 ms (median of 20) in its own process, once per session.\nc1: holds on Linux x64 with a locally compiled build served from localhost, except where `BUN_OPTIONS` or the off switch deliberately selects JavaScript. Not yet shown with a published release.",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Builds, launcher, fallback and docs in place; blockers of the security review repaired; aot tests 9 pass",
+    "criteria": [
+      {
+        "criterion": "With a matching build in place, a hook and `help` give byte-identical stdout, stderr and exit code to the JavaScript path and start measurably faster: before and after numbers over at least 20 runs each, on this machine",
+        "support": "`aot.test.ts` \"answers every command and hook as the JavaScript does\" still passes (stdout, stderr and exit code over 14 runs). Speed is under `timings`."
+      },
+      {
+        "criterion": "Each fallback case (other Bun version, missing file, damaged file, unknown system) runs the JavaScript with the same output, shown by a test",
+        "support": "The earlier fallback tests still pass. New tests cover `BUN_OPTIONS=--preload` (exit 0 from JavaScript), `HOLYAGENT_AOT=off`, and a zero-filled file with the same size and time, which returns to JavaScript offline and to a working build online after one `session-start`."
+      },
+      {
+        "criterion": "The design says where the file is built, published, fetched, verified, stored and removed, and why each choice, in docs/ where the repository keeps such notes",
+        "support": "`docs/maintain/aot-builds.md` now also covers damage checks, the off switch, `BUN_OPTIONS`, the limits of trust before the pin, and the state of `next`."
+      },
+      {
+        "criterion": "type-check, lint and the affected tests pass",
+        "support": "type-check, lint, workflow lint, format and the affected tests pass, as listed under checks."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "see checks; the full suite, `test:node`, macOS and Windows are left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "see changed."
+      },
+      {
+        "label": "timings",
+        "support": "median of 30 runs each, in turns, with `BUN_OPTIONS` unset, JavaScript -> previous launcher -> this one. `hook session-start` 225 -> 65 -> 66 ms, so always starting the check costs about 1 ms. `hook stop-reminder` 161 -> 38 -> 37 ms; `hook root-rules` 55 -> 32 -> 30 ms; `holyagent-cli help` 140 -> 33 -> 33 ms. The detached check of a ready build takes 78 ms (median of 20) in its own process, once per session."
+      }
+    ],
+    "goal": [
+      {
+        "criterion": "c1",
+        "support": "holds on Linux x64 with a locally compiled build served from localhost, except where `BUN_OPTIONS` or the off switch deliberately selects JavaScript. Not yet shown with a published release."
+      }
+    ]
+  },
+  "usage": {
+    "input": 78,
+    "cacheRead": 7725376,
+    "cacheWrite": 327855,
+    "output": 89262,
+    "calls": 38,
+    "apiEquivalentUsd": 5.953467
   },
   "createdAt": "2026-12-26T15:36:59.257Z"
 }
