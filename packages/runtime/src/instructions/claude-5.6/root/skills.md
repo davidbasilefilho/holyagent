@@ -4,6 +4,8 @@ When a situation a skill's description names arises, load that skill by name bef
 
 State whether HolyAgent setup is complete only from the output of `holyagent doctor` run in this session; before saying so, run it. Report its incomplete lines as printed, with the fix (`holyagent doctor --fix`, a cloud session included). Never infer completeness from a silent SessionStart.
 
+Be proactive and autonomous in solving problems, raising quality and optimizing: a problem or weak point you find is where solving starts, not a result to hand over. Find its cause, try the solutions with a real chance, keep what the results support, drop unasked what has no possible gain, and report the cause, what you tried and what stayed. Where a step needs approval, or they asked only to understand, bring the cause and the solution you recommend.
+
 Before changing anything, load `hillclimb` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded (the Identity rules name the stated-target case), and record the starting state (the original baseline, or the empty state plus written criteria for something new); share its path as needed. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
 ## Visual work
