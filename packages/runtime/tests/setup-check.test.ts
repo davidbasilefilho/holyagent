@@ -266,7 +266,7 @@ describe("hook session-start with the setup check", () => {
       const text = context(result.stdout)
       expect(text.split("\n")).toHaveLength(1)
       expect(text).toContain("setup has open questions (telemetry)")
-      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+      expect(text).toContain("once the user's request is done, load the holyagent:setup skill")
       expect(text).not.toContain("setup is incomplete")
       expect(text).not.toContain("release channel")
       expect(text).not.toContain("environment's setup script")
@@ -380,7 +380,7 @@ describe("hook session-start with the setup check", () => {
       const text = context((await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).stdout)
       expect(text.split("\n")).toHaveLength(1)
       expect(text).toContain("setup has open questions (telemetry, release channel)")
-      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+      expect(text).toContain("once the user's request is done, load the holyagent:setup skill")
       // A local session is never asked the channel.
       expect(context((await sessionStart({})).stdout)).not.toContain("release channel")
       // The script line, with the flags the skill saved on it, runs in a fresh container.
