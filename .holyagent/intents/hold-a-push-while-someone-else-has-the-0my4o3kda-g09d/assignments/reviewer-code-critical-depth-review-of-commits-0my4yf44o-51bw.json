@@ -40,9 +40,13 @@
     "assignment-0my4xigp2-oyd2"
   ],
   "specialist": {
+    "agentId": "a929992ee8005f4d5",
     "model": "opus",
-    "effort": "low",
+    "effort": "high",
+    "tier": "heavy",
+    "kind": "reader",
     "dispatchedTier": "default",
+    "raiseReason": "It deletes files in the home of people who already use Codex, so a miss is costly",
     "startedAt": "2026-12-26T21:51:26.376Z"
   },
   "createdAt": "2026-12-26T21:51:26.376Z"
