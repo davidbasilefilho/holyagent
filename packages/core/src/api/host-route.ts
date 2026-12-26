@@ -10,6 +10,7 @@ import { Text } from "../domain/primitives.ts"
 import { type Route, routeFor } from "../domain/route.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
 import { parseToml } from "../platform/index.ts"
+import { agyT3Targets, agyUserTarget } from "../setup/agy-folders.ts"
 import { type Env, firstNonEmpty, nativeEnvValue, nativeUserHome } from "../setup/environment.ts"
 import { readText } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
@@ -51,6 +52,33 @@ export const codexAgent = (
     return {
       agent: earlier,
       note: `This Codex home still has the profiles of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup codex\` and start a new Codex session to get it.`,
+    }
+  }).pipe(Effect.orElseSucceed(() => ({ agent })))
+}
+
+/**
+ * The agent `agy` runs a role on, by the name `invoke_subagent` takes: the role's base agent. A
+ * plugin that an earlier version set up has the agents named after the roles until setup runs
+ * again, so there the role's own is named, with a `note` that says to refresh it. Setup writes the
+ * user's folder and those T3 Code keeps in one run, so they are read together. A plugin that is not
+ * there or cannot be read counts as set up.
+ */
+export const agyAgent = (
+  route: Route,
+  env: Env,
+): Effect.Effect<{ readonly agent: string; readonly note?: string }> => {
+  const agent = launchedAgent("agy", route.baseAgent)
+  const earlier = launchedAgent("agy", route.agent)
+  return Effect.gen(function* () {
+    const targets = [agyUserTarget(env), ...(yield* agyT3Targets(env))]
+    const has = (name: string) =>
+      Effect.forEach(targets, ({ folder }) => readText(join(folder, "agents", `${name}.md`))).pipe(
+        Effect.map((texts) => texts.some((text) => text !== undefined)),
+      )
+    if ((yield* has(agent)) || !(yield* has(earlier))) return { agent }
+    return {
+      agent: earlier,
+      note: `This Antigravity plugin still has the agents of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup agy\` and start a new conversation to get it.`,
     }
   }).pipe(Effect.orElseSucceed(() => ({ agent })))
 }

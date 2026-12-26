@@ -48,6 +48,7 @@ HolyAgent used to ship an agent per role, such as `worker-implementation`. Old r
 - **Claude Code** answers with its own unknown-agent error.
 - **Pi** says which agent replaced it. Your `pi.routes` entries need no change, because they are named after roles. An agent file of your own that replaces one of HolyAgent's, such as `.pi/agents/worker-implementation.md`, no longer does: rename it to `default-writer.md`, and it then serves every role that agent takes.
 - **Codex** keeps the old profiles until you run `holyagent setup codex` again, and dispatch reminds you to. Setup then writes the new ones and removes each old one that is as it wrote it. It keeps one you edited, and tells you which profile to move your changes to.
+- **Antigravity (`agy`)** keeps the old agents until you run `holyagent setup agy` again and start a new conversation. Dispatch prints the old name and reminds you to. The old heavy copies, such as `holyagent-worker-debugging-heavy`, are recorded as the heavy agent of their kind.
 
 ## Change the model
 

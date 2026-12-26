@@ -55,6 +55,26 @@ describe("an Assignment under the agy host", () => {
     }
   }, 60_000)
 
+  test("a plugin an earlier version set up gets the agent it has, and its heavy copy is the heavy agent", async () => {
+    const { cli, dispatch } = await project()
+    const plugin = join(root, ".gemini", "config", "plugins", "holyagent", "agents")
+    await Bun.write(join(plugin, "holyagent-worker-debugging.md"), "earlier")
+    const { id, agent, note } = await dispatch("Worker.debugging")
+    expect(agent).toBe("holyagent-worker-debugging")
+    expect(note).toContain("holyagent setup agy")
+    const heavy = ["--agent", "conversation-1", "--type", "holyagent-worker-debugging-heavy"]
+    expect((await cli("assignment", "record", String(id), ...heavy)).code).toBe(0)
+    const shown = await cli("assignment", "show", String(id), "--full")
+    expect(decode(shown.stdout)).toMatchObject({
+      launch: { host: "agy", tier: "heavy", kind: "writer" },
+    })
+    // Once setup has written the new agents, they are what a dispatch names.
+    await Bun.write(join(plugin, "holyagent-default-writer.md"), "current")
+    const next = await dispatch("Worker.implementation")
+    expect(next["agent"]).toBe("holyagent-default-writer")
+    expect(next).not.toHaveProperty("note")
+  }, 60_000)
+
   test("records the heavy agent of the printed kind with its tier, and refuses another kind by the names to launch", async () => {
     const { cli, dispatch } = await project()
     const { id, agent } = await dispatch("Worker.implementation")

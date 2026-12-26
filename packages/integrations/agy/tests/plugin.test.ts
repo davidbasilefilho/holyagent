@@ -7,6 +7,7 @@ import { dirname, join } from "node:path"
 import { Effect } from "effect"
 
 import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
+import { agyUserTarget } from "../../../core/src/setup/agy-folders.ts"
 import { Shell } from "../../../core/src/setup/shell.ts"
 import { AGENT_COMMANDS } from "../../../runtime/src/cli/agent-commands.ts"
 import { AGY_SESSION_START, agySessionContext } from "../../../runtime/src/cli/agy-session-hook.ts"
@@ -15,7 +16,6 @@ import { AGY_SKILL_BYTES, agyPluginFiles, fitSkill } from "../../../runtime/src/
 import {
   AGY_COMMAND_RULE,
   AGY_RECEIPT,
-  agyUserTarget,
   checkAgy,
   setupAgy,
   undoAgy,

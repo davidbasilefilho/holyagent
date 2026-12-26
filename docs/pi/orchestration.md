@@ -76,7 +76,7 @@ A config with a mistake stops these commands with `ConfigInvalid`.
 
 If an agent has several entries, the last one counts. An entry without a usable report is listed in `notAssignmentIds`: as `<run id>#<index> failed|empty|unmatched` for a workflow, and as `pi:<agent-id> missing|error|aborted|stopped|empty|exit` for a single agent.
 
-**An entry can be `unmatched` because the script changed something.** The journal holds no Assignment id. It is found by a key made from the prompt, label, model, agent type, effort, isolation, gate and resume of the call, and the CLI works out the same key from what the dispatch printed. So pass the values as printed, with the Assignment id as `label`, and do not change `pi.routes` or `pi.enable` between the dispatch and the reports. The reports of a resumed workflow run are always unmatched. A line of the journal that cannot be read refuses the whole file.
+**An entry can be `unmatched` because the script changed something.** The journal holds no Assignment id. It is found by a key made from the prompt, label, model, agent type, effort, isolation, gate and resume of the call, and the CLI works out the same key from what the dispatch printed. So pass the values as printed, with the Assignment id as `label`. Another agent of the same kind, such as `heavy-writer` for `default-writer`, or another effort is matched too, but another model is not. Do not change `pi.routes` or `pi.enable` between the dispatch and the reports. The reports of a resumed workflow run are always unmatched. A line of the journal that cannot be read refuses the whole file.
 
 ### How an ending becomes a status
 

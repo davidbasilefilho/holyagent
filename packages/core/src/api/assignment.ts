@@ -60,7 +60,7 @@ import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { councilFor } from "./council.ts"
-import { codexAgent, hostRoute } from "./host-route.ts"
+import { agyAgent, codexAgent, hostRoute } from "./host-route.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
 import {
   acceptanceFrom,
@@ -393,13 +393,15 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               const { agent, note } =
                 context.host === "codex"
                   ? yield* codexAgent(role, context.env)
-                  : {
-                      agent: launchedAgent(
-                        context.host,
-                        agentFor(role, assignment.screen, context.execution.screenForm),
-                      ),
-                      note: undefined,
-                    }
+                  : context.host === "agy"
+                    ? yield* agyAgent(role, context.env)
+                    : {
+                        agent: launchedAgent(
+                          context.host,
+                          agentFor(role, assignment.screen, context.execution.screenForm),
+                        ),
+                        note: undefined,
+                      }
               const firstPass = context.firstPass?.[assignment.roleTask]
               if (
                 context.host === "pi" &&

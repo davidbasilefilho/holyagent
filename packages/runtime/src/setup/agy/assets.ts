@@ -6,15 +6,13 @@ import {
   type BaseAgent,
   type Tier,
 } from "@holyagent/core/domain/route.ts"
+import { AGY_PLUGIN } from "@holyagent/core/setup/agy-folders.ts"
 
 import { version } from "../../../../../package.json" with { type: "json" }
 import { codexSkillFiles } from "../codex/assets.ts"
 import { AGY_ROOT_TEXT, agySpecialistInstructions } from "./instructions.ts"
 import setupSkill from "./setup-skill.md" with { type: "text" }
 import ownSkills from "./skills.generated.json" with { type: "json" }
-
-/** The plugin's name, which is also the name of its folder and of its root agent. */
-export const AGY_PLUGIN = "holyagent"
 
 /** One UTF-8 file of the plugin, by its path below the plugin's folder. */
 export interface AgyAsset {

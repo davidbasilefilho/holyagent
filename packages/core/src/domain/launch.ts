@@ -9,6 +9,7 @@ import {
   baseAgentNamed,
   LaunchEffort,
   type Route,
+  ROUTES,
   Tier,
   TIER_EFFORTS,
   TIER_MODELS,
@@ -21,16 +22,24 @@ const NAMESPACE_PREFIX = "holyagent:"
 /** The prefix of the agent names setup writes for Codex and `agy`: `holyagent-default-writer`. */
 const FILE_PREFIX = "holyagent-"
 
+/** The end of the name `agy` had for the heavy copy of a role's agent: `worker-debugging-heavy`. */
+const AGY_HEAVY_SUFFIX = "-heavy"
+
 /**
  * An agent type as it was launched, without the prefix its host puts on it: Claude Code's plugin
  * namespace (`holyagent:`), and on Codex and `agy` the name of an agent file (`holyagent-`). That
- * prefix is stripped there only, so another host does not accept a name it never launches.
+ * prefix is stripped there only, so another host does not accept a name it never launches. A plugin
+ * an earlier version set up for `agy` has a heavy copy of each role's agent, which is the heavy
+ * agent of the role's kind.
  */
 export const agentTypeName = (type: string, host?: AgentHost): string => {
   const prefixes =
     host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX]
   const prefix = prefixes.find((value) => type.startsWith(value))
-  return prefix === undefined ? type : type.slice(prefix.length)
+  const name = prefix === undefined ? type : type.slice(prefix.length)
+  const copied =
+    host === "agy" ? ROUTES.find(({ agent }) => name === agent + AGY_HEAVY_SUFFIX) : undefined
+  return copied === undefined ? name : `heavy-${copied.agentKind}`
 }
 
 /** The hosts whose launches run on models of their own, which a record names as the host does. */

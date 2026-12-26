@@ -121,6 +121,13 @@ const retiredSkillDigests = {
     "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
     "1c6ba40af66ed10b527fd236c236f6b723ae1f60ab71897a49763a4e44120f56",
   ],
+  // The stable releases 0.4.0 to 0.5.0, and a development version of 0.4.5.
+  "user-busy": [
+    "17c01a5f410c94952db06972f1e67c8b044ed7b6342823514b0041169960e95b",
+    "db2fb28ba24837b0286ae18cefa72f56a8b409bc85af58aeeab3942df53cc0a5",
+    "a52b33e1b9a077cdc87c17c5799f0c95290fe9283bbb013f5db8a83626ff5cb4",
+    "7d7bc93109364ae5f961fb895cde38e4d10556212f27c09004de6dad3297c62d",
+  ],
 } as const satisfies Record<string, ReadonlyArray<string>>
 const fail = (detail: string) => new StartupStageError({ detail })
 const installCodex =
@@ -349,6 +356,45 @@ const receiptFor = (content: string) =>
     Effect.mapError(() => fail("Invalid HolyAgent Codex setup receipt; no files changed")),
   )
 
+/**
+ * The end of a receipt key that holds the digest a run was about to write to that path. Setup
+ * records these before it writes and drops them once every step has passed, so a run that fails or
+ * is stopped leaves a receipt that covers each file in its old text and in its new one.
+ */
+const pendingWrite = "#pending"
+
+// The receipt with each write of an unfinished run settled by the file that is there: the new digest
+// where that text was written, and else the one from before. A path with no digest from before keeps
+// the new one, which a file someone else put there does not match, so it is named and never taken.
+const settledReceipt = Effect.fn("settleCodexSetupReceipt")(function* (
+  home: string,
+  receipt: typeof Receipt.Type,
+) {
+  const entries = Object.entries(receipt.files)
+  const pending = entries.filter(([key]) => key.endsWith(pendingWrite))
+  if (pending.length === 0) return receipt
+  const files = Object.fromEntries(entries.filter(([key]) => !key.endsWith(pendingWrite)))
+  const blockWrite = receipt.files[rootBlockReceipt + pendingWrite]
+  for (const [key, next] of pending) {
+    const path = key.slice(0, -pendingWrite.length)
+    if (path === rootBlockReceipt) continue
+    const current = yield* read(home, path)
+    const root = path === "AGENTS.md"
+    const written =
+      current !== undefined &&
+      (digest(current) === next ||
+        (root &&
+          blockWrite !== undefined &&
+          digest(withoutRootBlock(current)?.block ?? "") === blockWrite))
+    if (!written && files[path] !== undefined) continue
+    files[path] = next
+    if (!root) continue
+    if (blockWrite === undefined) delete files[rootBlockReceipt]
+    else files[rootBlockReceipt] = blockWrite
+  }
+  return { ...receipt, files }
+})
+
 // Read the actual prior profile, not a similarly named manifest in an arbitrary folder.
 const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* (market: string) {
   const oldHome = dirname(dirname(market))
@@ -358,7 +404,7 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   if (prior === undefined || !(yield* sameResolvedMarketplace(market, prior))) return
   const snapshot = yield* read(oldHome, receiptFile)
   if (snapshot === undefined) return
-  const receipt = yield* receiptFor(snapshot)
+  const receipt = yield* settledReceipt(oldHome, yield* receiptFor(snapshot))
   const pluginRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   const priorHillclimb = join(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md")
   const legacySkill = { path: priorHillclimb, content: "" }
@@ -1236,7 +1282,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   const receipt =
     beforeReceipt === undefined
       ? { files: {} as Readonly<Record<string, string>> }
-      : yield* receiptFor(beforeReceipt)
+      : yield* settledReceipt(home, yield* receiptFor(beforeReceipt))
   const legacyEdit =
     beforeConfig === undefined || rootOnlyPolicy !== undefined
       ? undefined
@@ -1371,29 +1417,37 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   }
   const beforePlugin = [...pluginAssets, ...retired]
   yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
-  const receiptText = (preserveDelegation: boolean) =>
+  // An AGENTS.md that setup left as the user wrote it is not setup's to take back, so the receipt
+  // does not claim it: turning Codex off would otherwise delete the user's file.
+  const claimed = assets.filter(({ rootAction }) => rootAction !== "leave")
+  const digests = ({ path, content, rootBlockDigest }: (typeof assets)[number]) => [
+    [path, digest(content)] as const,
+    ...(rootBlockDigest === undefined ? [] : [[rootBlockReceipt, rootBlockDigest] as const]),
+  ]
+  // A new receipt must not make an originally unowned config eligible on the next run.
+  let preserveDelegation = repairable === undefined
+  const receiptText = (files: Readonly<Record<string, string>>) =>
     `${JSON.stringify(
       {
         version: 1,
-        files: Object.fromEntries(
-          // An AGENTS.md that setup left as the user wrote it is not setup's to take back, so the
-          // receipt does not claim it: turning Codex off would otherwise delete the user's file.
-          assets.flatMap(({ path, content, rootBlockDigest, rootAction }) =>
-            rootAction === "leave"
-              ? []
-              : [
-                  [path, digest(content)],
-                  ...(rootBlockDigest === undefined ? [] : [[rootBlockReceipt, rootBlockDigest]]),
-                ],
-          ),
-        ),
+        files,
         ...(preserveDelegation ? { preserveDelegation: true } : {}),
       },
       null,
       2,
     )}\n`
-  // A new receipt must not make an originally unowned config eligible on the next run.
-  const nextReceipt = receiptText(repairable === undefined)
+  const nextFiles = Object.fromEntries(claimed.flatMap(digests))
+  // What the receipt says from the first write until every step has passed. The profiles that are
+  // replaced keep their entries, since they are removed last.
+  const pendingFiles: Readonly<Record<string, string>> = Object.fromEntries([
+    ...Object.entries(receipt.files).filter(([path]) => !retired.some((old) => old.path === path)),
+    ...claimed.flatMap((asset) =>
+      digests(asset).map(([key, next]) => [
+        asset.before === asset.content ? key : key + pendingWrite,
+        next,
+      ]),
+    ),
+  ])
   const cache = join("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version)
   const expectedCache = pluginAssets.map(({ path, content }) => ({
     path: join(cache, path.slice(sourceRoot.length + 1)),
@@ -1559,6 +1613,16 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   let rootWrite: { before: string; after: string } | undefined
   let relinked = false
   let nativeRelease: string | undefined
+  let currentReceipt = beforeReceipt
+  const writeReceipt = (text: string) =>
+    store(home, receiptFile, currentReceipt, text).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          currentReceipt = text
+        }),
+      ),
+      Effect.uninterruptible,
+    )
   const backupRoot = join("holyagent", "setup-backups", randomUUID())
   const verifyActiveMarketplace = Effect.fn("verifyActiveCodexMarketplace")(function* () {
     const liveConfig = yield* read(home, "config.toml")
@@ -1645,6 +1709,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           lines.push(`+ Codex legacy skill: backup saved in ${backup}`)
         }
         yield* io(home, () => mkdir(home, { recursive: true, mode: 0o700 }))
+        yield* writeReceipt(receiptText(pendingFiles))
         if (beforeConfig === undefined) {
           const questions =
             freshProfile && rootOnlyPolicy === undefined && verifiedRootOnly(nativeRelease)
@@ -1699,10 +1764,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           )
           lines.push(`+ Codex instructions: backup saved in ${backupFile}`)
         }
-        for (const { path, content, owned } of replaced)
-          if (owned) yield* dropOwnedFile(home, path, content, "during setup")
         yield* checkPluginTree(home, sourceRoot, pluginAssets, true)
-        yield* store(home, receiptFile, beforeReceipt, nextReceipt)
       }),
     },
     ...(link.kind === "add" || relinkedConfig !== undefined
@@ -1761,14 +1823,15 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           {
             label: "Codex delegation",
             run: Effect.gen(function* () {
-              const marked = receiptText(true)
               const changed = yield* Effect.result(
                 Effect.gen(function* () {
-                  yield* store(home, receiptFile, nextReceipt, marked)
+                  preserveDelegation = true
+                  yield* writeReceipt(receiptText(pendingFiles))
                   yield* replaceProfileText(home, migration.before, migration.after).pipe(
-                    Effect.onError(() =>
-                      store(home, receiptFile, marked, nextReceipt).pipe(Effect.ignore),
-                    ),
+                    Effect.onError(() => {
+                      preserveDelegation = false
+                      return writeReceipt(receiptText(pendingFiles)).pipe(Effect.ignore)
+                    }),
                   )
                 }).pipe(Effect.uninterruptible),
               )
@@ -1779,8 +1842,8 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             }),
           },
         ]),
-    // Last, so the steps above that match the config byte for byte still do. It plans again from
-    // the live file, which a relink or a delegation repair may have changed.
+    // After those, so the steps above that match the config byte for byte still do. It plans again
+    // from the live file, which a relink or a delegation repair may have changed.
     ...(hostPlan.kind === "append"
       ? [
           {
@@ -1799,6 +1862,16 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           },
         ]
       : []),
+    // Last, so a run that fails or stops before it keeps the profiles an earlier version launches
+    // and a receipt that names every file.
+    {
+      label: "Codex setup record",
+      run: Effect.gen(function* () {
+        for (const { path, content, owned } of replaced)
+          if (owned) yield* dropOwnedFile(home, path, content, "during setup")
+        yield* writeReceipt(receiptText(nextFiles))
+      }),
+    },
   ]
   yield* Effect.forEach(steps, ({ label, run }, index) =>
     withSetupPhase({ index: index + 1, total: steps.length, label }, run),
@@ -1821,11 +1894,12 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             replaceProfileText(home, rootWrite.after, rootWrite.before, "AGENTS.md"),
           )
           if (restored._tag === "Success") {
-            if ((yield* read(home, receiptFile)) === nextReceipt) {
-              if (beforeReceipt !== undefined)
-                yield* store(home, receiptFile, nextReceipt, beforeReceipt).pipe(Effect.ignore)
-              // A new receipt that records the restored file is never treated as proof because its digest differs.
-            }
+            // The file is the earlier one again, so the write that is undone is no longer claimed.
+            const kept = Object.entries(pendingFiles).filter(
+              ([key]) =>
+                key !== `AGENTS.md${pendingWrite}` && key !== rootBlockReceipt + pendingWrite,
+            )
+            yield* writeReceipt(receiptText(Object.fromEntries(kept))).pipe(Effect.ignore)
             detail.push("Restored the previous AGENTS.md.")
           } else detail.push("AGENTS.md changed during setup; kept the newer file.")
         }
@@ -1957,11 +2031,13 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
     notes()
     return { ok: true, lines }
   }
-  const receipt = yield* receiptFor(text)
+  const recordedReceipt = yield* receiptFor(text)
   // Every path the receipt names that setup writes is checked before the first removal: an unsafe
   // entry (a `..` piece, a symlinked folder) stops the run with the profile untouched, not halfway.
   yield* Effect.forEach(
-    Object.keys(receipt.files).filter((path) => path !== rootBlockReceipt && ownedBySetup(path)),
+    Object.keys(recordedReceipt.files)
+      .map((key) => (key.endsWith(pendingWrite) ? key.slice(0, -pendingWrite.length) : key))
+      .filter((path) => path !== rootBlockReceipt && ownedBySetup(path)),
     (path) => inside(home, path),
     { discard: true },
   ).pipe(
@@ -1969,6 +2045,7 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
       fail(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`),
     ),
   )
+  const receipt = yield* settledReceipt(home, recordedReceipt)
   const heldBack = (path: string) =>
     path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`)
       ? config.includes(CODEX_MARKETPLACE)

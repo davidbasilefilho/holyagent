@@ -1,18 +1,22 @@
 import { expect, test } from "bun:test"
 import { writeFileSync } from "node:fs"
-import { readdir, realpath, rm } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { cp, readdir, realpath, rm } from "node:fs/promises"
+import { basename, dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
 import { CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN } from "../src/setup/codex/assets.ts"
-import { type CodexSetupOptions, setupCodex } from "../src/setup/codex/setup.ts"
+import { type CodexSetupOptions, setupCodex, undoCodex } from "../src/setup/codex/setup.ts"
 import { CODEX_STARTUP_MARKETPLACE, codexStartupFiles } from "../src/setup/codex/startup.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
 const roleName = "agents/holyagent-default-reader.toml"
 
-const probe = async (directory: string, onNativeVersion?: () => void) => {
+const probe = async (
+  directory: string,
+  onNativeVersion?: () => void,
+  native: { listFails?: boolean } = {},
+) => {
   const home = join(await realpath(directory), "profile")
   const sources = await Effect.runPromise(codexStartupFiles(home))
   const sourceRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
@@ -54,6 +58,7 @@ const probe = async (directory: string, onNativeVersion?: () => void) => {
           stdout:
             "Usage: codex plugin list [OPTIONS]\n\n      --marketplace <NAME>\n      --json\n",
         }
+      if (line.startsWith("codex plugin list") && native.listFails === true) return { exitCode: 23 }
       if (line.startsWith("codex plugin list"))
         return {
           stdout: JSON.stringify({
@@ -239,11 +244,120 @@ test("setup replaces the profiles named after a role: an unchanged one goes, an 
   }
 })
 
+/** The profile as an earlier version left it: its own AGENTS.md and one agent file, both recorded. */
+const earlierVersion = async (p: Awaited<ReturnType<typeof probe>>) => {
+  const receipt = join(p.home, "holyagent", "setup-v1.json")
+  const recorded = (await Bun.file(receipt).json()) as { files: Record<string, string> }
+  for (const path of Object.keys(recorded.files))
+    if (path.startsWith("agents")) {
+      delete recorded.files[path]
+      await rm(join(p.home, path))
+    }
+  const earlier = {
+    "AGENTS.md": "# HolyAgent\n\nThe root of an earlier version.\n",
+    [join("agents", "holyagent-worker-implementation.toml")]: 'name = "earlier"\n',
+  }
+  for (const [path, content] of Object.entries(earlier)) {
+    await Bun.write(join(p.home, path), content)
+    recorded.files[path] = Bun.CryptoHasher.hash("sha256", content, "hex")
+  }
+  await Bun.write(receipt, JSON.stringify(recorded))
+  return {
+    earlier,
+    receipt,
+    agents: async () => (await readdir(join(p.home, "agents"))).toSorted(),
+  }
+}
+
+test("an upgrade that fails after the profile files leaves every file to its receipt, for a rerun and for turning Codex off", async () => {
+  const fixture = await scratch("holyagent-codex-failed-upgrade-")
+  try {
+    const native = { listFails: true }
+    const p = await probe(fixture.directory, undefined, native)
+    const shipped = (await readdir(join(p.home, "agents"))).toSorted()
+    const { earlier, receipt, agents } = await earlierVersion(p)
+    await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
+      detail: expect.stringContaining("Restored the previous AGENTS.md"),
+    })
+    for (const [path, content] of Object.entries(earlier))
+      expect(await Bun.file(join(p.home, path)).text()).toBe(content)
+    expect(await agents()).toEqual(expect.arrayContaining(shipped))
+
+    // Turning Codex off instead of trying again takes the files of both versions.
+    const off = `${p.home}-off`
+    await cp(p.home, off, { recursive: true })
+    expect(await Effect.runPromise(undoCodex({ home: off, dryRun: false }))).toMatchObject({
+      ok: true,
+    })
+    expect(await readdir(join(off, "agents"))).toEqual([])
+    expect(await Bun.file(join(off, "AGENTS.md")).exists()).toBe(false)
+
+    // A later version ships another text, so what the failed run wrote is not what the rerun wants.
+    const current = await Bun.file(join(p.home, roleName)).text()
+    const older = `${current}# as another version wrote it\n`
+    const hash = (text: string) => Bun.CryptoHasher.hash("sha256", text, "hex")
+    await Bun.write(join(p.home, roleName), older)
+    await Bun.write(
+      receipt,
+      (await Bun.file(receipt).text()).replaceAll(hash(current), hash(older)),
+    )
+    native.listFails = false
+    expect(await p.setup({ dryRun: false })).toMatchObject({ ok: true })
+    expect(await Bun.file(join(p.home, roleName)).text()).toBe(current)
+    expect(await agents()).toEqual(shipped)
+    await Effect.runPromise(undoCodex({ home: p.home, dryRun: false }))
+    expect(await agents()).toEqual([])
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("an upgrade that stops between two profile files records those it wrote and never takes one a person made", async () => {
+  const fixture = await scratch("holyagent-codex-stopped-upgrade-")
+  try {
+    let own = ""
+    const mine = 'name = "my own reader"\n'
+    const p = await probe(fixture.directory, () => {
+      if (own !== "") writeFileSync(own, mine)
+    })
+    const shipped = (await readdir(join(p.home, "agents"))).toSorted()
+    const { earlier, agents } = await earlierVersion(p)
+    // Someone adds the last profile by hand after setup read the folder, which stops the run there.
+    const last = [...p.snapshot.keys()].findLast((path) => path.startsWith("agents"))!
+    own = join(p.home, last)
+    await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
+      detail: expect.stringContaining(own),
+    })
+    own = ""
+    expect((await agents()).length).toBeGreaterThan(Object.keys(earlier).length)
+
+    const off = `${p.home}-off`
+    await cp(p.home, off, { recursive: true })
+    const report = await Effect.runPromise(undoCodex({ home: off, dryRun: false }))
+    expect(await readdir(join(off, "agents"))).toEqual([basename(last)])
+    expect(await Bun.file(join(off, last)).text()).toBe(mine)
+    expect(report.lines.filter((line) => line.startsWith("~")).join()).toContain(last)
+
+    await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
+      detail: expect.stringContaining(last),
+    })
+    expect(await Bun.file(join(p.home, last)).text()).toBe(mine)
+    await rm(join(p.home, last))
+    expect(await p.setup({ dryRun: false })).toMatchObject({ ok: true })
+    expect(await agents()).toEqual(shipped)
+  } finally {
+    await fixture.remove()
+  }
+})
+
 test.each([
   ["hillclimb-iteration", "retired-codex-hillclimb"],
   ["ci-watch", "retired-codex-ci-watch"],
   ["holyagent-workflow", "retired-codex-holyagent-workflow"],
-])("setup migrates only the matching receipt-backed %s skill", async (name, fixtureName) => {
+  ["user-busy", "retired-codex-user-busy-0.4.0"],
+  ["user-busy", "retired-codex-user-busy-0.4.4"],
+  ["user-busy", "retired-codex-user-busy-0.5.0"],
+])("setup migrates only the matching receipt-backed %s skill of %s", async (name, fixtureName) => {
   const f = await scratch("holyagent-retired-codex-skill-")
   try {
     const p = await probe(f.directory)

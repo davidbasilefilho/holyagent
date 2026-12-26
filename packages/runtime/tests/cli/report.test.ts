@@ -66,11 +66,35 @@ describe("dispatchedCalls", () => {
     expect(keyOf({})).toBe(keyFor(null, null))
   })
 
-  test("differs per Assignment and per agent name", () => {
+  test("keys a launch on a heavier agent or at a higher effort than the printed one", () => {
+    const calls = dispatchedCalls(first, BRIEF, LAUNCH)
+    const keyFor = (agentType: string, effort: string, promptAgent = AGENT) =>
+      packageKey([
+        dispatchPrompt(first, promptAgent, BRIEF, PI_WORDS),
+        "assignment-a",
+        "sonnet",
+        agentType,
+        effort,
+        null,
+        null,
+        null,
+      ])
+    for (const key of [
+      keyFor("heavy-writer", "high"),
+      keyFor("heavy-writer", "xhigh"),
+      keyFor("heavy-writer", "xhigh", "heavy-writer"),
+      keyFor(AGENT, "xhigh"),
+    ])
+      expect(calls).toContainEqual({ id: "assignment-a", key })
+    // An agent of another kind did not run this Assignment.
+    expect(calls).not.toContainEqual({ id: "assignment-a", key: keyFor("heavy-reader", "xhigh") })
+  })
+
+  test("differs per Assignment and per launch", () => {
     const keys = [first, second].flatMap((item) =>
       dispatchedCalls(item, BRIEF, LAUNCH).map(({ key }) => key),
     )
-    expect(new Set(keys).size).toBe(4)
+    expect(new Set(keys).size).toBe(keys.length)
   })
 })
 

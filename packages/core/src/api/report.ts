@@ -2,6 +2,7 @@ import { basename, join } from "node:path"
 
 import { Effect, Schema } from "effect"
 
+import { Thinking } from "../config/schema.ts"
 import type { AcceptanceInput } from "../domain/acceptance.ts"
 import type { Assignment } from "../domain/assignment.ts"
 import { matchCriterion } from "../domain/criterion-match.ts"
@@ -12,7 +13,13 @@ import { type AgentHost, CLAUDE_WORDS, type HostWords, PI_WORDS } from "../domai
 import { normalizedKey } from "../domain/key.ts"
 import { methodLine } from "../domain/methods.ts"
 import { WHOLE_TREE } from "../domain/paths.ts"
-import { isHeadlessScreenAgent, routeFor, screenAgent, type ScreenForm } from "../domain/route.ts"
+import {
+  BASE_AGENTS,
+  isHeadlessScreenAgent,
+  routeFor,
+  screenAgent,
+  type ScreenForm,
+} from "../domain/route.ts"
 import {
   decodePiJournal,
   type ExpectedCall,
@@ -515,13 +522,15 @@ export const journalResults = (journal: string, source: string) =>
   })
 
 /**
- * The keys an Assignment's dispatched call can have in a `@tintinweb/pi-subagents` workflow
- * journal, made of the prompt that {@link dispatchPrompt} prints for the pi host (it names the agent
- * and the brief file, `briefPath`), the Assignment id as the label, the agent (with the screen
- * suffix of the machine's `form` for an Assignment that carries the screen capability), and the
- * model and effort as the dispatch printed them (`launch`, see `launchesOf`). The script passes no
- * isolation, gate, resume or schema. The first key names the role's base agent; the second names
- * the agent after the role, as a run of an earlier version did.
+ * The keys an Assignment's call can have in a `@tintinweb/pi-subagents` workflow journal, made of
+ * the prompt that {@link dispatchPrompt} prints for the pi host (it names the agent and the brief
+ * file, `briefPath`), the Assignment id as the label, the agent (with the screen suffix of the
+ * machine's `form` for an Assignment that carries the screen capability), and the model and effort.
+ * The script passes no isolation, gate, resume or schema. The first key is the call as the dispatch
+ * printed it (`launch`, see `launchesOf`). The root may launch another agent of the same kind or at
+ * another effort, on the printed model, so the rest are those calls, with the prompt naming the
+ * printed agent or the launched one. The agent after the role is among them, for a run of an
+ * earlier version. Every prompt and label holds the Assignment's id, so no key is another's.
  */
 export const dispatchedCalls = (
   assignment: Assignment,
@@ -530,18 +539,32 @@ export const dispatchedCalls = (
   form: ScreenForm = "normal",
 ): ReadonlyArray<ExpectedCall> => {
   const route = routeFor(assignment.roleTask)
-  return [route.baseAgent, route.agent].map((name) => {
-    const agent = assignment.screen === true ? screenAgent(name, form) : name
-    return {
+  const others = BASE_AGENTS.filter(
+    ({ kind, name }) => kind === route.agentKind && name !== route.baseAgent,
+  )
+  // Each launched agent with the one its prompt names.
+  const launches = [
+    { agent: route.baseAgent, printed: route.baseAgent },
+    ...others.flatMap(({ name }) => [
+      { agent: name, printed: route.baseAgent },
+      { agent: name, printed: name },
+    ]),
+    { agent: route.agent, printed: route.agent },
+  ]
+  const efforts = [launch.effort, ...Thinking.literals.filter((level) => level !== launch.effort)]
+  const named = (name: string) => (assignment.screen === true ? screenAgent(name, form) : name)
+  return launches.flatMap(({ agent, printed }) => {
+    const prompt = dispatchPrompt(assignment, named(printed), briefPath, PI_WORDS)
+    return efforts.map((effort) => ({
       id: assignment.id,
       key: journalKey({
-        prompt: dispatchPrompt(assignment, agent, briefPath, PI_WORDS),
+        prompt,
         label: assignment.id,
         model: launch.model,
-        agentType: agent,
-        effort: launch.effort,
+        agentType: named(agent),
+        effort,
       }),
-    }
+    }))
   })
 }
 
