@@ -65,8 +65,11 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a2f489274fbc13229",
     "model": "opus",
-    "effort": "low",
+    "effort": "high",
+    "tier": "heavy",
+    "kind": "writer",
     "dispatchedTier": "default",
     "raiseReason": "How a tier gets its model on each provider is an open design question across core, Pi, Codex, setup and the migration of existing settings",
     "startedAt": "2026-12-26T20:25:04.504Z"
