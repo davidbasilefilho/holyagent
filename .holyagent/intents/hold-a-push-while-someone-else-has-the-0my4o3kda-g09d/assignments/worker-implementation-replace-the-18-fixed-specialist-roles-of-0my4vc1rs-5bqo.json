@@ -1,0 +1,74 @@
+{
+  "id": "assignment-0my4vc1rs-5bqo",
+  "intentId": "intent-0my4o3kda-g09d",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "replace-the-18-fixed-specialist-roles-of",
+  "objective": "Replace the 18 fixed specialist roles of the Pi and Codex integrations with tiered base agents shaped by the brief, as the Claude integration has had since 0.5.0, and keep Pi and Codex working for people who already use them.",
+  "state": "Running",
+  "scope": [
+    "Why: the maintainer decided it for 0.5.0 and it was done only in Claude (commit 1599a57ff, 'replace fixed specialist roles with tiered base agents', with its follow-ups in packages/core/src/domain/route.ts: BASE_AGENTS, TIER_MODELS, the reader, writer, visual and inspector kinds). Fixed roles are a list the root has to choose from; a tiered agent takes its role from the brief, and the per-role method already ships as the `methods` skill in every family.",
+    "Pi and Codex today ship one agent, prompt and route per role task (packages/integrations/pi/src/agents.ts, specialists.ts and generate.ts, packages/integrations/codex/src/instructions.ts, packages/runtime/src/setup/codex, packages/core/src/pi, the `pi.routes` setting, the profiles, the mixed-provider choice and the routing evidence). Find every other place that depends on the role names, the docs included.",
+    "Findings so far, to check: models on Pi and Codex come from per-role routes with evidence per domain, so the open design question is how a tier and a kind get their model on each provider without inventing evidence. Prefer the design with the fewest new concepts, reuse the shared conduct and section code Claude's base agents already use, and explain the choice in the report."
+  ],
+  "constraints": [
+    "Maintainer (2026-12-11, verbatim): 'sim, light-specialists = soft-specialists. foi isso que quis dizer com base no tweet do theo, sem roles estritas'; 'o agent:heavy só realmente deve ser usado para tarefas que precisam dele mesmo'; 'os níveis default, light e heavy são exatamente esse tipo de guia + um guia de reasoning effort para cada um desses agentes'; 'o 0.5.0 é com foco no claude code, depois a gente faz o resto'; 'em vez de falar especificamente os números para o root, fala para qual tipo de coisa usar cada nível de agente e reasoning effort'. Maintainer (2026-12-26, verbatim, relayed): 'Manda as cinco', one of them being this change for 0.5.2.",
+    "Not everyone pays for more than one subscription: no default may need a second provider.",
+    "What an existing user configured keeps its meaning or is migrated with a clear message: `pi.routes` entries per role, installed Codex profiles, and records, resumed Intents or workflows that name an old agent. The files setup generated for the old roles are cleaned up only where setup can already prove they are its own and unchanged.",
+    "Routing evidence is refreshed only by docs/maintain/routing-data-refresh.md: change no benchmark row, estimate nothing.",
+    "Do not change the Claude agents' behavior, the hillclimb, design or orchestration review texts, or anything under packages/runtime/src/instructions beyond what this change needs: another branch edits the root, design-core, hillclimb and review texts now, and an open pull request (#511) adds a gemini-4 family and the agy integration.",
+    "Read AGENTS.md and load the `requirements` skill of the repository (.claude/skills/requirements) before changing a requirement, and instruction-writing for text a model reads. Rebuild with mise (`export PATH=/tmp/claude-0/s/708598523834/scratchpad/bin:$PATH`, then `bunx --no-install mise run build`, `verify:static`, and `test:impact -- --base origin/next` once at the end); the full suite is left to CI. Bun tests run outside mise can fail for reasons that are not yours. Commit nothing: the root commits."
+  ],
+  "criteria": [
+    {
+      "text": "Pi and Codex ship tiered base agents (light, default and heavy by kind) whose role comes from the brief, and no fixed per-role agent, with readers unable to edit files wherever the host can enforce it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "assignment dispatch, the root's routing text and the launch checks on Pi and Codex name a launchable base agent for every role task",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing settings, installed profiles and records that name an old role keep working or are migrated with a message that says what changed",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests that fail without the change cover the generated agents, dispatch and the migration, and the obsolete per-role tests are removed",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "build, verify:static and test:impact pass on the final tree and the generated output is current",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "The docs say how a tier gets its model on Pi and Codex, and the change removes more per-role code than it adds",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts",
+    "README.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-26T20:25:04.504Z"
+  },
+  "createdAt": "2026-12-26T20:25:04.504Z"
+}
