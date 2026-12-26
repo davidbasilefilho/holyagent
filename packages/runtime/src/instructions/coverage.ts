@@ -1880,7 +1880,7 @@ const REVISED: Readonly<
       phrase: "Fix a bug, warning or stale local state you meet",
     },
     "R-SOLVE": {
-      section: "root/task-list.md",
+      section: "root/skills.md",
       phrase: "is where solving starts, not a result to hand over",
     },
     "R-REPEAT": {
@@ -1974,7 +1974,7 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
@@ -2068,7 +2068,7 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
@@ -2166,7 +2166,7 @@ const REVISED: Readonly<
       phrase: "Your first tool call in this session is Read of",
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
