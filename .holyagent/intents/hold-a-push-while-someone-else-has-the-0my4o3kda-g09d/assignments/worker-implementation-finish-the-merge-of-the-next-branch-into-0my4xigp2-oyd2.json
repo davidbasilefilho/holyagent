@@ -1,0 +1,44 @@
+{
+  "id": "assignment-0my4xigp2-oyd2",
+  "intentId": "intent-0my4o3kda-g09d",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "finish-the-merge-of-the-next-branch-into",
+  "objective": "Finish the merge of the next branch into the tiered agents, and give the Antigravity CLI (agy) integration the same ten base agents",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Same constraints as the assignment this follows"
+  ],
+  "criteria": [
+    {
+      "text": "The merge keeps both sides: agy support, the T3 Code rules and the new instruction texts, and the tiered agents on Pi and Codex",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "agy ships the ten base agents and no agent per role, its heavy tier replacing the -heavy copies, and dispatch, setup and docs name them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "build, verify:static and test:impact against origin/next pass on the final tree",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0my4vc1rs-5bqo",
+  "createdAt": "2026-12-26T21:26:03.014Z"
+}
