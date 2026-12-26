@@ -9,7 +9,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./gcfemrbv.js";
+} from "./vjftby7v.js";
 import {
   fillPackageRoot
 } from "./rxx1exv3.js";
