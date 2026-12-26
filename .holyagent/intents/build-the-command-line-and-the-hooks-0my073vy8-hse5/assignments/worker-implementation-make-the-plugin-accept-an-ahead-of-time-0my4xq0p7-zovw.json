@@ -1,0 +1,71 @@
+{
+  "id": "assignment-0my4xq0p7-zovw",
+  "intentId": "intent-0my073vy8-hse5",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "make-the-plugin-accept-an-ahead-of-time",
+  "objective": "Make the plugin accept an ahead-of-time build whose checksums CI recorded in an immutable tag, so nobody commits checksums and they never go stale",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "The work is on branch release/0.5.2/feat/aot-builds: pull request #547 with a merge of origin/next started. Resolve generated files only by rebuilding them. Do not commit, push, or edit under .git/ or .holyagent/",
+    "Decided design; report a flaw you find in it. Committing the checksums to dev would start a second full validation and npm publication for each change of the scripts and would split next from dev. The repository already forbids updating or deleting tags named holyagent-*, for everyone, and allows creating one. So the job of aot.yml that holds contents: write creates the tag holyagent-aot-<id>, which points at a commit with no parent whose tree holds only builds.json, and the release with the packed programs uses that same tag. The first record of an id is the only one there can be",
+    "The scripts of the plugin carry only the id of their own JavaScript, computed when the plugin is built and so always current, in place of the checksums. The background download reads https://raw.githubusercontent.com/davidbasilefilho/holyagent/holyagent-aot-<id>/builds.json, decodes it with Effect Schema (exact keys, the id it asked for, URLs of that release only), then fetches and checks the program as today. The launcher stays as fast as it is, never reads the network, and falls back to JavaScript whenever anything is missing, unreadable or does not match",
+    "next and dev are usually the same commit and both pushes start the workflow: one builds and the other finds the record. An existing tag is success, never an overwrite; a tag whose release is missing or incomplete, after a run that stopped halfway, has to be finished by a rerun with programs that match the record",
+    "Remove what this replaces: aot-builds.json, aot:pin, its docs and tests. Keep the defences of the earlier security review (clean-up only of its own files, damaged files, BUN_OPTIONS, a linked folder)"
+  ],
+  "criteria": [
+    {
+      "text": "With a recorded build that fits, the hooks and the command line start from it; with none, a damaged one, another Bun or a refused record they run the JavaScript with the same output",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The workflow is safe to run twice at once, to rerun after any step stopped, and on dev and next at one commit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The launcher, the download and the record are tested on their error paths, and scripts/workflows.test.ts covers the new permissions",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The start time of the launcher is measured before and after on this machine, 30 runs each",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "build, verify:static and test:impact -- --base origin/next pass on the final tree, run one at a time through mise",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "docs/maintain/aot-builds.md describes the new design plainly and briefly, with who can publish a build and what still has to be trusted",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts",
+    ".github",
+    "mise.toml",
+    ".oxlintrc.json"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-26T21:31:55.531Z"
+  },
+  "createdAt": "2026-12-26T21:31:55.531Z"
+}
