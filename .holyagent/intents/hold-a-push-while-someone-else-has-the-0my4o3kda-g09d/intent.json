@@ -17,7 +17,10 @@
     "HolyAgent thinks of waste such as an extra CI run by itself and settles it in the implementation, by default. In the maintainer's words: \"e esse tipo de coisa tem sempre que ser pensada sem eu ter que falar e já arrumada na implementação\"",
     "The Claude integration tells the agent the context it has left and the time that passed, after weighing the article \"Unhobbling agent harnesses\" and the counter Claude Code ships switched off. In the maintainer's words: \"avalie ambos / talvez aquele artigo do claude code que falava pra fazer isso e talvez mais outra coisa seja útil / talvez seja bom fazer isso na integração do claude apenas por enquanto\". It is also his example of a request left aside when a new one came.",
     "The reconcile App records the checksums of the compiled files of #547 by itself. In the maintainer's words: \"Deixa com o App\"",
-    "The design skills ask for a look at similar products before designing, and for a note of what was tried so the same look does not repeat, with no drawn layouts and no minimum of sections. In the maintainer's words: \"pode colocar\""
+    "The design skills ask for a look at similar products before designing, and for a note of what was tried so the same look does not repeat, with no drawn layouts and no minimum of sections. In the maintainer's words: \"pode colocar\"",
+    "Maintainer (2026-12-26T20:18Z and 20:20Z, verbatim, relayed): 'Manda as cinco' / 'pode mandar tudo corrigido', five changes for 0.5.2: (1) real context and time in the Claude integration, (2) no more fixed roles in Pi and Codex, as he decided for 0.5.0, (3) hillclimb, as he corrects it below, (4) cut old rules made for older models, only where real cases get no worse, (5) pull request review: rethink the approach when serious findings do not end",
+    "Maintainer (2026-12-26T20:19Z, verbatim, relayed), on the hillclimb: 'então a ideia é generalizar as minhas correções em ideias gerais de design bom né? / não é melhorar no exemplo / obviamente né'",
+    "Maintainer (2026-12-26T20:21Z, verbatim, relayed): 'era pra ter sido isso desde o começo do benchmark / e generalizar ganhos e redução de custos/riscos é na maioria das vezes algo bom. contextual, mas enfim'"
   ],
   "revision": 3,
   "state": "Open",
