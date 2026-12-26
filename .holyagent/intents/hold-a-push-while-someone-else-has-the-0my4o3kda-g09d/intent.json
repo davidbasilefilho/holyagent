@@ -8,9 +8,13 @@
     "Maintainer (2026-12-26T16:59Z, verbatim, relayed): 'também quero que entenda o que te fez entender errado tantas vezes e passar pra sessão do holyagent tentar resolver'",
     "Maintainer (2026-12-26T16:56Z, verbatim, relayed): 'btw tem coisa que não precisa ser pergunta / porque daí para o processo introduzindo fricção'",
     "Maintainer (2026-12-26T17:00Z, verbatim, relayed): 'eu falei nesse momento / as versões do dev e next vão mudar / é pra fazer trabalhos em versões diferentes pra melhorar a latência / porque tá demorando muito o 0.5.1 e o 0.5.2 eu não quero que demore muito também'",
-    "Maintainer (2026-12-26T17:06Z, verbatim, relayed): 'seria bom ter duas sessões, uma pro dev e uma pro next né? o que acha?', then 'Abre assim': one session closes 0.5.1 on next, this one goes on with 0.5.2 on dev, and the new benchmark round moves to 0.5.2."
+    "Maintainer (2026-12-26T17:06Z, verbatim, relayed): 'seria bom ter duas sessões, uma pro dev e uma pro next né? o que acha?', then 'Abre assim': one session closes 0.5.1 on next, this one goes on with 0.5.2 on dev, and the new benchmark round moves to 0.5.2.",
+    "btw sempre que ir falando coisa não é pra mudar de alvo tá / tive esse problema com as sessões antigas do pengvin / é pra alterar/remover/adicionar ao escopo dependendo do pedido / se você ver as sessões antigas vai ver eu falando uma coisa, percebendo outra, já falando, e o agente foi deixando de lado",
+    "outra coisa: ir pra dev, next ou qualquer branch que não é a principal ou com release não tem problema na maior parte dos casos. tem que afrouxar de maneira segura",
+    "a branch errada / eu já reclamei dezenas talvez centenas de vezes isso em sessão da nuvem (no work on the platform's claude/* branches)",
+    "se puder usar essas nomenclaturas pra sessões cloud: projeto versão/experimento/feature (branch alvo)"
   ],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "status": "#548 is merged into dev. Open into dev: the fix that makes intent update --requirement add to the list instead of replacing it (on 2026-12-26 it wiped the 135 requirements of the 0.5.1 Intent, restored from Git the same hour); merge by squash when its checks pass. Next: see the push rule work in a long session (six short replays held the push with the old text as well, so they prove nothing about it); the new benchmark round, moved here from 0.5.1. #511 no longer has to wait for 0.5.1: it needs dev merged in, with conflicts in the hooks and tests, and waits for the maintainer's yes to push to its branch. #547 waits for who records the checksums.",
   "ship": "0.5.2",
