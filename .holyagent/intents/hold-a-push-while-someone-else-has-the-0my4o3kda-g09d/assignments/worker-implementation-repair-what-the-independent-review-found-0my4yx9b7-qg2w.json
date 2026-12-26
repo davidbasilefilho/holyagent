@@ -10,7 +10,7 @@
   },
   "slug": "repair-what-the-independent-review-found",
   "objective": "Repair what the independent review found in the move from the fixed roles to the ten agents",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -54,7 +54,44 @@
     "model": "opus",
     "effort": "low",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-26T22:05:32.899Z"
+    "startedAt": "2026-12-26T22:05:32.899Z",
+    "finishedAt": "2026-12-26T22:18:01.789Z"
+  },
+  "result": "result: All four review findings are repaired in /home/user/holyagent-tiers, uncommitted and unstaged on 38125e578. Build, static checks and the tests of the touched paths pass. The full suite is left to CI. No real Codex, agy or Pi was run: Codex was a stand-in command, agy and Pi were covered by tests and the command line only.\n\nchanged (in /home/user/holyagent-tiers):\n- Codex: packages/runtime/src/setup/codex/setup.ts\n- agy:\n  - packages/core/src/domain/launch.ts\n  - packages/core/src/api/host-route.ts\n  - packages/core/src/api/assignment.ts\n  - packages/core/src/setup/agy-folders.ts (new; the two functions that find the plugin folders, moved out of the runtime so core can use them)\n  - packages/runtime/src/setup/agy/setup.ts\n  - packages/runtime/src/setup/agy/assets.ts\n- Pi reports: packages/core/src/api/report.ts\n- Docs: docs/guide/routing.md, docs/guide/setup-surfaces.md, docs/pi/orchestration.md\n- Tests: packages/runtime/tests/setup-codex-managed-conflicts.test.ts, packages/runtime/tests/agy-host.test.ts, packages/runtime/tests/cli/report.test.ts, packages/integrations/agy/tests/plugin.test.ts, and three new fixtures packages/runtime/tests/fixtures/retired-codex-user-busy-{0.4.0,0.4.4,0.5.0}.md\n- Generated: packages/integrations/{claude,pi}/dist, rebuilt. 33 chunk files in the Claude dist changed name, so they show as deleted plus untracked; record both.\n\nHow each repair works:\n1. Codex upgrade.\n   - Before the first profile write, setup stores a receipt that keeps every old digest and adds each new one under `<path>#pending`.\n   - The next setup run, or turning Codex off, settles each pending entry by the text that is on disk.\n   - The old role profiles are removed, and the final receipt written, in a new last step (\"Codex setup record\").\n   - When AGENTS.md is rolled back, only its own pending entries are dropped.\n   - A file that matches neither digest is kept and named.\n2. agy.\n   - `holyagent-<old role>-heavy` is read as the heavy agent of that role's kind.\n   - Dispatch names the old agent, with a note to run `holyagent setup agy` and start a new conversation, when no plugin folder has the new agent and one has the old.\n   - It looks in the user's folder and in T3 Code's account folders together, because setup refreshes them in one run.\n3. user-busy. The four digests it ever shipped with are now in `retiredSkillDigests`: three from stable releases 0.4.0 to 0.5.0 and one from 0.4.5 development builds. I compared the Codex file catalogs of all release tags with today's; no other shipped skill is missing.\n4. Pi reports. `assignment reports` now matches any agent of the same kind at any effort on the printed model, with the prompt naming the printed or the launched agent. This also covers a lighter agent.\n\nchecks:\n- `mise run build` -> 0\n- `mise run verify:static` (type-check, lint, format, node tests) -> 0, no type errors in 1,057 files\n- `bun test` on all setup-codex-*, setup-integration-off, agy-host, host-launch, codex-host, launch-record, pi-reports-e2e, cli/report, packages/integrations/agy and packages/integrations/codex -> 0; 280 pass, 8 skip, 0 fail, 19 files\n- New tests on an unpacked copy of 38125e578 -> 7 fail, 19 pass; all 7 are the new cases\n- Upgrade from the real shipped setup programs of 0.4.0, 0.4.3, 0.4.5, 0.5.0 and 0.5.1, with the stand-in `codex`:\n  - With `codex plugin add` exiting 23, the upgrade exits 1 with 28 agent files. `settings set codex.enable false` then leaves no agent file and no AGENTS.md.\n  - Rerunning setup instead exits 0 with exactly the ten new profiles and no pending entries.\n  - An edited user-busy (0.4.0 to 0.5.0) stops setup with \"Kept edited or unowned legacy skill user-busy\", and the file is unchanged.\n- Setup from 0.5.1 killed with SIGKILL during `codex plugin add` -> turning Codex off leaves nothing of ours, and a rerun exits 0. With a person's own notes around the managed block, the notes survive, including a line added after the kill.\n- Full suite: not run, left to CI.\n\nTests:\n- Added:\n  - two Codex upgrade tests: one fails after the profile files, one stops between two profile files while a person adds one\n  - three user-busy rows in the existing retired-skill table\n  - one agy test for an earlier plugin and its heavy copy\n  - one Pi test for heavier agents and higher efforts\n- Changed:\n  - In cli/report.test.ts, \"differs per Assignment\" asserted exactly 4 keys. It now asserts that all keys are unique, because one Assignment has more keys.\n  - plugin.test.ts only changes where it imports `agyUserTarget` from.\n- Removed: none.\n\nblockers: none\nquestions: none\nnotes:\n- An edited user-busy stops the whole upgrade until the person reviews it, as the other retired skills already do. I kept that behavior.\n- On Pi, a launch on another model than the printed one is still `unmatched`. The orchestration skill says to keep the printed model when going heavier, but it also allows a \"lighter model\" for bounded work, so those reports can still be lost. docs/pi/orchestration.md now says another model is not matched.\n- After a failed upgrade, a home holds both the old and the new agent files until setup is rerun or Codex is turned off. This is intended, since the restored AGENTS.md goes with the old ones.\n- Not tested: dispatch from a stale plugin in a T3 Code account folder. The test covers the user's folder; the T3 Code lookup is the moved existing function.\n\nevidence:\n1: The tests \"an upgrade that fails after the profile files…\" and \"an upgrade that stops between two profile files…\" fail on 38125e578 and pass now. The first reruns over a profile text that differs from the shipped one, standing in for a later version. The second shows a person's own profile kept and named. The upgrade runs from five real releases and the SIGKILL runs above agree.\n2: `assignment record <id> --agent x --type holyagent-worker-debugging-heavy` exits 2 on 38125e578 and 0 now. The agy-host test shows it recorded as tier heavy, kind writer, and shows a plugin holding only the old agent getting `holyagent-worker-debugging` with a note naming `holyagent setup agy`.\n3: Real 0.4.0, 0.4.3, 0.4.5 and 0.5.0 homes upgrade with exit 0, and an edited user-busy is kept unchanged. The three new table rows, with fixtures that match the shipped digests, fail on 38125e578 and pass now.\n4: The cli/report test matches `heavy-writer` at the printed and a higher effort, and `default-writer` at a higher effort, against keys computed by the Pi package's formula. It refuses an agent of another kind. It fails on 38125e578 and passes now. Checked at key level, not with a live Pi workflow.\n5: Each repair's new tests were seen failing on 38125e578 (7 fail). The agy test stops there at its dispatch assertion, so the heavy-name half was shown failing with the command in line 2. The tests of the touched paths pass: 280 pass, 8 skip, 0 fail.\n",
+  "acceptance": {
+    "revision": 3,
+    "rationale": "New tests fail on 38125e578 and pass now; upgrades ran from five real releases",
+    "criteria": [
+      {
+        "criterion": "A Codex upgrade that fails or stops after the profile step leaves no file that turning Codex off neither removes nor names, and a rerun of this or a later version repairs it",
+        "support": "The tests \"an upgrade that fails after the profile files…\" and \"an upgrade that stops between two profile files…\" fail on 38125e578 and pass now. The first reruns over a profile text that differs from the shipped one, standing in for a later version. The second shows a person's own profile kept and named. The upgrade runs from five real releases and the SIGKILL runs above agree."
+      },
+      {
+        "criterion": "On agy, an old name ending in -heavy is recorded as the heavy agent of its kind, and a plugin set up before this change gets an agent it has, with a note to rerun setup",
+        "support": "`assignment record <id> --agent x --type holyagent-worker-debugging-heavy` exits 2 on 38125e578 and 0 now. The agy-host test shows it recorded as tier heavy, kind writer, and shows a plugin holding only the old agent getting `holyagent-worker-debugging` with a note naming `holyagent setup agy`."
+      },
+      {
+        "criterion": "Codex homes set up by 0.4.0, 0.4.5 and 0.5.0 upgrade when user-busy is as shipped, and an edited one is kept",
+        "support": "Real 0.4.0, 0.4.3, 0.4.5 and 0.5.0 homes upgrade with exit 0, and an edited user-busy is kept unchanged. The three new table rows, with fixtures that match the shipped digests, fail on 38125e578 and pass now."
+      },
+      {
+        "criterion": "On Pi, assignment reports matches an agent launched heavier than the printed one",
+        "support": "The cli/report test matches `heavy-writer` at the printed and a higher effort, and `default-writer` at a higher effort, against keys computed by the Pi package's formula. It refuses an agent of another kind. It fails on 38125e578 and passes now. Checked at key level, not with a live Pi workflow."
+      },
+      {
+        "criterion": "Each repair has a test seen failing before it, and existing tests of the paths touched pass",
+        "support": "Each repair's new tests were seen failing on 38125e578 (7 fail). The agy test stops there at its dispatch assertion, so the heavy-name half was shown failing with the command in line 2. The tests of the touched paths pass: 280 pass, 8 skip, 0 fail."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 224,
+    "cacheRead": 23971998,
+    "cacheWrite": 1588437,
+    "output": 218741,
+    "calls": 110,
+    "apiEquivalentUsd": 21.877612
   },
   "createdAt": "2026-12-26T22:05:32.899Z"
 }
