@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0my4zdbsc-5tj9",
+  "intentId": "intent-0my4o3kda-g09d",
+  "intentRevision": 3,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "code reviewer",
+    "kind": "reader",
+    "focus": "the repairs of the ten agents"
+  },
+  "slug": "second-round-judge-the-last-commit-of",
+  "objective": "Second round: judge the last commit of release/0.5.2/feat/tiered-agents (38125e578..HEAD) against the findings of the first round",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only: nothing changes in the work tree or in a real home; trials run in temp folders"
+  ],
+  "criteria": [
+    {
+      "text": "Both blockers of the first round are gone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The repair deletes, overwrites or loses no file a person made or changed, however the upgrade is stopped or repeated",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0my4yx9b7-qg2w"
+  ],
+  "followUpOf": "assignment-0my4yf44o-51bw",
+  "createdAt": "2026-12-26T22:18:02.605Z"
+}
