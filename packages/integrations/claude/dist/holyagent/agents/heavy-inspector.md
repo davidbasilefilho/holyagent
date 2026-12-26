@@ -3,7 +3,7 @@
 name: heavy-inspector
 description: "Use only for visual review that needs more thought: hard trade-offs across many screens or states. Reads, searches and drives a browser or the screen to inspect renders; cannot edit files or run commands. Runs on opus like default, at a higher effort; the brief names the role."
 model: opus
-effort: high
+effort: medium
 tools: Read, Skill, Grep, Glob, ToolSearch, mcp__t3-code__*, mcp__computer-use__*, mcp__claude-in-chrome__*, mcp__Claude_Browser__*
 ---
 

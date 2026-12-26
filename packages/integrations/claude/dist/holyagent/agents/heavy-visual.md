@@ -3,7 +3,7 @@
 name: heavy-visual
 description: "Use only for visual work that needs more thought: hard trade-offs across many screens or states. Edits files inside its ownership paths and drives a browser or the screen to inspect renders. Runs on opus like default, at a higher effort; the brief names the role."
 model: opus
-effort: high
+effort: medium
 tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob, ToolSearch, mcp__t3-code__*, mcp__computer-use__*, mcp__claude-in-chrome__*, mcp__Claude_Browser__*
 ---
 

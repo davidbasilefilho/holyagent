@@ -566,7 +566,7 @@ The root runs on Opus. To use Sonnet, change what Claude Code's `opus` alias mea
 ```
 
 - Run `/status` to confirm the active model.
-- Everything that uses the `opus` alias changes too. The `default` and `heavy` specialists then run on Sonnet, at the efforts chosen for Opus (`low` and `high`). The `light` ones already do.
+- Everything that uses the `opus` alias changes too. The `default` and `heavy` specialists then run on Sonnet, at the efforts chosen for Opus (`low` and `medium`). The `light` ones already do.
 - Setup has already written `xhigh` for Sonnet. Change it with `/effort`.
 
 For one session, `/model sonnet` is enough. The variable is more reliable because it applies from the start.

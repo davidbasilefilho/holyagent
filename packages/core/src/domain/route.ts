@@ -155,13 +155,30 @@ export const TIER_MODELS = {
 } as const satisfies Readonly<Record<Tier, AgentModel>>
 
 /**
+ * The root's effort per model, which only a per-model `modelSettings` entry sets: Claude Code
+ * ignores the root agent's own `effort` on the main thread, a plugin cannot ship settings, and a
+ * top-level `effortLevel` does not apply to Opus 5.5 and later. Opus 5.6 (what `opus` resolves to)
+ * runs the root at medium, Opus 5.5 and Fable 5.2 at high, and Sonnet 5.6 and 5.5, the lighter
+ * roots, at xhigh. An explicit setup run writes each, replacing a different value; between runs
+ * nothing reverts it, so the model and the effort stay the user's to change.
+ */
+export const ROOT_EFFORTS = {
+  "claude-opus-5-6": "medium",
+  "claude-opus-5-5": "high",
+  "claude-fable-5-2": "high",
+  "claude-sonnet-5-6": "xhigh",
+  "claude-sonnet-5-5": "xhigh",
+} as const
+
+/**
  * The effort each tier runs at when its launch passes none. The agent files, the route table and
- * the launch record all read it, so a launch without an effort is recorded as it really ran.
+ * the launch record all read it, so a launch without an effort is recorded as it really ran. Heavy
+ * always runs at the root's effort for its model, so the two move together.
  */
 export const TIER_EFFORTS = {
   light: "low",
   default: "low",
-  heavy: "high",
+  heavy: ROOT_EFFORTS["claude-opus-5-6"],
 } as const satisfies Readonly<Record<Tier, Effort>>
 
 /**
@@ -304,7 +321,8 @@ const EDITING: ReadonlySet<AgentKind> = new Set<AgentKind>(["writer", "visual"])
  * The tiers are the maintainer's decision of 2026-12-22, on the Coding Agent Index per effort
  * (estimated below max and for the 5.6 models) and the MyPriors plan cost per task: Sonnet 5.6 at
  * low has 52.2 for $0.0066, above Haiku 5.5 at xhigh (37.9 for $0.0142), and Opus 5.6 has 63.2 at
- * low for $0.0126 and 64.2 at high for $0.0192. The derivation and the per-role records are in
+ * low for $0.0126. On 2026-12-26 the maintainer moved heavy from high (64.2 for $0.0192) to the
+ * root's effort, medium now (63.4 for $0.0142). The derivation and the per-role records are in
  * docs/reference/routing-evidence.md.
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {

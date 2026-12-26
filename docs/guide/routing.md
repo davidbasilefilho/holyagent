@@ -19,7 +19,7 @@ A specialist is a **kind** of agent at a **tier**. The kind says what it may do,
 | --------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `light`   | Sonnet at low  | Bounded work that is easy to check: a lookup, an edit at listed places, a build, a capture                                                            |
 | `default` | Opus at low    | Ordinary work that needs judgment: implementation, debugging, a review, research, visual work                                                         |
-| `heavy`   | Opus at high   | Work that repays more thought: a design with trade-offs, a subtle bug across parts, a review where a miss is costly, an open-ended performance target |
+| `heavy`   | Opus at medium | Work that repays more thought: a design with trade-offs, a subtle bug across parts, a review where a miss is costly, an open-ended performance target |
 
 That makes ten agents. The name to launch is `holyagent:default-writer` on Claude Code, `default-writer` on Pi and `holyagent-default-writer` on Codex and `agy`. The brief says which role the agent takes. `visual` and `inspector` have no light tier. [The evidence](../reference/routing-evidence.md#claude-code) says how far the numbers support these choices.
 
@@ -70,7 +70,7 @@ A member's model is never chosen by the council. It is the one that member's own
 | `review`          | The matching reviewer: the Assignment's own role when it is a review, `Reviewer.visual` for `Worker.visual`, and `Reviewer.code` for everything else |
 | `opine`           | The root                                                                                                                                             |
 
-Claude Code answers from its tiers, with Opus at `high` for the root. Pi answers from `pi.routes`, its enabled providers and `pi.profile`. Codex answers from the row of the role in its route table (`packages/core/src/pi/codex/routes.ts`), always in the `normal` profile. A role with no route gets that integration's default.
+Claude Code answers from its tiers, with Opus at `medium` for the root. Pi answers from `pi.routes`, its enabled providers and `pi.profile`. Codex answers from the row of the role in its route table (`packages/core/src/pi/codex/routes.ts`), always in the `normal` profile. A role with no route gets that integration's default.
 
 While the council is on, `plan` and `assignment dispatch` print the members that take part as `council`, and the ones left out, with the reason, as `councilSkipped` ([the CLI](agent-cli-output.md#the-council)). [The council page](council.md) explains how a member runs.
 

@@ -3,9 +3,9 @@ import {
   agentPurpose,
   BASE_AGENTS,
   type BaseAgent,
+  ROOT_EFFORTS,
   type Tier,
 } from "@holyagent/core/domain/route.ts"
-import { ROOT_EFFORTS } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
 import {

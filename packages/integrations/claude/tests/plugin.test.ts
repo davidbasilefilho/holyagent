@@ -21,9 +21,10 @@ import {
   routeFor,
   ROUTES,
   TIER_MODELS,
+  ROOT_EFFORTS,
 } from "../../../core/src/domain/route.ts"
 import { PLUGIN_VERSION_FILE } from "../../../core/src/setup/plugin-copy.ts"
-import { CLOUD_SETUP_COMMAND, ROOT_EFFORTS } from "../../../core/src/setup/settings.ts"
+import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import { ROOT_CORE_FILES } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
 import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.6/root-core.ts"
@@ -645,14 +646,14 @@ describe("agents", () => {
     const launches: Record<string, string> = {
       "light-reader": "sonnet low",
       "default-reader": "opus low",
-      "heavy-reader": "opus high",
+      "heavy-reader": "opus medium",
       "light-writer": "sonnet low",
       "default-writer": "opus low",
-      "heavy-writer": "opus high",
+      "heavy-writer": "opus medium",
       "default-visual": "opus low",
-      "heavy-visual": "opus high",
+      "heavy-visual": "opus medium",
       "default-inspector": "opus low",
-      "heavy-inspector": "opus high",
+      "heavy-inspector": "opus medium",
     }
     expect(Object.keys(launches).toSorted()).toEqual(SPECIALISTS.toSorted())
     for (const entry of BASE_AGENTS) expect(entry.model).toBe(TIER_MODELS[entry.tier])

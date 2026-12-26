@@ -193,11 +193,11 @@ describe("a launch on Pi or Codex is printed with that host's model and effort",
   test("Claude Code: the tier's alias and effort, with no host", async () => {
     const id = await recorded("claude", "agent-1", "--type", "holyagent:heavy-writer")
     expect(await printed("claude", id)).toEqual(
-      everywhere("heavy-writer opus high", {
+      everywhere("heavy-writer opus medium", {
         tier: "heavy",
         kind: "writer",
         model: "opus",
-        effort: "high",
+        effort: "medium",
       }),
     )
   })

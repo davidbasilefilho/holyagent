@@ -3,7 +3,7 @@
 name: heavy-writer
 description: "Use only for work that needs more thought: a design with trade-offs across components, an open-ended performance target, or a subtle cross-cutting bug. Reads and edits files inside its ownership paths. Runs on opus like default, at a higher effort; the brief names the role."
 model: opus
-effort: high
+effort: medium
 tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob
 ---
 
