@@ -1079,6 +1079,10 @@ const EVIDENCE_AND_STEERING = {
     section: "root/evidence-and-steering.md",
     phrase: "original wording",
   },
+  "R-LESSON-PLACE": {
+    section: "root/evidence-and-steering.md",
+    phrase: "goes into no file of the project",
+  },
 } as const satisfies Record<string, Coverage>
 
 const HILLCLIMB = "skills/hillclimb/SKILL.md"
@@ -1154,6 +1158,10 @@ const CONSOLIDATED = {
   "R-HILLCLIMB-MEASURE": {
     section: HILLCLIMB,
     phrase: "shows the present state against the starting one",
+  },
+  "R-HILLCLIMB-QUALITY": {
+    section: HILLCLIMB,
+    phrase: "watch what the change could worsen and a number does not show",
   },
   "R-HILLCLIMB-WHOLE": {
     section: HILLCLIMB,
