@@ -27,16 +27,14 @@ export function Avatar({
       aria-hidden
       className="inline-flex shrink-0 overflow-hidden rounded-full"
       style={{ width: size, height: size }}>
-      {image !== null && (
-        <Base.Image
-          src={sized(image, size)}
-          alt=""
-          width={size}
-          height={size}
-          referrerPolicy="no-referrer"
-          className="size-full object-cover"
-        />
-      )}
+      <Base.Image
+        src={image === null ? undefined : sized(image, size)}
+        alt=""
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        className="size-full object-cover"
+      />
       <Base.Fallback className="inline-flex">
         <IconUserCircle size={size} />
       </Base.Fallback>

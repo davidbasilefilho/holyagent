@@ -110,7 +110,9 @@ export function SessionControl() {
         </Button>
       }>
       <div className="flex items-center gap-3">
-        {signedIn && <Avatar image={session.user?.image ?? null} size={40} />}
+        <span className={signedIn ? "contents" : "hidden"}>
+          <Avatar image={session.user?.image ?? null} size={40} />
+        </span>
         <p className="t-body text-ink-2">
           {signedIn
             ? role
