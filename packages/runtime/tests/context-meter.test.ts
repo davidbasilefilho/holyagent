@@ -68,6 +68,12 @@ describe("the context meter", () => {
     )
   })
 
+  test("the root text agy is sent to read fits the reads it is asked for", () => {
+    const row = rowOf("gemini-4")
+    expect(row.harness).toBe("agy")
+    expect(row.withinLimit).toBe(true)
+  })
+
   test("reports the room left or the excess of each row, and keeps Claude within its limit", () => {
     expect(rowOf("claude-5.6").withinLimit).toBe(true)
     const text = renderMeterText(meter)

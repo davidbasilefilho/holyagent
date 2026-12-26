@@ -19,7 +19,7 @@ export class InstructionsError extends Data.TaggedError("InstructionsError")<{
 }
 
 /** The shape of a requirement id: `R-` and one or more dash-separated upper-case words. */
-export const REQUIREMENT_ID = /^R-[A-Z]+(?:-[A-Z]+)*$/
+export const REQUIREMENT_ID = /^R-[A-Z0-9]+(?:-[A-Z0-9]+)*$/
 
 /** The ids a requirements file defines, in order, and the ids it only refers to. */
 export interface ParsedRequirements {
@@ -27,7 +27,7 @@ export interface ParsedRequirements {
   readonly references: ReadonlyArray<string>
 }
 
-const DEFINITION = /^- (R-[A-Z]+(?:-[A-Z]+)*): \S/
+const DEFINITION = /^- (R-[A-Z0-9]+(?:-[A-Z0-9]+)*): \S/
 const REFERENCE = /^- See: (.+)$/
 
 /**

@@ -10910,9 +10910,19 @@ var init_errors = __esm(() => {
   };
 });
 
-var INTEGRATIONS;
+var INTEGRATIONS, COUNCIL_INTEGRATIONS, RECORDED_INTEGRATIONS;
 var init_integrations = __esm(() => {
-  INTEGRATIONS = ["claude", "pi", "codex"];
+  INTEGRATIONS = ["claude", "pi", "codex", "agy"];
+  COUNCIL_INTEGRATIONS = [
+    "claude",
+    "pi",
+    "codex"
+  ];
+  RECORDED_INTEGRATIONS = [
+    "claude",
+    "pi",
+    "codex"
+  ];
 });
 
 var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
@@ -11020,7 +11030,7 @@ var init_route = __esm(() => {
   })));
   LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
   IntendedLaunch = Struct({
-    host: Literals(INTEGRATIONS),
+    host: Literals(COUNCIL_INTEGRATIONS),
     provider: String6,
     model: String6,
     effort: String6,
@@ -12780,7 +12790,7 @@ var init_council = __esm(() => {
   CouncilRole = Literals(["delegate", "review", "opine"]);
   CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
   CouncilStep = Struct({
-    member: Literals(INTEGRATIONS),
+    member: Literals(COUNCIL_INTEGRATIONS),
     role: CouncilRole,
     launch: IntendedLaunch,
     startedAt: Timestamp,
@@ -13781,7 +13791,7 @@ var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(v
     })()
   ]));
   return { ...pi, routes };
-}, PiSection, DeclaredCandidate, RoutingBenchmark, RoutingSettings, ClaudeSection, CodexSection, Config, ConfigFile, defaultConfig;
+}, PiSection, DeclaredCandidate, RoutingBenchmark, RoutingSettings, ClaudeSection, CodexSection, AgySection, Config, ConfigFile, defaultConfig;
 var init_schema = __esm(() => {
   init_dist();
   init_council();
@@ -13809,7 +13819,7 @@ var init_schema = __esm(() => {
     requireShip: defaulted(Boolean3, false)
   });
   CouncilMember = Struct({
-    integration: Literals(INTEGRATIONS),
+    integration: Literals(COUNCIL_INTEGRATIONS),
     roles: optionalKey2(NonEmptyArray(CouncilRole).check(makeFilter2((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
   });
   CouncilSettings = Struct({
@@ -13946,6 +13956,7 @@ var init_schema = __esm(() => {
   });
   ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
   CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+  AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
   Config = Struct({
     releaseChannel: optionalKey2(ReleaseChannel),
     vcs: defaulted(VcsSettings, {}),
@@ -13955,6 +13966,7 @@ var init_schema = __esm(() => {
     pi: PiSection,
     claude: ClaudeSection,
     codex: CodexSection,
+    agy: AgySection,
     routing: optionalKey2(RoutingSettings)
   });
   ConfigFile = toEncoded2(Config);
@@ -14032,6 +14044,7 @@ var init_load = __esm(() => {
     ["codex", "telemetry"],
     ["claude", "enable"],
     ["codex", "enable"],
+    ["agy", "enable"],
     ["council"]
   ];
   JsonValue = fromJsonString2(Unknown2);
@@ -15909,7 +15922,7 @@ var init_settings2 = __esm(() => {
   });
   missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path).filter((path) => path !== `env.${CONTEXT_LEFT_VARIABLE}`);
   });
   outdatedSettings = fn2("outdatedSettings")(function* (env, file) {
     const settings = yield* readJsonObject(file);
@@ -16214,7 +16227,7 @@ var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", LOCA
 var init_folder = __esm(() => {
   init_integrations();
   init_dist();
-  HARNESSES = INTEGRATIONS;
+  HARNESSES = RECORDED_INTEGRATIONS;
 });
 
 var MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_META_BYTES = 4096, MAX_LINE_CHARS = 4096, MAX_RUN_FILES = 20000, MAX_MACHINES = 1000, sizeOf = (path) => fileSize(path), tooLarge = (name, size) => `${name} is ${size} bytes, over the limit of ${MAX_FILE_BYTES}, and was skipped`, tooMany = (left) => `${left} run files or machine folders beyond the limits (${MAX_RUN_FILES} files, ${MAX_MACHINES} machines) were skipped`, withinTotal = (files, size) => {
@@ -17185,6 +17198,7 @@ var init_settings3 = __esm(() => {
       title: "Pi: the integration switch, model routing, capabilities, T3 Code and overrides of shared settings"
     },
     { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
+    { name: "agy", title: "Antigravity CLI: the integration switch" },
     { name: "vcs", title: "Version control: commit and state settings" },
     { name: "intents", title: "Intents: whether they need a ship timing" },
     { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
@@ -17250,6 +17264,10 @@ var init_settings3 = __esm(() => {
     [
       "codex.enable",
       "Whether the Codex integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it"
+    ],
+    [
+      "agy.enable",
+      "Whether the Antigravity CLI integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it"
     ],
     ["pi.provider", "The default Pi model provider"],
     ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
@@ -19277,8 +19295,25 @@ var CODEX_WORDS = {
   agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
   launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
 };
-var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
-var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
+var AGY_WORDS = {
+  workflowsUnavailable: "agy's run_workflow takes no HolyAgent Assignment",
+  agentTool: "invoke_subagent",
+  readTool: "read_file",
+  briefStep: (id) => `Run \`holyagent-cli assignment brief ${id}\` with run_command and BypassSandbox true, and follow what it prints as your full task.`,
+  confirmGone: "manage_subagents or transcript",
+  recordNote: "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
+  agentIdNote: "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
+  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name to run it on the root's own model"
+};
+var WORDS = {
+  claude: CLAUDE_WORDS,
+  pi: PI_WORDS,
+  codex: CODEX_WORDS,
+  agy: AGY_WORDS
+};
+var wordsFor = (host) => WORDS[host];
+var pinsAgents = (host) => host === "codex" || host === "agy";
+var launchedAgent = (host, agentName) => host === "pi" ? agentName : pinsAgents(host) ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 
 init_dist();
 var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
@@ -19400,13 +19435,15 @@ init_dist();
 init_primitives();
 init_route();
 var NAMESPACE_PREFIX = "holyagent:";
-var CODEX_PREFIX = "holyagent-";
+var FILE_PREFIX = "holyagent-";
+var AGY_HEAVY_SUFFIX = "-heavy";
 var agentTypeName = (type, host) => {
-  const prefixes = host === "codex" ? [NAMESPACE_PREFIX, CODEX_PREFIX] : [NAMESPACE_PREFIX];
+  const prefixes = host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX];
   const prefix = prefixes.find((value) => type.startsWith(value));
-  return prefix === undefined ? type : type.slice(prefix.length);
+  const name = prefix === undefined ? type : type.slice(prefix.length);
+  return host === "agy" && name.endsWith(AGY_HEAVY_SUFFIX) ? name.slice(0, -AGY_HEAVY_SUFFIX.length) : name;
 };
-var ModelHost = Literals(["pi", "codex"]);
+var ModelHost = Literals(["pi", "codex", "agy"]);
 var launchedFields = {
   host: optionalKey2(ModelHost),
   model: optionalKey2(Text),
@@ -24572,14 +24609,16 @@ import { join as join20 } from "path";
 var INTEGRATION_LABELS = {
   claude: "Claude Code",
   pi: "Pi",
-  codex: "Codex"
+  codex: "Codex",
+  agy: "Antigravity CLI"
 };
 var integrationSwitch = (integration) => `${integration}.enable`;
 var Switch = Struct({ enable: optionalKey2(Boolean3) });
 var SwitchesFile = fromJsonString2(Struct({
   claude: optionalKey2(Switch),
   pi: optionalKey2(Switch),
-  codex: optionalKey2(Switch)
+  codex: optionalKey2(Switch),
+  agy: optionalKey2(Switch)
 }));
 var writtenIn = (path, integration) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.readFile(path, "utf8"))), flatMap2((text) => decodeUnknownEffect2(SwitchesFile)(text).pipe(map5((file) => file[integration]?.enable), orElseSucceed2(() => {
   return;
@@ -26313,6 +26352,16 @@ var T3_STORAGE_CLEANUP = {
 };
 var T3_WRITING_INSTRUCTIONS = "Write as the author, in the first person or a neutral voice, about what the change does and why. " + "Keep AI agents, assistants, sessions and tools out of commit messages and pull request text, and " + "add no attribution trailers (no Co-authored-by or Generated-by lines).";
 var T3_BRANCH_INSTRUCTIONS = "Name each branch by the repository's own branch naming convention, as its AGENTS.md, CONTRIBUTING " + "guide or existing branch names show it. When the repository states none, use a short, lowercase, " + "hyphenated name under the `t3/` prefix.";
+var T3_SETTING_GROUPS = {
+  worktrees: "New threads start in a Git worktree of their own",
+  devices: "Agents may use iOS simulators and Android emulators, where Xcode or an Android SDK is",
+  background: "Work goes on while the computer is locked or saving power",
+  writing: "T3 Code writes commits and pull requests as Conventional Commits, in your voice",
+  threads: "Threads stopped by a usage limit wait and resume, branches pull by themselves, and agent credits are removed on merge",
+  branches: "Branch names follow the repository's own convention",
+  cleanup: "Deletes a thread's worktree when its pull request merges or two weeks after it settled, logs after 30 days and browser captures after 14. A worktree with uncommitted changes stays"
+};
+var PI_KEYS = ["providerInstances", "defaultModelSelection"];
 var label = "t3 settings";
 var needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static"));
 var ModelChoice = NullOr(Struct({
@@ -26464,6 +26513,7 @@ var units = (devices, worktrees, root) => [
   ...devices ? [
     {
       name: "device access",
+      group: "devices",
       choice: "deviceAccess",
       keys: [
         { path: ["enableDeviceSupport"], value: true, default: false },
@@ -26474,12 +26524,14 @@ var units = (devices, worktrees, root) => [
   ...worktrees ? [
     {
       name: "worktrees",
+      group: "worktrees",
       choice: "worktrees",
       keys: [{ path: ["defaultThreadEnvMode"], value: "worktree", default: null }]
     }
   ] : [],
   {
     name: "background activity",
+    group: "background",
     whole: "backgroundActivity",
     keys: [
       { path: ["backgroundActivity", "schemaVersion"], value: 1, default: undefined },
@@ -26499,6 +26551,7 @@ var units = (devices, worktrees, root) => [
   },
   {
     name: "source control writing",
+    group: "writing",
     whole: "sourceControlWritingStyle",
     keys: [
       {
@@ -26515,6 +26568,7 @@ var units = (devices, worktrees, root) => [
   },
   {
     name: "threads and git",
+    group: "threads",
     keys: [
       { path: ["removeAgentCreditsOnMerge"], value: true, default: false },
       { path: ["autoResumeLimitedThreads"], value: true, default: false },
@@ -26524,6 +26578,7 @@ var units = (devices, worktrees, root) => [
   },
   {
     name: "branch naming",
+    group: "branches",
     keys: [
       { path: ["branchNamingMode"], value: "custom", default: "static" },
       { path: ["branchNameInstructions"], value: T3_BRANCH_INSTRUCTIONS, default: "" }
@@ -26531,6 +26586,7 @@ var units = (devices, worktrees, root) => [
   },
   {
     name: "storage cleanup",
+    group: "cleanup",
     keys: [
       { path: ["storageCleanup", "worktreeOnMerge"], value: true, default: false },
       ...Object.entries(T3_STORAGE_CLEANUP).map(([name, days]) => ({
@@ -26615,7 +26671,9 @@ var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
     return [];
   if ("line" in decided)
     return [decided.line];
-  const { file, units: wanted, deviceNote } = decided.target;
+  return yield* writeTarget(env, decided.target, options);
+});
+var writeTarget = fn2("t3SettingsWriteTarget")(function* (env, { file, units: wanted, deviceNote }, options) {
   const before = yield* readJsonObjectSnapshot(file);
   const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
   const { keys, left, own } = wantedKeys(before.value, wanted, recorded);
@@ -26624,7 +26682,7 @@ var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
   const present = entries.filter((entry) => entry.status === "present");
   const kept = entries.filter(needsNotice);
   const invalid = kept.filter(invalidRetainedPreference);
-  const provider = startupModelRefusal(before.value, []);
+  const provider = wanted.some(({ choice }) => choice === "pi") ? startupModelRefusal(before.value, []) : undefined;
   const notices = [
     ...invalid.length === 0 ? [] : [
       `unrecognized settings: ${names(invalid)}; review them in T3 Code Settings before retrying`
@@ -26658,6 +26716,46 @@ var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
     ...deviceNote === undefined ? [] : [hint(`T3 Code Device Simulator: ${deviceNote}`)]
   ];
 });
+var groupLines = Object.entries(T3_SETTING_GROUPS).map(([name, says]) => `  ${name}: ${says}`);
+var installChosenT3Settings = fn2("installChosenT3Settings")(function* (env, chosen, options) {
+  const home = t3Home(env);
+  if (!(yield* initializedT3Home(home)))
+    return [
+      skipped(`${label}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its data directory, then run this again; nothing written`)
+    ];
+  if (chosen.length === 0)
+    return [skipped(`${label}: none chosen; nothing written`)];
+  const devices = chosen.includes("devices") && (yield* deviceHost(env, options.platform ?? process.platform)) !== undefined;
+  const target = {
+    file: t3SettingsFile(env),
+    units: units(devices, true, undefined).filter(({ group }) => group !== undefined && chosen.includes(group)),
+    deviceNote: chosen.includes("devices") && !devices ? "device access left out: no Xcode or Android SDK found; install one and run this again" : undefined
+  };
+  return yield* writeTarget(env, target, options);
+});
+var chosenRecord = (env) => readRecorded(env, t3SettingsFile(env)).pipe(map5((recorded) => recorded.filter(({ path }) => !PI_KEYS.includes(path[0]))));
+var offerT3Settings = fn2("offerT3Settings")(function* (env) {
+  if (!(yield* isDirectory2(t3Home(env))))
+    return [];
+  if ((yield* chosenRecord(env)).length > 0)
+    return [];
+  return [
+    hint(`${label}: T3 Code is here and HolyAgent changed none of its settings; \`holyagent setup t3-code\` lists what you can choose`)
+  ];
+});
+var checkChosenT3Settings = fn2("checkChosenT3Settings")(function* (env) {
+  if (!(yield* isDirectory2(t3Home(env))))
+    return [];
+  const recorded = yield* chosenRecord(env);
+  if (recorded.length === 0)
+    return [];
+  const file = t3SettingsFile(env);
+  const { value } = yield* readJsonObjectSnapshot(file);
+  const gone = applyDefaults(value, recorded).entries.filter(({ status }) => status === "added");
+  return [
+    gone.length === 0 ? pass(label, `${file} holds the settings you chose`) : hint(`${label} ${file} lacks ${names(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`)
+  ];
+}, catchTag2("SetupFailure", (error) => succeed6([hint(`${label}: ${error.message}`)])));
 var previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
   const decided = yield* decide(env, cwd, options);
   if (decided === undefined)
@@ -26690,9 +26788,11 @@ var previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
     units
   };
 });
-var undoT3Settings = fn2("undoT3Settings")(function* (env, options) {
+var undoT3Settings = (env, options) => undoRecorded(env, options, []);
+var undoRecorded = fn2("undoRecordedT3Settings")(function* (env, options, except) {
   const file = t3SettingsFile(env);
-  const recorded = yield* readRecorded(env, file);
+  const all = yield* readRecorded(env, file);
+  const recorded = all.filter(({ path }) => !except.includes(path[0]));
   if (recorded.length === 0)
     return [];
   const before = yield* readJsonObjectSnapshot(file);
@@ -26711,6 +26811,7 @@ var undoT3Settings = fn2("undoT3Settings")(function* (env, options) {
     if (removed.length > 0)
       yield* writeVerified(file, result, before, options);
     yield* clearRecorded(env, file);
+    yield* addRecorded(env, file, all.filter(({ path }) => except.includes(path[0])));
   }
   const parts = [
     ...removed.length === 0 ? [] : [`${options.dryRun ? "would remove" : "removed"} ${removed.join(", ")}`],
@@ -28665,6 +28766,7 @@ var doctor = fn2("doctor")(function* (env, options) {
     ];
     return { lines, ok: lines.every(doctorLineOk) };
   }
+  const t3Choice = cloud || piOn && piUsed ? [] : yield* checkChosenT3Settings(env);
   const located = claudeOn ? yield* settingsFile(env, scope, cwd).pipe(catchTag2("SetupFailure", (error) => succeed6(error))) : undefined;
   if (located instanceof SetupFailure) {
     const lines = yield* all2([
@@ -28673,7 +28775,7 @@ var doctor = fn2("doctor")(function* (env, options) {
       succeed6(fail8("settings", located.message))
     ]);
     return {
-      lines: [...lines, ...pi, ...offLines],
+      lines: [...lines, ...pi, ...t3Choice, ...offLines],
       ok: false
     };
   }
@@ -28697,6 +28799,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   const lines = noted([
     ...ran.length === 0 ? before : [...ran, ...yield* checks(env, target, channel)],
     ...pi,
+    ...t3Choice,
     ...offLines
   ]);
   return { lines, ok: lines.every(doctorLineOk) };
@@ -29070,7 +29173,7 @@ var workflowAvailability = (options, root) => gen2(function* () {
     return yield* new InvalidDraft({
       message: `HOLYAGENT_WORKFLOWS must be 1 or 0, not ${JSON.stringify(workflowSetting)}`
     });
-  if (host === "codex")
+  if (pinsAgents(host))
     return false;
   if (workflowSetting !== undefined)
     return workflowSetting === "1";
@@ -29096,7 +29199,7 @@ var executionConfig = (options, root) => gen2(function* () {
     return yield* new InvalidDraft({
       message: "HOLYAGENT_ROUTING_PROFILE must be normal or fast"
     });
-  const profileRouting = host === "codex" || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
+  const profileRouting = pinsAgents(host) || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
   return {
     host,
     screenForm: screenForm(env),
@@ -29721,7 +29824,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
   yield* write3(process.stdout, stdout);
   yield* write3(process.stderr, stderr);
   process.exitCode = result.code;
-  if (surface !== "public")
+  if (surface !== "public" && process.env["HOLYAGENT_HOST"] !== "agy")
     yield* recordRun({
       command: commandName2(argv, commands),
       durationMs: performance.now(),
@@ -30074,6 +30177,20 @@ var sessionRecordNotice = (cwd, env, { empty, resumed }) => gen2(function* () {
   return;
 }));
 
+var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Show an answer that compares options, follows a trend or explains a structure as an inline visual: check it with `html_preview`, then show it with `html_render`. Keep a one-line answer or a short list as text.\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it only when the user asks for it or for another provider's model.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+
+var inT3Thread = (env) => env["CLAUDE_CODE_ENTRYPOINT"] === "t3-code" && Boolean(env["T3CODE_THREAD_ID"]);
+var CLAUDE_T3_WORDS = {
+  scope: "This session is a T3 Code thread.",
+  beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with AskUserQuestion. Text before a tool call may reach the user as one line.",
+  launch: "Launch them with Agent and `run_in_background: false`, independent ones in one message, so they run together and report in the same turn. Use Workflow only when the user asks for it, even where `plan` recommends one."
+};
+var t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, name) => {
+  if (!Object.hasOwn(words, name))
+    throw new Error(`t3-code.md: no word for {{${name}}}`);
+  return words[name];
+});
+
 init_channel();
 init_environment();
 init_json_file();
@@ -30321,7 +30438,7 @@ Keep throwaway files and extra git worktrees outside the project tree, in the sc
 
 Per piece, one specialist, several or none can each be right. Delegate where it is cheaper or better: a long standalone piece, reading or captures with a short answer, work a lower tier does as well, a judgment that needs a fresh eye. Do the rest directly and verify. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
-If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. Run no agent outside the holyagent specialists (built-ins included): none has a role's grants or independence.
+If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. An independent review runs on a holyagent specialist; a built-in agent has no such role.
 
 \`holyagent-cli <command>\` means \`bun --no-env-file --config="\${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "\${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>\`. \`holyagent\` is the same with \`scripts/holyagent.js\`. Read TOON help for typed flags. The CLI runs without prompts.
 
@@ -30333,7 +30450,7 @@ After resume or compaction, session-start context lists any Running Assignments;
 
 ## Task list and messages
 
-Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, in the message of the next step, and reconcile it before the final message.
+Keep a task list (the session's task tools, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, in the message of the next step, and reconcile it before the final message.
 
 For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information.
 
@@ -37839,17 +37956,19 @@ var commentPrefix = gen2(function* () {
 var REMINDER_GAP_MS = 30000;
 var isEmptyList = (value) => Array.isArray(value) && value.length === 0;
 var isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload);
+var T3_RULES = t3Rules(CLAUDE_T3_WORDS);
 var HOOK_COMMANDS = [
-  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
+  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
-    const start = (core) => gen2(function* () {
+    const start = (core, rootReadable) => gen2(function* () {
       const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
       const notices = [
         incomplete,
         yield* cloudRunNotice(call.env, incomplete),
         yield* pluginNotice(call),
         yield* scheduleNotice(call.env),
-        yield* cloudCheckoutNotice(call)
+        yield* cloudCheckoutNotice(call),
+        inT3Thread(call.env) && (core === undefined || rootReadable) ? T3_RULES : undefined
       ];
       const resumed = RESUMED.has(payload.source);
       const record = (empty) => sessionRecordNotice(call.cwd, call.env, { empty, resumed });
@@ -37898,7 +38017,7 @@ var HOOK_COMMANDS = [
 `)
     }))), tap2(() => core !== undefined && isSessionId(payload.session_id) ? markRulesDelivered(payload.session_id).pipe(ignore2) : void_3));
     const recordStarted = isSessionId(payload.session_id) ? recordStartedVersion(payload.session_id, cachePlace(call.env.CLAUDE_PLUGIN_ROOT)?.folder ?? BUNDLED_VERSION).pipe(ignore2) : void_3;
-    return recordStarted.pipe(andThen2(rootFileReadable(call.env)), flatMap2((readable) => start(rootCore(payload, call.env, !readable))));
+    return recordStarted.pipe(andThen2(rootFileReadable(call.env)), flatMap2((readable) => start(rootCore(payload, call.env, !readable), readable)));
   }),
   hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root whose plugin did not change", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
   hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({

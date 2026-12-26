@@ -810,10 +810,11 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
  * marketplace and plugin entries are those of the release `channel` (see
  * {@link userSettingsDefaults}), none for `latest`, and with `shared` (the project's shared
  * settings) the compaction keys do not count, which wait for an answer. `includeGitInstructions` is
- * no required key: Claude Code's git instructions stay in force unless the user answers `apply`. A
- * root `effortLevel` that differs from setup's, or a model entry without one (`/effort auto`), is
- * the user's choice and never counts. Fails with SetupFailure when the file cannot be read as a
- * JSON object.
+ * no required key: Claude Code's git instructions stay in force unless the user answers `apply`.
+ * Neither is the count of the context left, which only informs: naming it would ask everyone who
+ * updates to run setup again. A root `effortLevel` that differs from setup's, or a model entry
+ * without one (`/effort auto`), is the user's choice and never counts. Fails with SetupFailure when
+ * the file cannot be read as a JSON object.
  */
 export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   file: string,
@@ -831,6 +832,7 @@ export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   )
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
+    .filter((path) => path !== `env.${CONTEXT_LEFT_VARIABLE}`)
 })
 
 /**

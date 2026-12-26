@@ -149,7 +149,7 @@ export const piRoutingProfile = (pi: Pick<Config["pi"], "providers" | "profile">
 export const selectConfiguredRoute = (
   config: Config,
   written: ConfigFile,
-  host: AgentHost,
+  host: Exclude<AgentHost, "agy">,
   role: RoleTask,
   screen: boolean,
   profile: "normal" | "fast",

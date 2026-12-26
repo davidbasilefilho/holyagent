@@ -51,12 +51,20 @@ import {
   ROOT_EFFORT_WORDS,
 } from "@holyagent/core/setup/settings.ts"
 import { asStep, installCtx7, type SetupTarget } from "@holyagent/core/setup/steps.ts"
-import { t3SettingsFile } from "@holyagent/core/setup/t3-settings.ts"
+import {
+  describeT3Settings,
+  installChosenT3Settings,
+  offerT3Settings,
+  T3_SETTING_GROUPS,
+  t3SettingsFile,
+  undoChosenT3Settings,
+} from "@holyagent/core/setup/t3-settings.ts"
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
 import { councilDoctorLines } from "../council/doctor.ts"
+import { checkAgy, setupAgy, undoAgy } from "../setup/agy/setup.ts"
 import {
   planTerminalBrowse,
   runTerminalBrowse,
@@ -96,6 +104,7 @@ import { type Call, type Command, Presented, Verbatim } from "./types.ts"
 const CacheTtlFlag = Schema.Literals(CACHE_TTLS)
 const ScopeFlag = Schema.Literals(SCOPES)
 const FormFlag = Schema.Literals(FORM_CHOICES)
+const BooleanAnswer = Schema.Literals(["true", "false"])
 
 const coreContext = (cwd: string, env: Context["env"]): Context => ({
   cwd,
@@ -1373,9 +1382,79 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
   }
 }
 
+const T3_CODE_USAGE = "setup t3-code [--settings <name>,<name>|none] [--undo] [--dry-run]"
+const T3SettingGroups = Schema.Array(
+  Schema.Literals(Object.keys(T3_SETTING_GROUPS) as Array<keyof typeof T3_SETTING_GROUPS>),
+)
+
+/** The T3 Code settings a person chooses, whichever agent runs there. */
+const t3CodeCommand: Command = {
+  path: ["setup", "t3-code"],
+  usage: T3_CODE_USAGE,
+  summary: "Choose which T3 Code settings HolyAgent writes, for any agent you run there",
+  output: "one line per step, or the list of settings to choose from",
+  notes: [
+    "Without --settings it lists the settings and writes nothing. --settings writes the named ones where T3 Code still has its default; a value you set stays.",
+    "--undo removes what was written and is unchanged. It leaves the Pi provider and model that holyagent setup pi writes.",
+  ],
+  flags: {
+    settings: "string",
+    undo: "boolean",
+    "dry-run": "boolean",
+    "non-interactive": "boolean",
+    "no-tui": "boolean",
+  },
+  stateless: true,
+  positionals: 0,
+  run: ({ args, env }) =>
+    Effect.gen(function* () {
+      const dryRun = booleanFlag(args, "dry-run")
+      const answer = stringFlag(args, "settings")
+      if (booleanFlag(args, "undo")) {
+        const lines = yield* undoChosenT3Settings(env, { dryRun })
+        return { ok: true, lines: lines.length > 0 ? lines : ["= t3 settings: nothing to remove"] }
+      }
+      if (answer === undefined) return { ok: true, lines: describeT3Settings(env) }
+      const names = answer === "none" ? [] : answer.split(",").map((name) => name.trim())
+      const chosen = yield* choiceFlag(T3SettingGroups, "settings", names, T3_CODE_USAGE)
+      return { ok: true, lines: yield* installChosenT3Settings(env, chosen, { dryRun }) }
+    }).pipe(
+      Effect.catchTag("SetupFailure", (error) =>
+        Effect.succeed<Report>({ ok: false, lines: [`! t3 settings: ${errorDetail(error)}`] }),
+      ),
+      Effect.map((report) => printed(report)),
+    ),
+}
+
+/**
+ * Ends a host's setup with the offer of the T3 Code settings, where T3 Code is on the machine and
+ * none was chosen. An undo or a run that did not finish offers nothing, and a record that cannot be
+ * read is left to `setup t3-code` to report.
+ */
+const offeringT3Settings = (command: Command): Command => ({
+  ...command,
+  run: (call) =>
+    Effect.gen(function* () {
+      const result = yield* command.run(call)
+      if (!(result instanceof Verbatim) || result.code !== 0 || booleanFlag(call.args, "undo"))
+        return result
+      const offer = yield* offerT3Settings(call.env).pipe(Effect.orElseSucceed(() => []))
+      return offer.length === 0
+        ? result
+        : new Verbatim(
+            `${result.stdout}${offer.join("\n")}\n`,
+            result.stderr,
+            result.code,
+            result.errorTag,
+          )
+    }),
+})
+
 /** Setup and diagnostics retained for the bundled private host entry. */
 export const SETUP_COMMANDS = [
-  setupCommand(),
+  // Before the bare `setup`, whose path is a prefix of it: the first match runs.
+  t3CodeCommand,
+  offeringT3Settings(setupCommand()),
   {
     path: ["doctor"],
     usage: DOCTOR_USAGE,
@@ -1390,6 +1469,7 @@ export const SETUP_COMMANDS = [
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
       "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
       "a `plugin update:` line compares the commit of the installed Claude Code plugin with the branch or tag its marketplace follows, asked of its repository with git (when it does not answer within 10 seconds, with the copy fetched last): `ok` when they match, or a `~` line with how to update it (the command, or a new session in the cloud), which fails nothing; it is absent for a plugin that Claude Code did not install from a Git marketplace",
+      "one `Antigravity plugin` line for each configuration folder of the Antigravity CLI, T3 Code's own included: `ok`, `FAIL` when the installed plugin is not this version's, or a `~` line when agy is there without it; no line on a machine without agy",
       "with the council on (council.enable in your own config) there is one `council <integration>` line for each configured member: `ok` with the roles it may take, or a `~` line with why it is skipped (it is the root's integration, switched off or not logged in), which fails nothing",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation",
     ],
@@ -1435,9 +1515,20 @@ export const SETUP_COMMANDS = [
         // that is skipped is a `~` line, never a failure. It is the user's own config, so the
         // public doctor reports it too.
         const councilLines = yield* councilDoctorLines(env, cwd)
+        const agyLines = (yield* integrationEnabled(env, "agy"))
+          ? yield* checkAgy(env).pipe(
+              Effect.catch((error) =>
+                Effect.succeed([fail("Antigravity plugin", errorDetail(error))]),
+              ),
+            )
+          : []
         return printed({
           ...report,
-          ok: report.ok && plugin?.ok !== false && effort === undefined,
+          ok:
+            report.ok &&
+            plugin?.ok !== false &&
+            effort === undefined &&
+            !agyLines.some((line) => line.startsWith("FAIL ")),
           lines: [
             pass("scope", describeScope(resolved)),
             ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
@@ -1445,6 +1536,7 @@ export const SETUP_COMMANDS = [
             ...pluginLine,
             ...(channel === undefined ? [] : [channelLine(channel)]),
             ...effortLine,
+            ...agyLines,
             ...councilLines,
           ],
         })
@@ -1456,7 +1548,7 @@ const publicPiSetup = (target?: "pi"): Command => {
   const command = setupCommand(
     target,
     target === undefined
-      ? "setup [pi|claude|codex] [options]"
+      ? "setup [pi|claude|codex|agy] [options]"
       : PI_USAGE.replace(/^setup\b/, "setup pi"),
   )
   const {
@@ -1510,11 +1602,11 @@ const publicPiSetup = (target?: "pi"): Command => {
 
 /**
  * Turning an integration off: takes back what its setup wrote and recorded, and nothing else (see
- * `turnOffIntegration` for Claude Code and Pi and `undoCodex` for Codex, whose profile is
- * `--codex-home`, else `CODEX_HOME`, else `~/.codex`). The lines say what was removed, what stayed
- * because the user changed it or setup never recorded it (`~`, remove it by hand), and what the
- * integration shares with the others (the CLI, ctx7). A dry run writes and runs nothing. The switch
- * is the caller's to write. A step that fails is a `!` line and `ok` is false.
+ * `turnOffIntegration` for Claude Code and Pi, `undoAgy` for agy and `undoCodex` for Codex, whose
+ * profile is `--codex-home`, else `CODEX_HOME`, else `~/.codex`). The lines say what was removed,
+ * what stayed because the user changed it or setup never recorded it (`~`, remove it by hand), and
+ * what the integration shares with the others (the CLI, ctx7). A dry run writes and runs nothing.
+ * The switch is the caller's to write. A step that fails is a `!` line and `ok` is false.
  */
 export const turnOffReport = (
   call: Pick<Call, "env" | "cwd" | "args">,
@@ -1531,7 +1623,9 @@ export const turnOffReport = (
           home: stringFlag(call.args, "codex-home") ?? defaultCodexHome(call.env, call.cwd),
           dryRun,
         })
-      : coreSetup.turnOff(coreContext(call.cwd, call.env), { integration, dryRun })
+      : integration === "agy"
+        ? undoAgy(call.env, dryRun)
+        : coreSetup.turnOff(coreContext(call.cwd, call.env), { integration, dryRun })
   return run.pipe(
     Effect.catch((error) => Effect.succeed(failure(error))),
     Effect.provide(shellLive(call.env)),
@@ -1596,12 +1690,62 @@ const turningOn = (command: Command, integration: Integration): Command => ({
     }),
 })
 
+const AGY_USAGE = "setup agy [--t3-code true|false] [--undo] [--dry-run]"
+
+const agyCommand: Command = {
+  path: ["setup", "agy"],
+  usage: AGY_USAGE,
+  summary: "Install the HolyAgent plugin for the Antigravity CLI",
+  output: "one line per step, with what was written, kept or removed",
+  notes: [
+    "Setup writes the plugin into ~/.gemini/config/plugins/holyagent, where agy reads it from the next conversation on, and records each file there. It does not need agy, never installs it and touches no other setting.",
+    "T3 Code runs agy on a configuration folder of its own for each account, so the plugin in ~/.gemini does not reach a T3 Code thread. --t3-code true installs it there too; without it setup names the folders and leaves them alone. A folder that already has the plugin is updated either way.",
+    "Start agy with --agent holyagent to run the root with its own instructions. Any other conversation, a T3 Code thread included, is told by the plugin's session hook to read them first.",
+    "A file you changed stays and is named. --undo removes the recorded files that are unchanged, in every folder. --dry-run writes nothing.",
+  ],
+  flags: {
+    "t3-code": "string",
+    undo: "boolean",
+    "dry-run": "boolean",
+    "non-interactive": "boolean",
+    "skip-ctx7": "boolean",
+    "no-tui": "boolean",
+  },
+  stateless: true,
+  positionals: 0,
+  run: ({ args, env }) =>
+    Effect.gen(function* () {
+      const dryRun = booleanFlag(args, "dry-run")
+      const t3Code = yield* choiceFlag(
+        BooleanAnswer,
+        "t3-code",
+        stringFlag(args, "t3-code") ?? "false",
+        AGY_USAGE,
+      )
+      const report = yield* (
+        booleanFlag(args, "undo")
+          ? undoAgy(env, dryRun)
+          : setupAgy(env, { dryRun, t3Code: t3Code === "true" })
+      ).pipe(
+        Effect.catch((error) =>
+          Effect.succeed<Report>({
+            ok: false,
+            lines: [`! ${INTEGRATION_LABELS.agy}: ${errorDetail(error)}`],
+          }),
+        ),
+      )
+      return printed(report)
+    }),
+}
+
 /** Explicit harness selectors share the public setup handler and precede the bare command. */
 export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
-  turningOn(codexCommand, "codex"),
+  t3CodeCommand,
+  turningOn(offeringT3Settings(codexCommand), "codex"),
+  turningOn(offeringT3Settings(agyCommand), "agy"),
   turningOn(publicPiSetup("pi"), "pi"),
   turningOn(
-    {
+    offeringT3Settings({
       ...setupCommand("claude", CLAUDE_USAGE),
       summary: "Configure HolyAgent for Claude Code, preserving your settings",
       flags: {
@@ -1631,9 +1775,9 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
         COUNCIL_NOTE,
         "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
         "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
-        "An integration can be switched off with `holyagent settings set claude.enable false` (also pi.enable and codex.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again.",
+        "An integration can be switched off with `holyagent settings set claude.enable false` (also pi.enable, codex.enable and agy.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again.",
       ],
-    },
+    }),
     "claude",
   ),
   publicPiSetup(),

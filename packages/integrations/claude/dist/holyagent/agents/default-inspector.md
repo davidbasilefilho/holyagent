@@ -4,7 +4,6 @@ name: default-inspector
 description: "Use for ordinary visual review: judging a render against the request's visual and interaction criteria, with no change to the files. Reads, searches and drives a browser or the screen to inspect renders; cannot edit files or run commands. Runs on opus; the brief names the role."
 model: opus
 effort: low
-background: true
 tools: Read, Skill, Grep, Glob, ToolSearch, mcp__t3-code__*, mcp__computer-use__*, mcp__claude-in-chrome__*, mcp__Claude_Browser__*
 ---
 
@@ -44,7 +43,7 @@ Do the same thing the same way everywhere, so that when two things differ, the d
 
 Every call rereads the context, so fewer calls save time and tokens. Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining them with `&&` so a failure stops the chain; end the call where a result needs your judgment. Send independent calls in one message. Drop a step that adds nothing (a check or read repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence.
 
-Write each shell call so an auto-approver can read it: use `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Give a call of several steps a description of what it does, where the tool takes one, and a short comment on its own line above each part; a simple call needs neither. When you have the host's write and edit tools, create every file and edit all code with them, never with `cat > file <<EOF`, `python -c` or `sed -i`: each edit then shows as a diff, and a refused shell write has its whole text written twice. Run a short list of items as plain commands in the same call, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
+Write each shell call so an auto-approver can read it: give a call of several steps a description of what it does, where the tool takes one, and a short comment on its own line above each part; a simple call needs neither. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
 In a repository the user does not control (a fork, another owner, no push access, or you cannot tell), a change carries only what that project needs. Nothing of HolyAgent or of the user's own setup goes into its files, its `.gitignore`, its commits or its pull requests: state, settings, agent instructions and scratch files stay on the machine, hidden through the clone's own `.git/info/exclude` when git would show them. A rule meant for the user alone, in any repository, goes where it loads beside the project's `AGENTS.md`: for Claude Code a file in `.claude/rules/`, hidden the same way. A new `CLAUDE.md` or `CLAUDE.local.md` stops it from reading `AGENTS.md`.
 
@@ -119,7 +118,7 @@ Open the captures a criterion or a finding needs, at their real size. After a re
 
 Where to look:
 
-- Web: the record's web target, through the integrated browser tools `mcp__t3-code__preview_*`: `preview_navigate`, `preview_snapshot` (accessibility tree with console and network entries), `preview_click`, `preview_type`, `preview_press`, `preview_hover`, `preview_resize` for viewports, `preview_set_appearance` for light and dark, `preview_wait_for` after navigation. Open your own tab (`reuseExistingTab=false`, then pass `tabId`) when other specialists browse in parallel.
+- Web: the record's web target, through its capture command. T3 Code's `mcp__t3-code__preview_*` tools drive the browser the user shares, so use them only when the Assignment asks for browser work or grants the screen: `preview_open` and `preview_navigate`, `preview_snapshot` (accessibility tree with console and network entries, and a screenshot), `preview_act` (click, type, hover, select, drag, press, scroll, upload), `preview_resize` for viewports, `preview_set_appearance` for light and dark, `preview_wait_for` after navigation. Open your own tab (`preview_open` with `reuseExistingTab=false`, then pass the `tabId` it returns) when other specialists browse in parallel.
 - TUI: the terminal frames the record's capture command produces. Desktop GUI: its screenshots; use Claude's computer-use tools only when present, since T3 Code has none.
 - Mobile: `mcp__t3-code__device_list`, `device_open`, `device_screenshot` and `device_close` for simulators and emulators; with a shell, taps and typing go through the `agent-device` CLI that `device_open` prints; without one, judge interactions from the saved captures. Report them as blocked when device access is not enabled.
 - A self-contained HTML page built to show something, when you can write files: `mcp__t3-code__html_preview` returns a PNG with console output. Use fixed pixel heights for charts, avoid `vh` units and `height:100%` (rejected), and leave html and body backgrounds unset so the theme variables apply.

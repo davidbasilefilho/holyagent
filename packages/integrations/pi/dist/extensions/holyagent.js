@@ -14632,7 +14632,11 @@ import { join as join2 } from "node:path";
 
 init_dist();
 
-var INTEGRATIONS = ["claude", "pi", "codex"];
+var COUNCIL_INTEGRATIONS = [
+  "claude",
+  "pi",
+  "codex"
+];
 
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
@@ -14723,7 +14727,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 var baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name);
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(INTEGRATIONS),
+  host: Literals(COUNCIL_INTEGRATIONS),
   provider: String6,
   model: String6,
   effort: String6,
@@ -15041,7 +15045,7 @@ var requireLive = (intent, revision) => revision === intent.revision ? void_3 : 
 var CouncilRole = Literals(["delegate", "review", "opine"]);
 var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
 var CouncilStep = Struct({
-  member: Literals(INTEGRATIONS),
+  member: Literals(COUNCIL_INTEGRATIONS),
   role: CouncilRole,
   launch: IntendedLaunch,
   startedAt: Timestamp,
@@ -16092,7 +16096,7 @@ var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false)
 });
 var CouncilMember = Struct({
-  integration: Literals(INTEGRATIONS),
+  integration: Literals(COUNCIL_INTEGRATIONS),
   roles: optionalKey2(NonEmptyArray(CouncilRole).check(makeFilter2((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
 });
 var CouncilSettings = Struct({
@@ -16257,6 +16261,7 @@ var RoutingSettings = Struct({
 });
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+var AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
 var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
@@ -16266,6 +16271,7 @@ var Config = Struct({
   pi: PiSection,
   claude: ClaudeSection,
   codex: CodexSection,
+  agy: AgySection,
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);
@@ -16312,6 +16318,7 @@ var USER_ONLY = [
   ["codex", "telemetry"],
   ["claude", "enable"],
   ["codex", "enable"],
+  ["agy", "enable"],
   ["council"]
 ];
 var isUserOnly = (path) => USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word));
@@ -16613,14 +16620,90 @@ var newId = (kind) => gen2(function* () {
 });
 
 init_dist();
-var NAMESPACE_PREFIX = "holyagent:";
-var CODEX_PREFIX = "holyagent-";
-var agentTypeName = (type, host) => {
-  const prefixes = host === "codex" ? [NAMESPACE_PREFIX, CODEX_PREFIX] : [NAMESPACE_PREFIX];
-  const prefix = prefixes.find((value) => type.startsWith(value));
-  return prefix === undefined ? type : type.slice(prefix.length);
+
+var DEFAULT_CONFIG = {
+  workflowsAvailable: false,
+  host: "claude"
 };
-var ModelHost = Literals(["pi", "codex"]);
+var WORKFLOW_AGENT_PREFIX = "workflow:";
+var PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:";
+var directiveFor = (assignment, config) => {
+  const route = routeFor(assignment.roleTask);
+  return {
+    agent: agentFor(route, assignment.screen, config.screenForm),
+    model: route.model,
+    effort: route.effort
+  };
+};
+
+var PI_TOOL_ALIASES = {
+  agent: "Agent",
+  subagent_workflow: "SubagentWorkflow",
+  fff_multi_grep: "fff-multi-grep"
+};
+var canonicalPiToolName = (name) => Object.hasOwn(PI_TOOL_ALIASES, name) ? PI_TOOL_ALIASES[name] : name;
+var CLAUDE_WORDS = {
+  workflowTool: "Workflow",
+  workflowsUnavailable: "the Workflow tool is disabled or unavailable",
+  agentTool: "Agent",
+  readTool: "Read",
+  confirmGone: "SendMessage or transcript",
+  workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
+  journal: "Workflow run's journal",
+  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
+};
+var PI_WORDS = {
+  workflowTool: "subagent_workflow",
+  workflowsUnavailable: "the subagent_workflow tool is disabled or unavailable",
+  agentTool: "agent",
+  readTool: "read",
+  confirmGone: "get_subagent_result or transcript",
+  workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
+  journal: "workflow run's journal",
+  recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
+  reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
+  agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
+  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
+};
+var CODEX_WORDS = {
+  workflowsUnavailable: "Codex has no workflow tool",
+  agentTool: "spawn_agent",
+  readTool: "shell",
+  confirmGone: "wait_agent or transcript",
+  recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
+  agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
+  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
+};
+var AGY_WORDS = {
+  workflowsUnavailable: "agy's run_workflow takes no HolyAgent Assignment",
+  agentTool: "invoke_subagent",
+  readTool: "read_file",
+  briefStep: (id) => `Run \`holyagent-cli assignment brief ${id}\` with run_command and BypassSandbox true, and follow what it prints as your full task.`,
+  confirmGone: "manage_subagents or transcript",
+  recordNote: "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
+  agentIdNote: "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
+  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name to run it on the root's own model"
+};
+var WORDS = {
+  claude: CLAUDE_WORDS,
+  pi: PI_WORDS,
+  codex: CODEX_WORDS,
+  agy: AGY_WORDS
+};
+var wordsFor = (host) => WORDS[host];
+var pinsAgents = (host) => host === "codex" || host === "agy";
+var launchedAgent = (host, agentName) => host === "pi" ? agentName : pinsAgents(host) ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
+
+var NAMESPACE_PREFIX = "holyagent:";
+var FILE_PREFIX = "holyagent-";
+var AGY_HEAVY_SUFFIX = "-heavy";
+var agentTypeName = (type, host) => {
+  const prefixes = host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX];
+  const prefix = prefixes.find((value) => type.startsWith(value));
+  const name = prefix === undefined ? type : type.slice(prefix.length);
+  return host === "agy" && name.endsWith(AGY_HEAVY_SUFFIX) ? name.slice(0, -AGY_HEAVY_SUFFIX.length) : name;
+};
+var ModelHost = Literals(["pi", "codex", "agy"]);
 var launchedFields = {
   host: optionalKey2(ModelHost),
   model: optionalKey2(Text),
@@ -17358,62 +17441,6 @@ var budgetBlock = (project, assignment, budget) => {
     waitFor: WAIT_FOR.load(budget)
   });
 };
-
-var DEFAULT_CONFIG = {
-  workflowsAvailable: false,
-  host: "claude"
-};
-var WORKFLOW_AGENT_PREFIX = "workflow:";
-var PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:";
-var directiveFor = (assignment, config) => {
-  const route = routeFor(assignment.roleTask);
-  return {
-    agent: agentFor(route, assignment.screen, config.screenForm),
-    model: route.model,
-    effort: route.effort
-  };
-};
-
-var PI_TOOL_ALIASES = {
-  agent: "Agent",
-  subagent_workflow: "SubagentWorkflow",
-  fff_multi_grep: "fff-multi-grep"
-};
-var canonicalPiToolName = (name) => Object.hasOwn(PI_TOOL_ALIASES, name) ? PI_TOOL_ALIASES[name] : name;
-var CLAUDE_WORDS = {
-  workflowTool: "Workflow",
-  workflowsUnavailable: "the Workflow tool is disabled or unavailable",
-  agentTool: "Agent",
-  readTool: "Read",
-  confirmGone: "SendMessage or transcript",
-  workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
-  journal: "Workflow run's journal",
-  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
-};
-var PI_WORDS = {
-  workflowTool: "subagent_workflow",
-  workflowsUnavailable: "the subagent_workflow tool is disabled or unavailable",
-  agentTool: "agent",
-  readTool: "read",
-  confirmGone: "get_subagent_result or transcript",
-  workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
-  journal: "workflow run's journal",
-  recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
-  reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
-  agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
-};
-var CODEX_WORDS = {
-  workflowsUnavailable: "Codex has no workflow tool",
-  agentTool: "spawn_agent",
-  readTool: "shell",
-  confirmGone: "wait_agent or transcript",
-  recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
-  agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
-};
-var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
-var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 
 init_dist();
 
@@ -22892,7 +22919,7 @@ var renderPrompt = (assignment, agent, goal = [], workTree, methods, requested =
 `);
 var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
-  `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
+  words.briefStep?.(assignment.id) ?? `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
 `);
 var briefText = (assignment, agent, host, firstPass, goal = [], workTree, methods, requested = []) => {
@@ -23090,7 +23117,7 @@ var dispatch2 = (context, input) => gen2(function* () {
   const at = yield* now;
   return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, read, update }) => gen2(function* () {
     const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
-    const requested = context.host === "codex" || rawProfile === undefined || rawProfile === "" ? undefined : yield* decode4(Literals(["normal", "fast"]), rawProfile);
+    const requested = pinsAgents(context.host) || rawProfile === undefined || rawProfile === "" ? undefined : yield* decode4(Literals(["normal", "fast"]), rawProfile);
     const source = context.host === "pi" || requested !== undefined ? yield* loadConfigWithSource({
       projectDirectories: [stateDirectory(root)],
       env: context.env
@@ -23124,7 +23151,7 @@ var dispatch2 = (context, input) => gen2(function* () {
         return yield* new InvalidDraft({
           message: `The screen capability is available under the pi host only; this is the ${context.host} host. Dispatch the Assignment without screen`
         });
-      const selected = profile === undefined || source === undefined ? undefined : selectConfiguredRoute(source.config, source.written, context.host, assignment.roleTask, assignment.screen === true, profile, at, available, {
+      const selected = context.host === "agy" || profile === undefined || source === undefined ? undefined : selectConfiguredRoute(source.config, source.written, context.host, assignment.roleTask, assignment.screen === true, profile, at, available, {
         ...cooldowns === undefined ? {} : { cooldowns },
         ...quotas === undefined ? {} : { quotas },
         ...earlier === undefined ? {} : { affinity: earlier.route }
@@ -23137,7 +23164,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       const fallback = route === undefined ? routeFor(assignment.roleTask) : { model: subagentModel(route), effort: route.thinking };
       const launch = selected ?? fallback;
       chosen = routed && selected !== undefined && selected.provider !== "" ? selected : undefined;
-      const execution = selected === undefined ? context.execution : {
+      const execution = context.host === "agy" || selected === undefined ? context.execution : {
         ...context.execution,
         profileRouting: true,
         intendedLaunch: {
@@ -23171,7 +23198,7 @@ var dispatch2 = (context, input) => gen2(function* () {
         workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
-        launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
+        launch: pinsAgents(context.host) || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
       };
     }));
     if ("over" in result)
@@ -23212,13 +23239,13 @@ var record3 = (context, input) => gen2(function* () {
       const launchable = agentsFor(route, found.screen);
       if (request.type !== undefined && !launchable.includes(agentTypeName(request.type, context.host)))
         return yield* new InvalidDraft({
-          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.filter((name) => context.host !== "claude" || name !== route.agent).join(" or ")}`
+          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${pinsAgents(context.host) ? launchedAgent(context.host, route.agent) : launchable.filter((name) => context.host !== "claude" || name !== route.agent).join(" or ")}`
         });
       const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value));
       const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/");
-      if (!/\S/.test(agent) || context.host === "pi" && !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:")) || context.host === "pi" && prefix === "workflow:" || context.host === "codex" && prefix !== undefined || prefix !== undefined && (pieces.length !== 2 || !/^\S+$/.test(pieces[0] ?? "") || pieces[1] !== request.id) || agent.startsWith("pi:") && !/^\S+$/.test(agent.slice(3)))
+      if (!/\S/.test(agent) || context.host === "pi" && !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:")) || context.host === "pi" && prefix === "workflow:" || pinsAgents(context.host) && prefix !== undefined || prefix !== undefined && (pieces.length !== 2 || !/^\S+$/.test(pieces[0] ?? "") || pieces[1] !== request.id) || agent.startsWith("pi:") && !/^\S+$/.test(agent.slice(3)))
         return yield* new InvalidDraft({
-          message: context.host === "codex" && prefix !== undefined ? "Codex has no workflow: record an agent as the id spawn_agent returns, as it is" : context.host === "pi" && prefix === "workflow:" ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent` : prefix !== undefined ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}` : context.host !== "codex" && agent.startsWith("pi:") ? "A pi agent is recorded as pi:<agent-id>" : context.host === "codex" ? "Under the codex host an agent is recorded as the id spawn_agent returns, as it is" : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
+          message: pinsAgents(context.host) && prefix !== undefined ? `${wordsFor(context.host).workflowsUnavailable}: record an agent as the id ${wordsFor(context.host).agentTool} returns, as it is` : context.host === "pi" && prefix === "workflow:" ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent` : prefix !== undefined ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}` : !pinsAgents(context.host) && agent.startsWith("pi:") ? "A pi agent is recorded as pi:<agent-id>" : pinsAgents(context.host) ? `Under the ${context.host} host an agent is recorded as the id ${wordsFor(context.host).agentTool} returns, as it is` : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
         });
     }
     return yield* record2(snapshot.project, snapshot.specialists, request.id, "agent" in request ? {
@@ -23318,9 +23345,9 @@ var list = (context, input) => gen2(function* () {
 });
 var reports = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.reports, input);
-  if (context.host === "codex")
+  if (pinsAgents(context.host))
     return yield* new InvalidDraft({
-      message: "The codex host has no workflow journal to import reports from: pass each report to assignment close"
+      message: `The ${context.host} host has no workflow journal to import reports from: pass each report to assignment close`
     });
   if (request.source.trim() === "" || request.source.includes("\x00") || /^[a-z][a-z0-9+.-]*:\/\//i.test(request.source))
     return yield* new InvalidDraft({ message: "Report source must name a local file" });
@@ -24394,7 +24421,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
 });
 var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path).filter((path) => path !== `env.${CONTEXT_LEFT_VARIABLE}`);
 });
 var outdatedSettings = fn2("outdatedSettings")(function* (env, file) {
   const settings = yield* readJsonObject(file);
@@ -24591,14 +24618,16 @@ var installedScope = fn2("installedScope")(function* (cwd) {
 var INTEGRATION_LABELS = {
   claude: "Claude Code",
   pi: "Pi",
-  codex: "Codex"
+  codex: "Codex",
+  agy: "Antigravity CLI"
 };
 var integrationSwitch = (integration) => `${integration}.enable`;
 var Switch = Struct({ enable: optionalKey2(Boolean3) });
 var SwitchesFile = fromJsonString2(Struct({
   claude: optionalKey2(Switch),
   pi: optionalKey2(Switch),
-  codex: optionalKey2(Switch)
+  codex: optionalKey2(Switch),
+  agy: optionalKey2(Switch)
 }));
 var writtenIn = (path, integration) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.readFile(path, "utf8"))), flatMap2((text) => decodeUnknownEffect2(SwitchesFile)(text).pipe(map5((file) => file[integration]?.enable), orElseSucceed2(() => {
   return;
@@ -26340,6 +26369,16 @@ var T3_STORAGE_CLEANUP = {
 };
 var T3_WRITING_INSTRUCTIONS = "Write as the author, in the first person or a neutral voice, about what the change does and why. " + "Keep AI agents, assistants, sessions and tools out of commit messages and pull request text, and " + "add no attribution trailers (no Co-authored-by or Generated-by lines).";
 var T3_BRANCH_INSTRUCTIONS = "Name each branch by the repository's own branch naming convention, as its AGENTS.md, CONTRIBUTING " + "guide or existing branch names show it. When the repository states none, use a short, lowercase, " + "hyphenated name under the `t3/` prefix.";
+var T3_SETTING_GROUPS = {
+  worktrees: "New threads start in a Git worktree of their own",
+  devices: "Agents may use iOS simulators and Android emulators, where Xcode or an Android SDK is",
+  background: "Work goes on while the computer is locked or saving power",
+  writing: "T3 Code writes commits and pull requests as Conventional Commits, in your voice",
+  threads: "Threads stopped by a usage limit wait and resume, branches pull by themselves, and agent credits are removed on merge",
+  branches: "Branch names follow the repository's own convention",
+  cleanup: "Deletes a thread's worktree when its pull request merges or two weeks after it settled, logs after 30 days and browser captures after 14. A worktree with uncommitted changes stays"
+};
+var PI_KEYS = ["providerInstances", "defaultModelSelection"];
 var label = "t3 settings";
 var needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static"));
 var ModelChoice = NullOr(Struct({
@@ -26491,6 +26530,7 @@ var units = (devices, worktrees, root) => [
   ...devices ? [
     {
       name: "device access",
+      group: "devices",
       choice: "deviceAccess",
       keys: [
         { path: ["enableDeviceSupport"], value: true, default: false },
@@ -26501,12 +26541,14 @@ var units = (devices, worktrees, root) => [
   ...worktrees ? [
     {
       name: "worktrees",
+      group: "worktrees",
       choice: "worktrees",
       keys: [{ path: ["defaultThreadEnvMode"], value: "worktree", default: null }]
     }
   ] : [],
   {
     name: "background activity",
+    group: "background",
     whole: "backgroundActivity",
     keys: [
       { path: ["backgroundActivity", "schemaVersion"], value: 1, default: undefined },
@@ -26526,6 +26568,7 @@ var units = (devices, worktrees, root) => [
   },
   {
     name: "source control writing",
+    group: "writing",
     whole: "sourceControlWritingStyle",
     keys: [
       {
@@ -26542,6 +26585,7 @@ var units = (devices, worktrees, root) => [
   },
   {
     name: "threads and git",
+    group: "threads",
     keys: [
       { path: ["removeAgentCreditsOnMerge"], value: true, default: false },
       { path: ["autoResumeLimitedThreads"], value: true, default: false },
@@ -26551,6 +26595,7 @@ var units = (devices, worktrees, root) => [
   },
   {
     name: "branch naming",
+    group: "branches",
     keys: [
       { path: ["branchNamingMode"], value: "custom", default: "static" },
       { path: ["branchNameInstructions"], value: T3_BRANCH_INSTRUCTIONS, default: "" }
@@ -26558,6 +26603,7 @@ var units = (devices, worktrees, root) => [
   },
   {
     name: "storage cleanup",
+    group: "cleanup",
     keys: [
       { path: ["storageCleanup", "worktreeOnMerge"], value: true, default: false },
       ...Object.entries(T3_STORAGE_CLEANUP).map(([name, days]) => ({
@@ -26642,7 +26688,9 @@ var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
     return [];
   if ("line" in decided)
     return [decided.line];
-  const { file, units: wanted, deviceNote } = decided.target;
+  return yield* writeTarget(env, decided.target, options);
+});
+var writeTarget = fn2("t3SettingsWriteTarget")(function* (env, { file, units: wanted, deviceNote }, options) {
   const before = yield* readJsonObjectSnapshot(file);
   const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
   const { keys, left, own } = wantedKeys(before.value, wanted, recorded);
@@ -26651,7 +26699,7 @@ var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
   const present = entries.filter((entry) => entry.status === "present");
   const kept = entries.filter(needsNotice);
   const invalid = kept.filter(invalidRetainedPreference);
-  const provider = startupModelRefusal(before.value, []);
+  const provider = wanted.some(({ choice }) => choice === "pi") ? startupModelRefusal(before.value, []) : undefined;
   const notices = [
     ...invalid.length === 0 ? [] : [
       `unrecognized settings: ${names2(invalid)}; review them in T3 Code Settings before retrying`
@@ -26685,6 +26733,46 @@ var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
     ...deviceNote === undefined ? [] : [hint(`T3 Code Device Simulator: ${deviceNote}`)]
   ];
 });
+var groupLines = Object.entries(T3_SETTING_GROUPS).map(([name, says]) => `  ${name}: ${says}`);
+var installChosenT3Settings = fn2("installChosenT3Settings")(function* (env, chosen, options) {
+  const home = t3Home(env);
+  if (!(yield* initializedT3Home(home)))
+    return [
+      skipped(`${label}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its data directory, then run this again; nothing written`)
+    ];
+  if (chosen.length === 0)
+    return [skipped(`${label}: none chosen; nothing written`)];
+  const devices = chosen.includes("devices") && (yield* deviceHost(env, options.platform ?? process.platform)) !== undefined;
+  const target = {
+    file: t3SettingsFile(env),
+    units: units(devices, true, undefined).filter(({ group }) => group !== undefined && chosen.includes(group)),
+    deviceNote: chosen.includes("devices") && !devices ? "device access left out: no Xcode or Android SDK found; install one and run this again" : undefined
+  };
+  return yield* writeTarget(env, target, options);
+});
+var chosenRecord = (env) => readRecorded(env, t3SettingsFile(env)).pipe(map5((recorded) => recorded.filter(({ path }) => !PI_KEYS.includes(path[0]))));
+var offerT3Settings = fn2("offerT3Settings")(function* (env) {
+  if (!(yield* isDirectory2(t3Home(env))))
+    return [];
+  if ((yield* chosenRecord(env)).length > 0)
+    return [];
+  return [
+    hint(`${label}: T3 Code is here and HolyAgent changed none of its settings; \`holyagent setup t3-code\` lists what you can choose`)
+  ];
+});
+var checkChosenT3Settings = fn2("checkChosenT3Settings")(function* (env) {
+  if (!(yield* isDirectory2(t3Home(env))))
+    return [];
+  const recorded = yield* chosenRecord(env);
+  if (recorded.length === 0)
+    return [];
+  const file = t3SettingsFile(env);
+  const { value } = yield* readJsonObjectSnapshot(file);
+  const gone = applyDefaults(value, recorded).entries.filter(({ status }) => status === "added");
+  return [
+    gone.length === 0 ? pass(label, `${file} holds the settings you chose`) : hint(`${label} ${file} lacks ${names2(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`)
+  ];
+}, catchTag2("SetupFailure", (error) => succeed6([hint(`${label}: ${error.message}`)])));
 var previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
   const decided = yield* decide(env, cwd, options);
   if (decided === undefined)
@@ -26717,9 +26805,11 @@ var previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
     units
   };
 });
-var undoT3Settings = fn2("undoT3Settings")(function* (env, options) {
+var undoT3Settings = (env, options) => undoRecorded(env, options, []);
+var undoRecorded = fn2("undoRecordedT3Settings")(function* (env, options, except) {
   const file = t3SettingsFile(env);
-  const recorded = yield* readRecorded(env, file);
+  const all = yield* readRecorded(env, file);
+  const recorded = all.filter(({ path }) => !except.includes(path[0]));
   if (recorded.length === 0)
     return [];
   const before = yield* readJsonObjectSnapshot(file);
@@ -26738,6 +26828,7 @@ var undoT3Settings = fn2("undoT3Settings")(function* (env, options) {
     if (removed.length > 0)
       yield* writeVerified(file, result, before, options);
     yield* clearRecorded(env, file);
+    yield* addRecorded(env, file, all.filter(({ path }) => except.includes(path[0])));
   }
   const parts = [
     ...removed.length === 0 ? [] : [`${options.dryRun ? "would remove" : "removed"} ${removed.join(", ")}`],
@@ -28717,6 +28808,7 @@ var doctor = fn2("doctor")(function* (env, options) {
     ];
     return { lines, ok: lines.every(doctorLineOk) };
   }
+  const t3Choice = cloud || piOn && piUsed ? [] : yield* checkChosenT3Settings(env);
   const located = claudeOn ? yield* settingsFile(env, scope, cwd).pipe(catchTag2("SetupFailure", (error) => succeed6(error))) : undefined;
   if (located instanceof SetupFailure) {
     const lines = yield* all2([
@@ -28725,7 +28817,7 @@ var doctor = fn2("doctor")(function* (env, options) {
       succeed6(fail8("settings", located.message))
     ]);
     return {
-      lines: [...lines, ...pi, ...offLines],
+      lines: [...lines, ...pi, ...t3Choice, ...offLines],
       ok: false
     };
   }
@@ -28749,6 +28841,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   const lines = noted([
     ...ran.length === 0 ? before : [...ran, ...yield* checks(env, target, channel)],
     ...pi,
+    ...t3Choice,
     ...offLines
   ]);
   return { lines, ok: lines.every(doctorLineOk) };
@@ -28969,7 +29062,7 @@ var plan = (context, input) => gen2(function* () {
       projectDirectories: [stateDirectory(root)],
       env: context.env
     }) : undefined;
-    const active = context.host === "codex" || source?.config.pi.enable === false ? false : requested !== undefined || source !== undefined && piRoutingProfile(source.config.pi) !== undefined;
+    const active = pinsAgents(context.host) || source?.config.pi.enable === false ? false : requested !== undefined || source !== undefined && piRoutingProfile(source.config.pi) !== undefined;
     const execution = active ? {
       ...context.execution,
       profileRouting: true,
@@ -31392,7 +31485,7 @@ var workflowAvailability = (options, root) => gen2(function* () {
     return yield* new InvalidDraft({
       message: `HOLYAGENT_WORKFLOWS must be 1 or 0, not ${JSON.stringify(workflowSetting)}`
     });
-  if (host === "codex")
+  if (pinsAgents(host))
     return false;
   if (workflowSetting !== undefined)
     return workflowSetting === "1";
@@ -31418,7 +31511,7 @@ var executionConfig = (options, root) => gen2(function* () {
     return yield* new InvalidDraft({
       message: "HOLYAGENT_ROUTING_PROFILE must be normal or fast"
     });
-  const profileRouting = host === "codex" || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
+  const profileRouting = pinsAgents(host) || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
   return {
     host,
     screenForm: screenForm(env),
@@ -43586,6 +43679,10 @@ var CAPABILITIES2 = {
   "assignment close": supported(schemas.close, close2),
   "assignment accept": supported(schemas.accept, accept2),
   "assignment reports": supported(schemas.reports, reports),
+  "assignment brief": {
+    kind: "unsupported",
+    reason: "Only an Antigravity specialist needs it; elsewhere it reads the brief's file."
+  },
   "assignment show": supported(schemas.show, show),
   "assignment list": supported(schemas.list, list),
   "assignment snooze": reminderApproval,
@@ -43610,6 +43707,10 @@ var CAPABILITIES2 = {
   setup: {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts."
+  },
+  "setup t3-code": {
+    kind: "unsupported",
+    reason: "T3 Code's settings are the owner's to choose; run `holyagent setup t3-code`, which lists them."
   },
   "setup status": {
     kind: "unsupported",

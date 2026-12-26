@@ -7282,7 +7282,16 @@ import { dirname as dirname5, isAbsolute as isAbsolute3, join as join5 } from "p
 
 import { join as join2 } from "path";
 
-var INTEGRATIONS = ["claude", "pi", "codex"];
+var COUNCIL_INTEGRATIONS = [
+  "claude",
+  "pi",
+  "codex"
+];
+var RECORDED_INTEGRATIONS = [
+  "claude",
+  "pi",
+  "codex"
+];
 
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
@@ -7372,7 +7381,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 })));
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(INTEGRATIONS),
+  host: Literals(COUNCIL_INTEGRATIONS),
   provider: String5,
   model: String5,
   effort: String5,
@@ -7476,7 +7485,7 @@ import { dirname as dirname4, join as join4 } from "path";
 import { existsSync as existsSync3, lstatSync as lstatSync2, readdirSync as readdirSync2 } from "fs";
 import { homedir as homedir3 } from "os";
 import { dirname as dirname3, isAbsolute as isAbsolute2, join as join3, resolve as resolve4 } from "path";
-var HARNESSES = INTEGRATIONS;
+var HARNESSES = RECORDED_INTEGRATIONS;
 var EVENTS_FOLDER = "events";
 var DEFAULT_CLAUDE_DATA = "holyagent";
 var LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry";
@@ -8544,7 +8553,7 @@ Keep throwaway files and extra git worktrees outside the project tree, in the sc
 
 Per piece, one specialist, several or none can each be right. Delegate where it is cheaper or better: a long standalone piece, reading or captures with a short answer, work a lower tier does as well, a judgment that needs a fresh eye. Do the rest directly and verify. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
-If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. Run no agent outside the holyagent specialists (built-ins included): none has a role's grants or independence.
+If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. An independent review runs on a holyagent specialist; a built-in agent has no such role.
 
 \`holyagent-cli <command>\` means \`bun --no-env-file --config="\${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "\${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>\`. \`holyagent\` is the same with \`scripts/holyagent.js\`. Read TOON help for typed flags. The CLI runs without prompts.
 
@@ -8556,7 +8565,7 @@ After resume or compaction, session-start context lists any Running Assignments;
 
 ## Task list and messages
 
-Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, in the message of the next step, and reconcile it before the final message.
+Keep a task list (the session's task tools, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, in the message of the next step, and reconcile it before the final message.
 
 For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information.
 

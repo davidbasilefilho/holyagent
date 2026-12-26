@@ -412,7 +412,8 @@ export const renderPrompt = (
  * The prompt the root sends in place of the brief: the role line of {@link renderPrompt}, so the
  * launch hook still reads the Assignment from it, and the path of the brief file, which the
  * specialist reads with the read tool of the host (`words`, Claude's by default) and follows as its
- * whole task.
+ * whole task. A host that keeps the read tool out of the brief's folder names its own step
+ * instead.
  */
 export const dispatchPrompt = (
   assignment: Assignment,
@@ -422,7 +423,8 @@ export const dispatchPrompt = (
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
-    `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`,
+    words.briefStep?.(assignment.id) ??
+      `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`,
   ].join("\n")
 
 /** Builds the specialist brief from shared prompt semantics and a host-provided first pass. */

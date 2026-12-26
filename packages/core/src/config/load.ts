@@ -79,8 +79,8 @@ export const userLocksOff = (user: unknown, path: ReadonlyArray<string>): boolea
 /**
  * Settings that only the user-level file decides, since they are security controls that a cloned
  * repository must not weaken (auto-review's switch and its policy text), the person's own choices
- * (telemetry), the switches of Claude Code and Codex, and the council (the other subscriptions it
- * spends are the person's to offer). A project file that holds them is read and then ignored for
+ * (telemetry), the switches of Claude Code, Codex and agy, and the council (the other subscriptions
+ * it spends are the person's to offer). A project file that holds them is read and then ignored for
  * these keys.
  */
 const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
@@ -95,12 +95,13 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["claude", "telemetry"],
   ["pi", "telemetry"],
   ["codex", "telemetry"],
-  // Claude Code's and Codex's switches decide what `holyagent settings set` takes back from the
+  // The switches of Claude Code, Codex and agy decide what `holyagent settings set` takes back from the
   // user's own settings and profile, so a repository must not flip them. Pi's `pi.enable` is read
   // per project, which may turn Pi off for itself but not back on once the user turned it off
   // (see `FINAL_OFF`).
   ["claude", "enable"],
   ["codex", "enable"],
+  ["agy", "enable"],
   // The council spends the person's other subscriptions, so the person alone decides whether it is
   // on and which integrations take part: a repository has no control over any of it.
   ["council"],

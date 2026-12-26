@@ -150,6 +150,24 @@ test.skipIf(!posix)(
   15_000,
 )
 
+test("the launcher hands a hook the payload its host writes to stdin", async () => {
+  const start = async (payload: object) => {
+    const child = Bun.spawn(
+      [node, join(scripts, "holyagent-cli-bin.js"), "hook", "agy-session-start"],
+      {
+        cwd: directory,
+        env: { ...env, HOLYAGENT_HOST: "agy", PLUGIN_ROOT: directory },
+        stdin: new Blob([JSON.stringify(payload)]),
+        stdout: "pipe",
+        signal: AbortSignal.timeout(10_000),
+      },
+    )
+    return new Response(child.stdout).text()
+  }
+  expect(await start({ conversationId: "a", rootConversationId: "a" })).toContain("injectSteps")
+  expect(await start({ conversationId: "b", rootConversationId: "a" })).toBe("{}\n")
+}, 15_000)
+
 test.skipIf(!posix)(
   "a public update child cannot inject ANSI into redirected diagnostics",
   async () => {

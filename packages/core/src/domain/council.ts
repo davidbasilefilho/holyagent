@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
 
-import { INTEGRATIONS } from "../config/integrations.ts"
+import { COUNCIL_INTEGRATIONS } from "../config/integrations.ts"
 import type { Assignment } from "./assignment.ts"
 import { InvalidDraft } from "./errors.ts"
 import { decodeInput } from "./input.ts"
@@ -42,7 +42,7 @@ export type CouncilOutcome = typeof CouncilOutcome.Type
  *   }
  */
 export const CouncilStep = Schema.Struct({
-  member: Schema.Literals(INTEGRATIONS),
+  member: Schema.Literals(COUNCIL_INTEGRATIONS),
   role: CouncilRole,
   launch: IntendedLaunch,
   startedAt: Timestamp,
