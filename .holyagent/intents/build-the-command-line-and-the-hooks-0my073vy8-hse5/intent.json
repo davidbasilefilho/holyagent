@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Pull request #562 into next holds the final design: CI records the checksums in the tag holyagent-aot-<id>, nobody commits them. Security review done, its two blockers fixed. Next: merge when CI is green, then watch the first real run of aot.yml, which has never published. #547 is superseded; closing it needs the maintainer's ok.",
+  "status": "Done and merged: #562, published in 0.5.2-dev.2026-12-26.22-24-04. The first real run of aot.yml published Linux, macOS and Windows; the published Linux build was downloaded and ran in 32 ms against 124 ms. Not measured: macOS and Windows starts. Left: closing #547 as superseded, with the maintainer's ok.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
