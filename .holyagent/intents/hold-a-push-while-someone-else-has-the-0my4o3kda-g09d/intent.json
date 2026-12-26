@@ -12,7 +12,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "#548 is merged into dev. Next: see the push rule work in a long session (six short replays held the push with the old text as well, so they prove nothing about it); make intent update --requirement warn before it drops the recorded list (on 2026-12-26 it wiped the 135 requirements of the 0.5.1 Intent, restored from Git the same hour); the new benchmark round, moved here from 0.5.1. #511 no longer has to wait for 0.5.1: it needs dev merged in, with conflicts in the hooks and tests, and this session waits for the maintainer's yes to push to its branch. #547 waits for who records the checksums.",
+  "status": "#548 is merged into dev. Open into dev: the fix that makes intent update --requirement add to the list instead of replacing it (on 2026-12-26 it wiped the 135 requirements of the 0.5.1 Intent, restored from Git the same hour); merge by squash when its checks pass. Next: see the push rule work in a long session (six short replays held the push with the old text as well, so they prove nothing about it); the new benchmark round, moved here from 0.5.1. #511 no longer has to wait for 0.5.1: it needs dev merged in, with conflicts in the hooks and tests, and waits for the maintainer's yes to push to its branch. #547 waits for who records the checksums.",
   "ship": "0.5.2",
   "createdAt": "2026-12-26T17:02:31.390Z"
 }
