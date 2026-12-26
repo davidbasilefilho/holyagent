@@ -186,7 +186,7 @@ Every list has the same four flags, and each can be repeated:
 
 On `intent update` the lists are `requirement` and `assumption`. On `assignment update` they are `scope`, `constraint`, `criterion`, `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. A criterion is written `<blocking|advisory>:<dimension>:<text>`, as in a dispatch.
 
-`--requirement` and `--clear-requirements` still replace or clear the whole list of requirements. They cannot be mixed with the flags above.
+`--requirement` adds to the list too, the same as `--add-requirement`. `--clear-requirements` empties the list, and together with `--requirement` it replaces the list. It cannot be mixed with the other flags above.
 
 An Assignment can be edited while it is Ready, its `--objective` and `--role` included. Once it is Running or finished, or when it was planned for an older revision of the Intent, `assignment update` exits 3. Some fields never change, such as `--id`, `--slug`, `--state`, `--role-task` and `--acceptance`. Passing one exits 2 with the reason. [state.md](state.md#editing-records) has the full rules.
 

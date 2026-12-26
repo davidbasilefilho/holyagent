@@ -728,10 +728,10 @@ var usages = {
     ]
   },
   "intent update": {
-    usage: "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+    usage: "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
-      "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
-      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
+      "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
+      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
@@ -946,13 +946,12 @@ var intentInput = (command, argv, usage) => gen(function* () {
     return yield* invalid(usage, "Missing --objective");
   if (ship !== undefined && clearShip)
     return yield* invalid(usage, "Use either --ship or --clear-ship");
-  if (clear && requested !== undefined)
-    return yield* invalid(usage, "Use either --requirement or --clear-requirements");
-  const requirements = clear ? [] : requested;
-  const requirementEdit = create ? undefined : yield* itemEdit(args, usage, "requirement");
+  const edited = create ? undefined : yield* itemEdit(args, usage, "requirement");
+  const requirements = create ? requested : clear ? requested ?? [] : undefined;
+  const requirementEdit = create || clear || requested === undefined ? edited : { ...edited, add: [...requested, ...edited?.add ?? []] };
   const assumptionEdit = create ? undefined : yield* itemEdit(args, usage, "assumption");
   if (requirementEdit !== undefined && requirements !== undefined)
-    return yield* invalid(usage, "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other");
+    return yield* invalid(usage, "--clear-requirements drops the whole list, so it cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other, or give the new list with --requirement");
   const goal = yield* goalFields(args, usage);
   if (objective === undefined && status === undefined && ship === undefined && !clearShip && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
     return yield* invalid(usage, "Supply --objective, --status, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
