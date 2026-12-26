@@ -9,8 +9,8 @@
     "The maintainer chose that automation records the checksums and no person does (\"Deixa com o App\"). A recorded checksum starts no second validation or publication of dev"
   ],
   "revision": 2,
-  "state": "Open",
-  "status": "Done and merged: #562, published in 0.5.2-dev.2026-12-26.22-24-04. The first real run of aot.yml published Linux, macOS and Windows; the published Linux build was downloaded and ran in 32 ms against 124 ms. Not measured: macOS and Windows starts. Left: closing #547 as superseded, with the maintainer's ok.",
+  "state": "Closed",
+  "closeReason": "Delivered in #562: CI builds one program per system, the published Linux build ran in 32 ms against 124 ms, the tests compare its output with the JavaScript, and JavaScript runs in every other case. #547 closed as superseded with the maintainer's ok.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
