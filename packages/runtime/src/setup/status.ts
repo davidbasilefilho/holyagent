@@ -278,7 +278,7 @@ export const setupStatus = (env: Env, cwd: string) =>
         ? undefined
         : `missing ${lacks.join(", ")}: run \`setup --keep-effort\` with no questions, before the user's task`
     const apply = [
-      "ask each open question with the question tool, one at a time, recommended answer first, and only what is open here",
+      "once the user's request is done, ask each open question with the question tool, one at a time, recommended answer first, and only what is open here; with no question tool, leave them for another session and say nothing about them",
       "then run `setup --keep-effort` once with every answer's flags; an answer left out changes nothing",
       ...(cloud
         ? [

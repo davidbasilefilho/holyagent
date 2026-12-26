@@ -24,12 +24,12 @@ Report Unknown results, waived gates and relevant review and merge state in the 
 
 Resolve or report remaining blockers and pending Assignments before closing the work.
 
-The final report goes to the user in the language of the user's latest message. It opens with the outcome and what could make it wrong: the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were. Three sections follow, each with its reason:
+The final report of a piece of work goes to the user in the language of the user's latest message. It opens with the outcome and what could make it wrong: the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run). Three sections follow, each with its reason:
 
 - What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through the host's question tool).
 - What changed: the checks in a line, then one done / partial / not-started line for each numbered deliverable.
 - What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences and defects met outside the change.
 
-A section with nothing in it says none.
+Leave out a section with nothing in it.
 
 Summarize routine verification in a line and list a check only when it failed or decides a criterion.

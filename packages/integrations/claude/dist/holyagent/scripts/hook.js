@@ -29957,6 +29957,7 @@ var setupLacks = (env, cwd) => {
     ...keys.length === 0 ? [] : ["user settings keys"]
   ]));
 };
+var LATER = "They can wait: once the user's request is done, load the holyagent:setup skill and ask them with the question tool, never in the text of an answer. With no question tool, leave them for another session and say nothing about them.";
 var setupNotice = (env, cwd, found) => {
   const cloud = inCloudSession(env);
   const kept = gen2(function* () {
@@ -29978,7 +29979,7 @@ var setupNotice = (env, cwd, found) => {
   const checked = all2([gapsFound, override, windowless, savedChannel(env)]).pipe(map5(([{ lacks, questions }, overridden, defaulted, channel]) => {
     const skill = "Load the holyagent:setup skill before the user's task.";
     const asks = questions.length === 0 ? "" : ` Questions open: ${questions.join(", ")}.`;
-    const incomplete = lacks.length === 0 && questions.length === 0 ? undefined : lacks.length === 0 ? `holyagent: setup has open questions (${questions.join(", ")}). ${skill}` : cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} ${skill}`;
+    const incomplete = lacks.length === 0 && questions.length === 0 ? undefined : lacks.length === 0 ? `holyagent: setup has open questions (${questions.join(", ")}). ${LATER}` : cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} ${skill}`;
     const note = overridden === undefined ? undefined : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`;
     const lines = [incomplete, note, defaulted ? CLOUD_WINDOW_NOTE : undefined].filter((line) => line !== undefined);
     return lines.length === 0 ? undefined : lines.join(" ");
@@ -30460,7 +30461,7 @@ Fix a bug, warning or stale local state you meet instead of calling it out of sc
 
 Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason, before the final message and never in prose. Load it via ToolSearch \`select:AskUserQuestion\`. Continue independent work and never assume consent. Take a step you can take instead of offering it.
 
-The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement (the options and your recommendation), say no question tool was available, and do no work that depends on the answer.`;
+The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision about this work in the report, under what needs the user, as a statement (the options and your recommendation), say no question tool was available, and do no work that depends on the answer.`;
 
 var CONTEXT_BUDGET = 9400;
 var SESSION_REMINDER = `Rules the core leaves out:

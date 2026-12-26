@@ -245,7 +245,7 @@ var setupStatus = (env, cwd) => gen(function* () {
   const asked = council === undefined ? questions : [...questions, COUNCIL_QUESTION];
   const repair = lacks.length === 0 ? undefined : `missing ${lacks.join(", ")}: run \`setup --keep-effort\` with no questions, before the user's task`;
   const apply = [
-    "ask each open question with the question tool, one at a time, recommended answer first, and only what is open here",
+    "once the user's request is done, ask each open question with the question tool, one at a time, recommended answer first, and only what is open here; with no question tool, leave them for another session and say nothing about them",
     "then run `setup --keep-effort` once with every answer's flags; an answer left out changes nothing",
     ...cloud ? [
       `save the same flags on the claude.ai environment's setup script line: ${cloudSetupLine("claude", undefined, "<flags>")}`
