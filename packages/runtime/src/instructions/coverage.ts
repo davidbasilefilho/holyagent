@@ -73,6 +73,10 @@ const EXISTING_COVERAGE = {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
+    },
     "R-GPT-PROSE": {
       carriedBy: "scripts/stop-slop-policy.test.ts",
       phrase: "other families remain unchanged",
@@ -416,6 +420,10 @@ const EXISTING_COVERAGE = {
     "R-HILLCLIMB-EVIDENCE": {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
+    },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
     },
     "R-GPT-PROSE": {
       carriedBy: "scripts/stop-slop-policy.test.ts",
@@ -766,6 +774,10 @@ const EXISTING_COVERAGE = {
     "R-HILLCLIMB-EVIDENCE": {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
+    },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
     },
     "R-GPT-PROSE": {
       section: "specialist/conduct.md",
@@ -1407,6 +1419,14 @@ const QUALITY_AXES_COVERAGE = {
   "R-HILLCLIMB-EXPAND": {
     section: HILLCLIMB,
     phrase: "Expand a short request into its full criteria yourself",
+  },
+  "R-HILLCLIMB-GENERAL": {
+    section: HILLCLIMB,
+    phrase: "Learn the general idea from each example and apply that",
+  },
+  "R-HILLCLIMB-APART": {
+    section: HILLCLIMB,
+    phrase: "set some cases apart before the first trial",
   },
   "R-HILLCLIMB-QUALITY-LISTS": {
     section: HILLCLIMB_REFERENCE("qualities"),
