@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Semaphore } from "effect"
 
 import { a11ySession, type SessionBrowser } from "./a11y.ts"
 import type { ConditionSetup } from "./conditions.ts"
@@ -97,6 +97,8 @@ export interface RoundConfig {
   readonly model: string
   readonly effort: Cell["effort"]
   readonly repeats: number
+  /** How many sessions run at once; 1 when absent. */
+  readonly parallel?: number
   /** The output folder; each run is `<out>/<round>/<runId>`. */
   readonly out: string
   /** The conditions of the round; a repeat runs each of them once, in this order. */
@@ -516,11 +518,12 @@ type CellPlan =
   | { readonly action: "run" }
 
 /**
- * Runs a round serially, one run per condition for each repeat: HolyAgent at its commit, then the
- * baseline. A run that has a manifest already is left alone, so a stopped round continues where it
- * stopped and a finished run is never run or written again. A baseline whose cell an earlier round
- * ran unchanged is reused instead of run (`config.reuse`). Before the first run of a condition that
- * has anything to run, a short preflight session checks the sandbox, settings, plugin and toolchain
+ * Runs a round, one run per condition for each repeat: HolyAgent at its commit, then the baseline,
+ * `config.parallel` of them at a time, so the two of a repeat can share the machine alike. A run
+ * that has a manifest already is left alone, so a stopped round continues where it stopped and a
+ * finished run is never run or written again. A baseline whose cell an earlier round ran unchanged
+ * is reused instead of run (`config.reuse`). Before the first run of a condition that has anything
+ * to run, a short preflight session checks the sandbox, settings, plugin and toolchain
  * (`config.preflight`). A rate-limited session is retried with a growing wait; a plan limit, a rate
  * limit that outlasts the tries, or a broken isolation stops the round, and the run in progress
  * leaves no record, so calling again repeats it.
@@ -586,21 +589,37 @@ export const runRound = (
       for (const plan of config.plans)
         if (cells.some((cell) => cell.plan === plan && cell.todo.action === "run"))
           yield* preflightCondition(config, deps, plan, config.preflight)
-    for (const { plan, repeat, todo } of cells) {
-      const runId = runIdOf(plan.condition, config.type, repeat)
-      if (todo.action === "skip") {
-        skipped.push(runId)
-        continue
-      }
-      if (todo.action === "reuse") {
-        yield* reuseCell(config, deps, todo.found)
-        reused.push({ runId, from: todo.found.round })
-        continue
-      }
-      const result = yield* runCell(config, deps, plan, repeat)
-      if (result.recorded) finished.push(runId)
-      if (result.stop !== undefined) return { finished, skipped, reused, stopped: result.stop }
+    // Installs and captures take turns: the first share a cache, the second measure the page.
+    const turn = yield* Semaphore.make(1)
+    const shared: RunnerDeps = {
+      ...deps,
+      prepare: (...input) => turn.withPermits(1)(deps.prepare(...input)),
+      capture: (input) => turn.withPermits(1)(deps.capture(input)),
     }
+    let stop: Stop | undefined
+    yield* Effect.forEach(
+      cells,
+      ({ plan, repeat, todo }) =>
+        Effect.gen(function* () {
+          const runId = runIdOf(plan.condition, config.type, repeat)
+          // A stop holds back the runs that have not started; the ones under way still finish.
+          if (stop !== undefined) return
+          if (todo.action === "skip") {
+            skipped.push(runId)
+            return
+          }
+          if (todo.action === "reuse") {
+            yield* reuseCell(config, deps, todo.found)
+            reused.push({ runId, from: todo.found.round })
+            return
+          }
+          const result = yield* runCell(config, shared, plan, repeat)
+          if (result.recorded) finished.push(runId)
+          stop ??= result.stop
+        }),
+      { concurrency: config.parallel ?? 1, discard: true },
+    )
+    if (stop !== undefined) return { finished, skipped, reused, stopped: stop }
     // The round's telemetry is derived from its runs' own records, so it is written again each time
     // the round completes, and a failure to write it never fails the round.
     yield* writeRound(config.out, config.round).pipe(

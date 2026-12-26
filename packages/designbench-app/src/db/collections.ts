@@ -19,7 +19,7 @@ export type Persistence = Parameters<typeof persistedCollectionOptions>[0]["pers
  * The version of the persisted rows' shape. A bump drops the cache and refetches it from the
  * server.
  */
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
 
 /**
  * How long the browser waits for the network before it renders restored rows. Zero renders them as

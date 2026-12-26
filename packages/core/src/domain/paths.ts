@@ -1,6 +1,8 @@
 import { sep } from "node:path"
 
-import { Schema } from "effect"
+import { Schema, SchemaGetter } from "effect"
+
+import { Text } from "./primitives.ts"
 
 const UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u
 
@@ -43,6 +45,20 @@ export const ownershipProblem = (path: string): string | undefined => {
 /** A path an Assignment can own (see {@link ownershipProblem}). */
 export const OwnershipPath = Schema.String.check(
   Schema.makeFilter((path: string) => ownershipProblem(path) ?? undefined),
+)
+
+/**
+ * A path as a draft or an edit names it: a folder may end in `/` or `/**`, which say what owning a
+ * folder already means. Whether it can be owned is checked after ({@link ownershipProblem}).
+ *
+ * @example
+ *   "app/vision/2/**" // owns app/vision/2
+ */
+export const OwnershipPathInput = Text.pipe(
+  Schema.decodeTo(Text, {
+    decode: SchemaGetter.transform((path: string) => path.replace(/(?<=.)\/(?:\*\*)?$/u, "")),
+    encode: SchemaGetter.passthrough(),
+  }),
 )
 
 /**
