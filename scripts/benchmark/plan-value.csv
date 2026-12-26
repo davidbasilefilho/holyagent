@@ -1,0 +1,22 @@
+model,plan,fee_usd,api_multiple,source_url,retrieved
+claude-opus-5,Claude Max 5x,100,175.399,https://mypriors.com/subsidies,2026-12-26
+claude-sonnet-5,Claude Max 5x,100,120.301,https://mypriors.com/subsidies,2026-12-26
+claude-opus-5-6,Claude Max 5x,100,116.82,https://mypriors.com/subsidies,2026-12-26
+claude-opus-5-5,Claude Max 5x,100,114.6,https://mypriors.com/subsidies,2026-12-26
+claude-sonnet-5-6,Claude Max 5x,100,84.2034,https://mypriors.com/subsidies,2026-12-26
+claude-sonnet-5-5,Claude Max 5x,100,84.2034,https://mypriors.com/subsidies,2026-12-26
+claude-haiku-5-5,Claude Max 5x,100,76.799,https://mypriors.com/subsidies,2026-12-26
+claude-fable-5,Claude Max 5x,100,46.9991,https://mypriors.com/subsidies,2026-12-26
+claude-fable-5-1,Claude Max 5x,100,25.4001,https://mypriors.com/subsidies,2026-12-26
+claude-fable-5-2,Claude Max 5x,100,24.6002,https://mypriors.com/subsidies,2026-12-26
+claude-opus-5,Claude Ultra,200,172.75,https://mypriors.com/subsidies,2026-12-26
+claude-opus-4-8,Claude Ultra,200,120.301,https://mypriors.com/subsidies,2026-12-26
+claude-sonnet-5,Claude Ultra,200,120.301,https://mypriors.com/subsidies,2026-12-26
+claude-opus-5-5,Claude Ultra,200,117.2,https://mypriors.com/subsidies,2026-12-26
+claude-opus-5-6,Claude Ultra,200,114.63,https://mypriors.com/subsidies,2026-12-26
+claude-sonnet-5-6,Claude Ultra,200,85.3971,https://mypriors.com/subsidies,2026-12-26
+claude-sonnet-5-5,Claude Ultra,200,85.3971,https://mypriors.com/subsidies,2026-12-26
+claude-haiku-5-5,Claude Ultra,200,76.799,https://mypriors.com/subsidies,2026-12-26
+claude-fable-5,Claude Ultra,200,47.1298,https://mypriors.com/subsidies,2026-12-26
+claude-fable-5-1,Claude Ultra,200,24.7997,https://mypriors.com/subsidies,2026-12-26
+claude-fable-5-2,Claude Ultra,200,24.6002,https://mypriors.com/subsidies,2026-12-26

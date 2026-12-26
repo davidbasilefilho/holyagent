@@ -223,6 +223,37 @@ describe("a round", () => {
     )
   })
 
+  test("runs two sessions at once when asked, and starts no more after a stop", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        let running = 0
+        let most = 0
+        const deps: RunnerDeps = {
+          ...rig.deps,
+          harness: {
+            ...rig.deps.harness,
+            run: (input) =>
+              Effect.gen(function* () {
+                running += 1
+                most = Math.max(most, running)
+                yield* Effect.sleep(20)
+                running -= 1
+                return input.setup.condition === "baseline" && input.cwd.includes("-r1")
+                  ? { _tag: "PlanLimit" as const, detail: "limit", resetsAt: undefined }
+                  : ok(input)
+              }),
+          },
+        }
+        const outcome = await run(rig, { repeats: 2, parallel: 2 }, deps)
+        expect(most).toBe(2)
+        expect(outcome.stopped).toMatchObject({ reason: "plan-limit", runId: "baseline-web-r1" })
+        expect(outcome.finished).toContain("holyagent-web-r1")
+        expect(outcome.finished).not.toContain("baseline-web-r2")
+      },
+    )
+  })
+
   test("runs HolyAgent and the baseline once each, serially, and records each cell", async () => {
     await withRig(
       (input) => ok(input),

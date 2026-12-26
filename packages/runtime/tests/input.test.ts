@@ -90,12 +90,29 @@ test("a draft is refused with every problem at once, the rules of a record inclu
   await cli(["intent", "create"], json(INTENT))
   const refusal = async (draft: unknown) =>
     (await cli(["assignment", "create", "--input", json(draft)])).stderr
-  const shape = await refusal({ ...DRAFT, objective: undefined, objetive: "x", criteria: ["x"] })
+  const shape = await refusal({ ...DRAFT, objective: undefined, objetive: "x", criteria: [1] })
   expect(shape).toContain('no excess property at ["objetive"]; Missing key at ["objective"]')
-  expect(shape).toContain('Expected a criterion: {"text": ')
+  expect(shape).toContain('Expected a criterion: "<what must hold>", or {"text": ')
   const rules = await refusal({ ...DRAFT, ownershipPaths: ["../a"], evidence: ["log", "log"] })
   expect(rules).toContain('Invalid path "../a"')
   expect(rules).toContain("Duplicate evidence label: log")
+})
+
+test("a draft takes a criterion as plain text and a folder with its glob", async () => {
+  await cli(["intent", "create"], json(INTENT))
+  const created = await cli([
+    "assignment",
+    "create",
+    "--input",
+    json({ ...DRAFT, criteria: ["The page loads"], ownershipPaths: ["src/a/**", "src/b/"] }),
+  ])
+  expect(created.stderr).toBe("")
+  const { id } = decoded(created.stdout) as { id: string }
+  const shown = decoded((await cli(["assignment", "show", id, "--full"])).stdout)
+  expect(shown).toMatchObject({
+    criteria: [{ text: "The page loads", blocking: true, dimension: "behavior" }],
+    paths: ["src/a", "src/b"],
+  })
 })
 
 describe.each(COMMANDS)("$name --input", (command) => {

@@ -52,6 +52,7 @@ import { BenchmarkUsage } from "./errors.ts"
 import { exportRound } from "./export.ts"
 import { claudeHarness } from "./harness.ts"
 import { chromiumFor, composeJudgeReport, liveKitHost, runJudgeKit } from "./judge-kit.ts"
+import { refreshPlanValue } from "./plan-value.ts"
 import { DEFAULT_PREFLIGHT_MODEL } from "./preflight.ts"
 import { probeRender } from "./render.ts"
 import { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_TIMEOUT_MINUTES, runRound } from "./runner.ts"
@@ -93,6 +94,7 @@ export const RUN_OPTIONS = {
   effort: { type: "string" },
   type: { type: "string", default: DEFAULT_TYPE },
   repeats: { type: "string", default: "1" },
+  parallel: { type: "string", default: "2" },
   out: { type: "string", default: DEFAULT_OUT },
   "frontend-design": { type: "string" },
   "timeout-minutes": { type: "string", default: String(DEFAULT_TIMEOUT_MINUTES) },
@@ -186,6 +188,7 @@ const run = (argv: ReadonlyArray<string>) =>
     if (!isTypeId(values.type)) return yield* usage(`--type is one of ${TYPES.join(", ")}`)
     const spec = typeSpec(values.type)
     const repeats = yield* integer("repeats", values.repeats, 1)
+    const parallel = yield* integer("parallel", values.parallel, 1)
     const minutes = yield* integer("timeout-minutes", values["timeout-minutes"], 1)
     const maxWaitMinutes = yield* integer("max-wait-minutes", values["max-wait-minutes"], 0)
     const out = resolve(values.out)
@@ -238,6 +241,7 @@ const run = (argv: ReadonlyArray<string>) =>
       model,
       effort,
       repeats,
+      parallel,
       out,
       plans,
       prompt,
@@ -585,13 +589,16 @@ const main = Effect.gen(function* () {
       return yield* agreementCommand(rest)
     case "repeats":
       return yield* repeatsCommand(rest)
+    case "plan-value":
+      yield* Console.log((yield* refreshPlanValue).trimEnd())
+      return 0
     case "view":
       return yield* view(rest)
     case "status":
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | report --round <id> | compare | agreement --round <id> | repeats --round <id> | view (see docs/maintain/benchmark.md)",
+        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | report --round <id> | compare | agreement --round <id> | repeats --round <id> | plan-value | view (see docs/maintain/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))
