@@ -10,6 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
+  "status": "PR #548 into dev, open: CI runs on its head, merge by squash when ready. Then see the push rule work in a long session: six short replays held the push with the old text as well, so they prove nothing about it.",
   "ship": "0.5.2",
   "createdAt": "2026-12-26T17:02:31.390Z"
 }
