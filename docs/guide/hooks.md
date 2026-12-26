@@ -102,6 +102,9 @@ Requirements stay whole for as long as the status can still shrink. After that, 
 
 - **Pi** gets the same context at the start of a session and after a compaction, with the same limit ([pi/extensions.md](../pi/extensions.md#the-extension-entry)). It leaves out the cloud identity steps and the setup line, which are about Claude Code.
 - **Codex** has no such hook, so the root asks for the status itself ([Codex hooks](#codex-hooks)).
+- **The Antigravity CLI** has a small one of its own, `holyagent-cli hook agy-session-start`. It sends the conversation to the root's file and carries no status, so there too the root asks for it.
+
+In a T3 Code thread, Claude Code and the Antigravity CLI also get [the T3 Code rules](t3-code.md).
 
 ### What it writes
 

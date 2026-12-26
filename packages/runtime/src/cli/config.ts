@@ -1,5 +1,5 @@
 import { executionConfig, workflowAvailability } from "@holyagent/core"
-import { AGENT_HOSTS, type AgentHost } from "@holyagent/core/domain/host.ts"
+import { AGENT_HOSTS, type AgentHost, pinsAgents } from "@holyagent/core/domain/host.ts"
 import { Effect, Schema } from "effect"
 
 import { Usage } from "./errors.ts"
@@ -12,6 +12,21 @@ export const WORKFLOWS_VARIABLE = "HOLYAGENT_WORKFLOWS"
 
 /** The hosts as a sentence list: `claude, pi or codex`. */
 const hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`
+
+/** The variable `agy` sets for every process of a conversation, its hooks included. */
+const AGY_CONVERSATION = "ANTIGRAVITY_CONVERSATION_ID"
+
+/**
+ * The host of the `holyagent-cli` that Pi, Codex and `agy` share. A Codex profile and Pi's
+ * extension name themselves in {@link HOST_VARIABLE}, and their word stands. `agy` has no setting
+ * for a variable of a user's, so a run with no such word inside one of its conversations is its.
+ * Any other value, Claude's included, reads as Pi.
+ */
+export const cliHost = (env: Host["env"]): AgentHost => {
+  const named = env[HOST_VARIABLE]?.trim() ?? ""
+  if (named === "codex" || named === "agy") return named
+  return named === "" && (env[AGY_CONVERSATION]?.trim() ?? "") !== "" ? "agy" : "pi"
+}
 
 /** Resolves the host named by the CLI environment. */
 export const agentHostOf = (env: Host["env"]) => {
@@ -32,11 +47,9 @@ export const agentHostOf = (env: Host["env"]) => {
 /** Reads workflow availability through the shared configuration logic. */
 export const workflowsAvailable = (env: Host["env"], root: string) =>
   Effect.gen(function* () {
-    // An explicit setting decides without the host, except under Codex, which has no workflows.
-    const host =
-      env[WORKFLOWS_VARIABLE]?.trim() && env[HOST_VARIABLE]?.trim() !== "codex"
-        ? "claude"
-        : yield* agentHostOf(env)
+    const named = yield* agentHostOf(env)
+    // An explicit setting decides without the host, except where no workflow takes an Assignment.
+    const host = env[WORKFLOWS_VARIABLE]?.trim() && !pinsAgents(named) ? "claude" : named
     return yield* workflowAvailability({ env, host }, root).pipe(
       Effect.mapError(
         (error) =>

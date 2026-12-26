@@ -7,6 +7,7 @@ const guides = {
   cloud: "docs/install/codex-cloud.md",
   pi: "docs/install/t3-pi.md",
   codex: "docs/install/codex-native.md",
+  agy: "docs/install/antigravity.md",
   claude: "docs/install/claude-code.md",
 } as const
 const section = (markdown: string, heading: string) =>

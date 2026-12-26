@@ -25,6 +25,7 @@ export const PAIRS_TEXT = pairs.map(([emoji, types]) => `${emoji} ${orList(types
  */
 export const SCOPES = {
   agents: "what the root and the specialists may do and how they are launched",
+  agy: "the Antigravity CLI integration",
   ci: "the workflows, their checks and how the tests are chosen and run",
   claude: "the Claude Code integration",
   cli: "the commands and what they print",

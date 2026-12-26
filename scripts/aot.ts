@@ -1,23 +1,24 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
 import { $ } from "bun"
 import { Console, Data, Effect } from "effect"
 
+import { download, fetchRecord } from "../packages/integrations/claude/src/aot-fetch.ts"
 import {
-  buildId,
-  BUILDS_FILE,
-  decodeBuilds,
-  programSource,
-} from "../packages/integrations/claude/src/aot-builds.ts"
-import { type Build, type Builds, PROBE, SYSTEM } from "../packages/integrations/claude/src/aot.ts"
-import { jsonText, REPOSITORY } from "../packages/integrations/claude/src/files.ts"
+  type AotRecord,
+  GITHUB,
+  programUrl,
+  type Site,
+} from "../packages/integrations/claude/src/aot-record.ts"
+import { buildId, programSource } from "../packages/integrations/claude/src/aot-source.ts"
+import { PROBE, SYSTEM } from "../packages/integrations/claude/src/aot.ts"
+import { jsonText } from "../packages/integrations/claude/src/files.ts"
 
 // The ahead-of-time builds of the plugin's scripts (docs/maintain/aot-builds.md). The workflow runs
-// `source` once and `compile` on each system; a person runs `pin`.
+// `source` and `published` once and `compile` on each system.
 
-/** The builds could not be made or their checksums not be fetched. */
+/** The builds could not be made. */
 export class AotError extends Data.TaggedError("AotError")<{ readonly detail: string }> {
   /** The description shown to the user. */
   override get message() {
@@ -25,7 +26,6 @@ export class AotError extends Data.TaggedError("AotError")<{ readonly detail: st
   }
 }
 
-const RELEASES = "https://github.com/davidbasilefilho/holyagent/releases/download"
 const SOURCE = "holyagent.js"
 
 const step = <A>(detail: string, run: () => Promise<A>) =>
@@ -33,9 +33,6 @@ const step = <A>(detail: string, run: () => Promise<A>) =>
     try: run,
     catch: (cause) => new AotError({ detail: `${detail}: ${String(cause)}` }),
   })
-
-/** The release that holds the builds named `id`. */
-export const releaseUrl = (id: string): string => `${RELEASES}/aot-${id}`
 
 /** Writes the JavaScript to compile into `folder` and gives the name of its builds. */
 export const writeSource = (folder: string) =>
@@ -48,10 +45,10 @@ export const writeSource = (folder: string) =>
   })
 
 /**
- * Compiles the source in `folder` for this system: the packed program as `<system>.aot.gz` and what
- * the plugin needs to accept it as `<system>.json`. The program is run once first. The compiler
- * writes the paths it is given into the program, so they are relative: the same source then gives
- * the same bytes in any folder.
+ * Compiles the source in `folder` for this system: the packed program as `<system>.aot.gz` and its
+ * part of the record as `<system>.json`. The program is run once first. The compiler writes the
+ * paths it is given into the program, so they are relative: the same source then gives the same
+ * bytes in any folder, which lets a later run finish a release that one left incomplete.
  */
 export const compile = (folder: string) =>
   Effect.gen(function* () {
@@ -72,58 +69,52 @@ export const compile = (folder: string) =>
     const bytes = yield* step("cannot read the build", () =>
       Bun.file(join(folder, program)).bytes(),
     )
-    const build: Build = {
-      url: `${releaseUrl(id)}/${program}.gz`,
-      sha256: Bun.CryptoHasher.hash("sha256", bytes, "hex"),
-      size: bytes.byteLength,
+    const record: AotRecord = {
+      id,
+      bun: Bun.revision,
+      systems: {
+        [SYSTEM]: {
+          url: programUrl(GITHUB, id, SYSTEM),
+          sha256: Bun.CryptoHasher.hash("sha256", bytes, "hex"),
+          size: bytes.byteLength,
+        },
+      },
     }
-    const builds: Builds = { id, bun: Bun.revision, systems: { [SYSTEM]: build } }
     yield* step("cannot write the build", async () => {
       await Bun.write(join(folder, `${program}.gz`), Bun.gzipSync(bytes, { level: 9 }))
-      await Bun.write(join(folder, `${SYSTEM}.json`), jsonText(builds))
+      await Bun.write(join(folder, `${SYSTEM}.json`), jsonText(record))
     })
-    return builds
+    return record
   })
 
 /**
- * Commits the plugin to the published builds of its current JavaScript, once CI has made them. The
- * build of this system is made again here and has to be the same, because whoever can write to the
- * repository's releases could have replaced the files and their checksums before this.
+ * Whether the builds named `id` are recorded and every program of the record is in its release,
+ * read and checked as the plugin does. Anything that keeps the plugin from them is a no, so a run
+ * that stopped halfway is finished by the next one.
  */
-const pin = Effect.gen(function* () {
-  const id = buildId(yield* programSource)
-  const url = `${releaseUrl(id)}/builds.json`
-  const builds = yield* step(`cannot read ${url}`, async () => {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    return response.text()
-  }).pipe(Effect.flatMap(decodeBuilds))
-  if (builds.id !== id) return yield* new AotError({ detail: `${url} is for ${builds.id}` })
-  const folder = yield* step("cannot make a folder", () =>
-    mkdtemp(join(tmpdir(), "holyagent-aot-")),
+export const published = (id: string, site: Site = GITHUB) =>
+  fetchRecord(id, site).pipe(
+    Effect.flatMap(({ systems }) =>
+      Effect.forEach(Object.values(systems), download, { discard: true }),
+    ),
+    Effect.as(true),
+    Effect.catch(({ reason }) =>
+      Console.error(`${id} is not published: ${reason}`).pipe(Effect.as(false)),
+    ),
   )
-  yield* writeSource(folder)
-  const own = yield* compile(folder)
-  if (own.systems[SYSTEM]?.sha256 !== builds.systems[SYSTEM]?.sha256)
-    return yield* new AotError({
-      detail: `the published build for ${SYSTEM} is not the one this machine makes (${folder})`,
-    })
-  yield* step("cannot remove the folder", () => rm(folder, { recursive: true, force: true }))
-  yield* step(`cannot write ${BUILDS_FILE}`, () =>
-    Bun.write(join(REPOSITORY, BUILDS_FILE), jsonText(builds)),
-  )
-  return `${id}: ${Object.keys(builds.systems).join(", ")}`
-})
 
-const main = ([command, folder]: ReadonlyArray<string>) => {
-  if (command === "pin" && folder === undefined) return pin
-  if (folder !== undefined && command === "source")
-    return step("cannot make the folder", () => mkdir(folder, { recursive: true })).pipe(
-      Effect.andThen(writeSource(folder)),
+const main = ([command, argument]: ReadonlyArray<string>) => {
+  if (argument !== undefined && command === "source")
+    return step("cannot make the folder", () => mkdir(argument, { recursive: true })).pipe(
+      Effect.andThen(writeSource(argument)),
     )
-  if (folder !== undefined && command === "compile")
-    return compile(folder).pipe(Effect.map(({ id }) => id))
-  return Effect.fail(new AotError({ detail: "Expected source <folder>, compile <folder> or pin" }))
+  if (argument !== undefined && command === "compile")
+    return compile(argument).pipe(Effect.map(({ id }) => id))
+  if (argument !== undefined && command === "published")
+    return published(argument).pipe(Effect.map(String))
+  return Effect.fail(
+    new AotError({ detail: "Expected source <folder>, compile <folder> or published <id>" }),
+  )
 }
 
 if (import.meta.main)

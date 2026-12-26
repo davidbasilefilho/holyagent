@@ -7,10 +7,10 @@ import { basename, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { pluginData } from "../../../runtime/src/telemetry/plugin-data.ts"
-import { AOT_VARIABLE, approval, buildFor, type Builds, programFile } from "./aot.ts"
+import { AOT_VARIABLE, approval, fitsBun, programFile } from "./aot.ts"
 
-// The build puts the plugin's own builds here (see `launcher` in generate.ts).
-declare const AOT_BUILDS: Builds
+// The build puts the name of the plugin's own build here (see `aotScripts` in generate.ts).
+declare const AOT_ID: string
 
 const here = fileURLToPath(import.meta.url)
 const name = basename(here, ".js")
@@ -24,11 +24,10 @@ const start = () => {
   // Bun reads its flags from here too, and a compiled program exits on some of them (`--preload`).
   // `--smol` alone works, and some shells of agents export it.
   if (!["", "--smol"].includes(process.env["BUN_OPTIONS"] ?? "")) return
-  const build = buildFor(AOT_BUILDS)
   const data = pluginData(process.env, Bun.main)
-  if (build === undefined || data === undefined) return
+  if (!fitsBun(AOT_ID) || data === undefined) return
   const folder = join(data, "aot")
-  const program = programFile(folder, AOT_BUILDS)
+  const program = programFile(folder, AOT_ID)
   // Once per session, in a process of its own that nothing waits for. With a build that is ready it
   // checks the content, which costs too much to do at a start.
   if (args[0] === "hook" && args[1] === "session-start")
@@ -38,7 +37,7 @@ const start = () => {
       detached: true,
       windowsHide: true,
     }).unref()
-  const approved = approval(program, build)
+  const approved = approval(program)
   if (approved === undefined || !existsSync(approved)) return
   const flags = process.execArgv
   const command = [

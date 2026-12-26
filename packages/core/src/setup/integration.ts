@@ -17,11 +17,12 @@ export const INTEGRATION_LABELS: Readonly<Record<Integration, string>> = {
   claude: "Claude Code",
   pi: "Pi",
   codex: "Codex",
+  agy: "Antigravity CLI",
 }
 
 /**
- * The setting that switches an integration on or off (`claude.enable`, `pi.enable`,
- * `codex.enable`).
+ * The setting that switches an integration on or off (`claude.enable`, `pi.enable`, `codex.enable`,
+ * `agy.enable`).
  */
 export const integrationSwitch = (integration: Integration): string => `${integration}.enable`
 
@@ -29,7 +30,7 @@ export const integrationSwitch = (integration: Integration): string => `${integr
 export const switchOf = (path: string): Integration | undefined =>
   INTEGRATIONS.find((integration) => integrationSwitch(integration) === path)
 
-// Only the three switches are read, from a config that is otherwise not decoded: the SessionStart
+// Only the switches are read, from a config that is otherwise not decoded: the SessionStart
 // hook asks on every session, so it must not load the whole config schema. The loader validates
 // the file strictly where a setting is used; a file this cannot read counts as no answer.
 const Switch = Schema.Struct({ enable: Schema.optionalKey(Schema.Boolean) })
@@ -38,6 +39,7 @@ const SwitchesFile = Schema.fromJsonString(
     claude: Schema.optionalKey(Switch),
     pi: Schema.optionalKey(Switch),
     codex: Schema.optionalKey(Switch),
+    agy: Schema.optionalKey(Switch),
   }),
 )
 
@@ -58,15 +60,15 @@ const writtenIn = (path: string, integration: Integration) =>
 
 /**
  * Whether an integration is on. The switch defaults to on, so an install that never set it keeps
- * every check. `claude.enable` and `codex.enable` are the user file's alone, as are the settings
- * that decide what setup takes back from the user's own files. `pi.enable` is read as the Pi steps
- * read it: from the user's file only at scope `user`, and at the others with a project's value over
- * the user's, except that the user's off is final, as for the settings in `FINAL_OFF` of the loader
- * (a repository cannot turn Pi back on for a user who turned it off). The project's file is the
- * config of the first folder that has one, among the folders a session in `cwd` finds a project in
- * ({@link projectRoots}: `cwd`, then the top of its repository). A config that cannot be read
- * counts as on: the check that needs the config reports it, and a broken file must not silence a
- * check or leave an integration half off.
+ * every check. `claude.enable`, `codex.enable` and `agy.enable` are the user file's alone, as are
+ * the settings that decide what setup takes back from the user's own files. `pi.enable` is read as
+ * the Pi steps read it: from the user's file only at scope `user`, and at the others with a
+ * project's value over the user's, except that the user's off is final, as for the settings in
+ * `FINAL_OFF` of the loader (a repository cannot turn Pi back on for a user who turned it off). The
+ * project's file is the config of the first folder that has one, among the folders a session in
+ * `cwd` finds a project in ({@link projectRoots}: `cwd`, then the top of its repository). A config
+ * that cannot be read counts as on: the check that needs the config reports it, and a broken file
+ * must not silence a check or leave an integration half off.
  */
 export const integrationEnabled = (
   env: Env,

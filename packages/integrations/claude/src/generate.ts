@@ -20,8 +20,9 @@ import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentFiles } from "./agents.ts"
-import { committedBuilds, programSource, buildId } from "./aot-builds.ts"
-import { type Builds, LAUNCHED, NO_BUILDS } from "./aot.ts"
+import { GITHUB, type Site } from "./aot-record.ts"
+import { buildId, programSource } from "./aot-source.ts"
+import { LAUNCHED } from "./aot.ts"
 import {
   CLAUDE_FAMILY,
   DIST_DIRECTORY,
@@ -352,26 +353,26 @@ const bundle = (source: string, define: Readonly<Record<string, string>> = {}): 
   )
 
 /**
- * The scripts that start and fetch the ahead-of-time `builds`: one launcher under the name of each
- * script in {@link LAUNCHED}, whose JavaScript is `<name>.bundle.js`, and the download. They carry
- * the checksums themselves, so nothing fetched can change what they accept.
+ * The scripts that start and fetch the ahead-of-time build named `id`: one launcher under the name
+ * of each script in {@link LAUNCHED}, whose JavaScript is `<name>.bundle.js`, and the download.
+ * They carry the id and the site, so no setting can point them at another build.
  */
-export const aotScripts = async (builds: Builds): Promise<ReadonlyArray<GeneratedFile>> => {
-  const define = { AOT_BUILDS: JSON.stringify(builds) }
+export const aotScripts = async (
+  id: string,
+  site: Site = GITHUB,
+): Promise<ReadonlyArray<GeneratedFile>> => {
+  const define = { AOT_ID: JSON.stringify(id) }
   const launcher = await bundle(`${SOURCES}/launch.ts`, define)
   return [
     ...LAUNCHED.map((name) => ({ path: inPlugin(`scripts/${name}.js`), content: launcher })),
     {
       path: inPlugin("scripts/aot-fetch.js"),
-      content: await bundle(`${SOURCES}/aot-fetch-main.ts`, define),
+      content: await bundle(`${SOURCES}/aot-fetch-main.ts`, {
+        ...define,
+        AOT_SITE: JSON.stringify(site),
+      }),
     },
   ]
-}
-
-/** The committed builds when they were made from this JavaScript by this Bun, else none. */
-const currentBuilds = async (): Promise<Builds> => {
-  const builds = await Effect.runPromise(committedBuilds)
-  return builds.id === buildId(await Effect.runPromise(programSource)) ? builds : NO_BUILDS
 }
 
 /**
@@ -402,7 +403,7 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
       path: inPlugin(path),
       content: `# ${generatedNote(`${SOURCES}/empty-bunfig.toml`)}\n${toml}`,
     })),
-    ...(await aotScripts(await currentBuilds())),
+    ...(await aotScripts(buildId(await Effect.runPromise(programSource)))),
     { path: inPlugin("scripts/holyagent.bundle.js"), content: await bundle(CLI_SOURCE) },
     ...(await agentCli()),
     { path: inPlugin("scripts/hook.bundle.js"), content: await bundle(HOOK_SOURCE) },

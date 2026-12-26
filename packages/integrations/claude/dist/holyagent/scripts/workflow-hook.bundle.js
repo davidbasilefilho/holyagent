@@ -7275,7 +7275,16 @@ import { dirname as dirname5, isAbsolute as isAbsolute4, join as join6 } from "p
 
 import { join as join2 } from "path";
 
-var INTEGRATIONS = ["claude", "pi", "codex"];
+var COUNCIL_INTEGRATIONS = [
+  "claude",
+  "pi",
+  "codex"
+];
+var RECORDED_INTEGRATIONS = [
+  "claude",
+  "pi",
+  "codex"
+];
 
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
@@ -7365,7 +7374,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 })));
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(INTEGRATIONS),
+  host: Literals(COUNCIL_INTEGRATIONS),
   provider: String5,
   model: String5,
   effort: String5,
@@ -7479,7 +7488,7 @@ var pluginData = (env, script) => {
   return cached?.claude === undefined ? undefined : join3(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
 };
 
-var HARNESSES = INTEGRATIONS;
+var HARNESSES = RECORDED_INTEGRATIONS;
 var EVENTS_FOLDER = "events";
 var DEFAULT_CLAUDE_DATA = "holyagent";
 var LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry";

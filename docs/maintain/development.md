@@ -53,7 +53,6 @@ A development install also sets up the [Git hooks](#git-hooks), through `bun scr
 | `instructions:scaffold`                                   | Adds missing instruction files to every model family, empty ([instruction text](#instruction-text))              |
 | `bump:patch`, `bump:minor`                                | Raises the version, then builds ([versioning](#versioning))                                                      |
 | `deps:update`, `deps:check`                               | Moves every dependency to its newest stable release, or fails when one is behind ([dependencies](#dependencies)) |
-| `aot:pin`                                                 | Accepts the published fast-start builds of the current scripts ([guide](aot-builds.md))                          |
 | `routing:refresh`                                         | Rebuilds the routing data ([guide](routing-data-refresh.md))                                                     |
 | `pricing:refresh`                                         | Rebuilds the API price table ([guide](pricing-refresh.md))                                                       |
 | `benchmark`                                               | Runs the frontend benchmark ([guide](benchmark.md))                                                              |
@@ -85,12 +84,14 @@ packages/
       claude-5.5/               a model family: root/, specialist/, shared/, design-core/, skills/, root-core.ts, guide.md
       claude-5.6/               only the files that differ from claude-5.5/, and its own guide.md
       kimi-k3.1/ gpt-6/ gpt-6.2/ minimax-m4/ glm-5.4/   the same layout, written to each vendor's guidance
+      gemini-4/                 only the files that differ from gpt-6.2/, and its own guide.md; serves agy
       gpt-6.3/                  a guide only; the gpt-6.2 text serves GPT-6.3
       families.ts, coverage.ts  the families and their bases, and where each requirement is carried
       skills.ts                 builds a family's skills for a host
   integrations/claude/          turns the runtime into the Claude Code plugins
     dist/                       generated: holyagent/ (the root plugin) and one plugin per skill category
   integrations/codex/           the Codex plugins published from this repository
+  integrations/agy/             the text of the Antigravity CLI plugin, which setup writes
   integrations/pi/              turns the runtime into the Pi packages
     dist/, dist-standalone/     generated: holyagent and pi-holyagent-skills
   designbench-app/              the site that shows the benchmark's results
@@ -127,11 +128,12 @@ Every commit and pull request title reads `<emoji> <type>(<scope>): <summary>`, 
 
 The title matters because every pull request merges by squash, so its title becomes the commit on `dev` or `main`. The `branch-model` check refuses a pull request whose title does not match, and the `commit-msg` hook checks the first line of every commit. Subjects that Git writes itself (merge, revert, fixup, squash, amend) pass. The rule is in `scripts/commit-title.ts` and, because that check runs before any checkout, also in the workflow. `scripts/commit-title.test.ts` fails when the two disagree.
 
-Three titles are fixed:
+Two titles are fixed:
 
 - a release pull request: `:tada: release: HolyAgent <version>`
 - the version bump commit: `:broom: chore(release): bump the version to <version>`
-- the reconcile commit on `dev`: `:broom: chore: reconcile main into dev after the release squash (#N)`
+
+The reconcile workflow writes its own, without the emoji: `chore: reconcile main into next after the release squash (#N)`.
 
 This convention is for this repository only. `holyagent-cli vcs` and the instructions HolyAgent distributes follow whatever convention the target repository has.
 
@@ -286,6 +288,16 @@ Codex gets three things, all from the GPT-6.2 instructions:
 - **The plugins published from this repository.** `packages/integrations/codex/build.ts` writes `.agents/plugins/marketplace.json` and one plugin per category in `packages/integrations/codex/dist/`, without the `holyagent` plugin. The build never touches `.agents/skills`, the link through which Codex finds this repository's own skills.
 - **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. It takes the same sections as Pi and the Claude build, and replaces the passages about controls Codex lacks. Each replacement must match exactly one passage, so the build fails when the source changes under it. Codex cannot restrict a role's tools, so every read-only role is also told "Inspect and report without editing project files." The sections on visual work are left out, because the native `dev-server` skill has them.
 
+## The generated Antigravity text
+
+`packages/integrations/agy/build.ts` writes the root and the 18 specialists of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
+
+The same script writes `packages/runtime/src/setup/instructions.generated.json`, which is what the CLI carries of the Codex and the `agy` text: each distinct paragraph once, because the specialists repeat most of theirs and the npm package holds three programs. Without it a pull request's preview package passes its size limit (`scripts/npm-preview-archive.ts`). The Markdown files are for reading and review.
+
+## The T3 Code rules
+
+`packages/runtime/src/instructions/t3-code.md` is one text for Claude Code, Codex and `agy`, with the few words that differ in `t3-code.ts`. Change a rule there, then the table in [t3-code.md](../guide/t3-code.md). When T3 Code renames a tool, correct the list in `packages/runtime/tests/t3-code.test.ts`, which fails for a name it does not have.
+
 ## The generated Pi package
 
 `packages/integrations/pi/build.ts` writes `packages/integrations/pi/dist/`:
@@ -377,8 +389,9 @@ Three branches carry the work. Every pull request merges by squash.
 | `next` | The current version, while it is being finished. Only fixes and what it is missing |
 | `main` | What is released                                                                   |
 
-- Send a fix for the current version to `next`, and everything else to `dev`. What reaches `next` [goes to `dev` by itself](#from-next-to-dev).
-- When there is work for the version after it to start, a pull request takes `dev` into `next`, and the first change on `dev` raises the version. Stack one on another only when it needs the other's unmerged code.
+- Send work for the current version to `next`, and work for the version after it to `dev`. What reaches `next` [goes to `dev` by itself](#from-next-to-dev).
+- While `dev` has nothing of its own, both are the same commit. The first change for the version after it goes to `dev` with the new version number, and that is what separates them.
+- When the version on `next` is released, [what is on `dev` moves to `next`](#from-dev-to-next) by itself, and its work goes on there. Stack one on another only when it needs the other's unmerged code.
 - Only this repository's own `next` can open a release pull request into `main`, with a version newer than the one there.
 - [AGENTS.md](../../AGENTS.md) has the full rules.
 
@@ -498,14 +511,13 @@ Then check the exact pull request: it comes from this repository's `next`, its h
 
 ### Reconciling after a squash
 
-`.github/workflows/reconcile.yml` keeps the branches in step after every push to `main`, `next` and `dev`. You normally do nothing. It runs apart from publishing, so a failure here never blocks a release that is under way.
+`.github/workflows/reconcile.yml` keeps the branches in step after every push to `main`, `next` and `dev`, with the action [`squash-reconcile`](https://github.com/davidbasilefilho/worker-app). You normally do nothing. It runs apart from publishing, so a failure here never blocks a release that is under way. The action's page on [how it works](https://github.com/davidbasilefilho/worker-app/blob/main/docs/squash-reconcile.md) has the detail.
 
 **After a release**, it puts `main` into the branch the release came from, `next`, with a merge that changes no file (`git merge -s ours`). It does so only when it can prove that nothing is lost:
 
 1. The head of `main` must be the squash of exactly one pull request from `next`, with the same files as that pull request's head, and that commit must be in `next`'s history. If not, the run fails and a person decides.
 2. It makes the merge and checks that `next`'s files stay the same.
-3. Just before the push, it fetches `next` again and checks once more that merging changes nothing.
-4. It pushes without force. If `next` moved meanwhile, it starts over, three attempts at most.
+3. It pushes only if `next` is still the commit the merge was made on. If `next` moved meanwhile, it starts over, three attempts at most.
 
 A release made from `dev` before `next` existed is handled the same way, on `dev`.
 
@@ -515,8 +527,10 @@ A release made from `dev` before `next` existed is handled the same way, on `dev
 
 - **Changes that do not touch each other** both stay.
 - **Where both changed the same lines**, the version from `dev` stays, so the version in development is not overwritten. The pull request gets a comment that names the files. When the fix is still missing there, bring it with a pull request into `dev`.
-- **The version number** stays the one of `dev`, and the generated files are built again.
+- **The version number** stays the one of `dev`, and the generated files are built again. `.github/squash-reconcile/after-merge.sh` does both, and the action finds it there.
 - **If the result does not build or pass the type-check**, nothing is pushed and the run says why. The rest of the checks run on `dev` after the push, before anything is published.
+
+The comment leaves out the files that `.gitattributes` marks as `linguist-generated`, because a build writes them again.
 
 It takes only squashes of pull requests into `next`, and the merges it made itself. A commit pushed there by hand stops the run.
 
@@ -525,24 +539,34 @@ It takes only squashes of pull requests into `next`, and the merges it made itse
 - If `dev` merges cleanly, it leaves the branch alone. Updating it would only start its checks again, and `dev` does not ask for an up-to-date branch.
 - If it merges cleanly but still holds commits that were already squashed, it adds a merge commit, never by force, so that the pull request shows only its own changes.
 - If it conflicts only because of commits that were already squashed, it resolves the conflict and keeps the branch's files.
-- Otherwise it leaves the branch alone and comments with the files in conflict, once for each state of the branch and with at most 30 paths.
+- Otherwise it leaves the branch alone and comments with the files in conflict, once for each state of the branch.
 
 Forks, protected branches, `holyagent/state` and pull requests into another base are left alone. You can run it again at any time: it looks at the branches as they are now, not at the event that started it.
 
+#### From `dev` to `next`
+
+`scripts/next-and-dev.ts` runs in the same workflow, before and after the action. It moves one of the two branches forward to the commit of the other, with no pull request and no merge commit, in these cases:
+
+- **The version on `next` was released and `dev` has a newer one:** `next` moves to `dev`. The version that was being developed is now the current one.
+- **Both have the same version:** they are the same work, so the one that is behind moves. A pull request that was already open into `dev` can still be merged there.
+- **`dev` has nothing of its own:** it moves to `next`.
+
+It moves a branch only when the other one has all of its commits, and GitHub refuses the move if someone pushed meanwhile.
+
+This is also what keeps the number of runs low. `next` gets a commit that `dev` already tested, so nothing is tested again, and no open pull request has to change its base. A push to `next` that `dev` already has starts nothing there, and the workflow skips the pushes the App itself makes to `dev`.
+
+Two habits keep it that way. Open the release pull request when the version is ready, because each push to `next` tests an open one in full. Before you raise the version on `dev`, merge the pull requests of the current version that still point there, or change their base to `next`.
+
 #### When a run fails
 
-- **"Reconcile is not set up"** means that the environment lacks a secret. On `dev` it is only a warning, but nothing is reconciled. On `main` it is an error. Do the [setup](#set-up-the-reconcile-app).
-- **`RECONCILE_TOKEN is not set` or `is malformed`**, or a refused push that names the bypass actor, means that the App is not installed or not allowed on `dev`.
+- **The step that mints the App token fails** when the environment lacks a secret or the App is not installed on this repository. Do the [setup](#set-up-the-reconcile-app).
+- **"GitHub refused the push"** means that the App is not on the bypass list of `dev` and `next`.
+- **"after-merge.sh failed"** means that `next` merges into `dev` but does not build or pass the type-check there. Merge `next` into a branch of `dev`, fix it and open a pull request into `dev`.
 - **A run on `main` that keeps failing** has to be fixed before the next release pull request.
 
-A rerun on `main` uses the script as it was in that commit, so it cannot pick up a fix. The next push to `dev` that carries the fix heals it. If no push is coming, the owner of the repository can run the fixed script by hand, from a clean checkout of `dev` only:
+The action's page explains [the other messages](https://github.com/davidbasilefilho/worker-app/blob/main/docs/squash-reconcile.md#when-a-run-fails).
 
-1. Run `bun install --frozen-lockfile --ignore-scripts`, with `origin` set to `https://github.com/davidbasilefilho/holyagent`.
-2. Generate a new private key for the App. Use it to request an installation token for this repository with Contents, Pull requests and Workflows write.
-3. Run `RECONCILE_TOKEN=<token> GITHUB_REPOSITORY=davidbasilefilho/holyagent bun scripts/reconcile-branches.ts main`.
-4. Delete that private key on the App's page. The token expires within an hour.
-
-It makes the same checks as the workflow, so it can push nothing else. If `main` fails the checks themselves, it fails here too. The owner then decides between a reviewed change to the check, through `dev`, and a change to the ruleset.
+A rerun on `main` uses the workflow as it was in that commit, so it cannot pick up a fix. The next run on `dev` that carries the fix repairs `main` too. If no push is coming, start one with `gh workflow run reconcile.yml --ref dev`. If `main` fails the checks themselves, it fails there too. The owner then decides between a reviewed change, through `dev`, and a change to the ruleset.
 
 #### Set up the reconcile App
 
@@ -568,9 +592,9 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
 
 **Anyone who can merge into `dev`, `next` or `main` controls code that runs with the App's key.** `dev` requires no approving review, and the checks run from the pull request's own files. That person could read the key or push to `dev` past every rule, force pushes and deletion included. The key keeps working after the commit that exposed it is reverted.
 
-For a single owner that adds no risk. Before you give someone else merge access, require an approving review on every pull request into `dev`, or use separate Apps for `dev` and `main`. A review rule for certain paths is not enough, because Bun and mise also load `bunfig.toml`, `tsconfig.json`, `.env`, `package.json` and `.mise.toml` from the checkout. None of this is set up today.
+For a single owner that adds no risk. Before you give someone else merge access, require an approving review on every pull request into `dev`, or use separate Apps for `dev` and `main`. A review rule for certain paths is not enough, because the workflow is not the only file the job runs: mise reads its configuration from the checkout, and `after-merge.sh` runs the repository's own build. None of this is set up today.
 
-The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the script and is revoked when the job ends. Merges run in a separate folder, so a branch's files cannot replace the running script. Only fetch and push get the credential.
+The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the action and is revoked when the job ends. The action merges in a clone of its own, outside the checkout, gives the token only to fetch and push, and does not pass it to `after-merge.sh`.
 
 **To replace the key**, when someone leaves or it may have leaked: generate a new one on the App's page, replace the `APP_PRIVATE_KEY` secret, then delete the old one. To stop the App at once, take it off the `dev` bypass list or uninstall it.
 

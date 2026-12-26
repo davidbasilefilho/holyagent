@@ -14,16 +14,22 @@ import { gunzipSync } from "node:zlib"
 import { sha256Hex } from "@holyagent/core/platform/index.ts"
 import { spawnProcess } from "@holyagent/core/platform/process.ts"
 import { writeFileAtomic } from "@holyagent/core/setup/atomic-file.ts"
-import { Data, Effect } from "effect"
+import { Effect } from "effect"
 
-import { approval, type Build, buildFor, type Builds, isStored, PROBE, programFile } from "./aot.ts"
-
-/** The ahead-of-time build could not be made ready; the plugin keeps using its JavaScript. */
-export class AotUnavailable extends Data.TaggedError("AotUnavailable")<{
-  readonly reason: string
-}> {}
+import {
+  AotUnavailable,
+  type Build,
+  buildFor,
+  decodeRecord,
+  GITHUB,
+  recordUrl,
+  type Site,
+} from "./aot-record.ts"
+import { approval, fitsBun, isStored, PROBE, programFile, recordFile } from "./aot.ts"
 
 const DOWNLOAD_MS = 5 * 60 * 1000
+/** More than any record, which is under 1 KB. */
+const RECORD_BYTES = 64 * 1024
 /** How long a build of another copy of the plugin is kept: an open session may still start from it. */
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -36,21 +42,31 @@ const attempt = <A>(reason: string, run: () => A | Promise<A>) =>
 const isWhole = (bytes: Uint8Array, { sha256, size }: Build) =>
   bytes.byteLength === size && sha256Hex(bytes) === sha256
 
-const download = (build: Build) =>
+const read = (url: string, limit: number) =>
+  attempt(`cannot download ${url}`, async () => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_MS) })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const chunks: Array<Uint8Array> = []
+    let size = 0
+    for await (const chunk of response.body ?? []) {
+      size += chunk.byteLength
+      if (size > limit) throw new Error("it is larger than it can be")
+      chunks.push(chunk)
+    }
+    return Buffer.concat(chunks)
+  })
+
+/** The record of the build named `id`, from its tag. */
+export const fetchRecord = (id: string, site: Site = GITHUB) =>
+  read(recordUrl(site, id), RECORD_BYTES).pipe(
+    Effect.flatMap((bytes) => decodeRecord(bytes.toString(), id, site)),
+  )
+
+/** The program of a record, unpacked, once it matches its size and checksum. */
+export const download = (build: Build) =>
   Effect.gen(function* () {
-    const packed = yield* attempt(`cannot download ${build.url}`, async () => {
-      const response = await fetch(build.url, { signal: AbortSignal.timeout(DOWNLOAD_MS) })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      // Packed it is smaller than unpacked, so a file that goes on past that is not the build.
-      const chunks: Array<Uint8Array> = []
-      let read = 0
-      for await (const chunk of response.body ?? []) {
-        read += chunk.byteLength
-        if (read > build.size) throw new Error("it is larger than the build")
-        chunks.push(chunk)
-      }
-      return Buffer.concat(chunks)
-    })
+    // Packed it is smaller than unpacked, so a file that goes on past that is not the build.
+    const packed = yield* read(build.url, build.size)
     // The limit keeps a wrong file from unpacking into more than the program can be.
     const program = yield* attempt("cannot unpack the download", () =>
       gunzipSync(packed, { maxOutputLength: build.size }),
@@ -78,7 +94,7 @@ const tryOut = (program: string) =>
  */
 const verified = (program: string, build: Build) =>
   attempt("cannot read the build", () => {
-    const approved = approval(program, build)
+    const approved = approval(program)
     return approved !== undefined && isWhole(readFileSync(program), build) ? approved : undefined
   })
 
@@ -102,38 +118,53 @@ const flush = (file: string) =>
     }
   })
 
-const removeOld = (folder: string, builds: Builds) =>
+const removeOld = (folder: string, id: string) =>
   attempt("cannot remove an old build", () => {
     for (const name of readdirSync(folder)) {
-      if (!isStored(name) || name.startsWith(builds.id)) continue
+      if (!isStored(name) || name.startsWith(id)) continue
       const path = join(folder, name)
       const file = lstatSync(path)
       if (file.isFile() && Date.now() - file.mtimeMs > KEEP_MS) rmSync(path, { force: true })
     }
   }).pipe(Effect.ignore)
 
+/** The record kept beside the program; undefined when it is missing or not one of `id`. */
+const storedRecord = (folder: string, id: string, site: Site) =>
+  attempt("cannot read the record", () => readFileSync(recordFile(folder, id), "utf8")).pipe(
+    Effect.flatMap((text) => decodeRecord(text, id, site)),
+    Effect.orElseSucceed(() => undefined),
+  )
+
 /**
- * Makes the build for this Bun and system ready in `folder`, and checks one that is. The content of
- * the program is compared with the checksum the plugin carries. When it does not match, its
- * approvals go first, so a machine that cannot download is back on JavaScript, and then the program
- * is downloaded and put in place in one step. A program without an approval is flushed to the disk
- * and run once, and only then approved. Sessions that do this at the same time each write a whole
- * file, and the last one's approval is the one that fits. Then removes the builds of other copies
- * of the plugin that are more than a week old. A folder that is a link is refused: it leads to
- * files that are not the plugin's.
+ * Makes the build named `id` ready in `folder`, and checks one that is. The content of the program
+ * is compared with the record kept beside it, so a session with a good build needs no network. When
+ * either is missing or they do not match, the approvals go first, so a machine that cannot download
+ * is back on JavaScript, and then the record is read from its tag again and the program is
+ * downloaded and put in place in one step. A program without an approval is flushed to the disk and
+ * run once, and only then approved. Sessions that do this at the same time each write a whole file,
+ * and the last one's approval is the one that fits. Then removes the builds of other copies of the
+ * plugin that are more than a week old. A folder that is a link is refused: it leads to files that
+ * are not the plugin's.
  */
-export const makeReady = (folder: string, builds: Builds) =>
+export const makeReady = (folder: string, id: string, site: Site = GITHUB) =>
   Effect.gen(function* () {
-    const build = buildFor(builds)
-    if (build === undefined)
-      return yield* new AotUnavailable({ reason: "there is no build for this Bun and system" })
+    if (!fitsBun(id))
+      return yield* new AotUnavailable({ reason: `Bun ${Bun.version} cannot run ${id}` })
     if (lstatSync(folder, { throwIfNoEntry: false })?.isSymbolicLink() === true)
       return yield* new AotUnavailable({ reason: `${folder} is a link` })
-    const program = programFile(folder, builds)
-    let approved = yield* verified(program, build)
+    const program = programFile(folder, id)
+    const stored = yield* storedRecord(folder, id, site)
+    // A stored record with no build for this system ends here, and spares it the network.
+    let approved = stored && (yield* verified(program, yield* buildFor(stored)))
     if (approved === undefined) {
       yield* disapprove(folder, program)
-      yield* writeFileAtomic(program, yield* download(build), { mode: 0o600, folderMode: 0o700 })
+      const record = yield* fetchRecord(id, site)
+      yield* writeFileAtomic(recordFile(folder, id), JSON.stringify(record), {
+        mode: 0o600,
+        folderMode: 0o700,
+      })
+      const build = yield* buildFor(record)
+      yield* writeFileAtomic(program, yield* download(build), { mode: 0o600 })
       approved = yield* verified(program, build)
     }
     if (approved === undefined)
@@ -143,5 +174,5 @@ export const makeReady = (folder: string, builds: Builds) =>
       yield* tryOut(program)
       yield* writeFileAtomic(approved, "", { mode: 0o600 })
     }
-    yield* removeOld(folder, builds)
+    yield* removeOld(folder, id)
   })

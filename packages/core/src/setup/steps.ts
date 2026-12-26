@@ -5,7 +5,8 @@ import type { PiProviderSelection } from "../config/schema.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { reportBrowserUse } from "./browser-use.ts"
 import { applyCapabilityChoices } from "./capabilities.ts"
-import { savedChannel } from "./channel.ts"
+import { pluginRef, savedChannel } from "./channel.ts"
+import { installCloudPlugin } from "./cloud-plugin.ts"
 import { CTX7_MISE_UNVERIFIED, findManagedCtx7, lookupCtx7 } from "./context7.ts"
 import { installCtx7Anonymously, verifyCtx7Anonymous } from "./ctx7-anonymous.ts"
 import { deviceToolchains } from "./device-toolchains.ts"
@@ -213,8 +214,10 @@ export interface SetupOptions {
  * (or with `cloud`) ctx7 is installed like anywhere else and the settings are merged with the
  * marketplace and plugin entries of the saved release channel: none for `latest` or no channel,
  * which claude.ai syncs itself, the channel's plugin for `dev` or an exact version; a `~` line says
- * which (see {@link cloudPluginNote}). With `undo` only settings change: the values setup recorded
- * adding are removed from the chosen scope's file and from the Pi tool settings files
+ * which (see {@link cloudPluginNote}), and that plugin is installed at once
+ * ({@link
+ * installCloudPlugin}). With `undo` only settings change: the values setup recorded adding
+ * are removed from the chosen scope's file and from the Pi tool settings files
  * ({@link undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi packages stay
  * installed. A `project` or `local` target that is a symlink is refused with a `!` line and nothing
  * is written to the settings.
@@ -598,6 +601,14 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
               ),
             ),
           ),
+          ...(scope === "user" && pluginRef(channel) !== undefined
+            ? [
+                phase(
+                  "Claude Code plugin",
+                  asStep("plugin", installCloudPlugin(env, channel, options.dryRun)),
+                ),
+              ]
+            : []),
         ]),
   ]
   const total = plan.filter((step) => "run" in step).length

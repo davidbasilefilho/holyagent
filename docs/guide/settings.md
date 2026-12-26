@@ -33,6 +33,7 @@ A key is a path with dots, and its first word is the group. The list comes from 
 | `claude`    | `claude.enable` (default `true`) and Claude Code's own values for the telemetry keys                                                                                                                |
 | `pi`        | `pi.enable` (default `true`), `pi.provider`, `pi.providers`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's own values for the telemetry keys |
 | `codex`     | `codex.enable` (default `true`) and Codex's own values for the telemetry keys                                                                                                                       |
+| `agy`       | `agy.enable` (default `true`). Nothing is recorded there, so it has no telemetry keys                                                                                                               |
 | `vcs`       | `vcs.allowWords`, `vcs.stateMode` and `vcs.stateBranch`                                                                                                                                             |
 | `intents`   | `intents.requireShip` (default `false`): whether every Intent needs a [ship timing](state.md#when-an-intent-is-meant-to-ship)                                                                       |
 | `council`   | `council.enable` (default `false`) and `council.members`: letting other tools' models help ([below](#council-keys))                                                                                 |
@@ -52,14 +53,14 @@ The project's file wins over yours, key by key, and the default fills in the res
 
 Some choices are only yours, so a project's value is ignored:
 
-- `releaseChannel`, everything under `telemetry` and each integration's telemetry values, the whole `council` group, `claude.enable`, `codex.enable`, and auto-review (`pi.features.autoReview`, `pi.autoReview.*`).
+- `releaseChannel`, everything under `telemetry` and each integration's telemetry values, the whole `council` group, `claude.enable`, `codex.enable`, `agy.enable`, and auto-review (`pi.features.autoReview`, `pi.autoReview.*`).
 - Anything you switched off for good in your own file: `pi.enable`, `pi.features.computerUse`, `pi.features.web` as `false`, and `pi.t3.deviceAccess`. A project cannot turn these back on. It can still set `pi.enable` to `false` for itself.
 
 `set --scope project` refuses both kinds with a hint, so you never write a value that would do nothing.
 
 **One integration can differ.** `claude.telemetry.enable` beats `telemetry.enable` when Claude Code is the one in use. `get` then shows the key it came from, for example `user, from claude.telemetry.enable`.
 
-`list` and `get` assume the integration they run under (`HOLYAGENT_HOST`, which the Claude plugin, the Pi extension and Codex setup set). Name another with `--integration claude`, `pi` or `codex`. With none, they show the shared value and list each integration's own.
+`list` and `get` assume the integration they run under (`HOLYAGENT_HOST`, which the Claude plugin, the Pi extension and Codex setup set). Name another with `--integration claude`, `pi`, `codex` or `agy`. With none, they show the shared value and list each integration's own.
 
 ## Safety
 

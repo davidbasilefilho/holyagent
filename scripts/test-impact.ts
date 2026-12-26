@@ -5,7 +5,7 @@ import { join, posix } from "node:path"
 import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
-import { git, GitError, gitOut, resolve, type GitRepo } from "./reconcile-git.ts"
+import { git, GitError, gitOut, resolve, type GitRepo } from "./git.ts"
 import { cachedTest, hasResults, partOf } from "./test-cache.ts"
 import { manifestFiles } from "./update-dependencies.ts"
 

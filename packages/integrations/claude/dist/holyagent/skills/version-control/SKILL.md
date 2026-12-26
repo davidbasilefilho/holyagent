@@ -6,7 +6,7 @@ description: "Use before creating a branch or worktree, committing, pushing, ope
 
 # Version control
 
-This skill holds how to branch, commit, push, open a PR and merge. Whether to do each still follows your root rules: merging (except what they let go ahead outside production), force pushes and pushes to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
+This skill holds how to branch, commit, push, open a PR and merge. Whether to do each still follows your root rules: force pushes always, and merging and pushes to the base, default or a protected branch except what they let go ahead outside production, need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
 
 ## Commits
 
@@ -25,7 +25,7 @@ Claude Code's Bash tool may carry git instructions of its own: they stay in forc
 ## Branches
 
 - Start from the intended base, or the lower PR's branch when the work needs it unmerged, with `git switch -c <name> <start>` outside a cloud session (inside one, the next bullet), and use a git worktree for parallel branches. `git remote -v` and `gh repo view` supply only the remote and the default branch, so the base comes from the conventions or the user first. Work on a branch of your own as the root's branch rules say, and never work around a refused push.
-- In a cloud session leave the primary checkout on the assigned branch at its start commit and do every branch, commit and review checkout in a git worktree (`git worktree add -b <name> <path> <start>`), since the session panel shows that checkout's diff.
+- In a cloud session leave the primary checkout on the assigned branch at its start commit and do every branch, commit and review checkout in a git worktree (`git worktree add -b <name> <path> <start>`), since the session panel shows that checkout's diff. Where the host lets you name the session, name it `<project> <version, experiment or feature> (<target branch>)`, for example `acme 2.1 (dev)`.
 - Name the work branch by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name. The convention also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it); a base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence). Pushing commits onto an existing base needs the user's approval. Without a convention for work branches, use `<type>/<change>`, such as `fix/empty-cart`. A name grants no merge, release or deploy authority.
 
 ## Stack plan
@@ -38,6 +38,7 @@ Claude Code's Bash tool may carry git instructions of its own: they stay in forc
 
 ## Pushing and pull requests
 
+- Before each push to a branch with an open PR, read the PR as it is at that moment, however recently you read it: its labels, assignees and comments, whether it is set to merge, and the commits you did not make. It is in someone else's hands when a label or comment says that a person or their automation is working on it, when another person is pushing to its branch or set it to merge, or when it waits in a merge queue. Then send nothing that changes it (a push, a branch update, a new base), because a new commit can throw it out of their queue and leave a person to finish it by hand. Keep the change local, tell the user what you are holding and why, and push once the PR is released, its holder asks for the change, or the user says to push after hearing that. A valid finding or a failed check does not lift this; a review alone, or a label for size or topic, does not cause it.
 - Push with `git push -u origin <branch>…` at the push step of the order under Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, run `holyagent-cli state sync` in the same call so the records reach the remote with the work. A rewrite of published history goes to the user.
 - In the same step as each push, open the pushed branch's PR ready for review with `vcs pr --base <b> --title <t> --body <text>` (or update it with `vcs pr --update <n>`), so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack.
 - On a forge other than GitHub, `vcs pr` does not apply: read the options of the forge's own tool before the first push, set the base and the target explicitly, and read the opened change back before sharing it, because a default base can be the wrong branch.

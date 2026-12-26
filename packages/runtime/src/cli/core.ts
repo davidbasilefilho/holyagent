@@ -436,6 +436,15 @@ export const coreCommand = (name: string) => (call: Call) =>
                 : error,
             ),
           )
+      case "assignment brief": {
+        const text = yield* assignment.brief(context, { id })
+        if (text === undefined)
+          return yield* new Usage({
+            message: `Assignment ${id} has no brief in this clone`,
+            hint: "`assignment dispatch` writes it, and closing the Intent removes it.",
+          })
+        return new Bare(text.trimEnd())
+      }
       case "assignment show": {
         const found = yield* assignment.show(context, { id })
         return full

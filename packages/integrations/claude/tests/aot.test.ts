@@ -19,9 +19,10 @@ import { join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { compile, writeSource } from "../../../../scripts/aot.ts"
+import { compile, published, writeSource } from "../../../../scripts/aot.ts"
 import { makeReady } from "../src/aot-fetch.ts"
-import { approval, type Builds, LAUNCHED, NO_BUILDS, programFile, SYSTEM } from "../src/aot.ts"
+import { type Build, programUrl, recordUrl, type Site } from "../src/aot-record.ts"
+import { approval, LAUNCHED, programFile, recordFile, SYSTEM } from "../src/aot.ts"
 import { ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { aotScripts } from "../src/generate.ts"
 import { freshPlugin } from "./built.ts"
@@ -30,26 +31,52 @@ import { freshPlugin } from "./built.ts"
 setDefaultTimeout(120_000)
 
 const JAVASCRIPT = "javascript\n"
-const NO_BUILD = { url: "", sha256: "", size: 0 }
 // Port 1 refuses, as a machine with no network does.
-const UNREACHABLE = "http://127.0.0.1:1/build"
+const UNREACHABLE: Site = { records: "http://127.0.0.1:1", releases: "http://127.0.0.1:1" }
 
 let root = ""
 let project = ""
-let builds: Builds = NO_BUILDS
+let id = ""
+let build: Build = { url: "", sha256: "", size: 0 }
 let packed = new Uint8Array()
 let server: Bun.Server<undefined> | undefined
+/** What the server has, by address. */
+const served = new Map<string, string | Uint8Array<ArrayBuffer>>()
+/** The site that has the record and the program of this build. */
+let site = UNREACHABLE
 /** What a download waits for, so a test can show that nothing else does. */
 let gate: Promise<unknown> = Promise.resolve()
 
+/** Puts the record and the program of this build on the site, `change` made to the record. */
+const connect = (to: Site, program = packed, change: object = {}) => {
+  const url = programUrl(to, id, SYSTEM)
+  const record = { id, bun: Bun.revision, systems: { [SYSTEM]: { ...build, url } }, ...change }
+  served.set(recordUrl(to, id), JSON.stringify(record))
+  served.set(url, program)
+}
+
+/** A site of its own with this build, or with `program` and `change` in its place. */
+const newSite = (program = packed, change: (own: Site) => object = () => ({})): Site => {
+  const base = `http://127.0.0.1:${server?.port}/${crypto.randomUUID()}`
+  const own = { records: `${base}/records`, releases: `${base}/releases` }
+  connect(own, program, change(own))
+  return own
+}
+
+/** Takes the site away, as for a machine that has lost its network. */
+const disconnect = (from: Site) => {
+  served.delete(recordUrl(from, id))
+  served.delete(programUrl(from, id, SYSTEM))
+}
+
 /**
- * A copy of the plugin whose scripts accept `accepted`; a `marked` one has JavaScript that only
- * says so.
+ * A copy of the plugin that accepts the build `accepted` of a site; a `marked` one has JavaScript
+ * that only says so.
  */
-const plugin = async (name: string, accepted: Builds, marked = true) => {
+const plugin = async (name: string, from: Site, accepted = id, marked = true) => {
   const folder = join(root, name)
   await cp(join(await freshPlugin(), "scripts"), join(folder, "scripts"), { recursive: true })
-  for (const { path, content } of await aotScripts(accepted))
+  for (const { path, content } of await aotScripts(accepted, from))
     await Bun.write(join(folder, path.slice(ROOT_PLUGIN_DIRECTORY.length + 1)), content)
   if (marked)
     for (const script of LAUNCHED)
@@ -87,16 +114,14 @@ const run = async (
 const newData = () => mkdtemp(join(root, "data-"))
 
 /** A data folder in which the build is ready. */
-const readyData = async () => {
+const readyData = async (from = site) => {
   const data = await newData()
-  await Effect.runPromise(makeReady(join(data, "aot"), builds))
+  await Effect.runPromise(makeReady(join(data, "aot"), id, from))
   return data
 }
 
-const failure = (folder: string, accepted: Builds) =>
-  Effect.runPromise(Effect.flip(makeReady(folder, accepted)))
-
-const served = (path: string) => `http://127.0.0.1:${server?.port}/${path}`
+const failure = (folder: string, from: Site) =>
+  Effect.runPromise(Effect.flip(makeReady(folder, id, from)))
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), "holyagent-aot-")))
@@ -116,12 +141,15 @@ beforeAll(async () => {
     hostname: "127.0.0.1",
     fetch: async ({ url }) => {
       await gate
-      return url.endsWith("/build") ? new Response(packed) : new Response(null, { status: 404 })
+      const content = served.get(url)
+      return new Response(content, { status: content === undefined ? 404 : 200 })
     },
   })
-  const build = made.systems[SYSTEM]
-  if (build === undefined) throw new Error("no build for this system")
-  builds = { ...made, systems: { [SYSTEM]: { ...build, url: served("build") } } }
+  const own = made.systems[SYSTEM]
+  if (own === undefined) throw new Error("no build for this system")
+  id = made.id
+  build = own
+  site = newSite()
 })
 
 afterAll(async () => {
@@ -132,10 +160,11 @@ afterAll(async () => {
 describe("the ahead-of-time build", () => {
   test("answers every command and hook as the JavaScript does", async () => {
     // The build is ready in one data folder and out of reach for the other.
-    const build = { ...(builds.systems[SYSTEM] ?? NO_BUILD), url: UNREACHABLE }
-    const folder = await plugin("same", { ...builds, systems: { [SYSTEM]: build } }, false)
-    const ready = await readyData()
+    const from = newSite()
+    const folder = await plugin("same", from, id, false)
+    const ready = await readyData(from)
     const without = await newData()
+    disconnect(from)
     const payload = (event: string, more: object = {}) =>
       JSON.stringify({
         hook_event_name: event,
@@ -176,38 +205,42 @@ describe("the ahead-of-time build", () => {
       const javascript = await answer(without)
       expect({ args, ...(await answer(ready)) }).toEqual({ args, ...javascript })
     }
+    // The session's own check left the build in use, so the runs above were not all JavaScript.
+    const approved = approval(programFile(join(ready, "aot"), id)) ?? ""
+    expect(await Bun.file(approved).exists()).toBe(true)
   })
 
   test("runs only when it is ready, whole and made by this Bun for this system", async () => {
-    const mine = await plugin("mine", builds)
-    const otherBun = await plugin("other-bun", { ...builds, bun: "0".repeat(40) })
-    const otherSystem = await plugin("other-system", {
-      ...builds,
-      systems: { "plan9-mips": builds.systems[SYSTEM] ?? NO_BUILD },
-    })
+    const mine = await plugin("mine", site)
+    const otherSource = await plugin("other-source", site, `${Bun.version}-000000000000`)
+    const otherBun = await plugin("other-bun", site, id.replace(Bun.version, "1.4.0"))
     const ready = await readyData()
     const answer = async (folder: string, data: string) =>
       (await run(folder, data, ["holyagent", "--version"])).stdout
     expect(await answer(mine, ready)).toMatch(/^\d+\.\d+\.\d+\n$/)
+    expect(await answer(otherSource, ready)).toBe(JAVASCRIPT)
+    // Even with a program of that name, approved for this Bun.
+    const renamed = programFile(join(ready, "aot"), id.replace(Bun.version, "1.4.0"))
+    await cp(programFile(join(ready, "aot"), id), renamed)
+    await writeFile(approval(renamed) ?? "", "")
     expect(await answer(otherBun, ready)).toBe(JAVASCRIPT)
-    expect(await answer(otherSystem, ready)).toBe(JAVASCRIPT)
     expect(await answer(mine, await newData())).toBe(JAVASCRIPT)
 
     const cut = await readyData()
-    await truncate(programFile(join(cut, "aot"), builds), 4096)
+    await truncate(programFile(join(cut, "aot"), id), 4096)
     expect(await answer(mine, cut)).toBe(JAVASCRIPT)
 
     // As many bytes as before, so only the time tells.
-    const program = programFile(join(ready, "aot"), builds)
-    await writeFile(program, new Uint8Array(builds.systems[SYSTEM]?.size ?? 0))
+    const program = programFile(join(ready, "aot"), id)
+    await writeFile(program, new Uint8Array(build.size))
     expect(await answer(mine, ready)).toBe(JAVASCRIPT)
     // The next session finds the damage and downloads the program again.
-    await Effect.runPromise(makeReady(join(ready, "aot"), builds))
+    await Effect.runPromise(makeReady(join(ready, "aot"), id, site))
     expect(await answer(mine, ready)).not.toBe(JAVASCRIPT)
   })
 
   test("the setup and telemetry commands stay on JavaScript, and everything with the build turned off", async () => {
-    const folder = await plugin("commands", builds)
+    const folder = await plugin("commands", site)
     const ready = await readyData()
     for (const command of ["setup", "telemetry"])
       expect((await run(folder, ready, ["holyagent", command])).stdout).toBe(JAVASCRIPT)
@@ -216,7 +249,7 @@ describe("the ahead-of-time build", () => {
   })
 
   test("runs the JavaScript when BUN_OPTIONS holds flags, some of which the build refuses", async () => {
-    const folder = await plugin("options", builds)
+    const folder = await plugin("options", site)
     const answer = await run(folder, await readyData(), ["holyagent", "--version"], "", {
       BUN_OPTIONS: "--preload ./quiet.js",
     })
@@ -224,12 +257,14 @@ describe("the ahead-of-time build", () => {
   })
 
   test("damage that keeps the size and the time is gone after the next session start", async () => {
-    const reach = async (name: string, accepted: Builds, wanted: (stdout: string) => boolean) => {
-      const folder = await plugin(name, accepted)
-      const data = await readyData()
-      const program = programFile(join(data, "aot"), builds)
+    const reach = async (online: boolean, wanted: (stdout: string) => boolean) => {
+      const from = newSite()
+      const folder = await plugin(`damaged-${online}`, from)
+      const data = await readyData(from)
+      if (!online) disconnect(from)
+      const program = programFile(join(data, "aot"), id)
       const { mtime } = await stat(program)
-      await writeFile(program, new Uint8Array(builds.systems[SYSTEM]?.size ?? 0))
+      await writeFile(program, new Uint8Array(build.size))
       await utimes(program, mtime, mtime)
       // Nothing a start looks at tells the damage, so this one still runs it.
       expect((await run(folder, data, ["hook", "hook", "session-start"])).code).not.toBe(0)
@@ -241,15 +276,14 @@ describe("the ahead-of-time build", () => {
         await Bun.sleep(100)
       }
     }
-    const build = { ...(builds.systems[SYSTEM] ?? NO_BUILD), url: UNREACHABLE }
-    await reach("offline", { ...builds, systems: { [SYSTEM]: build } }, (out) => out === JAVASCRIPT)
-    await reach("online", builds, (out) => /^\d+\.\d+\.\d+\n$/.test(out))
+    await reach(false, (out) => out === JAVASCRIPT)
+    await reach(true, (out) => /^\d+\.\d+\.\d+\n$/.test(out))
   })
 })
 
 describe("the download", () => {
   test("starts with a session, which does not wait for it", async () => {
-    const folder = await plugin("session", builds)
+    const folder = await plugin("session", site)
     const data = await newData()
     const held = Promise.withResolvers<void>()
     gate = held.promise
@@ -267,33 +301,85 @@ describe("the download", () => {
     expect(stdout).toMatch(/^\d+\.\d+\.\d+\n$/)
   })
 
-  test("leaves nothing to run when it fails or does not match its checksum", async () => {
-    const build = builds.systems[SYSTEM] ?? NO_BUILD
-    const wrong = [
-      [{ ...build, sha256: "0".repeat(64) }, "does not match its checksum"],
-      [{ ...build, size: build.size - 1 }, "cannot unpack"],
-      [{ ...build, url: served("missing") }, "HTTP 404"],
-      [{ ...build, url: UNREACHABLE }, "cannot download"],
-    ] as const
-    for (const [accepted, reason] of wrong) {
+  test("leaves nothing to run when the record is refused or the program is not the recorded one", async () => {
+    const own = (change: Partial<Build>) => (from: Site) => ({
+      systems: { [SYSTEM]: { ...build, url: programUrl(from, id, SYSTEM), ...change } },
+    })
+    /** A site whose record is the text. */
+    const says = (text: string) => {
+      const from = newSite()
+      served.set(recordUrl(from, id), text)
+      return from
+    }
+    const elsewhere = programUrl(site, id, SYSTEM)
+    const missing = newSite()
+    served.delete(programUrl(missing, id, SYSTEM))
+    const wrong: ReadonlyArray<readonly [Site, string]> = [
+      [UNREACHABLE, "cannot download"],
+      [{ ...site, records: `${site.records}/none` }, "HTTP 404"],
+      [says("not json"), "the record is not one"],
+      [says(" ".repeat(65 * 1024)), "larger than it can be"],
+      [newSite(packed, () => ({ extra: 1 })), "the record is not one"],
+      [newSite(packed, own({ size: -1 })), "the record is not one"],
+      [newSite(packed, () => ({ id: `${Bun.version}-000000000000` })), "the record is for"],
+      [newSite(packed, own({ url: elsewhere })), "outside the release"],
+      [newSite(packed, () => ({ bun: "0".repeat(40) })), "no build for this Bun and system"],
+      [newSite(packed, () => ({ systems: {} })), "no build for this Bun and system"],
+      [missing, "HTTP 404"],
+      [newSite(packed, own({ sha256: "0".repeat(64) })), "does not match its checksum"],
+      [newSite(packed, own({ size: build.size - 1 })), "cannot unpack"],
+      [newSite(packed.slice(0, 4096)), "cannot unpack"],
+    ]
+    for (const [from, reason] of wrong) {
       const folder = join(await newData(), "aot")
-      const error = await failure(folder, { ...builds, systems: { [SYSTEM]: accepted } })
-      expect(error).toMatchObject({ reason: expect.stringContaining(reason) })
-      expect(await readdir(folder).catch(() => [])).toEqual([])
+      expect(await failure(folder, from)).toMatchObject({ reason: expect.stringContaining(reason) })
+      const kept = await readdir(folder).catch(() => [])
+      expect(kept.filter((name) => !name.endsWith(".json"))).toEqual([])
     }
   })
 
+  test("needs no network for a good build, and downloads again when its program or record is damaged", async () => {
+    const from = newSite()
+    const aot = join(await readyData(from), "aot")
+    const program = programFile(aot, id)
+    const approved = approval(program) ?? ""
+    disconnect(from)
+    await Effect.runPromise(makeReady(aot, id, from))
+    expect(await Bun.file(approved).exists()).toBe(true)
+
+    const record = recordFile(aot, id)
+    const damaged = (await readFile(record, "utf8")).replace(build.sha256, "0".repeat(64))
+    for (const text of ["{", damaged]) {
+      await writeFile(record, text)
+      expect(await failure(aot, from)).toMatchObject({ reason: expect.stringContaining("404") })
+      expect(await Bun.file(approval(program) ?? "").exists()).toBe(false)
+      connect(from)
+      await Effect.runPromise(makeReady(aot, id, from))
+      expect(await Bun.file(approval(program) ?? "").exists()).toBe(true)
+      disconnect(from)
+    }
+  })
+
+  test("a build counts as published only when its record and every program can be used", async () => {
+    const isPublished = (from: Site) => Effect.runPromise(published(id, from))
+    const halfway = newSite()
+    served.delete(programUrl(halfway, id, SYSTEM))
+    expect(await isPublished(site)).toBe(true)
+    expect(await isPublished(halfway)).toBe(false)
+    expect(await isPublished(newSite(packed.slice(0, 4096)))).toBe(false)
+    expect(await isPublished(UNREACHABLE)).toBe(false)
+  })
+
   test("two sessions at once leave one whole build that runs", async () => {
-    const folder = await plugin("twice", builds)
+    const folder = await plugin("twice", site)
     const data = await newData()
     const aot = join(data, "aot")
     // On Windows the later one cannot replace a program that runs, and gives up.
-    await Promise.allSettled([1, 2].map(() => Effect.runPromise(makeReady(aot, builds))))
-    const program = programFile(aot, builds)
-    const build = builds.systems[SYSTEM] ?? NO_BUILD
+    await Promise.allSettled([1, 2].map(() => Effect.runPromise(makeReady(aot, id, site))))
+    const program = programFile(aot, id)
     expect(Bun.CryptoHasher.hash("sha256", await readFile(program), "hex")).toBe(build.sha256)
     expect((await readdir(aot)).filter((name) => name.endsWith(".aot"))).toHaveLength(1)
-    expect(await Bun.file(approval(program, build) ?? "").exists()).toBe(true)
+    expect(await Bun.file(approval(program) ?? "").exists()).toBe(true)
     expect((await run(folder, data, ["holyagent", "--version"])).stdout).not.toBe(JAVASCRIPT)
   })
 
@@ -301,19 +387,20 @@ describe("the download", () => {
     const age = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000)
     const recent = "1.4.0-aaaaaaaaaaaa.aot"
     const old = "1.4.0-bbbbbbbbbbbb.aot"
-    const foreign = ["notes.txt", "photos.aot", `${old}.txt`]
+    const oldRecord = "1.4.0-bbbbbbbbbbbb.json"
+    const foreign = ["settings.json", "notes.txt", "photos.aot", `${old}.txt`]
     const fill = async (folder: string) => {
       await mkdir(folder)
       await writeFile(join(folder, recent), "")
-      for (const name of [old, `${old}.42.0a1b2c3d`, ...foreign]) {
+      for (const name of [old, `${old}.1x2y3z.ok`, `${old}.42.0a1b2c3d`, oldRecord, ...foreign]) {
         await writeFile(join(folder, name), "")
         await utimes(join(folder, name), age, age)
       }
     }
     const aot = join(await newData(), "aot")
     await fill(aot)
-    await Effect.runPromise(makeReady(aot, builds))
-    const others = (await readdir(aot)).filter((name) => !name.startsWith(builds.id))
+    await Effect.runPromise(makeReady(aot, id, site))
+    const others = (await readdir(aot)).filter((name) => !name.startsWith(id))
     expect(others.toSorted()).toEqual([recent, ...foreign].toSorted())
 
     const elsewhere = join(await newData(), "elsewhere")
@@ -321,7 +408,7 @@ describe("the download", () => {
     const before = await readdir(elsewhere)
     const link = join(await newData(), "aot")
     await symlink(elsewhere, link, "junction")
-    expect(await failure(link, builds)).toMatchObject({ reason: expect.stringContaining("link") })
+    expect(await failure(link, site)).toMatchObject({ reason: expect.stringContaining("link") })
     expect(await readdir(elsewhere)).toEqual(before)
   })
 })

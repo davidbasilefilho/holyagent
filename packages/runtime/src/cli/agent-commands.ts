@@ -1,5 +1,6 @@
 import { VCS_COMMANDS } from "../vcs/commands.ts"
 import { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
+import { AGY_SESSION_START } from "./agy-session-hook.ts"
 import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
 import { CODEX_CLOUD_SETUP } from "./codex-cloud.ts"
 import type { Profile } from "./engine.ts"
@@ -19,9 +20,9 @@ import { USAGE_COMMANDS } from "./usage.ts"
 /**
  * The commands of the agent surface, in the order of {@link COMMANDS}: every command except the
  * setup, doctor, hook and browser-server groups, which the agent CLI never runs, and then the Codex
- * cloud setup and `setup status`. Listed from the groups themselves, so the agent CLI never loads
- * the setup screen or the hooks to find them; a test keeps the list equal to the filtered
- * {@link COMMANDS}.
+ * cloud setup, `setup status` and the one hook of the Antigravity plugin. Listed from the groups
+ * themselves, so the agent CLI never loads the setup screen or the hooks to find them; a test keeps
+ * the list equal to the filtered {@link COMMANDS}.
  */
 export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...INTENT_COMMANDS,
@@ -40,6 +41,7 @@ export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   TELEMETRY_STATUS,
   CODEX_CLOUD_SETUP,
   SETUP_STATUS,
+  AGY_SESSION_START,
 ]
 
 /** What the agent CLI runs: its commands and the adapters of its flag input. */

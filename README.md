@@ -36,7 +36,7 @@ It asks which integrations to set up and which options I decide.
 Report what you verified and what remains.
 ```
 
-HolyAgent maintains official support for [Claude Code](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md) and [native Codex](docs/install/codex-native.md). To install by hand, follow the guide for your host, or read [INSTALL.md](INSTALL.md).
+HolyAgent maintains official support for [Claude Code](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md) and [native Codex](docs/install/codex-native.md), and has a first version for the [Antigravity CLI](docs/install/antigravity.md). To install by hand, follow the guide for your host, or read [INSTALL.md](INSTALL.md).
 
 ## 💡 Why HolyAgent?
 

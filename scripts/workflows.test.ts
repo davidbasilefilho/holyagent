@@ -684,49 +684,43 @@ describe("reconcile.yml", () => {
     })
     expect(Object.keys(workflow.jobs)).toEqual(["start-on-dev", "reconcile"])
     const start = workflow.jobs["start-on-dev"]
-    expect(start?.permissions).toEqual({ actions: "write" })
+    expect(start?.permissions).toEqual({ actions: "write", contents: "read" })
     expect(start?.if).toContain("github.ref == 'refs/heads/next'")
     expect(start?.steps).toHaveLength(1)
-    expect(start?.steps?.[0]?.run).toBe(
-      'gh workflow run reconcile.yml --repo "$GITHUB_REPOSITORY" --ref dev',
-    )
+    // The dispatch happens only when dev lacks the pushed commit.
+    const dispatched = (aheadBy: string) => {
+      const stub = `gh() { if [ "$1" = api ]; then echo ${aheadBy}; else echo "started $*"; fi; }`
+      const result = Bun.spawnSync(["bash", "-c", `${stub}\n${start?.steps?.[0]?.run}`], {
+        env: { ...process.env, GITHUB_REPOSITORY: "o/r", GITHUB_SHA: "1".repeat(40) },
+      })
+      expect(result.exitCode).toBe(0)
+      return result.stdout
+        .toString()
+        .includes("started workflow run reconcile.yml --repo o/r --ref dev")
+    }
+    expect(dispatched("2")).toBe(true)
+    expect(dispatched("0")).toBe(false)
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
-    // One group per ref: a pending dev run must never replace a pending main run.
-    expect(workflow.concurrency.group).toBe("reconcile-${{ github.ref }}")
+    // One group per ref: a pending dev run must never replace a pending main run, and the run of the
+    // App's own push to dev, which does nothing, must replace none.
+    const own =
+      "github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.actor == 'holyagent-reconcile[bot]'"
+    expect(workflow.concurrency.group).toBe(
+      `reconcile-\${{ github.ref }}\${{ ${own} && format('-{0}', github.run_id) || '' }}`,
+    )
+    expect(job?.if).toContain(`!(${own})`)
   })
 
   test("holds no write permission: the writes use a GitHub App token from the environment's secrets", () => {
     expect(workflow.permissions).toEqual({ contents: "read" })
     expect(job?.permissions).toBeUndefined()
     expect(job?.environment).toBe("reconcile")
-    expect(job?.if).toBe(
-      "github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected",
+    expect(job?.if).toStartWith(
+      "github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' && github.ref_protected && ",
     )
   })
 
-  test("before the App setup, a dev run warns and passes, a main run fails, and nothing else runs", () => {
-    const steps = job?.steps ?? []
-    // A boolean of the two secrets, never their values.
-    expect(job?.env).toEqual({
-      APP_CONFIGURED: "${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}",
-    })
-    const [report, ...rest] = steps
-    expect(report?.name).toBe("Report a missing App setup")
-    expect(report?.if).toBe("env.APP_CONFIGURED != 'true'")
-    expect(report?.env).toEqual({ BRANCH: "${{ github.ref_name }}" })
-    expect(report?.run).toContain('if [ "$BRANCH" = main ]; then')
-    expect(report?.run).toContain("::error title=Reconcile is not set up::")
-    expect(report?.run).toContain("::warning title=Reconcile is not set up::")
-    expect(report?.run).toContain("docs/maintain/development.md")
-    // The error and its exit come before the warning, inside the main branch of the test.
-    const run = report?.run ?? ""
-    expect(run.indexOf("exit 1")).toBeGreaterThan(run.indexOf("::error"))
-    expect(run.indexOf("exit 1")).toBeLessThan(run.indexOf("::warning"))
-    expect(rest.length).toBeGreaterThan(0)
-    for (const step of rest) expect(step.if).toBe("env.APP_CONFIGURED == 'true'")
-  })
-
-  test("mints the App token with a pinned action, scoped to this repository, and only for the script", () => {
+  test("mints the App token with a pinned action, scoped to this repository, and only for the reconcile", () => {
     const steps = job?.steps ?? []
     const mint = steps.find(({ uses }) => uses?.startsWith("actions/create-github-app-token@"))
     // Pin and version comment are checked for every workflow above; this names the action itself.
@@ -734,7 +728,7 @@ describe("reconcile.yml", () => {
     expect(usesLines(read(file)).find(({ value }) => value === mint?.uses)?.comment).toMatch(
       /^# v\d+\.\d+\.\d+$/,
     )
-    // The two secrets and the three permissions the script writes with, and no owner or repositories
+    // The two secrets and the three permissions of the reconcile, and no owner or repositories
     // input: the token covers this repository only, cut down from the App's grant to branches and
     // merges (contents), pull request comments (pull-requests) and workflow files (workflows, which
     // GitHub requires to push a commit that changes one). The action revokes it when the job ends.
@@ -746,44 +740,41 @@ describe("reconcile.yml", () => {
       "permission-workflows": "write",
     })
     expect(mint?.id).toBe("app-token")
-    // Minted after the dependencies are installed, so it lives only for the script.
+    // Minted after the tools are set up, so it lives only for the reconcile.
     const names = steps.map(({ name }) => name)
-    expect(names.indexOf("Mint the GitHub App token")).toBe(names.length - 2)
-    expect(read(file)).not.toMatch(/skip-token-revoke|RECONCILE_TOKEN: \$\{\{ secrets\./)
+    expect(names.slice(names.indexOf("Mint the GitHub App token") + 1)).toEqual([
+      "Move dev to next where dev has nothing of its own",
+      "Reconcile",
+      "Hand the version on dev to next once the one there is released",
+    ])
+    expect(read(file)).not.toContain("skip-token-revoke")
   })
 
-  test("passes the branch and the token to the script through the environment only", () => {
+  test("gives the token to the reconcile action and the moves around it, and the action knows next as the branch that closes a version", () => {
     const steps = job?.steps ?? []
-    const script = steps.find(({ run }) => run?.includes("scripts/reconcile-branches.ts"))
-    expect(script?.run).toBe('bun scripts/reconcile-branches.ts "$BRANCH"')
-    expect(script?.env).toEqual({
-      RECONCILE_TOKEN: "${{ steps.app-token.outputs.token }}",
-      BRANCH: "${{ github.ref_name }}",
+    const reconcile = steps.find(({ name }) => name === "Reconcile")
+    expect(reconcile?.uses).toMatch(/^davidbasilefilho\/worker-app\/squash-reconcile@[0-9a-f]{40}$/)
+    expect(reconcile?.with).toMatchObject({
+      token: "${{ steps.app-token.outputs.token }}",
+      "stabilization-branch": "next",
     })
-    // No expression inside a script, the secrets reach only the mint step and the token only the
-    // script step.
+    // No expression inside a command, the secrets reach only the mint step and the token only the
+    // reconcile step and the two that move next and dev.
     for (const step of steps) expect(step.run ?? "").not.toContain("${{")
-    expect(
-      steps.filter(({ with: inputs }) => JSON.stringify(inputs ?? {}).includes("secrets.")),
-    ).toHaveLength(1)
-    expect(steps.filter(({ env }) => JSON.stringify(env ?? {}).includes("secrets."))).toHaveLength(
-      0,
-    )
-    expect(
-      steps
-        .filter((step) => JSON.stringify(step).includes("steps.app-token.outputs.token"))
-        .map(({ name }) => name),
-    ).toEqual([script?.name])
+    const naming = (text: string) =>
+      steps.filter((step) => JSON.stringify(step).includes(text)).map(({ name }) => name)
+    expect(naming("secrets.")).toEqual(["Mint the GitHub App token"])
+    expect(naming("steps.app-token.outputs.token")).toEqual([
+      "Move dev to next where dev has nothing of its own",
+      "Reconcile",
+      "Hand the version on dev to next once the one there is released",
+    ])
+    expect(steps.find(({ uses }) => uses?.startsWith("actions/checkout@"))?.with).toEqual({
+      "persist-credentials": false,
+    })
     expect(read(file)).not.toMatch(
       /pull_request_target|workflow_run|npm-publishing|id-token|persist-credentials: true/,
     )
-  })
-
-  test("checks out full history without keeping credentials", () => {
-    const checkout = job?.steps.find(({ uses }) => uses?.startsWith("actions/checkout@")) as
-      | { with?: Record<string, unknown> }
-      | undefined
-    expect(checkout?.with).toEqual({ "fetch-depth": 0, "persist-credentials": false })
   })
 })
 
@@ -1148,6 +1139,156 @@ describe("aot.yml", () => {
     const steps = jobs["release"]?.steps ?? []
     expect(steps.filter(({ uses }) => uses?.startsWith("actions/checkout@"))).toEqual([])
     expect(steps.flatMap(({ run }) => run ?? []).join("\n")).not.toMatch(/\b(bun|mise|node) /)
+  })
+
+  describe("the release step", () => {
+    const jobs = parse(".github/workflows/aot.yml")["jobs"] as Record<
+      string,
+      { steps: Array<{ run?: string }> }
+    >
+    const script = jobs["release"]?.steps.at(-1)?.run ?? ""
+    const ID = "1.5.0-0123456789ab"
+    const systems = ["darwin-arm64", "linux-x64", "win32-x64"]
+    // GitHub as files: `tag` is the commit of the tag, `blob` what a commit holds, `assets` the
+    // release. A tag that exists is refused, as the ruleset and the API do.
+    const stub = `
+gh() {
+  case "$1 $2" in
+    "api "*/git/trees) jq --raw-output '.tree[0].content' > blob.new; echo tree ;;
+    "api "*/git/commits)
+      jq --exit-status '.parents == [] and .tree == "tree"' > /dev/null || return 1
+      mv blob.new blob.made; echo made ;;
+    "api "*/git/refs)
+      if [ -f tag ]; then echo "HTTP 422" >&2; return 1; fi
+      [ "$4" = "ref=refs/tags/holyagent-aot-$ID" ] && [ "$6" = sha=made ] || return 1
+      echo made > tag ;;
+    "api "*"/git/ref/tags/holyagent-aot-$ID") cat tag ;;
+    "api "*"/contents/builds.json?ref=$(cat tag)") cat "blob.$(cat tag)" ;;
+    "release view") [ -d assets ] ;;
+    "release create") mkdir assets ;;
+    "release download") cp "assets/$7" "$9/" ;;
+    "release upload") cp "$4" assets/; echo "$4" >> uploads ;;
+    *) echo "Unexpected gh call: $*" >&2; return 2 ;;
+  esac
+}
+`
+    /** The files a run made whose programs hold `text`. */
+    const made = (text: string, id = ID) =>
+      systems.map((system) => {
+        const program = `${text} ${system}`
+        const sha256 = new Bun.CryptoHasher("sha256").update(program).digest("hex")
+        return {
+          file: `${system}.aot.gz`,
+          packed: Bun.gzipSync(program),
+          json: { id, bun: "a", systems: { [system]: { url: system, sha256, size: 1 } } },
+        }
+      })
+    const recordOf = (builds: ReturnType<typeof made>) =>
+      JSON.stringify({
+        id: ID,
+        bun: "a",
+        systems: Object.assign({}, ...builds.map(({ json }) => json.systems)),
+      })
+
+    /** Runs the step on what an earlier run left: its record, and the release when it got there. */
+    const release = (
+      own: ReturnType<typeof made>,
+      left: { readonly record?: string; readonly assets?: Readonly<Record<string, Uint8Array>> },
+    ) => {
+      const dir = mkdtempSync(join(tmpdir(), "aot-release-"))
+      try {
+        mkdirSync(join(dir, "builds"))
+        for (const { file, packed, json } of own) {
+          writeFileSync(join(dir, "builds", file), packed)
+          writeFileSync(join(dir, "builds", file.replace(".aot.gz", ".json")), JSON.stringify(json))
+        }
+        if (left.record !== undefined) {
+          writeFileSync(join(dir, "tag"), "earlier")
+          writeFileSync(join(dir, "blob.earlier"), left.record)
+        }
+        if (left.assets !== undefined) {
+          mkdirSync(join(dir, "assets"))
+          for (const [file, packed] of Object.entries(left.assets))
+            writeFileSync(join(dir, "assets", file), packed)
+        }
+        const result = Bun.spawnSync(["bash", "-c", `${stub}\n${script}`], {
+          cwd: dir,
+          env: { ...process.env, GITHUB_REPOSITORY: "owner/repo", ID, RUN: "run" },
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+        const text = (file: string) =>
+          existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8").trim() : ""
+        const tag = text("tag")
+        return {
+          code: result.exitCode,
+          output: result.stdout.toString() + result.stderr.toString(),
+          tag,
+          record: tag === "" ? undefined : JSON.parse(text(`blob.${tag}`)),
+          uploads: text("uploads").split("\n").filter(Boolean),
+          programs: Object.fromEntries(
+            (existsSync(join(dir, "assets")) ? readdirSync(join(dir, "assets")) : [])
+              .sort()
+              .map((file) => [
+                file,
+                Buffer.from(Bun.gunzipSync(readFileSync(join(dir, "assets", file)))).toString(),
+              ]),
+          ),
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+    const programs = (text: string) =>
+      Object.fromEntries(systems.map((system) => [`${system}.aot.gz`, `${text} ${system}`]))
+    const files = (builds: ReturnType<typeof made>) =>
+      Object.fromEntries(builds.map(({ file, packed }) => [file, packed]))
+
+    const mine = made("mine")
+    const other = made("other")
+    const [first, second, third] = mine.map(({ file }) => file)
+    const uploaded = (...names: Array<string | undefined>) => names.map((name) => `builds/${name}`)
+
+    test("records and publishes a new build", () => {
+      const done = release(mine, {})
+      expect(done).toMatchObject({ code: 0, tag: "made", programs: programs("mine") })
+      expect(done.record).toEqual(JSON.parse(recordOf(mine)))
+    })
+
+    test.each([
+      ["after the tag", undefined, [first, second, third]],
+      ["after the release", {}, [first, second, third]],
+      [
+        "during the uploads",
+        { [first ?? ""]: mine[0]?.packed, [second ?? ""]: Bun.gzipSync("cut") },
+        [second, third],
+      ],
+      ["after the last upload", files(mine), []],
+    ])("finishes a run that stopped %s, on the same record", (_, assets, missing) => {
+      const left = assets === undefined ? {} : { assets: assets as Record<string, Uint8Array> }
+      const done = release(mine, { record: recordOf(mine), ...left })
+      expect(done).toMatchObject({ code: 0, tag: "earlier", programs: programs("mine") })
+      expect(done.uploads).toEqual(uploaded(...missing))
+    })
+
+    test("leaves the complete build of another run as it is", () => {
+      const done = release(mine, { record: recordOf(other), assets: files(other) })
+      expect(done).toMatchObject({ code: 0, tag: "earlier", uploads: [] })
+      expect(done.programs).toEqual(programs("other"))
+    })
+
+    test("fails, and uploads nothing, when its programs are not the recorded ones", () => {
+      const done = release(mine, { record: recordOf(other) })
+      expect(done).toMatchObject({ code: 1, tag: "earlier", uploads: [] })
+      expect(done.output).toContain("::error::")
+    })
+
+    test("records nothing when the builds are not all of one id", () => {
+      const mixed = [...mine.slice(1), ...made("mine", "1.5.0-ffffffffffff").slice(0, 1)]
+      const done = release(mixed, {})
+      expect(done.code).not.toBe(0)
+      expect(done).toMatchObject({ tag: "", programs: {} })
+    })
   })
 })
 

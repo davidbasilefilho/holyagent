@@ -37,6 +37,12 @@ The terminal setup asks three questions once, after you apply. In a script, answ
 
 Ask Codex to finish, repair or review HolyAgent's setup. The plugin has a `setup` skill for that. It previews first, applies when you ask it to or approve the preview, and tells you to restart Codex. It uses `--force` only when you say so.
 
+## Codex in T3 Code
+
+T3 Code runs the Codex you have, on the profile its provider names. If yours is not `~/.codex`, set **CODEX_HOME path** under Settings, Providers. In a thread the root also follows [the T3 Code rules](../guide/t3-code.md). They are always in its text, and it skips them anywhere else. `holyagent setup t3-code` lists the T3 Code settings you can let HolyAgent write.
+
+**Not verified:** a Codex thread in T3 Code with these rules.
+
 ## Take HolyAgent out
 
 ```sh

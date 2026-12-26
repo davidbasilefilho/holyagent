@@ -49,6 +49,8 @@ export const findBunShim = (
  */
 export const launch = (surface) => {
   const agent = surface === "agent"
+  // A hook's payload comes on stdin; a model's open pipe must not hold any other command.
+  const hook = process.argv[2] === "hook"
   const directory = fileURLToPath(new URL("./", import.meta.url))
   const script = join(directory, agent ? "holyagent-cli.js" : "holyagent-public.js")
   const args = [
@@ -99,7 +101,7 @@ export const launch = (surface) => {
         `Without Bun, HolyAgent needs Node ${NODE_FLOOR.join(".")} or later, and this is Node ${process.versions.node}`,
       )
     const child = spawn(attempt.program, attempt.argv, {
-      stdio: agent ? ["ignore", "pipe", "ignore"] : "inherit",
+      stdio: agent ? [hook ? "inherit" : "ignore", "pipe", "ignore"] : "inherit",
       windowsHide: agent,
     })
     let failed = false

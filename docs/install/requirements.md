@@ -27,7 +27,7 @@ Optional capabilities have [requirements of their own](../pi/configuration.md#ca
 
 ## Supported environments
 
-HolyAgent maintains official support for [Claude Code, on your machine and in its cloud](claude-code.md), [T3 Code with Pi](../guide/usage.md#install), and [native Codex](codex-native.md). T3 Code is the supported way to use Pi.
+HolyAgent maintains official support for [Claude Code, on your machine and in its cloud](claude-code.md), [T3 Code with Pi](../guide/usage.md#install), and [native Codex](codex-native.md). T3 Code is the supported way to use Pi. The [Antigravity CLI](antigravity.md) has a first version, not yet checked with a real model.
 
 Codex Cloud is untested (pull requests welcome) and has [its own setup and checks](codex-cloud.md).
 

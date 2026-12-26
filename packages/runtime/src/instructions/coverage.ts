@@ -1065,7 +1065,7 @@ const EXISTING_COVERAGE = {
   },
 } satisfies Readonly<
   Record<
-    Exclude<Family, "claude-5.6" | "gpt-6.2" | "minimax-m4" | "glm-5.4">,
+    Exclude<Family, "claude-5.6" | "gemini-4" | "gpt-6.2" | "minimax-m4" | "glm-5.4">,
     Readonly<Record<string, Coverage>>
   >
 >
@@ -1074,6 +1074,10 @@ const EVIDENCE_AND_STEERING = {
   "R-CONDITIONAL-ACTION": {
     section: "root/evidence-and-steering.md",
     phrase: "before changing it",
+  },
+  "R-KEEP-SCOPE": {
+    section: "root/evidence-and-steering.md",
+    phrase: "changes the scope of the work, not its target",
   },
   "R-REQUEST-STEERING": {
     section: "root/evidence-and-steering.md",
@@ -1621,6 +1625,26 @@ const DELIVERY_COVERAGE = {
   },
 } as const satisfies Record<string, Coverage>
 
+/** The rules for T3 Code threads, one shared text for every family and host. */
+const T3_FILE = "packages/runtime/src/instructions/t3-code.md"
+const T3_COVERAGE = {
+  "R-T3-SCOPE": {
+    carriedBy: T3_FILE,
+    phrase: "where they and HolyAgent's differ, follow these rules",
+  },
+  "R-T3-SHOW": { carriedBy: T3_FILE, phrase: "then show it with `html_render`" },
+  "R-T3-PR": { carriedBy: T3_FILE, phrase: "Make `link_pull_request` your next call" },
+  "R-T3-WAIT": {
+    carriedBy: T3_FILE,
+    phrase: "Start no other watcher, sleep or polling loop",
+  },
+  "R-T3-SPECIALISTS": {
+    carriedBy: T3_FILE,
+    phrase: "gets neither the role's instructions and tools nor its Assignment record",
+  },
+  "R-T3-RENDERS": { carriedBy: T3_FILE, phrase: "A visual change still needs its captures" },
+} as const satisfies Record<string, Coverage>
+
 /** The answer-what-was-asked rule, worded the same way in every family. */
 const ANSWER_COVERAGE = {} as const satisfies Record<string, Coverage>
 
@@ -1790,7 +1814,7 @@ const PI_NATIVE_TOOLS_CARRIED = {
  */
 const REVISED: Readonly<
   Record<
-    Exclude<Family, "claude-5.6" | "minimax-m4" | "glm-5.4">,
+    Exclude<Family, "claude-5.6" | "gemini-4" | "minimax-m4" | "glm-5.4">,
     Readonly<Record<string, Coverage>>
   >
 > = {
@@ -2221,6 +2245,7 @@ const KIMI_BASED = {
   ...EVIDENCE_AND_STEERING,
   ...CONSOLIDATED,
   ...DELIVERY_COVERAGE,
+  ...T3_COVERAGE,
   ...ANSWER_COVERAGE,
   ...APPROVAL_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
@@ -2537,6 +2562,10 @@ const SKILL_MOVES_SHARED = {
     section: "specialist/merge-ready.md",
     phrase: "Say why an existing test changed",
   },
+  "R-PR-HELD": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "a new commit can throw it out of their queue",
+  },
   "R-STACK": {
     section: "skills/version-control/SKILL.md",
     phrase: "Stack only when the upper PR needs the lower one unmerged",
@@ -2584,7 +2613,7 @@ const SKILL_MOVES_KIMI = {
 } as const satisfies Record<string, Coverage>
 
 const SKILL_MOVES: Readonly<
-  Record<Exclude<Family, "claude-5.6">, Readonly<Record<string, Coverage>>>
+  Record<Exclude<Family, "claude-5.6" | "gemini-4">, Readonly<Record<string, Coverage>>>
 > = {
   "claude-5.5": {
     ...SKILL_MOVES_SHARED,
@@ -2808,6 +2837,7 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
       "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
   },
   ...DELIVERY_COVERAGE,
+  ...T3_COVERAGE,
   ...ANSWER_COVERAGE,
   ...APPROVAL_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
@@ -2829,10 +2859,39 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
   ...SKILL_MOVES["claude-5.5"],
 }
 
+/** The anchors of the GPT-6.2 text, which Gemini 4 inherits with the files. */
+const GPT_6_2_COVERAGE: Readonly<Record<string, Coverage>> = {
+  ...EXISTING_COVERAGE["gpt-6"],
+  ...standaloneSkills("gpt-6.2", "Set effort and choose parallelism"),
+  ...EVIDENCE_AND_STEERING,
+  ...CONSOLIDATED,
+  ...DELIVERY_COVERAGE,
+  ...T3_COVERAGE,
+  ...ANSWER_COVERAGE,
+  ...APPROVAL_COVERAGE,
+  ...ORCHESTRATION_COVERAGE,
+  ...QUALITY_AXES_COVERAGE,
+  ...PI_TOOL_NAMES,
+  ...PI_NATIVE_TOOLS,
+  ...LIBRARIAN_WEB["gpt-6.2"],
+  ...methodsAndTiers("gpt-6.2"),
+  ...webDesign("gpt-6.2"),
+  ...DESIGN_UX,
+  ...reminder("gpt-6.2"),
+  ...SMALL_MACHINE_COVERAGE,
+  ...COUNCIL_COVERAGE,
+  ...COST_COVERAGE,
+  ...CALIBRATION_COVERAGE,
+  ...ROLE_COVERAGE,
+  ...WRITING_COVERAGE,
+  ...REVISED["gpt-6.2"],
+  ...SKILL_MOVES["gpt-6.2"],
+}
+
 /**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
- * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from. Claude 5.6 reuses those of its
- * base and names only the anchors its own files reword.
+ * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from. Claude 5.6 and Gemini 4 reuse
+ * those of their base and name only the anchors their own files reword.
  */
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
   "claude-5.5": CLAUDE_COVERAGE,
@@ -2936,6 +2995,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...T3_COVERAGE,
     ...ANSWER_COVERAGE,
     ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
@@ -2956,31 +3016,26 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...REVISED["gpt-6"],
     ...SKILL_MOVES["gpt-6"],
   },
-  "gpt-6.2": {
-    ...EXISTING_COVERAGE["gpt-6"],
-    ...standaloneSkills("gpt-6.2", "Set effort and choose parallelism"),
-    ...EVIDENCE_AND_STEERING,
-    ...CONSOLIDATED,
-    ...DELIVERY_COVERAGE,
-    ...ANSWER_COVERAGE,
-    ...APPROVAL_COVERAGE,
-    ...ORCHESTRATION_COVERAGE,
-    ...QUALITY_AXES_COVERAGE,
-    ...PI_TOOL_NAMES,
-    ...PI_NATIVE_TOOLS,
-    ...LIBRARIAN_WEB["gpt-6.2"],
-    ...methodsAndTiers("gpt-6.2"),
-    ...webDesign("gpt-6.2"),
-    ...DESIGN_UX,
-    ...reminder("gpt-6.2"),
-    ...SMALL_MACHINE_COVERAGE,
-    ...COUNCIL_COVERAGE,
-    ...COST_COVERAGE,
-    ...CALIBRATION_COVERAGE,
-    ...ROLE_COVERAGE,
-    ...WRITING_COVERAGE,
-    ...REVISED["gpt-6.2"],
-    ...SKILL_MOVES["gpt-6.2"],
+  "gpt-6.2": GPT_6_2_COVERAGE,
+  "gemini-4": {
+    ...GPT_6_2_COVERAGE,
+    ...PI_NATIVE_TOOLS_CARRIED,
+    // Gemini answers briefly by default, so its text says what a report holds instead.
+    "R-TERSE": { section: "specialist/report.md", phrase: "Leave routine passes at that" },
+    "R-WAIT": {
+      section: "root/workflows.md",
+      phrase: "ends the turn with a one-line status at most",
+    },
+    // agy's own workflow tool starts agents with no role, so the root launches a batch together.
+    "R-WORKFLOW-ONE-WAKE": {
+      section: "root/workflows.md",
+      phrase: "Start ready independent work together",
+    },
+    // Only Pi gives a specialist the screen, so agy's text leaves the capability out.
+    "R-SCREEN": {
+      carriedBy: "packages/runtime/src/instructions/gpt-6.2/root/assignments.md",
+      phrase: "Pass `--screen` in the draft",
+    },
   },
   "kimi-k3.1": {
     ...EXISTING_COVERAGE["kimi-k3.1"],
@@ -2993,6 +3048,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     ...DELIVERY_COVERAGE,
+    ...T3_COVERAGE,
     ...ANSWER_COVERAGE,
     ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,

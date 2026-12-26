@@ -13,6 +13,7 @@ Pick the guide for the tool you work in:
 | Claude Code, on your machine or in its cloud    | [Claude Code guide](../install/claude-code.md)                                                           |
 | T3 Code with Pi behind it                       | The steps below                                                                                          |
 | Codex, started on your own machine              | [Native Codex guide](../install/codex-native.md)                                                         |
+| The Antigravity CLI, `agy`                      | [Antigravity guide](../install/antigravity.md)                                                           |
 | Codex Cloud (untested, pull requests welcome)   | [One line in the environment's Install script](../install/codex-cloud.md#the-setup-script-line)          |
 | Browser and desktop control in any of the above | [Browser and desktop controls](setup-surfaces.md), since each app has its own switches and its own rules |
 
@@ -393,13 +394,13 @@ holyagent settings set pi.enable false             # write the switch, then take
 holyagent settings set pi.enable true              # write the switch, then set Pi up as `holyagent setup pi` does
 ```
 
-`claude.enable` and `codex.enable` work the same way. The first row of each tab in the setup screen does it too.
+`claude.enable`, `codex.enable` and `agy.enable` work the same way. The first row of each tab in the setup screen does it too; `agy` has no tab.
 
 As with undo, a value goes only while it still equals what setup wrote. What you changed, and what setup has no record of, stays with a `~` line. What other integrations share also stays: the `holyagent` command, `ctx7`, the state branch and the telemetry repository. [Setup surfaces](setup-surfaces.md#what-turning-an-integration-off-takes-back) lists everything, per integration.
 
-While an integration is off, doctor, setup and the session-start line skip it and say once how to turn it on. Running `holyagent setup claude`, `pi` or `codex` turns its switch back on first. `setup --undo` does not touch the switch.
+While an integration is off, doctor, setup and the session-start line skip it and say once how to turn it on. Running `holyagent setup claude`, `pi`, `codex` or `agy` turns its switch back on first. `setup --undo` does not touch the switch.
 
-**Projects.** The switches live in `~/.holyagent/config.json`. Only that file decides `claude.enable` and `codex.enable`, so `--scope project` refuses them. A project can set `pi.enable` to `false` for itself, which removes nothing. If your own file says `pi.enable: false`, no project can turn Pi back on.
+**Projects.** The switches live in `~/.holyagent/config.json`. Only that file decides `claude.enable`, `codex.enable` and `agy.enable`, so `--scope project` refuses them. A project can set `pi.enable` to `false` for itself, which removes nothing. If your own file says `pi.enable: false`, no project can turn Pi back on.
 
 **When an agent does it.** An agent changes the switch with `holyagent-cli settings set`, which refuses without `--user-answer "<the user's words>"` ([safety](settings.md#safety)). A dry run needs none, and neither does the command you type yourself.
 
@@ -410,6 +411,8 @@ While an integration is off, doctor, setup and the session-start line skip it an
 **Pi.** The packages are removed with the same verified `pi` that setup uses, never one the project could supply. On T3 Code that is T3's own Pi; elsewhere it is the one on `PATH`, then T3's. A package goes only while the settings still list exactly what setup recorded, so one you moved to another version or folder stays. Keys in the current project's `.pi` settings stay, with a line that names `holyagent setup pi --undo --scope project`. A `.pi` path with a symlink in it is refused. If undoing the Pi tool settings fails, the packages stay too, and turning Pi off again retries both. A failure in one settings file does not stop the others.
 
 **Codex.** Every path in the setup receipt is checked before anything is removed. Your own `AGENTS.md` is left alone when setup kept it unchanged, and a folder setup did not create is never removed.
+
+**Antigravity CLI.** The plugin's files go from `~/.gemini` and from each T3 Code folder setup wrote to, while they are unchanged. A permission rule you added stays.
 
 If a step fails after the setup screen wrote the switch, the report says the switch is already off and names `holyagent settings set <integration>.enable false`, which runs the undo again.
 
@@ -593,6 +596,9 @@ The root creates a branch with a conventional name. Whether a cloud session may 
 - A [report from 2026-08-31](https://github.com/anthropics/claude-code/issues/91018) shows the branch selected in the web UI being pushed to directly. That is a user's report, not documentation.
 - The [cloud sessions page](https://code.claude.com/docs/en/claude-code-on-the-web) says only that GitHub operations go through a proxy that adds the credential. On 2026-11-03 it named no limit on branches.
 - Interactive sessions have no documented setting for this. Routines (scheduled runs) do: at claude.ai/code/routines, edit the routine and turn on "Allow unrestricted branch pushes" under Permissions. That comes from a mirror of the routines page and a third-party guide, and a [report](https://github.com/anthropics/claude-code/issues/44949) says a routine pushed to `main` with it off, so do not count on it as a barrier.
+- On 2026-12-26 a session told to push only to its `claude/<name>` branch pushed `release/0.5.2/...` branches with no refusal: that limit was an instruction to the session, not a barrier.
+
+So in your own repository, having HolyAgent installed counts as your permission to push the branch it creates, even where the platform names another. To keep a session on the platform's branch, name that branch as the work branch.
 
 GitHub's branch protection applies in every case. If a push is refused, the root stops, does not work around it, and asks whether to push to the assigned branch instead.
 

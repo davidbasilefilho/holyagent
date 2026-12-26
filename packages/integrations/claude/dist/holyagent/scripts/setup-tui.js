@@ -6914,7 +6914,11 @@ import { RGBA } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 
-var INTEGRATIONS = ["claude", "pi", "codex"];
+var COUNCIL_INTEGRATIONS = [
+  "claude",
+  "pi",
+  "codex"
+];
 
 var SHIP_WORDS = ["future", "whenever"];
 var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
@@ -7159,7 +7163,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 })));
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(INTEGRATIONS),
+  host: Literals(COUNCIL_INTEGRATIONS),
   provider: String5,
   model: String5,
   effort: String5,
@@ -7232,7 +7236,7 @@ var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 var CouncilRole = Literals(["delegate", "review", "opine"]);
 var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
 var CouncilStep = Struct({
-  member: Literals(INTEGRATIONS),
+  member: Literals(COUNCIL_INTEGRATIONS),
   role: CouncilRole,
   launch: IntendedLaunch,
   startedAt: Timestamp,
@@ -8122,7 +8126,7 @@ var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false)
 });
 var CouncilMember = Struct({
-  integration: Literals(INTEGRATIONS),
+  integration: Literals(COUNCIL_INTEGRATIONS),
   roles: optionalKey2(NonEmptyArray(CouncilRole).check(makeFilter2((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
 });
 var CouncilSettings = Struct({
@@ -8286,6 +8290,7 @@ var RoutingSettings = Struct({
 });
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+var AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
 var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
@@ -8295,6 +8300,7 @@ var Config = Struct({
   pi: PiSection,
   claude: ClaudeSection,
   codex: CodexSection,
+  agy: AgySection,
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);

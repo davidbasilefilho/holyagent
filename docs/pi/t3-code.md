@@ -8,7 +8,7 @@ To install, follow the [quickstart](../guide/usage.md#install), or the [migratio
 2. **Ask the root for its task list.** T3 Code does not show Pi's live one.
 3. **Trust the folder** you work in, or Pi skips the project's own extensions, skills and MCP servers ([configuration.md](configuration.md#project-trust)).
 
-T3 Code can also run Claude Code. That is a different route, described in [Claude Code](../install/claude-code.md).
+T3 Code can also run Claude Code, Codex and the Antigravity CLI with HolyAgent. [HolyAgent in T3 Code](../guide/t3-code.md) has the rules they follow there and where Pi differs.
 
 ## Full access is required
 
