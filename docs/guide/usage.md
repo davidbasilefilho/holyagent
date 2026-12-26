@@ -194,6 +194,7 @@ Setup adds what is missing and keeps every value you already set, with one excep
 | `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                |
 | `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                |
 | `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                    |
+| `env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT`                                              | `"1"` ([the context left](#the-context-left))                                             |
 | `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window)) |
 | `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel`    | `high`; a plain run replaces another value                                                |
 | `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel` | `xhigh`; a plain run replaces another value                                               |
@@ -209,6 +210,14 @@ Setup writes `attribution` as an object because older Claude Code versions read 
 HolyAgent's root becomes the main agent of the session through `agent: "holyagent:holyagent"` in your settings. Setup writes it in every scope and in the cloud, only where `agent` is unset. If you chose another agent, it stays and the report says so.
 
 The plugin does not set the agent by itself, because Claude Code is retiring that ([decisions](../reference/decisions.md#setup-writes-the-root-agent-into-your-settings)). In your first session, before setup wrote the key, the session-start hook sends the main agent to read the root's rules first.
+
+### The context left
+
+Claude Code can tell the agent how much context is used and how much is left before it compacts, for example `Token usage: 42458/380000; 337542 remaining`. That is off by default, so setup turns it on. The agent uses it to decide how much to read and when to save what a summary could lose, and its rules say that it is no reason to stop early. The time that passed needs no setting, because Claude Code already says it.
+
+It costs a few tokens per call. Anthropic found that agents plan better when they see their real limits, and that a countdown smaller than the work makes them stop early ([Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses)). So the number is always the real one. Claude Code does not document this variable. If a version drops it, the number disappears and nothing else changes.
+
+To turn it off, set the variable to `"0"`. Setup keeps a value of yours, and never writes this key to a project's shared settings.
 
 ### The root's effort and window
 

@@ -15668,7 +15668,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
       return true;
     return isJsonObject2(models) && models[path[1] ?? ""] === undefined;
   });
-}, HISTORY_KEY = "cleanupPeriodDays", COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
+}, HISTORY_KEY = "cleanupPeriodDays", COMPACTION_DEFAULTS, CONTEXT_LEFT_VARIABLE = "CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT", userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
@@ -15677,7 +15677,10 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
   ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
   { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
-  ...shared ? [] : ROOT_EFFORT_DEFAULTS,
+  ...shared ? [] : [
+    { path: ["env", CONTEXT_LEFT_VARIABLE], value: "1" },
+    ...ROOT_EFFORT_DEFAULTS
+  ],
   ...cloud ? cloudPluginDefaults(channel) : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
@@ -15919,7 +15922,7 @@ var init_settings2 = __esm(() => {
   });
   missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path).filter((path) => path !== `env.${CONTEXT_LEFT_VARIABLE}`);
   });
   outdatedSettings = fn2("outdatedSettings")(function* (env, file) {
     const settings = yield* readJsonObject(file);
@@ -30435,7 +30438,7 @@ Keep throwaway files and extra git worktrees outside the project tree, in the sc
 
 Per piece, one specialist, several or none can each be right. Delegate where it is cheaper or better: a long standalone piece, reading or captures with a short answer, work a lower tier does as well, a judgment that needs a fresh eye. Do the rest directly and verify. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
-If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. Run no agent outside the holyagent specialists (built-ins included): none has a role's grants or independence.
+If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. An independent review runs on a holyagent specialist; a built-in agent has no such role.
 
 \`holyagent-cli <command>\` means \`bun --no-env-file --config="\${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "\${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>\`. \`holyagent\` is the same with \`scripts/holyagent.js\`. Read TOON help for typed flags. The CLI runs without prompts.
 

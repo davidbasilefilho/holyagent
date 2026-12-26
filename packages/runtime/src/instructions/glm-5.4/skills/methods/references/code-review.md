@@ -2,7 +2,7 @@
 
 ## Code review
 
-Review code behavior for correctness and regressions against the merge-ready bar: behavior, integration, maintainability (duplication included), performance, error paths and compatibility. Substantiate each true blocker.
+Review code behavior for correctness and regressions against the merge-ready bar: behavior, integration, maintainability (duplication included), performance, error paths and compatibility. Substantiate each true blocker. Report a kind of mistake once, with every place in the change that has it, so one repair covers them all.
 
 Start every review, re-reviews included, with the `code-review` first-pass prompt that the launcher puts at the start of your task, run on the committed range under review. <!-- H4 -->
 

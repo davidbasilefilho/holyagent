@@ -100,6 +100,11 @@ const internalCli = (
 
 const CLOUD_ARGS = ["setup", "claude", "--cloud", "--non-interactive", "--skip-ctx7"] as const
 const COMPACTION = { autoCompactWindow: 400000, env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" } }
+/** What the user's own settings hold besides {@link BASE}: a shared file gets only the first. */
+const OWN = {
+  ...COMPACTION,
+  env: { ...COMPACTION.env, CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT: "1" },
+}
 const BASE = {
   attribution: { commit: "", pr: "", sessionUrl: false },
   agent: "holyagent:holyagent",
@@ -119,7 +124,7 @@ describe("holyagent setup claude --cloud", () => {
     const result = await publicCli(CLOUD_ARGS)
     expect(result.code, result.stdout + result.stderr).toBe(0)
     // An exact match: no extraKnownMarketplaces, enabledPlugins or includeGitInstructions.
-    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+    expect(await readSettings()).toEqual({ ...BASE, ...OWN })
     expect(result.stdout).toContain(
       "~ cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin",
     )
@@ -130,14 +135,14 @@ describe("holyagent setup claude --cloud", () => {
       CLAUDE_CODE_REMOTE: "true",
     })
     expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+    expect(await readSettings()).toEqual({ ...BASE, ...OWN })
   })
 
   test("without it, a local setup writes the plugin entries as well", async () => {
     const result = await publicCli(["setup", "claude", "--non-interactive", "--skip-ctx7"])
     expect(result.code, result.stdout + result.stderr).toBe(0)
     const settings = await readSettings()
-    expect(settings).toMatchObject({ ...BASE, ...COMPACTION })
+    expect(settings).toMatchObject({ ...BASE, ...OWN })
     expect(settings).toHaveProperty("enabledPlugins", { "holyagent@holyagent": true })
     expect(settings).toHaveProperty("extraKnownMarketplaces.holyagent")
     expect(result.stdout).not.toContain("~ cloud:")
@@ -169,6 +174,7 @@ describe("holyagent setup claude --cloud", () => {
     expect((await readSettings()).env).toEqual({
       KEEP: "me",
       CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97",
+      CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT: "1",
     })
   })
 })
@@ -186,7 +192,7 @@ describe("holyagent setup claude --cloud on a release channel", () => {
   test("dev writes the marketplace at ref dev, enables its plugin and switches the synced copy off", async () => {
     const result = await publicCli([...CLOUD_ARGS, "--channel", "dev"])
     expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION, ...DEV_PLUGIN })
+    expect(await readSettings()).toEqual({ ...BASE, ...OWN, ...DEV_PLUGIN })
     expect(result.stdout).toContain(
       "~ cloud: channel dev: the session loads the plugin from davidbasilefilho/holyagent at dev, and holyagent@synced (the copy claude.ai syncs from main) is switched off",
     )
@@ -251,7 +257,7 @@ describe("holyagent setup claude --cloud on a release channel", () => {
   test("latest keeps today's behavior: no marketplace and no plugin entry, claude.ai syncs the plugin", async () => {
     const result = await publicCli([...CLOUD_ARGS, "--channel", "latest"])
     expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+    expect(await readSettings()).toEqual({ ...BASE, ...OWN })
     expect(result.stdout).toContain(
       "~ cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin",
     )
@@ -475,7 +481,7 @@ describe("a failed step in a cloud setup run", () => {
       expect(result.code, result.stdout + result.stderr).toBe(0)
       expect(result.stdout).toContain(QUOTA_LINE)
       expect(result.stdout).toContain(CLOUD_NOTE)
-      expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+      expect(await readSettings()).toEqual({ ...BASE, ...OWN })
     },
   )
 
@@ -545,6 +551,8 @@ describe("the compaction default in a local setup", () => {
     const applied = await publicCli([...LOCAL, "--scope", "project", "--compaction", "apply"])
     expect(applied.code, applied.stdout + applied.stderr).toBe(0)
     expect(await Bun.file(shared).json()).toMatchObject(COMPACTION)
+    // What the agent sees of its context is each person's choice, never the project's.
+    expect(await Bun.file(shared).text()).not.toContain("TOKEN_USAGE")
   })
 
   test("--undo keeps a recorded value the user changed, and removes the one still unchanged", async () => {
@@ -613,7 +621,7 @@ describe("holyagent doctor in a claude.ai cloud session", () => {
     await installPrograms(home)
     const result = await internalCli(["doctor", "--fix"], CLOUD)
     expect(result.code, result.stdout).toBe(0)
-    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+    expect(await readSettings()).toEqual({ ...BASE, ...OWN })
   })
 })
 
