@@ -18,6 +18,8 @@ Before you call a change ready, a local commit included, read its diff once agai
 
 Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.
 
+Before every push to an open PR, late in a long session included, read its labels, comments and commits again; while someone else has it in hand, hold the push as the `version-control` skill says.
+
 After every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.
 
 Delete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion, as deleting is destructive. When merging, pass no `--delete-branch` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.

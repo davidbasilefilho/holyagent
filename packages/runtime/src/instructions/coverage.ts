@@ -2537,6 +2537,10 @@ const SKILL_MOVES_SHARED = {
     section: "specialist/merge-ready.md",
     phrase: "Say why an existing test changed",
   },
+  "R-PR-HELD": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "a new commit can throw it out of their queue",
+  },
   "R-STACK": {
     section: "skills/version-control/SKILL.md",
     phrase: "Stack only when the upper PR needs the lower one unmerged",
