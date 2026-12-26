@@ -250,6 +250,43 @@ export const merge = (repo: GitRepo, commit: string, message: string) =>
     })
   })
 
+/**
+ * Merges `commit` into the checked-out commit and keeps `commit`'s side wherever the two changed
+ * the same lines, or one deleted what the other changed. Everything else merges as usual.
+ */
+export const mergeTheirs = (repo: GitRepo, commit: string, message: string) =>
+  Effect.gen(function* () {
+    const result = yield* git(repo, [
+      "merge",
+      "-X",
+      "theirs",
+      "--no-ff",
+      "--no-edit",
+      "-m",
+      message,
+      commit,
+    ])
+    if (result.code === 0) return yield* resolve(repo, "HEAD")
+    // What the option cannot settle: a file that only one side still has, or that both renamed.
+    const unmerged = yield* gitOut(repo, ["diff", "--name-only", "-z", "--diff-filter=U"])
+    const files = unmerged.split("\0").filter((file) => file !== "")
+    if (result.code !== 1 || files.length === 0)
+      return yield* new GitError({
+        detail: `git merge failed (${result.code}): ${`${result.stderr}${result.stdout}`.trim().slice(-400)}`,
+      })
+    for (const file of files) {
+      const kept = yield* git(repo, ["checkout", "--theirs", "--", `:(literal)${file}`])
+      yield* gitOut(
+        repo,
+        kept.code === 0
+          ? ["add", "--", `:(literal)${file}`]
+          : ["rm", "--quiet", "--force", "--", `:(literal)${file}`],
+      )
+    }
+    yield* gitOut(repo, ["commit", "--quiet", "--no-edit"])
+    return yield* resolve(repo, "HEAD")
+  })
+
 /** Merges `commit` with the `ours` strategy: a merge commit that keeps the checked-out tree. */
 export const mergeOurs = (repo: GitRepo, commit: string, message: string) =>
   gitOut(repo, ["merge", "-s", "ours", "--no-ff", "--no-edit", "-m", message, commit]).pipe(

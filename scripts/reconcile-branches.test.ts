@@ -12,8 +12,10 @@ import {
   main,
   reconcileDev,
   reconcileDevIntoPulls,
+  ReconcileError,
   reconcileIn,
   reconcileMainIntoDev,
+  reconcileNextIntoDev,
 } from "./reconcile-branches.ts"
 import { authHeaderSecret, fetchBranch, git, gitEnv } from "./reconcile-git.ts"
 import { type GitHubApi, type Pull } from "./reconcile-github.ts"
@@ -297,7 +299,7 @@ describe("main into dev", () => {
 
     const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
 
-    expect(message).toContain("exactly one pull request from dev")
+    expect(message).toContain("exactly one pull request from next or dev")
     expect(await remoteSha(box, "dev")).toBe(dev)
   })
 
@@ -816,6 +818,148 @@ describe("dev into open pull requests", () => {
   })
 })
 
+describe("next into dev", () => {
+  /** Dev and next split at the same commit; next then takes squashes and dev goes on by itself. */
+  const split = async (
+    next: Array<{ files: Record<string, string>; number: number }>,
+    dev: Record<string, string>,
+  ) => {
+    const box = await sandbox()
+    await commit(
+      box.seed,
+      { "package.json": '{\n  "version": "0.5.1"\n}\n', "a.txt": "1\n", "dist/a.js": "1\n" },
+      "chore: base",
+    )
+    await g(box.seed, "branch", "dev")
+    await g(box.seed, "checkout", "-q", "-b", "next")
+    const squashes: Array<{ sha: string; number: number }> = []
+    for (const { files, number } of next)
+      squashes.push({ sha: await commit(box.seed, files, `fix: ${number}`), number })
+    await g(box.seed, "checkout", "-q", "dev")
+    await commit(box.seed, dev, "feat: next version")
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    for (const { sha, number } of squashes)
+      state.commitPulls.set(sha, [
+        pullOf({ number, head: `fix-${number}`, headSha: sha, base: "next", mergeSha: sha }),
+      ])
+    return { box, api, state }
+  }
+  const show = (box: Sandbox, file: string) => g(box.remote, "show", `dev:${file}`)
+
+  test("does nothing in a repository without next, and once next is in dev", async () => {
+    const { box, api } = await split([{ files: { "b.txt": "b\n" }, number: 5 }], { "c.txt": "c\n" })
+    expect((await succeeds(reconcileNextIntoDev(contextFor(box, api))))._tag).toBe("Reconciled")
+    const after = await remoteSha(box, "dev")
+    expect((await succeeds(reconcileNextIntoDev(contextFor(box, api))))._tag).toBe(
+      "AlreadyReconciled",
+    )
+    expect(await remoteSha(box, "dev")).toBe(after)
+    await g(box.remote, "update-ref", "-d", "refs/heads/next")
+    expect((await succeeds(reconcileNextIntoDev(contextFor(box, api))))._tag).toBe("NoNext")
+  })
+
+  test("brings each change, lets next win the same lines, keeps dev's version and says what was kept", async () => {
+    const { box, api, state } = await split(
+      [
+        { files: { "b.txt": "b\n" }, number: 5 },
+        {
+          files: {
+            "a.txt": "next\n",
+            "dist/a.js": "next\n",
+            "package.json": '{\n  "version": "0.5.1-1"\n}\n',
+          },
+          number: 6,
+        },
+      ],
+      {
+        "a.txt": "dev\n",
+        "dist/a.js": "dev\n",
+        "c.txt": "c\n",
+        "package.json": '{\n  "version": "0.5.2"\n}\n',
+      },
+    )
+    const before = await remoteSha(box, "dev")
+    const outcome = await succeeds(
+      reconcileNextIntoDev(
+        contextFor(box, api, {
+          regenerate: (dir) => Effect.promise(() => writeFile(join(dir, "dist/a.js"), "rebuilt\n")),
+        }),
+      ),
+    )
+    expect(outcome).toMatchObject({ kept: [{ number: 6, files: ["a.txt", "package.json"] }] })
+    expect(await show(box, "a.txt")).toBe("next")
+    expect(await show(box, "b.txt")).toBe("b")
+    expect(await show(box, "c.txt")).toBe("c")
+    expect(await show(box, "dist/a.js")).toBe("rebuilt")
+    expect(JSON.parse(await show(box, "package.json"))).toEqual({ version: "0.5.2" })
+    expect(await remoteIsAncestor(box, before, "dev")).toBe(true)
+    expect(await remoteIsAncestor(box, await remoteSha(box, "next"), "dev")).toBe(true)
+    expect(state.comments.get(5)).toBeUndefined()
+    expect(state.comments.get(6)?.[0]).toContain("- `a.txt`")
+  })
+
+  test("settles a file that one side deleted and the other changed as next has it", async () => {
+    const { box, api } = await split(
+      [
+        { files: { "a.txt": "fixed\n" }, number: 5 },
+        { files: { "a.txt": "fixed again\n" }, number: 6 },
+      ],
+      { "c.txt": "c\n" },
+    )
+    await g(box.seed, "checkout", "-q", "dev")
+    await g(box.seed, "rm", "-q", "a.txt")
+    await g(box.seed, "commit", "-q", "-m", "refactor: drop a")
+    await g(box.seed, "push", "-q", "origin", "dev")
+    await succeeds(reconcileNextIntoDev(contextFor(box, api)))
+    expect(await show(box, "a.txt")).toBe("fixed again")
+  })
+
+  test("pushes nothing when the result does not build, or when no pull request made the commit", async () => {
+    const { box, api, state } = await split([{ files: { "b.txt": "b\n" }, number: 5 }], {
+      "c.txt": "c\n",
+    })
+    const before = await remoteSha(box, "dev")
+    const broken = contextFor(box, api, {
+      regenerate: () => Effect.fail(new ReconcileError({ detail: "mise run check fails" })),
+    })
+    expect(await failsWith(reconcileNextIntoDev(broken))).toContain("mise run check fails")
+    state.commitPulls.clear()
+    expect(await failsWith(reconcileNextIntoDev(contextFor(box, api)))).toContain(
+      "not the squash of a pull request into next",
+    )
+    expect(await remoteSha(box, "dev")).toBe(before)
+  })
+
+  test("a whole cycle keeps the three branches in step: dev into next, next into main, main back down", async () => {
+    const { box, api, state } = await split([], { "a.txt": "2\n" })
+    const squash = async (from: string, into: string, number: number) => {
+      const head = await remoteSha(box, from)
+      await g(box.seed, "fetch", "-q", "origin")
+      await g(box.seed, "checkout", "-q", "--detach", `origin/${into}`)
+      await g(box.seed, "merge", "--squash", "-q", `origin/${from}`)
+      await g(box.seed, "commit", "-q", "-m", `squash (#${number})`)
+      const sha = await g(box.seed, "rev-parse", "HEAD")
+      await g(box.seed, "push", "-q", "origin", `HEAD:refs/heads/${into}`)
+      state.commitPulls.set(sha, [
+        pullOf({ number, head: from, headSha: head, base: into, mergeSha: sha }),
+      ])
+    }
+    await squash("dev", "next", 20)
+    // dev moves on before the promotion comes back to it, on the lines the promotion holds.
+    await g(box.seed, "checkout", "-q", "dev")
+    await commit(box.seed, { "a.txt": "3\n" }, "feat: later")
+    await g(box.seed, "push", "-q", "origin", "dev")
+    await squash("next", "main", 21)
+    await succeeds(reconcileDev(contextFor(box, api)))
+    const main = await remoteSha(box, "main")
+    expect(await remoteIsAncestor(box, main, "next")).toBe(true)
+    expect(await remoteTree(box, "next")).toBe(await remoteTree(box, "main"))
+    expect(await remoteIsAncestor(box, await remoteSha(box, "next"), "dev")).toBe(true)
+    expect(await show(box, "a.txt")).toBe("3")
+  })
+})
+
 describe("a push to dev", () => {
   test("makes main an ancestor of dev when a run on main could not, then refreshes the pull requests", async () => {
     const box = await sandbox()
@@ -874,8 +1018,8 @@ describe("a push to dev", () => {
 
     const message = await failsWith(reconcileDev(contextFor(box, api)))
 
-    expect(message).toContain("main is not an ancestor of dev")
-    expect(message).toContain("exactly one pull request from dev")
+    expect(message).toContain("main is not reconciled")
+    expect(message).toContain("exactly one pull request from next or dev")
     expect(await remoteSha(box, "dev")).toBe(devBefore)
     expect(await remoteIsAncestor(box, devBefore, "feature-b")).toBe(true)
   })
@@ -973,7 +1117,7 @@ describe("where the merges run", () => {
     // No merged pull request from dev is known for main, so the run fails after the work tree exists.
     const message = await failsWith(reconcileIn("main", contextFor(box, api), temp))
 
-    expect(message).toContain("exactly one pull request from dev")
+    expect(message).toContain("exactly one pull request from next or dev")
     expect(await readdir(temp)).toEqual([])
     expect((await g(box.runner, "worktree", "list", "--porcelain")).split("\n\n")).toHaveLength(1)
   })

@@ -38,7 +38,9 @@ const passes = (pr: PullRequest) =>
 
 describe("checkBranchModel", () => {
   test.each([
-    ["dev", "main", "0.2.1"],
+    ["next", "main", "0.2.1"],
+    ["dev", "next", "0.2.1"],
+    ["release/0.2.1/fix/x", "next", "0.2.1"],
     ["release/0.3.4/fix/install", "release/0.3.4/integration", "0.3.4"],
 
     ["feature/x", "dev", "0.2.1"],
@@ -50,6 +52,7 @@ describe("checkBranchModel", () => {
   test.each([
     ["release/0.2.1/ci/release-flow", "release-branch into main"],
     ["feature/x", "other branch into main"],
+    ["dev", "the next version into main"],
     ["main", "main into main"],
     ["release/0.2.1/integration-2", "a look-alike of the integration branch"],
     ["release/0.2.1/fix/publication-repair-extra", "a repair look-alike"],
@@ -122,7 +125,7 @@ describe("the command line", () => {
   })
 
   test("branch-model exits 0 for a valid release pull request and 1 otherwise", async () => {
-    expect(await run("branch-model", "main", "dev", "head")).toBe(0)
+    expect(await run("branch-model", "main", "next", "head")).toBe(0)
     expect(await run("branch-model", "main", "feature/x", "head")).toBe(1)
   })
 

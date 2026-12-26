@@ -257,13 +257,13 @@ describe("which jobs run", () => {
       ["branch-model", ...FULL, "preview-evidence", "version"].sort(),
     )
     // Not even the release pull request looks for a validated tree after a retarget.
-    expect(running({ ...edit, base: "main", head: "dev" })).toEqual(
+    expect(running({ ...edit, base: "main", head: "next" })).toEqual(
       ["branch-model", ...FULL, "preview-evidence", "version"].sort(),
     )
   })
 
-  describe("the release pull request from dev into main", () => {
-    const release = { event: "pull_request", action: "opened", base: "main", head: "dev" } as const
+  describe("the release pull request from next into main", () => {
+    const release = { event: "pull_request", action: "opened", base: "main", head: "next" } as const
 
     test("skips check, windows, macos and installers when the tree is already validated", () => {
       expect(running({ ...release, lookup: "found" })).toEqual([
@@ -288,7 +288,7 @@ describe("which jobs run", () => {
         { headRepository: "fork/repo" },
         { head: "feature/x" },
         { head: "DEV-fork", headRepository: "other/repo" },
-        { base: "dev", head: "dev" },
+        { base: "dev", head: "next" },
       ]) {
         const ran = running({ ...release, ...over, lookup: "found" })
         expect(ran, JSON.stringify(over)).not.toContain("reuse")

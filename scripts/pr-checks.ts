@@ -51,7 +51,7 @@ const TRANSITION_VERSION = "0.3.4"
 const TRANSITION_PREFIX = `release/${TRANSITION_VERSION}/`
 const TRANSITION_INTEGRATION = `${TRANSITION_PREFIX}integration`
 
-/** Allows only dev into main and checks work for the historical 0.3.4 integration branch. */
+/** Allows only next into main and checks work for the historical 0.3.4 integration branch. */
 export const checkBranchModel = ({
   base,
   head,
@@ -68,8 +68,8 @@ export const checkBranchModel = ({
         "integration-version",
         `only ${TRANSITION_PREFIX} work branches carrying version ${TRANSITION_VERSION} may target this integration branch`,
       )
-    if (base === "main" && head !== "dev")
-      return yield* violation("main-base", "only dev may open a pull request into main")
+    if (base === "main" && head !== "next")
+      return yield* violation("main-base", "only next may open a pull request into main")
   })
 }
 

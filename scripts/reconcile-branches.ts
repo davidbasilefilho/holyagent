@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os"
-import { isAbsolute } from "node:path"
+import { isAbsolute, join } from "node:path"
 
+import { $ } from "bun"
 import { Console, Data, Effect } from "effect"
 
 import {
@@ -16,6 +17,7 @@ import {
   isAncestor,
   merge,
   mergeOurs,
+  mergeTheirs,
   parentsOf,
   push,
   resolve,
@@ -59,6 +61,11 @@ export interface Context {
    * unset; tests use it to move `dev` at that moment.
    */
   readonly beforePush?: Effect.Effect<void>
+  /**
+   * Rebuilds the generated files of a merged tree in the folder and type-checks it, after `next`
+   * was merged into `dev`. A failure keeps the merge from being pushed.
+   */
+  readonly regenerate?: (dir: string) => Effect.Effect<void, ReconcileError>
 }
 
 const fullSha = /^[0-9a-f]{40}$/
@@ -85,7 +92,11 @@ export type MainOutcome =
 /** How many times the merge is built again on a `dev` that moved before the push. */
 const pushAttempts = 3
 
-/** The one merged `dev` to `main` pull request whose result is the head of `main`. */
+/** The branches a release can come from: `next`, and `dev` for the releases made before `next`. */
+const releaseBranches = ["next", "dev"] as const
+type ReleaseBranch = (typeof releaseBranches)[number]
+
+/** The one merged pull request from `next` or `dev` to `main` whose result is the head of `main`. */
 const releasePull = (ctx: Context, main: string) =>
   Effect.gen(function* () {
     const pulls = yield* ctx.api.commitPulls(main)
@@ -94,7 +105,7 @@ const releasePull = (ctx: Context, main: string) =>
         pull.merged_at !== null &&
         pull.merge_commit_sha === main &&
         pull.base.ref === "main" &&
-        pull.head.ref === "dev" &&
+        releaseBranches.some((branch) => branch === pull.head.ref) &&
         pull.head.repo !== null &&
         pull.head.repo.id === pull.base.repo?.id &&
         fullSha.test(pull.head.sha),
@@ -102,46 +113,54 @@ const releasePull = (ctx: Context, main: string) =>
     const [release] = releases
     if (releases.length !== 1 || release === undefined)
       return yield* fail(
-        `main ${main} is not the merge of exactly one pull request from dev; it needs a person, not an automatic reconcile`,
+        `main ${main} is not the merge of exactly one pull request from next or dev; it needs a person, not an automatic reconcile`,
       )
-    return release
+    const from: ReleaseBranch = release.head.ref === "next" ? "next" : "dev"
+    return { ...release, from }
   })
 
 /**
- * Fails unless merging `head` into `dev` is a no-op: Git's own merge of the two must be clean and
- * have exactly `dev`'s tree. This is the invariant the reconcile exists to keep, and it holds for
- * any history, so the commit pushed to `dev` cannot revert or add content however it was made.
+ * Fails unless merging `head` into the branch's head `dev` is a no-op: Git's own merge of the two
+ * must be clean and have exactly `dev`'s tree. This is the invariant the reconcile exists to keep,
+ * and it holds for any history, so the pushed commit cannot revert or add content however it was
+ * made.
  */
-const requireNeutral = (ctx: Context, head: string, dev: string) =>
+const requireNeutral = (ctx: Context, head: string, dev: string, into: ReleaseBranch) =>
   Effect.gen(function* () {
     const tree = yield* treeOf(ctx.repo, dev)
     const merged = yield* git(ctx.repo, ["merge-tree", "--write-tree", dev, head])
     if (merged.code !== 0 || merged.stdout.split("\n")[0] !== tree)
       return yield* fail(
-        `Merging the reconcile commit ${head} into dev ${dev} would change dev's content; not pushing it`,
+        `Merging the reconcile commit ${head} into ${into} ${dev} would change ${into}'s content; not pushing it`,
       )
   })
 
 /**
- * After a squash into `main`, makes `main` an ancestor of `dev` without changing `dev`, and opens
- * no pull request. It verifies that `main`'s tree is the tree of the released `dev` head, merges
- * `main` into the current `dev` with `-s ours`, checks that Git's merge of that commit and the
- * latest `dev` has exactly `dev`'s tree, and pushes it to `dev` as a plain fast-forward, never
- * forced. If `dev` moved first, the push is refused and the merge is built again on the new `dev`.
- * It is idempotent and driven by the current heads, not by the event: a run that finds `main`
- * already in `dev` does nothing.
+ * After a squash into `main`, makes `main` an ancestor of the branch it was released from without
+ * changing that branch, and opens no pull request. The text below says `dev`; a release from `next`
+ * does the same on `next`, and `dev` gets it with the rest of `next` (`reconcileNextIntoDev`). It
+ * verifies that `main`'s tree is the tree of the released `dev` head, merges `main` into the
+ * current `dev` with `-s ours`, checks that Git's merge of that commit and the latest `dev` has
+ * exactly `dev`'s tree, and pushes it to `dev` as a plain fast-forward, never forced. If `dev`
+ * moved first, the push is refused and the merge is built again on the new `dev`. It is idempotent
+ * and driven by the current heads, not by the event: a run that finds `main` already in `dev` does
+ * nothing.
  */
 export const reconcileMainIntoDev = (ctx: Context) =>
   Effect.gen(function* () {
     const repo = ctx.repo
     const main = yield* needBranch(ctx, "main")
-    let dev = yield* needBranch(ctx, "dev")
-    if (yield* isAncestor(repo, main, dev)) {
-      yield* Console.log(`main ${main} is already an ancestor of dev ${dev}`)
-      return { _tag: "AlreadyReconciled" } as const satisfies MainOutcome
+    for (const branch of releaseBranches) {
+      const head = yield* fetchBranch(repo, branch)
+      if (head !== undefined && (yield* isAncestor(repo, main, head))) {
+        yield* Console.log(`main ${main} is already an ancestor of ${branch} ${head}`)
+        return { _tag: "AlreadyReconciled" } as const satisfies MainOutcome
+      }
     }
 
     const release = yield* releasePull(ctx, main)
+    const into = release.from
+    let dev = yield* needBranch(ctx, into)
     const released = release.head.sha
     const [mainTree, releasedTree] = yield* Effect.all([
       treeOf(repo, main),
@@ -149,54 +168,226 @@ export const reconcileMainIntoDev = (ctx: Context) =>
     ]).pipe(
       Effect.mapError(
         () =>
-          new ReconcileError({ detail: `The released dev head ${released} is not in the clone` }),
+          new ReconcileError({
+            detail: `The released ${into} head ${released} is not in the clone`,
+          }),
       ),
     )
     if (mainTree !== releasedTree)
       return yield* fail(
-        `main's tree ${mainTree} differs from the tree ${releasedTree} of the released dev head ${released}; main holds content dev never had, so an ours merge would drop it. A person must reconcile`,
+        `main's tree ${mainTree} differs from the tree ${releasedTree} of the released ${into} head ${released}; main holds content ${into} never had, so an ours merge would drop it. A person must reconcile`,
       )
 
     for (let attempt = 1; attempt <= pushAttempts; attempt++) {
       if (!(yield* isAncestor(repo, released, dev)))
-        return yield* fail(`The released dev head ${released} is not part of dev's history`)
+        return yield* fail(`The released ${into} head ${released} is not part of ${into}'s history`)
 
       yield* checkout(repo, dev)
       const created = yield* mergeOurs(
         repo,
         main,
-        `:broom: chore: reconcile main into dev after the release squash (#${release.number})`,
+        `:broom: chore: reconcile main into ${into} after the release squash (#${release.number})`,
       )
       if ((yield* treeOf(repo, created)) !== (yield* treeOf(repo, dev)))
-        return yield* fail("The -s ours merge changed dev's content; not pushing it")
+        return yield* fail(`The -s ours merge changed ${into}'s content; not pushing it`)
       if (ctx.beforePush !== undefined) yield* ctx.beforePush
 
       // The check that matters is against the dev of this instant, not the one the commit was made
       // from; the push below is refused if dev moved after it.
-      const latest = yield* needBranch(ctx, "dev")
-      yield* requireNeutral(ctx, created, latest)
-      const pushed = yield* push(repo, created, "dev")
+      const latest = yield* needBranch(ctx, into)
+      yield* requireNeutral(ctx, created, latest, into)
+      const pushed = yield* push(repo, created, into)
       if (pushed._tag === "Pushed") {
-        const after = yield* needBranch(ctx, "dev")
+        const after = yield* needBranch(ctx, into)
         if (!(yield* isAncestor(repo, main, after)))
-          return yield* fail(`Pushed ${created} but main is still not an ancestor of dev`)
-        yield* Console.log(`Pushed ${created}: main is now an ancestor of dev ${after}`)
+          return yield* fail(`Pushed ${created} but main is still not an ancestor of ${into}`)
+        yield* Console.log(`Pushed ${created}: main is now an ancestor of ${into} ${after}`)
         return { _tag: "Reconciled", merge: created } as const satisfies MainOutcome
       }
       if (pushed._tag === "Protected")
         return yield* fail(
-          `GitHub refused the push to dev: ${pushed.detail}. The GitHub App must be an always bypass actor on the dev ruleset (docs/maintain/development.md, Reconciling after a squash)`,
+          `GitHub refused the push to ${into}: ${pushed.detail}. The GitHub App must be an always bypass actor on the ${into} ruleset (docs/maintain/development.md, Reconciling after a squash)`,
         )
-      if (pushed._tag === "Refused") return yield* fail(`Could not push to dev: ${pushed.detail}`)
+      if (pushed._tag === "Refused")
+        return yield* fail(`Could not push to ${into}: ${pushed.detail}`)
 
-      yield* Console.log(`Attempt ${attempt}: dev moved before the push; deciding again`)
-      dev = yield* needBranch(ctx, "dev")
+      yield* Console.log(`Attempt ${attempt}: ${into} moved before the push; deciding again`)
+      dev = yield* needBranch(ctx, into)
       if (yield* isAncestor(repo, main, dev)) {
-        yield* Console.log(`main ${main} is now an ancestor of dev ${dev}`)
+        yield* Console.log(`main ${main} is now an ancestor of ${into} ${dev}`)
         return { _tag: "AlreadyReconciled" } as const satisfies MainOutcome
       }
     }
-    return yield* fail(`dev kept moving; main is not in dev after ${pushAttempts} attempts`)
+    return yield* fail(`${into} kept moving; main is not in ${into} after ${pushAttempts} attempts`)
+  })
+
+// --- next into dev --------------------------------------------------------------------------
+
+/** What `reconcileNextIntoDev` did. `kept` names the pull requests whose version won a conflict. */
+export type NextOutcome =
+  | { readonly _tag: "NoNext" }
+  | { readonly _tag: "AlreadyReconciled" }
+  | {
+      readonly _tag: "Reconciled"
+      readonly merge: string
+      readonly kept: ReadonlyArray<KeptConflict>
+    }
+
+/** The files where a pull request into `next` and `dev` had changed the same lines. */
+export interface KeptConflict {
+  readonly number: number
+  readonly files: ReadonlyArray<string>
+}
+
+// The build writes these again after the merge, so a conflict in one says nothing to a reader.
+const generated = /(^|\/)dist(-standalone)?\//
+
+/**
+ * Brings one first-parent commit of `next` into the checked-out `dev`. The squash of a promotion
+ * (`dev` into `next`) and a merge that changed nothing hold only what `dev` already has, so `dev`
+ * keeps its files. The squash of any other merged pull request brings its change, and wins where
+ * both changed the same lines: `next` is the version about to ship. Anything else fails, because a
+ * commit that no merged pull request made was reviewed and tested by nothing.
+ */
+const bringCommit = (ctx: Context, dev: string, commit: string) =>
+  Effect.gen(function* () {
+    const repo = ctx.repo
+    const [parent, ...others] = yield* parentsOf(repo, commit)
+    if (parent === undefined || others.length > 1)
+      return yield* fail(`next holds ${commit}, which is no squash and no merge of main`)
+    const tree = yield* treeOf(repo, commit)
+    if (others.length === 1) {
+      if (tree !== (yield* treeOf(repo, parent)))
+        return yield* fail(`next holds ${commit}, a merge that changes files`)
+      yield* mergeOurs(repo, commit, ":broom: chore: reconcile next into dev")
+      return undefined
+    }
+    const pull = (yield* ctx.api.commitPulls(commit)).find(
+      (entry) =>
+        entry.merged_at !== null &&
+        entry.merge_commit_sha === commit &&
+        entry.base.ref === "next" &&
+        entry.head.repo !== null &&
+        entry.head.repo.id === entry.base.repo?.id &&
+        fullSha.test(entry.head.sha),
+    )
+    if (pull === undefined)
+      return yield* fail(
+        `next holds ${commit}, which is not the squash of a pull request into next; it needs a person`,
+      )
+    const message = `:broom: chore: reconcile next into dev (#${pull.number})`
+    if (pull.head.ref === "dev") {
+      if (!(yield* isAncestor(repo, pull.head.sha, dev)))
+        return yield* fail(`The promoted dev head ${pull.head.sha} is not part of dev's history`)
+      if (tree !== (yield* treeOf(repo, pull.head.sha)))
+        return yield* fail(
+          `next's ${commit} differs from the promoted dev head ${pull.head.sha}; it needs a person`,
+        )
+      yield* mergeOurs(repo, commit, message)
+      return undefined
+    }
+    const merged = yield* merge(repo, commit, message)
+    if (merged._tag === "Merged") return { number: pull.number, files: [] }
+    yield* mergeTheirs(repo, commit, message)
+    return {
+      number: pull.number,
+      files: merged.files.filter((file) => !generated.test(file)),
+    }
+  })
+
+const versionLine = /^( {2}"version": )"([^"]+)"/m
+
+/** Puts `dev`'s own version back when a merge brought `next`'s, and rebuilds the generated files. */
+const finishMerge = (ctx: Context, dev: string) =>
+  Effect.gen(function* () {
+    const repo = ctx.repo
+    const own = versionLine.exec((yield* git(repo, ["show", `${dev}:package.json`])).stdout)?.[2]
+    const file = Bun.file(join(repo.dir, "package.json"))
+    yield* Effect.tryPromise({
+      try: async () => {
+        if (own === undefined || !(await file.exists())) return
+        const text = await file.text()
+        await Bun.write(file, text.replace(versionLine, `$1"${own}"`))
+      },
+      catch: () => new ReconcileError({ detail: "Could not keep dev's version in package.json" }),
+    })
+    if (ctx.regenerate !== undefined) yield* ctx.regenerate(repo.dir)
+    yield* gitOut(repo, ["add", "--all"])
+    yield* gitOut(repo, ["commit", "--quiet", "--amend", "--no-edit", "--allow-empty"])
+  })
+
+const keptMarker = "<!-- reconcile-next-kept -->"
+
+const keptComment = (ctx: Context, merge: string, files: ReadonlyArray<string>) =>
+  [
+    `This is now in \`dev\` too (\`${merge.slice(0, 12)}\`). \`dev\` had changed the same lines, and the version from \`next\` was kept in:`,
+    "",
+    ...listFiles(files),
+    "",
+    "Compare them with what `dev` had. Where `dev`'s version is the better one, bring it back with a pull request into `dev`.",
+    "",
+    footer(ctx),
+    keptMarker,
+  ].join("\n")
+
+/**
+ * Brings everything `next` has gained into `dev`, one pull request at a time and with no question:
+ * `next` closes the current version and `dev` develops the one after it, so `dev` must hold every
+ * fix. Where both changed the same lines `next` wins, and the pull request gets a comment naming
+ * the files, so whoever merged it can restore `dev`'s version where that is better. `dev` keeps its
+ * own version number, the generated files are rebuilt, and a result that does not build or
+ * type-check is not pushed. The push is a plain fast-forward.
+ */
+export const reconcileNextIntoDev = (ctx: Context) =>
+  Effect.gen(function* () {
+    const repo = ctx.repo
+    for (let attempt = 1; attempt <= pushAttempts; attempt++) {
+      const next = yield* fetchBranch(repo, "next")
+      if (next === undefined) return { _tag: "NoNext" } as const satisfies NextOutcome
+      const dev = yield* needBranch(ctx, "dev")
+      if (yield* isAncestor(repo, next, dev)) {
+        yield* Console.log(`next ${next} is already an ancestor of dev ${dev}`)
+        return { _tag: "AlreadyReconciled" } as const satisfies NextOutcome
+      }
+      const commits = (yield* gitOut(repo, [
+        "rev-list",
+        "--first-parent",
+        "--reverse",
+        `${dev}..${next}`,
+      ])).split("\n")
+      yield* checkout(repo, dev)
+      const brought: KeptConflict[] = []
+      for (const commit of commits) {
+        const change = yield* bringCommit(ctx, dev, commit)
+        if (change !== undefined) brought.push(change)
+      }
+      const kept = brought.filter((change) => change.files.length > 0)
+      if (brought.length > 0)
+        yield* finishMerge(ctx, dev).pipe(
+          Effect.mapError(
+            (error) =>
+              new ReconcileError({
+                detail: `${error.message}${kept.length === 0 ? "" : ` (next's version was kept in ${kept.flatMap((change) => change.files).join(", ")})`}`,
+              }),
+          ),
+        )
+      const created = yield* resolve(repo, "HEAD")
+      if (brought.length === 0 && (yield* treeOf(repo, created)) !== (yield* treeOf(repo, dev)))
+        return yield* fail("Bringing next's history into dev changed dev's files; not pushing it")
+      if (ctx.beforePush !== undefined) yield* ctx.beforePush
+
+      const pushed = yield* push(repo, created, "dev")
+      if (pushed._tag === "Pushed") {
+        yield* Console.log(`Pushed ${created}: next ${next} is now an ancestor of dev`)
+        for (const change of kept)
+          yield* ctx.api.comment(change.number, keptComment(ctx, created, change.files))
+        return { _tag: "Reconciled", merge: created, kept } as const satisfies NextOutcome
+      }
+      if (pushed._tag !== "Raced")
+        return yield* fail(`Could not push next's changes to dev: ${pushed.detail}`)
+      yield* Console.log(`Attempt ${attempt}: dev moved before the push; deciding again`)
+    }
+    return yield* fail(`dev kept moving; next is not in dev after ${pushAttempts} attempts`)
   })
 
 // --- dev into open pull requests ------------------------------------------------------------
@@ -238,7 +429,7 @@ const ineligible = (pull: Pull): string | undefined => {
     /[/.]$|\.lock$/.test(branch)
   )
     return "its branch name is not a plain branch name"
-  if (branch === "main" || branch === "dev" || branch === "HEAD")
+  if (branch === "main" || branch === "next" || branch === "dev" || branch === "HEAD")
     return "its branch is a protected release branch"
   if (branch === stateBranch) return "its branch is the HolyAgent state branch"
   if (/^release\/[^/]+\/integration$/.test(branch)) return "its branch is protected"
@@ -329,6 +520,13 @@ const safeName = (name: string) => {
     : chars.join("")
 }
 
+/** The first 30 files as a Markdown list, and how many more there are. */
+const listFiles = (files: ReadonlyArray<string>) => {
+  const shown = files.slice(0, 30).map((file) => `- \`${safeName(file)}\``)
+  if (files.length > shown.length) shown.push(`- and ${files.length - shown.length} more`)
+  return shown
+}
+
 /** The one comment a conflicting pull request gets; the marker keeps a rerun from posting it again. */
 export const conflictComment = (
   ctx: Context,
@@ -336,12 +534,10 @@ export const conflictComment = (
   files: ReadonlyArray<string>,
   marker: string,
 ) => {
-  const shown = files.slice(0, 30).map((file) => `- \`${safeName(file)}\``)
-  if (files.length > shown.length) shown.push(`- and ${files.length - shown.length} more`)
   return [
     `\`dev\` (\`${dev.slice(0, 12)}\`) moved after this branch last held it, and merging it conflicts in:`,
     "",
-    ...shown,
+    ...listFiles(files),
     "",
     "This branch was left untouched. Merge `dev` into it and resolve the conflicts, so the pull request into `dev` stays mergeable.",
     "",
@@ -469,11 +665,12 @@ export const reconcileDevIntoPulls = (ctx: Context) =>
 // --- a push to dev --------------------------------------------------------------------------
 
 /**
- * After a push to `dev`: first makes `main` an ancestor of `dev` when it is not (the same
- * `reconcileMainIntoDev`, with every guard), then brings the open pull requests up to date. A run
- * on `main` uses `main`'s own copy of this script, so a defect fixed on `dev` never reaches its
- * rerun; healing here lets the next push to `dev` restore ancestry with the fixed script. Both
- * steps run even when the first fails, and the run fails if either did.
+ * After a push to `dev` or `next`: first makes `main` an ancestor of the branch it was released
+ * from when it is not (the same `reconcileMainIntoDev`, with every guard), then brings `next` into
+ * `dev`, then brings the open pull requests up to date. A run on `main` uses `main`'s own copy of
+ * this script, so a defect fixed on `dev` never reaches its rerun; healing here lets the next push
+ * to `dev` restore ancestry with the fixed script. Every step runs even when an earlier one fails,
+ * and the run fails if any did.
  */
 export const reconcileDev = (ctx: Context) =>
   Effect.gen(function* () {
@@ -483,9 +680,11 @@ export const reconcileDev = (ctx: Context) =>
         Effect.catch((error: Failure) => Effect.succeed(error.message)),
       )
     const mainFailure = yield* settle(reconcileMainIntoDev(ctx))
+    const nextFailure = yield* settle(reconcileNextIntoDev(ctx))
     const pullsFailure = yield* settle(reconcileDevIntoPulls(ctx))
     const failures = [
-      ...(mainFailure === undefined ? [] : [`main is not an ancestor of dev: ${mainFailure}`]),
+      ...(mainFailure === undefined ? [] : [`main is not reconciled: ${mainFailure}`]),
+      ...(nextFailure === undefined ? [] : [`next is not an ancestor of dev: ${nextFailure}`]),
       ...(pullsFailure === undefined ? [] : [pullsFailure]),
     ]
     if (failures.length > 0) return yield* fail(failures.join("; "))
@@ -506,6 +705,34 @@ export const reconcileIn = (branch: "main" | "dev", ctx: Context, tempRoot: stri
       ? Effect.asVoid(reconcileMainIntoDev({ ...ctx, repo }))
       : reconcileDev({ ...ctx, repo }),
   )
+
+/**
+ * Installs, builds and type-checks the merged tree. The commands get neither the App token nor the
+ * Git credential, and mise trusts the folder only for them.
+ */
+const regenerate = (dir: string): Effect.Effect<void, ReconcileError> =>
+  Effect.gen(function* () {
+    const { RECONCILE_TOKEN: _token, ...env } = process.env
+    for (const command of [
+      ["bun", "install", "--frozen-lockfile", "--ignore-scripts"],
+      ["mise", "run", "build"],
+      ["mise", "run", "check"],
+    ]) {
+      const result = yield* Effect.tryPromise({
+        try: () =>
+          $`${command}`
+            .cwd(dir)
+            .env({ ...env, MISE_TRUSTED_CONFIG_PATHS: dir })
+            .quiet()
+            .nothrow(),
+        catch: () => new ReconcileError({ detail: `Cannot run ${command.join(" ")}` }),
+      })
+      if (result.exitCode !== 0)
+        return yield* fail(
+          `next merges into dev, but "${command.join(" ")}" fails on the result, so it was not pushed. Merge next into a branch of dev, fix it and open a pull request into dev: ${`${result.stdout.toString()}${result.stderr.toString()}`.trim().slice(-600)}`,
+        )
+    }
+  })
 
 // --- entry point ----------------------------------------------------------------------------
 
@@ -580,6 +807,7 @@ export const main = (
       repository,
       repo,
       api: makeGitHub({ repository, token }),
+      regenerate,
       ...(runUrl === undefined ? {} : { runUrl }),
     }
     yield* reconcileIn(branch, ctx, tempRoot)
