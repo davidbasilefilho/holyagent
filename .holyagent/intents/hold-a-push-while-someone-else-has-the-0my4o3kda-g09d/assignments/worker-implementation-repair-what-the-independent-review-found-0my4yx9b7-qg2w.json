@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0my4yx9b7-qg2w",
+  "intentId": "intent-0my4o3kda-g09d",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer",
+    "kind": "writer",
+    "focus": "the review repairs of the ten agents"
+  },
+  "slug": "repair-what-the-independent-review-found",
+  "objective": "Repair what the independent review found in the move from the fixed roles to the ten agents",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "A Codex upgrade that fails or stops after the profile step leaves no file that turning Codex off neither removes nor names, and a rerun of this or a later version repairs it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "On agy, an old name ending in -heavy is recorded as the heavy agent of its kind, and a plugin set up before this change gets an agent it has, with a note to rerun setup",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Codex homes set up by 0.4.0, 0.4.5 and 0.5.0 upgrade when user-busy is as shipped, and an edited one is kept",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "On Pi, assignment reports matches an agent launched heavier than the printed one",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each repair has a test seen failing before it, and existing tests of the paths touched pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0my4vc1rs-5bqo",
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-26T22:05:32.899Z"
+  },
+  "createdAt": "2026-12-26T22:05:32.899Z"
+}
