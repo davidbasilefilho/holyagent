@@ -21,7 +21,7 @@
   ],
   "revision": 3,
   "state": "Open",
-  "status": "Merged into dev: #548 (hold a push while someone else has the pull request), #551 (intent update --requirement adds to the list) and #554 (a new message changes the scope and not the target; work branches pushed where a platform names another; pushes and merges outside production without a question; cloud setup on dev installs the plugin before the session opens, because until then sessions ran without HolyAgent). Next: push the merge of dev into #511 (conflicts resolved and the new rules carried to its gemini-4 text; its branch waits for the maintainer's yes in the session), then its checks; make the cloud environment run its setup script again, which the maintainer approves; see the push, scope and branch rules followed in a long session, which no test proves; the new benchmark round, moved here from 0.5.1. #547 waits for who records the checksums.",
+  "status": "Merged into dev: #548, #551, #554 and #556 (next moves to dev by itself once its version is released; it did so on 2026-12-26, so 0.5.2 is now on next and work for it goes there). Open: #557 into next (context left shown in the Claude integration, wasted runs, similar products before designing). #511 has dev merged in and is green; its merge into dev needs the maintainer's permission in the session, and whichever of #511 and #557 comes second takes the other's instruction texts. #547: the reconcile App records the checksums, as the maintainer chose; not built yet. The cloud environment runs its setup again from the next new session. Later: the push, scope and branch rules seen in a long session, and the new benchmark round.",
   "ship": "0.5.2",
   "createdAt": "2026-12-26T17:02:31.390Z"
 }
