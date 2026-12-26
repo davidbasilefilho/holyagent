@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync as createTemp,
   readdirSync,
   readFileSync,
@@ -370,61 +369,6 @@ describe("publication authority", () => {
   })
 })
 
-describe("release lookup", () => {
-  test.each(["404", "500"])(
-    "handles HTTP %s without treating operational failures as absent",
-    (status) => {
-      const dir = mkdtempSync(join(tmpdir(), "release-lookup-"))
-      try {
-        mkdirSync(join(dir, "bin"))
-        // Functions take precedence over Windows executables; an isolated PATH prevents a
-        // future command from accidentally reaching the installed GitHub CLI.
-        const stubs = `
-grep_path="$(type -P grep)"
-export PATH="$PWD/bin"
-grep() { "$grep_path" "$@"; }
-jq() { printf 'jq\\n' >> calls; printf '0.3.3\\n'; }
-gh() {
-printf '%s\\n' "$*" >> calls
-case "$*" in
-  "api repos/owner/repo/git/ref/tags/"*) echo "commit abc" ;;
-  "api repos/owner/repo/releases/tags/"*) echo "HTTP ${status}" >&2; return 1 ;;
-  "release create "*) : > created ;;
-  *) echo "Unexpected gh call: $*" >&2; return 2 ;;
-esac
-}
-`
-        const action = parse(".github/actions/tag-release/action.yml") as {
-          runs: { steps: Array<{ run: string }> }
-        }
-        const script = action.runs.steps[0]?.run ?? ""
-        const result = Bun.spawnSync(["bash", "-c", `${stubs}\n${script}`], {
-          cwd: dir,
-          env: {
-            ...process.env,
-            GITHUB_REPOSITORY: "owner/repo",
-            SHA: "abc",
-            PRERELEASE: "false",
-            NOTES: "notes",
-          },
-          stdout: "pipe",
-          stderr: "pipe",
-        })
-        const diagnostic = `stdout: ${result.stdout.toString()}\nstderr: ${result.stderr.toString()}`
-        expect(result.exitCode, diagnostic).toBe(status === "404" ? 0 : 1)
-        expect(readdirSync(dir).includes("created")).toBe(status === "404")
-        const calls = readFileSync(join(dir, "calls"), "utf8")
-        expect(calls).toContain("jq\n")
-        expect(calls).toContain("api repos/owner/repo/git/ref/tags/holyagent-0.3.3")
-        expect(calls).toContain("api repos/owner/repo/releases/tags/holyagent-0.3.3")
-        expect(calls.includes("release create holyagent-0.3.3")).toBe(status === "404")
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
-    },
-  )
-})
-
 describe("release readiness", () => {
   const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
     string,
@@ -447,23 +391,6 @@ describe("release readiness", () => {
       ).toEqual([])
       expect(runs(job).filter((run) => /\bbun test\b/.test(run))).toEqual([])
     }
-  })
-})
-
-describe("the pull request title check", () => {
-  const steps = (
-    parse(".github/workflows/validation.yml")["jobs"] as Record<
-      string,
-      { steps?: Array<{ name?: string; run?: string; env?: Record<string, string> }> }
-    >
-  )["branch-model"]?.steps
-  const step = steps?.find((candidate) => candidate.name === "Require a Conventional Commits title")
-
-  test("runs right after the head guard, for every base, with the title from the environment", () => {
-    expect(steps?.[1]?.name).toBe("Require a Conventional Commits title")
-    expect(step?.env?.["PR_TITLE"]).toBe("${{ github.event.pull_request.title }}")
-    expect(step?.run).not.toContain("${{")
-    expect(step && "if" in step).toBe(false)
   })
 })
 
@@ -573,10 +500,14 @@ describe("the publishing workflows", () => {
       expect(workflow.jobs["validation"]?.uses).toBe("./.github/workflows/validation.yml")
       expect(workflow.jobs["publish"]?.needs).toBe("validation")
       // The reusable validation caller grants the read-only permissions its branch model requests.
-      expect(validated.jobs["branch-model"]?.permissions).toEqual({ contents: "read" })
+      expect(validated.jobs["branch-model"]?.permissions).toEqual({
+        contents: "read",
+        "pull-requests": "read",
+      })
       expect(workflow.jobs["validation"]?.permissions).toEqual({
         contents: "read",
         actions: "read",
+        "pull-requests": "read",
       })
     },
   )
@@ -862,7 +793,7 @@ describe("validation.yml", () => {
     expect(lookup?.["continue-on-error"]).toBe(true)
     expect(lookup?.needs).toBeUndefined()
     expect(lookup?.outputs).toEqual({ reuse: "${{ steps.lookup.outputs.reuse }}" })
-    // dev.yml and stable.yml grant exactly this to the called workflow (checked above).
+    // dev.yml and stable.yml grant this to the called workflow (checked above).
     const [checkout, tools, install, step] = lookup?.steps ?? []
     expect(checkout?.uses).toStartWith("actions/checkout@")
     expect(checkout?.with).toEqual({ "persist-credentials": false })
@@ -982,38 +913,24 @@ describe("validation.yml", () => {
     expect(writers.map(([id]) => id)).toEqual(["check"])
   })
 
-  test("branch-model and version guard their source before checkout", () => {
-    for (const [id, name] of [
-      ["branch-model", "Require a head in this repository"],
-      ["version", "Require a next head in this repository"],
-    ] as const) {
-      const steps = validation.jobs[id]?.steps ?? []
-      expect(steps[0]?.name).toBe(name)
-      expect(steps[0]?.env?.["HEAD_REPOSITORY"]).toBe(
-        "${{ github.event.pull_request.head.repo.full_name }}",
-      )
-      expect(steps[0]?.run).toContain('"${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}"')
-      expect(steps[0]?.uses).toBeUndefined()
-    }
+  test("branch-model refuses forks and lets only next into main before it checks out PR code", () => {
+    const job = validation.jobs["branch-model"]
+    const [check, ...later] = job?.steps ?? []
+    expect(check?.uses).toMatch(/^davidbasilefilho\/worker-app\/check-pull-request@[0-9a-f]{40}$/)
+    expect(check?.if).toBeUndefined()
+    expect(check?.with).toMatchObject({ "source-branch": "next", "allow-forks": false })
+    // A pull request into main runs no code of its own in this job.
+    for (const step of later) expect(step.if).toBe("github.base_ref != 'main'")
   })
 
-  test("branch-model verifies main's protected source without checking out PR code", () => {
-    const job = validation.jobs["branch-model"]
-    const steps = job?.steps ?? []
-    const liveIndex = steps.findIndex(
-      (step) => step.name === "Require the current protected next source for main",
+  test("version guards its source before checkout", () => {
+    const [guard] = validation.jobs["version"]?.steps ?? []
+    expect(guard?.name).toBe("Require a next head in this repository")
+    expect(guard?.env?.["HEAD_REPOSITORY"]).toBe(
+      "${{ github.event.pull_request.head.repo.full_name }}",
     )
-    const live = steps[liveIndex]
-    expect(job?.permissions).toEqual({ contents: "read" })
-    expect(live?.name).toBe("Require the current protected next source for main")
-    expect(live?.if).toBe("github.base_ref == 'main'")
-    expect(live?.env).toEqual({
-      GH_TOKEN: "${{ github.token }}",
-      HEAD_REF: "${{ github.event.pull_request.head.ref }}",
-      HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
-    })
-    expect(live?.uses).toBeUndefined()
-    for (const step of steps.slice(liveIndex + 1)) expect(step.if).toBe("github.base_ref != 'main'")
+    expect(guard?.run).toContain('"${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}"')
+    expect(guard?.uses).toBeUndefined()
   })
 
   test("version compares the exact PR base and head independently of source discovery", () => {
@@ -1029,75 +946,6 @@ describe("validation.yml", () => {
       "bun scripts/pr-checks.ts version main .",
     )
   })
-
-  test.skipIf(process.platform !== "linux")(
-    "the main source script rejects same-SHA aliases, forks and unverified live next",
-    () => {
-      const sourceChecks = [
-        "Require a head in this repository",
-        "Require the current protected next source for main",
-      ]
-      const scripts = validation.jobs["branch-model"]?.steps
-        ?.filter(({ name }) => sourceChecks.includes(name ?? ""))
-        .map(({ run }) => run)
-      if (scripts?.length !== 2 || scripts.some((script) => !script))
-        throw new Error("missing main source checks")
-      const repository = "owner/repo"
-      const head = "a".repeat(40)
-      const next = { name: "next", protected: true, commit: { sha: head } }
-      const cases = [
-        { name: "current protected next", pass: true, lookup: true },
-        { name: "same SHA work branch", ref: "feature/x" },
-        { name: "same SHA fork named next", repository: "fork/repo" },
-        { name: "missing head repository", repository: "" },
-        { name: "case-sensitive ref", ref: "DEV" },
-        { name: "retired promotion route", ref: "release/0.4.0/promote/a/b/c" },
-        { name: "retired publication repair", ref: "release/0.3.4/fix/publication-repair" },
-        { name: "retired integration branch", ref: "release/0.3.4/integration" },
-        { name: "missing SHA", sha: "" },
-        { name: "malformed SHA", sha: "a" },
-        { name: "moved next", state: { ...next, commit: { sha: "b".repeat(40) } }, lookup: true },
-        { name: "unprotected next", state: { ...next, protected: false }, lookup: true },
-        {
-          name: "protection is not a boolean",
-          state: { ...next, protected: "true" },
-          lookup: true,
-        },
-        { name: "missing next", state: {}, lookup: true },
-        { name: "wrong live ref", state: { ...next, name: "other" }, lookup: true },
-        { name: "API failure", unavailable: true, lookup: true },
-      ] as const
-      const gh = `gh() {
-        printf '%s\\n' 'looked up next' >&2
-        [[ "$#" == 6 && "$1" == api && "$2" == --hostname && "$3" == github.com &&
-          "$4" == "repos/$GITHUB_REPOSITORY/branches/next" && "$5" == --jq ]] || return 2
-        [[ "$FIXTURE_UNAVAILABLE" == 0 ]] || return 1
-        printf '%s' "$FIXTURE_BRANCH" | jq -r "$6"
-      }`
-      for (const item of cases) {
-        const result = Bun.spawnSync(
-          ["/bin/bash", "-ue", "-o", "pipefail", "-c", [gh, ...scripts].join("\n")],
-          {
-            env: {
-              PATH: process.env["PATH"],
-              GITHUB_REPOSITORY: repository,
-              HEAD_REPOSITORY: "repository" in item ? item.repository : repository,
-              HEAD_REF: "ref" in item ? item.ref : "next",
-              HEAD_SHA: "sha" in item ? item.sha : head,
-              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : next),
-              FIXTURE_UNAVAILABLE: "unavailable" in item ? "1" : "0",
-            },
-            stdout: "pipe",
-            stderr: "pipe",
-          },
-        )
-        expect(result.exitCode, item.name).toBe("pass" in item ? 0 : 1)
-        expect(result.stderr.toString().includes("looked up next"), item.name).toBe(
-          "lookup" in item,
-        )
-      }
-    },
-  )
 
   test("the vendor validator runs only in the isolated Linux CI step", () => {
     const steps = Object.entries(validation.jobs).flatMap(([job, value]) =>

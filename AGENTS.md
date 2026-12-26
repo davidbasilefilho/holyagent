@@ -14,7 +14,7 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
 
 - Do the same thing the same way everywhere, in titles, names, commands, texts, pages, tests and code, so that when two things differ, the difference means something.
 - Before you add something, look at how the repository already does it and follow that. When that way is bad, change it everywhere or leave it; never leave two ways.
-- A list or a rule that has to agree in two places has one source and a test that fails when the other drifts, as the title pattern of `scripts/commit-title.ts` and its copy in the workflow do.
+- A list or a rule that has to agree in two places has one source and a test that fails when the other drifts, as the title pairs and scopes of `scripts/commit-title.ts` and their copy in the workflow do.
 
 ## The session agent
 

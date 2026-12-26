@@ -93,53 +93,27 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     steps:
       # First, before anything from the head is checked out or run: a fork controls its own files.
-      # An empty name (a deleted fork) fails too.
-      - name: Require a head in this repository
-        env:
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          if [ -z "$HEAD_REPOSITORY" ] || [ "${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}" ]; then
-            echo "::error::The head repository \"$HEAD_REPOSITORY\" is not $GITHUB_REPOSITORY; open the pull request from a branch of this repository."
-            exit 1
-          fi
-
-      # Every pull request squashes into one commit whose message is its title, so the title is a
-      # Conventional Commit led by the emoji shortcode of its type. The pairs and scopes are in
-      # scripts/commit-title.ts, which cannot be imported here (nothing is checked out yet), and
-      # scripts/commit-title.test.ts keeps this pattern and error text equal to it. The title
-      # arrives through the environment, never inside the script.
-      - name: Require a Conventional Commits title
-        shell: bash
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          pattern='^(:tada: (feat|perf|release)|:wrench: fix|:blue_book: docs|:broom: (chore|refactor|test|ci|build|style|revert))(\((agents|agy|ci|claude|cli|codex|core|council|deps|designbench|designbench-app|evals|history|hooks|instructions|pi|pricing|release|routing|runtime|setup|skills|state|telemetry|vcs)\))?!?: [^ ]'
-          if [[ ! "$PR_TITLE" =~ $pattern ]]; then
-            echo '::error::Give the pull request a title "<emoji> <type>(<scope>): <summary>", for example ":wrench: fix(setup): keep the recorded answers". The emoji follows the type (:tada: feat, perf or release; :wrench: fix; :blue_book: docs; :broom: chore, refactor, test, ci, build, style or revert). The scope is optional and one of agents, agy, ci, claude, cli, codex, core, council, deps, designbench, designbench-app, evals, history, hooks, instructions, pi, pricing, release, routing, runtime, setup, skills, state, telemetry or vcs. The title becomes the squash commit message.'
-            exit 1
-          fi
-
-      # Compare the source ref and exact commit to the live protected next branch before checkout.
-      - name: Require the current protected next source for main
-        if: github.base_ref == 'main'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [[ "$HEAD_REF" != next || ! "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]; then
-            echo '::error::Only the current protected next branch may target main.'
-            exit 1
-          fi
-          if ! current=$(gh api --hostname github.com "repos/$GITHUB_REPOSITORY/branches/next" \
-            --jq 'select(.name == "next" and .protected == true) | .commit.sha') ||
-            [[ "$current" != "$HEAD_SHA" ]]; then
-            echo '::error::The protected next head moved or could not be verified.'
-            exit 1
-          fi
+      # Every pull request squashes into one commit whose message is its title, so the title follows
+      # the grammar of commits. The pairs and scopes come from scripts/commit-title.ts, and
+      # scripts/commit-title.test.ts keeps these equal to it. Into main only next may come, protected
+      # and at the commit it has now.
+      - name: Check the title and the branches
+        uses: davidbasilefilho/worker-app/check-pull-request@fde45190a9b501d9d9c4b93f72043a6f34bb846d # v0.3.0
+        with:
+          emojis: |
+            :tada: feat, perf, release
+            :wrench: fix
+            :blue_book: docs
+            :broom: chore, refactor, test, ci, build, style, revert
+          scopes: >-
+            agents, agy, ci, claude, cli, codex, core, council, deps, designbench,
+            designbench-app, evals, history, hooks, instructions, pi, pricing, release, routing,
+            runtime, setup, skills, state, telemetry, vcs
+          source-branch: next
+          allow-forks: false
 
       - name: Check out
         if: github.base_ref != 'main'
