@@ -1,9 +1,10 @@
 /** @jsxImportSource react */
-import { IconBrandGithub, IconLogout, IconUserCircle } from "@tabler/icons-react"
+import { IconBrandGithub, IconLogout } from "@tabler/icons-react"
 import { useState } from "react"
 
 import { useSession } from "../db/hooks.ts"
 import { useDb } from "../db/provider.tsx"
+import { Avatar } from "./ui/avatar.tsx"
 import { Button } from "./ui/button.tsx"
 import { useContextOpen } from "./ui/context.ts"
 import { Popover } from "./ui/popover.tsx"
@@ -101,18 +102,21 @@ export function SessionControl() {
           aria-label={signedIn ? `Account, ${name}` : "Sign in"}
           {...context.target}>
           {signedIn ? (
-            <IconUserCircle aria-hidden size={18} />
+            <Avatar image={session.user?.image ?? null} size={20} />
           ) : (
             <IconBrandGithub aria-hidden size={18} />
           )}
           <span className="hidden sm:inline">{signedIn ? name : "Sign in"}</span>
         </Button>
       }>
-      <p className="t-body text-ink-2">
-        {signedIn
-          ? role
-          : "GitHub sign-in is not set up on this deployment, so nobody can evaluate yet."}
-      </p>
+      <div className="flex items-center gap-3">
+        {signedIn && <Avatar image={session.user?.image ?? null} size={40} />}
+        <p className="t-body text-ink-2">
+          {signedIn
+            ? role
+            : "GitHub sign-in is not set up on this deployment, so nobody can evaluate yet."}
+        </p>
+      </div>
       <div className="mt-4 flex items-center gap-2">
         <Button
           size="sm"
