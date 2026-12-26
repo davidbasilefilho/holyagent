@@ -35,7 +35,7 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
 - The layout holds from phone width to desktop with no horizontal scroll or clipped content.
-- At desktop widths the layout uses the available width instead of a narrow column with large empty margins, keeps using it on a wider screen (for example 1920 px) and gives a progress bar or rule that heads the page its whole span. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
+- At desktop widths the layout uses the available width instead of a narrow column with large empty margins, keeps using it on a wider screen (for example 1920 px) and lets a progress bar that heads the page run its width when that reads better than a short one. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
 - At desktop widths the work also fills the viewport's height: no large empty band below or around the content that the design does not justify, and a product UI shows enough at once to work from, not a sparse view. Density check: at a desktop viewport of 1440 by 900, measure where the content ends against the viewport height and report an empty band or a sparse view that the design does not justify. Give the desktop a layout of its own, not the phone's stretched: parts side by side, controls at their own size, and the main view whole on the first screen when its content allows. Symptom: phone cards pulled wide, or a page that scrolls beside empty space.
 
 ### Actions and hierarchy
@@ -44,7 +44,7 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
 - A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. A field that takes commands or known values suggests them as the person types. Symptom: a daily action two menus deep, a confirmation on a harmless change.
-- An item with actions of its own (in a dropdown menu, a bar or a panel) also opens them as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it. Every such item has one, in every view that shows it, and only the secondary press opens it: the primary one selects the item or does its main action.
+- An item with actions of its own (in a dropdown menu, a bar or a panel) also opens them as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it. Items of one kind have it wherever they are shown, and an item whose only action is already a button in view needs none. Only the secondary press opens it: the primary one selects the item or does its main action.
 - The context menu is an alternative route and never the only one: the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input
@@ -68,7 +68,7 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 
 ### Motion
 
-- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It goes on every route where it makes sense: one that brings in a new main view, not a redirect, a change of filter within the same view, or a view a person reopens many times a minute, where it would only slow the task. A switch between the main views through tabs or a navigation bar is such a change: the views slide toward the side of the tab chosen while the bar stays still, and the page keeps its height and its scroll position, so nothing jumps, on a phone above all.
+- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It goes on every route where it makes sense: one that brings in a new main view, not a redirect, a change of filter within the same view, or a view a person reopens many times a minute, where it would only slow the task. A switch between the main views through tabs or a navigation bar is such a change: the views usually slide toward the side of the tab chosen while the bar stays still, and nothing around them jumps in height or scroll position, on a phone above all.
 - On a route change the outgoing main content gets a short matching exit, the reverse of the entry (for example fading out or sinking slightly), before or as the incoming content enters, so navigation reads as one continuous move. The first page load has only the entry.
 - The entry and exit transitions animate transform and opacity only, can be interrupted and is off under reduced motion.
 - The entry transition is the page's one load moment, not an entrance animation on every section. Capture a frame partway through the load, one partway through a route change and again with reduced motion on.
@@ -85,7 +85,7 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 The brief's own words win over this list. Unless the brief asks for it, and without filling a choice the brief leaves open with one of these defaults, avoid:
 
 - identical icon-card grids and hero metric tiles
-- a card-kit page: nearly every part in a rounded panel, bordered or shadowed, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
+- a card-kit page: nearly every part in a rounded panel, bordered or shadowed, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients that say nothing about the subject
 - picking out one word or phrase of a headline with italics, bold or another color
 - gradient text and side-stripe borders
 - glass as decoration (preference)
