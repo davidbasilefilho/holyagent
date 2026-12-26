@@ -9,6 +9,7 @@
   ],
   "revision": 1,
   "state": "Open",
+  "status": "Built and reviewed for security, three blockers repaired: pull request #547 into dev. Next: its CI on macOS and Windows, then merge (it downloads nothing until a build is pinned), run the workflow once, pin with mise run aot:pin and check a real download. Open: who records the checksums, a person or the reconcile App, since they go stale with each change to the scripts; next has to be protected before it publishes builds.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
