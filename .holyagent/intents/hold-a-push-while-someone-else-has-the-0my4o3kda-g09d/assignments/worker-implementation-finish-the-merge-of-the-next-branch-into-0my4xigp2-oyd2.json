@@ -9,7 +9,7 @@
   },
   "slug": "finish-the-merge-of-the-next-branch-into",
   "objective": "Finish the merge of the next branch into the tiered agents, and give the Antigravity CLI (agy) integration the same ten base agents",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Same constraints as the assignment this follows"
@@ -44,7 +44,28 @@
     "direct": true,
     "model": "opus",
     "effort": "low",
-    "startedAt": "2026-12-26T21:26:18.699Z"
+    "startedAt": "2026-12-26T21:26:18.699Z",
+    "finishedAt": "2026-12-26T21:51:14.777Z"
+  },
+  "result": "result: the next branch is merged into the tiered agents and the Antigravity CLI ships the same ten base agents.\nevidence:\n- The merge keeps both sides: agy support, the T3 Code rules and the new instruction texts, and the tiered agents on Pi and Codex: no conflict left; the generated Claude agents and skills equal those of the merged branch.\n- agy ships the ten base agents and no agent per role, its heavy tier replacing the -heavy copies, and dispatch, setup and docs name them: agy plugin and host tests, seen failing on the old tree and passing now.\n- build, verify:static and test:impact against origin/next pass on the final tree: exit 0 each; 6617 pass, 0 fail.\nnotes: no live Pi, Codex or agy session was run.\n",
+  "acceptance": {
+    "revision": 3,
+    "rationale": "Evidence holds; live sessions on these hosts remain unchecked",
+    "criteria": [
+      {
+        "criterion": "The merge keeps both sides: agy support, the T3 Code rules and the new instruction texts, and the tiered agents on Pi and Codex",
+        "support": "no conflict left; the generated Claude agents and skills equal those of the merged branch."
+      },
+      {
+        "criterion": "agy ships the ten base agents and no agent per role, its heavy tier replacing the -heavy copies, and dispatch, setup and docs name them",
+        "support": "agy plugin and host tests, seen failing on the old tree and passing now."
+      },
+      {
+        "criterion": "build, verify:static and test:impact against origin/next pass on the final tree",
+        "support": "exit 0 each; 6617 pass, 0 fail."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-26T21:26:03.014Z"
 }
