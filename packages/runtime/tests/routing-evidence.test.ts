@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
-import { ROUTES, Tier, TIER_EFFORTS, TIER_MODELS } from "@holyagent/core/domain/route.ts"
+import {
+  BASE_AGENTS,
+  ROUTES,
+  Tier,
+  TIER_EFFORTS,
+  TIER_MODELS,
+} from "@holyagent/core/domain/route.ts"
 import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
 import * as evidence from "@holyagent/core/pi/role-evidence.ts"
 import {
@@ -26,7 +32,7 @@ import {
 } from "@holyagent/core/pi/role-evidence.ts"
 
 import { ROOT_EFFORTS } from "../../core/src/setup/settings.ts"
-import { codexRoleFiles } from "../src/setup/codex/assets.ts"
+import { codexAgentRoute, codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 const DOC = new URL("../../../docs/reference/routing-evidence.md", import.meta.url)
 
@@ -145,11 +151,13 @@ describe("the Claude Code tiers follow the index per effort", () => {
 })
 
 describe("native Codex role files", () => {
-  test("each role file carries the model and effort of its Codex route row", () => {
+  test("each profile carries the model and effort of a Codex route row of its own kind", () => {
     const files = codexRoleFiles()
-    for (const { roleTask, agent } of ROUTES) {
-      const file = files.find((candidate) => candidate.path === `agents/holyagent-${agent}.toml`)
-      const row = CODEX_ROUTES[roleTask]
+    for (const { name, kind } of BASE_AGENTS) {
+      const file = files.find((candidate) => candidate.path === `agents/holyagent-${name}.toml`)
+      const row = codexAgentRoute(name)
+      const ofItsKind = ROUTES.filter((route) => route.agentKind === kind)
+      expect(ofItsKind.map(({ roleTask }) => CODEX_ROUTES[roleTask])).toContainEqual(row)
       expect(file?.content).toContain(`model = ${JSON.stringify(row.model)}\n`)
       expect(file?.content).toContain(`model_reasoning_effort = ${JSON.stringify(row.thinking)}\n`)
     }

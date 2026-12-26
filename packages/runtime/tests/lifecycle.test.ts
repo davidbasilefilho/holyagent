@@ -32,7 +32,7 @@ describe("dispatch", () => {
       specialist: { model: "opus", effort: "low", startedAt: NOW },
     })
     expect(result.assignments).toEqual([result.assignment])
-    expect(result.directive).toMatchObject({ agent: "worker-implementation" })
+    expect(result.directive).toMatchObject({ agent: "default-writer" })
   })
 
   test("refuses anything but Ready, a closed Intent and a stale revision", () => {

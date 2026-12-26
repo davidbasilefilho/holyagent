@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from "node:path"
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import type { Config } from "@holyagent/core/config/schema.ts"
-import { agentFor, RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
+import { AgentKind } from "@holyagent/core/domain/route.ts"
 import { CODEX_PROVIDER_ID } from "@holyagent/core/pi/codex/routes.ts"
 import { enabledPiProviders, PROVIDERS, routeModel } from "@holyagent/core/pi/provider.ts"
 import { toolArgs } from "@holyagent/core/pi/tools.ts"
@@ -53,8 +53,8 @@ export interface CodexSettings {
   readonly contextManagement: boolean
   /** Whether the Luna Reserve fallback is on (`pi.features.lunaReserve`). */
   readonly lunaReserve: boolean
-  /** The specialists (by agent name) that have `apply_patch` beside Pi's own write tools. */
-  readonly applyPatchAgents: ReadonlyArray<string>
+  /** The kinds of specialist that have `apply_patch` beside Pi's own write tools. */
+  readonly applyPatchKinds: ReadonlyArray<AgentKind>
 }
 
 /**
@@ -69,14 +69,8 @@ export const codexSettings = (config: Config): CodexSettings | undefined => {
     rootFamily: root.provider === CODEX_PROVIDER_ID ? codexFamily(root.model) : "gpt-6",
     contextManagement: contextManagementOn(config),
     lunaReserve: config.pi.features.lunaReserve,
-    applyPatchAgents: RoleTask.literals.flatMap((roleTask) =>
-      toolArgs(config, roleTask, profile).tools.includes(APPLY_PATCH_TOOL)
-        ? [
-            agentFor(routeFor(roleTask), false),
-            agentFor(routeFor(roleTask), true, "normal"),
-            agentFor(routeFor(roleTask), true, "headless"),
-          ]
-        : [],
+    applyPatchKinds: AgentKind.literals.filter((kind) =>
+      toolArgs(config, kind, profile).tools.includes(APPLY_PATCH_TOOL),
     ),
   }
 }

@@ -163,8 +163,8 @@ describe("the native root capability by default", () => {
       for (const name of [
         "general-purpose#1a2b3c4d",
         "Explore#deadbeef",
-        "reviewer-code#0badf00d",
-        "worker-implementation#12345678",
+        "default-reader#0badf00d",
+        "default-writer#12345678",
         "my custom agent#cafe1234",
       ]) {
         for (const launch of [...PERSON, { mode: "rpc" as const }, {}]) {

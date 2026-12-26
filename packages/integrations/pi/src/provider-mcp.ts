@@ -5,9 +5,11 @@ import {
   type ProviderMcpServer,
 } from "@holyagent/core/config/capabilities.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
-import { type Capability, ROUTES } from "@holyagent/core/domain/route.ts"
+import type { AgentKind } from "@holyagent/core/domain/route.ts"
 import { enabledPiProviders } from "@holyagent/core/pi/provider.ts"
 import { Effect } from "effect"
+
+import { kindOfAgent } from "./specialists.ts"
 
 /**
  * The official provider MCP servers a config adds (MiniMax's Token Plan server, Z.ai's four): those
@@ -25,26 +27,24 @@ export const providerServers = (
       }).flatMap((capability) => formContent(capability, form)?.providerMcpServers ?? [])
     : []
 
-const GRANTED: Readonly<Record<ProviderMcpServer["grantedTo"][number], Capability>> = {
-  search: "Search",
-  visual: "VisualInspection",
-}
+const GRANTED: Readonly<Record<ProviderMcpServer["grantedTo"][number], ReadonlyArray<AgentKind>>> =
+  {
+    search: ["reader"],
+    visual: ["visual", "inspector"],
+  }
 
 /**
- * The servers that belong to one specialist: those whose `grantedTo` capability its role has.
- * Screen specialists carry the suffix of their form, so the role is found by prefix. The root and
+ * The servers that belong to one specialist: those whose `grantedTo` its kind serves. The root and
  * any other process get none, since Pi starts the servers of every session that registers them.
  */
 export const providerServersFor = (
   agent: string | undefined,
   servers: ReadonlyArray<ProviderMcpServer>,
 ): ReadonlyArray<ProviderMcpServer> => {
-  const route = ROUTES.find((candidate) => agent?.startsWith(candidate.agent) === true)
-  return route === undefined
+  const kind = kindOfAgent(agent)
+  return kind === undefined
     ? []
-    : servers.filter((server) =>
-        server.grantedTo.some((kind) => route.capabilities.includes(GRANTED[kind])),
-      )
+    : servers.filter(({ grantedTo }) => grantedTo.some((grant) => GRANTED[grant].includes(kind)))
 }
 
 /** What Pi's `registerMcpServer` takes of a provider server (a stdio or an http entry). */
@@ -68,7 +68,7 @@ export type RegisterMcp = (
 ) => void
 
 /**
- * Registers the provider servers a specialist's role is granted. A server whose key variable is not
+ * Registers the provider servers a specialist's kind is granted. A server whose key variable is not
  * set in `env` is not registered and is reported with the variable's name (the key never leaves the
  * environment: Pi reads each `${NAME}` itself). Exposure is `deferred`, so the tools reach the
  * model only when it searches for them, not as declarations in every prompt. The result lists the

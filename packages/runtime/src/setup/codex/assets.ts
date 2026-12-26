@@ -1,5 +1,11 @@
-import type { Thinking } from "@holyagent/core/config/schema.ts"
-import { type RoleTask, ROUTES } from "@holyagent/core/domain/route.ts"
+import type { RouteChoice, Thinking } from "@holyagent/core/config/schema.ts"
+import { launchedAgent } from "@holyagent/core/domain/host.ts"
+import {
+  agentPurpose,
+  BASE_AGENT_ALIASES,
+  BASE_AGENTS,
+  type RoleTask,
+} from "@holyagent/core/domain/route.ts"
 import { CODEX_ROUTES, SOL } from "@holyagent/core/pi/codex/routes.ts"
 
 import { license, version } from "../../../../../package.json" with { type: "json" }
@@ -247,50 +253,61 @@ export const codexTwoCategoryMarketplaceFiles = (
 }
 
 /**
- * What each native role file's `description` tells the root about its agent, which picks a
- * specialist by it; the model and effort come from the Codex route table.
+ * The role whose row of the Codex route table each base agent runs on. A profile pins one model and
+ * effort and serves every role of its tier and kind, so it takes the row of the role that work is
+ * mostly made of. The table has nothing above the default rows, so a heavy agent runs the default
+ * one's until its evidence separates them (docs/reference/routing-evidence.md, "Native Codex").
  */
-const rolePurposes = {
-  "Explorer.map": "Map the requested code paths and point to the files that own them.",
-  "Explorer.lookup": "Find a specific fact in the codebase and cite its source.",
-  "Explorer.trace": "Trace how the target behavior reaches its callers and effects.",
-  "Librarian.lookup": "Find the requested fact in authoritative documentation.",
-  "Librarian.research": "Reconcile primary sources and identify unresolved questions.",
-  "Worker.mechanical": "Apply the specified mechanical change and check its coverage.",
-  "Worker.implementation": "Implement the scoped change and verify its behavior.",
-  "Worker.integration": "Connect the components and exercise their normal entry point.",
-  "Worker.operations": "Run the scoped operation and report its observed result.",
-  "Worker.validation": "Exercise the stated acceptance criteria and record the outcomes.",
-  "Worker.debugging": "Isolate the cause of ambiguous behavior and verify the repair.",
-  "Worker.visual": "Implement the visual change and inspect it at the intended size.",
-  "Reviewer.visual": "Review the rendered artifact and reproduce material visual issues.",
-  "Reviewer.code": "Find and prioritize actionable correctness regressions.",
-  "Reviewer.testing": "Find material coverage gaps and unreliable verification.",
-  "Reviewer.audit": "Check the substantive requirements against observable evidence.",
-  "Reviewer.security": "Review security boundaries and substantiate material findings.",
-  "Reviewer.artifact": "Review the artifact against its audience and requirements.",
-} as const satisfies Record<RoleTask, string>
+const ROW_OF: Readonly<Record<string, RoleTask>> = {
+  "light-reader": "Explorer.lookup",
+  "default-reader": "Reviewer.code",
+  "heavy-reader": "Reviewer.security",
+  "light-writer": "Worker.mechanical",
+  "default-writer": "Worker.implementation",
+  "heavy-writer": "Worker.debugging",
+  "default-visual": "Worker.visual",
+  "heavy-visual": "Worker.visual",
+  "default-inspector": "Reviewer.visual",
+  "heavy-inspector": "Reviewer.visual",
+}
+
+/** The model and effort the profile of a base agent pins. */
+export const codexAgentRoute = (agent: string): RouteChoice => {
+  const role = ROW_OF[agent]
+  if (role === undefined) throw new Error(`no Codex route for ${agent}`)
+  return CODEX_ROUTES[role]
+}
 
 /**
- * Standalone role files for `agents/` under Codex home, separate from the plugin. Each carries as
- * `developer_instructions` the specialist text the Pi specialist of the same role gets, with
- * Codex's own words (`codexSpecialistInstructions`).
+ * The profile of each base agent, for `agents/` under Codex home, separate from the plugin: the
+ * model and effort of {@link codexAgentRoute}, and as `developer_instructions` the text the same
+ * agent gets on Pi, with Codex's own words (`codexSpecialistInstructions`).
  */
 export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
-  ROUTES.map(({ roleTask, agent }) => {
-    const { model, thinking: effort } = CODEX_ROUTES[roleTask]
-    const purpose = rolePurposes[roleTask]
-    const name = `holyagent-${agent}`
-    const instructions = codexSpecialistInstructions(agent)
+  BASE_AGENTS.map((agent) => {
+    const { model, thinking: effort } = codexAgentRoute(agent.name)
+    const name = launchedAgent("codex", agent.name)
     return {
       path: `agents/${name}.toml`,
       content: [
         `name = ${JSON.stringify(name)}`,
-        `description = ${JSON.stringify(purpose)}`,
+        `description = ${JSON.stringify(`${agentPurpose(agent)} The brief names the role.`)}`,
         `model = ${JSON.stringify(model)}`,
         `model_reasoning_effort = ${JSON.stringify(effort)}`,
-        `developer_instructions = ${JSON.stringify(instructions)}`,
+        `developer_instructions = ${JSON.stringify(codexSpecialistInstructions(agent.name))}`,
         "",
       ].join("\n"),
     }
   })
+
+/**
+ * The profile that replaced each one earlier versions wrote for a role, by path: `agents/
+ * holyagent-default-writer.toml` for `agents/holyagent-worker-implementation.toml`. Setup removes
+ * the old one where its receipt proves it unchanged.
+ */
+export const CODEX_REPLACED_PROFILES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(BASE_AGENT_ALIASES).map(([earlier, agent]) => [
+    `agents/${launchedAgent("codex", earlier)}.toml`,
+    `agents/${launchedAgent("codex", agent)}.toml`,
+  ]),
+)

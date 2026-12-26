@@ -17,7 +17,7 @@ HolyAgent calls them `agent` and `subagent_workflow`, aliases its extension regi
 
 What you can rely on:
 
-- **Only HolyAgent's 18 specialists can start** ([extensions.md](extensions.md#what-the-extension-adds)).
+- **Only HolyAgent's ten specialists can start, and their screen variants** ([extensions.md](extensions.md#what-the-extension-adds)).
 - **The root stays free.** A specialist that finishes wakes it with a new turn.
 - **The last message is the report.** There is no separate report tool. It ends with an `evidence:` block that the CLI reads ([claude-parity.md](claude-parity.md#specialists)).
 - **A workflow never asks you to confirm.**

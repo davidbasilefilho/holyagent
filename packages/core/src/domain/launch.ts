@@ -18,7 +18,7 @@ import type { SpecialistEntry } from "./specialists.ts"
 /** The plugin namespace Claude Code knows the specialists under: `holyagent:default-writer`. */
 const NAMESPACE_PREFIX = "holyagent:"
 
-/** The prefix of the profile names setup writes for Codex: `holyagent-worker-implementation`. */
+/** The prefix of the profile names setup writes for Codex: `holyagent-default-writer`. */
 const CODEX_PREFIX = "holyagent-"
 
 /**
@@ -149,14 +149,14 @@ const hostModel = (
 
 /**
  * What a launch of an Assignment's specialist really ran as, from what the launch says. The base
- * agent comes from the agent type: a base agent (`heavy-writer`) is its own tier and kind, and a
- * role-named agent (`worker-implementation`, a Pi or Codex profile or an old Claude record) is the
- * route's. The model is the tier's ({@link TIER_MODELS}), and the effort is the one the launch
- * passed, else the tier's ({@link TIER_EFFORTS}). With no agent type, only the model and effort are
- * given, as the route pins them. A launch that says nothing at all about itself and names an agent
- * the registry already holds (`known`) is what that specialist ran as. On Pi and Codex the tier
- * says nothing of the model, so the model and effort are the host's own: what the launch passed,
- * else what the registry or the host's route holds, else nothing.
+ * agent comes from the agent type: a base agent (`heavy-writer`) is its own tier and kind, and an
+ * agent named after a role (`worker-implementation`, from an earlier version) is the route's. The
+ * model is the tier's ({@link TIER_MODELS}), and the effort is the one the launch passed, else the
+ * tier's ({@link TIER_EFFORTS}). With no agent type, only the model and effort are given, as the
+ * route pins them. A launch that says nothing at all about itself and names an agent the registry
+ * already holds (`known`) is what that specialist ran as. On Pi and Codex the tier says nothing of
+ * the model, so the model and effort are the host's own: what the launch passed, else what the
+ * registry or the host's route holds, else nothing.
  */
 export const launchProfile = (
   route: Route,

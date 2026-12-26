@@ -95,7 +95,7 @@ const assistant = (value: string): Assistant => ({
 const completion: AgentMessage = {
   role: "custom",
   customType: "subagent-notification",
-  content: "Specialist reviewer-code finished (assignment-0001). Report: the change is correct.",
+  content: "Specialist default-reader finished (assignment-0001). Report: the change is correct.",
   display: true,
   timestamp: AT + 10,
 }
@@ -220,7 +220,7 @@ export const T3_FIXTURES: ReadonlyArray<T3Fixture> = [
     events: [
       ...rootTurn(
         user("Review the change in the background."),
-        assistant("Started reviewer-code."),
+        assistant("Started default-reader."),
       ),
       ...rootTurn(completion, assistant("The review found no problems.")),
     ],

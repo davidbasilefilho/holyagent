@@ -36,14 +36,6 @@ const WITHOUT_BILLION = await decode({
 })
 const KIMI = await decode({ pi: { features: { contextCompression: false } } })
 
-const WRITERS = [
-  "worker-mechanical",
-  "worker-implementation",
-  "worker-integration",
-  "worker-debugging",
-  "worker-visual",
-].flatMap((agent) => [agent, `${agent}-screen`, `${agent}-headless-screen`])
-
 const settings = (config: Config): CodexSettings => {
   const found = codexSettings(config)
   if (found === undefined) throw new Error("the config selects no Codex provider")
@@ -51,12 +43,12 @@ const settings = (config: Config): CodexSettings => {
 }
 
 describe("codexSettings", () => {
-  test("names the default root model’s family, the specialists that write, and each switch from the config", () => {
+  test("names the default root model’s family, the kinds that write, and each switch from the config", () => {
     expect(settings(WITH_BILLION)).toEqual({
       rootFamily: "gpt-6.2",
       contextManagement: false,
       lunaReserve: true,
-      applyPatchAgents: WRITERS,
+      applyPatchKinds: ["writer", "visual"],
     })
     expect(settings(WITHOUT_BILLION).contextManagement).toBe(true)
   })

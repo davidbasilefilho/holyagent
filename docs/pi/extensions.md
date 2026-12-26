@@ -8,13 +8,13 @@ To install it, see [installation.md](installation.md). To turn a part on or off,
 
 One Pi package, `holyagent`, holds everything:
 
-| Part                   | What it holds                                                                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extensions/`          | The extension that sets up each Pi session                                                                                                          |
-| `agents/`, `families/` | The 18 specialists, each with a `-screen` and a `-headless-screen` variant. `families/` has the same agents in the wording for other model families |
-| `skills/<family>/`     | The skills, in one variant per model family                                                                                                         |
-| `prompts/`             | The two review prompts                                                                                                                              |
-| `scripts/`             | The command line tools and the wrapper that starts them                                                                                             |
+| Part                   | What it holds                                                                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extensions/`          | The extension that sets up each Pi session                                                                                                           |
+| `agents/`, `families/` | The ten specialists, each with a `-screen` and a `-headless-screen` variant. `families/` has the same agents in the wording for other model families |
+| `skills/<family>/`     | The skills, in one variant per model family                                                                                                          |
+| `prompts/`             | The two review prompts                                                                                                                               |
+| `scripts/`             | The command line tools and the wrapper that starts them                                                                                              |
 
 **A session sees one variant of each skill**, the one written for the model it starts on. If you switch models later, the instructions change at once and the listed skills change at the next `/reload`. The manifest names no skill folder, because Pi would otherwise load every family's copy and keep the first.
 
@@ -29,7 +29,7 @@ Two commands run a first review pass over a committed range. They only read:
 
 The reviewing specialists start from the same prompts. When the root dispatches a `Reviewer.code` or `Reviewer.security` Assignment (a bounded task with its acceptance criteria), the brief opens with the matching prompt, followed by the Assignment. Other roles get the Assignment alone.
 
-`Reviewer.security` has no shell, so it reads the diff from the file the Assignment names, and stops if there is none.
+`Reviewer.security` reads the diff from the file the Assignment names.
 
 ## Tool surface for 0.3.0
 
@@ -56,19 +56,19 @@ Some behavior to expect:
 
 The alternatives we looked at and did not choose are [`@howaboua/pi-todomaster`](https://pi.dev/packages/@howaboua/pi-todomaster) (it documents no tool an agent can call), [`@howaboua/pi-ask`](https://pi.dev/packages/@howaboua/pi-ask), [`pi-background-tasks`](https://pi.dev/packages/pi-background-tasks), `pi-web-access` and `@zhcsyncer/pi-search-hub`.
 
-### Which tools each role has
+### Which tools each specialist has
 
-| Role                                                                | Tools, besides reading, search and `codemode`                               |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Root                                                                | Everything Pi has active, `write` and `edit` included, minus the list below |
-| Explorer.map, .lookup, .trace; Reviewer.audit, .security, .artifact | none                                                                        |
-| Librarian.lookup, .research                                         | the web tools                                                               |
-| Worker.operations, Worker.validation; Reviewer.code, .testing       | the shell                                                                   |
-| Worker.mechanical, .implementation, .integration, .debugging        | `write`, `edit` and the shell                                               |
-| Reviewer.visual                                                     | T3 Code's visual tools and computer use                                     |
-| Worker.visual                                                       | `write`, `edit`, the shell, T3 Code's visual tools and computer use         |
+| Agent       | Tools, besides reading, search and `codemode`                               |
+| ----------- | --------------------------------------------------------------------------- |
+| Root        | Everything Pi has active, `write` and `edit` included, minus the list below |
+| `reader`    | the shell and the web tools                                                 |
+| `writer`    | `write`, `edit` and the shell                                               |
+| `visual`    | `write`, `edit`, the shell, T3 Code's visual tools and computer use         |
+| `inspector` | T3 Code's visual tools and computer use                                     |
 
-The shell is `bash`, and also `powershell` on Windows. With Codex, a role that writes also gets `apply_patch`.
+The kind decides the tools, and the tier changes none of them. A reader has no edit tool, but its shell can still write files, as on Claude Code.
+
+The shell is `bash`, and also `powershell` on Windows. With Codex, a writer and a visual agent also get `apply_patch`.
 
 **The root can edit files for small, direct work.** It is refused the tools that belong to specialists: computer use, the browser tools, the web tools, the MCP servers of MiniMax and Z.ai, and Codex's `apply_patch`. It keeps the task list, the questions, the watched commands and the specialist launcher, which no specialist has.
 
@@ -78,7 +78,7 @@ The decision is made in one place, `toolArgs(config, key)` in `packages/core/src
 
 ### Web tools
 
-Only the Librarian roles search the web. `pi.features.web` decides with what:
+Only the readers search the web. `pi.features.web` decides with what:
 
 | Value          | Tools                                                                                                 |
 | -------------- | ----------------------------------------------------------------------------------------------------- |
@@ -98,7 +98,7 @@ T3 Code's visual tools reach Pi over MCP, through Pi's built-in `builtin:mcp` ex
 
 - **In T3 Code** you do nothing: T3 supplies them ([t3-code.md](t3-code.md#how-t3-runs-pi)).
 - **Outside T3 Code** you register its MCP server yourself, in `~/.pi/agent/mcp.json` or in a trusted project's `.pi/mcp.json`. Name it `t3-code`, because the tool names carry the server's name (`mcp__t3_code__html_render`). HolyAgent does not know its address or credential.
-- **Without them**, or with `pi.features.mcp` off, the visual roles report their inspection as blocked.
+- **Without them**, or with `pi.features.mcp` off, visual agents and inspectors report their inspection as blocked.
 
 Any other MCP server you add can be called from the root's codemode scripts. No specialist's list names it.
 
@@ -108,13 +108,13 @@ With `pi.features.mcp` off, Pi has to start with `--no-mcp` for its MCP extensio
 
 MiniMax and Z.ai publish official MCP servers with their plans. HolyAgent adds them for you while the provider is in `pi.providers` and `pi.features.mcp` is on:
 
-| Server name            | Provider  | What it is                                                                                                       | How it runs                                                                                 | Who gets it             |
-| ---------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------- |
-| `holyagent_minimax`    | `minimax` | [Token Plan MCP](https://platform.minimax.io/docs/guides/token-plan-mcp-guide): `web_search`, `understand_image` | `uvx minimax-coding-plan-mcp`, `MINIMAX_API_KEY`, `MINIMAX_API_HOST=https://api.minimax.io` | search and visual roles |
-| `holyagent_zai_vision` | `zai`     | [Vision MCP](https://docs.z.ai/devpack/mcp/vision-mcp-server): `@z_ai/mcp-server`                                | `npx`, `Z_AI_API_KEY` from `ZAI_API_KEY`, `Z_AI_MODE=ZAI`                                   | visual roles            |
-| `holyagent_zai_search` | `zai`     | [Web Search MCP](https://docs.z.ai/devpack/mcp/search-mcp-server): `webSearchPrime`                              | HTTP `https://api.z.ai/api/mcp/web_search_prime/mcp`, bearer `ZAI_API_KEY`                  | search roles            |
-| `holyagent_zai_reader` | `zai`     | [Web Reader MCP](https://docs.z.ai/devpack/mcp/reader-mcp-server): `webReader`                                   | HTTP `https://api.z.ai/api/mcp/web_reader/mcp`, bearer `ZAI_API_KEY`                        | search roles            |
-| `holyagent_zai_zread`  | `zai`     | [Zread MCP](https://docs.z.ai/devpack/mcp/zread-mcp-server): `search_doc`, `get_repo_structure`, `read_file`     | HTTP `https://api.z.ai/api/mcp/zread/mcp`, bearer `ZAI_API_KEY`                             | search roles            |
+| Server name            | Provider  | What it is                                                                                                       | How it runs                                                                                 | Who gets it          |
+| ---------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------- |
+| `holyagent_minimax`    | `minimax` | [Token Plan MCP](https://platform.minimax.io/docs/guides/token-plan-mcp-guide): `web_search`, `understand_image` | `uvx minimax-coding-plan-mcp`, `MINIMAX_API_KEY`, `MINIMAX_API_HOST=https://api.minimax.io` | readers, visual ones |
+| `holyagent_zai_vision` | `zai`     | [Vision MCP](https://docs.z.ai/devpack/mcp/vision-mcp-server): `@z_ai/mcp-server`                                | `npx`, `Z_AI_API_KEY` from `ZAI_API_KEY`, `Z_AI_MODE=ZAI`                                   | visual ones          |
+| `holyagent_zai_search` | `zai`     | [Web Search MCP](https://docs.z.ai/devpack/mcp/search-mcp-server): `webSearchPrime`                              | HTTP `https://api.z.ai/api/mcp/web_search_prime/mcp`, bearer `ZAI_API_KEY`                  | search roles         |
+| `holyagent_zai_reader` | `zai`     | [Web Reader MCP](https://docs.z.ai/devpack/mcp/reader-mcp-server): `webReader`                                   | HTTP `https://api.z.ai/api/mcp/web_reader/mcp`, bearer `ZAI_API_KEY`                        | search roles         |
+| `holyagent_zai_zread`  | `zai`     | [Zread MCP](https://docs.z.ai/devpack/mcp/zread-mcp-server): `search_doc`, `get_repo_structure`, `read_file`     | HTTP `https://api.z.ai/api/mcp/zread/mcp`, bearer `ZAI_API_KEY`                             | search roles         |
 
 **Set the key as an environment variable.** A key you saved with `/login` stays in Pi's own store, which an MCP server cannot read. If the variable is missing, the server is not added and the session tells you `<server>: <KEY> is not set`. HolyAgent never reads or writes the key: it passes a `${VAR}` that Pi fills in.
 
@@ -191,17 +191,17 @@ It notes the model and thinking level of the call, or else the session's own, or
 
 ### The agent files
 
-Each file in `agents/` is generated from HolyAgent's shared instructions and named after the role, such as `worker-implementation` or `reviewer-code`.
+Each file in `agents/` is generated from HolyAgent's shared instructions and named after its tier and kind, such as `default-writer` or `light-reader` ([what they mean](../guide/routing.md#tiers-and-kinds)). The brief names the role.
 
 - **The instructions replace Pi's prompt** (`prompt_mode: replace`). A specialist does not load the root's instructions or `AGENTS.md`. The extension swaps in the text for the active model's family.
 - **`tools:` is a complete list.** A tool that is not on it is not there. An extension's tool is written `ext:<package>/<tool>`, for example `ext:builtin:codemode`, and one from an extension that is not loaded matches nothing.
-- **No model is named.** The root passes the model and thinking level with each launch, from your [route table](providers.md#routing), because an agent file would override them.
+- **No model is named.** The root passes the model and thinking level with each launch, from the row of the Assignment's role in your [route table](providers.md#routing), because an agent file would override them.
 
 **A project can replace a specialist.** An agent file of the same name in `.pi/agents`, `.agents/agents` or your global `agents` folder wins over HolyAgent's, and no setting prevents it. HolyAgent checks names, not where a file came from. So treat a project's agent files like its code: Pi's project trust is the guard.
 
 ### What the extension adds
 
-- **Only specialists can start.** An `Agent` call for any other name is refused, with the allowed names in the reason. Resuming an existing agent is not checked. A workflow script is checked as well: each `agent()` call has to name a specialist as a plain string in `agentType`, and the script has to come inline, with at most `args` beside it. A `scriptPath` or a saved `name` is refused.
+- **Only specialists can start.** An `Agent` call for any other name is refused, with the allowed names in the reason. For a name an agent had in an earlier version, such as `worker-implementation`, the reason says which one replaced it. Resuming an existing agent is not checked. A workflow script is checked as well: each `agent()` call has to name a specialist as a plain string in `agentType`, and the script has to come inline, with at most `args` beside it. A `scriptPath` or a saved `name` is refused.
 - **An empty or cut-off report counts as a failure.** The package would call it a success. The root sees `Agent failed: ...` with whatever text there was.
 - **The environment.** Before each run of the root the extension sets `HOLYAGENT_HOST=pi`, and `HOLYAGENT_WORKFLOWS` to `1` while `SubagentWorkflow` and `codemode` are both active, else `0`. It also sets `PI_CODEMODE_MAX_WORKERS` and `PI_CACHE_RETENTION` unless you did. The root and all its specialists share these.
 

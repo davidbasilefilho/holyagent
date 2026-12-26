@@ -24,7 +24,7 @@ test("both Pi workflow instruction examples pass the literal specialist validato
     expect(script).toBeDefined()
     expect(
       await Effect.runPromise(
-        workflowRefusal(script ?? "", new Set(["worker-implementation", "reviewer-code"]), "pi"),
+        workflowRefusal(script ?? "", new Set(["default-writer", "default-reader"]), "pi"),
       ),
     ).toBeUndefined()
   }

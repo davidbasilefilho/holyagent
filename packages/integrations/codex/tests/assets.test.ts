@@ -7,7 +7,7 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
-import { ROUTES } from "../../../core/src/domain/route.ts"
+import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
 import { CODEX_ROUTES } from "../../../core/src/pi/codex/routes.ts"
 import { generatedNote } from "../../../runtime/src/instructions/generated.ts"
 import {
@@ -93,23 +93,22 @@ test("an edit table that names a file or agent no longer in the sources fails th
   ).toThrow("the edits name root files that no longer exist (gone.md)")
 })
 
-test("the native role files carry each role's model and text, and no control only another host has", async () => {
+test("the native agent files are the base agents, each with its model and text, and no control only another host has", async () => {
   const files = codexRoleFiles()
   expect(files.map(({ path }) => path)).toEqual(
-    ROUTES.map(({ agent }) => `agents/holyagent-${agent}.toml`),
+    BASE_AGENTS.map(({ name }) => `agents/holyagent-${name}.toml`),
   )
-  expect(new Set(files.map(({ path }) => path)).size).toBe(ROUTES.length)
   const parsed = files.map(({ content }) => Bun.TOML.parse(content) as Record<string, string>)
   for (const [index, config] of parsed.entries()) {
-    const role = ROUTES[index]!
+    const { name } = BASE_AGENTS[index]!
     const instructions = config.developer_instructions ?? ""
-    expect(config.name).toBe(`holyagent-${role.agent}`)
-    expect(config.model).toBe(CODEX_ROUTES[role.roleTask].model)
+    expect(config.name).toBe(`holyagent-${name}`)
+    expect(config.model).toMatch(/^gpt-/)
     expect(config.model_reasoning_effort).toMatch(/^(medium|high|xhigh)$/)
     expect(config.description?.length).toBeGreaterThan(0)
-    expect(instructions, role.agent).toBe(codexSpecialistInstructions(role.agent))
-    expect(instructions.startsWith(`You are the holyagent ${role.agent} specialist.`)).toBe(true)
-    expect(instructions, role.agent).not.toMatch(OTHER_HOST_CONTROLS)
+    expect(instructions, name).toBe(codexSpecialistInstructions(name))
+    expect(instructions.startsWith(`You are the holyagent ${name} specialist.`)).toBe(true)
+    expect(instructions, name).not.toMatch(OTHER_HOST_CONTROLS)
     expect(Object.keys(config).sort()).toEqual([
       "description",
       "developer_instructions",
@@ -120,9 +119,9 @@ test("the native role files carry each role's model and text, and no control onl
   }
 })
 
-test("every read-only role's developer_instructions says it inspects and reports without editing project files", () => {
-  // A Codex profile restricts no tool, so the role's own text is the only thing that keeps a read-only
-  // role from editing the tree it shares with a running writer.
+test("a reader's or inspector's developer_instructions says it inspects and reports without editing project files", () => {
+  // A Codex profile cannot restrict a tool or the sandbox, so the agent's own text is the only thing
+  // that keeps a read-only one from editing the tree it shares with a running writer.
   const rule = "Inspect and report without editing project files;"
   const instructions = new Map(
     codexRoleFiles().map(({ path, content }) => [
@@ -130,26 +129,17 @@ test("every read-only role's developer_instructions says it inspects and reports
       (Bun.TOML.parse(content) as Record<string, string>).developer_instructions ?? "",
     ]),
   )
-  const readOnly = ROUTES.filter(({ mutability }) => mutability === "ReadOnly")
-  expect(readOnly.length).toBeGreaterThan(0)
-  for (const { agent, independence } of readOnly) {
-    const text = instructions.get(`agents/holyagent-${agent}.toml`) ?? ""
-    expect(
-      text.startsWith(
-        `You are the holyagent ${agent} specialist. Independence: ${independence}. ${rule}`,
-      ),
-      agent,
-    ).toBe(true)
+  for (const { name, kind } of BASE_AGENTS) {
+    // It stands in the opening line. A writer edits inside its ownership paths, so it is not its.
+    const [opening = ""] = (instructions.get(`agents/holyagent-${name}.toml`) ?? "").split("\n")
+    expect(opening.includes(rule), name).toBe(kind === "reader" || kind === "inspector")
   }
-  // A writer edits inside its ownership paths, so the rule is not its.
-  for (const { agent } of ROUTES.filter(({ mutability }) => mutability !== "ReadOnly"))
-    expect(instructions.get(`agents/holyagent-${agent}.toml`), agent).not.toContain(rule)
 })
 
-test("every role's text is a file of the generated folder, and nothing else is generated there", async () => {
+test("every agent's text is a file of the generated folder, and nothing else is generated there", async () => {
   const files = await codexInstructionFiles()
   expect(files.map(({ path }) => path).sort()).toEqual(
-    ["root.md", ...ROUTES.map(({ agent }) => `${agent}.md`)].sort(),
+    ["root.md", ...BASE_AGENTS.map(({ name }) => `${name}.md`)].sort(),
   )
   const folder = join(import.meta.dir, "../../../runtime/src/setup/codex/instructions")
   const onDisk = [...new Bun.Glob("*").scanSync({ cwd: folder, onlyFiles: true })].sort()
@@ -170,7 +160,7 @@ test("new staged profiles leave native model, delegation and features to Codex",
     const config = await Bun.file(join(profile, "config.toml")).text()
     expect(config).toBe(codexStartupConfig())
     expect(Bun.TOML.parse(config)).toEqual({})
-    expect(await Bun.file(join(profile, "agents", "holyagent-reviewer-code.toml")).exists()).toBe(
+    expect(await Bun.file(join(profile, "agents", "holyagent-default-reader.toml")).exists()).toBe(
       true,
     )
     expect(await Bun.file(join(profile, "auth.json")).exists()).toBe(false)

@@ -5,9 +5,9 @@ import { Effect, Schema } from "effect"
 import { loadConfig } from "../config/load.ts"
 import type { Assignment } from "../domain/assignment.ts"
 import { type AgentHost, launchedAgent } from "../domain/host.ts"
-import type { LaunchedModel } from "../domain/launch.ts"
+import { agentTypeName, type LaunchedModel } from "../domain/launch.ts"
 import { Text } from "../domain/primitives.ts"
-import { routeFor } from "../domain/route.ts"
+import { type Route, routeFor } from "../domain/route.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
 import { parseToml } from "../platform/index.ts"
 import { type Env, firstNonEmpty, nativeEnvValue, nativeUserHome } from "../setup/environment.ts"
@@ -23,16 +23,46 @@ const CodexProfile = Schema.Struct({
   model_reasoning_effort: Schema.optionalKey(Text),
 })
 
+/** The text of the profile a Codex home has under a launched name; undefined when it has none. */
+const codexProfile = (launched: string, env: Env) =>
+  readText(
+    join(
+      firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join(nativeUserHome(env), ".codex"),
+      "agents",
+      `${launched}.toml`,
+    ),
+  )
+
 /**
- * The model and effort the installed Codex profile of a role pins. The file is what `spawn_agent`
- * runs, so it is read rather than the route table setup writes it from, which a later release or
- * the user may have moved away from.
+ * The profile Codex runs a role on, by the name `spawn_agent` takes: the role's base agent. A Codex
+ * home that an earlier version set up has a profile per role and none for the base agents until
+ * setup runs again; there the role's own profile is named, with a `note` that says to refresh it. A
+ * home that cannot be read counts as set up.
  */
-const codexRoute = (agent: string, env: Env) =>
+export const codexAgent = (
+  route: Route,
+  env: Env,
+): Effect.Effect<{ readonly agent: string; readonly note?: string }> => {
+  const agent = launchedAgent("codex", route.baseAgent)
+  const earlier = launchedAgent("codex", route.agent)
+  return Effect.gen(function* () {
+    if ((yield* codexProfile(agent, env)) !== undefined) return { agent }
+    if ((yield* codexProfile(earlier, env)) === undefined) return { agent }
+    return {
+      agent: earlier,
+      note: `This Codex home still has the profiles of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup codex\` and start a new Codex session to get it.`,
+    }
+  }).pipe(Effect.orElseSucceed(() => ({ agent })))
+}
+
+/**
+ * The model and effort an installed Codex profile pins. The file is what `spawn_agent` runs, so it
+ * is read rather than the route table setup writes it from, which a later release or the user may
+ * have moved away from.
+ */
+const codexRoute = (launched: string, env: Env) =>
   Effect.gen(function* () {
-    const home =
-      firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join(nativeUserHome(env), ".codex")
-    const text = yield* readText(join(home, "agents", `${launchedAgent("codex", agent)}.toml`))
+    const text = yield* codexProfile(launched, env)
     if (text === undefined) return {}
     const profile = yield* Effect.tryPromise(() => parseToml(text)).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(CodexProfile)),
@@ -47,19 +77,26 @@ const codexRoute = (agent: string, env: Env) =>
 
 /**
  * The model and effort Pi or Codex runs an Assignment's role on when its launch names none: on Pi
- * the route its dispatch selected, else the row of the route table; on Codex the role's installed
- * profile. Empty for Claude Code, whose launches the tiers describe, and where nothing says it (Pi
- * switched off, so a specialist inherits the session's model, or no readable config or profile). It
- * never fails, since a launch is recorded whether or not its model is known.
+ * the route its dispatch selected, else the row of the route table; on Codex the installed profile
+ * of the agent that was launched (`type`), else of the one dispatch names. Empty for Claude Code,
+ * whose launches the tiers describe, and where nothing says it (Pi switched off, so a specialist
+ * inherits the session's model, or no readable config or profile). It never fails, since a launch
+ * is recorded whether or not its model is known.
  */
 export const hostRoute = (
   host: AgentHost | undefined,
   assignment: Pick<Assignment, "roleTask" | "screen" | "specialist">,
   root: string,
   env: Env,
+  type?: string,
 ): Effect.Effect<HostRoute> => {
   if (host === "codex")
-    return codexRoute(routeFor(assignment.roleTask).agent, env).pipe(
+    return (
+      type === undefined
+        ? codexAgent(routeFor(assignment.roleTask), env).pipe(Effect.map(({ agent }) => agent))
+        : Effect.succeed(launchedAgent("codex", agentTypeName(type, "codex")))
+    ).pipe(
+      Effect.flatMap((launched) => codexRoute(launched, env)),
       Effect.orElseSucceed((): HostRoute => ({})),
     )
   if (host !== "pi") return Effect.succeed({})

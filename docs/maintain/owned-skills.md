@@ -2,7 +2,7 @@
 
 A skill is a set of instructions that an agent loads only when a situation calls for it, such as opening a pull request or designing a screen. This page is for whoever writes or changes one: which skills exist, where they are written, and how each one reaches Claude Code, Pi and Codex.
 
-Every instruction HolyAgent ships has one source, `packages/runtime/src/instructions/<family>/`. A **family** is a set of instructions written for one kind of model. Its skills are in `<family>/skills/`, and `OWNED_SKILLS` in `packages/runtime/src/instructions/skills.ts` lists them all and says which roles use each one.
+Every instruction HolyAgent ships has one source, `packages/runtime/src/instructions/<family>/`. A **family** is a set of instructions written for one kind of model. Its skills are in `<family>/skills/`, and `OWNED_SKILLS` in `packages/runtime/src/instructions/skills.ts` lists them all and says which kinds of agent use each one.
 
 ## Change a skill
 
@@ -37,7 +37,7 @@ A new skill is root-internal until someone gives it a category, so it stays priv
 
 The root and every specialist that can load skills load the matching one before they act, without waiting to be told. When the root knows that a skill applies, it also names it in the specialist's brief. No skill has `disable-model-invocation`, and `plugin.test.ts` fails if one does. You can also name a skill yourself, such as "hillclimb" or "iterate".
 
-`version-control`, `orchestration` and `catch-up` hold rules the root needs only at certain moments. They have no roles, so no specialist loads them.
+`version-control`, `orchestration` and `catch-up` hold rules the root needs only at certain moments. They have no kinds, so no specialist loads them.
 
 Loading a skill gives an agent no permission. Your own skills, and those of others, keep the host's normal discovery and permissions.
 
@@ -51,17 +51,17 @@ The rules every turn needs are not a skill. How to steer, ask for approval, ask 
 
 **`catch-up`** first asks whether the old work still matters. Its pull request may be merged or closed, the problem fixed, or someone else further along. If it no longer matters, it is dropped, and only the branches, worktrees and pull requests recorded on its Intent are cleaned up. If you only asked where the work stands, the Claude 5.6 text tells you and asks before it drops anything. If the work still matters, it goes on, brought up to date with its base, with a summary of what it is, where it stands, what is left and the next step.
 
-**`methods`** holds one reference for each kind of work: debugging, the code, test and security reviews, mechanical changes and integration, operations and render targets, research, library documentation, visual work and instruction text. A specialist reads the one its brief names. Claude Code briefs name the file by its path, so no agent has to load the list first. On Pi and Codex every role can load it. It ships only inside HolyAgent's own packages.
+**`methods`** holds one reference for each kind of work: debugging, the code, test and security reviews, mechanical changes and integration, operations and render targets, research, library documentation, visual work and instruction text. A specialist reads the one its brief names. Claude Code briefs name the file by its path, so no agent has to load the list first. On Pi and Codex every specialist can load it. It ships only inside HolyAgent's own packages.
 
 **Library documentation** is one of those references, `methods/references/library-documentation.md`, for the librarian and implementation roles. It uses the Context7 CLI: check its version, look up the library, then read focused documentation for the chosen library and version, with read-only queries and no login. It uses another provider when the user chose one, and checks what it finds against primary sources. Setup installs the CLI, in Claude Code cloud sessions too. It does not configure Context7, sign in or touch your skills, rules or credentials. A specialist that finds the CLI missing runs `holyagent doctor --fix` and goes on. `ctx7 --help` shows the syntax of the installed version.
 
 ## Where each host gets them
 
-| Host        | Family                                                   | Where the skills are                                               | How a role loads one                                                                                        |
-| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Claude Code | `claude-5.6` over `claude-5.5`                           | `skills/<name>/SKILL.md` of the plugin, beside the `setup` skill   | The Skill tool, by name (`holyagent:<name>`). The roles that use a skill have the tool                      |
-| Pi and T3   | `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` | `skills/<family>/<name>/SKILL.md` of the package, native Pi skills | The extension adds the folder of the active model's family when Pi looks for resources. Roles read the path |
-| Codex       | `gpt-6.2`                                                | `skills/<name>/SKILL.md` of the native plugin                      | The host's own skill discovery                                                                              |
+| Host        | Family                                                   | Where the skills are                                               | How a role loads one                                                                                         |
+| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Claude Code | `claude-5.6` over `claude-5.5`                           | `skills/<name>/SKILL.md` of the plugin, beside the `setup` skill   | The Skill tool, by name (`holyagent:<name>`). The agents that use a skill have the tool                      |
+| Pi and T3   | `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` | `skills/<family>/<name>/SKILL.md` of the package, native Pi skills | The extension adds the folder of the active model's family when Pi looks for resources. Agents read the path |
+| Codex       | `gpt-6.2`                                                | `skills/<name>/SKILL.md` of the native plugin                      | The host's own skill discovery                                                                               |
 
 The root gives a visual specialist the native name of the platform design skill, or its absolute path on a host that exposes files.
 

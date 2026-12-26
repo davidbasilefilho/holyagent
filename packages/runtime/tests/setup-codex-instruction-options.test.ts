@@ -81,7 +81,7 @@ const nativeDiscovery = (input: string) => {
     hasNamedRole:
       spawn?.parameters?.properties?.agent_type?.description
         ?.split("\n")
-        .some((line) => line.trimStart().startsWith("holyagent-explorer-map:")) ?? false,
+        .some((line) => line.trimStart().startsWith("holyagent-light-reader:")) ?? false,
   }
 }
 

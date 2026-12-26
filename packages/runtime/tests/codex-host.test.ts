@@ -11,6 +11,7 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { isWriter, RoleTask } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
@@ -150,7 +151,7 @@ describe("dispatch, record and reconcile under the codex host", () => {
     const dispatched = data(result)
     expect(dispatched).toMatchObject({
       state: "Running",
-      agent: "holyagent-worker-implementation",
+      agent: "holyagent-default-writer",
     })
     expect(dispatched).not.toHaveProperty("model")
     expect(dispatched).not.toHaveProperty("effort")
@@ -160,7 +161,7 @@ describe("dispatch, record and reconcile under the codex host", () => {
     expect(result.stdout).not.toMatch(FOREIGN_TOOLS)
     // The profile exists: setup writes agents/<name>.toml with this very name.
     const profiles = codexRoleFiles().map(({ path }) => path)
-    expect(profiles).toContain("agents/holyagent-worker-implementation.toml")
+    expect(profiles).toContain("agents/holyagent-default-writer.toml")
   })
 
   test("every route a dispatch can name is a profile setup writes", async () => {
@@ -168,13 +169,13 @@ describe("dispatch, record and reconcile under the codex host", () => {
       codexRoleFiles().map(({ path }) => /^agents\/(.*)\.toml$/.exec(path)?.[1] ?? path),
     )
     await createIntent()
-    for (const roleTask of [
-      "Explorer.map",
-      "Librarian.lookup",
-      "Reviewer.code",
-      "Reviewer.security",
-    ]) {
-      const dispatched = data(await cli(["assignment", "dispatch"], reviewer(roleTask)))
+    for (const roleTask of RoleTask.literals) {
+      const dispatched = data(
+        await cli(["assignment", "dispatch"], {
+          ...reviewer(roleTask),
+          ...(isWriter(roleTask) ? { ownershipPaths: [`src/${roleTask}.ts`] } : {}),
+        }),
+      )
       expect(names.has(String(dispatched.agent)), String(dispatched.agent)).toBe(true)
       expect(dispatched).not.toHaveProperty("model")
     }
@@ -217,7 +218,7 @@ describe("dispatch, record and reconcile under the codex host", () => {
     const dispatched = data(await cli(["assignment", "dispatch"], writer))
     const id = String(dispatched.id)
     const profile = String(dispatched.agent)
-    expect(profile).toBe("holyagent-worker-implementation")
+    expect(profile).toBe("holyagent-default-writer")
 
     const wrong = await cli([
       "assignment",
@@ -226,13 +227,13 @@ describe("dispatch, record and reconcile under the codex host", () => {
       "--agent",
       "019a-7c3e-agent",
       "--type",
-      "holyagent-reviewer-code",
+      "holyagent-default-reader",
     ])
     expect(wrong.code).toBe(2)
     // Codex launches the profile, so that is the name the refusal gives, and no Claude agent's.
-    expect(wrong.stderr).toContain(`launch ${profile}`)
+    expect(wrong.stderr).toContain(profile)
     expect(wrong.stderr).not.toContain("holyagent:")
-    expect(wrong.stderr).not.toContain("default-writer")
+    expect(wrong.stderr).not.toMatch(/(?<!holyagent-)default-writer/)
 
     expect(
       data(

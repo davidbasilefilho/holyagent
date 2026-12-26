@@ -601,7 +601,7 @@ GitHub's branch protection applies in every case. If a push is refused, the root
 
 ## Pi
 
-Pi gets the same root, the 18 specialists and the skills, as a Pi package ([components](components.md), [Pi overview](../pi/README.md)). T3 Code is the interface: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees. Pi runs on Node.js. The CLI prefers Bun and falls back to Node, so Bun is recommended but not required.
+Pi gets the same root, the ten specialists and the skills, as a Pi package ([components](components.md), [Pi overview](../pi/README.md)). T3 Code is the interface: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees. Pi runs on Node.js. The CLI prefers Bun and falls back to Node, so Bun is recommended but not required.
 
 **Start working.** In T3 Code, enable the Pi provider (setup does that), start a thread on it and set its access mode to Full access. In Supervised and Auto-accept edits, HolyAgent warns you, because every tool call would ask for approval, those of background specialists included ([why](../pi/t3-code.md#full-access-is-required)). If the provider is not signed in, or does not list a model you need, your first prompt shows a one-line notice with the fix.
 

@@ -4,9 +4,9 @@ HolyAgent gives each piece of work a model and an effort that fit it: a cheap, q
 
 You do not have to configure anything. The recommendation is a starting point, and the root can go lighter or heavier when the work calls for it. What backs each choice is in [Routing evidence](../reference/routing-evidence.md).
 
-## On Claude Code
+## Tiers and kinds
 
-A specialist is a **kind** of agent at a **tier**. The kind says what it may do, and the tier says how hard it thinks.
+A specialist is a **kind** of agent at a **tier**. The kind says what it may do, and the tier says how hard it thinks. Claude Code, Pi and Codex have the same ones.
 
 | Kind        | What it may do                                                               |
 | ----------- | ---------------------------------------------------------------------------- |
@@ -15,15 +15,22 @@ A specialist is a **kind** of agent at a **tier**. The kind says what it may do,
 | `visual`    | What a writer does, and drive a browser or the screen                        |
 | `inspector` | Drive a browser or the screen and read files, with no edit tool and no shell |
 
-| Tier      | Model and effort | Good for                                                                                                                                              |
-| --------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `light`   | Sonnet at low    | Bounded work that is easy to check: a lookup, an edit at listed places, a build, a capture                                                            |
-| `default` | Opus at low      | Ordinary work that needs judgment: implementation, debugging, a review, research, visual work                                                         |
-| `heavy`   | Opus at high     | Work that repays more thought: a design with trade-offs, a subtle bug across parts, a review where a miss is costly, an open-ended performance target |
+| Tier      | On Claude Code | Good for                                                                                                                                              |
+| --------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `light`   | Sonnet at low  | Bounded work that is easy to check: a lookup, an edit at listed places, a build, a capture                                                            |
+| `default` | Opus at low    | Ordinary work that needs judgment: implementation, debugging, a review, research, visual work                                                         |
+| `heavy`   | Opus at high   | Work that repays more thought: a design with trade-offs, a subtle bug across parts, a review where a miss is costly, an open-ended performance target |
 
-That makes ten agents, launched as `holyagent:<tier>-<kind>`, for example `holyagent:default-writer`. `visual` and `inspector` have no light tier. [The evidence](../reference/routing-evidence.md#claude-code) says how far the numbers support these choices.
+That makes ten agents. The name to launch is `holyagent:default-writer` on Claude Code, `default-writer` on Pi and `holyagent-default-writer` on Codex. The brief says which role the agent takes. `visual` and `inspector` have no light tier. [The evidence](../reference/routing-evidence.md#claude-code) says how far the numbers support these choices.
 
 A reviewer of interfaces is always an inspector, so it cannot change what it judges. Launching Reviewer.visual as any other kind is refused.
+
+### Which model a tier runs on Pi and Codex
+
+- **On Pi, the role decides.** The root passes a model and a thinking level with each launch, and `assignment dispatch` prints the ones of the Assignment's role: your [`pi.routes`](../pi/configuration.md#keys-and-defaults) entry, or else the [default of the provider](../pi/providers.md#routing). The tier picks the agent. To go heavier, the root launches the `heavy` agent on the same model, one thinking level up.
+- **On Codex, the agent decides.** Its file in the Codex home fixes the model and the effort, so dispatch prints neither. The light agents run GPT-6.2 Sol at `medium`, the visual ones and inspectors Sol at `xhigh`, and the others GPT-6.3 Astra at `xhigh`. `default` and `heavy` are the same there for now ([why](../reference/routing-evidence.md#native-codex)).
+
+Neither needs a second provider or subscription. One difference is worth knowing: Codex cannot take the edit tools away from an agent, so a reader and an inspector there are only told not to edit.
 
 ### How the root chooses
 
@@ -35,7 +42,11 @@ The root delegates a piece when it is long enough or separate enough to be worth
 
 ### If a script names an old agent
 
-HolyAgent used to ship an agent per role, such as `worker-implementation`. Old records with those names still work, and dispatch prints the agent to use now. A workflow script or a direct call that names one gets Claude Code's unknown-agent error; change the name to the one dispatch prints. Pi and Codex still have one agent per role.
+HolyAgent used to ship an agent per role, such as `worker-implementation`. Old records with those names still work, and dispatch prints the agent to use now. A workflow script or a direct call that names one is refused; change the name to the one dispatch prints. What else changes depends on the host:
+
+- **Claude Code** answers with its own unknown-agent error.
+- **Pi** says which agent replaced it. Your `pi.routes` entries need no change, because they are named after roles. An agent file of your own that replaces one of HolyAgent's, such as `.pi/agents/worker-implementation.md`, no longer does: rename it to `default-writer.md`, and it then serves every role that agent takes.
+- **Codex** keeps the old profiles until you run `holyagent setup codex` again, and dispatch reminds you to. Setup then writes the new ones and removes each old one that is as it wrote it. It keeps one you edited, and tells you which profile to move your changes to.
 
 ## Change the model
 
@@ -57,7 +68,7 @@ A member's model is never chosen by the council. It is the one that member's own
 | `review`          | The matching reviewer: the Assignment's own role when it is a review, `Reviewer.visual` for `Worker.visual`, and `Reviewer.code` for everything else |
 | `opine`           | The root                                                                                                                                             |
 
-Claude Code answers from its tiers, with Opus at `high` for the root. Pi answers from `pi.routes`, its enabled providers and `pi.profile`. Codex answers from its own route table (`packages/core/src/pi/codex/routes.ts`), always in the `normal` profile. A role with no route gets that integration's default.
+Claude Code answers from its tiers, with Opus at `high` for the root. Pi answers from `pi.routes`, its enabled providers and `pi.profile`. Codex answers from the row of the role in its route table (`packages/core/src/pi/codex/routes.ts`), always in the `normal` profile. A role with no route gets that integration's default.
 
 While the council is on, `plan` and `assignment dispatch` print the members that take part as `council`, and the ones left out, with the reason, as `councilSkipped` ([the CLI](agent-cli-output.md#the-council)). [The council page](council.md) explains how a member runs.
 

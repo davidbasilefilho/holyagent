@@ -1,6 +1,5 @@
 import { CODEX_WORDS } from "../../../core/src/domain/host.ts"
-import { ROUTES, type Route } from "../../../core/src/domain/route.ts"
-import { instructionsDirectory } from "../../../runtime/src/instructions/skills.ts"
+import { type AgentKind, BASE_AGENTS } from "../../../core/src/domain/route.ts"
 import {
   SPECIALIST_SKILL_TIMING,
   type SkillAccess,
@@ -21,7 +20,7 @@ import { specialistFiles } from "../../claude/src/agents.ts"
 export const CODEX_FAMILY = "gpt-6.2"
 
 /**
- * How a Codex role reaches a HolyAgent skill: by name from the skill list Codex builds from the
+ * How a Codex agent reaches a HolyAgent skill: by name from the skill list Codex builds from the
  * plugin's `skills/` folder, which carries each skill's description and file.
  */
 export const CODEX_SKILLS: SkillAccess = {
@@ -234,52 +233,55 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   ],
 }
 
-/** What a read-only role's instructions say about project files, since its profile has no tool list. */
+/**
+ * What a read-only agent's instructions say about project files, since its profile has no tool
+ * list.
+ */
 const READ_ONLY_RULE =
   "Inspect and report without editing project files; build output, caches and temporary files from checks are fine."
 
-/** The mobile capture line of both visual roles, which names a tool that only one host provides. */
+/**
+ * The mobile capture line of the agents that inspect renders, which names a tool that only one host
+ * provides.
+ */
 const MOBILE = replace(
   "- Mobile: the simulator or emulator screenshot tools the host provides, with taps and typing through the `agent-device` CLI. Report them as blocked when device access is not enabled.",
   "- Mobile: the simulator or emulator screenshot and input tools the session provides. Report them as blocked when device access is not enabled.",
 )
 
-/**
- * What Codex words differently in the specialists' files: the search rule, the reviewer's fallback
- * for a shell it has, and the mobile capture line of the visual roles. The method of each role is
- * in the `methods` skill, which is worded for both hosts, so no role text needs an edit. Keyed by
- * the agent, or `*` for every specialist.
- */
-const SPECIALIST_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
-  "*": [
-    SEARCH,
-    // A Codex profile restricts no tool, so a reviewer has a shell and falls back to the diff file
-    // only where it cannot run a check.
-    replace(
-      "Without a shell, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.",
-      "Where you cannot run a check, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.",
-    ),
-  ],
-  "reviewer-visual": [MOBILE],
-  "worker-visual": [MOBILE],
-}
+/** What Codex words differently in every specialist's text. */
+const SHARED_EDITS: ReadonlyArray<Edit> = [
+  SEARCH,
+  // A Codex profile restricts no tool, so a reviewer has a shell and falls back to the diff file
+  // only where it cannot run a check.
+  replace(
+    "Without a shell, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.",
+    "Where you cannot run a check, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.",
+  ),
+]
+
+const LEAD = "Your brief names the role and the focus of the Assignment."
 
 /**
- * What Codex words differently in the text of one route, by the route's mutability. A Codex profile
- * restricts no tool, and the role files of Pi and Claude hold a read-only role to its tool list
- * instead of a sentence, so every read-only role gets that sentence from its profile's
- * instructions, and a writer's diff file is no longer said to serve a reviewer without a shell.
+ * A Codex profile restricts no tool: it cannot carry a tool list, and Codex ignores a
+ * `sandbox_mode` in it, since a subagent inherits the session's sandbox
+ * (https://developers.openai.com/codex/subagents, "Custom agent file schema"). The agent files of
+ * Claude Code and Pi hold a read-only agent to its tool list, so on Codex a sentence does it.
  */
-const routeEdits = (route: Route): ReadonlyArray<Edit> => {
-  if (route.mutability === "ScopedWrite")
-    return [
-      replace(
-        "so a reviewer without a shell can read the change.",
-        "so a reviewer can read the change from that file.",
-      ),
-    ]
-  const lead = `You are the holyagent ${route.agent} specialist. Independence: ${route.independence}.`
-  return [replace(lead, `${lead} ${READ_ONLY_RULE}`)]
+const READ_ONLY = replace(LEAD, `${LEAD} ${READ_ONLY_RULE}`)
+
+/** A writer's diff file is not said to serve a reviewer without a shell, since every one has it. */
+const DIFF_FILE = replace(
+  "so a reviewer without a shell can read the change.",
+  "so a reviewer can read the change from that file.",
+)
+
+/** What Codex words differently in the text of each kind of agent, after {@link SHARED_EDITS}. */
+const KIND_EDITS: Readonly<Record<AgentKind, ReadonlyArray<Edit>>> = {
+  reader: [READ_ONLY],
+  writer: [DIFF_FILE],
+  visual: [DIFF_FILE, MOBILE],
+  inspector: [READ_ONLY, MOBILE],
 }
 
 /**
@@ -305,51 +307,28 @@ export const codexRootText = (): string => {
 }
 
 /**
- * The `developer_instructions` of each Codex profile, by agent: the specialist prompt the Claude
- * generator builds for every host (the shared conduct, the conditional sections and the owned-skill
- * router) from the GPT-6.2 files, with the Codex edits of each.
- */
-export const codexSpecialistTexts = async (): Promise<ReadonlyMap<string, string>> => {
-  checkEditKeys(SPECIALIST_EDITS, ["*", ...ROUTES.map(({ agent }) => agent)], "agents")
-  const routes = new Map(ROUTES.map((route) => [route.agent, route]))
-  const files = await specialistFiles({
-    instructions: instructionsDirectory(CODEX_FAMILY),
-    skills: CODEX_SKILLS,
-    path: (route) => route.agent,
-    head: () => "",
-    runtime: () => "",
-  })
-  return new Map(
-    files.map(({ path, content }): [string, string] => {
-      const route = routes.get(path)
-      if (route === undefined) throw new Error(`Codex instructions: no route for ${path}`)
-      return [
-        path,
-        `${apply(content.trim(), `specialist ${path}`, [
-          ...(SPECIALIST_EDITS["*"] ?? []),
-          ...routeEdits(route),
-          ...(SPECIALIST_EDITS[path] ?? []),
-        ])}\n`,
-      ]
-    }),
-  )
-}
-
-/**
  * The generated instruction files of a Codex profile, as paths below `packages/runtime/src/setup/
- * codex/instructions/`: `root.md` and one `<agent>.md` for each specialist. `mise run build` writes
- * them and a test compares them with a fresh assembly.
+ * codex/instructions/`: `root.md` and one `<agent>.md` for each base agent, its
+ * `developer_instructions`. An agent's text is the one the Claude generator builds for every host
+ * from the GPT-6.2 files, with the Codex edits. `mise run build` writes them and a test compares
+ * them with a fresh assembly.
  */
 export const codexInstructionFiles = async (): Promise<
   ReadonlyArray<{ readonly path: string; readonly content: string }>
-> => {
-  const texts = await codexSpecialistTexts()
-  return [
-    { path: "root.md", content: codexRootText() },
-    ...ROUTES.map(({ agent }) => {
-      const content = texts.get(agent)
-      if (content === undefined) throw new Error(`Codex instructions: no text for ${agent}`)
-      return { path: `${agent}.md`, content }
-    }),
-  ]
-}
+> => [
+  { path: "root.md", content: codexRootText() },
+  ...(
+    await specialistFiles({
+      family: () => CODEX_FAMILY,
+      skills: CODEX_SKILLS,
+      path: ({ name }) => `${name}.md`,
+      head: () => "",
+    })
+  ).map(({ path, content }, index) => ({
+    path,
+    content: `${apply(content.trim(), `specialist ${path}`, [
+      ...SHARED_EDITS,
+      ...KIND_EDITS[BASE_AGENTS[index]!.kind],
+    ])}\n`,
+  })),
+]

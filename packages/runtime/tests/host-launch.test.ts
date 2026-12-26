@@ -97,7 +97,7 @@ describe("a launch on Pi or Codex is printed with that host's model and effort",
       join(home, ".holyagent", "config.json"),
       JSON.stringify({ pi: { provider: "openai-codex" } }),
     )
-    const id = await recorded("pi", "pi:abc123", "--type", "worker-implementation")
+    const id = await recorded("pi", "pi:abc123", "--type", "default-writer")
     const ran = { model: "openai-codex/gpt-6.3-astra", effort: "xhigh" }
     expect(await printed("pi", id)).toEqual(
       everywhere(`default-writer ${ran.model} ${ran.effort}`, {
@@ -113,7 +113,7 @@ describe("a launch on Pi or Codex is printed with that host's model and effort",
 
   test("Codex: what the installed profile pins, edited or not", async () => {
     await installProfiles()
-    const id = await recorded("codex", CODEX_AGENT, "--type", "holyagent-worker-implementation")
+    const id = await recorded("codex", CODEX_AGENT, "--type", "holyagent-default-writer")
     expect(await printed("codex", id)).toEqual(
       everywhere("default-writer gpt-6.3-astra xhigh", {
         tier: "default",
@@ -126,6 +126,46 @@ describe("a launch on Pi or Codex is printed with that host's model and effort",
     await installProfiles((content) => content.replace('"gpt-6.3-astra"', '"gpt-6.1-terra"'))
     await cli("codex", ["assignment", "record", id, "--agent", "another-agent"])
     expect((await printed("codex", id)).show).toBe("gpt-6.1-terra xhigh")
+  })
+
+  test("Codex: a home set up before the base agents launches and records its old role profile", async () => {
+    await Bun.write(
+      join(home, ".codex", "agents", "holyagent-worker-implementation.toml"),
+      'name = "holyagent-worker-implementation"\nmodel = "gpt-6.1-terra"\nmodel_reasoning_effort = "high"\n',
+    )
+    await cli("codex", ["intent", "create"], { objective: "Parse" })
+    const dispatched = await cli("codex", ["assignment", "dispatch"], {
+      roleTask: "Worker.implementation",
+      objective: "Build the parser",
+      criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
+      ownershipPaths: ["src/parser.ts"],
+    })
+    expect(dispatched["agent"]).toBe("holyagent-worker-implementation")
+    expect(dispatched["note"]).toContain("holyagent setup codex")
+    const id = String(dispatched["id"])
+    await cli("codex", [
+      "assignment",
+      "record",
+      id,
+      "--agent",
+      CODEX_AGENT,
+      "--type",
+      "holyagent-worker-implementation",
+    ])
+    expect((await printed("codex", id)).full).toMatchObject({
+      host: "codex",
+      model: "gpt-6.1-terra",
+      effort: "high",
+    })
+    // Once setup has written the base agents, they are what a dispatch names.
+    await installProfiles()
+    const next = await cli("codex", ["assignment", "dispatch"], {
+      roleTask: "Reviewer.code",
+      objective: "Review the parser",
+      criteria: [{ text: "sound", blocking: true, dimension: "behavior" }],
+    })
+    expect(next["agent"]).toBe("holyagent-default-reader")
+    expect(next).not.toHaveProperty("note")
   })
 
   test("a model nothing states is unknown, not the Claude tier's", async () => {
@@ -142,11 +182,11 @@ describe("a launch on Pi or Codex is printed with that host's model and effort",
         model: "unknown",
         effort: "unknown",
       })
-    const pi = await recorded("pi", "pi:abc123", "--type", "worker-implementation")
+    const pi = await recorded("pi", "pi:abc123", "--type", "default-writer")
     expect(await printed("pi", pi)).toEqual(unknown("pi"))
     await rm(join(project, ".holyagent"), { recursive: true, force: true })
     // No profile is installed in this Codex home.
-    const codex = await recorded("codex", CODEX_AGENT, "--type", "holyagent-worker-implementation")
+    const codex = await recorded("codex", CODEX_AGENT, "--type", "holyagent-default-writer")
     expect(await printed("codex", codex)).toEqual(unknown("codex"))
   })
 

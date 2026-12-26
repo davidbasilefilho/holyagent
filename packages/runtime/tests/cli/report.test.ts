@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 
 import {
-  dispatchedCall,
+  dispatchedCalls,
   dispatchPrompt,
   piJournalReports,
   piRecordReports,
@@ -19,25 +19,33 @@ const lines = (...entries: ReadonlyArray<unknown>) =>
 const packageKey = (fields: ReadonlyArray<string | null>): string =>
   createHash("sha256").update(JSON.stringify(fields)).digest("hex").slice(0, 32)
 
-const AGENT = "holyagent:worker-implementation"
+const AGENT = "default-writer"
 const BRIEF = "/clone/.git/holyagent/briefs/assignment-a.md"
 const first = assignment({ id: "assignment-a" })
 /** What a Claude dispatch prints for the route of `first`. */
 const LAUNCH = { model: "sonnet", effort: "high" }
 const second = assignment({ id: "assignment-b", roleTask: "Reviewer.code" })
 
-describe("dispatchedCall", () => {
+describe("dispatchedCalls", () => {
   test("keys the call a pi script makes from the dispatch: prompt, label, agent, model, effort", () => {
     const prompt =
-      "Role: Worker.implementation (holyagent:worker-implementation). Assignment: assignment-a.\nRead the brief at /clone/.git/holyagent/briefs/assignment-a.md with the read tool and follow it as your full task."
+      "Role: Worker.implementation (default-writer). Assignment: assignment-a.\nRead the brief at /clone/.git/holyagent/briefs/assignment-a.md with the read tool and follow it as your full task."
     expect(dispatchPrompt(first, AGENT, BRIEF, PI_WORDS)).toBe(prompt)
-    expect(dispatchedCall(first, AGENT, BRIEF, LAUNCH)).toEqual({
+    expect(dispatchedCalls(first, BRIEF, LAUNCH)[0]).toEqual({
+      id: "assignment-a",
+      key: packageKey([prompt, "assignment-a", "sonnet", AGENT, "high", null, null, null]),
+    })
+  })
+
+  test("keys the same call under the old role name too, for a run of an earlier version", () => {
+    const old = "worker-implementation"
+    expect(dispatchedCalls(first, BRIEF, LAUNCH)).toContainEqual({
       id: "assignment-a",
       key: packageKey([
-        prompt,
+        dispatchPrompt(first, old, BRIEF, PI_WORDS),
         "assignment-a",
         "sonnet",
-        "worker-implementation",
+        old,
         "high",
         null,
         null,
@@ -49,32 +57,27 @@ describe("dispatchedCall", () => {
   test("hashes the model and effort the dispatch printed, null when it printed none", () => {
     const prompt = dispatchPrompt(first, AGENT, BRIEF, PI_WORDS)
     const keyFor = (model: string | null, effort: string | null) =>
-      packageKey([prompt, "assignment-a", model, "worker-implementation", effort, null, null, null])
-    expect(
-      dispatchedCall(first, AGENT, BRIEF, { model: "kimi-coding/kimi-for-coding", effort: "max" })
-        .key,
-    ).toBe(keyFor("kimi-coding/kimi-for-coding", "max"))
-    expect(dispatchedCall(first, AGENT, BRIEF, {}).key).toBe(keyFor(null, null))
+      packageKey([prompt, "assignment-a", model, AGENT, effort, null, null, null])
+    const keyOf = (launch: { readonly model?: string; readonly effort?: string }) =>
+      dispatchedCalls(first, BRIEF, launch)[0]?.key
+    expect(keyOf({ model: "kimi-coding/kimi-for-coding", effort: "max" })).toBe(
+      keyFor("kimi-coding/kimi-for-coding", "max"),
+    )
+    expect(keyOf({})).toBe(keyFor(null, null))
   })
 
-  test("differs per Assignment and per route", () => {
-    const keys = [
-      dispatchedCall(first, AGENT, BRIEF, LAUNCH).key,
-      dispatchedCall(second, "holyagent:reviewer-code", BRIEF, LAUNCH).key,
-    ]
-    expect(new Set(keys).size).toBe(2)
+  test("differs per Assignment and per agent name", () => {
+    const keys = [first, second].flatMap((item) =>
+      dispatchedCalls(item, BRIEF, LAUNCH).map(({ key }) => key),
+    )
+    expect(new Set(keys).size).toBe(4)
   })
 })
 
 describe("piJournalReports", () => {
   const calls = [
-    dispatchedCall(first, AGENT, BRIEF, LAUNCH),
-    dispatchedCall(
-      second,
-      "holyagent:reviewer-code",
-      "/clone/.git/holyagent/briefs/assignment-b.md",
-      LAUNCH,
-    ),
+    ...dispatchedCalls(first, BRIEF, LAUNCH).slice(0, 1),
+    ...dispatchedCalls(second, "/clone/.git/holyagent/briefs/assignment-b.md", LAUNCH).slice(0, 1),
   ]
   const source = "/tmp/wf_0123456789ab.workflow.jsonl"
   const run = (journal: string) => Effect.runPromise(piJournalReports(journal, source, calls))
@@ -122,7 +125,7 @@ describe("piRecordReports", () => {
     timestamp: "2026-11-08T10:00:00.000Z",
     data: {
       id,
-      type: "worker-implementation",
+      type: "default-writer",
       description: "assignment-a",
       status: "completed",
       result: `report of ${id}`,

@@ -12,7 +12,7 @@ import { type AgentHost, CLAUDE_WORDS, type HostWords, PI_WORDS } from "../domai
 import { normalizedKey } from "../domain/key.ts"
 import { methodLine } from "../domain/methods.ts"
 import { WHOLE_TREE } from "../domain/paths.ts"
-import { agentFor, isHeadlessScreenAgent, routeFor, type ScreenForm } from "../domain/route.ts"
+import { isHeadlessScreenAgent, routeFor, screenAgent, type ScreenForm } from "../domain/route.ts"
 import {
   decodePiJournal,
   type ExpectedCall,
@@ -513,30 +513,35 @@ export const journalResults = (journal: string, source: string) =>
   })
 
 /**
- * The key an Assignment's dispatched call has in a `@tintinweb/pi-subagents` workflow journal: the
- * prompt that {@link dispatchPrompt} prints for the pi host (`agent` is the namespaced agent it
- * names, `briefPath` the brief file it points at), the Assignment id as the label, the route's
- * agent (the Claude slug without its namespace, which the Pi package ships under that name, and
- * with `-screen` (`-headless-screen` on a `headless` machine) for an Assignment that carries the
- * screen capability), and the model and effort as the dispatch printed them (`launch`, see
- * `launchesOf`). The script passes no isolation, gate, resume or schema.
+ * The keys an Assignment's dispatched call can have in a `@tintinweb/pi-subagents` workflow
+ * journal, made of the prompt that {@link dispatchPrompt} prints for the pi host (it names the agent
+ * and the brief file, `briefPath`), the Assignment id as the label, the agent (with the screen
+ * suffix of the machine's `form` for an Assignment that carries the screen capability), and the
+ * model and effort as the dispatch printed them (`launch`, see `launchesOf`). The script passes no
+ * isolation, gate, resume or schema. The first key names the role's base agent; the second names
+ * the agent after the role, as a run of an earlier version did.
  */
-export const dispatchedCall = (
+export const dispatchedCalls = (
   assignment: Assignment,
-  agent: string,
   briefPath: string,
   launch: Launch,
   form: ScreenForm = "normal",
-): ExpectedCall => ({
-  id: assignment.id,
-  key: journalKey({
-    prompt: dispatchPrompt(assignment, agent, briefPath, PI_WORDS),
-    label: assignment.id,
-    model: launch.model,
-    agentType: agentFor(routeFor(assignment.roleTask), assignment.screen, form),
-    effort: launch.effort,
-  }),
-})
+): ReadonlyArray<ExpectedCall> => {
+  const route = routeFor(assignment.roleTask)
+  return [route.baseAgent, route.agent].map((name) => {
+    const agent = assignment.screen === true ? screenAgent(name, form) : name
+    return {
+      id: assignment.id,
+      key: journalKey({
+        prompt: dispatchPrompt(assignment, agent, briefPath, PI_WORDS),
+        label: assignment.id,
+        model: launch.model,
+        agentType: agent,
+        effort: launch.effort,
+      }),
+    }
+  })
+}
 
 /**
  * The reports a pi source yields and the entries or agents that yield none, as `reports` lists
@@ -557,7 +562,7 @@ const refused = (_hint: string) => (error: InvalidPiRecord) =>
 
 /**
  * The reports of a `<run id>.workflow.jsonl` of `@tintinweb/pi-subagents`: each entry whose key is
- * that of a dispatched call in `calls` (see {@link dispatchedCall}) gives the report of its
+ * that of a dispatched call in `calls` (see {@link dispatchedCalls}) gives the report of its
  * Assignment. An entry that failed, has no text or matches no call is listed as `<run id>#<index>
  * failed|empty|unmatched`, since the journal carries no label to say more.
  */

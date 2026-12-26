@@ -52,6 +52,7 @@ import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
+  CODEX_REPLACED_PROFILES,
   codexHolyAgentOnlyMarketplaceFiles,
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
@@ -1360,6 +1361,14 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       return yield* fail(`Kept edited or unowned legacy skill ${name}. Review it before migrating.`)
     retired.push({ path, content })
   }
+  // The profile an earlier version wrote for each role. One that is as setup wrote it goes, and one
+  // that is not stays as the user's own file, since HolyAgent no longer launches it.
+  const replaced: Array<CodexAsset & { readonly by: string; readonly owned: boolean }> = []
+  for (const [path, by] of Object.entries(CODEX_REPLACED_PROFILES)) {
+    const content = yield* read(home, path)
+    if (content !== undefined)
+      replaced.push({ path, content, by, owned: digest(content) === receipt.files[path] })
+  }
   const beforePlugin = [...pluginAssets, ...retired]
   yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
   const receiptText = (preserveDelegation: boolean) =>
@@ -1410,6 +1419,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       migration?.after,
       retired,
       assets.map(({ path, before, content }) => [path, before, content]),
+      replaced,
     ]),
   )
   if (options.expectedPlan !== undefined && options.expectedPlan !== fingerprint)
@@ -1467,6 +1477,11 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             ? "+ Codex AGENTS.md: keep user instructions and write one managed block"
             : `+ Codex asset: ${path}`,
       ),
+    ...replaced.map(({ path, by, owned }) =>
+      owned
+        ? `- Codex ${path}: replaced by ${by}, since agents are now named by tier and kind and the brief names the role`
+        : `~ Codex ${path}: kept (not as setup wrote it), but HolyAgent now launches ${by}; carry over what you need and delete this file`,
+    ),
     ...(assets.some(({ rootAction }) => rootAction === "leave")
       ? [
           "~ Codex AGENTS.md: kept existing instructions unchanged; the old managed block could not be updated safely.",
@@ -1591,10 +1606,13 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
         )
           return yield* fail(`Profile changed during setup: ${join(home, "config.toml")}`)
         if (options.expectedPlan !== undefined)
-          for (const asset of assets)
-            if ((yield* read(home, asset.path)) !== asset.before)
+          for (const { path, before } of [
+            ...assets,
+            ...replaced.map(({ path, content }) => ({ path, before: content })),
+          ])
+            if ((yield* read(home, path)) !== before)
               return yield* fail(
-                `Profile changed during setup: ${join(home, asset.path)}. Review it again.`,
+                `Profile changed during setup: ${join(home, path)}. Review it again.`,
               )
         if (retired.length > 0) yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
         for (const asset of retired) {
@@ -1681,6 +1699,8 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           )
           lines.push(`+ Codex instructions: backup saved in ${backupFile}`)
         }
+        for (const { path, content, owned } of replaced)
+          if (owned) yield* dropOwnedFile(home, path, content, "during setup")
         yield* checkPluginTree(home, sourceRoot, pluginAssets, true)
         yield* store(home, receiptFile, beforeReceipt, nextReceipt)
       }),
@@ -1876,10 +1896,11 @@ const dropOwnedFile = Effect.fn("dropOwnedCodexSetupFile")(function* (
   home: string,
   relativePath: string,
   expected: string,
+  during: string = WHILE_OFF,
 ) {
   const path = yield* inside(home, relativePath)
   if ((yield* read(home, relativePath)) !== expected)
-    return yield* fail(`Profile changed ${WHILE_OFF}: ${path}`)
+    return yield* fail(`Profile changed ${during}: ${path}`)
   yield* io(path, () => rm(path))
   // Take the folders setup made too while they are empty, but only in HolyAgent's own `holyagent`
   // folder: `agents/` is Codex's, and an empty one may be the user's.

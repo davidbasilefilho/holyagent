@@ -128,7 +128,7 @@ test.skipIf(process.platform === "win32")("setup rejects symlinked role director
     await symlink(scratch, join(home, "agents"), "dir")
     const problem = await Effect.runPromise(Effect.flip(plan(home)))
     expect(problem.detail).toContain(join(home, "agents"))
-    await expect(lstat(join(scratch, "holyagent-reviewer-code.toml"))).rejects.toMatchObject({
+    await expect(lstat(join(scratch, "holyagent-default-reader.toml"))).rejects.toMatchObject({
       code: "ENOENT",
     })
   }),
@@ -202,7 +202,7 @@ test.skipIf(native === undefined)(
       const prompt = await $`${native} debug prompt-input ${"Check the scope"}`.env(env).quiet()
       expect(prompt.text()).toContain("holyagent:babysit")
       expect(prompt.text()).toContain("If you are a specialist, stay in your assigned scope")
-      const role = join(home, "agents", "holyagent-reviewer-code.toml")
+      const role = join(home, "agents", "holyagent-default-reader.toml")
       await Bun.write(role, "# manual override\n")
       expect(await Effect.runPromise(Effect.flip(runSetup("0.4.0")))).toMatchObject({
         detail: expect.stringContaining("unowned Codex setup file"),

@@ -203,7 +203,7 @@ describe("Pi policy routes", () => {
   })
   test("declared model capabilities do not enable disabled search tools", async () => {
     const config = await decode({ pi: { profile: "fast", features: { web: false } } })
-    expect(toolArgs(config, "Librarian.lookup").tools).not.toContain("moonshot_search")
-    expect(toolArgs(config, "Librarian.lookup").tools).not.toContain("web_search")
+    expect(toolArgs(config, "reader").tools).not.toContain("moonshot_search")
+    expect(toolArgs(config, "reader").tools).not.toContain("web_search")
   })
 })

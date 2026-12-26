@@ -33,6 +33,7 @@ import {
   AgentKind,
   agentFor,
   agentsFor,
+  isAgentFor,
   isWriter,
   LaunchEffort,
   routeFor,
@@ -59,12 +60,12 @@ import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { councilFor } from "./council.ts"
-import { hostRoute } from "./host-route.ts"
+import { codexAgent, hostRoute } from "./host-route.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
 import {
   acceptanceFrom,
   briefText,
-  dispatchedCall,
+  dispatchedCalls,
   dispatchPrompt,
   journalResults,
   piJournalReports,
@@ -388,12 +389,17 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               )
               if ("over" in attempt) return { over: attempt.over, assignments: [assignment] }
               const started = attempt.started
-              const agentName = agentFor(
-                routeFor(assignment.roleTask),
-                assignment.screen,
-                context.execution.screenForm,
-              )
-              const agent = launchedAgent(context.host, agentName)
+              const role = routeFor(assignment.roleTask)
+              const { agent, note } =
+                context.host === "codex"
+                  ? yield* codexAgent(role, context.env)
+                  : {
+                      agent: launchedAgent(
+                        context.host,
+                        agentFor(role, assignment.screen, context.execution.screenForm),
+                      ),
+                      note: undefined,
+                    }
               const firstPass = context.firstPass?.[assignment.roleTask]
               if (
                 context.host === "pi" &&
@@ -425,6 +431,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   (context.host === "pi" && source?.config.pi.enable === false)
                     ? {}
                     : launch,
+                ...(note === undefined ? {} : { note }),
               }
             }),
           )
@@ -512,21 +519,17 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
           const route = routeFor(found.roleTask)
           if ("agent" in request) {
             const agent = request.agent
-            const launchable = agentsFor(route, found.screen)
             if (
               request.type !== undefined &&
-              !launchable.includes(agentTypeName(request.type, context.host))
+              !isAgentFor(route, found.screen, agentTypeName(request.type, context.host))
             )
               return yield* new InvalidDraft({
-                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${
-                  // Codex runs the role's profile only, under the name setup writes for it, and
-                  // Claude Code ships no agent under the role's own name.
-                  context.host === "codex"
-                    ? launchedAgent("codex", route.agent)
-                    : launchable
-                        .filter((name) => context.host !== "claude" || name !== route.agent)
-                        .join(" or ")
-                }`,
+                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(
+                  route,
+                  found.screen,
+                )
+                  .map((name) => launchedAgent(context.host, name))
+                  .join(" or ")}`,
               })
             const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))
             const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/")
@@ -571,7 +574,7 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
                       type: request.type,
                       effort: request.effort,
                       host: context.host,
-                      route: yield* hostRoute(context.host, found, root, context.env),
+                      route: yield* hostRoute(context.host, found, root, context.env, request.type),
                     },
                     snapshot.specialists.find((entry) => entry.agentId === request.agent),
                   ),
@@ -857,7 +860,7 @@ export const reports = (context: Context, input: typeof schemas.reports.Encoded)
             projectDirectories: [stateDirectory(root)],
             env: context.env,
           })
-          const calls = yield* Effect.forEach(snapshot.project.assignments, (item) =>
+          const calls = (yield* Effect.forEach(snapshot.project.assignments, (item) =>
             Effect.gen(function* () {
               const route = routeModel(settings.config, item.roleTask, {
                 screen: item.screen === true,
@@ -870,15 +873,9 @@ export const reports = (context: Context, input: typeof schemas.reports.Encoded)
                     : {}
                   : { model: selected.model, effort: selected.effort }
               const path = yield* artifactFile(context, root, directory, "briefs", item.id)
-              return dispatchedCall(
-                item,
-                agentFor(routeFor(item.roleTask), item.screen, context.execution.screenForm),
-                path,
-                launch,
-                context.execution.screenForm,
-              )
+              return dispatchedCalls(item, path, launch, context.execution.screenForm)
             }),
-          )
+          )).flat()
           found = yield* piJournalReports(text, source, calls)
         }
         yield* requireCapability(context, "assignment.reports")

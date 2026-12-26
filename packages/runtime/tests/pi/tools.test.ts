@@ -11,7 +11,7 @@ import {
 import { piPackages } from "@holyagent/core/config/packages.ts"
 import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
-import { RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
+import type { AgentKind } from "@holyagent/core/domain/route.ts"
 import {
   BILLION_CONTEXT_GUARDRAILS_FILE,
   BILLION_CONTEXT_GUARDRAILS_OFF,
@@ -47,63 +47,45 @@ const NO_WEB_PROVIDER: ProviderProfile = { ...PROVIDERS["kimi-coding-global"], w
 const READ = ["read", "grep", "find", "ls", "multi_grep", "ffgrep", "fffind", "fff-multi-grep"]
 const MOONSHOT = ["moonshot_search", "moonshot_fetch"]
 // What @ff-labs/pi-fff registers, under Pi's own names in override mode and under its own otherwise
-// (the default mode, --fff-mode, PI_FFF_MODE, a working directory it does not index); every role has them.
+// (the default mode, --fff-mode, PI_FFF_MODE, a working directory it does not index); every kind has them.
 const FFF_TOOLS = ["grep", "find", "multi_grep", "ffgrep", "fffind", "fff-multi-grep"]
 const WEB_KIT = ["web_search", "web_fetch"]
-// Pi offers `powershell` beside `bash` on Windows; a role has both or neither.
+// Pi offers `powershell` beside `bash` on Windows; a kind has both or neither.
 const SHELLS = ["bash", "powershell"]
 
-/** The decided `--tools` allowlist of each specialist with the default config, before `codemode`. */
-const EXPECTED: Readonly<Record<RoleTask, ReadonlyArray<string>>> = {
-  "Explorer.map": READ,
-  "Explorer.lookup": READ,
-  "Explorer.trace": READ,
-  "Librarian.lookup": [...READ, ...MOONSHOT],
-  "Librarian.research": [...READ, ...MOONSHOT],
-  "Worker.mechanical": [...READ, "write", "edit", ...SHELLS],
-  "Worker.implementation": [...READ, "write", "edit", ...SHELLS],
-  "Worker.integration": [...READ, "write", "edit", ...SHELLS],
-  "Worker.debugging": [...READ, "write", "edit", ...SHELLS],
-  "Worker.operations": [...READ, ...SHELLS],
-  "Worker.validation": [...READ, ...SHELLS],
-  "Worker.visual": [...READ, "write", "edit", ...SHELLS, ...T3_VISUAL_TOOLS, ...COMPUTER_USE_TOOLS],
-  "Reviewer.visual": [...READ, ...T3_VISUAL_TOOLS, ...COMPUTER_USE_TOOLS],
-  "Reviewer.code": [...READ, ...SHELLS],
-  "Reviewer.testing": [...READ, ...SHELLS],
-  "Reviewer.audit": READ,
-  "Reviewer.security": READ,
-  "Reviewer.artifact": READ,
+const WRITE = ["write", "edit"]
+
+/** The decided `--tools` allowlist of each kind of agent with the default config, before `codemode`. */
+const EXPECTED: Readonly<Record<AgentKind, ReadonlyArray<string>>> = {
+  reader: [...READ, ...SHELLS, ...MOONSHOT],
+  writer: [...READ, ...WRITE, ...SHELLS],
+  visual: [...READ, ...WRITE, ...SHELLS, ...T3_VISUAL_TOOLS, ...COMPUTER_USE_TOOLS],
+  inspector: [...READ, ...T3_VISUAL_TOOLS, ...COMPUTER_USE_TOOLS],
 }
+const KINDS = Object.keys(EXPECTED) as ReadonlyArray<AgentKind>
+const VISUAL: ReadonlyArray<AgentKind> = ["visual", "inspector"]
 
 describe("toolArgs for the specialists", () => {
-  test.each(RoleTask.literals)("%s gets the decided allowlist", (role) => {
-    expect(toolArgs(DEFAULT_CONFIG, role).tools).toEqual([...EXPECTED[role], "codemode"])
+  test.each(KINDS)("a %s gets the decided allowlist", (kind) => {
+    expect(toolArgs(DEFAULT_CONFIG, kind).tools).toEqual([...EXPECTED[kind], "codemode"])
   })
 
-  test("the write tools a role lacks are excluded, and only those", () => {
-    for (const role of RoleTask.literals) {
-      const { tools, excludeTools } = toolArgs(DEFAULT_CONFIG, role)
-      expect(excludeTools).toEqual(
-        ["write", "edit", ...SHELLS].filter((tool) => !tools.includes(tool)),
-      )
-    }
-    expect(toolArgs(DEFAULT_CONFIG, "Explorer.map").excludeTools).toEqual([
-      "write",
-      "edit",
-      ...SHELLS,
-    ])
-    expect(toolArgs(DEFAULT_CONFIG, "Worker.validation").excludeTools).toEqual(["write", "edit"])
-    expect(toolArgs(DEFAULT_CONFIG, "Worker.implementation").excludeTools).toEqual([])
+  test("the write tools a kind lacks are excluded, and only those", () => {
+    const excluded = (kind: AgentKind) => toolArgs(DEFAULT_CONFIG, kind).excludeTools
+    expect(excluded("reader")).toEqual(WRITE)
+    expect(excluded("inspector")).toEqual([...WRITE, ...SHELLS])
+    expect(excluded("writer")).toEqual([])
+    expect(excluded("visual")).toEqual([])
   })
 
   test("argv renders --tools, then --exclude-tools only when something is excluded", () => {
-    expect(toolArgs(DEFAULT_CONFIG, "Explorer.map").argv).toEqual([
+    expect(toolArgs(withFeatures({ web: false }), "reader").argv).toEqual([
       "--tools",
-      "read,grep,find,ls,multi_grep,ffgrep,fffind,fff-multi-grep,codemode",
+      "read,grep,find,ls,multi_grep,ffgrep,fffind,fff-multi-grep,bash,powershell,codemode",
       "--exclude-tools",
-      "write,edit,bash,powershell",
+      "write,edit",
     ])
-    expect(toolArgs(DEFAULT_CONFIG, "Worker.implementation").argv).toEqual([
+    expect(toolArgs(DEFAULT_CONFIG, "writer").argv).toEqual([
       "--tools",
       "read,grep,find,ls,multi_grep,ffgrep,fffind,fff-multi-grep,write,edit,bash,powershell,codemode",
     ])
@@ -171,11 +153,11 @@ describe("toolArgs for the root", () => {
     expect(on.tools).toEqual(["+codemode", ...FFF_TOOLS.map((name) => `+${name}`)])
     expect(off.tools).toEqual(["+codemode"])
     expect(off.excludeTools).toEqual([])
-    for (const role of RoleTask.literals)
-      expect(toolArgs(DEFAULT_CONFIG, role).tools).toEqual([
-        ...toolArgs(withFeatures({ fff: false }), role).tools.slice(0, 4),
+    for (const kind of KINDS)
+      expect(toolArgs(DEFAULT_CONFIG, kind).tools).toEqual([
+        ...toolArgs(withFeatures({ fff: false }), kind).tools.slice(0, 4),
         ...FFF_TOOLS.filter((name) => name !== "grep" && name !== "find"),
-        ...toolArgs(withFeatures({ fff: false }), role).tools.slice(4),
+        ...toolArgs(withFeatures({ fff: false }), kind).tools.slice(4),
       ])
   })
 
@@ -190,10 +172,11 @@ describe("toolArgs for the root", () => {
   })
 })
 
-describe("the web tools of the Librarian roles", () => {
+describe("the web tools of a reader", () => {
   test("a root provider without native search does not silently select fallback", () => {
-    expect(toolArgs(DEFAULT_CONFIG, "Librarian.lookup", NO_WEB_PROVIDER).tools).toEqual([
+    expect(toolArgs(DEFAULT_CONFIG, "reader", NO_WEB_PROVIDER).tools).toEqual([
       ...READ,
+      ...SHELLS,
       ...MOONSHOT,
       "codemode",
     ])
@@ -202,8 +185,9 @@ describe("the web tools of the Librarian roles", () => {
 
   test("pi-web-kit selected in config.json is loaded and its tools are named", () => {
     const config = withFeatures({ web: "pi-web-kit" })
-    expect(toolArgs(config, "Librarian.research").tools).toEqual([
+    expect(toolArgs(config, "reader").tools).toEqual([
       ...READ,
+      ...SHELLS,
       ...MOONSHOT,
       ...WEB_KIT,
       "codemode",
@@ -211,27 +195,27 @@ describe("the web tools of the Librarian roles", () => {
     expect(piPackages(config)).toContain(piPackageSource("pi-web-kit"))
   })
 
-  test("web off gives the Librarian roles no web tool and loads no web package", () => {
+  test("web off gives a reader no web tool and loads no web package", () => {
     const config = withFeatures({ web: false })
-    expect(toolArgs(config, "Librarian.research").tools).toEqual([...READ, "codemode"])
+    expect(toolArgs(config, "reader").tools).toEqual([...READ, ...SHELLS, "codemode"])
     expect(piPackages(config)).not.toContain(piPackageSource("pi-web-kit"))
   })
 })
 
 describe("the feature switches and the tool arguments", () => {
-  test("mcp off starts every process with --no-mcp and names no MCP tool for the visual roles", () => {
+  test("mcp off starts every process with --no-mcp and names no MCP tool for the visual kinds", () => {
     const config = withFeatures({ mcp: false })
     for (const args of Object.values(allToolArgs(config))) {
       expect(args.noMcp).toBe(true)
       expect(args.argv.at(-1)).toBe("--no-mcp")
       expect(args.tools.some((tool) => tool.startsWith("mcp__"))).toBe(false)
     }
-    expect(toolArgs(config, "Reviewer.visual").tools).toEqual([...READ, "codemode"])
+    expect(toolArgs(config, "inspector").tools).toEqual([...READ, "codemode"])
   })
 
   test("computerUse off drops the computer-use tools and its package, and nothing else", () => {
     const config = withFeatures({ computerUse: false })
-    expect(toolArgs(config, "Worker.visual").tools).toEqual([
+    expect(toolArgs(config, "visual").tools).toEqual([
       ...READ,
       "write",
       "edit",
@@ -239,11 +223,7 @@ describe("the feature switches and the tool arguments", () => {
       ...T3_VISUAL_TOOLS,
       "codemode",
     ])
-    expect(toolArgs(config, "Reviewer.visual").tools).toEqual([
-      ...READ,
-      ...T3_VISUAL_TOOLS,
-      "codemode",
-    ])
+    expect(toolArgs(config, "inspector").tools).toEqual([...READ, ...T3_VISUAL_TOOLS, "codemode"])
     expect(piPackages(config)).not.toContain("npm:@amaster.ai/pi-computer-use@0.1.38")
   })
 
@@ -474,31 +454,31 @@ describe("the T3 Code tools the root keeps off", () => {
 describe("toolArgs with the screen capability", () => {
   const SCREEN = [...BROWSE_TOOLS, ...T3_PREVIEW_TOOLS]
 
-  test("a screen assignment adds browse and T3 preview for any role but no desktop grant", () => {
-    for (const role of RoleTask.literals) {
-      const plain = toolArgs(DEFAULT_CONFIG, role).tools
-      const screen = toolArgs(DEFAULT_CONFIG, role, undefined, { screen: true }).tools
+  test("a screen assignment adds browse and T3 preview for any kind but no desktop grant", () => {
+    for (const kind of KINDS) {
+      const plain = toolArgs(DEFAULT_CONFIG, kind).tools
+      const screen = toolArgs(DEFAULT_CONFIG, kind, undefined, { screen: true }).tools
       const added = screen.filter((tool) => !plain.includes(tool))
-      // The visual roles already have their own desktop grant and T3 tools.
-      const visual = routeFor(role).capabilities.includes("VisualInspection")
-      expect(added.toSorted(), role).toEqual((visual ? BROWSE_TOOLS : SCREEN).toSorted())
-      for (const tool of SCREEN) expect(screen, role).toContain(tool)
+      // A visual agent and an inspector already have their own desktop grant and T3 tools.
+      const visual = VISUAL.includes(kind)
+      expect(added.toSorted(), kind).toEqual((visual ? BROWSE_TOOLS : SCREEN).toSorted())
+      for (const tool of SCREEN) expect(screen, kind).toContain(tool)
       expect(
         screen.some((tool) => COMPUTER_USE_TOOLS.includes(tool)),
-        role,
+        kind,
       ).toBe(visual)
-      expect(screen.at(-1), role).toBe("codemode")
-      // Only the screen tools differ, and the write tools stay as the role decides.
+      expect(screen.at(-1), kind).toBe("codemode")
+      // Only the screen tools differ, and the write tools stay as the kind decides.
       expect(
         screen.filter((tool) => plain.includes(tool)),
-        role,
+        kind,
       ).toEqual([...plain])
     }
   })
 
   test("a capability that is off, or whose switch is off, adds none of its tools", () => {
     const tools = (features: Partial<Config["pi"]["features"]>) =>
-      toolArgs(withFeatures(features), "Worker.implementation", undefined, { screen: true }).tools
+      toolArgs(withFeatures(features), "writer", undefined, { screen: true }).tools
     expect(tools({ computerUse: false })).not.toContain("computer_use_*")
     expect(tools({ browserUse: false })).not.toContain("mcp__browse__*")
     expect(tools({ mcp: false }).some((tool) => tool.startsWith("mcp__t3"))).toBe(false)
@@ -508,34 +488,34 @@ describe("toolArgs with the screen capability", () => {
     expect(tools({ mcp: true })).toContain("mcp__browse__*")
   })
 
-  test("the headless form grants browser-use's exec and screenshot tools, never its login, and no computer-use or browse tool, whatever the role", () => {
-    for (const role of RoleTask.literals) {
-      const screen = toolArgs(DEFAULT_CONFIG, role, undefined, {
+  test("the headless form grants browser-use's exec and screenshot tools, never its login, and no computer-use or browse tool, whatever the kind", () => {
+    for (const kind of KINDS) {
+      const screen = toolArgs(DEFAULT_CONFIG, kind, undefined, {
         screen: true,
         form: "headless",
       }).tools
       for (const tool of [...BROWSER_USE_TOOLS, ...T3_PREVIEW_TOOLS])
-        expect(screen, role).toContain(tool)
-      expect(screen, role).not.toContain("mcp__browser_use__browser_login")
-      expect(screen, role).not.toContain("mcp__browser_use__*")
+        expect(screen, kind).toContain(tool)
+      expect(screen, kind).not.toContain("mcp__browser_use__browser_login")
+      expect(screen, kind).not.toContain("mcp__browser_use__*")
       expect(
         screen.some((tool) => BROWSE_TOOLS.includes(tool)),
-        role,
+        kind,
       ).toBe(false)
-      // Not even a visual role, whose own tools they are in the normal form: a headless machine has
+      // Not even a visual kind, whose own tools they are in the normal form: a headless machine has
       // no desktop.
       expect(
         screen.some((tool) => COMPUTER_USE_TOOLS.includes(tool)),
-        role,
+        kind,
       ).toBe(false)
     }
   })
 
-  test("without the capability the form changes nothing but a visual role's computer-use tools", () => {
-    for (const role of RoleTask.literals) {
-      const normal = toolArgs(DEFAULT_CONFIG, role).tools
-      const headless = toolArgs(DEFAULT_CONFIG, role, undefined, { form: "headless" }).tools
-      expect(headless, role).toEqual(normal.filter((tool) => !COMPUTER_USE_TOOLS.includes(tool)))
+  test("without the capability the form changes nothing but a visual kind's computer-use tools", () => {
+    for (const kind of KINDS) {
+      const normal = toolArgs(DEFAULT_CONFIG, kind).tools
+      const headless = toolArgs(DEFAULT_CONFIG, kind, undefined, { form: "headless" }).tools
+      expect(headless, kind).toEqual(normal.filter((tool) => !COMPUTER_USE_TOOLS.includes(tool)))
     }
   })
 

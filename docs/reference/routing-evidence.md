@@ -175,14 +175,17 @@ The two levels failed on different cases, one run each, and both failed two runs
 
 ## Native Codex
 
-The role files of native Codex (`agents/holyagent-*.toml`) are written from the Codex route table, so they run the first table of the [per-role records](#per-role-records). They use the model names of Pi, on the assumption that Codex has the same ones, because the catalog we checked lists no models.
+On native Codex the file of an agent (`agents/holyagent-<tier>-<kind>.toml`) fixes its model and effort, and one file serves several roles. So each agent runs the row of one role in the first table of the [per-role records](#per-role-records): the role that makes up most of its work. No number here is new. The files use the model names of Pi, on the assumption that Codex has the same ones, because the catalog we checked lists no models.
 
-| Roles                                               | Model and effort | Why                                                                                                                       |
-| --------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| The root and the eight engineering and review roles | Astra, xhigh     | [The maintainer's choice](#gpt-63-astra), with the effort from FrontierCode                                               |
-| The six light roles                                 | Sol, medium      | 38.29 on FrontierCode for $0.0211445, which is 1,811 points per dollar. No step up buys as much (medium to high buys 183) |
-| `Worker.visual`, `Reviewer.visual`                  | Sol, xhigh       | E5 has Sol 1752 against Terra 1691, and E6 1865 against 1742. Both have Sol at max only, so nothing moves the effort      |
-| `Librarian.research`, `Reviewer.artifact`           | Terra, xhigh     | E10 has Terra 1450 against Sol 1436, a tie, and Terra costs $0.0204994 against $0.0327062 at xhigh                        |
+| Agents                                               | Model and effort | Row used                                                                                                            | Why                                                                                                                       |
+| ---------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `light-reader`, `light-writer`                       | Sol, medium      | `Explorer.lookup`, `Worker.mechanical`                                                                              | 38.29 on FrontierCode for $0.0211445, which is 1,811 points per dollar. No step up buys as much (medium to high buys 183) |
+| The `default` and `heavy` readers and writers        | Astra, xhigh     | `Reviewer.code` and `Reviewer.security` for the readers, `Worker.implementation` and `Worker.debugging` for writers | [The maintainer's choice](#gpt-63-astra), with the effort from FrontierCode                                               |
+| The `default` and `heavy` visual ones and inspectors | Sol, xhigh       | `Worker.visual`, `Reviewer.visual`                                                                                  | E5 has Sol 1752 against Terra 1691, and E6 1865 against 1742. Both have Sol at max only, so nothing moves the effort      |
+
+**`default` and `heavy` run the same on Codex for now.** The table has nothing above `xhigh`, because `max` is never chosen, so there is no stronger row for `heavy` to take. The two names stay apart, so that `heavy` can move when the evidence separates them.
+
+**Three roles run on another row than on Pi.** `Reviewer.audit` goes to `light-reader`, as on Claude Code, and so to Sol at medium. `Librarian.research` and `Reviewer.artifact` share `default-reader` with the code reviews, and so run Astra and not Terra. On Pi each launch names its model, so all three keep their own rows there.
 
 **The root-only mode is different.** This optional mode (`CODEX_ROOT_ONLY_MODEL` and `CODEX_ROOT_ONLY_EFFORT`) runs `gpt-6.2-sol` at `xhigh`. Its audited catalog, 0.172.0, lists Sol and not Astra. It stays on Sol until the catalog is audited again on Codex 0.177.0 or later ([Codex setup](../../packages/integrations/codex/README.md)). The root boards do show that effort matters there: Terra has 1240 at max against 1119 at medium, and GPT-6.1 Sol 1282 against 1222.
 
@@ -193,7 +196,7 @@ The role files of native Codex (`agents/holyagent-*.toml`) are written from the 
 
 ## GPT-6.3 Astra
 
-GPT-6.3 Astra (`gpt-6.3-astra`, released 2026-12-11) runs the root and the eight engineering and review roles on Codex, both native and through Pi's `openai-codex` provider: `Explorer.trace`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Reviewer.code`, `Reviewer.testing`, `Reviewer.audit` and `Reviewer.security`. It is the only tier of 6.3. The other roles stay on GPT-6.2 Sol and GPT-6.1 Terra.
+GPT-6.3 Astra (`gpt-6.3-astra`, released 2026-12-11) runs the root and eight engineering and review roles through Pi's `openai-codex` provider: `Explorer.trace`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Reviewer.code`, `Reviewer.testing`, `Reviewer.audit` and `Reviewer.security`. The other roles stay on GPT-6.2 Sol and GPT-6.1 Terra. On native Codex it runs the `default` and `heavy` readers and writers ([Native Codex](#native-codex)). It is the only tier of 6.3.
 
 **The model is the maintainer's choice, not the data's.** The rules need an index at max, and Astra has none, because Scale has not published its SWE-Atlas-QnA score. The arena boards were read before its release.
 
@@ -215,7 +218,7 @@ What is known about it, all from the refresh of 2026-12-22:
 **What you need to run it:**
 
 - **Pi 1.10.0 or later.** The 1.8.0 catalog does not list it, and the check at launch then says the model is missing. Update Pi, or name another model for the role in `pi.routes`.
-- **Codex CLI 0.177.0 or later** for native Codex, because the role files name the model.
+- **Codex CLI 0.177.0 or later** for native Codex, because the agent files name the model.
 
 It gets the instructions of the `gpt-6.2` family, which serve both Astra and Sol ([providers](../pi/providers.md#codex-openai-codex)).
 
@@ -294,7 +297,7 @@ The `fast` profile follows from these rows. It moves heavy specialists to the pr
 
 <!-- generated:records start -->
 
-#### Pi, provider `openai-codex`, and native Codex (`agents/*.toml` runs the same rows)
+#### Pi, provider `openai-codex`, whose rows native Codex's profiles run too, one for each base agent
 
 | Role                  | Model         | Effort | Boards       | Quality                                         | Cost                    | Arithmetic                                   |
 | --------------------- | ------------- | ------ | ------------ | ----------------------------------------------- | ----------------------- | -------------------------------------------- |

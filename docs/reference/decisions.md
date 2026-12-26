@@ -23,7 +23,7 @@ Many of the reasons come from **the audit**. HolyClaude, the project before this
 
 ### Ten base agents, shaped for each task
 
-On Claude Code there are ten base agents: four capabilities in up to three tiers.
+There are ten base agents, the same on Claude Code, Pi and Codex: four capabilities in up to three tiers.
 
 | Capability  | What it can do                                                | Tiers                 |
 | ----------- | ------------------------------------------------------------- | --------------------- |
@@ -36,7 +36,8 @@ There used to be a fixed agent for each of the eighteen roles. The root had to f
 
 - **The capability is the boundary.** Someone who judges a render takes the inspector, never the visual agent, because a reviewer that can write could change what it judges.
 - **The old names are gone.** They stayed for one version as aliases, and every session paid for listing them. Old records still read, and `assignment dispatch` prints the base agent for them.
-- **Pi and Codex** keep one agent for each role: eighteen specialists with a fixed effort.
+- **Each host gives a tier its model in its own way.** Claude Code's agent files name a model and an effort. On Pi the launch passes them, from the route of the Assignment's role, so `pi.routes` means what it always did. On Codex each agent's profile fixes them, from a row the route table already had ([Native Codex](routing-evidence.md#native-codex)). No host needs a second subscription, and no number was invented for a tier.
+- **Codex cannot hold a reader back.** An agent file there cannot limit the tools or the sandbox ([custom agents](https://developers.openai.com/codex/subagents), read 2026-12-26), so a reader and an inspector are told not to edit. On Claude Code and Pi they have no edit tool.
 
 ### Which model each tier runs
 

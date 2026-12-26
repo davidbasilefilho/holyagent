@@ -14720,7 +14720,11 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
   model: TIER_MODELS[tier],
   effort: TIER_EFFORTS[tier]
 })));
-var baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name);
+var baseAgentNamed = (name) => {
+  const plain = name.replace(/(?:-headless)?-screen$/, "");
+  const current = BASE_AGENT_ALIASES[plain] ?? plain;
+  return BASE_AGENTS.find((agent) => agent.name === current);
+};
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
   host: Literals(INTEGRATIONS),
@@ -14736,52 +14740,35 @@ var Independence = Literals([
   "DependenciesTerminal",
   "IndependentReview"
 ]);
-var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
-var spec = (role, task, tier, mutability, independence, capabilities = []) => ({ role, task, tier, mutability, independence, capabilities });
-var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
+var spec = (role, task, tier, agentKind, independence) => ({ role, task, tier, agentKind, independence });
+var EDITING = new Set(["writer", "visual"]);
 var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "light", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "light", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "default", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "light", "ReadOnly", "DisjointWrites", [
-    "Search"
-  ]),
-  "Librarian.research": spec("Librarian", "research", "default", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "light", "ScopedWrite", "DisjointWrites", [
-    "Write"
-  ]),
-  "Worker.implementation": spec("Worker", "implementation", "default", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "light", "ScopedWrite", "DisjointWrites", [
-    "Shell"
-  ]),
-  "Worker.validation": spec("Worker", "validation", "light", "ReadOnly", "DependenciesTerminal", [
-    "Shell"
-  ]),
-  "Worker.debugging": spec("Worker", "debugging", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "default", "ScopedWrite", "DisjointWrites", [
-    "Write",
-    "VisualInspection"
-  ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "default", "ReadOnly", "IndependentReview", [
-    "VisualInspection"
-  ]),
-  "Reviewer.code": spec("Reviewer", "code", "default", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "default", "ReadOnly", "IndependentReview", [
-    "Shell"
-  ]),
-  "Reviewer.audit": spec("Reviewer", "audit", "light", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "heavy", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "ReadOnly", "IndependentReview")
+  "Explorer.map": spec("Explorer", "map", "light", "reader", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "light", "reader", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "default", "reader", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "light", "reader", "DisjointWrites"),
+  "Librarian.research": spec("Librarian", "research", "default", "reader", "DependenciesTerminal"),
+  "Worker.mechanical": spec("Worker", "mechanical", "light", "writer", "DisjointWrites"),
+  "Worker.implementation": spec("Worker", "implementation", "default", "writer", "DisjointWrites"),
+  "Worker.integration": spec("Worker", "integration", "default", "writer", "DependenciesTerminal"),
+  "Worker.operations": spec("Worker", "operations", "light", "writer", "DisjointWrites"),
+  "Worker.validation": spec("Worker", "validation", "light", "reader", "DependenciesTerminal"),
+  "Worker.debugging": spec("Worker", "debugging", "default", "writer", "DependenciesTerminal"),
+  "Worker.visual": spec("Worker", "visual", "default", "visual", "DisjointWrites"),
+  "Reviewer.visual": spec("Reviewer", "visual", "default", "inspector", "IndependentReview"),
+  "Reviewer.code": spec("Reviewer", "code", "default", "reader", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "default", "reader", "IndependentReview"),
+  "Reviewer.audit": spec("Reviewer", "audit", "light", "reader", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "heavy", "reader", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "reader", "IndependentReview")
 };
 var routeFor = (roleTask) => {
   const own = SPECS[roleTask];
-  const kind = kindOf(own);
   return {
     roleTask,
     agent: `${own.role}-${own.task}`.toLowerCase(),
-    agentKind: kind,
-    baseAgent: `${own.tier}-${kind}`,
+    baseAgent: `${own.tier}-${own.agentKind}`,
+    mutability: EDITING.has(own.agentKind) ? "ScopedWrite" : "ReadOnly",
     model: TIER_MODELS[own.tier],
     effort: TIER_EFFORTS[own.tier],
     ...own
@@ -14789,15 +14776,15 @@ var routeFor = (roleTask) => {
 };
 var SCREEN_AGENT_SUFFIX = "-screen";
 var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
-var agentFor = (route, screen, form = "normal") => screen === true ? `${route.agent}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}` : route.agent;
-var agentsFor = (route, screen) => screen === true ? [agentFor(route, true, "normal"), agentFor(route, true, "headless")] : [
-  route.agent,
-  ...BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).map(({ name }) => name)
-];
+var screenAgent = (name, form) => `${name}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}`;
+var formsOf = (name, screen) => screen === true ? [screenAgent(name, "normal"), screenAgent(name, "headless")] : [name];
+var agentFor = (route, screen, form = "normal") => screen === true ? screenAgent(route.baseAgent, form) : route.baseAgent;
+var agentsFor = (route, screen) => BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).flatMap(({ name }) => formsOf(name, screen));
+var isAgentFor = (route, screen, agent) => agentsFor(route, screen).includes(agent) || formsOf(route.agent, screen).includes(agent);
 var isHeadlessScreenAgent = (agent) => agent?.endsWith(HEADLESS_SCREEN_AGENT_SUFFIX) === true;
 var ROUTES = RoleTask.literals.map(routeFor);
 var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
-var isWriter = (roleTask) => SPECS[roleTask].mutability === "ScopedWrite";
+var isWriter = (roleTask) => EDITING.has(SPECS[roleTask].agentKind);
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 
 init_dist();
@@ -15728,7 +15715,7 @@ var CAPABILITIES = [
   {
     name: "subagents",
     feature: "subagents",
-    description: "Runs the 18 specialists as subagents (@tintinweb/pi-subagents)",
+    description: "Runs the specialists as subagents (@tintinweb/pi-subagents)",
     skills: [],
     applicability: "root",
     defaultOn: true,
@@ -17401,7 +17388,7 @@ var PI_WORDS = {
   recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
   reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
   agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
+  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the role (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
 };
 var CODEX_WORDS = {
   workflowsUnavailable: "Codex has no workflow tool",
@@ -17410,10 +17397,10 @@ var CODEX_WORDS = {
   confirmGone: "wait_agent or transcript",
   recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
   agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
+  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort of its tier and kind, so no model or effort is given to spawn_agent"
 };
 var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
-var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
+var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${agentName}`;
 
 init_dist();
 
@@ -22363,9 +22350,23 @@ var CodexProfile = Struct({
   model: optionalKey2(Text),
   model_reasoning_effort: optionalKey2(Text)
 });
-var codexRoute = (agent, env) => gen2(function* () {
-  const home = firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join23(nativeUserHome(env), ".codex");
-  const text = yield* readText(join23(home, "agents", `${launchedAgent("codex", agent)}.toml`));
+var codexProfile = (launched, env) => readText(join23(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join23(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`));
+var codexAgent = (route, env) => {
+  const agent = launchedAgent("codex", route.baseAgent);
+  const earlier = launchedAgent("codex", route.agent);
+  return gen2(function* () {
+    if ((yield* codexProfile(agent, env)) !== undefined)
+      return { agent };
+    if ((yield* codexProfile(earlier, env)) === undefined)
+      return { agent };
+    return {
+      agent: earlier,
+      note: `This Codex home still has the profiles of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup codex\` and start a new Codex session to get it.`
+    };
+  }).pipe(orElseSucceed2(() => ({ agent })));
+};
+var codexRoute = (launched, env) => gen2(function* () {
+  const text = yield* codexProfile(launched, env);
   if (text === undefined)
     return {};
   const profile = yield* tryPromise2(() => parseToml(text)).pipe(flatMap2(decodeUnknownEffect2(CodexProfile)));
@@ -22374,9 +22375,9 @@ var codexRoute = (agent, env) => gen2(function* () {
     ...profile.model_reasoning_effort === undefined ? {} : { effort: profile.model_reasoning_effort }
   };
 });
-var hostRoute = (host, assignment, root, env) => {
+var hostRoute = (host, assignment, root, env, type) => {
   if (host === "codex")
-    return codexRoute(routeFor(assignment.roleTask).agent, env).pipe(orElseSucceed2(() => ({})));
+    return (type === undefined ? codexAgent(routeFor(assignment.roleTask), env).pipe(map5(({ agent }) => agent)) : succeed6(launchedAgent("codex", agentTypeName(type, "codex")))).pipe(flatMap2((launched) => codexRoute(launched, env)), orElseSucceed2(() => ({})));
   if (host !== "pi")
     return succeed6({});
   const intended = assignment.specialist?.intendedLaunch;
@@ -22946,16 +22947,22 @@ var journalResults = (journal, source) => gen2(function* () {
   }
   return results;
 });
-var dispatchedCall = (assignment, agent, briefPath, launch, form = "normal") => ({
-  id: assignment.id,
-  key: journalKey({
-    prompt: dispatchPrompt(assignment, agent, briefPath, PI_WORDS),
-    label: assignment.id,
-    model: launch.model,
-    agentType: agentFor(routeFor(assignment.roleTask), assignment.screen, form),
-    effort: launch.effort
-  })
-});
+var dispatchedCalls = (assignment, briefPath, launch, form = "normal") => {
+  const route = routeFor(assignment.roleTask);
+  return [route.baseAgent, route.agent].map((name) => {
+    const agent = assignment.screen === true ? screenAgent(name, form) : name;
+    return {
+      id: assignment.id,
+      key: journalKey({
+        prompt: dispatchPrompt(assignment, agent, briefPath, PI_WORDS),
+        label: assignment.id,
+        model: launch.model,
+        agentType: agent,
+        effort: launch.effort
+      })
+    };
+  });
+};
 var refused = (_hint) => (error) => new InvalidDraft({ message: error.message });
 var piJournalReports = (journal, source, calls) => decodePiJournal(journal, source).pipe(mapError2(refused("Pass the <run id>.workflow.jsonl of the workflow run, unedited.")), map5((entries) => {
   const { reports, notReported } = matchJournal(entries, calls);
@@ -23155,8 +23162,11 @@ var dispatch2 = (context, input) => gen2(function* () {
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
-      const agentName = agentFor(routeFor(assignment.roleTask), assignment.screen, context.execution.screenForm);
-      const agent = launchedAgent(context.host, agentName);
+      const role = routeFor(assignment.roleTask);
+      const { agent, note } = context.host === "codex" ? yield* codexAgent(role, context.env) : {
+        agent: launchedAgent(context.host, agentFor(role, assignment.screen, context.execution.screenForm)),
+        note: undefined
+      };
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
@@ -23171,7 +23181,8 @@ var dispatch2 = (context, input) => gen2(function* () {
         workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
-        launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
+        launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
+        ...note === undefined ? {} : { note }
       };
     }));
     if ("over" in result)
@@ -23209,10 +23220,9 @@ var record3 = (context, input) => gen2(function* () {
     const route = routeFor(found.roleTask);
     if ("agent" in request) {
       const agent = request.agent;
-      const launchable = agentsFor(route, found.screen);
-      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type, context.host)))
+      if (request.type !== undefined && !isAgentFor(route, found.screen, agentTypeName(request.type, context.host)))
         return yield* new InvalidDraft({
-          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.filter((name) => context.host !== "claude" || name !== route.agent).join(" or ")}`
+          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).map((name) => launchedAgent(context.host, name)).join(" or ")}`
         });
       const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value));
       const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/");
@@ -23228,7 +23238,7 @@ var record3 = (context, input) => gen2(function* () {
         type: request.type,
         effort: request.effort,
         host: context.host,
-        route: yield* hostRoute(context.host, found, root, context.env)
+        route: yield* hostRoute(context.host, found, root, context.env, request.type)
       }, snapshot.specialists.find((entry) => entry.agentId === request.agent))
     } : { launched: false });
   })).pipe(map5(({ assignment }) => assignment)));
@@ -23353,15 +23363,15 @@ var reports = (context, input) => gen2(function* () {
         projectDirectories: [stateDirectory(root)],
         env: context.env
       });
-      const calls = yield* forEach2(snapshot.project.assignments, (item) => gen2(function* () {
+      const calls = (yield* forEach2(snapshot.project.assignments, (item) => gen2(function* () {
         const route = routeModel(settings.config, item.roleTask, {
           screen: item.screen === true
         });
         const selected = item.specialist?.intendedLaunch;
         const launch = selected === undefined ? settings.config.pi.enable ? { model: subagentModel(route), effort: route.thinking } : {} : { model: selected.model, effort: selected.effort };
         const path = yield* artifactFile(context, root, directory, "briefs", item.id);
-        return dispatchedCall(item, agentFor(routeFor(item.roleTask), item.screen, context.execution.screenForm), path, launch, context.execution.screenForm);
-      }));
+        return dispatchedCalls(item, path, launch, context.execution.screenForm);
+      }))).flat();
       found = yield* piJournalReports(text, source, calls);
     }
     yield* requireCapability(context, "assignment.reports");
@@ -27095,8 +27105,8 @@ var build = (tools, excludeTools, noMcp, env) => ({
     ...noMcp ? ["--no-mcp"] : []
   ]
 });
-var has = (capabilities, capability) => capabilities.includes(capability);
-var toolArgs = (config, key, profile = PROVIDERS[config.pi.routes[key].provider ?? primaryProvider(config)], options = {}) => {
+var INSPECTING = new Set(["visual", "inspector"]);
+var toolArgs = (config, key, profile = providerProfile(config), options = {}) => {
   const { features } = config.pi;
   const providers = enabledPiProviders(config);
   const enabled = enabledCapabilities(features, { providers });
@@ -27120,15 +27130,13 @@ var toolArgs = (config, key, profile = PROVIDERS[config.pi.routes[key].provider 
       ...formEnabled.some((capability) => capability.feature === "fff") ? FFF_TOOLS.map((tool) => `+${tool}`) : []
     ], excluded, noMcp, env);
   }
-  const { capabilities, roleTask } = routeFor(key);
   const tools = [
     ...READ_TOOLS,
     ...formEnabled.some((capability) => capability.feature === "fff") ? FFF_TOOLS : [],
-    ...has(capabilities, "Write") ? [...WRITE_TOOLS, ...profile.writeTools] : [],
-    ...has(capabilities, "Shell") || roleTask === "Reviewer.code" ? SHELL_TOOLS : [],
-    ...has(capabilities, "Search") ? webChoice(profile, features.web).tools : [],
-    ...has(capabilities, "VisualInspection") ? formEnabled.flatMap((capability) => capability.tools.visual).filter((tool) => features.mcp || !tool.startsWith("mcp__")) : [],
-    ...has(capabilities, "Search") && features.mcp && features.web !== false ? formEnabled.flatMap((capability) => capability.tools.search ?? []) : [],
+    ...key === "writer" || key === "visual" ? [...WRITE_TOOLS, ...profile.writeTools] : [],
+    ...key === "reader" ? [...SHELL_TOOLS, ...webChoice(profile, features.web).tools] : [],
+    ...INSPECTING.has(key) ? formEnabled.flatMap((capability) => capability.tools.visual).filter((tool) => features.mcp || !tool.startsWith("mcp__")) : [],
+    ...key === "reader" && features.mcp && features.web !== false ? formEnabled.flatMap((capability) => capability.tools.search ?? []) : [],
     ...options.screen === true ? formEnabled.flatMap((capability) => screenTools(capability, options.form ?? "normal")).filter((tool) => features.mcp || !tool.startsWith("mcp__")) : []
   ];
   const unique = [...new Set(tools)];
@@ -39077,84 +39085,75 @@ var OWNED_SKILLS = [
     name: "babysit",
     standalone: "delivery",
     when: "a pull request is open and its checks, reviews, merge or authorized outputs need following: you have just opened or updated it, are about to merge it, or take over someone else's",
-    roles: []
+    kinds: []
   },
   {
     name: "catch-up",
     when: "the user asks to catch up on, resume or check in on earlier work, a task or a pull request",
-    roles: []
+    kinds: []
   },
   {
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["Worker.operations"]
+    kinds: []
   },
   {
     name: "hillclimb",
     standalone: "iteration",
     when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
-    roles: [
-      "Worker.implementation",
-      "Worker.integration",
-      "Worker.debugging",
-      "Worker.operations",
-      "Worker.validation",
-      "Worker.visual",
-      "writer",
-      "visual"
-    ]
+    kinds: ["writer", "visual"]
   },
   {
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["Worker.implementation", "Reviewer.artifact", "writer"]
+    kinds: ["writer"]
   },
   {
     name: "methods",
     when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
-    roles: RoleTask.literals
+    kinds: AgentKind.literals
   },
   {
     name: "orchestration",
     when: "you are about to draft or dispatch the first Assignment of a piece of work, plan parallel writers or a fan-out, choose a route, agent or reviewer, judge a contested finding, write a workflow script, run the first full gate of a change in a repository with no CI, or the user states a limit that holds for the project and not only this task",
-    roles: []
+    kinds: []
   },
   {
     name: "state-mode",
     when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-    roles: []
+    kinds: []
   },
   {
     name: "version-control",
     standalone: "delivery",
     when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work",
-    roles: []
+    kinds: []
   },
   {
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
-    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"]
+    kinds: []
   },
   {
     name: "mobile-design",
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"]
+    kinds: []
   },
   {
     name: "desktop-design",
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
-    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"]
+    kinds: []
   },
   {
     name: "tui-design",
     standalone: "design",
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
-    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"]
+    kinds: []
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
@@ -42304,11 +42303,7 @@ var codexSettings = (config) => {
     rootFamily: root.provider === CODEX_PROVIDER_ID ? codexFamily(root.model) : "gpt-6",
     contextManagement: contextManagementOn(config),
     lunaReserve: config.pi.features.lunaReserve,
-    applyPatchAgents: RoleTask.literals.flatMap((roleTask) => toolArgs(config, roleTask, profile).tools.includes(APPLY_PATCH_TOOL) ? [
-      agentFor(routeFor(roleTask), false),
-      agentFor(routeFor(roleTask), true, "normal"),
-      agentFor(routeFor(roleTask), true, "headless")
-    ] : [])
+    applyPatchKinds: AgentKind.literals.filter((kind) => toolArgs(config, kind, profile).tools.includes(APPLY_PATCH_TOOL))
   };
 };
 var fileFailure = (path) => (cause) => new PatchFileError({ path, reason: cause instanceof Error ? cause.message : String(cause) });
@@ -42328,7 +42323,7 @@ var realPath2 = (path) => suspend2(() => {
   return resolveLinks(path);
 });
 var statsOf = (path) => tryPromise2({ try: () => lstat10(path), catch: fileFailure(path) }).pipe(catch_2((error) => isMissing2(error) ? succeed6(undefined) : fail5(error)));
-var kindOf2 = (path) => statsOf(path).pipe(map5((stats) => stats === undefined ? undefined : stats.isSymbolicLink() ? "link" : "file"));
+var kindOf = (path) => statsOf(path).pipe(map5((stats) => stats === undefined ? undefined : stats.isSymbolicLink() ? "link" : "file"));
 var snapshotOf = (path) => gen2(function* () {
   const stats = yield* statsOf(path);
   if (stats === undefined)
@@ -42346,7 +42341,7 @@ var nodePatchFs = {
   write: (path, text) => tryPromise2({ try: () => writeFileAt(path, text), catch: fileFailure(path) }).pipe(asVoid2),
   remove: (path) => tryPromise2({ try: () => removeFile(path), catch: fileFailure(path) }),
   real: realPath2,
-  kind: kindOf2,
+  kind: kindOf,
   snapshot: snapshotOf,
   restore: (path, saved) => saved.kind === "link" ? tryPromise2({ try: () => removeFile(path), catch: fileFailure(path) }).pipe(catch_2((error) => isMissing2(error) ? void_3 : fail5(error)), andThen2(tryPromise2({ try: () => symlink(saved.target, path), catch: fileFailure(path) }))) : tryPromise2({
     try: () => writeFileAt(path, saved.bytes),
@@ -42629,11 +42624,10 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
   const assignment = yield* findAssignment(snapshot.project, id);
   const route = routeFor(assignment.roleTask);
-  const agents = agentsFor(route, assignment.screen);
   const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host);
-  if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+  if (launchedAs !== undefined && (launched === undefined || !isAgentFor(route, assignment.screen, launched)))
     return yield* new AgentMismatch({
-      expected: agents.join(" or "),
+      expected: agentsFor(route, assignment.screen).join(" or "),
       launched: launchedAs.type
     });
   const profile = launchProfile(route, launchedAs ?? {});
@@ -42666,7 +42660,7 @@ var recordedLaunch = (launch) => {
         effort: launch.effort,
         model: launch.model,
         host: launch.host,
-        route: yield* hostRoute(launch.host, found, root, launch.env)
+        route: yield* hostRoute(launch.host, found, root, launch.env, typeof type === "string" ? type : undefined)
       });
     })));
     const { specialist } = assignment;
@@ -42694,12 +42688,18 @@ var recordedLaunch = (launch) => {
   }));
 };
 
-var SPECIALIST_NAMES = ROUTES.map((route) => route.agent);
-var SCREEN_SPECIALIST_NAMES = ROUTES.flatMap((route) => [
-  agentFor(route, true, "normal"),
-  agentFor(route, true, "headless")
+var SPECIALIST_NAMES = BASE_AGENTS.map(({ name }) => name);
+var SCREEN_SPECIALIST_NAMES = SPECIALIST_NAMES.flatMap((name) => [
+  screenAgent(name, "normal"),
+  screenAgent(name, "headless")
 ]);
 var AGENT_TYPES = [...SPECIALIST_NAMES, ...SCREEN_SPECIALIST_NAMES];
+var kindOfAgent = (agent) => agent === undefined ? undefined : baseAgentNamed(agent)?.kind;
+var EARLIER_AGENT = new RegExp(`(?<![\\w-])(?:${Object.keys(BASE_AGENT_ALIASES).join("|")})(?:-headless-screen|-screen)?(?![\\w-])`, "g");
+var renamedAgents = (text) => [...new Set(text.match(EARLIER_AGENT) ?? [])].map((earlier) => {
+  const role = earlier.replace(/(?:-headless)?-screen$/, "");
+  return ` ${earlier} is now ${BASE_AGENT_ALIASES[role]}${earlier.slice(role.length)}: agents are named by tier and kind, and the brief names the role.`;
+}).join("");
 var isResume = (input) => {
   const { resume } = input;
   return typeof resume === "string" && resume.trim() !== "";
@@ -43900,7 +43900,7 @@ var checkProfileLaunch = (input, cwd, env, available) => gen2(function* () {
     return "The Assignment has no current profiled dispatch. Redispatch it.";
   const form = context.execution.screenForm;
   if (input["subagent_type"] !== agentFor(routeFor(found.roleTask), found.screen, form))
-    return "The Agent role or screen capability does not match the current Assignment. Redispatch it.";
+    return "The Agent type or screen capability does not match the current Assignment. Redispatch it.";
   const { root } = yield* resolveState(cwd, env, "peek", false);
   const { config, written } = yield* loadConfigWithSource({
     projectDirectories: [stateDirectory(root)],
@@ -44152,12 +44152,12 @@ var providerServers = (config, form) => config.pi.features.mcp ? enabledCapabili
   providers: enabledPiProviders(config)
 }).flatMap((capability) => formContent(capability, form)?.providerMcpServers ?? []) : [];
 var GRANTED = {
-  search: "Search",
-  visual: "VisualInspection"
+  search: ["reader"],
+  visual: ["visual", "inspector"]
 };
 var providerServersFor = (agent, servers) => {
-  const route = ROUTES.find((candidate) => agent?.startsWith(candidate.agent) === true);
-  return route === undefined ? [] : servers.filter((server) => server.grantedTo.some((kind) => route.capabilities.includes(GRANTED[kind])));
+  const kind = kindOfAgent(agent);
+  return kind === undefined ? [] : servers.filter(({ grantedTo }) => grantedTo.some((grant) => GRANTED[grant].includes(kind)));
 };
 var registerProviderServers = (register, agent, servers, env) => {
   const outcomes = providerServersFor(agent, servers).map((server) => (env[server.keyEnv] ?? "").trim() === "" ? { name: server.name, failure: `${server.name}: ${server.keyEnv} is not set` } : runSync2(try_2({
@@ -44186,10 +44186,13 @@ var registerProviderServers = (register, agent, servers, env) => {
   };
 };
 init_dist();
-var isScreenAgent = (agent) => agent !== undefined && SCREEN_SPECIALIST_NAMES.includes(agent);
+var isScreenAgent = (agent) => kindOfAgent(agent) !== undefined && agent?.endsWith(SCREEN_AGENT_SUFFIX) === true;
 var screenFormOf = (agent) => isHeadlessScreenAgent(agent) ? "headless" : "normal";
-var desktopAgents = new Set(ROUTES.filter(({ capabilities }) => capabilities.includes("VisualInspection")).flatMap((route) => [route.agent, agentFor(route, true, "normal")]));
-var screenServersFor = (agent, servers) => servers.filter((server) => server.name === CUA_DRIVER_NAME ? agent !== undefined && desktopAgents.has(agent) : isScreenAgent(agent));
+var drivesDesktop = (agent) => {
+  const kind = kindOfAgent(agent);
+  return (kind === "visual" || kind === "inspector") && !isHeadlessScreenAgent(agent);
+};
+var screenServersFor = (agent, servers) => servers.filter((server) => server.name === CUA_DRIVER_NAME ? drivesDesktop(agent) : isScreenAgent(agent));
 var refuseUnassignedDesktop = (event, permitted) => {
   const matches = (patterns) => patterns.some((pattern) => toolMatches(pattern, event.toolName));
   if (matches(LEGACY_COMPUTER_USE_TOOLS))
@@ -44582,7 +44585,7 @@ var CODEMODE_TOOL_NAME = "codemode";
 var childAgent = (sessionName) => {
   const at = sessionName?.indexOf("#") ?? -1;
   const agent = at < 0 ? undefined : sessionName?.slice(0, at);
-  return agent !== undefined && AGENT_TYPES.includes(agent) ? agent : undefined;
+  return kindOfAgent(agent) === undefined ? undefined : agent;
 };
 var PACKAGE_CHILD_NAME = /#[0-9a-f]{8}$/;
 var packageChildName = (sessionName) => sessionName !== undefined && PACKAGE_CHILD_NAME.test(sessionName);
@@ -44607,7 +44610,7 @@ var refuseNonSpecialist = (event) => {
     return;
   return {
     block: true,
-    reason: `${requested === "" ? "No agent type given" : `"${requested}" is not a HolyAgent specialist`}. Use one of: ${SPECIALIST_CHOICES}.`
+    reason: `${requested === "" ? "No agent type given" : `"${requested}" is not a HolyAgent specialist`}.${renamedAgents(requested)} Use one of: ${SPECIALIST_CHOICES}.`
   };
 };
 var WORKFLOW_SPECIALISTS = new Set(AGENT_TYPES);
@@ -44627,7 +44630,7 @@ var refuseNonSpecialistWorkflow = (event) => {
     return succeed6(refuse("A workflow is run only from an inline `script`; a `scriptPath` or a saved `name` cannot be checked."));
   if (!present5(script))
     return succeed6(refuse("No inline `script` given."));
-  return workflowRefusal(script, WORKFLOW_SPECIALISTS, "pi").pipe(map5((why) => why === undefined ? undefined : refuse(`The workflow script is refused: it ${why}.`)));
+  return workflowRefusal(script, WORKFLOW_SPECIALISTS, "pi").pipe(map5((why) => why === undefined ? undefined : refuse(`The workflow script is refused: it ${why}.${renamedAgents(script)}`)));
 };
 var WORKFLOW_NAME_LIMIT = 80;
 var GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -44747,15 +44750,11 @@ var refusePrematureWebFallback = (event, mode, _registered, active) => {
     return { block: true, reason: "Web fallback requires explicit pi-web-kit configuration." };
   return;
 };
-var searchSpecialist = (agent) => ROUTES.some((route) => route.capabilities.includes("Search") && [
-  agentFor(route, false),
-  agentFor(route, true, "normal"),
-  agentFor(route, true, "headless")
-].includes(agent ?? ""));
+var searchSpecialist = (agent) => kindOfAgent(agent) === "reader";
 var refuseUnassignedWebTool = (event, agent) => {
   if (!["moonshot_search", "moonshot_fetch", ...WEB_KIT_TOOLS].includes(event.toolName))
     return;
-  return searchSpecialist(agent) ? undefined : { block: true, reason: "This specialist does not have the Search capability." };
+  return searchSpecialist(agent) ? undefined : { block: true, reason: "Only a reader has the web tools." };
 };
 var requirementsOf = (snapshot) => resolveIntent(snapshot).pipe(map5(({ id, revision, requirements }) => ({ id, revision, requirements })), catchTag2("NoActiveIntent", () => succeed6(undefined)));
 var nodeExecutable = (versions = process.versions, execPath = process.execPath) => versions["bun"] === undefined ? execPath : undefined;
@@ -45240,8 +45239,8 @@ var createExtension = ({
     return notice(T3_ACCESS_NOTICE);
   };
   const activateApplyPatch = (codex) => {
-    const agent = childAgent(pi.getSessionName());
-    if (agent === undefined || !codex.applyPatchAgents.includes(agent))
+    const kind = kindOfAgent(childAgent(pi.getSessionName()));
+    if (kind === undefined || !codex.applyPatchKinds.includes(kind))
       return;
     const reason = runSync2(try_2(() => {
       pi.setActiveTools([...new Set([...pi.getActiveTools(), APPLY_PATCH_TOOL])]);

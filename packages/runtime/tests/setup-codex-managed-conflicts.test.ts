@@ -10,7 +10,7 @@ import { type CodexSetupOptions, setupCodex } from "../src/setup/codex/setup.ts"
 import { CODEX_STARTUP_MARKETPLACE, codexStartupFiles } from "../src/setup/codex/startup.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
-const roleName = "agents/holyagent-reviewer-code.toml"
+const roleName = "agents/holyagent-default-reader.toml"
 
 const probe = async (directory: string, onNativeVersion?: () => void) => {
   const home = join(await realpath(directory), "profile")
@@ -195,6 +195,45 @@ test("receipt absence, role preferences, and a plugin opt-out never become repla
       detail: expect.stringContaining("plugins = false"),
     })
     expect(p.shell.calls).toEqual([])
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("setup replaces the profiles named after a role: an unchanged one goes, an edited or unrecorded one stays and is named", async () => {
+  const fixture = await scratch("holyagent-codex-role-profiles-")
+  try {
+    const p = await probe(fixture.directory)
+    const old = 'name = "holyagent-worker-implementation"\nmodel = "gpt-6.3-astra"\n'
+    const unchanged = "agents/holyagent-worker-implementation.toml"
+    const edited = "agents/holyagent-reviewer-security.toml"
+    const unrecorded = "agents/holyagent-explorer-map.toml"
+    const receipt = join(p.home, "holyagent", "setup-v1.json")
+    const recorded = (await Bun.file(receipt).json()) as { files: Record<string, string> }
+    const digest = Bun.CryptoHasher.hash("sha256", old, "hex")
+    Object.assign(recorded.files, { [unchanged]: digest, [edited]: digest })
+    await Bun.write(receipt, JSON.stringify(recorded))
+    const mine = `${old}model_reasoning_effort = "low"\n`
+    await Bun.write(join(p.home, unchanged), old)
+    await Bun.write(join(p.home, edited), mine)
+    await Bun.write(join(p.home, unrecorded), old)
+    const about = (lines: ReadonlyArray<string>, path: string) =>
+      lines.filter((line) => line.includes(path)).join()
+
+    const preview = await p.setup({ dryRun: true })
+    expect(about(preview.lines, unchanged)).toMatch(/^- .*agents\/holyagent-default-writer\.toml/)
+    expect(about(preview.lines, edited)).toMatch(/^~ .*agents\/holyagent-heavy-reader\.toml/)
+    expect(about(preview.lines, unrecorded)).toMatch(/^~ .*agents\/holyagent-light-reader\.toml/)
+    expect(await Bun.file(join(p.home, unchanged)).text()).toBe(old)
+
+    const applied = await p.setup({ dryRun: false })
+    expect(about(applied.lines, unchanged)).toBe(about(preview.lines, unchanged))
+    expect(await Bun.file(join(p.home, unchanged)).exists()).toBe(false)
+    expect(await Bun.file(join(p.home, edited)).text()).toBe(mine)
+    expect(await Bun.file(join(p.home, unrecorded)).text()).toBe(old)
+    // The kept files are the user's now, so turning Codex off never takes them.
+    const next = (await Bun.file(receipt).json()) as { files: Record<string, string> }
+    expect(Object.keys(next.files)).not.toContain(edited)
   } finally {
     await fixture.remove()
   }

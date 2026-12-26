@@ -10937,22 +10937,22 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
   if (only === undefined)
     return;
   return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
-}, RoleTaskName, Tier, AgentModel, Effort, TIER_MODELS, TIER_EFFORTS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), LaunchEffort, IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, mutability, independence, capabilities = []) => ({ role, task, tier, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
+}, RoleTaskName, Tier, AgentModel, Effort, TIER_MODELS, TIER_EFFORTS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => {
+  const plain = name.replace(/(?:-headless)?-screen$/, "");
+  const current = BASE_AGENT_ALIASES[plain] ?? plain;
+  return BASE_AGENTS.find((agent) => agent.name === current);
+}, LaunchEffort, IntendedLaunch, Mutability, Independence, spec = (role, task, tier, agentKind, independence) => ({ role, task, tier, agentKind, independence }), EDITING, SPECS, routeFor = (roleTask) => {
   const own = SPECS[roleTask];
-  const kind = kindOf(own);
   return {
     roleTask,
     agent: `${own.role}-${own.task}`.toLowerCase(),
-    agentKind: kind,
-    baseAgent: `${own.tier}-${kind}`,
+    baseAgent: `${own.tier}-${own.agentKind}`,
+    mutability: EDITING.has(own.agentKind) ? "ScopedWrite" : "ReadOnly",
     model: TIER_MODELS[own.tier],
     effort: TIER_EFFORTS[own.tier],
     ...own
   };
-}, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, agentFor = (route, screen, form = "normal") => screen === true ? `${route.agent}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}` : route.agent, agentsFor = (route, screen) => screen === true ? [agentFor(route, true, "normal"), agentFor(route, true, "headless")] : [
-  route.agent,
-  ...BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).map(({ name }) => name)
-], ROUTES, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
+}, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, screenAgent = (name, form) => `${name}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}`, formsOf = (name, screen) => screen === true ? [screenAgent(name, "normal"), screenAgent(name, "headless")] : [name], agentsFor = (route, screen) => BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).flatMap(({ name }) => formsOf(name, screen)), isAgentFor = (route, screen, agent) => agentsFor(route, screen).includes(agent) || formsOf(route.agent, screen).includes(agent), ROUTES, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 var init_route = __esm(() => {
   init_dist();
   init_integrations();
@@ -11033,41 +11033,26 @@ var init_route = __esm(() => {
     "DependenciesTerminal",
     "IndependentReview"
   ]);
-  Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
+  EDITING = new Set(["writer", "visual"]);
   SPECS = {
-    "Explorer.map": spec("Explorer", "map", "light", "ReadOnly", "DisjointWrites"),
-    "Explorer.lookup": spec("Explorer", "lookup", "light", "ReadOnly", "DisjointWrites"),
-    "Explorer.trace": spec("Explorer", "trace", "default", "ReadOnly", "DependenciesTerminal"),
-    "Librarian.lookup": spec("Librarian", "lookup", "light", "ReadOnly", "DisjointWrites", [
-      "Search"
-    ]),
-    "Librarian.research": spec("Librarian", "research", "default", "ReadOnly", "DependenciesTerminal", ["Search"]),
-    "Worker.mechanical": spec("Worker", "mechanical", "light", "ScopedWrite", "DisjointWrites", [
-      "Write"
-    ]),
-    "Worker.implementation": spec("Worker", "implementation", "default", "ScopedWrite", "DisjointWrites", ["Write"]),
-    "Worker.integration": spec("Worker", "integration", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-    "Worker.operations": spec("Worker", "operations", "light", "ScopedWrite", "DisjointWrites", [
-      "Shell"
-    ]),
-    "Worker.validation": spec("Worker", "validation", "light", "ReadOnly", "DependenciesTerminal", [
-      "Shell"
-    ]),
-    "Worker.debugging": spec("Worker", "debugging", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-    "Worker.visual": spec("Worker", "visual", "default", "ScopedWrite", "DisjointWrites", [
-      "Write",
-      "VisualInspection"
-    ]),
-    "Reviewer.visual": spec("Reviewer", "visual", "default", "ReadOnly", "IndependentReview", [
-      "VisualInspection"
-    ]),
-    "Reviewer.code": spec("Reviewer", "code", "default", "ReadOnly", "IndependentReview"),
-    "Reviewer.testing": spec("Reviewer", "testing", "default", "ReadOnly", "IndependentReview", [
-      "Shell"
-    ]),
-    "Reviewer.audit": spec("Reviewer", "audit", "light", "ReadOnly", "IndependentReview"),
-    "Reviewer.security": spec("Reviewer", "security", "heavy", "ReadOnly", "IndependentReview"),
-    "Reviewer.artifact": spec("Reviewer", "artifact", "default", "ReadOnly", "IndependentReview")
+    "Explorer.map": spec("Explorer", "map", "light", "reader", "DisjointWrites"),
+    "Explorer.lookup": spec("Explorer", "lookup", "light", "reader", "DisjointWrites"),
+    "Explorer.trace": spec("Explorer", "trace", "default", "reader", "DependenciesTerminal"),
+    "Librarian.lookup": spec("Librarian", "lookup", "light", "reader", "DisjointWrites"),
+    "Librarian.research": spec("Librarian", "research", "default", "reader", "DependenciesTerminal"),
+    "Worker.mechanical": spec("Worker", "mechanical", "light", "writer", "DisjointWrites"),
+    "Worker.implementation": spec("Worker", "implementation", "default", "writer", "DisjointWrites"),
+    "Worker.integration": spec("Worker", "integration", "default", "writer", "DependenciesTerminal"),
+    "Worker.operations": spec("Worker", "operations", "light", "writer", "DisjointWrites"),
+    "Worker.validation": spec("Worker", "validation", "light", "reader", "DependenciesTerminal"),
+    "Worker.debugging": spec("Worker", "debugging", "default", "writer", "DependenciesTerminal"),
+    "Worker.visual": spec("Worker", "visual", "default", "visual", "DisjointWrites"),
+    "Reviewer.visual": spec("Reviewer", "visual", "default", "inspector", "IndependentReview"),
+    "Reviewer.code": spec("Reviewer", "code", "default", "reader", "IndependentReview"),
+    "Reviewer.testing": spec("Reviewer", "testing", "default", "reader", "IndependentReview"),
+    "Reviewer.audit": spec("Reviewer", "audit", "light", "reader", "IndependentReview"),
+    "Reviewer.security": spec("Reviewer", "security", "heavy", "reader", "IndependentReview"),
+    "Reviewer.artifact": spec("Reviewer", "artifact", "default", "reader", "IndependentReview")
   };
   HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
   ROUTES = RoleTask.literals.map(routeFor);
@@ -13435,7 +13420,7 @@ var init_capabilities = __esm(() => {
     {
       name: "subagents",
       feature: "subagents",
-      description: "Runs the 18 specialists as subagents (@tintinweb/pi-subagents)",
+      description: "Runs the specialists as subagents (@tintinweb/pi-subagents)",
       skills: [],
       applicability: "root",
       defaultOn: true,
@@ -19240,7 +19225,6 @@ init_route();
 var WORKFLOW_AGENT_PREFIX = "workflow:";
 var PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:";
 
-init_route();
 var AGENT_HOSTS = INTEGRATIONS;
 var CLAUDE_WORDS = {
   workflowTool: "Workflow",
@@ -19263,7 +19247,7 @@ var PI_WORDS = {
   recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
   reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
   agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
+  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the role (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
 };
 var CODEX_WORDS = {
   workflowsUnavailable: "Codex has no workflow tool",
@@ -19272,10 +19256,10 @@ var CODEX_WORDS = {
   confirmGone: "wait_agent or transcript",
   recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
   agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
+  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort of its tier and kind, so no model or effort is given to spawn_agent"
 };
 var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
-var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
+var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${agentName}`;
 
 init_dist();
 var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
@@ -24083,9 +24067,23 @@ var CodexProfile = Struct({
   model: optionalKey2(Text),
   model_reasoning_effort: optionalKey2(Text)
 });
-var codexRoute = (agent, env) => gen2(function* () {
-  const home = firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join16(nativeUserHome(env), ".codex");
-  const text = yield* readText2(join16(home, "agents", `${launchedAgent("codex", agent)}.toml`));
+var codexProfile = (launched, env) => readText2(join16(firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join16(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`));
+var codexAgent = (route, env) => {
+  const agent = launchedAgent("codex", route.baseAgent);
+  const earlier = launchedAgent("codex", route.agent);
+  return gen2(function* () {
+    if ((yield* codexProfile(agent, env)) !== undefined)
+      return { agent };
+    if ((yield* codexProfile(earlier, env)) === undefined)
+      return { agent };
+    return {
+      agent: earlier,
+      note: `This Codex home still has the profiles of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup codex\` and start a new Codex session to get it.`
+    };
+  }).pipe(orElseSucceed2(() => ({ agent })));
+};
+var codexRoute = (launched, env) => gen2(function* () {
+  const text = yield* codexProfile(launched, env);
   if (text === undefined)
     return {};
   const profile = yield* tryPromise2(() => parseToml(text)).pipe(flatMap2(decodeUnknownEffect2(CodexProfile)));
@@ -24094,9 +24092,9 @@ var codexRoute = (agent, env) => gen2(function* () {
     ...profile.model_reasoning_effort === undefined ? {} : { effort: profile.model_reasoning_effort }
   };
 });
-var hostRoute = (host, assignment, root, env) => {
+var hostRoute = (host, assignment, root, env, type) => {
   if (host === "codex")
-    return codexRoute(routeFor(assignment.roleTask).agent, env).pipe(orElseSucceed2(() => ({})));
+    return (type === undefined ? codexAgent(routeFor(assignment.roleTask), env).pipe(map5(({ agent }) => agent)) : succeed6(launchedAgent("codex", agentTypeName(type, "codex")))).pipe(flatMap2((launched) => codexRoute(launched, env)), orElseSucceed2(() => ({})));
   if (host !== "pi")
     return succeed6({});
   const intended = assignment.specialist?.intendedLaunch;
@@ -27053,6 +27051,7 @@ var escapeRegExp = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp).join(".*")}$`);
 var T3_TOOL = patternRegExp(`${T3_PREFIX}*`);
 var T3_VISUAL = T3_VISUAL_TOOLS.map(patternRegExp);
+var INSPECTING = new Set(["visual", "inspector"]);
 var toolSettings = (config, _profile = providerProfile(config), form = "normal", platform) => {
   const { enable, features } = config.pi;
   if (!enable)
@@ -30140,11 +30139,10 @@ init_dist();
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
   const assignment = yield* findAssignment(snapshot.project, id);
   const route = routeFor(assignment.roleTask);
-  const agents = agentsFor(route, assignment.screen);
   const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host);
-  if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+  if (launchedAs !== undefined && (launched === undefined || !isAgentFor(route, assignment.screen, launched)))
     return yield* new AgentMismatch({
-      expected: agents.join(" or "),
+      expected: agentsFor(route, assignment.screen).join(" or "),
       launched: launchedAs.type
     });
   const profile = launchProfile(route, launchedAs ?? {});
@@ -30177,7 +30175,7 @@ var recordedLaunch = (launch) => {
         effort: launch.effort,
         model: launch.model,
         host: launch.host,
-        route: yield* hostRoute(launch.host, found, root, launch.env)
+        route: yield* hostRoute(launch.host, found, root, launch.env, typeof type === "string" ? type : undefined)
       });
     })));
     const { specialist } = assignment;
