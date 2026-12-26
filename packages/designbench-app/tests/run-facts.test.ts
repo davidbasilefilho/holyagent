@@ -38,7 +38,8 @@ const run = (condition: RunRow["condition"], overrides: Partial<RunRow> = {}): R
     tokenCosts: { input: 0.0152, cacheRead: 2.935076, cacheWrite: 4.796096, output: 5.43918 },
     metrics: metrics(),
     costUsd: 7.75,
-    planCostUsd: 0.066,
+    maxCostUsd: 0.066,
+    ultraCostUsd: 0.067,
     durationSeconds: 3000,
     render: { source: "playwright", version: "136.0.7103.25", headless: "launched", detail: null },
     ...overrides,
@@ -79,7 +80,7 @@ describe("the run table of a round", () => {
     expect(cells(html, "Cache read tokens")[0]).toBe("14.68M, $2.94")
     expect(cells(html, "Cache write tokens")[0]).toBe("599.51K, $4.80")
     expect(cells(html, "Output tokens")[0]).toBe("271.96K, $5.44")
-    expect(cells(html, "Subscription cost")[0]).toBe("$0.066")
+    expect(cells(html, "Cost on Claude Ultra ($200)")[0]).toBe("$0.067 (0.03% of the month)")
     const older = facts({ holyagent: run("holyagent", { tokenCosts: null }), baseline: undefined })
     expect(cells(older, "Output tokens")[0]).toBe("271.96K, cost not recorded")
   })

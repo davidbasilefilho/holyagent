@@ -22,6 +22,12 @@ const timed = (seconds: number | null | undefined): string =>
 
 const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? "" : "s"}`
 
+/** What a run took of a plan of that price, in dollars and as a share of its month. */
+const ofPlan = (cost: number | null, feeUsd: number): string =>
+  cost === null
+    ? NOT_RECORDED
+    : `$${cost.toFixed(3)} (${((cost / feeUsd) * 100).toFixed(2)}% of the month)`
+
 /** A count of tokens with what it costs, or with a note that its cost was not recorded. */
 const spent = (tokens: number, cost: number | undefined): string =>
   `${formatTokens(tokens)}, ${
@@ -97,10 +103,8 @@ const FACTS: ReadonlyArray<Fact> = [
   ["Cache write tokens", (run) => spent(run.tokens.cacheCreation, run.tokenCosts?.cacheWrite)],
   ["Output tokens", (run) => spent(run.tokens.output, run.tokenCosts?.output)],
   ["API-equivalent cost", (run) => formatCost(run.costUsd)],
-  [
-    "Subscription cost",
-    (run) => (run.planCostUsd === null ? NOT_RECORDED : `$${run.planCostUsd.toFixed(3)}`),
-  ],
+  ["Cost on Claude Max 5x ($100)", (run) => ofPlan(run.maxCostUsd, 100)],
+  ["Cost on Claude Ultra ($200)", (run) => ofPlan(run.ultraCostUsd, 200)],
   [
     "Cost by role",
     (run) =>

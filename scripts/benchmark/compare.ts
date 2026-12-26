@@ -8,7 +8,7 @@ import { REPOSITORY_ROOT } from "./assets.ts"
 import { BenchmarkFile, BenchmarkUsage } from "./errors.ts"
 import { decodeMetrics } from "./metrics.ts"
 import type { Metrics } from "./metrics.ts"
-import { planCost } from "./plan-value.ts"
+import { planCost, type PLANS } from "./plan-value.ts"
 import { MAX_SCORE } from "./rubrics/web-v1.ts"
 import type { Access, CaptureReport, Condition, Manifest, RunTelemetry, Tokens } from "./schema.ts"
 import {
@@ -317,7 +317,12 @@ const money = (value: number | null | undefined) =>
   value === null || value === undefined ? NOT_RECORDED : `$${value.toFixed(2)}`
 
 /** A session takes cents of a subscription, so its cost keeps a tenth of a cent. */
-const planMoney = (value: number | null) => (value === null ? NOT_RECORDED : `$${value.toFixed(3)}`)
+const planMoney = (feeUsd: keyof typeof PLANS) => (run: RunRecord) => {
+  const value = planCost(run.metrics?.models ?? {}, feeUsd)
+  return value === null
+    ? NOT_RECORDED
+    : `$${value.toFixed(3)} (${((value / feeUsd) * 100).toFixed(2)}% of the month)`
+}
 
 const duration = (ms: number) => {
   const seconds = Math.round(ms / 1000)
@@ -677,7 +682,8 @@ const runTable = (round: RoundRecord) => {
       row("Cost", (run) => money(run.manifest.costUsd)),
       ...rowsIf(
         measured,
-        row("Subscription cost", (run) => planMoney(planCost(run.metrics?.models ?? {}))),
+        row("Cost on Claude Max 5x ($100)", planMoney(100)),
+        row("Cost on Claude Ultra ($200)", planMoney(200)),
       ),
       ...rowsIf(measured, row("Cost priced from messages", pricedText)),
       row("Cost by model", modelCostText),

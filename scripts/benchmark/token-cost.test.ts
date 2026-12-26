@@ -71,17 +71,18 @@ describe("the cost of a session on a subscription", () => {
 
   test("divides each model's cost by what the plan gives of it, and never guesses one", () => {
     const opus = { "claude-opus-5-6": { costUsd: 13 } }
-    expect(planCost({ ...opus, "claude-haiku-5-5-20261001": { costUsd: 1 } }, values)).toBeCloseTo(
-      0.15,
-    )
-    expect(planCost({ ...opus, "claude-other-1": { costUsd: 1 } }, values)).toBeNull()
-    expect(planCost({}, values)).toBeNull()
+    expect(
+      planCost({ ...opus, "claude-haiku-5-5-20261001": { costUsd: 1 } }, 100, values),
+    ).toBeCloseTo(0.15)
+    expect(planCost({ ...opus, "claude-other-1": { costUsd: 1 } }, 100, values)).toBeNull()
+    expect(planCost({}, 100, values)).toBeNull()
+    expect(planCost(opus, 200, values)).toBeNull()
   })
 
-  test("reads the first Anthropic plan of the page and refuses a page without one", async () => {
-    const page = String.raw`{\"id\":\"anthropic\",\"name\":\"Anthropic\",\"plans\":[{\"plan\":\"Claude Max 5x\",\"feeUsd\":100,\"models\":[{\"id\":\"claude-opus-5.6\",\"name\":\"Opus 5.6\",\"multiple\":116.81970047}],\"median\":84}]}`
+  test("reads both plans of the page and refuses a page without one", async () => {
+    const page = String.raw`{\"id\":\"anthropic\",\"name\":\"Anthropic\",\"plans\":[{\"plan\":\"Claude Max 5x\",\"feeUsd\":100,\"models\":[{\"id\":\"claude-opus-5.6\",\"name\":\"Opus 5.6\",\"multiple\":116.81970047}],\"median\":84},{\"plan\":\"Claude Ultra\",\"feeUsd\":200,\"models\":[{\"id\":\"claude-opus-5.6\",\"name\":\"Opus 5.6\",\"multiple\":114.63026}],\"median\":84}]}`
     expect(await Effect.runPromise(planValueCsv(page, "2026-12-26"))).toEndWith(
-      "claude-opus-5-6,Claude Max 5x,100,116.82,https://mypriors.com/subsidies,2026-12-26\n",
+      "claude-opus-5-6,Claude Max 5x,100,116.82,https://mypriors.com/subsidies,2026-12-26\nclaude-opus-5-6,Claude Ultra,200,114.63,https://mypriors.com/subsidies,2026-12-26\n",
     )
     const error = await Effect.runPromise(Effect.flip(planValueCsv("<html>", "2026-12-26")))
     expect(error.message).toContain("not in the page")

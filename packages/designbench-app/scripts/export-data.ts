@@ -316,7 +316,8 @@ const exportRound = (
             turns: metrics?.turns ?? manifest.turns,
             tokens: { ...manifest.tokens },
             tokenCosts: metrics === undefined ? null : tokenCosts(metrics.models),
-            planCostUsd: metrics === undefined ? null : planCost(metrics.models),
+            maxCostUsd: metrics === undefined ? null : planCost(metrics.models, 100),
+            ultraCostUsd: metrics === undefined ? null : planCost(metrics.models, 200),
             metrics:
               metrics === undefined
                 ? null

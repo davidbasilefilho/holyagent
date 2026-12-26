@@ -574,7 +574,7 @@ A run from before telemetry existed counts as `missing`, never as an estimate. T
 
 ## What a round costs
 
-A round uses your plan. Each run shows two costs. The API-equivalent cost is its tokens at API prices. The subscription cost is what it took of a Claude Max plan: that same cost divided by how many dollars of API use a dollar of the plan gives, which [MyPriors](https://mypriors.com/subsidies) measures for each model and prices its own tasks with. It assumes the plan is used in full. The numbers are in `scripts/benchmark/plan-value.csv`, and `mise run benchmark -- plan-value` reads them again. Every round is priced with the same ones, so rounds can be compared.
+A round uses your plan. Each run shows its cost three ways. The API-equivalent cost is its tokens at API prices. The other two are what it took of Claude Max 5x ($100 a month) and of Claude Ultra ($200 a month), in dollars and as a share of the month: that same cost divided by how many dollars of API use a dollar of the plan gives, which [MyPriors](https://mypriors.com/subsidies) measures for each model and prices its own tasks with. It assumes the plan is used in full. Claude plans have doubled limits until January 3, 2027, and the measure counts that, so read the page again after it. The numbers are in `scripts/benchmark/plan-value.csv`, and `mise run benchmark -- plan-value` reads them again. Every round is priced with the same ones, so rounds can be compared.
 
 These are the API-equivalent costs the sessions of round 2 (`2026-12-web-2`) reported, not a bill:
 

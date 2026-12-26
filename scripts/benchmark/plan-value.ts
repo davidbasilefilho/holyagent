@@ -9,6 +9,9 @@ import type { ModelSpend } from "./schema.ts"
 /** The page that says how much API use each subscription plan gives for its price. */
 export const PLAN_VALUE_URL = "https://mypriors.com/subsidies"
 
+/** The plans a run is priced on, by their monthly price in dollars. */
+export const PLANS = { 100: "Claude Max 5x", 200: "Claude Ultra" } as const
+
 const HEADER = "model,plan,fee_usd,api_multiple,source_url,retrieved"
 const FILE = join(dirname(fileURLToPath(import.meta.url)), "plan-value.csv")
 
@@ -51,22 +54,25 @@ const rows: ReadonlyArray<PlanValue> = csv
   })
 
 /**
- * What a session took of a subscription, in dollars: each model's API-equivalent cost divided by
- * what the plan gives of that model, which is how MyPriors prices a task. It assumes the plan is
- * used in full. `null` when a model has no recorded cost or MyPriors measures none for it.
+ * What a session took of the plan of that price, in dollars: each model's API-equivalent cost
+ * divided by what the plan gives of that model, which is how MyPriors prices a task. It assumes the
+ * plan is used in full. `null` when a model has no recorded cost or MyPriors measures none for it.
  *
  * @example
- *   planCost(metrics.models) // 0.11, for a session of $13.02 at API prices
+ *   planCost(metrics.models, 100) // 0.11, for a session of $13.02 at API prices
  */
 export const planCost = (
   models: Readonly<Record<string, Pick<ModelSpend, "costUsd">>>,
+  feeUsd: keyof typeof PLANS,
   values: ReadonlyArray<PlanValue> = rows,
 ): number | null => {
   const spends = Object.entries(models)
   if (spends.length === 0) return null
   let total = 0
   for (const [name, { costUsd }] of spends) {
-    const value = values.find(({ model }) => name.replace(/-\d{8}$/, "") === model)
+    const value = values.find(
+      (entry) => name.replace(/-\d{8}$/, "") === entry.model && entry.feeUsd === feeUsd,
+    )
     if (value === undefined || costUsd === null) return null
     total += costUsd / value.apiMultiple
   }
@@ -83,36 +89,35 @@ const Page = Schema.Struct({
   ),
 })
 
-/** Reads Anthropic's first plan, the one MyPriors prices with, out of the page's text. */
+/** Reads the plans of {@link PLANS} out of the page's text. */
 export const planValueCsv = (html: string, retrieved: string) =>
   Effect.gen(function* () {
     const text = html.replaceAll('\\"', '"')
-    const start = text.indexOf(
-      '{"plan":',
-      text.indexOf('"id":"anthropic","name":"Anthropic","plans":['),
-    )
-    const end = text.indexOf('],"median"', start)
-    if (start < 0 || end < 0)
-      return yield* new PlanValueFailed({ detail: "Anthropic's plans are not in the page" })
-    const page = yield* Schema.decodeUnknownEffect(
-      Schema.fromJsonString(Page),
-      strict,
-    )(`${text.slice(start, end)}]}`).pipe(
-      Effect.mapError((error) => new PlanValueFailed({ detail: error.message })),
-    )
-    return `${[
-      HEADER,
-      ...page.models.map(({ id, multiple }) =>
-        [
-          id.replaceAll(".", "-"),
-          page.plan,
-          page.feeUsd,
-          Number(multiple.toPrecision(6)),
-          PLAN_VALUE_URL,
-          retrieved,
-        ].join(","),
-      ),
-    ].join("\n")}\n`
+    const lines: string[] = []
+    for (const plan of Object.values(PLANS)) {
+      const start = text.indexOf(`{"plan":"${plan}"`)
+      const end = text.indexOf('],"median"', start)
+      if (start < 0 || end < 0)
+        return yield* new PlanValueFailed({ detail: `${plan} is not in the page` })
+      const page = yield* Schema.decodeUnknownEffect(
+        Schema.fromJsonString(Page),
+        strict,
+      )(`${text.slice(start, end)}]}`).pipe(
+        Effect.mapError((error) => new PlanValueFailed({ detail: error.message })),
+      )
+      for (const { id, multiple } of page.models)
+        lines.push(
+          [
+            id.replaceAll(".", "-"),
+            page.plan,
+            page.feeUsd,
+            Number(multiple.toPrecision(6)),
+            PLAN_VALUE_URL,
+            retrieved,
+          ].join(","),
+        )
+    }
+    return `${[HEADER, ...lines].join("\n")}\n`
   })
 
 /** Reads the page again and rewrites `plan-value.csv`. */
