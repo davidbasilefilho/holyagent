@@ -176,7 +176,7 @@ test("provider MCP servers register for the roles granted them, with the key var
   const all = [MINIMAX_MCP_SERVER, ...ZAI_MCP_SERVERS]
   const env = { MINIMAX_API_KEY: "sk-cp-test", ZAI_API_KEY: "zai-test" }
 
-  const librarian = registerProviderServers(register as never, "librarian-research", all, env)
+  const librarian = registerProviderServers(register as never, "default-reader", all, env)
   expect(librarian.failures).toEqual([])
   expect(librarian.registered).toEqual([
     "holyagent_minimax",
@@ -195,17 +195,17 @@ test("provider MCP servers register for the roles granted them, with the key var
   expect(JSON.stringify(registered)).not.toContain("zai-test")
 
   registered.length = 0
-  const visual = registerProviderServers(register as never, "reviewer-visual-screen", all, env)
+  const visual = registerProviderServers(register as never, "default-inspector-screen", all, env)
   expect(visual.registered).toEqual(["holyagent_minimax", "holyagent_zai_vision"])
 
   expect(registerProviderServers(register as never, undefined, all, env).registered).toEqual([])
-  expect(
-    registerProviderServers(register as never, "worker-implementation", all, env).registered,
-  ).toEqual([])
+  expect(registerProviderServers(register as never, "default-writer", all, env).registered).toEqual(
+    [],
+  )
 
   const missing = registerProviderServers(
     register as never,
-    "librarian-lookup",
+    "light-reader",
     [MINIMAX_MCP_SERVER],
     {},
   )

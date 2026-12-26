@@ -36,9 +36,9 @@ export interface McpServer {
 /**
  * An official MCP server of a model provider, which that provider's capability adds to Pi's own MCP
  * extension. Unlike {@link McpServer} it belongs to no screen Assignment: the extension registers it
- * in the session of a specialist whose role has the capability named by `grantedTo`, with the key
- * read from the environment variable `keyEnv`, so the key stays out of every file and a session
- * without the key registers nothing.
+ * in the session of a specialist whose kind `grantedTo` names, with the key read from the
+ * environment variable `keyEnv`, so the key stays out of every file and a session without the key
+ * registers nothing.
  */
 export interface ProviderMcpServer {
   /** The name it is registered under; Pi names its tools `mcp__<name>__<tool>`. */
@@ -46,9 +46,9 @@ export interface ProviderMcpServer {
   /** What it offers, in a sentence, for Pi's MCP listing and tool search. */
   readonly description: string
   /**
-   * Which specialists get it: `search` for roles with the Search capability (web search, page
-   * reading), `visual` for roles with VisualInspection (image understanding); a server with both
-   * kinds of tool names both.
+   * Which specialists get it: `search` for the readers (web search, page reading), `visual` for the
+   * agents that inspect renders (image understanding); a server with both kinds of tool names
+   * both.
    */
   readonly grantedTo: ReadonlyArray<"search" | "visual">
   /** The environment variable that holds the provider's key, which setup and doctor check. */
@@ -588,7 +588,7 @@ export const CAPABILITIES = [
   {
     name: "subagents",
     feature: "subagents",
-    description: "Runs the 18 specialists as subagents (@tintinweb/pi-subagents)",
+    description: "Runs the specialists as subagents (@tintinweb/pi-subagents)",
     skills: [],
     applicability: "root",
     defaultOn: true,

@@ -124,7 +124,7 @@ describe("matchJournal", () => {
 describe("agent records", () => {
   const record = (over: Partial<PiAgentRecord> = {}): PiAgentRecord => ({
     id: "agent-1",
-    type: "worker-implementation",
+    type: "default-writer",
     description: "assignment-a",
     status: "completed",
     result: "result: done\nevidence:\nworks: ran it",
@@ -179,7 +179,7 @@ describe("agent records", () => {
           header,
           entryLine({
             id: "agent-1",
-            type: "worker-implementation",
+            type: "default-writer",
             description: "assignment-a",
             status: "completed",
             startedAt: 1,

@@ -1,14 +1,18 @@
-import { AGY_HEAVY_SUFFIX } from "@holyagent/core/domain/launch.ts"
-import { type Route, ROUTES, type Tier } from "@holyagent/core/domain/route.ts"
+import { launchedAgent } from "@holyagent/core/domain/host.ts"
+import {
+  type AgentKind,
+  agentPurpose,
+  BASE_AGENTS,
+  type BaseAgent,
+  type Tier,
+} from "@holyagent/core/domain/route.ts"
+import { AGY_PLUGIN } from "@holyagent/core/setup/agy-folders.ts"
 
 import { version } from "../../../../../package.json" with { type: "json" }
 import { codexSkillFiles } from "../codex/assets.ts"
 import { AGY_ROOT_TEXT, agySpecialistInstructions } from "./instructions.ts"
 import setupSkill from "./setup-skill.md" with { type: "text" }
 import ownSkills from "./skills.generated.json" with { type: "json" }
-
-/** The plugin's name, which is also the name of its folder and of its root agent. */
-export const AGY_PLUGIN = "holyagent"
 
 /** One UTF-8 file of the plugin, by its path below the plugin's folder. */
 export interface AgyAsset {
@@ -33,6 +37,18 @@ const ROOT = [
   "schedule",
   "run_workflow",
 ]
+
+/**
+ * The tools of each kind. No tool here drives a browser, so a visual agent and an inspector capture
+ * a render with a command. An inspector has the shell on `agy`, unlike on Claude Code and Pi,
+ * because `run_command` is also how a specialist gets its brief.
+ */
+const KIND_TOOLS: Readonly<Record<AgentKind, ReadonlyArray<string>>> = {
+  reader: READER,
+  writer: WRITER,
+  visual: WRITER,
+  inspector: READER,
+}
 
 /**
  * The model of each tier. The maintainer chose Neon for the root and heavy work and Helium for the
@@ -72,21 +88,15 @@ const agent = (
   ].join("\n"),
 })
 
-const specialist = (route: Route, tier: Tier, suffix = ""): AgyAsset =>
+const specialist = (base: BaseAgent): AgyAsset =>
   agent(
-    `${AGY_PLUGIN}-${route.agent}${suffix}`,
-    `HolyAgent ${route.agent} specialist${suffix === "" ? "" : " on the root's model, for open-ended work"}. Launch it with the brief that holyagent-cli assignment dispatch prints.`,
+    launchedAgent("agy", base.name),
+    `${agentPurpose(base)}${base.tier === "heavy" ? " Runs on the root's own model." : ""} The brief names the role.`,
     "specialist",
-    TIER_MODEL[tier],
-    route.mutability === "ScopedWrite" ? WRITER : READER,
-    agySpecialistInstructions(route.agent),
+    TIER_MODEL[base.tier],
+    KIND_TOOLS[base.kind],
+    agySpecialistInstructions(base.name),
   )
-
-/** The files of a role: its own agent and, unless that is heavy already, its heavy copy. */
-const specialists = (route: Route): ReadonlyArray<AgyAsset> => [
-  specialist(route, route.tier),
-  ...(route.tier === "heavy" ? [] : [specialist(route, "heavy", AGY_HEAVY_SUFFIX)]),
-]
 
 /**
  * How much of a skill's body `agy` loads: `agy plugin validate` says the rest is left out, and the
@@ -127,9 +137,9 @@ const skills = (): ReadonlyArray<AgyAsset> => {
 
 /**
  * The files of the HolyAgent plugin for the Antigravity CLI, by their path below its folder: the
- * manifest, the session-start hook, the root agent, the agents of each specialist and the skills.
- * The root keeps the model the user picked and is not launched by another agent, and no specialist
- * can be the main one.
+ * manifest, the session-start hook, the root agent, the ten base agents and the skills. The root
+ * keeps the model the user picked and is not launched by another agent, and no specialist can be
+ * the main one.
  */
 export const agyPluginFiles = (assetVersion = version): ReadonlyArray<AgyAsset> => [
   {
@@ -157,7 +167,7 @@ export const agyPluginFiles = (assetVersion = version): ReadonlyArray<AgyAsset> 
     ROOT,
     AGY_ROOT_TEXT,
   ),
-  ...ROUTES.flatMap(specialists),
+  ...BASE_AGENTS.map(specialist),
   ...skills(),
   { path: "skills/setup/SKILL.md", content: setupSkill },
 ]

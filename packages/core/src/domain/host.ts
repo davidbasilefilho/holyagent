@@ -1,6 +1,5 @@
 import { INTEGRATIONS } from "../config/integrations.ts"
 import { PI_WORKFLOW_AGENT_PREFIX, WORKFLOW_AGENT_PREFIX } from "./directive.ts"
-import { BASE_AGENT_ALIASES } from "./route.ts"
 
 /**
  * The agent hosts the runtime serves: Claude Code, pi with the `@tintinweb/pi-subagents` launcher,
@@ -111,7 +110,7 @@ export const PI_WORDS: HostWords = {
   agentIdNote:
     "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
   launchNote:
-    "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's",
+    "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the role (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's",
 }
 
 /**
@@ -131,7 +130,7 @@ export const CODEX_WORDS: HostWords = {
   agentIdNote:
     "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
   launchNote:
-    "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent",
+    "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort of its tier and kind, so no model or effort is given to spawn_agent",
 }
 
 /**
@@ -155,7 +154,7 @@ export const AGY_WORDS: HostWords = {
   agentIdNote:
     "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
   launchNote:
-    "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name to run it on the root's own model",
+    "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model of its tier (a heavy agent runs on the root's own), so no model or effort is given to invoke_subagent",
 }
 
 const WORDS: Readonly<Record<AgentHost, HostWords>> = {
@@ -176,16 +175,11 @@ export const wordsFor = (host: AgentHost): HostWords => WORDS[host]
 export const pinsAgents = (host: AgentHost): boolean => host === "codex" || host === "agy"
 
 /**
- * The name a host launches a specialist under, from the name of its role's agent (`agentFor`):
- * Claude Code launches the role's base agent, namespaced as plugin agents are
- * (`holyagent:default-writer` for `worker-implementation`, see `BASE_AGENT_ALIASES`), pi launches
- * the bare role name, and Codex and `agy` run what setup wrote as `holyagent-<agent>`: a profile
- * (`agents/<name>.toml`, whose `name` is the `agent_type` `spawn_agent` takes) and a plugin agent
- * (`agents/<name>.md`, whose `name` is the `TypeName` of `invoke_subagent`).
+ * The name a host launches a base agent under (`agentFor`): Claude Code namespaces it as it does
+ * every plugin agent (`holyagent:default-writer`), Pi launches the bare name, and Codex and `agy`
+ * run what setup wrote as `holyagent-<agent>`: a profile (`agents/<name>.toml`, whose `name` is the
+ * `agent_type` `spawn_agent` takes) and a plugin agent (`agents/<name>.md`, whose `name` is the
+ * `TypeName` of `invoke_subagent`).
  */
 export const launchedAgent = (host: AgentHost, agentName: string): string =>
-  host === "pi"
-    ? agentName
-    : pinsAgents(host)
-      ? `holyagent-${agentName}`
-      : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`
+  host === "pi" ? agentName : pinsAgents(host) ? `holyagent-${agentName}` : `holyagent:${agentName}`

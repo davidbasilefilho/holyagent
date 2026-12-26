@@ -1226,7 +1226,7 @@ const CONSOLIDATED = {
   },
   "R-CODEX-SPECIALIST": {
     carriedBy: "packages/integrations/codex/src/instructions.ts",
-    phrase: '"reviewer-visual": [MOBILE],',
+    phrase: "inspector: [READ_ONLY, MOBILE],",
   },
   "R-HILLCLIMB-COORDINATE": {
     section: HILLCLIMB,

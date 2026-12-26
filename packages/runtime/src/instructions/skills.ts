@@ -1,6 +1,6 @@
 import { posix } from "node:path"
 
-import { RoleTask } from "@holyagent/core/domain/route.ts"
+import { AgentKind } from "@holyagent/core/domain/route.ts"
 import { readText } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
@@ -373,103 +373,93 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
 ]
 
 /**
- * Situations and roles for each owned skill. `roles` names the specialists whose prompt routes the
- * skill (a role such as `Worker.visual`, or a kind of base agent such as `writer`, for what its
- * brief cannot route: the brief of a base agent names its method and design files); the root has no
- * router, since it learns the skills from the host's skill list, so a skill only the root uses has
- * no roles. A skill whose `standalone` names a category of {@link SKILL_CATEGORIES} needs no root,
- * CLI or HolyAgent state, so a harness may publish it in that category's plugin (see
- * {@link standaloneSkillFiles}); an unmarked skill is root-internal, which keeps a new skill
- * private until someone vets it.
+ * Situations and agents for each owned skill. `kinds` names the kinds of base agent whose prompt
+ * routes the skill, for what the brief cannot route. The root has no router, since it learns the
+ * skills from the host's skill list, so a skill only the root uses has no kinds, and the platform
+ * design skills have none because every host's generator gives them one line of their own. A skill
+ * whose `standalone` names a category of {@link SKILL_CATEGORIES} needs no root, CLI or HolyAgent
+ * state, so a harness may publish it in that category's plugin (see {@link standaloneSkillFiles});
+ * an unmarked skill is root-internal, which keeps a new skill private until someone vets it.
  */
 export const OWNED_SKILLS: ReadonlyArray<{
   readonly name: string
   readonly when: string
-  readonly roles: ReadonlyArray<string>
+  readonly kinds: ReadonlyArray<AgentKind>
   readonly standalone?: string
 }> = [
   {
     name: "babysit",
     standalone: "delivery",
     when: "a pull request is open and its checks, reviews, merge or authorized outputs need following: you have just opened or updated it, are about to merge it, or take over someone else's",
-    roles: [],
+    kinds: [],
   },
   {
     name: "catch-up",
     when: "the user asks to catch up on, resume or check in on earlier work, a task or a pull request",
-    roles: [],
+    kinds: [],
   },
   {
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["Worker.operations"],
+    kinds: [],
   },
   {
     name: "hillclimb",
     standalone: "iteration",
     when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
-    roles: [
-      "Worker.implementation",
-      "Worker.integration",
-      "Worker.debugging",
-      "Worker.operations",
-      "Worker.validation",
-      "Worker.visual",
-      "writer",
-      "visual",
-    ],
+    kinds: ["writer", "visual"],
   },
   {
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["Worker.implementation", "Reviewer.artifact", "writer"],
+    kinds: ["writer"],
   },
   {
     name: "methods",
     when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
-    roles: RoleTask.literals,
+    kinds: AgentKind.literals,
   },
   {
     name: "orchestration",
     when: "you are about to draft or dispatch the first Assignment of a piece of work, plan parallel writers or a fan-out, choose a route, agent or reviewer, judge a contested finding, write a workflow script, run the first full gate of a change in a repository with no CI, or the user states a limit that holds for the project and not only this task",
-    roles: [],
+    kinds: [],
   },
   {
     name: "state-mode",
     when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-    roles: [],
+    kinds: [],
   },
   {
     name: "version-control",
     standalone: "delivery",
     when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work",
-    roles: [],
+    kinds: [],
   },
   {
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
-    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"],
+    kinds: [],
   },
   {
     name: "mobile-design",
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"],
+    kinds: [],
   },
   {
     name: "desktop-design",
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
-    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"],
+    kinds: [],
   },
   {
     name: "tui-design",
     standalone: "design",
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
-    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"],
+    kinds: [],
   },
 ]
 
@@ -621,21 +611,27 @@ export interface SkillAccess {
   readonly load: string
   /** The reference to a skill in a router line: its native name, or the path of its file. */
   readonly reference: (name: string) => string
+  /**
+   * Whether the host's briefs name the method files of their role by path, so its agents need no
+   * router to the `methods` skill.
+   */
+  readonly briefNamesMethods?: true
 }
 
 /**
- * Render only the references and triggers relevant to one role, leaving bodies to the reader. A
- * host's own router lines (`more`) follow those of the map.
+ * Render only the references and triggers relevant to one kind of agent, leaving bodies to the
+ * reader. A host's own router lines (`more`) follow those of the map.
  */
 export const skillRouter = (
-  role: string,
+  kind: AgentKind,
   access: SkillAccess,
   more: ReadonlyArray<string> = [],
 ): string => {
   const lines = [
-    ...OWNED_SKILLS.filter((entry) => entry.roles.includes(role)).map(
-      ({ name, when }) => `- ${when}: ${access.reference(name)}`,
-    ),
+    ...OWNED_SKILLS.filter(
+      ({ name, kinds }) =>
+        kinds.includes(kind) && !(name === "methods" && access.briefNamesMethods === true),
+    ).map(({ name, when }) => `- ${when}: ${access.reference(name)}`),
     ...more,
   ]
   if (lines.length === 0) return ""

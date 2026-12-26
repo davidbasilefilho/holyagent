@@ -22,7 +22,7 @@ await pipeline(
   entries,
   async (e) => {
     const report = await agent(e.writer.prompt, {
-      agentType: "worker-implementation",
+      agentType: "default-writer",
       model: e.writer.model,
       effort: e.writer.effort,
       label: e.writer.id,
@@ -33,7 +33,7 @@ await pipeline(
   async (report, e) => {
     if (!report || !e.review) return
     const review = await agent(e.review.prompt, {
-      agentType: "reviewer-code",
+      agentType: "default-reader",
       model: e.review.model,
       effort: e.review.effort,
       label: e.review.id,
@@ -44,7 +44,7 @@ await pipeline(
 return { done }
 ```
 
-The example's literal types are for a worker-implementation writer and a reviewer-code review; put each dispatched specialist's name as a literal in its call. An Assignment with no review keeps the writer stage alone.
+The example's literal types are for a Worker.implementation writer and a Reviewer.code review; put the agent each dispatch printed as a literal in its call. An Assignment with no review keeps the writer stage alone.
 
 Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A script with a `while`, `do` or uncounted `for` loop is refused, so a loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments. A repair is never a stage of the script: the root resumes the writer once the review returns (the Review rules), so the script resumes no agent.
 

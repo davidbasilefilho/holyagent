@@ -13,15 +13,15 @@ import {
   T3_PREVIEW_TOOLS,
 } from "@holyagent/core/config/capabilities.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
-import { agentFor, isHeadlessScreenAgent, ROUTES } from "@holyagent/core/domain/route.ts"
+import { isHeadlessScreenAgent, SCREEN_AGENT_SUFFIX } from "@holyagent/core/domain/route.ts"
 import { enabledPiProviders } from "@holyagent/core/pi/provider.ts"
 import { toolMatches } from "@holyagent/core/pi/tools.ts"
 import { Effect } from "effect"
 
-import { SCREEN_SPECIALIST_NAMES } from "./specialists.ts"
+import { kindOfAgent } from "./specialists.ts"
 
 /**
- * What the description of a screen specialist adds to the role's own: the root reads it, in the
+ * What the description of a screen specialist adds to the agent's own: the root reads it, in the
  * `Agent` tool's list, to see that the file is the one a screen Assignment is dispatched to, and
  * that it is the form for a machine with a graphical session (the other is
  * {@link HEADLESS_SCREEN_DESCRIPTION}).
@@ -30,25 +30,22 @@ export const SCREEN_DESCRIPTION =
   "Launched for an Assignment that carries the screen capability on a machine with a graphical session: it also has the computer-use, browser-use and T3 preview tools."
 
 /**
- * What the description of a headless screen specialist adds to the role's: the machine has no
+ * What the description of a headless screen specialist adds to the agent's: the machine has no
  * desktop, so the file lists the headless browser's tools and no computer-use or browse tools.
  */
 export const HEADLESS_SCREEN_DESCRIPTION =
   "Launched for an Assignment that carries the screen capability on a headless machine: it has a headless browser (browser-use, or T3's preview tools in a session T3 hosts, where browser-use is not started) and no desktop."
 
 /**
- * What the prompt of a headless screen specialist adds after the role's: it has a headless browser
+ * What the prompt of a headless screen specialist adds after the agent's: it has a headless browser
  * and no desktop, and says so when a tool is missing instead of working around it.
  */
 export const HEADLESS_SCREEN_NOTE =
   "## Headless screen\n\nThis machine has no graphical session. You have a headless browser. Outside T3 it is the browser-use MCP tools: `mcp__browser_use__browser_exec`, which runs Python on the browser, and `mcp__browser_use__browser_screenshot`, with a temporary profile that is removed when the session ends. Where T3 hosts the session, the browser is T3's preview tools and browser-use is not available: T3 exposes no endpoint browser-use could attach to, so HolyAgent does not start it. You have no desktop: computer use and the user's real browser are not available. Report a missing tool instead of working around it."
 
-/**
- * Whether an agent name is a screen specialist's: one of the 18 roles' names with the `-screen`
- * suffix (`SCREEN_AGENT_SUFFIX`).
- */
+/** Whether an agent name is a screen specialist's: a specialist's, with {@link SCREEN_AGENT_SUFFIX}. */
 export const isScreenAgent = (agent: string | undefined): boolean =>
-  agent !== undefined && SCREEN_SPECIALIST_NAMES.includes(agent)
+  kindOfAgent(agent) !== undefined && agent?.endsWith(SCREEN_AGENT_SUFFIX) === true
 
 /**
  * The form a screen specialist runs in, from its agent name: the headless files are for a headless
@@ -58,21 +55,19 @@ export const isScreenAgent = (agent: string | undefined): boolean =>
 export const screenFormOf = (agent: string | undefined): CapabilityForm =>
   isHeadlessScreenAgent(agent) ? "headless" : "normal"
 
-const desktopAgents = new Set(
-  ROUTES.filter(({ capabilities }) => capabilities.includes("VisualInspection")).flatMap(
-    (route) => [route.agent, agentFor(route, true, "normal")],
-  ),
-)
+/** Whether a specialist drives the desktop: one that inspects renders, on a machine that has one. */
+const drivesDesktop = (agent: string | undefined): boolean => {
+  const kind = kindOfAgent(agent)
+  return (kind === "visual" || kind === "inspector") && !isHeadlessScreenAgent(agent)
+}
 
-/** Which configured servers belong to this specialist's assigned role. */
+/** Which configured servers belong to this specialist. */
 export const screenServersFor = (
   agent: string | undefined,
   servers: ReadonlyArray<McpServer>,
 ): ReadonlyArray<McpServer> =>
   servers.filter((server) =>
-    server.name === CUA_DRIVER_NAME
-      ? agent !== undefined && desktopAgents.has(agent)
-      : isScreenAgent(agent),
+    server.name === CUA_DRIVER_NAME ? drivesDesktop(agent) : isScreenAgent(agent),
   )
 
 /** Applies the desktop route to direct, discovered and Code Mode calls alike. */

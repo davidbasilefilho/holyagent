@@ -1,12 +1,8 @@
-import { basename } from "node:path"
-
 import {
   type AgentKind,
+  agentPurpose,
   BASE_AGENTS,
   type BaseAgent,
-  ROLE_PURPOSES,
-  type Route,
-  ROUTES,
   type Tier,
 } from "@holyagent/core/domain/route.ts"
 import { ROOT_EFFORTS } from "@holyagent/core/setup/settings.ts"
@@ -18,8 +14,9 @@ import {
   ROOT_CORE_FILES,
   WRITING_FILE,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
-import { FAMILIES, type Family } from "../../../runtime/src/instructions/families.ts"
+import type { Family } from "../../../runtime/src/instructions/families.ts"
 import {
+  DESIGN_SKILLS,
   embedMateriality,
   instructionsFile,
   MATERIALITY_PATH,
@@ -115,6 +112,7 @@ export const VISUAL_MCP_TOOLS: ReadonlyArray<string> = [
 export const CLAUDE_SKILLS: SkillAccess = {
   load: `Load the relevant skill with the Skill tool ${SPECIALIST_SKILL_TIMING}`,
   reference: (name) => `\`${PLUGIN_NAME}:${name}\``,
+  briefNamesMethods: true,
 }
 
 /**
@@ -215,21 +213,6 @@ export const MERGE_READY_SECTION = "merge-ready.md"
 export const CODE_QUALITY_SECTION = "code-quality.md"
 
 /**
- * Roles that write or review code, or audit an artifact, and take the mergeability bar and the
- * quality rules with them in the agents named after a role (Pi and Codex).
- */
-const JUDGING_ROLES: ReadonlySet<string> = new Set([
-  "Worker.mechanical",
-  "Worker.implementation",
-  "Worker.integration",
-  "Worker.debugging",
-  "Worker.visual",
-  "Reviewer.code",
-  "Reviewer.testing",
-  "Reviewer.artifact",
-])
-
-/**
  * The one source of the materiality definition, relative to the repository root: the Claude
  * family's copy of the runtime's {@link MATERIALITY_PATH}.
  */
@@ -239,9 +222,8 @@ export const MATERIALITY_FILE = instructionsFile(CLAUDE_FAMILY, MATERIALITY_PATH
 export const INSPECTION_SECTION = "interface-inspection.md"
 
 /**
- * What an agent can do, which decides the sections of its prompt after the shared conduct: a base
- * agent has the shape of its kind and tier, and a role-named agent (Pi and Codex) the shape of its
- * route.
+ * What an agent can do, by its kind and tier, which decides the sections of its prompt after the
+ * shared conduct.
  */
 export interface AgentShape {
   /** The agent edits files, so its prompt carries the rules for changing them. */
@@ -267,12 +249,6 @@ export const CONDITIONAL_SECTIONS: ReadonlyArray<{
   { file: CODE_QUALITY_SECTION, applies: ({ judges }) => judges },
   { file: INSPECTION_SECTION, applies: ({ inspects }) => inspects },
 ]
-
-const routeShape = (route: Route): AgentShape => ({
-  writes: route.mutability === "ScopedWrite",
-  judges: JUDGING_ROLES.has(route.roleTask),
-  inspects: route.capabilities.includes("VisualInspection"),
-})
 
 const baseShape = ({ kind, tier }: BaseAgent): AgentShape => ({
   writes: kind === "writer" || kind === "visual",
@@ -332,40 +308,6 @@ const toolsLine = (kind: AgentKind): string =>
     ? `tools: ${[...builtinsOf(kind), MCP_LOADER, ...VISUAL_MCP_TOOLS].join(", ")}`
     : `tools: ${builtinsOf(kind).join(", ")}`
 
-/**
- * The work each tier of each kind fits, for the description the root reads to pick a base agent. It
- * names only work its kind can do: a reader's description lists no edit.
- */
-const FITS: Readonly<Record<AgentKind, Partial<Record<Tier, string>>>> = {
-  reader: {
-    light:
-      "Use for bounded reading whose result is easy to check: finding or mapping code, a documentation lookup, a validation run, a check against stated requirements.",
-    default:
-      "Use for ordinary reading that needs judgment: tracing code, research across sources, a code, test or artifact review.",
-    heavy:
-      "Use only for reading that needs more thought: a security-relevant review or another where a miss is costly, or research or a trace with trade-offs across components.",
-  },
-  writer: {
-    light:
-      "Use for bounded work whose result is easy to check: a specified mechanical edit, a gate run, a build or an operational task.",
-    default: "Use for ordinary work that needs judgment: implementation, integration, debugging.",
-    heavy:
-      "Use only for work that needs more thought: a design with trade-offs across components, an open-ended performance target, or a subtle cross-cutting bug.",
-  },
-  visual: {
-    default:
-      "Use for ordinary visual work: building or reshaping an interface and checking its render as you go.",
-    heavy:
-      "Use only for visual work that needs more thought: hard trade-offs across many screens or states.",
-  },
-  inspector: {
-    default:
-      "Use for ordinary visual review: judging a render against the request's visual and interaction criteria, with no change to the files.",
-    heavy:
-      "Use only for visual review that needs more thought: hard trade-offs across many screens or states.",
-  },
-}
-
 /** What the agent of a kind can do, for its description. */
 const KIND_CAN: Readonly<Record<AgentKind, string>> = {
   reader: "Reads, searches, runs commands and uses the web; cannot edit files.",
@@ -383,16 +325,12 @@ const TIER_RUNS: Readonly<Record<Tier, string>> = {
   heavy: " like default, at a higher effort",
 }
 
-/** What the root reads to pick a base agent: the work its tier fits, then what its kind can do. */
-const describeBase = (agent: BaseAgent): string =>
-  `${FITS[agent.kind][agent.tier] ?? ""} ${KIND_CAN[agent.kind]} Runs on ${agent.model}${TIER_RUNS[agent.tier]}; the brief names the role.`
-
 /**
- * What the root reads to pick a role-named specialist: its purpose, then how it runs. `runtime` is
- * the host's trailing detail, such as the model and effort where the agent file fixes them.
+ * What the root reads to pick a base agent: the work its tier fits, what its kind can do and how it
+ * `runs`, where the agent file fixes that.
  */
-const describe = (route: Route, runtime: string): string =>
-  `Use for ${route.agent}: ${ROLE_PURPOSES[route.roleTask]} ${route.mutability === "ReadOnly" ? "Read-only" : "Writes inside its ownership paths"}; independence ${route.independence}${runtime}.`
+const describe = (agent: BaseAgent, runs: string): string =>
+  `${agentPurpose(agent)} ${KIND_CAN[agent.kind]} ${runs === "" ? "The" : `${runs}; the`} brief names the role.`
 
 /**
  * An agent file's head: the generated note for `note`, then `lines`, between the frontmatter
@@ -409,25 +347,25 @@ interface Shared {
 }
 
 /**
- * What a host adds to the specialist prompt the hosts share: where its instructions are and how its
+ * What a host adds to the specialist prompt the hosts share: whose text its agents read and how its
  * agent files look.
  */
 export interface SpecialistHost {
-  /** The instruction sources of the host's model family, relative to the repository root. */
-  readonly instructions: string
-  /** How the host's roles are told to reach an owned skill. */
+  /** The model family whose instructions an agent gets. */
+  readonly family: (agent: BaseAgent) => Family
+  /** How the host's agents are told to reach an owned skill. */
   readonly skills: SkillAccess
-  /** The path of a route's agent file, relative to the repository root. */
-  readonly path: (route: Route) => string
-  /** The head of a route's agent file, from the `source` folder of its text and its description. */
-  readonly head: (route: Route, source: string, description: string) => string
-  /** What the description says after the independence, for example the model; empty for none. */
-  readonly runtime: (route: Route) => string
+  /** The path of an agent's file, relative to the repository root. */
+  readonly path: (agent: BaseAgent) => string
+  /** The head of an agent's file, from the `source` folder of its text and its description. */
+  readonly head: (agent: BaseAgent, source: string, description: string) => string
+  /** What the description says of the model, where the agent file fixes it; nothing by default. */
+  readonly runs?: (agent: BaseAgent) => string
   /**
-   * A section the host adds after the prompt's own, for example a note on the form of the machine;
-   * none by default.
+   * The sections the host adds after the prompt's own, for example a note on the form of the
+   * machine; none by default.
    */
-  readonly appendix?: (route: Route) => string
+  readonly appendix?: (agent: BaseAgent) => ReadonlyArray<string>
 }
 
 /** Reads the conduct and the conditional sections of a family once, with the materiality embedded. */
@@ -454,63 +392,57 @@ const sharedOf = async (family: Family): Promise<Shared> => {
 }
 
 /**
- * The prompt of an agent: its lead lines, the shared conduct, the conditional sections of its
- * shape, the `router` to its owned skills and the host's appendix.
+ * Where a base agent finds the platform design skill for a change that renders, for the few briefs
+ * that name no design file: a visual brief names it in its criteria and the method files repeat it.
+ * The light writer gets no such line, since specified mechanical work judges no design.
  */
-const promptOf = (
-  lead: ReadonlyArray<string>,
-  shape: AgentShape,
-  router: string,
-  shared: Shared,
-  appendix: ReadonlyArray<string> = [],
-): string =>
-  [
-    ...lead,
-    ...shared.conduct,
-    ...CONDITIONAL_SECTIONS.filter(({ applies }) => applies(shape)).map(
-      ({ file }) => shared.conditional[file] ?? "",
-    ),
-    ...(router === "" ? [] : [router]),
-    ...appendix,
-  ].join("\n\n")
-
-const specialist = (host: SpecialistHost, route: Route, shared: Shared): GeneratedFile => {
-  const head = host.head(
-    route,
-    `${host.instructions}/specialist`,
-    describe(route, host.runtime(route)),
-  )
-  const body = promptOf(
-    [
-      `You are the ${PLUGIN_NAME} ${route.agent} specialist. Independence: ${route.independence}.`,
-      ROLE_PURPOSES[route.roleTask],
-    ],
-    routeShape(route),
-    skillRouter(route.roleTask, host.skills),
-    shared,
-    host.appendix === undefined ? [] : [host.appendix(route)],
-  )
-  return { path: host.path(route), content: `${head}\n\n${body}\n` }
-}
-
-/** The family a host's instruction folder is of, which the folder's name states. */
-const familyOf = (instructions: string): Family => {
-  const family = FAMILIES.find((name) => name === basename(instructions))
-  if (family === undefined) throw new Error(`no instruction family at ${instructions}`)
-  return family
+const designSkills = (
+  { kind, tier }: BaseAgent,
+  { reference }: SkillAccess,
+): ReadonlyArray<string> => {
+  if (kind === "reader" || (kind === "writer" && tier === "light")) return []
+  const skills = DESIGN_SKILLS.map(reference).join(", ")
+  return [
+    `- ${kind === "inspector" ? "you judge" : "your change alters"} what an interface renders and the brief names no design file: the one skill of that platform among ${skills}`,
+  ]
 }
 
 /**
- * One agent file for each role, built from the host's instructions: the role's purpose, the shared
- * conduct, the conditional sections its shape needs and its owned-skill router, with the
- * maintainers' notes stripped. Pi and Codex launch these role-named agents; the method of each role
- * is in the `methods` skill the router names.
+ * One agent file for each base agent, on every host: a line that names the agent, the shared
+ * conduct, the conditional sections of its shape, the router to its owned skills and what the host
+ * adds, with the maintainers' notes stripped. The brief names the role, so no agent is named after
+ * one: a launch under an old role name gets the host's own refusal.
  */
-export const specialistFiles = async (
-  host: SpecialistHost,
-): Promise<ReadonlyArray<GeneratedFile>> => {
-  const shared = await sharedOf(familyOf(host.instructions))
-  return ROUTES.map((route) => specialist(host, route, shared))
+export const specialistFiles = (host: SpecialistHost): Promise<ReadonlyArray<GeneratedFile>> => {
+  const texts = new Map<Family, Promise<Shared>>()
+  const sharedFor = (family: Family): Promise<Shared> => {
+    const text = texts.get(family) ?? sharedOf(family)
+    texts.set(family, text)
+    return text
+  }
+  return Promise.all(
+    BASE_AGENTS.map(async (agent) => {
+      const family = host.family(agent)
+      const shared = await sharedFor(family)
+      const shape = baseShape(agent)
+      const router = skillRouter(agent.kind, host.skills, designSkills(agent, host.skills))
+      const body = [
+        `You are the ${PLUGIN_NAME} ${agent.name} specialist. Your brief names the role and the focus of the Assignment.`,
+        ...shared.conduct,
+        ...CONDITIONAL_SECTIONS.filter(({ applies }) => applies(shape)).map(
+          ({ file }) => shared.conditional[file] ?? "",
+        ),
+        ...(router === "" ? [] : [router]),
+        ...(host.appendix?.(agent) ?? []),
+      ].join("\n\n")
+      const head = host.head(
+        agent,
+        sourceFolder(family, "specialist"),
+        describe(agent, host.runs?.(agent) ?? ""),
+      )
+      return { path: host.path(agent), content: `${head}\n\n${body}\n` }
+    }),
+  )
 }
 
 /**
@@ -543,35 +475,6 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 }
 
 /**
- * The head of a base agent's file. It leaves `background` out: Claude Code runs an agent in the
- * background unless the launch says otherwise, and `background: true` here would overrule a launch
- * with `run_in_background: false`, which a T3 Code thread needs (`t3-code.md`).
- */
-const agentHead = (agent: BaseAgent): string =>
-  frontmatter(generatedNote(sourceFolder(familyOfModel(agent.model), "specialist")), [
-    `name: ${agent.name}`,
-    `description: ${JSON.stringify(describeBase(agent))}`,
-    `model: ${agent.model}`,
-    `effort: ${agent.effort}`,
-    toolsLine(agent.kind),
-  ])
-
-/**
- * Where a base agent finds the platform design skill for a change that renders, for the few briefs
- * that name no design file: a visual brief names it in its criteria and the method files repeat it.
- * The light writer gets no such line, since specified mechanical work judges no design.
- */
-const designSkills = ({ kind, tier }: BaseAgent): ReadonlyArray<string> => {
-  if (kind === "reader" || (kind === "writer" && tier === "light")) return []
-  const skills = ["web-design", "mobile-design", "desktop-design", "tui-design"]
-    .map(CLAUDE_SKILLS.reference)
-    .join(", ")
-  return [
-    `- ${kind === "inspector" ? "you judge" : "your change alters"} what an interface renders and the brief names no design file: the one skill of that platform among ${skills}`,
-  ]
-}
-
-/**
  * The line that sends an agent with a shell to the library documentation reference by its path, so
  * a fact that turns up mid-work costs one read and no router.
  */
@@ -579,32 +482,29 @@ const LIBRARY_FACTS =
   "When your work turns on a library fact that may have changed, read `${CLAUDE_PLUGIN_ROOT}/skills/methods/references/library-documentation.md` before relying on it."
 
 /**
- * The agent files of the specialists, one for each base agent. The brief names the role and the
- * method files of that role, so no agent is named after a role: a workflow that still launches an
- * old role name gets the host's own error. A body comes from the family of the model the agent runs
- * ({@link familyOfModel}).
+ * The plugin's base agents, each with the text of the family of the model it runs. The head leaves
+ * `background` out: Claude Code runs an agent in the background unless the launch says otherwise,
+ * and `background: true` here would overrule a launch with `run_in_background: false`, which a T3
+ * Code thread needs (`t3-code.md`).
  */
-const specialistAgents = (): Promise<ReadonlyArray<GeneratedFile>> =>
-  Promise.all(
-    BASE_AGENTS.map(async (agent) => {
-      const prompt = promptOf(
-        [
-          `You are the ${PLUGIN_NAME} ${agent.name} specialist. Your brief names the role and the focus of the Assignment.`,
-        ],
-        baseShape(agent),
-        skillRouter(agent.kind, CLAUDE_SKILLS, designSkills(agent)),
-        await sharedOf(familyOfModel(agent.model)),
-        agent.kind === "inspector" ? [] : [LIBRARY_FACTS],
-      )
-      return {
-        path: `${ROOT_PLUGIN_DIRECTORY}/agents/${agent.name}.md`,
-        content: `${agentHead(agent)}\n\n${prompt}\n`,
-      }
-    }),
-  )
+const CLAUDE_HOST: SpecialistHost = {
+  family: ({ model }) => familyOfModel(model),
+  skills: CLAUDE_SKILLS,
+  path: ({ name }) => `${ROOT_PLUGIN_DIRECTORY}/agents/${name}.md`,
+  head: (agent, source, description) =>
+    frontmatter(generatedNote(source), [
+      `name: ${agent.name}`,
+      `description: ${JSON.stringify(description)}`,
+      `model: ${agent.model}`,
+      `effort: ${agent.effort}`,
+      toolsLine(agent.kind),
+    ]),
+  runs: ({ model, tier }) => `Runs on ${model}${TIER_RUNS[tier]}`,
+  appendix: ({ kind }) => (kind === "inspector" ? [] : [LIBRARY_FACTS]),
+}
 
 /** The root agent and the ten base agents, below the plugin folder. */
 export const agentFiles = async (): Promise<ReadonlyArray<GeneratedFile>> => [
   await rootAgent(),
-  ...(await specialistAgents()),
+  ...(await specialistFiles(CLAUDE_HOST)),
 ]

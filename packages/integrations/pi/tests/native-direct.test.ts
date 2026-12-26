@@ -226,7 +226,7 @@ describe("direct native operation boundaries", () => {
 
         // The same installed extension may still have stale registered callbacks when its
         // effective role changes. Neither native operation may run through those references.
-        root.setSessionName("reviewer-code#12345678")
+        root.setSessionName("default-reader#12345678")
         const deniedWait = await wait.execute(
           "stale-wait",
           { timeout_ms: 1 },

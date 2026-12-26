@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { piPackages } from "@holyagent/core/config/packages.ts"
 import { Config, KIMI_ROUTES, PROVIDER_ROUTES } from "@holyagent/core/config/schema.ts"
-import { RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
+import { AgentKind } from "@holyagent/core/domain/route.ts"
 import { CODEX_ROUTES, SOL, TERRA } from "@holyagent/core/pi/codex/routes.ts"
 import { providerProfile, routeModel, webChoice } from "@holyagent/core/pi/provider.ts"
 import { toolArgs, toolSettings } from "@holyagent/core/pi/tools.ts"
@@ -21,12 +21,7 @@ describe("the Codex route table", () => {
   test("visual work runs on Sol, which leads Terra on WebDev and 3D, and a screen Assignment on Terra", () => {
     for (const key of ["Worker.visual", "Reviewer.visual"] as const)
       expect(CODEX_ROUTES[key].model).toBe(SOL)
-    // Computer use is a visual-inspection tool, so the roles that hold it are the visual ones.
-    const holders = RoleTask.literals.filter((roleTask) =>
-      routeFor(roleTask).capabilities.includes("VisualInspection"),
-    )
-    expect(holders).toEqual(["Worker.visual", "Reviewer.visual"])
-    for (const roleTask of holders) {
+    for (const roleTask of ["Worker.visual", "Reviewer.visual"] as const) {
       expect(routeModel(CODEX, roleTask).model).toBe(SOL)
       expect(routeModel(CODEX, roleTask, { screen: true }).model).toBe(TERRA)
     }
@@ -68,17 +63,9 @@ describe("the Codex provider profile", () => {
 })
 
 describe("apply_patch beside Pi's own tools", () => {
-  const WRITERS = [
-    "Worker.mechanical",
-    "Worker.implementation",
-    "Worker.integration",
-    "Worker.debugging",
-    "Worker.visual",
-  ] as const
-
   test("the specialists that write keep read, write, edit and bash and add apply_patch", () => {
-    for (const roleTask of WRITERS) {
-      const { tools, excludeTools } = toolArgs(CODEX, roleTask)
+    for (const kind of ["writer", "visual"] as const) {
+      const { tools, excludeTools } = toolArgs(CODEX, kind)
       for (const tool of ["read", "write", "edit", "bash", APPLY_PATCH_TOOL])
         expect(tools).toContain(tool)
       expect(excludeTools).not.toContain(APPLY_PATCH_TOOL)
@@ -86,8 +73,8 @@ describe("apply_patch beside Pi's own tools", () => {
   })
 
   test("every other specialist and the root have no apply_patch, and the root cannot call it", () => {
-    for (const roleTask of RoleTask.literals.filter((entry) => !WRITERS.includes(entry as never))) {
-      const { tools, excludeTools } = toolArgs(CODEX, roleTask)
+    for (const kind of ["reader", "inspector"] as const) {
+      const { tools, excludeTools } = toolArgs(CODEX, kind)
       expect(tools).not.toContain(APPLY_PATCH_TOOL)
       expect(excludeTools).toContain(APPLY_PATCH_TOOL)
     }
@@ -97,7 +84,7 @@ describe("apply_patch beside Pi's own tools", () => {
   })
 
   test("under Kimi no tool list changes", () => {
-    for (const key of ["root", ...RoleTask.literals] as const) {
+    for (const key of ["root", ...AgentKind.literals] as const) {
       const { tools, excludeTools } = toolArgs(DEFAULT_CONFIG, key)
       expect([...tools, ...excludeTools]).not.toContain(APPLY_PATCH_TOOL)
     }

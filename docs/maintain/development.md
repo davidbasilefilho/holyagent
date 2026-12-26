@@ -286,11 +286,11 @@ Codex gets three things, all from the GPT-6.2 instructions:
 
 - **The plugins that setup installs locally.** `packages/runtime/scripts/codex-repository-skills.ts` writes `catalog.generated.json` (the skills of the `holyagent` plugin) and `standalone.generated.json` (the skills of each category). `codexMarketplaceFiles` in `packages/runtime/src/setup/codex/assets.ts` makes the local marketplace, `holyagent-local`, from them. Setup installs only `holyagent`. The others are there if you want one, for example `codex plugin add design@holyagent-local`.
 - **The plugins published from this repository.** `packages/integrations/codex/build.ts` writes `.agents/plugins/marketplace.json` and one plugin per category in `packages/integrations/codex/dist/`, without the `holyagent` plugin. The build never touches `.agents/skills`, the link through which Codex finds this repository's own skills.
-- **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. It takes the same sections as Pi and the Claude build, and replaces the passages about controls Codex lacks. Each replacement must match exactly one passage, so the build fails when the source changes under it. Codex cannot restrict a role's tools, so every read-only role is also told "Inspect and report without editing project files." The sections on visual work are left out, because the native `dev-server` skill has them.
+- **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. It takes the same sections as Pi and the Claude build, and replaces the passages about controls Codex lacks. Each replacement must match exactly one passage, so the build fails when the source changes under it. Codex cannot restrict an agent's tools, so every reader and inspector is also told "Inspect and report without editing project files." The sections on visual work are left out, because the native `dev-server` skill has them.
 
 ## The generated Antigravity text
 
-`packages/integrations/agy/build.ts` writes the root and the 18 specialists of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
+`packages/integrations/agy/build.ts` writes the root and the ten base agents of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
 
 The same script writes `packages/runtime/src/setup/instructions.generated.json`, which is what the CLI carries of the Codex and the `agy` text: each distinct paragraph once, because the specialists repeat most of theirs and the npm package holds three programs. Without it a pull request's preview package passes its size limit (`scripts/npm-preview-archive.ts`). The Markdown files are for reading and review.
 
@@ -303,7 +303,7 @@ The same script writes `packages/runtime/src/setup/instructions.generated.json`,
 `packages/integrations/pi/build.ts` writes `packages/integrations/pi/dist/`:
 
 - **Skills**, in `skills/<family>/`. The package's own family is `kimi-k3.1` (`PI_FAMILY`), and `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4` come along. The extension adds the folder of the model you run, so a session lists one version of each skill.
-- **Agents**: three files for each of the 18 specialists, `<name>`, `<name>-screen` and `<name>-headless-screen`. The other families' are under `families/<family>/agents/`.
+- **Agents**: three files for each of the ten specialists, `<name>`, `<name>-screen` and `<name>-headless-screen`. The other families' are under `families/<family>/agents/`.
 - **Prompts**: `code-review` and `security-review`, from `packages/runtime/src/prompts/`. The CLI also starts a Pi reviewer's brief with them.
 - **The extension**, bundled for Node, because Pi runs it there.
 - **The CLI and its launchers.** They use Bun when it is installed, else the Node that runs Pi.

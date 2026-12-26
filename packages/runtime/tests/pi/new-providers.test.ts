@@ -126,21 +126,19 @@ describe("provider MCP capabilities", () => {
     ])
   })
 
-  test("search tools reach the specialists with the Search capability, image tools those that inspect, and never the root", async () => {
+  test("search tools reach the readers, image tools the agents that inspect, and never the root", async () => {
     const config = await withProviders(["minimax", "zai"])
-    const librarian = toolArgs(config, "Librarian.research").tools
-    expect(librarian).toContain("mcp__holyagent_minimax__web_search")
-    expect(librarian).toContain("mcp__holyagent_zai_search__*")
-    expect(librarian).toContain("mcp__holyagent_zai_reader__*")
-    expect(librarian).toContain("mcp__holyagent_zai_zread__*")
-    expect(librarian).not.toContain("mcp__holyagent_minimax__understand_image")
-    const visual = toolArgs(config, "Reviewer.visual").tools
+    const reader = toolArgs(config, "reader").tools
+    expect(reader).toContain("mcp__holyagent_minimax__web_search")
+    expect(reader).toContain("mcp__holyagent_zai_search__*")
+    expect(reader).toContain("mcp__holyagent_zai_reader__*")
+    expect(reader).toContain("mcp__holyagent_zai_zread__*")
+    expect(reader).not.toContain("mcp__holyagent_minimax__understand_image")
+    const visual = toolArgs(config, "inspector").tools
     expect(visual).toContain("mcp__holyagent_minimax__understand_image")
     expect(visual).toContain("mcp__holyagent_zai_vision__*")
     expect(
-      toolArgs(config, "Worker.implementation").tools.some((tool) =>
-        tool.includes("holyagent_minimax"),
-      ),
+      toolArgs(config, "writer").tools.some((tool) => tool.includes("holyagent_minimax")),
     ).toBe(false)
     const root = toolArgs(config, "root")
     for (const server of [MINIMAX_MCP_SERVER, ...ZAI_MCP_SERVERS])
@@ -149,13 +147,11 @@ describe("provider MCP capabilities", () => {
 
   test("web off or MCP off withholds the search tools; no provider, no tools", async () => {
     const off = await decode({ pi: { providers: ["minimax"], features: { web: false } } })
-    expect(toolArgs(off, "Librarian.research").tools.join(",")).not.toContain(
-      "holyagent_minimax__web_search",
-    )
+    expect(toolArgs(off, "reader").tools.join(",")).not.toContain("holyagent_minimax__web_search")
     const noMcp = await decode({ pi: { providers: ["minimax"], features: { mcp: false } } })
-    expect(toolArgs(noMcp, "Librarian.research").tools.join(",")).not.toContain("holyagent_minimax")
+    expect(toolArgs(noMcp, "reader").tools.join(",")).not.toContain("holyagent_minimax")
     const kimi = await decode({ pi: { providers: ["kimi-coding-global"] } })
-    expect(toolArgs(kimi, "Librarian.research").tools.join(",")).not.toContain("holyagent_")
+    expect(toolArgs(kimi, "reader").tools.join(",")).not.toContain("holyagent_")
   })
 })
 

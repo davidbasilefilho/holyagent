@@ -12,32 +12,24 @@ import {
   T3_PREFIX,
   T3_VISUAL_TOOLS,
 } from "../config/capabilities.ts"
-import type { Config, RouteKey } from "../config/schema.ts"
+import type { Config } from "../config/schema.ts"
 import { canonicalPiToolName, PI_TOOL_ALIASES } from "../domain/host.ts"
-import { type Capability, routeFor } from "../domain/route.ts"
+import { AgentKind } from "../domain/route.ts"
 import { justBashEnvironment } from "./bash/settings.ts"
 import { FFF_TOOLS } from "./fff/settings.ts"
-import {
-  enabledPiProviders,
-  primaryProvider,
-  type ProviderProfile,
-  providerProfile,
-  PROVIDERS,
-  webChoice,
-} from "./provider.ts"
+import { enabledPiProviders, type ProviderProfile, providerProfile, webChoice } from "./provider.ts"
 
 /** Pi's built-in tools that read: they replace `Read`, `Grep` and `Glob` for every role. */
 export const READ_TOOLS: ReadonlyArray<string> = ["read", "grep", "find", "ls"]
 
 /**
- * Pi's built-in tools that write and run: the Write capability's `Write`, `Edit` and `Bash`, and
- * `powershell`, which Pi offers beside `bash` on Windows (it fails on other systems, where a role
- * has `bash`).
+ * Pi's built-in tools that write and run: a writer's `write`, `edit` and `bash`, and `powershell`,
+ * which Pi offers beside `bash` on Windows (it fails on other systems, where a role has `bash`).
  */
 export const WRITE_TOOLS: ReadonlyArray<string> = ["write", "edit", "bash", "powershell"]
 
 /**
- * The tools a role needs to run commands but not to change files: the Shell capability, `bash` and
+ * The tools a reader runs commands with, which it needs though it changes no files: `bash` and
  * Windows' `powershell`.
  */
 export const SHELL_TOOLS: ReadonlyArray<string> = ["bash", "powershell"]
@@ -125,53 +117,53 @@ const build = (
   ],
 })
 
-const has = (capabilities: ReadonlyArray<Capability>, capability: Capability) =>
-  capabilities.includes(capability)
+/** The kinds of base agent that inspect renders. */
+const INSPECTING: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual", "inspector"])
 
 /**
- * The Pi tool arguments of the root or of one specialist; the one place a role's tools are decided.
- * Every role runs `codemode` (mode `only`, from `pi.codemode.mode`, written by `toolSettings`) with
- * `PI_CODEMODE_MAX_WORKERS` from `pi.codemode.maxWorkers` in `env`. The root keeps the default
- * selection (`read` and `bash`, the extension tools of the enabled packages, `todo`,
- * `ask_user_question`, the process and subagent tools) and adds `+codemode`; on Windows the
+ * The Pi tool arguments of the root or of one kind of base agent; the one place an agent's tools
+ * are decided. Every agent runs `codemode` (mode `only`, from `pi.codemode.mode`, written by
+ * `toolSettings`) with `PI_CODEMODE_MAX_WORKERS` from `pi.codemode.maxWorkers` in `env`. The root
+ * keeps the default selection (`read` and `bash`, the extension tools of the enabled packages,
+ * `todo`, `ask_user_question`, the process and subagent tools) and adds `+codemode`; on Windows the
  * extension also adds {@link POWERSHELL_ENTRY}. The root can use Pi's ordinary `write` and `edit`
  * for bounded direct work. Provider-specific write tools, the enabled computer-use tools and the
  * web choice's tools remain excluded. A specialist gets an allowlist: the read tools, then what its
- * route grants, then `codemode`, and `--exclude-tools` repeats as a floor the write tools it must
- * not have:
+ * kind grants, then `codemode`, and `--exclude-tools` repeats as a floor the write tools it must
+ * not have. The tier changes none of them:
  *
- * - Write: `write`, `edit`, `bash` and `powershell`;
- * - Shell: `bash` and `powershell` (Worker.operations, Worker.validation, Reviewer.testing), and
- *   Reviewer.code, which reads diffs with `git`;
- * - Search: the web tools of the web choice, none when `pi.features.web` is `false`;
- * - VisualInspection: T3 Code's browser, render and device tools while `pi.features.mcp` is true, and
- *   the computer-use tools while `pi.features.computerUse` is true.
+ * - `reader`: `bash` and `powershell`, and the web tools of the web choice, none when
+ *   `pi.features.web` is `false`;
+ * - `writer`: `write`, `edit`, `bash` and `powershell`;
+ * - `visual`: what a writer has, T3 Code's browser, render and device tools while `pi.features.mcp`
+ *   is true, and the computer-use tools while `pi.features.computerUse` is true;
+ * - `inspector`: the same visual tools, with no shell and no write tool.
  *
  * With `screen` (an Assignment that carries the screen capability) a specialist also gets the
- * `screen` tools of each enabled capability the `form` offers (`screenTools`), whatever its role,
- * and a visual role's own computer-use tools only where the form offers them: in the normal form
+ * `screen` tools of each enabled capability the `form` offers (`screenTools`), whatever its kind,
+ * and a visual agent's own computer-use tools only where the form offers them: in the normal form
  * the computer-use tools and opencode browse's, in the headless form the browser-use server's (a
  * headless machine has no desktop to drive), and, while `pi.features.mcp` is true, T3 Code's
  * preview and render tools in both; every `mcp__` tool needs `pi.features.mcp`, the extension that
- * runs the servers. Without `screen` none of them is granted beyond what VisualInspection gives.
- * The root takes no `screen`. The form defaults to `normal`.
+ * runs the servers. Without `screen` none of them is granted beyond what its kind gives. The root
+ * takes no `screen`. The form defaults to `normal`.
  *
  * A specialist's allowlist never names `todo`, `ask_user_question` or the process tools: the root
  * alone has them. Tools registered `model-only` (`ask_user_question`) stay directly callable under
  * mode `only`. With `pi.features.mcp` false every process starts with `--no-mcp`. The profile
- * defaults to the selected provider's; a test passes another.
+ * defaults to the root's provider; the Codex module passes its own.
  */
 export const toolArgs = (
   config: Config,
-  key: RouteKey,
-  profile: ProviderProfile = PROVIDERS[config.pi.routes[key].provider ?? primaryProvider(config)],
+  key: "root" | AgentKind,
+  profile: ProviderProfile = providerProfile(config),
   options: { readonly screen?: boolean; readonly form?: CapabilityForm } = {},
 ): ToolArgs => {
   const { features } = config.pi
   const providers = enabledPiProviders(config)
   const enabled = enabledCapabilities(features, { providers })
   // What the form offers: a headless machine has no desktop, so a specialist launched for it has
-  // no computer-use tools, not even a visual role, whose own tools they are in the normal form.
+  // no computer-use tools, not even a visual agent, whose own tools they are in the normal form.
   const formEnabled = enabledCapabilities(features, {
     form: options.form ?? "normal",
     providers,
@@ -199,20 +191,18 @@ export const toolArgs = (
       env,
     )
   }
-  const { capabilities, roleTask } = routeFor(key)
   const tools = [
     ...READ_TOOLS,
     ...(formEnabled.some((capability) => capability.feature === "fff") ? FFF_TOOLS : []),
-    ...(has(capabilities, "Write") ? [...WRITE_TOOLS, ...profile.writeTools] : []),
-    ...(has(capabilities, "Shell") || roleTask === "Reviewer.code" ? SHELL_TOOLS : []),
-    ...(has(capabilities, "Search") ? webChoice(profile, features.web).tools : []),
-    ...(has(capabilities, "VisualInspection")
+    ...(key === "writer" || key === "visual" ? [...WRITE_TOOLS, ...profile.writeTools] : []),
+    ...(key === "reader" ? [...SHELL_TOOLS, ...webChoice(profile, features.web).tools] : []),
+    ...(INSPECTING.has(key)
       ? formEnabled
           .flatMap((capability) => capability.tools.visual)
           .filter((tool) => features.mcp || !tool.startsWith("mcp__"))
       : []),
     // The web tools of a provider's MCP server: the web choice's own rule, so none with web off.
-    ...(has(capabilities, "Search") && features.mcp && features.web !== false
+    ...(key === "reader" && features.mcp && features.web !== false
       ? formEnabled.flatMap((capability) => capability.tools.search ?? [])
       : []),
     ...(options.screen === true
@@ -271,17 +261,14 @@ export const rootActiveTools = (
   ].filter((tool) => !args.excludeTools.some((pattern) => toolMatches(pattern, tool)))
 }
 
-/** The arguments of the root and each of the 18 specialists, the root first. */
+/** The arguments of the root and of each kind of base agent, the root first. */
 export const allToolArgs = (
   config: Config,
   profile: ProviderProfile = providerProfile(config),
-): Readonly<Record<RouteKey, ToolArgs>> =>
+): Readonly<Record<"root" | AgentKind, ToolArgs>> =>
   Object.fromEntries(
-    (Object.keys(config.pi.routes) as Array<RouteKey>).map((key) => [
-      key,
-      toolArgs(config, key, profile),
-    ]),
-  ) as Record<RouteKey, ToolArgs>
+    (["root", ...AgentKind.literals] as const).map((key) => [key, toolArgs(config, key, profile)]),
+  ) as Record<"root" | AgentKind, ToolArgs>
 
 // The package settings files and the settings of each capability live in the capability registry;
 // the files are re-exported here for the callers that name them.
@@ -302,7 +289,7 @@ export {
  * - The codemode mode (`pi.codemode.mode`, `only` by default) in Pi's settings, since no command-line
  *   argument sets it;
  * - The `settings` of each enabled capability in the registry (`CAPABILITIES`), in its order: the
- *   subagents package's `subagents.json` ({@link SUBAGENTS_ONLY_SPECIALISTS}), so only the 18
+ *   subagents package's `subagents.json` ({@link SUBAGENTS_ONLY_SPECIALISTS}), so only the
  *   specialists the package ships can launch; Billion Context's own `acp_delegate` subagents off
  *   while context compression stays on; Billion Context's bash guardrails off while the bash tool
  *   runs on just-bash, and only while Billion Context itself is on (a patch's `whileOn`);

@@ -50,7 +50,7 @@ export const EXTENSION_OUTPUT = "extensions/holyagent.js"
 
 /** The description of the package in its manifest. */
 export const DESCRIPTION =
-  "HolyAgent for Pi: its skills, its 18 specialists and an extension, built from the shared holyagent runtime."
+  "HolyAgent for Pi: its skills, its specialists and an extension, built from the shared holyagent runtime."
 
 /**
  * The runtime entry the package bundles as `scripts/holyagent.js`: the CLI, plus the `config`

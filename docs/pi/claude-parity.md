@@ -2,7 +2,7 @@
 
 HolyAgent began as a Claude Code plugin, and it aims to work the same way on Pi. This page lists what does each job on Pi, where the two differ, and what Pi cannot do. Read it if you know one and move to the other, or if you change a rule and have to carry it across.
 
-In short: you get the same root, the same 18 specialists, the same CLI and the same records. The rule behind it is that whatever Claude Code does for HolyAgent, Pi does too when it can.
+In short: you get the same root, the same ten specialists, the same CLI and the same records. The rule behind it is that whatever Claude Code does for HolyAgent, Pi does too when it can.
 
 ## What differs when you use it
 
@@ -50,7 +50,7 @@ The root gets the same rules on Pi, written for the model in use. Only the names
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Speak only for a decision, a blocker, the final report and short acknowledgments. Keep the rest in the task list | The `todo` tool, whose list belongs to one session                                                                                          |
 | Ask with the question tool, with options and a recommended one                                                   | `ask_user_question`. Whether it can mark the recommended option is not verified                                                             |
-| Pick the specialist that fits, at the lowest cost                                                                | The descriptions of the 18 specialists                                                                                                      |
+| Pick the specialist that fits, at the lowest cost                                                                | The descriptions of the ten specialists                                                                                                     |
 | Dispatch, run, then close with the report                                                                        | `holyagent_assignment_dispatch`, `holyagent_assignment_record` and `holyagent_assignment_close`, or the CLI. The extension records a launch |
 | Start all the ready work together and end the turn                                                               | Specialists run in the background, and each one wakes the root when it ends                                                                 |
 | After a resume or a compaction, start from `reconcile`                                                           | The extension adds it to the context ([session events][sess-ev], [compaction events][compact-ev])                                           |
@@ -63,12 +63,13 @@ Rules about acceptance, independent reviews, the order of work and Intents are t
 
 ## Specialists
 
-Each specialist's file is put together from the same parts as in Claude Code: the shared conduct, the role, and for some roles more rules ([extensions.md](extensions.md#the-agent-files)). [Which tools each role has](extensions.md#which-tools-each-role-has) is in one table.
+Each specialist's file is put together from the same parts as in Claude Code: the shared conduct, and the rules its kind needs ([extensions.md](extensions.md#the-agent-files)). [Which tools each specialist has](extensions.md#which-tools-each-specialist-has) is in one table.
 
-- **Read-only means the same on both.** The role has no tool that writes.
+- **Read-only means the same on both.** A reader and an inspector have no edit tool. A reader has a shell.
+- **The tier does not set the model.** On Claude Code the agent's file names one. On Pi the root passes the model and thinking level of the Assignment's role with each launch ([why](../guide/routing.md#which-model-a-tier-runs-on-pi-codex-and-agy)).
 - **Project instructions.** Pi loads `AGENTS.md` and `CLAUDE.md` for the root by itself ([configuration.md L41-L47][cfg-ctx]). A specialist's own prompt replaces Pi's, so it reads the files that apply to its paths.
-- **Skills.** A specialist can use all of the package's skills, and its role names the one it needs.
-- **`Reviewer.code`** starts every review with the `code-review` prompt, over `<base>...<head>` first and `<reviewed>...<repaired>` after a repair. **`Reviewer.security`** does the same with `security-review`. It has no shell, so it reads the diff from a file.
+- **Skills.** A specialist can use all of the package's skills, and its instructions name the ones its kind needs.
+- **`Reviewer.code`** starts every review with the `code-review` prompt, over `<base>...<head>` first and `<reviewed>...<repaired>` after a repair. **`Reviewer.security`** does the same with `security-review`.
 - **`Reviewer.audit` and `Reviewer.artifact`** also read the diff that the writer saved.
 - **The visual roles** follow the design skill for their platform (`web-design`, `mobile-design`, `desktop-design` or `tui-design`), and use T3's browser in T3 Code.
 - **`Worker.debugging`** reproduces, explains, fixes, cleans up, and stops after three failed fixes.

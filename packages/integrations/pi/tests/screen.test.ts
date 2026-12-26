@@ -81,10 +81,10 @@ describe("registering them", () => {
 
   test("only graphical visual specialists register the official desktop transport", () => {
     for (const [agent, authorized] of [
-      ["worker-visual", true],
-      ["reviewer-visual-screen", true],
-      ["worker-implementation-screen", false],
-      ["worker-visual-headless-screen", false],
+      ["default-visual", true],
+      ["default-inspector-screen", true],
+      ["default-writer-screen", false],
+      ["default-visual-headless-screen", false],
       [undefined, false],
     ] as const) {
       const { calls, register } = recorder()
@@ -116,7 +116,7 @@ describe("registering them", () => {
     )
     const result = registerScreenServers(
       register,
-      "explorer-map-screen",
+      "light-reader-screen",
       [
         { name: "first", command: "a", args: [] },
         { name: "second", command: "b", args: ["x"] },

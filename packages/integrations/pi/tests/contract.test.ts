@@ -280,7 +280,7 @@ describe("the extension's handlers on the recorded extension events", () => {
     const expected = [undefined, EMPTY_REPORT, CUT_OFF_REPORT]
     expect(ends.length).toBe(expected.length)
     await withDirectory(async (directory) => {
-      const child = start(directory, "worker-debugging#a1b2c3d4")
+      const child = start(directory, "default-writer#a1b2c3d4")
       const root = start(directory)
       for (const [at, event] of ends.entries()) {
         const [replaced] = (await child.deliver(event)) as Array<

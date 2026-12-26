@@ -245,6 +245,7 @@ export const coreCommand = (name: string) => (call: Call) =>
               model: "model" in started.launch ? started.launch.model : undefined,
               effort: "effort" in started.launch ? started.launch.effort : undefined,
               workTree,
+              note: started.note,
               ...("kind" in started.launch ? { routing: started.launch } : {}),
               ...councilOutput("council" in started ? started.council : undefined),
             })

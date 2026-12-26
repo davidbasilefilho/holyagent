@@ -282,7 +282,7 @@ You do not normally set it. Claude's copy always answers as `claude`. The copy t
 
 Codex differs in these ways:
 
-- **Launching.** `assignment dispatch` prints a profile name such as `holyagent-worker-implementation`, to pass as `agent_type` to `spawn_agent`. It prints no model or effort, because the profile fixes both. `setup codex` writes that profile as `agents/<name>.toml` in the Codex home. The prompt tells the specialist to read its brief with the shell.
+- **Launching.** `assignment dispatch` prints a profile name such as `holyagent-default-writer`, to pass as `agent_type` to `spawn_agent`. It prints no model or effort, because the profile fixes both. `setup codex` writes that profile as `agents/<name>.toml` in the Codex home. In a home that only has the profiles of an earlier version, one per role, it prints the old name and a `note` that says to run setup again. The prompt tells the specialist to read its brief with the shell.
 - **Recording.** `assignment record` takes the id that `spawn_agent` returns, and refuses the forms for workflows.
 - **Checking.** `reconcile` confirms that an agent is gone with `wait_agent` or its transcript.
 - **No workflows.** Codex has no workflow tool, so `plan` starts specialists directly, whatever `HOLYAGENT_WORKFLOWS` or Claude's settings say.

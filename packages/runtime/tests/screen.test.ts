@@ -124,10 +124,10 @@ describe("the screen capability on an Assignment's draft", () => {
 })
 
 describe("dispatching a screen Assignment under the pi host", () => {
-  test("names the -screen agent, and an Assignment without the capability keeps the role's own", async () => {
+  test("names the -screen agent, and an Assignment without the capability keeps the plain agent", async () => {
     await createIntent()
     const plain = data(await cli(["assignment", "dispatch"], draft("Worker.implementation"), PI))
-    expect(plain["agent"]).toBe("worker-implementation")
+    expect(plain["agent"]).toBe("default-writer")
     const screen = data(
       await cli(
         ["assignment", "dispatch"],
@@ -135,9 +135,9 @@ describe("dispatching a screen Assignment under the pi host", () => {
         PI,
       ),
     )
-    expect(screen["agent"]).toBe("worker-implementation-screen")
+    expect(screen["agent"]).toBe("default-writer-screen")
     expect(String(screen["prompt"])).toStartWith(
-      `Role: Worker.implementation (worker-implementation-screen). Assignment: ${String(screen["id"])}.`,
+      `Role: Worker.implementation (default-writer-screen). Assignment: ${String(screen["id"])}.`,
     )
   })
 
@@ -190,7 +190,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
       await cli(["assignment", "create"], draft("Reviewer.visual", { screen: true }), PI),
     )
     const dispatched = data(await cli(["assignment", "dispatch"], { id: created.id }, PI))
-    expect(dispatched["agent"]).toBe("reviewer-visual-screen")
+    expect(dispatched["agent"]).toBe("default-inspector-screen")
   })
 
   test("the brief file holds the screen line and the screen agent in its role line", async () => {
@@ -200,7 +200,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
     )
     const path = String(dispatched["prompt"]).match(/Read the brief at (\S+) with/)?.[1] ?? ""
     const brief = await readFile(path, "utf8")
-    expect(brief).toContain("(worker-implementation-screen)")
+    expect(brief).toContain("(default-writer-screen)")
     expect(brief).toContain("Screen capability: this Assignment carries it")
   })
 
@@ -213,16 +213,16 @@ describe("dispatching a screen Assignment under the pi host", () => {
         HEADLESS,
       ),
     )
-    expect(screen["agent"]).toBe("worker-implementation-headless-screen")
+    expect(screen["agent"]).toBe("default-writer-headless-screen")
     const path = String(screen["prompt"]).match(/Read the brief at (\S+) with/)?.[1] ?? ""
     const brief = await readFile(path, "utf8")
-    expect(brief).toContain("(worker-implementation-headless-screen)")
+    expect(brief).toContain("(default-writer-headless-screen)")
     expect(brief).toContain(HEADLESS_SCREEN_LINE)
-    // An Assignment without the capability keeps the role's own agent on the same machine.
+    // An Assignment without the capability keeps the plain agent on the same machine.
     const plain = data(
       await cli(["assignment", "dispatch"], draft("Worker.implementation"), HEADLESS),
     )
-    expect(plain["agent"]).toBe("worker-implementation")
+    expect(plain["agent"]).toBe("default-writer")
   })
 
   test("a cloud session is headless too, and a display makes the machine normal", async () => {
@@ -234,7 +234,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
         { HOLYAGENT_HOST: "pi", CLAUDE_CODE_REMOTE: "true", DISPLAY: ":0" },
       ),
     )
-    expect(cloud["agent"]).toBe("reviewer-visual-headless-screen")
+    expect(cloud["agent"]).toBe("default-inspector-headless-screen")
     const desktop = data(
       await cli(
         ["assignment", "dispatch"],
@@ -242,7 +242,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
         { ...PI, CI: "false" },
       ),
     )
-    expect(desktop["agent"]).toBe("reviewer-visual-screen")
+    expect(desktop["agent"]).toBe("default-inspector-screen")
   })
 })
 
@@ -262,38 +262,37 @@ describe("recording the launch of a screen Assignment", () => {
 
   test("refuses a screen Assignment launched as an agent without the screen tools", async () => {
     for (const wrong of [
+      "default-writer",
       "worker-implementation",
-      "holyagent:worker-implementation",
-      "reviewer-code-screen",
+      "holyagent:default-writer",
+      "default-reader-screen",
       "general-purpose",
       undefined,
     ]) {
       const error = await recorded(true, wrong)
       expect(error, String(wrong)).toBeInstanceOf(AgentMismatch)
-      expect(error).toMatchObject({
-        expected: "worker-implementation-screen or worker-implementation-headless-screen",
-      })
     }
   })
 
   test("accepts either form's screen agent for a screen Assignment, with or without the namespace", async () => {
     for (const right of [
+      "default-writer-screen",
+      "heavy-writer-headless-screen",
+      "holyagent:default-writer-headless-screen",
       "worker-implementation-screen",
-      "worker-implementation-headless-screen",
-      "holyagent:worker-implementation-headless-screen",
     ])
       expect(await recorded(true, right), right).toBeUndefined()
   })
 
   test("refuses a plain Assignment launched as a screen agent, and accepts its own agent", async () => {
-    expect(await recorded(undefined, "worker-implementation-screen")).toBeInstanceOf(AgentMismatch)
-    expect(await recorded(undefined, "worker-implementation-headless-screen")).toBeInstanceOf(
+    expect(await recorded(undefined, "default-writer-screen")).toBeInstanceOf(AgentMismatch)
+    expect(await recorded(undefined, "default-writer-headless-screen")).toBeInstanceOf(
       AgentMismatch,
     )
-    expect(await recorded(undefined, "worker-implementation")).toBeUndefined()
+    expect(await recorded(undefined, "default-writer")).toBeUndefined()
   })
 
-  test("accepts a plain Assignment launched as its role's name or any base agent of its kind, namespaced or not, and refuses another kind", async () => {
+  test("accepts a plain Assignment launched as its old role name or any base agent of its kind, namespaced or not, and refuses another kind", async () => {
     // The Assignment is Worker.implementation, a writer: the root may launch it on any tier.
     for (const right of [
       "default-writer",
@@ -315,7 +314,7 @@ describe("recording the launch of a screen Assignment", () => {
       const error = await recorded(undefined, wrong)
       expect(error, wrong).toBeInstanceOf(AgentMismatch)
       expect(error).toMatchObject({
-        expected: "worker-implementation or light-writer or default-writer or heavy-writer",
+        expected: "light-writer or default-writer or heavy-writer",
       })
     }
   })

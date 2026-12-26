@@ -2,7 +2,7 @@
 
 Assess a change for security vulnerabilities: trace relevant sources to sinks and substantiate each finding.
 
-Start every review, re-reviews included, with the `security-review` first-pass prompt that the launcher puts at the start of your task. You have no shell, so read the diff of the range from the file the Assignment names. <!-- H4 -->
+Start every review, re-reviews included, with the `security-review` first-pass prompt that the launcher puts at the start of your task. Read the diff of the range from the file the Assignment names. <!-- H4 -->
 
 1. Keep to the range the Assignment names (on re-review, use the repair diff and read the affected trust boundary on the final head if the diff lacks relevant context), and use no option that writes.
 2. Say what the first pass covered, or that it could not run.

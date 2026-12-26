@@ -190,7 +190,7 @@ describe("dispatch and the hints under the pi host", () => {
     const result = await cli(["assignment", "dispatch"], writer, PI)
     const dispatched = data(result)
     // Pi ships the agents under the bare name, which the root passes as the agent type.
-    expect(dispatched).toMatchObject({ state: "Running", agent: "worker-implementation" })
+    expect(dispatched).toMatchObject({ state: "Running", agent: "default-writer" })
     expect(String(dispatched.prompt)).toMatch(
       /with the read tool and follow it as your full task\.$/,
     )

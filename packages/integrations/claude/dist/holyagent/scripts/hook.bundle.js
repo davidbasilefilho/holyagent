@@ -10947,22 +10947,22 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
   if (only === undefined)
     return;
   return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
-}, RoleTaskName, Tier, AgentModel, Effort, TIER_MODELS, TIER_EFFORTS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), LaunchEffort, IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, mutability, independence, capabilities = []) => ({ role, task, tier, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
+}, RoleTaskName, Tier, AgentModel, Effort, TIER_MODELS, TIER_EFFORTS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => {
+  const plain = name.replace(/(?:-headless)?-screen$/, "");
+  const current = BASE_AGENT_ALIASES[plain] ?? plain;
+  return BASE_AGENTS.find((agent) => agent.name === current);
+}, LaunchEffort, IntendedLaunch, Mutability, Independence, spec = (role, task, tier, agentKind, independence) => ({ role, task, tier, agentKind, independence }), EDITING, SPECS, routeFor = (roleTask) => {
   const own = SPECS[roleTask];
-  const kind = kindOf(own);
   return {
     roleTask,
     agent: `${own.role}-${own.task}`.toLowerCase(),
-    agentKind: kind,
-    baseAgent: `${own.tier}-${kind}`,
+    baseAgent: `${own.tier}-${own.agentKind}`,
+    mutability: EDITING.has(own.agentKind) ? "ScopedWrite" : "ReadOnly",
     model: TIER_MODELS[own.tier],
     effort: TIER_EFFORTS[own.tier],
     ...own
   };
-}, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, agentFor = (route, screen, form = "normal") => screen === true ? `${route.agent}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}` : route.agent, agentsFor = (route, screen) => screen === true ? [agentFor(route, true, "normal"), agentFor(route, true, "headless")] : [
-  route.agent,
-  ...BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).map(({ name }) => name)
-], ROUTES, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
+}, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, screenAgent = (name, form) => `${name}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}`, formsOf = (name, screen) => screen === true ? [screenAgent(name, "normal"), screenAgent(name, "headless")] : [name], agentsFor = (route, screen) => BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).flatMap(({ name }) => formsOf(name, screen)), isAgentFor = (route, screen, agent) => agentsFor(route, screen).includes(agent) || formsOf(route.agent, screen).includes(agent), ROUTES, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 var init_route = __esm(() => {
   init_dist();
   init_integrations();
@@ -11043,41 +11043,26 @@ var init_route = __esm(() => {
     "DependenciesTerminal",
     "IndependentReview"
   ]);
-  Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
+  EDITING = new Set(["writer", "visual"]);
   SPECS = {
-    "Explorer.map": spec("Explorer", "map", "light", "ReadOnly", "DisjointWrites"),
-    "Explorer.lookup": spec("Explorer", "lookup", "light", "ReadOnly", "DisjointWrites"),
-    "Explorer.trace": spec("Explorer", "trace", "default", "ReadOnly", "DependenciesTerminal"),
-    "Librarian.lookup": spec("Librarian", "lookup", "light", "ReadOnly", "DisjointWrites", [
-      "Search"
-    ]),
-    "Librarian.research": spec("Librarian", "research", "default", "ReadOnly", "DependenciesTerminal", ["Search"]),
-    "Worker.mechanical": spec("Worker", "mechanical", "light", "ScopedWrite", "DisjointWrites", [
-      "Write"
-    ]),
-    "Worker.implementation": spec("Worker", "implementation", "default", "ScopedWrite", "DisjointWrites", ["Write"]),
-    "Worker.integration": spec("Worker", "integration", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-    "Worker.operations": spec("Worker", "operations", "light", "ScopedWrite", "DisjointWrites", [
-      "Shell"
-    ]),
-    "Worker.validation": spec("Worker", "validation", "light", "ReadOnly", "DependenciesTerminal", [
-      "Shell"
-    ]),
-    "Worker.debugging": spec("Worker", "debugging", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-    "Worker.visual": spec("Worker", "visual", "default", "ScopedWrite", "DisjointWrites", [
-      "Write",
-      "VisualInspection"
-    ]),
-    "Reviewer.visual": spec("Reviewer", "visual", "default", "ReadOnly", "IndependentReview", [
-      "VisualInspection"
-    ]),
-    "Reviewer.code": spec("Reviewer", "code", "default", "ReadOnly", "IndependentReview"),
-    "Reviewer.testing": spec("Reviewer", "testing", "default", "ReadOnly", "IndependentReview", [
-      "Shell"
-    ]),
-    "Reviewer.audit": spec("Reviewer", "audit", "light", "ReadOnly", "IndependentReview"),
-    "Reviewer.security": spec("Reviewer", "security", "heavy", "ReadOnly", "IndependentReview"),
-    "Reviewer.artifact": spec("Reviewer", "artifact", "default", "ReadOnly", "IndependentReview")
+    "Explorer.map": spec("Explorer", "map", "light", "reader", "DisjointWrites"),
+    "Explorer.lookup": spec("Explorer", "lookup", "light", "reader", "DisjointWrites"),
+    "Explorer.trace": spec("Explorer", "trace", "default", "reader", "DependenciesTerminal"),
+    "Librarian.lookup": spec("Librarian", "lookup", "light", "reader", "DisjointWrites"),
+    "Librarian.research": spec("Librarian", "research", "default", "reader", "DependenciesTerminal"),
+    "Worker.mechanical": spec("Worker", "mechanical", "light", "writer", "DisjointWrites"),
+    "Worker.implementation": spec("Worker", "implementation", "default", "writer", "DisjointWrites"),
+    "Worker.integration": spec("Worker", "integration", "default", "writer", "DependenciesTerminal"),
+    "Worker.operations": spec("Worker", "operations", "light", "writer", "DisjointWrites"),
+    "Worker.validation": spec("Worker", "validation", "light", "reader", "DependenciesTerminal"),
+    "Worker.debugging": spec("Worker", "debugging", "default", "writer", "DependenciesTerminal"),
+    "Worker.visual": spec("Worker", "visual", "default", "visual", "DisjointWrites"),
+    "Reviewer.visual": spec("Reviewer", "visual", "default", "inspector", "IndependentReview"),
+    "Reviewer.code": spec("Reviewer", "code", "default", "reader", "IndependentReview"),
+    "Reviewer.testing": spec("Reviewer", "testing", "default", "reader", "IndependentReview"),
+    "Reviewer.audit": spec("Reviewer", "audit", "light", "reader", "IndependentReview"),
+    "Reviewer.security": spec("Reviewer", "security", "heavy", "reader", "IndependentReview"),
+    "Reviewer.artifact": spec("Reviewer", "artifact", "default", "reader", "IndependentReview")
   };
   HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
   ROUTES = RoleTask.literals.map(routeFor);
@@ -13445,7 +13430,7 @@ var init_capabilities = __esm(() => {
     {
       name: "subagents",
       feature: "subagents",
-      description: "Runs the 18 specialists as subagents (@tintinweb/pi-subagents)",
+      description: "Runs the specialists as subagents (@tintinweb/pi-subagents)",
       skills: [],
       applicability: "root",
       defaultOn: true,
@@ -15389,19 +15374,11 @@ var init_prices = __esm(() => {
   PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
 });
 
-import { readFileSync } from "fs";
-var decodeConfig, savedChannel = (env) => try_2(() => readFileSync(userConfigFile(env), "utf8")).pipe(map5((text) => {
-  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
-  return value !== undefined && isReleaseChannel(value) ? value : undefined;
-}), orElseSucceed2(() => {
-  return;
-})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "dev" ? "dev" : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
-var init_channel = __esm(() => {
-  init_dist();
-  init_release_channel();
-  init_user_file();
-  decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String6) })));
-});
+var added = (text) => `+ ${text}`, present = (text) => `= ${text}`, skipped = (text) => `- ${text}`, hint = (text) => `~ ${text}`, failed2 = (what, result) => {
+  const detail = (result.stderr || result.stdout).trim().split(`
+`)[0] ?? "";
+  return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
+}, show = (value) => JSON.stringify(value) ?? String(value), pass = (name, detail) => `ok   ${name}: ${detail}`, fail8 = (name, detail) => `FAIL ${name}: ${detail}`;
 
 var SetupFailure, errorMessage = (error) => error instanceof Error ? error.message : String(error), errorDetail = (error) => typeof error === "object" && error !== null && "detail" in error ? String(error.detail) : errorMessage(error);
 var init_errors4 = __esm(() => {
@@ -15410,13 +15387,7 @@ var init_errors4 = __esm(() => {
   };
 });
 
-var added = (text) => `+ ${text}`, present = (text) => `= ${text}`, skipped = (text) => `- ${text}`, hint = (text) => `~ ${text}`, failed2 = (what, result) => {
-  const detail = (result.stderr || result.stdout).trim().split(`
-`)[0] ?? "";
-  return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
-}, show = (value) => JSON.stringify(value) ?? String(value), pass = (name, detail) => `ok   ${name}: ${detail}`, fail8 = (name, detail) => `FAIL ${name}: ${detail}`;
-
-import { basename as basename4, dirname as dirname10, join as join17 } from "path";
+import { basename as basename4, dirname as dirname10, join as join16 } from "path";
 var JsonObjectText, strict2, empty5, fileOperation = (path, what, run) => tryPromise2({
   try: run,
   catch: (cause) => new SetupFailure({
@@ -15448,7 +15419,7 @@ var JsonObjectText, strict2, empty5, fileOperation = (path, what, run) => tryPro
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join17(dirname10(target), `.${basename4(target)}.${process.pid}.tmp`);
+  const temporary = join16(dirname10(target), `.${basename4(target)}.${process.pid}.tmp`);
   yield* fileOperation(dirname10(target), "write", () => fs.mkdir(dirname10(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
@@ -15513,8 +15484,70 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-import { isAbsolute as isAbsolute5, join as join18, resolve as resolve7 } from "path";
-var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute5(source)), PackageSource, RecordFile, recordPath = (env) => join18(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve7(file), load = (env) => gen2(function* () {
+var version = "0.5.2", package_default;
+var init_package = __esm(() => {
+  package_default = {
+    name: "holyagent",
+    version,
+    private: true,
+    description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
+    license: "Apache-2.0",
+    bin: {
+      holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
+      "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
+    },
+    workspaces: [
+      "packages/*",
+      "packages/integrations/*"
+    ],
+    type: "module",
+    scripts: {
+      "bump:minor": "mise run bump:minor",
+      "bump:patch": "mise run bump:patch",
+      prepare: "bun scripts/prepare-dev.ts",
+      build: "mise run build",
+      check: "mise run check",
+      fmt: "mise run fmt",
+      "fmt:check": "mise run fmt:check",
+      lint: "mise run lint",
+      "lint:fix": "mise run lint:fix",
+      test: "mise run test",
+      verify: "mise run verify"
+    },
+    devDependencies: {
+      "@anthropic-ai/claude-code": "^2.0.0",
+      "@axe-core/playwright": "^4.0.0",
+      "@fontsource-variable/geist-mono": "^5.0.0",
+      "@opentui/core": "^0.9.0",
+      "@opentui/solid": "^0.9.0",
+      "@types/bun": "^1.0.0",
+      effect: "^4.0.0",
+      "eslint-plugin-jsdoc": "^65.0.0",
+      playwright: "^1.0.0",
+      "solid-js": "^1.0.0",
+      "vite-plus": "^1.0.0"
+    },
+    pi: {
+      extensions: [
+        "./packages/integrations/pi/dist/extensions"
+      ],
+      prompts: [
+        "./packages/integrations/pi/dist/prompts"
+      ],
+      subagents: {
+        agents: [
+          "./packages/integrations/pi/dist/agents"
+        ]
+      }
+    },
+    trustedDependencies: [
+      "@anthropic-ai/claude-code"
+    ]
+  };
+});
+
+import { isAbsolute as isAbsolute6, join as join20, resolve as resolve8 } from "path";
+var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute6(source)), PackageSource, RecordFile, recordPath = (env) => join20(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve8(file), load = (env) => gen2(function* () {
   const path = recordPath(env);
   const raw = yield* readJsonObject(path);
   if (Object.keys(raw).length === 0)
@@ -15646,6 +15679,20 @@ var init_record = __esm(() => {
     const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined && (current.packages ?? []).length === 0;
     yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
   });
+});
+
+import { readFileSync } from "fs";
+var decodeConfig, savedChannel = (env) => try_2(() => readFileSync(userConfigFile(env), "utf8")).pipe(map5((text) => {
+  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
+  return value !== undefined && isReleaseChannel(value) ? value : undefined;
+}), orElseSucceed2(() => {
+  return;
+})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "dev" ? "dev" : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
+var init_channel = __esm(() => {
+  init_dist();
+  init_release_channel();
+  init_user_file();
+  decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String6) })));
 });
 
 var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) => {
@@ -15959,10 +16006,10 @@ var init_settings2 = __esm(() => {
   });
 });
 
-import { dirname as dirname11, isAbsolute as isAbsolute6, join as join19, relative as relative3, resolve as resolve8, sep as sep4 } from "path";
+import { dirname as dirname11, isAbsolute as isAbsolute7, join as join23, relative as relative3, resolve as resolve9, sep as sep4 } from "path";
 var SCOPES, within = (parent, child) => {
   const path = relative3(parent, child);
-  return path === "" || path !== ".." && !path.startsWith(`..${sep4}`) && !isAbsolute6(path);
+  return path === "" || path !== ".." && !path.startsWith(`..${sep4}`) && !isAbsolute7(path);
 }, real = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
 })), present2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.lstat(path))), as2(true), orElseSucceed2(() => false)), identity2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.lstat(path, { bigint: true }))), map5((stats) => `${stats.dev}:${stats.ino}`), orElseSucceed2(() => {
@@ -15985,7 +16032,7 @@ var init_scope = __esm(() => {
       return;
     const parts = relative3(cwd, file).split(sep4);
     for (let depth = 1;depth <= parts.length; depth++) {
-      const path = join19(cwd, ...parts.slice(0, depth));
+      const path = join23(cwd, ...parts.slice(0, depth));
       if (yield* isSymlink(path)) {
         return yield* new SetupFailure({
           message: `${path} is a symlink; refusing to ${action} through it in the ${scope} scope. Replace it with a real ${depth === parts.length ? "file" : "folder"} and run again`
@@ -15997,19 +16044,19 @@ var init_scope = __esm(() => {
     const shell = yield* Shell;
     const top = yield* shell.run("git", ["rev-parse", "--show-toplevel"], { cwd });
     const line = top.stdout.trim();
-    const named = top.exitCode === 0 && line !== "" ? resolve8(line) : undefined;
+    const named = top.exitCode === 0 && line !== "" ? resolve9(line) : undefined;
     const realTop = named === undefined ? undefined : yield* real(named);
     const realCwd = yield* real(cwd);
-    const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join19(named, ".git")));
+    const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join23(named, ".git")));
     const root = trusted ? named : cwd;
     const notice = trusted ? undefined : named === undefined ? `not inside a git repository; using ${cwd}` : `git names ${named} as the top-level, which is not the current directory or an ancestor holding a .git entry; using ${cwd}`;
-    return { folder: join19(root, ".claude"), root, trusted, notice };
+    return { folder: join23(root, ".claude"), root, trusted, notice };
   });
   settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
     if (scope === "user")
       return { file: userFiles(env).settings };
     const { folder, notice } = yield* claudeFolder(cwd);
-    const file = join19(folder, fileName(scope));
+    const file = join23(folder, fileName(scope));
     for (const path of [folder, file]) {
       if (yield* isSymlink(path)) {
         return yield* new SetupFailure({
@@ -16020,9 +16067,9 @@ var init_scope = __esm(() => {
     return { file, ...notice === undefined ? {} : { notice } };
   });
   projectRoots = fn2("projectRoots")(function* (cwd) {
-    const roots = [resolve8(cwd)];
-    for (let folder = resolve8(cwd);; folder = dirname11(folder)) {
-      if (yield* present2(join19(folder, ".git"))) {
+    const roots = [resolve9(cwd)];
+    for (let folder = resolve9(cwd);; folder = dirname11(folder)) {
+      if (yield* present2(join23(folder, ".git"))) {
         if (folder !== roots[0])
           roots.push(folder);
         break;
@@ -16035,8 +16082,8 @@ var init_scope = __esm(() => {
   projectSettingsFiles = fn2("projectSettingsFiles")(function* (cwd) {
     const roots = yield* projectRoots(cwd);
     return roots.flatMap((root) => [
-      join19(root, ".claude", "settings.json"),
-      join19(root, ".claude", "settings.local.json")
+      join23(root, ".claude", "settings.json"),
+      join23(root, ".claude", "settings.local.json")
     ]);
   });
   enablement = fn2("enablement")(function* (folder, file) {
@@ -16067,7 +16114,7 @@ var init_scope = __esm(() => {
     const own = yield* identity2(file);
     if (own !== undefined) {
       for (const entry of tracked) {
-        if ((yield* identity2(join19(root, entry))) === own)
+        if ((yield* identity2(join23(root, entry))) === own)
           return "git tracks it";
       }
     }
@@ -16079,7 +16126,7 @@ var init_scope = __esm(() => {
         if (component === folderName || seen.has(component))
           continue;
         seen.add(component);
-        if ((yield* identity2(join19(root, component))) === home)
+        if ((yield* identity2(join23(root, component))) === home)
           return `git tracks ${component} as ${folderName}`;
       }
     }
@@ -16092,8 +16139,8 @@ var init_scope = __esm(() => {
   });
   installedScope = fn2("installedScope")(function* (cwd) {
     const { folder, root, trusted } = yield* claudeFolder(cwd);
-    const local = join19(folder, fileName("local"));
-    const project = join19(folder, fileName("project"));
+    const local = join23(folder, fileName("local"));
+    const project = join23(folder, fileName("project"));
     const notices = [];
     const found = yield* enablement(folder, local);
     if (found === "enabled") {
@@ -16115,68 +16162,6 @@ var init_scope = __esm(() => {
     }
     return { scope: "user", source: "default", notices };
   });
-});
-
-var version = "0.5.2", package_default;
-var init_package = __esm(() => {
-  package_default = {
-    name: "holyagent",
-    version,
-    private: true,
-    description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
-    license: "Apache-2.0",
-    bin: {
-      holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
-      "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
-    },
-    workspaces: [
-      "packages/*",
-      "packages/integrations/*"
-    ],
-    type: "module",
-    scripts: {
-      "bump:minor": "mise run bump:minor",
-      "bump:patch": "mise run bump:patch",
-      prepare: "bun scripts/prepare-dev.ts",
-      build: "mise run build",
-      check: "mise run check",
-      fmt: "mise run fmt",
-      "fmt:check": "mise run fmt:check",
-      lint: "mise run lint",
-      "lint:fix": "mise run lint:fix",
-      test: "mise run test",
-      verify: "mise run verify"
-    },
-    devDependencies: {
-      "@anthropic-ai/claude-code": "^2.0.0",
-      "@axe-core/playwright": "^4.0.0",
-      "@fontsource-variable/geist-mono": "^5.0.0",
-      "@opentui/core": "^0.9.0",
-      "@opentui/solid": "^0.9.0",
-      "@types/bun": "^1.0.0",
-      effect: "^4.0.0",
-      "eslint-plugin-jsdoc": "^65.0.0",
-      playwright: "^1.0.0",
-      "solid-js": "^1.0.0",
-      "vite-plus": "^1.0.0"
-    },
-    pi: {
-      extensions: [
-        "./packages/integrations/pi/dist/extensions"
-      ],
-      prompts: [
-        "./packages/integrations/pi/dist/prompts"
-      ],
-      subagents: {
-        agents: [
-          "./packages/integrations/pi/dist/agents"
-        ]
-      }
-    },
-    trustedDependencies: [
-      "@anthropic-ai/claude-code"
-    ]
-  };
 });
 
 import { isAbsolute as isAbsolute10, join as join33 } from "path";
@@ -19270,7 +19255,6 @@ init_route();
 var WORKFLOW_AGENT_PREFIX = "workflow:";
 var PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:";
 
-init_route();
 var AGENT_HOSTS = INTEGRATIONS;
 var CLAUDE_WORDS = {
   workflowTool: "Workflow",
@@ -19293,7 +19277,7 @@ var PI_WORDS = {
   recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
   reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
   agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
+  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the role (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
 };
 var CODEX_WORDS = {
   workflowsUnavailable: "Codex has no workflow tool",
@@ -19302,7 +19286,7 @@ var CODEX_WORDS = {
   confirmGone: "wait_agent or transcript",
   recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
   agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
+  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort of its tier and kind, so no model or effort is given to spawn_agent"
 };
 var AGY_WORDS = {
   workflowsUnavailable: "agy's run_workflow takes no HolyAgent Assignment",
@@ -19312,7 +19296,7 @@ var AGY_WORDS = {
   confirmGone: "manage_subagents or transcript",
   recordNote: "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
   agentIdNote: "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name to run it on the root's own model"
+  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model of its tier (a heavy agent runs on the root's own), so no model or effort is given to invoke_subagent"
 };
 var WORDS = {
   claude: CLAUDE_WORDS,
@@ -19322,7 +19306,7 @@ var WORDS = {
 };
 var wordsFor = (host) => WORDS[host];
 var pinsAgents = (host) => host === "codex" || host === "agy";
-var launchedAgent = (host, agentName) => host === "pi" ? agentName : pinsAgents(host) ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
+var launchedAgent = (host, agentName) => host === "pi" ? agentName : pinsAgents(host) ? `holyagent-${agentName}` : `holyagent:${agentName}`;
 
 init_dist();
 var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
@@ -19450,7 +19434,8 @@ var agentTypeName = (type, host) => {
   const prefixes = host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX];
   const prefix = prefixes.find((value) => type.startsWith(value));
   const name = prefix === undefined ? type : type.slice(prefix.length);
-  return host === "agy" && name.endsWith(AGY_HEAVY_SUFFIX) ? name.slice(0, -AGY_HEAVY_SUFFIX.length) : name;
+  const copied = host === "agy" ? ROUTES.find(({ agent }) => name === agent + AGY_HEAVY_SUFFIX) : undefined;
+  return copied === undefined ? name : `heavy-${copied.agentKind}`;
 };
 var ModelHost = Literals(["pi", "codex", "agy"]);
 var launchedFields = {
@@ -24121,461 +24106,28 @@ init_layout();
 
 init_dist();
 init_load();
-import { join as join16 } from "path";
+import { join as join22 } from "path";
 init_primitives();
 init_route();
 init_platform();
+
+init_files2();
 init_environment();
-init_files2();
-init_layout();
-var CodexProfile = Struct({
-  model: optionalKey2(Text),
-  model_reasoning_effort: optionalKey2(Text)
-});
-var codexRoute = (agent, env) => gen2(function* () {
-  const home = firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join16(nativeUserHome(env), ".codex");
-  const text = yield* readText2(join16(home, "agents", `${launchedAgent("codex", agent)}.toml`));
-  if (text === undefined)
-    return {};
-  const profile = yield* tryPromise2(() => parseToml(text)).pipe(flatMap2(decodeUnknownEffect2(CodexProfile)));
-  return {
-    ...profile.model === undefined ? {} : { model: profile.model },
-    ...profile.model_reasoning_effort === undefined ? {} : { effort: profile.model_reasoning_effort }
-  };
-});
-var hostRoute = (host, assignment, root, env) => {
-  if (host === "codex")
-    return codexRoute(routeFor(assignment.roleTask).agent, env).pipe(orElseSucceed2(() => ({})));
-  if (host !== "pi")
-    return succeed6({});
-  const intended = assignment.specialist?.intendedLaunch;
-  if (intended?.host === "pi")
-    return succeed6({ model: intended.model, effort: intended.effort });
-  return loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => {
-    if (!config.pi.enable)
-      return {};
-    const route = routeModel(config, assignment.roleTask, { screen: assignment.screen === true });
-    return { model: subagentModel(route), effort: route.thinking };
-  }), orElseSucceed2(() => ({})));
-};
 
 init_dist();
-var REPORT_FIELDS = Struct({
-  status: Literals(["done", "partial", "blocked"]),
-  changed_paths: ArraySchema(String6),
-  checks: ArraySchema(Struct({ command: String6, exit: Int })),
-  blockers: ArraySchema(String6),
-  notes: ArraySchema(String6),
-  evidence: ArraySchema(Struct({ key: String6, support: String6 }))
-});
-var JsonReport = StructWithRest(REPORT_FIELDS, [
-  Record(String6, Unknown2)
-]);
-var KNOWN = new Set(Object.keys(REPORT_FIELDS.fields));
-
-init_dist();
-
-var STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
-
-init_errors();
-init_route();
-
-init_dist();
-class InvalidPiRecord extends TaggedError2("InvalidPiRecord") {
-  get message() {
-    return `${this.source}: ${this.detail}`;
-  }
-}
-var JournalEntry = Struct({
-  index: Int.check(isGreaterThanOrEqualTo2(0)),
-  key: String6,
-  ok: Boolean3,
-  text: optionalKey2(String6),
-  resumed: optionalKey2(Literal2(true))
-});
-var JournalLine = fromJsonString2(JournalEntry);
-var AGENT_RECORD_ENTRY_TYPE = "subagents:record";
-var AgentRecordData = Struct({
-  id: String6,
-  type: String6,
-  description: String6,
-  status: Literals([
-    "queued",
-    "running",
-    "completed",
-    "steered",
-    "aborted",
-    "stopped",
-    "error"
-  ]),
-  result: optionalKey2(String6),
-  error: optionalKey2(String6),
-  startedAt: Number6,
-  completedAt: optionalKey2(Number6),
-  sessionFile: optionalKey2(String6),
-  handle: optionalKey2(String6),
-  alias: optionalKey2(String6),
-  worktreeLost: optionalKey2(Boolean3)
-});
-var RecordEntry = Struct({
-  type: Literal2("custom"),
-  customType: Literal2(AGENT_RECORD_ENTRY_TYPE),
-  data: AgentRecordData,
-  id: String6,
-  parentId: NullOr(String6),
-  timestamp: String6
-});
-var RecordLine = fromJsonString2(RecordEntry);
-var SessionLine = fromJsonString2(Struct({ type: String6, customType: optionalKey2(String6) }));
-
-class PiRecordMissing extends TaggedError2("PiRecordMissing") {
-  get message() {
-    return `${this.source} holds no ${AGENT_RECORD_ENTRY_TYPE} entry for agent ${this.agentId}: it is still running, was evicted before it was persisted, or belongs to another session`;
-  }
-}
-
-var PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
-var dispatchedAssignment = (prompt) => PROMPT_LINE.exec(prompt.split(`
-`, 1)[0] ?? "")?.[1];
-var Started = Struct({
-  type: Literal2("started"),
-  key: String6,
-  agentId: String6,
-  label: String6
-});
-var Resulted = Struct({
-  type: Literal2("result"),
-  key: String6,
-  agentId: String6,
-  result: Unknown2
-});
-var Other = Struct({
-  type: String6.check(isPattern2(/^(?!(?:started|result)$)/))
-});
-var JournalLine2 = fromJsonString2(Union2([Started, Resulted, Other]));
-
-var Draft = Struct({
-  ...AssignmentDraft.fields,
-  intentId: optionalKey2(IntentId),
-  intentRevision: optionalKey2(Revision)
-});
-var Reference2 = Struct({ id: AssignmentId });
-var WorkTreeField = { workTree: optionalKey2(String6) };
-var schemas = {
-  create: Draft,
-  update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
-  dispatch: Union2([
-    Struct({ ...Reference2.fields, ...WorkTreeField }),
-    Struct({ ...Draft.fields, ...WorkTreeField })
-  ]),
-  start: Struct({ ...Reference2.fields, ...WorkTreeField }),
-  record: Union2([
-    Struct({
-      id: AssignmentId,
-      agent: String6,
-      type: optionalKey2(String6),
-      effort: optionalKey2(LaunchEffort)
-    }),
-    Struct({ id: AssignmentId, failed: Literal2(true) })
-  ]),
-  close: Struct({
-    id: AssignmentId,
-    outcome: Literals(["success", "failure", "errored", "interrupted", "stopped"]),
-    accept: optionalKey2(String6),
-    report: optionalKey2(String6),
-    reportJson: optionalKey2(JsonReport),
-    fromAgent: optionalKey2(Boolean3)
-  }),
-  accept: Struct({
-    id: AssignmentId,
-    rationale: String6,
-    carryForward: optionalKey2(Boolean3),
-    report: optionalKey2(String6)
-  }),
-  show: Reference2,
-  list: Struct({
-    state: optionalKey2(AssignmentState),
-    all: optionalKey2(Boolean3),
-    role: optionalKey2(String6),
-    kind: optionalKey2(AgentKind)
-  }),
-  reports: Struct({ source: String6 })
-};
-
-class MissingAsset extends TaggedError2("MissingAsset") {
-}
-var now = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
-init_dist();
-init_load();
-init_errors();
-init_project();
-init_files2();
-init_layout();
-init_dist();
-var schemas2 = {
-  create: Struct({
-    objective: IntentDraft.fields.objective,
-    requirements: IntentDraft.fields.requirements,
-    ship: IntentDraft.fields.ship,
-    ...GoalDraftFields
-  }),
-  show: Struct({ id: optionalKey2(IntentId) }),
-  list: Struct({}),
-  update: Struct({
-    ...IntentUpdate.fields,
-    id: optionalKey2(IntentId),
-    material: optionalKey2(Boolean3)
-  }),
-  baseline: Struct({ ...BaselineInput.fields, id: optionalKey2(IntentId) }),
-  close: IntentClosing,
-  reopen: Struct({ id: optionalKey2(IntentId) }),
-  use: Struct({ id: IntentId })
-};
-var now2 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
-var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false));
-class NoReopenTarget extends TaggedError2("NoReopenTarget") {
-  get message() {
-    return "No Intent is in use, so there is none to reopen";
-  }
-}
-init_dist();
-init_layout();
-
-init_usage();
-
-init_dist();
-init_usage();
-init_layout();
-init_mode();
-
-init_dist();
-init_layout();
-var CONFIG_PATH = `${STATE_DIRECTORY}/${CONFIG_FILE}`;
-var DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
-var Settings = fromJsonString2(Struct({
-  vcs: optionalKey2(Struct({
-    stateMode: optionalKey2(Unknown2),
-    stateBranch: optionalKey2(Unknown2)
-  }))
-}));
-var projectFileDiffers = gitMaybe([
-  "diff",
-  "--name-only",
-  `${DEFAULT_BRANCH}...HEAD`,
-  "--",
-  CONFIG_PATH
-]).pipe(map5((names) => names !== undefined && names !== ""));
-
-var requireOwnIdentity = gen2(function* () {
-  const identity = {
-    name: (yield* gitMaybe(["config", "user.name"])) ?? "",
-    email: (yield* gitMaybe(["config", "user.email"])) ?? ""
-  };
-  if (looksLikeAgent(identity))
-    return yield* new AgentIdentity({ identity: `${identity.name} <${identity.email}>` });
-});
-var requireOwnAuthor = gen2(function* () {
-  const line = yield* gitMaybe(["var", "GIT_AUTHOR_IDENT"]);
-  const author = line === undefined ? undefined : parseIdent(line);
-  if (author === undefined)
-    return yield* new CloudAuthor({ author: "(none set)" });
-  if (author.name === "" || author.email === "" || looksLikeAgent(author))
-    return yield* new CloudAuthor({ author: `${author.name} <${author.email}>` });
-});
-var stagedPaths = git3(["diff", "--cached", "--name-only", "--no-renames", "-z"]).pipe(map5((names) => names.split("\x00").filter((path) => path !== "")));
-var ignoresCase = gitMaybe(["config", "--type=bool", "--get", "core.ignorecase"]).pipe(map5((value) => value === "true"));
-var stateMode = resolveSettings((args) => Git.use((service) => service.run(args))).pipe(map5(({ mode }) => mode ?? "local"), mapError2((error) => new Usage({
-  message: error.message,
-  hint: `Set git config ${STATE_MODE_KEY} (and ${STATE_BRANCH_KEY}) to a valid value, or unset it.`
-})));
-var changedState = gen2(function* () {
-  const args = [
-    "status",
-    "--porcelain",
-    "-z",
-    "--no-renames",
-    "--untracked-files=all",
-    "--",
-    ...TRACKED_STATE_PATHSPEC
-  ];
-  const ran = yield* Git.use((service) => service.run(args));
-  if (ran.code !== 0)
-    return yield* new GitFailed({ args, code: ran.code, output: ran.stderr.trim() });
-  return ran.stdout.split("\x00").filter((entry) => entry.length > 3).map((entry) => entry.slice(3));
-});
-
-init_usage();
-var SESSION_TRAILER = /^\s*claude-session\s*:/i;
-var GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\b.*\bclaude\s+code\b/iu;
-var PI_GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?pi(?:[\s-]coding[\s-]agent)?\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu;
-var CODEX_GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?codex\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu;
-var CO_AUTHOR = /^\s*co-authored-by\s*:\s*(.*)$/i;
-var SESSION_LINK = /https?:\/\/claude\.ai\/[^\s)]*/gi;
-var PI_SESSION_LINK = /https?:\/\/(?:[\w-]+\.)*pi\.dev\/session\/[^\s)]*/gi;
-var PI_AGENT_NAME = /^pi[\s-]coding[\s-]agent$/i;
-var namesAgent = (coAuthor) => looksLikeAgent({
-  name: coAuthor.replace(/<.*$/, ""),
-  email: /<([^<>]*)>/.exec(coAuthor)?.[1] ?? ""
-}) || /@(?:[\w-]+\.)*(?:anthropic\.com|pi\.dev)\b/i.test(coAuthor) || PI_AGENT_NAME.test(coAuthor.replace(/<.*$/, "").replace(/\s+/g, " ").trim());
-var isAttribution = (line) => {
-  if (SESSION_TRAILER.test(line) || GENERATED_FOOTER.test(line) || PI_GENERATED_FOOTER.test(line) || CODEX_GENERATED_FOOTER.test(line))
-    return true;
-  const coAuthor = CO_AUTHOR.exec(line);
-  return coAuthor !== null && namesAgent(coAuthor[1] ?? "");
-};
-var DEFAULT_PHRASES = [
-  "the user",
-  "user asked",
-  "as requested",
-  "the assistant",
-  "this session",
-  "subagent",
-  "Claude Code",
-  "Claude Opus",
-  "Claude Sonnet",
-  "Claude Haiku",
-  "Claude Fable"
-];
-var cleanMessage = (text) => text.split(`
-`).filter((line) => !isAttribution(line)).flatMap((line) => {
-  const stripped = line.replace(SESSION_LINK, "").replace(PI_SESSION_LINK, "");
-  return stripped === line ? [line] : stripped.trim() === "" ? [] : [stripped.trimEnd()];
-}).join(`
-`).replace(/\n{3,}/g, `
-
-`).trim();
-var phraseExpression = (phrase) => new RegExp(`\\b${phrase.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")}\\b`, "i");
-var forbiddenPhrases = (text, allowed = []) => {
-  const skipped = new Set(allowed.map((phrase) => phrase.trim().toLowerCase()));
-  return DEFAULT_PHRASES.filter((phrase) => !skipped.has(phrase.toLowerCase()) && phraseExpression(phrase).test(text));
-};
-
-init_dist();
-init_usage();
+import { join as join21 } from "path";
 init_filesystem();
 init_files2();
 
 init_dist();
-var nowIso = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
-
-var Created = Struct({
-  number: Int,
-  html_url: String6,
-  head: Struct({ ref: String6 })
-});
-var MAX_BODY_BYTES = 256 * 1024;
+init_cmd();
+init_filesystem();
+import { constants as constants7 } from "fs";
+import { posix as posix3, win32 as win327 } from "path";
 
 init_dist();
-init_load();
-init_schema();
-var readSettings = (directories, env = process.env) => loadConfig({ projectDirectories: directories, env }).pipe(map5((config) => config.vcs));
-
-init_usage();
-var schemas3 = {
-  commit: Struct({
-    messages: ArraySchema(String6),
-    paths: ArraySchema(String6)
-  }),
-  identity: Struct({ name: String6, email: String6 }),
-  pr: Struct({
-    base: optional2(String6),
-    title: optional2(String6),
-    body: optional2(String6),
-    bodyFile: optional2(String6),
-    update: optional2(Int)
-  })
-};
-init_dist();
-init_schema();
-
-init_dist();
-init_channel();
-
-init_dist();
-init_environment();
-init_shell();
-import { posix as posix2, win32 as win324 } from "path";
-var Installed = Struct({
-  version: String6,
-  install_path: String6,
-  installed: Boolean3,
-  active: Boolean3,
-  requested_version: optional2(String6),
-  source: optional2(Record(String6, String6)),
-  sources: optional2(ArraySchema(Record(String6, String6))),
-  symlinked_to: optional2(String6),
-  broken: optional2(Boolean3),
-  scheduled_for_pruning: optional2(Boolean3),
-  prune_after: optional2(String6)
-});
-var Inventory = fromJsonString2(ArraySchema(Installed));
-var Bins = fromJsonString2(ArraySchema(Struct({ name: String6, path: String6, symlink: Boolean3 })));
-var tool = "npm:ctx7";
-var discoveryOptions = {
-  MISE_OFFLINE: "1",
-  MISE_AUTO_INSTALL: "0",
-  MISE_NOT_FOUND_AUTO_INSTALL: "0"
-};
-var versionNumber = /^\d+\.\d+\.\d+(?:[-+][\dA-Za-z.-]+)*$/;
-var controls = /\p{Cc}/u;
-var managedCtx7Prefix = (env, api = process.platform === "win32" ? win324 : posix2) => api.join(firstNonEmpty(env.HOLYAGENT_HOME) ?? homeDirectory(env), ".holyagent", "tools", "ctx7");
-var managedCtx7Bin = (env, api = process.platform === "win32" ? win324 : posix2) => api.join(managedCtx7Prefix(env, api), "bin");
-var findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
-  const api = platform === "win32" ? win324 : posix2;
-  const shell = yield* Shell;
-  return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) });
-});
-var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform = process.platform) {
-  const shell = yield* Shell;
-  const onPath = yield* shell.which("ctx7");
-  if (isSome2(onPath))
-    return { kind: "path", path: onPath.value };
-  const inBun = yield* shell.which("ctx7", { includeBunBin: true });
-  if (isSome2(inBun))
-    return { kind: "bun", path: inBun.value };
-  const configured = yield* findManagedCtx7(env, platform);
-  const fallback = (kind) => isSome2(configured) ? { kind: "managed", path: configured.value } : { kind };
-  const mise = yield* shell.which("mise", {
-    strict: { cwd, platform, excludeCheckout: true, excludeIndependentCheckouts: true }
-  });
-  if (isNone2(mise))
-    return fallback(isSome2(yield* shell.which("mise")) ? "unverified" : "missing");
-  const options = { cwd: homeDirectory(env), env: discoveryOptions };
-  const inventory = yield* shell.run(mise.value, ["--no-config", "ls", "--installed", "--json", tool], options);
-  const records = decodeUnknownOption2(Inventory)(inventory.stdout, {
-    onExcessProperty: "error"
-  });
-  if (inventory.exitCode !== 0 || isNone2(records))
-    return fallback("unverified");
-  if (records.value.length === 0)
-    return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified");
-  const api = platform === "win32" ? win324 : posix2;
-  const absolute = (path) => api.isAbsolute(path) && !controls.test(path) && (platform !== "win32" || /^(?:[a-z]:[\\/]|\\\\[^?.])/i.test(path));
-  const installed = records.value.filter((record) => record.installed && !record.broken && versionNumber.test(record.version) && absolute(record.install_path));
-  for (const record of installed.toReversed()) {
-    const reported = yield* shell.run(mise.value, ["--no-config", "bin-paths", "--json", `${tool}@${record.version}`], options);
-    const bins = decodeUnknownOption2(Bins)(reported.stdout, { onExcessProperty: "error" });
-    if (reported.exitCode !== 0 || isNone2(bins))
-      continue;
-    for (const bin of bins.value) {
-      if (!absolute(bin.path))
-        continue;
-      const name = api.basename(bin.path);
-      if (platform === "win32" ? !/^ctx7(?:\.(?:exe|cmd|bat))?$/i.test(name) : name !== "ctx7")
-        continue;
-      const relative = api.relative(record.install_path, bin.path);
-      if (relative === "" || relative === ".." || relative.startsWith(`..${api.sep}`) || api.isAbsolute(relative))
-        continue;
-      const found = yield* shell.which("ctx7", { directory: api.dirname(bin.path) });
-      if (isSome2(found) && api.relative(bin.path, found.value) === "")
-        return { kind: "mise", path: found.value };
-    }
-  }
-  return fallback("unverified");
-});
-var CTX7_MISE_UNVERIFIED = "could not verify mise's npm:ctx7 installation; make an existing ctx7 available on PATH or check mise";
-
-init_errors4();
+init_filesystem();
+import { win32 as win325 } from "path";
 
 init_capabilities();
 import { release as release2 } from "os";
@@ -24608,853 +24160,12 @@ var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = 
 };
 var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
 
-init_dist();
-init_integrations();
-init_user_file();
-init_filesystem();
-init_layout();
-init_scope();
-import { join as join20 } from "path";
-var INTEGRATION_LABELS = {
-  claude: "Claude Code",
-  pi: "Pi",
-  codex: "Codex",
-  agy: "Antigravity CLI"
-};
-var integrationSwitch = (integration) => `${integration}.enable`;
-var Switch = Struct({ enable: optionalKey2(Boolean3) });
-var SwitchesFile = fromJsonString2(Struct({
-  claude: optionalKey2(Switch),
-  pi: optionalKey2(Switch),
-  codex: optionalKey2(Switch),
-  agy: optionalKey2(Switch)
-}));
-var writtenIn = (path, integration) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.readFile(path, "utf8"))), flatMap2((text) => decodeUnknownEffect2(SwitchesFile)(text).pipe(map5((file) => file[integration]?.enable), orElseSucceed2(() => {
-  return;
-}), map5((value) => ({ read: true, value })))), orElseSucceed2(() => ({ read: false, value: undefined })));
-var integrationEnabled = (env, integration, options = {}) => gen2(function* () {
-  const user = (yield* writtenIn(userConfigFile(env), integration)).value;
-  if (integration !== "pi" || (options.scope ?? "user") === "user")
-    return user ?? true;
-  if (user === false)
-    return false;
-  for (const root of yield* projectRoots(options.cwd ?? process.cwd())) {
-    const project = yield* writtenIn(join20(stateDirectory(root), CONFIG_FILE), integration);
-    if (project.read)
-      return project.value ?? user ?? true;
-  }
-  return user ?? true;
-});
-var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
-var integrationOffLine = (integration) => hint(integrationOffText(integration));
-
-init_dist();
-init_package();
-init_capabilities();
-init_load();
-import { join as join24, resolve as resolve9 } from "path";
-
-init_capabilities();
-init_pi_packages2();
-var WEB_KIT_PACKAGE = "pi-web-kit";
-var piPackages = (config, profile = providerProfile(config), form = "normal", definitions = CAPABILITIES, platform) => {
-  const { enable, features } = config.pi;
-  if (!enable)
-    return [];
-  const names = [
-    ...new Set([
-      config.pi.providers === undefined ? profile.package : undefined,
-      ...enabledPiProviders(config).map((provider) => PROVIDERS[provider].package)
-    ].filter((name) => name !== undefined)),
-    ...capabilityPackages(features, form, definitions, platform),
-    ...webChoice(profile, features.web).source === "pi-web-kit" ? [WEB_KIT_PACKAGE] : []
-  ];
-  return names.map((name) => piPackageSource(name));
-};
-
-init_pi_packages2();
-init_schema();
-init_version_range();
-init_filesystem();
-init_layout();
-
-init_dist();
-init_capabilities();
-init_pi_packages2();
-init_version_range();
-init_environment();
-init_json_file();
-import { isAbsolute as isAbsolute7, join as join21 } from "path";
-var BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
-var BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
-var BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
-var browseRunnerCommand = (runner, operation) => {
-  const spec = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
-  switch (runner) {
-    case "bunx":
-      return ["bunx", "--package", spec, "browse", operation];
-    case "npm":
-      return ["npm", "exec", "--yes", `--package=${spec}`, "--", "browse", operation];
-    case "mise":
-      return ["mise", "exec", `npm:${spec}`, "--", "browse", operation];
-    case "unknown":
-      return;
-  }
-};
-var browsePairCommand = (runner) => browseRunnerCommand(runner, "pair");
-var browsePairFix = (runner) => {
-  const command = browsePairCommand(runner);
-  return command === undefined ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER} (setup could not identify the runner)` : `run \`${command.join(" ")}\` and enter the code in the extension's options`;
-};
-var BROWSE_EXTENSION_STORE = "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg";
-var BROWSE_PAIR_FIX = browsePairFix("npm");
-var BROWSE_INSTALL_FIX = `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${BROWSE_PAIR_FIX}`;
-var browseDataDirectory = (env) => {
-  const home = firstNonEmpty(env["OPENCODE_BROWSER_HOME"]);
-  if (home !== undefined)
-    return home;
-  const data = firstNonEmpty(env["XDG_DATA_HOME"]);
-  return join21(data !== undefined && isAbsolute7(data) ? data : join21(homeDirectory(env), ".local", "share"), "browse");
-};
-var browsePairingFile = (env) => join21(browseDataDirectory(env), "browser-tokens.json");
-var Open = Record(String6, Unknown2);
-var Pairing = StructWithRest(Struct({
-  token: String6.check(isPattern2(/^[A-Za-z0-9_-]{43}$/)),
-  pairedAt: optionalKey2(Number6),
-  lastSeen: optionalKey2(Number6),
-  id: optionalKey2(String6),
-  name: optionalKey2(String6)
-}), [Open]);
-var PairingFile = fromJsonString2(Record(String6, Unknown2));
-var validPairingTimes = ({
-  pairedAt,
-  lastSeen
-}) => {
-  const valid = (value) => value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= 8640000000000000;
-  return {
-    ...valid(pairedAt) ? { pairedAt } : {},
-    ...valid(lastSeen) ? { lastSeen } : {}
-  };
-};
-var readBrowsePairing = (env) => gen2(function* () {
-  const text = yield* readJsonText(browsePairingFile(env));
-  if (text === undefined || text.trim() === "")
-    return { state: "unpaired" };
-  const entries = yield* decodeUnknownEffect2(PairingFile)(text, {
-    onExcessProperty: "error"
-  }).pipe(orElseSucceed2(() => ({})));
-  const browsers = Object.entries(entries).flatMap(([key, value]) => {
-    const entry = decodeUnknownOption2(Pairing)(value, { onExcessProperty: "error" });
-    return entry._tag === "None" ? [] : [
-      {
-        key,
-        ...validPairingTimes(entry.value),
-        ...entry.value.id === undefined ? {} : { id: entry.value.id },
-        ...entry.value.name === undefined ? {} : { name: entry.value.name }
-      }
-    ];
-  });
-  return browsers.length === 0 ? { state: "unpaired" } : { state: "paired", browsers };
-});
-var seen2 = (browser) => browser.lastSeen === undefined ? "not connected yet" : `last seen ${new Date(browser.lastSeen).toISOString()}`;
-var describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`;
-var BROWSE_EXTENSION_IDS = [
-  "mfnicocicmmlkpjnaffgihfjhdgjkdjg",
-  "afeafocngkodbmaipcngoamamfmekgfo"
-];
-var browserDirectories = (env, platform = process.platform) => {
-  const home = homeDirectory(env);
-  if (platform === "darwin") {
-    const support = join21(home, "Library", "Application Support");
-    return [
-      ["Google Chrome", "Google/Chrome"],
-      ["Google Chrome Beta", "Google/Chrome Beta"],
-      ["Google Chrome Canary", "Google/Chrome Canary"],
-      ["Chromium", "Chromium"],
-      ["Microsoft Edge", "Microsoft Edge"],
-      ["Brave", "BraveSoftware/Brave-Browser"],
-      ["Opera", "com.operasoftware.Opera"],
-      ["Vivaldi", "Vivaldi"],
-      ["Helium", "net.imput.helium"],
-      ["Arc", "Arc/User Data"]
-    ].map(([name = "", folder = ""]) => ({ name, directory: join21(support, folder) }));
-  }
-  if (platform === "win32") {
-    const local = firstNonEmpty(env["LOCALAPPDATA"]) ?? join21(home, "AppData", "Local");
-    const roaming = firstNonEmpty(env["APPDATA"]) ?? join21(home, "AppData", "Roaming");
-    return [
-      { name: "Google Chrome", directory: join21(local, "Google", "Chrome", "User Data") },
-      { name: "Microsoft Edge", directory: join21(local, "Microsoft", "Edge", "User Data") },
-      { name: "Brave", directory: join21(local, "BraveSoftware", "Brave-Browser", "User Data") },
-      { name: "Vivaldi", directory: join21(local, "Vivaldi", "User Data") },
-      { name: "Helium", directory: join21(local, "imput", "Helium", "User Data") },
-      { name: "Opera", directory: join21(roaming, "Opera Software", "Opera Stable") }
-    ];
-  }
-  const configured = firstNonEmpty(env["XDG_CONFIG_HOME"]);
-  const config = configured !== undefined && isAbsolute7(configured) ? configured : join21(home, ".config");
-  return [
-    ["Google Chrome", "google-chrome"],
-    ["Google Chrome Beta", "google-chrome-beta"],
-    ["Google Chrome Unstable", "google-chrome-unstable"],
-    ["Chromium", "chromium"],
-    ["Microsoft Edge", "microsoft-edge"],
-    ["Brave", "BraveSoftware/Brave-Browser"],
-    ["Opera", "opera"],
-    ["Vivaldi", "vivaldi"],
-    ["Helium", "net.imput.helium"]
-  ].map(([name = "", folder = ""]) => ({ name, directory: join21(config, folder) }));
-};
-var LocalState = fromJsonString2(StructWithRest(Struct({
-  profile: optionalKey2(StructWithRest(Struct({ info_cache: optionalKey2(Record(String6, Open)) }), [Open]))
-}), [Open]));
-var Preferences = fromJsonString2(StructWithRest(Struct({
-  extensions: optionalKey2(StructWithRest(Struct({ settings: optionalKey2(Record(String6, Open)) }), [Open]))
-}), [Open]));
-var readOptional = (file) => readJsonText(file).pipe(orElseSucceed2(() => {
-  return;
-}));
-var isDisabled = (setting) => {
-  const reasons = setting["disable_reasons"];
-  return Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === "number" && reasons !== 0;
-};
-var findBrowseProfiles = (env, platform = process.platform, includeExtensionId = false) => forEach2(browserDirectories(env, platform), ({ name, directory }) => gen2(function* () {
-  const state = yield* readOptional(join21(directory, "Local State"));
-  const decoded = state === undefined ? undefined : decodeUnknownOption2(LocalState)(state, { onExcessProperty: "error" });
-  const cached = decoded?._tag === "Some" ? decoded.value.profile?.info_cache : undefined;
-  const profiles = cached === undefined ? ["Default"] : Object.keys(cached);
-  const found = yield* forEach2(profiles, (profile) => gen2(function* () {
-    if (profile === "." || profile === ".." || /[/\\]/.test(profile) || profile.includes("\x00"))
-      return [];
-    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join21(directory, profile, file)).pipe(map5((text) => {
-      if (text === undefined)
-        return;
-      const parsed = decodeUnknownOption2(Preferences)(text, {
-        onExcessProperty: "error"
-      });
-      return parsed._tag === "Some" ? parsed.value.extensions?.settings ?? {} : {};
-    })));
-    if (state === undefined && settings.every((value) => value === undefined))
-      return [];
-    const entry = settings.flatMap((entries = {}) => BROWSE_EXTENSION_IDS.flatMap((id) => entries[id] === undefined ? [] : [{ id, value: entries[id] }]))[0];
-    return [
-      {
-        browser: name,
-        profile,
-        extension: entry === undefined ? "missing" : isDisabled(entry.value) ? "disabled" : "enabled",
-        ...includeExtensionId && entry !== undefined ? { extensionId: entry.id } : {}
-      }
-    ];
-  }));
-  return found.flat();
-})).pipe(map5((installs) => installs.flat()));
-var findBrowseExtension = (env, platform = process.platform) => findBrowseProfiles(env, platform).pipe(map5((profiles) => profiles.flatMap(({ browser, profile, extension }) => extension === "missing" ? [] : [{ browser, profile, enabled: extension === "enabled" }])));
-var readBrowseState = (env, platform = process.platform) => gen2(function* () {
-  const pairing = yield* readBrowsePairing(env);
-  if (pairing.state === "paired")
-    return pairing;
-  const installs = yield* findBrowseExtension(env, platform);
-  return installs.length > 0 ? { state: "installed", installs } : {
-    state: "missing",
-    scanned: browserDirectories(env, platform).map(({ name }) => name)
-  };
-});
-var describeBrowseState = (state, runner = "npm") => {
-  if (state.state === "paired")
-    return { text: describePairing(state) };
-  if (state.state === "installed")
-    return {
-      text: `the browse extension is installed (${state.installs.map(({ browser, profile, enabled }) => `${browser}, profile ${profile}${enabled ? "" : ", disabled"}`).join("; ")}) but no browser is paired with browse`,
-      fix: browsePairFix(runner)
-    };
-  return {
-    text: `the browse extension is not installed in any browser this check scans (${state.scanned.join(", ")}) and no browser is paired with browse`,
-    fix: `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${browsePairFix(runner)}`
-  };
-};
-
-init_dist();
-init_environment();
-init_shell();
-import { existsSync as existsSync3, readdirSync as readdirSync2 } from "fs";
-import { posix as posix3, win32 as win325 } from "path";
-var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH";
-var LEGACY_CHROMIUM_EXECUTABLE_VARIABLE = "PLAYWRIGHT_MCP_EXECUTABLE_PATH";
-var PREINSTALLED_BROWSERS = "/opt/pw-browsers";
-var BUILD_EXECUTABLES = {
-  linux: ["chrome-linux64/chrome", "chrome-linux/chrome"],
-  darwin: [
-    "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
-    "chrome-mac/Chromium.app/Contents/MacOS/Chromium"
-  ],
-  win32: ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"]
-};
-var pathsOf = (platform) => platform === "win32" ? win325 : posix3;
-var revisionOf = (name) => Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN);
-var inFolder = (folder, platform, exists, list) => {
-  const { join } = pathsOf(platform);
-  const entry = join(folder, "chromium");
-  if (exists(entry))
-    return entry;
-  const builds = list(folder).filter((name) => Number.isFinite(revisionOf(name))).toSorted((a, b) => revisionOf(b) - revisionOf(a));
-  for (const build of builds)
-    for (const executable of BUILD_EXECUTABLES[platform] ?? BUILD_EXECUTABLES["linux"] ?? []) {
-      const path = join(folder, build, ...executable.split("/"));
-      if (exists(path))
-        return path;
-    }
-  return;
-};
-var safeList = (folder) => runSync2(try_2(() => readdirSync2(folder)).pipe(orElseSucceed2(() => [])));
-var configuredChromium = (env) => {
-  for (const variable of [CHROMIUM_EXECUTABLE_VARIABLE, LEGACY_CHROMIUM_EXECUTABLE_VARIABLE]) {
-    const path = firstNonEmpty(env[variable]);
-    if (path !== undefined)
-      return { variable, path };
-  }
-  return;
-};
-var onPath = (command, env) => getOrUndefined(findCommand(env, command));
-var resolveConfigured = (given, env, exists, which) => /[\\/]/.test(given) ? exists(given) ? given : undefined : which(given, env);
-var findChromium = (env, platform = process.platform, exists = existsSync3, list = safeList, which = onPath) => {
-  const given = configuredChromium(env);
-  if (given !== undefined)
-    return resolveConfigured(given.path, env, exists, which);
-  const configured = firstNonEmpty(env["PLAYWRIGHT_BROWSERS_PATH"]);
-  return inFolder(configured === undefined || configured === "0" ? PREINSTALLED_BROWSERS : configured, platform, exists, list);
-};
-var findChromiumWith = (fs, env, platform) => {
-  const list = (folder) => runSync2(try_2(() => fs.readdirSync(folder)).pipe(orElseSucceed2(() => [])));
-  const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
-  return findChromium(env, platform, fs.existsSync, list, lookup);
-};
-var chromiumFixWith = (fs, env, fix) => {
-  const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
-  return chromiumFixFor(env, fix, fs.existsSync, lookup);
-};
-var chromiumFixFor = (env, fix, exists = existsSync3, which = onPath) => {
-  const given = configuredChromium(env);
-  return given === undefined || resolveConfigured(given.path, env, exists, which) !== undefined ? fix : `${given.variable} is set to ${given.path}, which does not exist; ${fix}`;
-};
-
-init_environment();
-init_errors4();
-init_json_file();
-
-init_dist();
-init_cmd();
-init_filesystem();
-init_process();
-init_environment();
-init_errors4();
-init_json_file();
-import { constants as constants6 } from "fs";
-import { mkdtemp as mkdtemp2, rm as rm11, writeFile as writeFile5 } from "fs/promises";
-import { tmpdir as tmpdir3 } from "os";
-import { join as join22, posix as posix5, win32 as win327 } from "path";
-
-import { posix as posix4, win32 as win326 } from "path";
-import { fileURLToPath as fileURLToPath2 } from "url";
-var normalizePiProfilePath = (input, home, platform = process.platform) => {
-  const windows = platform === "win32";
-  const path = windows ? win326 : posix4;
-  if (input === "~")
-    return home;
-  if (input.startsWith("~/") || windows && input.startsWith("~\\"))
-    return path.join(home, input.slice(2));
-  if (input.startsWith("file://"))
-    return fileURLToPath2(input, { windows });
-  if (windows && !input.includes("\\")) {
-    const [, drive, suffix = ""] = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(input) ?? [];
-    if (drive !== undefined)
-      return `${drive.toUpperCase()}:\\${suffix.replaceAll("/", "\\")}`;
-  }
-  return input;
-};
-
-init_shell();
-var PROBE_COMMAND = "holyagent-compatibility-probe";
-var PROBE_APIS = [
-  "on",
-  "registerCommand",
-  "registerTool",
-  "registerToolRenderer",
-  "registerFlag",
-  "getFlag",
-  "getAllTools",
-  "getActiveTools",
-  "setActiveTools",
-  "getSessionName",
-  "exec",
-  "registerMcpServer"
-];
-var PROBE_EXTENSION = `
-export default function (pi) {
-  if (${JSON.stringify(PROBE_APIS)}.every((name) => typeof pi[name] === "function")) {
-    pi.registerCommand(${JSON.stringify(PROBE_COMMAND)}, {
-      description: "Temporary offline capability probe",
-      handler: () => {}
-    });
-  }
-}
-`;
-var RPC_INPUT = `{"id":"ha-state","type":"get_state"}
-{"id":"ha-commands","type":"get_commands"}
-`;
-var SAFE_FLAGS = ["--offline", "--no-session", "--no-extensions", "--no-approve", "--no-skills"];
-var VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-var TIMEOUT_MS = 7000;
-var MAX_AUTOMATIC_PROBES = 6;
-var fail9 = (message) => new SetupFailure({ message });
-
-class PiProbeTransport extends Service()("holyagent/PiProbeTransport") {
-}
-var commandFor = (executable, args, env) => {
-  if (process.platform !== "win32" || !isBatchFile(executable))
-    return { program: executable, args };
-  const windows = firstNonEmpty(caseInsensitiveEnv(env, "SYSTEMROOT"), caseInsensitiveEnv(env, "WINDIR"));
-  const wrapped = cmdExeArguments(executable, args);
-  return windows !== undefined && /^[a-z]:[/\\]/i.test(windows) && wrapped.ok ? { program: win327.join(windows, "System32", "cmd.exe"), args: wrapped.args } : undefined;
-};
-var runVerifiedPi = (shell, env, launcher, args, options) => {
-  const call = commandFor(launcher.path, args, env);
-  return call === undefined ? succeed6({
-    exitCode: 127,
-    stdout: "",
-    stderr: "The verified Pi shim cannot be started safely"
-  }) : shell.run(call.program, call.args, {
-    ...options,
-    ...launcher.searchPath === undefined ? {} : { searchPath: launcher.searchPath },
-    ...process.platform !== "win32" ? {} : {
-      env: { ...options.env, NoDefaultCurrentDirectoryInExePath: "1" }
-    }
-  });
-};
-var liveRun = ({ executable, args, cwd, env, stdin }) => gen2(function* () {
-  const call = commandFor(executable, args, env);
-  if (call === undefined)
-    return { exitCode: 127, stdout: "", stderr: "" };
-  const result = yield* spawn(call.program, call.args, { cwd, env, stdin });
-  return {
-    exitCode: result.code,
-    stdout: new TextDecoder().decode(result.stdout),
-    stderr: result.stderr
-  };
-}).pipe(catchDefect2(() => succeed6({ exitCode: 127, stdout: "", stderr: "" })));
-var caseInsensitiveEnv = (env, name) => Object.entries(env).find(([key, value]) => key.toUpperCase() === name && value !== undefined)?.[1];
-var pathEntries = (env, windows) => (env[pathKey(env, windows)] ?? "").split(windows ? ";" : ":").map((entry) => windows && entry.startsWith('"') && entry.endsWith('"') ? entry.slice(1, -1) : entry);
-var T3_PI_SETTINGS_UNREADABLE = "could not read T3 Code\u2019s Pi provider settings";
-var t3PiInstance = (file) => file === undefined ? succeed6(undefined) : readJsonObjectSnapshot(file).pipe(map5(({ value }) => {
-  const instances = value["providerInstances"];
-  if (!isJsonObject2(instances))
-    return;
-  const instance = instances["pi"];
-  if (!isJsonObject2(instance) || instance["driver"] !== undefined && instance["driver"] !== "pi" || instance["enabled"] === false)
-    return;
-  const config = isJsonObject2(instance["config"]) ? instance["config"] : undefined;
-  return config?.["enabled"] === false ? undefined : { instance, config };
-}), mapError2(() => fail9(T3_PI_SETTINGS_UNREADABLE)));
-var configuredLauncher = (file) => t3PiInstance(file).pipe(map5((provider) => {
-  const config = provider?.config;
-  if (config === undefined || !Object.hasOwn(config, "binaryPath"))
-    return;
-  const override = config["binaryPath"];
-  if (typeof override !== "string" || override.trim() === "")
-    return false;
-  const command = override.trim();
-  return command === "pi" ? undefined : command;
-}));
-var t3Tokens = (input) => {
-  const tokens = [];
-  let token = "";
-  let quote;
-  let started = false;
-  for (let i = 0;i < input.length; i++) {
-    const character = input[i];
-    if (character === quote) {
-      quote = undefined;
-    } else if (quote === undefined && (character === "'" || character === '"')) {
-      quote = character;
-      started = true;
-    } else if (quote === undefined && /[ \t\n\r\f\v]/u.test(character)) {
-      if (started)
-        tokens.push(token);
-      token = "";
-      started = false;
-    } else {
-      const next = input[i + 1];
-      if (character === "\\" && next !== undefined && (quote === '"' ? ['"', "\\", "$", "`"].includes(next) : quote === undefined && /[\s'"]/u.test(next))) {
-        token += next;
-        i++;
-      } else
-        token += character;
-      started = true;
-    }
-  }
-  if (quote !== undefined)
-    return;
-  if (started)
-    tokens.push(token);
-  return tokens;
-};
-var profileFlag = "--agent-dir";
-var profileVariable = "PI_CODING_AGENT_DIR";
-var profileGuidance = 'Set an absolute directory in T3 Code\u2019s Pi provider using --agent-dir "<absolute-path>" or PI_CODING_AGENT_DIR.';
-var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
-  const provider = yield* t3PiInstance(file);
-  if (provider === undefined)
-    return;
-  const launch = provider.config?.["launchArgs"];
-  const home = nativeUserHome(env);
-  const windows = process.platform === "win32";
-  const path = windows ? win327 : posix5;
-  const fullyQualified = (directory) => path.isAbsolute(directory) && !/\p{Cc}/u.test(directory) && (!windows || /^(?:[a-z]:[\\/]|\\\\[^\\?.]+\\[^\\]+(?:\\|$))/i.test(directory));
-  const environment = provider.instance["environment"];
-  const variable = (expected) => {
-    if (!Array.isArray(environment))
-      return;
-    const entry = environment.findLast((item) => {
-      if (!isJsonObject2(item) || typeof item["name"] !== "string")
-        return false;
-      const name = item["name"].trim();
-      return (windows ? name.toUpperCase() : name) === expected;
-    });
-    return isJsonObject2(entry) ? entry : undefined;
-  };
-  const opaque = (entry) => entry["sensitive"] === true || entry["valueRedacted"] === true || Object.hasOwn(entry, "secret");
-  const homeVariable = windows ? "USERPROFILE" : "HOME";
-  const homeEntry = variable(homeVariable);
-  const providerHome = gen2(function* () {
-    if (homeEntry === undefined)
-      return home;
-    const override = opaque(homeEntry) ? undefined : homeEntry["value"];
-    if (typeof override !== "string" || !fullyQualified(override))
-      return yield* fail9(`T3 Pi\u2019s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`);
-    return path.normalize(override);
-  });
-  const usesHome = (value) => value === "~" || value.startsWith("~/") || windows && value.startsWith("~\\");
-  const selected = fnUntraced2(function* (value, source) {
-    const selectedHome = usesHome(value) || value === "" ? yield* providerHome : home;
-    const directory = yield* try_2({
-      try: () => value === "" ? path.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
-      catch: () => fail9(`Could not resolve the profile configured in ${source}. ${profileGuidance}`)
-    });
-    if (!fullyQualified(directory))
-      return yield* fail9(`The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`);
-    return { directory: path.normalize(directory), source };
-  });
-  if (typeof launch === "string" && launch.includes(profileFlag)) {
-    const args = t3Tokens(launch);
-    if (args === undefined)
-      return yield* fail9(`Could not read the quoted T3 Pi launch arguments. ${profileGuidance}`);
-    let argument;
-    for (let index = 0;index < args.length; index++) {
-      const flag = args[index];
-      if (flag === "--")
-        break;
-      if (flag.startsWith(`${profileFlag}=`))
-        return yield* fail9(`T3 Code does not reliably pass the equals form of ${profileFlag}. ${profileGuidance}`);
-      if (flag !== profileFlag)
-        continue;
-      argument = args[++index];
-      if (argument === undefined || argument === "" || argument.startsWith("-"))
-        return yield* fail9(`The T3 Pi launch argument ${profileFlag} needs a directory. ${profileGuidance}`);
-    }
-    if (argument !== undefined)
-      return yield* selected(argument, "T3 Pi launch arguments");
-  }
-  const entry = variable(profileVariable);
-  if (entry === undefined) {
-    if (homeEntry === undefined)
-      return;
-    const ambient = firstNonEmpty(nativeEnvValue(env, profileVariable)) ?? "";
-    const profile = yield* selected(ambient, "T3 Pi provider environment");
-    return ambient !== "" && !usesHome(ambient) ? undefined : profile;
-  }
-  if (opaque(entry))
-    return yield* fail9(`The T3 Pi profile is configured as a secret and was not resolved. ${profileGuidance}`);
-  const value = entry["value"] === undefined ? "" : entry["value"];
-  if (typeof value !== "string")
-    return yield* fail9(`The T3 Pi provider profile is not a path. ${profileGuidance}`);
-  return yield* selected(value, "T3 Pi provider environment");
-});
-var withT3PiProfile = (env, profile) => profile === undefined ? env : {
-  ...Object.fromEntries(Object.entries(env).filter(([key]) => (process.platform === "win32" ? key.toUpperCase() : key) !== profileVariable)),
-  [profileVariable]: profile.directory
-};
-var temporaryLauncher = (file) => /(?:^|[\\/])(?:node_modules[\\/]\.bin(?:[\\/]|$)|\.?bunx-\d+(?:[-\\/]|$)|_npx(?:[\\/]|$))/i.test(file);
-var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
-  const override = yield* configuredLauncher(options.t3Settings);
-  if (override === false)
-    return yield* fail9("the configured T3 Pi Binary path is invalid; no fallback was used");
-  const transport = yield* serviceOption2(PiProbeTransport);
-  const fixture = isSome2(transport) ? transport.value.fixturePath : undefined;
-  if (override === undefined && fixture !== undefined) {
-    const path = fixture();
-    return {
-      candidates: path === undefined ? [] : [{ path, source: "PATH" }],
-      notes: [],
-      explicit: false,
-      path: env[pathKey(env)]
-    };
-  }
-  const windows = (options.platform ?? process.platform) === "win32";
-  const api = windows ? win327 : posix5;
-  const f = yield* fileSystem;
-  const get = (name) => windows ? caseInsensitiveEnv(env, name) : env[name];
-  const home = (windows ? firstNonEmpty(get("USERPROFILE"), get("HOME")) : undefined) ?? nativeUserHome(env);
-  const localAbsolute = (path) => api.isAbsolute(path) && !/[\p{Cc}]/u.test(path) && (!windows || /^[a-z]:[\\/][^:]*$/i.test(comparableToolPath(api, path)));
-  const scopePath = (path) => comparableToolPath(api, path);
-  const identity = (path) => windows ? scopePath(path).toLowerCase() : api.normalize(path);
-  const inside = (parent, child) => {
-    const relative = api.relative(scopePath(parent), scopePath(child));
-    return relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
-  };
-  const knownHome = yield* try_2(() => f.realpathSync(home)).pipe(option2);
-  const excluded = toolPathExclusions(api, options.cwd ?? process.cwd(), {
-    includeCheckout: true,
-    ...isSome2(knownHome) ? { home } : {}
-  }, f);
-  if (excluded === undefined)
-    return yield* fail9("could not verify the launcher search against this checkout");
-  const notes = [];
-  const note = (message) => {
-    if (!notes.includes(message))
-      notes.push(message);
-  };
-  const ignored = (path) => excluded.some((parent) => inside(parent, path));
-  const pathDirs = pathEntries(env, windows);
-  const localAppData = get("LOCALAPPDATA");
-  const managedNode = windows && localAppData !== undefined && localAbsolute(localAppData) ? api.join(localAppData, "pi-node", "current") : undefined;
-  const cleanPath = [...pathDirs, ...managedNode === undefined ? [] : [managedNode]].flatMap((path) => {
-    if (!localAbsolute(path) || temporaryLauncher(path) || ignored(path))
-      return [];
-    try {
-      const physical = f.realpathSync(path);
-      if (!localAbsolute(physical) || temporaryLauncher(physical) || ignored(physical) || !f.statSync(physical).isDirectory())
-        return [];
-      return [physical];
-    } catch {
-      return [];
-    }
-  }).join(windows ? ";" : ":");
-  const verified = (candidate) => {
-    if (!localAbsolute(candidate) || ignored(candidate))
-      return;
-    try {
-      f.accessSync(candidate, windows ? constants6.F_OK : constants6.X_OK);
-      if (!f.statSync(candidate).isFile())
-        return;
-      const path = f.realpathSync(candidate);
-      if (!localAbsolute(path) || ignored(path) || temporaryLauncher(path)) {
-        note("skipped a launcher that resolves to a temporary, project-local or unverified location");
-        return;
-      }
-      if (windows && !/\.(?:exe|cmd|bat)$/i.test(path))
-        return;
-      if (windows && isBatchFile(path) && !cmdExeArguments(path, ["--version"]).ok)
-        return;
-      return path;
-    } catch {
-      return;
-    }
-  };
-  const names = (name) => windows && api.extname(name) === "" ? [name + ".exe", name + ".cmd", name + ".bat"] : [name];
-  if (override !== undefined && localAbsolute(override)) {
-    const path = temporaryLauncher(override) ? undefined : verified(override);
-    if (path === undefined)
-      return yield* fail9("the configured T3 Pi Binary path is not a verified permanent executable; no fallback was used");
-    return {
-      candidates: [{ path, source: "T3 Binary path" }],
-      notes,
-      explicit: true,
-      path: cleanPath
-    };
-  }
-  if (override !== undefined && !/^[a-z0-9][a-z0-9._+-]*$/i.test(override))
-    return yield* fail9("the configured T3 Pi Binary path must name an executable on PATH or use a local absolute path; no fallback was used");
-  const directories = [];
-  const addDir = (path, source) => {
-    if (path === undefined || !localAbsolute(path))
-      return;
-    if (temporaryLauncher(path)) {
-      if (names(override ?? "pi").some((name) => f.existsSync(api.join(path, name))))
-        note("skipped a temporary package-runner or project dependency entry on PATH");
-    } else if (ignored(path)) {
-      note("skipped a checkout-local launcher directory");
-    } else if (!directories.some((entry) => identity(entry.path) === identity(path))) {
-      directories.push({ path, source });
-    }
-  };
-  for (const path of pathDirs)
-    addDir(path, "PATH");
-  if (override === undefined) {
-    addDir(get("BUN_INSTALL_BIN"), "Bun global bin");
-    const bun = get("BUN_INSTALL");
-    if (bun !== undefined && localAbsolute(bun))
-      addDir(api.join(bun, "bin"), "Bun global bin");
-    addDir(api.join(home, ".bun", "bin"), "Bun global bin");
-    const profile = get("PI_CODING_AGENT_DIR");
-    if (profile !== undefined && localAbsolute(profile))
-      addDir(api.join(profile, "bin"), "Pi managed install");
-    addDir(api.join(home, ".pi", "agent", "bin"), "Pi managed install");
-    if (windows) {
-      const appData = get("APPDATA");
-      if (appData !== undefined && localAbsolute(appData))
-        addDir(api.join(appData, "npm"), "npm user bin");
-      addDir(api.join(home, "AppData", "Roaming", "npm"), "npm user bin");
-    }
-  }
-  const resolved = [];
-  for (const directory of directories) {
-    for (const name of names(override ?? "pi")) {
-      const path = verified(api.join(directory.path, name));
-      if (path !== undefined && !resolved.some((entry) => identity(entry.path) === identity(path))) {
-        resolved.push({
-          path,
-          source: override === undefined ? directory.source : "T3 Binary path"
-        });
-        if (override !== undefined)
-          return { candidates: resolved, notes, explicit: true, path: cleanPath };
-      }
-    }
-  }
-  if (override !== undefined)
-    return yield* fail9("the configured T3 Pi Binary path was not found in a verified PATH directory; no fallback was used");
-  return { candidates: resolved, notes, explicit: false, path: cleanPath };
-});
-var hasPiLauncher = (env, options = {}) => discoverLaunchers(env, options).pipe(map5(({ candidates, notes }) => candidates.length > 0 || options.t3Settings !== undefined && notes.length > 0), orElseSucceed2(() => options.t3Settings !== undefined));
-var isolatedEnv = (env, directory, path, windows) => definedEnv({
-  [pathKey(env, windows)]: path,
-  ...windows ? { NoDefaultCurrentDirectoryInExePath: "1" } : {},
-  SystemRoot: caseInsensitiveEnv(env, "SYSTEMROOT"),
-  WINDIR: caseInsensitiveEnv(env, "WINDIR"),
-  PATHEXT: caseInsensitiveEnv(env, "PATHEXT"),
-  HOME: directory,
-  USERPROFILE: directory,
-  APPDATA: directory,
-  LOCALAPPDATA: directory,
-  XDG_CONFIG_HOME: directory,
-  XDG_STATE_HOME: directory,
-  XDG_DATA_HOME: directory,
-  XDG_CACHE_HOME: directory,
-  PI_CODING_AGENT_DIR: directory,
-  PI_OFFLINE: "1",
-  PI_TELEMETRY: "0",
-  NODE_DISABLE_COMPILE_CACHE: "1",
-  TEMP: directory,
-  TMP: directory,
-  TMPDIR: directory,
-  TERM: "dumb",
-  NO_COLOR: "1"
-});
-var RecordValue = Record(String6, Unknown2);
-var Response2 = fromJsonString2(StructWithRest(Struct({
-  id: String6,
-  type: Literal2("response"),
-  command: String6,
-  success: Literal2(true),
-  data: RecordValue
-}), [RecordValue]));
-var State = StructWithRest(Struct({ sessionId: NonEmptyString, isStreaming: Boolean3 }), [RecordValue]);
-var Command = StructWithRest(Struct({ name: String6 }), [RecordValue]);
-var Commands = StructWithRest(Struct({ commands: ArraySchema(Command) }), [
-  RecordValue
-]);
-var hasState = is2(State);
-var hasCommands = is2(Commands);
-var parseResponse = decodeUnknownOption2(Response2, { onExcessProperty: "error" });
-var hasRpc = (text) => {
-  const replies = text.split(/\r?\n/).flatMap((line) => toArray(parseResponse(line)));
-  const state = replies.find(({ id, command }) => id === "ha-state" && command === "get_state");
-  const commands = replies.find(({ id, command }) => id === "ha-commands" && command === "get_commands")?.data;
-  return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
-};
-var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
-  try: () => mkdtemp2(join22(tmpdir3(), "holyagent-pi-probe-")),
-  catch: () => fail9("could not create a disposable Pi probe profile")
-}), (directory) => gen2(function* () {
-  const childEnv = isolatedEnv(env, directory, searchPath, windows);
-  const invoke = (args, stdin) => run({
-    executable: path,
-    args,
-    cwd: directory,
-    env: childEnv,
-    ...stdin === undefined ? {} : { stdin }
-  }).pipe(timeoutOption2(TIMEOUT_MS), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(fail9(`isolated Pi ${args[0] ?? "probe"} timed out`))));
-  const versionResult = yield* invoke(["--version"]);
-  const version = versionResult.stdout.trim();
-  if (versionResult.exitCode !== 0 || version.length > 96 || !VERSION.test(version))
-    return yield* fail9(`${path} did not report a version for --version (exit ${versionResult.exitCode})`);
-  const helpResult = yield* invoke(["--help"]);
-  const help = helpResult.stdout;
-  if (helpResult.exitCode !== 0 || !/\bpi install\b[^\r\n]*\[-l\]/.test(help) || !/\bpi remove\b[^\r\n]*\[-l\]/.test(help))
-    return yield* fail9(`${version} at ${path} does not advertise local package install and remove`);
-  const options = new Set(help.match(/--[a-z][a-z0-9-]*/g));
-  if (![...SAFE_FLAGS, "--mode", "--extension"].every((flag) => options.has(flag)))
-    return yield* fail9(`${version} at ${path} does not advertise isolated RPC and extension options`);
-  if (requireAgentDir && !options.has("--agent-dir"))
-    return yield* fail9(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
-  const extension = join22(directory, "probe.mjs");
-  yield* tryPromise2({
-    try: () => writeFile5(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
-    catch: () => fail9("could not stage the disposable Pi probe extension")
-  });
-  const rpc = yield* invoke(["--mode", "rpc", ...SAFE_FLAGS, "--extension", extension], RPC_INPUT);
-  if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
-    return yield* fail9(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
-  return version;
-}), (directory) => tryPromise2(() => rm11(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2));
-var probePiHost = fn2("probePiHost")(function* (env, options = {}) {
-  const { candidates, notes, explicit, path: searchPath } = yield* discoverLaunchers(env, options);
-  const rejected = [...notes];
-  const transport = yield* serviceOption2(PiProbeTransport);
-  const run = isSome2(transport) ? transport.value.run : liveRun;
-  for (const candidate of candidates.slice(0, MAX_AUTOMATIC_PROBES)) {
-    const result = yield* result2(probeLauncher(candidate.path, env, searchPath, (options.platform ?? process.platform) === "win32", options.requireAgentDir === true, run));
-    if (result._tag === "Success") {
-      const fallback = rejected.length > 0 || candidate.source !== "PATH" && !explicit;
-      return {
-        path: candidate.path,
-        searchPath,
-        version: result.success,
-        notes: fallback ? [
-          ...rejected,
-          `selected ${candidate.path} (${candidate.source}; CLI and RPC compatible) for setup only`
-        ] : []
-      };
-    }
-    if (explicit)
-      return yield* fail9(`${result.failure.message}; the configured T3 Pi Binary path was kept and no fallback was used`);
-    rejected.push(result.failure.message);
-  }
-  if (candidates.length > MAX_AUTOMATIC_PROBES)
-    rejected.push("additional installed launchers were not probed; set T3 Code\u2019s Binary path explicitly");
-  return yield* fail9(rejected.length === 0 ? "not found on PATH" : rejected.join("; "));
-});
-
-init_shell();
-
-init_dist();
-import { join as join23 } from "path";
-init_filesystem();
-init_files2();
-
-init_dist();
-init_cmd();
-init_filesystem();
-import { constants as constants8 } from "fs";
-import { posix as posix7, win32 as win3211 } from "path";
-
-init_dist();
-init_filesystem();
-import { win32 as win329 } from "path";
 init_shell();
 
 init_dist();
 init_platform();
 init_shell();
-import { win32 as win328 } from "path";
+import { win32 as win324 } from "path";
 
 class WindowsSystemDirectory extends Service()("holyagent/setup/WindowsSystemDirectory") {
 }
@@ -25480,7 +24191,7 @@ var windowsSystem32 = fn2("windowsSystem32")(function* () {
   const path = isSome2(injected) ? injected.value : yield* nativeSystemDirectory();
   if (path === undefined)
     return;
-  const root = comparableToolPath(win328, path);
+  const root = comparableToolPath(win324, path);
   return /^[a-z]:\\[^:]+\\system32$/i.test(root) && !/["<>|?*\p{Cc}]/u.test(root) ? root : undefined;
 });
 
@@ -25759,28 +24470,28 @@ var encodedScript = () => Buffer.from(importScript.split(`
 `).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
 `), "utf16le").toString("base64");
 var normalized = (path) => {
-  const normalizedPath = comparableToolPath(win329, path);
-  return normalizedPath === win329.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
+  const normalizedPath = comparableToolPath(win325, path);
+  return normalizedPath === win325.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
 };
 var localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment));
 var inside = (root, path) => {
-  const relative = win329.relative(normalized(root), normalized(path));
-  return relative !== ".." && !relative.startsWith("..\\") && !win329.isAbsolute(relative);
+  const relative = win325.relative(normalized(root), normalized(path));
+  return relative !== ".." && !relative.startsWith("..\\") && !win325.isAbsolute(relative);
 };
-var same2 = (left, right) => win329.relative(normalized(left), normalized(right)) === "";
+var same2 = (left, right) => win325.relative(normalized(left), normalized(right)) === "";
 var dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
 var canonicalDirectory = (fs, input) => {
   const path = normalized(input);
-  const root = win329.parse(path).root;
+  const root = win325.parse(path).root;
   let lexical = root;
   let physical = root;
   for (const part of path.slice(root.length).split("\\").filter(Boolean)) {
-    lexical = win329.join(lexical, part);
+    lexical = win325.join(lexical, part);
     const stat = fs.lstatSync(lexical);
     if (!stat.isDirectory() || stat.isSymbolicLink())
       return;
     const real = normalized(fs.realpathSync(lexical));
-    if (!localPath(real) || !same2(win329.dirname(real), physical) || !same2(real, win329.join(physical, part)) && !dosAlias.test(part))
+    if (!localPath(real) || !same2(win325.dirname(real), physical) || !same2(real, win325.join(physical, part)) && !dosAlias.test(part))
       return;
     physical = real;
   }
@@ -25813,21 +24524,21 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
   if (platform !== "win32" || localGraphicalHostUnavailable(env, platform) !== undefined)
     return unavailable("the Windows SDK ZIP import requires local Windows setup");
   const profile = envValue(env, "USERPROFILE");
-  if (profile === undefined || !localPath(profile) || same2(profile, win329.parse(profile).root))
+  if (profile === undefined || !localPath(profile) || same2(profile, win325.parse(profile).root))
     return unavailable("the current Windows user profile could not be verified");
-  const local = envValue(env, "LOCALAPPDATA") ?? win329.join(profile, "AppData", "Local");
-  if (!localPath(local) || !localPath(options.sdk) || !same2(options.sdk, win329.join(local, "Android", "Sdk")))
+  const local = envValue(env, "LOCALAPPDATA") ?? win325.join(profile, "AppData", "Local");
+  if (!localPath(local) || !localPath(options.sdk) || !same2(options.sdk, win325.join(local, "Android", "Sdk")))
     return unavailable(failures["target-containment"]);
-  if (!localPath(options.archive) || win329.extname(options.archive).toLowerCase() !== ".zip")
+  if (!localPath(options.archive) || win325.extname(options.archive).toLowerCase() !== ".zip")
     return unavailable("select an absolute local path to the original Windows Command-line Tools ZIP");
   const fs = yield* fileSystem;
   const system32 = yield* windowsSystem32();
   if (system32 === undefined)
     return unavailable("the native Windows system directory could not be verified");
-  const system = win329.dirname(system32);
-  const psHome = win329.join(system32, "WindowsPowerShell", "v1.0");
-  const executable = win329.join(psHome, "powershell.exe");
-  const target = win329.join(options.sdk, "cmdline-tools", "latest");
+  const system = win325.dirname(system32);
+  const psHome = win325.join(system32, "WindowsPowerShell", "v1.0");
+  const executable = win325.join(psHome, "powershell.exe");
+  const target = win325.join(options.sdk, "cmdline-tools", "latest");
   const verified = yield* try_2(() => {
     const physicalProfile = canonicalDirectory(fs, profile);
     const physicalLocal = canonicalDirectory(fs, local);
@@ -25835,8 +24546,8 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
       return { reason: failures["target-redirected"] };
     if (same2(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
       return { reason: failures["target-containment"] };
-    const roots = toolPathExclusions(win329, options.cwd, { includeCheckout: true, home: physicalProfile }, fs);
-    const physicalTarget = win329.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
+    const roots = toolPathExclusions(win325, options.cwd, { includeCheckout: true, home: physicalProfile }, fs);
+    const physicalTarget = win325.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
     if (roots !== undefined && roots.every((root) => !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable)) && same2(fs.realpathSync(executable), executable) && fs.lstatSync(executable).isFile() && !fs.lstatSync(executable).isSymbolicLink())
       return { physicalProfile, physicalLocal };
     return { reason: "the local Windows SDK or native PowerShell path could not be verified" };
@@ -25855,7 +24566,7 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
       SystemRoot: normalized(system),
       WINDIR: normalized(system),
       PATH: system32,
-      PSModulePath: win329.join(psHome, "Modules"),
+      PSModulePath: win325.join(psHome, "Modules"),
       HA_PROFILE: verified.physicalProfile,
       HA_LOCAL: verified.physicalLocal,
       HA_ARCHIVE: normalized(options.archive),
@@ -25876,8 +24587,8 @@ init_dist();
 init_filesystem();
 init_environment();
 init_shell();
-import { constants as constants7 } from "fs";
-import { posix as posix6, win32 as win3210 } from "path";
+import { constants as constants6 } from "fs";
+import { posix as posix2, win32 as win326 } from "path";
 var unavailable2 = (reason) => ({
   ready: false,
   lines: [
@@ -25893,7 +24604,7 @@ var probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
   if (platform !== "win32" && platform !== "linux" && platform !== "darwin")
     return unavailable2("FFmpeg verification is unavailable on this platform");
   const windows = platform === "win32";
-  const api = windows ? win3210 : posix6;
+  const api = windows ? win326 : posix2;
   const envValue = (name) => firstNonEmpty(env[name], windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined);
   const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? "";
   const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG";
@@ -25930,7 +24641,7 @@ var probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
     const binary = fs.realpathSync(candidate);
     if (!trusted(binary) || !fs.statSync(binary).isFile())
       return;
-    fs.accessSync(binary, windows ? constants7.F_OK : constants7.X_OK);
+    fs.accessSync(binary, windows ? constants6.F_OK : constants6.X_OK);
     return binary;
   }).pipe(option2);
   const binary = getOrUndefined(verified);
@@ -26000,7 +24711,7 @@ var licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiter
 var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access true to install missing packages. HolyAgent never supplies answers.`);
 var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64";
 var androidSdkLocation = (env, platform) => {
-  const path = platform === "win32" ? win3211 : posix7;
+  const path = platform === "win32" ? win327 : posix3;
   const home = homeDirectory(env);
   return firstNonEmpty(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
 };
@@ -26010,7 +24721,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const arch = options.arch ?? process.arch;
   const windows = platform === "win32";
   const mac = platform === "darwin";
-  const path = windows ? win3211 : posix7;
+  const path = windows ? win327 : posix3;
   const supported = deviceToolchainSupported(platform, arch);
   const appleSupported = mac && supported;
   if (!supported)
@@ -26045,7 +24756,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const program = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)) || !(yield* regular(candidate)))
       return false;
-    return yield* try_2(() => fs.accessSync(candidate, windows ? constants8.F_OK : constants8.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    return yield* try_2(() => fs.accessSync(candidate, windows ? constants7.F_OK : constants7.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
   });
   const textFile = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)))
@@ -26114,7 +24825,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   }
   const selected = androidSdkLocation(env, platform);
   const root = yield* verifiedPath(selected);
-  const oldManager = win3211.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
+  const oldManager = win327.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
   if (windows && mode !== "inspect" && options.androidSdkArchive !== undefined) {
     if (!trusted(selected))
       return resultWith(["! Android SDK tools cannot be imported into an unverified SDK path"]);
@@ -26184,7 +24895,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       }
     }
     const licensed = yield* textFile(path.join(root, "licenses", "android-sdk-license"), root);
-    const writable = yield* try_2(() => fs.accessSync(root, constants8.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    const writable = yield* try_2(() => fs.accessSync(root, constants7.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
     const userPrefs = firstNonEmpty(env["ANDROID_USER_HOME"]);
     const legacyPrefs = firstNonEmpty(env["ANDROID_SDK_HOME"]);
     const prefs = new Set([
@@ -26352,6 +25063,1082 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
 init_environment();
 init_errors4();
 init_json_file();
+
+init_dist();
+init_package();
+init_capabilities();
+init_load();
+import { join as join19, resolve as resolve7 } from "path";
+
+init_capabilities();
+init_pi_packages2();
+var WEB_KIT_PACKAGE = "pi-web-kit";
+var piPackages = (config, profile = providerProfile(config), form = "normal", definitions = CAPABILITIES, platform) => {
+  const { enable, features } = config.pi;
+  if (!enable)
+    return [];
+  const names = [
+    ...new Set([
+      config.pi.providers === undefined ? profile.package : undefined,
+      ...enabledPiProviders(config).map((provider) => PROVIDERS[provider].package)
+    ].filter((name) => name !== undefined)),
+    ...capabilityPackages(features, form, definitions, platform),
+    ...webChoice(profile, features.web).source === "pi-web-kit" ? [WEB_KIT_PACKAGE] : []
+  ];
+  return names.map((name) => piPackageSource(name));
+};
+
+init_pi_packages2();
+init_schema();
+init_version_range();
+init_filesystem();
+init_layout();
+
+init_dist();
+init_capabilities();
+init_pi_packages2();
+init_version_range();
+init_environment();
+init_json_file();
+import { isAbsolute as isAbsolute5, join as join17 } from "path";
+var BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
+var BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
+var BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
+var browseRunnerCommand = (runner, operation) => {
+  const spec = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
+  switch (runner) {
+    case "bunx":
+      return ["bunx", "--package", spec, "browse", operation];
+    case "npm":
+      return ["npm", "exec", "--yes", `--package=${spec}`, "--", "browse", operation];
+    case "mise":
+      return ["mise", "exec", `npm:${spec}`, "--", "browse", operation];
+    case "unknown":
+      return;
+  }
+};
+var browsePairCommand = (runner) => browseRunnerCommand(runner, "pair");
+var browsePairFix = (runner) => {
+  const command = browsePairCommand(runner);
+  return command === undefined ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER} (setup could not identify the runner)` : `run \`${command.join(" ")}\` and enter the code in the extension's options`;
+};
+var BROWSE_EXTENSION_STORE = "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg";
+var BROWSE_PAIR_FIX = browsePairFix("npm");
+var BROWSE_INSTALL_FIX = `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${BROWSE_PAIR_FIX}`;
+var browseDataDirectory = (env) => {
+  const home = firstNonEmpty(env["OPENCODE_BROWSER_HOME"]);
+  if (home !== undefined)
+    return home;
+  const data = firstNonEmpty(env["XDG_DATA_HOME"]);
+  return join17(data !== undefined && isAbsolute5(data) ? data : join17(homeDirectory(env), ".local", "share"), "browse");
+};
+var browsePairingFile = (env) => join17(browseDataDirectory(env), "browser-tokens.json");
+var Open = Record(String6, Unknown2);
+var Pairing = StructWithRest(Struct({
+  token: String6.check(isPattern2(/^[A-Za-z0-9_-]{43}$/)),
+  pairedAt: optionalKey2(Number6),
+  lastSeen: optionalKey2(Number6),
+  id: optionalKey2(String6),
+  name: optionalKey2(String6)
+}), [Open]);
+var PairingFile = fromJsonString2(Record(String6, Unknown2));
+var validPairingTimes = ({
+  pairedAt,
+  lastSeen
+}) => {
+  const valid = (value) => value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= 8640000000000000;
+  return {
+    ...valid(pairedAt) ? { pairedAt } : {},
+    ...valid(lastSeen) ? { lastSeen } : {}
+  };
+};
+var readBrowsePairing = (env) => gen2(function* () {
+  const text = yield* readJsonText(browsePairingFile(env));
+  if (text === undefined || text.trim() === "")
+    return { state: "unpaired" };
+  const entries = yield* decodeUnknownEffect2(PairingFile)(text, {
+    onExcessProperty: "error"
+  }).pipe(orElseSucceed2(() => ({})));
+  const browsers = Object.entries(entries).flatMap(([key, value]) => {
+    const entry = decodeUnknownOption2(Pairing)(value, { onExcessProperty: "error" });
+    return entry._tag === "None" ? [] : [
+      {
+        key,
+        ...validPairingTimes(entry.value),
+        ...entry.value.id === undefined ? {} : { id: entry.value.id },
+        ...entry.value.name === undefined ? {} : { name: entry.value.name }
+      }
+    ];
+  });
+  return browsers.length === 0 ? { state: "unpaired" } : { state: "paired", browsers };
+});
+var seen2 = (browser) => browser.lastSeen === undefined ? "not connected yet" : `last seen ${new Date(browser.lastSeen).toISOString()}`;
+var describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`;
+var BROWSE_EXTENSION_IDS = [
+  "mfnicocicmmlkpjnaffgihfjhdgjkdjg",
+  "afeafocngkodbmaipcngoamamfmekgfo"
+];
+var browserDirectories = (env, platform = process.platform) => {
+  const home = homeDirectory(env);
+  if (platform === "darwin") {
+    const support = join17(home, "Library", "Application Support");
+    return [
+      ["Google Chrome", "Google/Chrome"],
+      ["Google Chrome Beta", "Google/Chrome Beta"],
+      ["Google Chrome Canary", "Google/Chrome Canary"],
+      ["Chromium", "Chromium"],
+      ["Microsoft Edge", "Microsoft Edge"],
+      ["Brave", "BraveSoftware/Brave-Browser"],
+      ["Opera", "com.operasoftware.Opera"],
+      ["Vivaldi", "Vivaldi"],
+      ["Helium", "net.imput.helium"],
+      ["Arc", "Arc/User Data"]
+    ].map(([name = "", folder = ""]) => ({ name, directory: join17(support, folder) }));
+  }
+  if (platform === "win32") {
+    const local = firstNonEmpty(env["LOCALAPPDATA"]) ?? join17(home, "AppData", "Local");
+    const roaming = firstNonEmpty(env["APPDATA"]) ?? join17(home, "AppData", "Roaming");
+    return [
+      { name: "Google Chrome", directory: join17(local, "Google", "Chrome", "User Data") },
+      { name: "Microsoft Edge", directory: join17(local, "Microsoft", "Edge", "User Data") },
+      { name: "Brave", directory: join17(local, "BraveSoftware", "Brave-Browser", "User Data") },
+      { name: "Vivaldi", directory: join17(local, "Vivaldi", "User Data") },
+      { name: "Helium", directory: join17(local, "imput", "Helium", "User Data") },
+      { name: "Opera", directory: join17(roaming, "Opera Software", "Opera Stable") }
+    ];
+  }
+  const configured = firstNonEmpty(env["XDG_CONFIG_HOME"]);
+  const config = configured !== undefined && isAbsolute5(configured) ? configured : join17(home, ".config");
+  return [
+    ["Google Chrome", "google-chrome"],
+    ["Google Chrome Beta", "google-chrome-beta"],
+    ["Google Chrome Unstable", "google-chrome-unstable"],
+    ["Chromium", "chromium"],
+    ["Microsoft Edge", "microsoft-edge"],
+    ["Brave", "BraveSoftware/Brave-Browser"],
+    ["Opera", "opera"],
+    ["Vivaldi", "vivaldi"],
+    ["Helium", "net.imput.helium"]
+  ].map(([name = "", folder = ""]) => ({ name, directory: join17(config, folder) }));
+};
+var LocalState = fromJsonString2(StructWithRest(Struct({
+  profile: optionalKey2(StructWithRest(Struct({ info_cache: optionalKey2(Record(String6, Open)) }), [Open]))
+}), [Open]));
+var Preferences = fromJsonString2(StructWithRest(Struct({
+  extensions: optionalKey2(StructWithRest(Struct({ settings: optionalKey2(Record(String6, Open)) }), [Open]))
+}), [Open]));
+var readOptional = (file) => readJsonText(file).pipe(orElseSucceed2(() => {
+  return;
+}));
+var isDisabled = (setting) => {
+  const reasons = setting["disable_reasons"];
+  return Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === "number" && reasons !== 0;
+};
+var findBrowseProfiles = (env, platform = process.platform, includeExtensionId = false) => forEach2(browserDirectories(env, platform), ({ name, directory }) => gen2(function* () {
+  const state = yield* readOptional(join17(directory, "Local State"));
+  const decoded = state === undefined ? undefined : decodeUnknownOption2(LocalState)(state, { onExcessProperty: "error" });
+  const cached = decoded?._tag === "Some" ? decoded.value.profile?.info_cache : undefined;
+  const profiles = cached === undefined ? ["Default"] : Object.keys(cached);
+  const found = yield* forEach2(profiles, (profile) => gen2(function* () {
+    if (profile === "." || profile === ".." || /[/\\]/.test(profile) || profile.includes("\x00"))
+      return [];
+    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join17(directory, profile, file)).pipe(map5((text) => {
+      if (text === undefined)
+        return;
+      const parsed = decodeUnknownOption2(Preferences)(text, {
+        onExcessProperty: "error"
+      });
+      return parsed._tag === "Some" ? parsed.value.extensions?.settings ?? {} : {};
+    })));
+    if (state === undefined && settings.every((value) => value === undefined))
+      return [];
+    const entry = settings.flatMap((entries = {}) => BROWSE_EXTENSION_IDS.flatMap((id) => entries[id] === undefined ? [] : [{ id, value: entries[id] }]))[0];
+    return [
+      {
+        browser: name,
+        profile,
+        extension: entry === undefined ? "missing" : isDisabled(entry.value) ? "disabled" : "enabled",
+        ...includeExtensionId && entry !== undefined ? { extensionId: entry.id } : {}
+      }
+    ];
+  }));
+  return found.flat();
+})).pipe(map5((installs) => installs.flat()));
+var findBrowseExtension = (env, platform = process.platform) => findBrowseProfiles(env, platform).pipe(map5((profiles) => profiles.flatMap(({ browser, profile, extension }) => extension === "missing" ? [] : [{ browser, profile, enabled: extension === "enabled" }])));
+var readBrowseState = (env, platform = process.platform) => gen2(function* () {
+  const pairing = yield* readBrowsePairing(env);
+  if (pairing.state === "paired")
+    return pairing;
+  const installs = yield* findBrowseExtension(env, platform);
+  return installs.length > 0 ? { state: "installed", installs } : {
+    state: "missing",
+    scanned: browserDirectories(env, platform).map(({ name }) => name)
+  };
+});
+var describeBrowseState = (state, runner = "npm") => {
+  if (state.state === "paired")
+    return { text: describePairing(state) };
+  if (state.state === "installed")
+    return {
+      text: `the browse extension is installed (${state.installs.map(({ browser, profile, enabled }) => `${browser}, profile ${profile}${enabled ? "" : ", disabled"}`).join("; ")}) but no browser is paired with browse`,
+      fix: browsePairFix(runner)
+    };
+  return {
+    text: `the browse extension is not installed in any browser this check scans (${state.scanned.join(", ")}) and no browser is paired with browse`,
+    fix: `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${browsePairFix(runner)}`
+  };
+};
+
+init_dist();
+init_environment();
+init_shell();
+import { existsSync as existsSync3, readdirSync as readdirSync2 } from "fs";
+import { posix as posix4, win32 as win328 } from "path";
+var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH";
+var LEGACY_CHROMIUM_EXECUTABLE_VARIABLE = "PLAYWRIGHT_MCP_EXECUTABLE_PATH";
+var PREINSTALLED_BROWSERS = "/opt/pw-browsers";
+var BUILD_EXECUTABLES = {
+  linux: ["chrome-linux64/chrome", "chrome-linux/chrome"],
+  darwin: [
+    "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
+    "chrome-mac/Chromium.app/Contents/MacOS/Chromium"
+  ],
+  win32: ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"]
+};
+var pathsOf = (platform) => platform === "win32" ? win328 : posix4;
+var revisionOf = (name) => Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN);
+var inFolder = (folder, platform, exists, list) => {
+  const { join } = pathsOf(platform);
+  const entry = join(folder, "chromium");
+  if (exists(entry))
+    return entry;
+  const builds = list(folder).filter((name) => Number.isFinite(revisionOf(name))).toSorted((a, b) => revisionOf(b) - revisionOf(a));
+  for (const build of builds)
+    for (const executable of BUILD_EXECUTABLES[platform] ?? BUILD_EXECUTABLES["linux"] ?? []) {
+      const path = join(folder, build, ...executable.split("/"));
+      if (exists(path))
+        return path;
+    }
+  return;
+};
+var safeList = (folder) => runSync2(try_2(() => readdirSync2(folder)).pipe(orElseSucceed2(() => [])));
+var configuredChromium = (env) => {
+  for (const variable of [CHROMIUM_EXECUTABLE_VARIABLE, LEGACY_CHROMIUM_EXECUTABLE_VARIABLE]) {
+    const path = firstNonEmpty(env[variable]);
+    if (path !== undefined)
+      return { variable, path };
+  }
+  return;
+};
+var onPath = (command, env) => getOrUndefined(findCommand(env, command));
+var resolveConfigured = (given, env, exists, which) => /[\\/]/.test(given) ? exists(given) ? given : undefined : which(given, env);
+var findChromium = (env, platform = process.platform, exists = existsSync3, list = safeList, which = onPath) => {
+  const given = configuredChromium(env);
+  if (given !== undefined)
+    return resolveConfigured(given.path, env, exists, which);
+  const configured = firstNonEmpty(env["PLAYWRIGHT_BROWSERS_PATH"]);
+  return inFolder(configured === undefined || configured === "0" ? PREINSTALLED_BROWSERS : configured, platform, exists, list);
+};
+var findChromiumWith = (fs, env, platform) => {
+  const list = (folder) => runSync2(try_2(() => fs.readdirSync(folder)).pipe(orElseSucceed2(() => [])));
+  const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
+  return findChromium(env, platform, fs.existsSync, list, lookup);
+};
+var chromiumFixWith = (fs, env, fix) => {
+  const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
+  return chromiumFixFor(env, fix, fs.existsSync, lookup);
+};
+var chromiumFixFor = (env, fix, exists = existsSync3, which = onPath) => {
+  const given = configuredChromium(env);
+  return given === undefined || resolveConfigured(given.path, env, exists, which) !== undefined ? fix : `${given.variable} is set to ${given.path}, which does not exist; ${fix}`;
+};
+
+init_environment();
+init_errors4();
+init_json_file();
+
+init_dist();
+init_cmd();
+init_filesystem();
+init_process();
+init_environment();
+init_errors4();
+init_json_file();
+import { constants as constants8 } from "fs";
+import { mkdtemp as mkdtemp2, rm as rm11, writeFile as writeFile5 } from "fs/promises";
+import { tmpdir as tmpdir3 } from "os";
+import { join as join18, posix as posix6, win32 as win3210 } from "path";
+
+import { posix as posix5, win32 as win329 } from "path";
+import { fileURLToPath as fileURLToPath2 } from "url";
+var normalizePiProfilePath = (input, home, platform = process.platform) => {
+  const windows = platform === "win32";
+  const path = windows ? win329 : posix5;
+  if (input === "~")
+    return home;
+  if (input.startsWith("~/") || windows && input.startsWith("~\\"))
+    return path.join(home, input.slice(2));
+  if (input.startsWith("file://"))
+    return fileURLToPath2(input, { windows });
+  if (windows && !input.includes("\\")) {
+    const [, drive, suffix = ""] = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(input) ?? [];
+    if (drive !== undefined)
+      return `${drive.toUpperCase()}:\\${suffix.replaceAll("/", "\\")}`;
+  }
+  return input;
+};
+
+init_shell();
+var PROBE_COMMAND = "holyagent-compatibility-probe";
+var PROBE_APIS = [
+  "on",
+  "registerCommand",
+  "registerTool",
+  "registerToolRenderer",
+  "registerFlag",
+  "getFlag",
+  "getAllTools",
+  "getActiveTools",
+  "setActiveTools",
+  "getSessionName",
+  "exec",
+  "registerMcpServer"
+];
+var PROBE_EXTENSION = `
+export default function (pi) {
+  if (${JSON.stringify(PROBE_APIS)}.every((name) => typeof pi[name] === "function")) {
+    pi.registerCommand(${JSON.stringify(PROBE_COMMAND)}, {
+      description: "Temporary offline capability probe",
+      handler: () => {}
+    });
+  }
+}
+`;
+var RPC_INPUT = `{"id":"ha-state","type":"get_state"}
+{"id":"ha-commands","type":"get_commands"}
+`;
+var SAFE_FLAGS = ["--offline", "--no-session", "--no-extensions", "--no-approve", "--no-skills"];
+var VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+var TIMEOUT_MS = 7000;
+var MAX_AUTOMATIC_PROBES = 6;
+var fail9 = (message) => new SetupFailure({ message });
+
+class PiProbeTransport extends Service()("holyagent/PiProbeTransport") {
+}
+var commandFor = (executable, args, env) => {
+  if (process.platform !== "win32" || !isBatchFile(executable))
+    return { program: executable, args };
+  const windows = firstNonEmpty(caseInsensitiveEnv(env, "SYSTEMROOT"), caseInsensitiveEnv(env, "WINDIR"));
+  const wrapped = cmdExeArguments(executable, args);
+  return windows !== undefined && /^[a-z]:[/\\]/i.test(windows) && wrapped.ok ? { program: win3210.join(windows, "System32", "cmd.exe"), args: wrapped.args } : undefined;
+};
+var runVerifiedPi = (shell, env, launcher, args, options) => {
+  const call = commandFor(launcher.path, args, env);
+  return call === undefined ? succeed6({
+    exitCode: 127,
+    stdout: "",
+    stderr: "The verified Pi shim cannot be started safely"
+  }) : shell.run(call.program, call.args, {
+    ...options,
+    ...launcher.searchPath === undefined ? {} : { searchPath: launcher.searchPath },
+    ...process.platform !== "win32" ? {} : {
+      env: { ...options.env, NoDefaultCurrentDirectoryInExePath: "1" }
+    }
+  });
+};
+var liveRun = ({ executable, args, cwd, env, stdin }) => gen2(function* () {
+  const call = commandFor(executable, args, env);
+  if (call === undefined)
+    return { exitCode: 127, stdout: "", stderr: "" };
+  const result = yield* spawn(call.program, call.args, { cwd, env, stdin });
+  return {
+    exitCode: result.code,
+    stdout: new TextDecoder().decode(result.stdout),
+    stderr: result.stderr
+  };
+}).pipe(catchDefect2(() => succeed6({ exitCode: 127, stdout: "", stderr: "" })));
+var caseInsensitiveEnv = (env, name) => Object.entries(env).find(([key, value]) => key.toUpperCase() === name && value !== undefined)?.[1];
+var pathEntries = (env, windows) => (env[pathKey(env, windows)] ?? "").split(windows ? ";" : ":").map((entry) => windows && entry.startsWith('"') && entry.endsWith('"') ? entry.slice(1, -1) : entry);
+var T3_PI_SETTINGS_UNREADABLE = "could not read T3 Code\u2019s Pi provider settings";
+var t3PiInstance = (file) => file === undefined ? succeed6(undefined) : readJsonObjectSnapshot(file).pipe(map5(({ value }) => {
+  const instances = value["providerInstances"];
+  if (!isJsonObject2(instances))
+    return;
+  const instance = instances["pi"];
+  if (!isJsonObject2(instance) || instance["driver"] !== undefined && instance["driver"] !== "pi" || instance["enabled"] === false)
+    return;
+  const config = isJsonObject2(instance["config"]) ? instance["config"] : undefined;
+  return config?.["enabled"] === false ? undefined : { instance, config };
+}), mapError2(() => fail9(T3_PI_SETTINGS_UNREADABLE)));
+var configuredLauncher = (file) => t3PiInstance(file).pipe(map5((provider) => {
+  const config = provider?.config;
+  if (config === undefined || !Object.hasOwn(config, "binaryPath"))
+    return;
+  const override = config["binaryPath"];
+  if (typeof override !== "string" || override.trim() === "")
+    return false;
+  const command = override.trim();
+  return command === "pi" ? undefined : command;
+}));
+var t3Tokens = (input) => {
+  const tokens = [];
+  let token = "";
+  let quote;
+  let started = false;
+  for (let i = 0;i < input.length; i++) {
+    const character = input[i];
+    if (character === quote) {
+      quote = undefined;
+    } else if (quote === undefined && (character === "'" || character === '"')) {
+      quote = character;
+      started = true;
+    } else if (quote === undefined && /[ \t\n\r\f\v]/u.test(character)) {
+      if (started)
+        tokens.push(token);
+      token = "";
+      started = false;
+    } else {
+      const next = input[i + 1];
+      if (character === "\\" && next !== undefined && (quote === '"' ? ['"', "\\", "$", "`"].includes(next) : quote === undefined && /[\s'"]/u.test(next))) {
+        token += next;
+        i++;
+      } else
+        token += character;
+      started = true;
+    }
+  }
+  if (quote !== undefined)
+    return;
+  if (started)
+    tokens.push(token);
+  return tokens;
+};
+var profileFlag = "--agent-dir";
+var profileVariable = "PI_CODING_AGENT_DIR";
+var profileGuidance = 'Set an absolute directory in T3 Code\u2019s Pi provider using --agent-dir "<absolute-path>" or PI_CODING_AGENT_DIR.';
+var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
+  const provider = yield* t3PiInstance(file);
+  if (provider === undefined)
+    return;
+  const launch = provider.config?.["launchArgs"];
+  const home = nativeUserHome(env);
+  const windows = process.platform === "win32";
+  const path = windows ? win3210 : posix6;
+  const fullyQualified = (directory) => path.isAbsolute(directory) && !/\p{Cc}/u.test(directory) && (!windows || /^(?:[a-z]:[\\/]|\\\\[^\\?.]+\\[^\\]+(?:\\|$))/i.test(directory));
+  const environment = provider.instance["environment"];
+  const variable = (expected) => {
+    if (!Array.isArray(environment))
+      return;
+    const entry = environment.findLast((item) => {
+      if (!isJsonObject2(item) || typeof item["name"] !== "string")
+        return false;
+      const name = item["name"].trim();
+      return (windows ? name.toUpperCase() : name) === expected;
+    });
+    return isJsonObject2(entry) ? entry : undefined;
+  };
+  const opaque = (entry) => entry["sensitive"] === true || entry["valueRedacted"] === true || Object.hasOwn(entry, "secret");
+  const homeVariable = windows ? "USERPROFILE" : "HOME";
+  const homeEntry = variable(homeVariable);
+  const providerHome = gen2(function* () {
+    if (homeEntry === undefined)
+      return home;
+    const override = opaque(homeEntry) ? undefined : homeEntry["value"];
+    if (typeof override !== "string" || !fullyQualified(override))
+      return yield* fail9(`T3 Pi\u2019s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`);
+    return path.normalize(override);
+  });
+  const usesHome = (value) => value === "~" || value.startsWith("~/") || windows && value.startsWith("~\\");
+  const selected = fnUntraced2(function* (value, source) {
+    const selectedHome = usesHome(value) || value === "" ? yield* providerHome : home;
+    const directory = yield* try_2({
+      try: () => value === "" ? path.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
+      catch: () => fail9(`Could not resolve the profile configured in ${source}. ${profileGuidance}`)
+    });
+    if (!fullyQualified(directory))
+      return yield* fail9(`The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`);
+    return { directory: path.normalize(directory), source };
+  });
+  if (typeof launch === "string" && launch.includes(profileFlag)) {
+    const args = t3Tokens(launch);
+    if (args === undefined)
+      return yield* fail9(`Could not read the quoted T3 Pi launch arguments. ${profileGuidance}`);
+    let argument;
+    for (let index = 0;index < args.length; index++) {
+      const flag = args[index];
+      if (flag === "--")
+        break;
+      if (flag.startsWith(`${profileFlag}=`))
+        return yield* fail9(`T3 Code does not reliably pass the equals form of ${profileFlag}. ${profileGuidance}`);
+      if (flag !== profileFlag)
+        continue;
+      argument = args[++index];
+      if (argument === undefined || argument === "" || argument.startsWith("-"))
+        return yield* fail9(`The T3 Pi launch argument ${profileFlag} needs a directory. ${profileGuidance}`);
+    }
+    if (argument !== undefined)
+      return yield* selected(argument, "T3 Pi launch arguments");
+  }
+  const entry = variable(profileVariable);
+  if (entry === undefined) {
+    if (homeEntry === undefined)
+      return;
+    const ambient = firstNonEmpty(nativeEnvValue(env, profileVariable)) ?? "";
+    const profile = yield* selected(ambient, "T3 Pi provider environment");
+    return ambient !== "" && !usesHome(ambient) ? undefined : profile;
+  }
+  if (opaque(entry))
+    return yield* fail9(`The T3 Pi profile is configured as a secret and was not resolved. ${profileGuidance}`);
+  const value = entry["value"] === undefined ? "" : entry["value"];
+  if (typeof value !== "string")
+    return yield* fail9(`The T3 Pi provider profile is not a path. ${profileGuidance}`);
+  return yield* selected(value, "T3 Pi provider environment");
+});
+var withT3PiProfile = (env, profile) => profile === undefined ? env : {
+  ...Object.fromEntries(Object.entries(env).filter(([key]) => (process.platform === "win32" ? key.toUpperCase() : key) !== profileVariable)),
+  [profileVariable]: profile.directory
+};
+var temporaryLauncher = (file) => /(?:^|[\\/])(?:node_modules[\\/]\.bin(?:[\\/]|$)|\.?bunx-\d+(?:[-\\/]|$)|_npx(?:[\\/]|$))/i.test(file);
+var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
+  const override = yield* configuredLauncher(options.t3Settings);
+  if (override === false)
+    return yield* fail9("the configured T3 Pi Binary path is invalid; no fallback was used");
+  const transport = yield* serviceOption2(PiProbeTransport);
+  const fixture = isSome2(transport) ? transport.value.fixturePath : undefined;
+  if (override === undefined && fixture !== undefined) {
+    const path = fixture();
+    return {
+      candidates: path === undefined ? [] : [{ path, source: "PATH" }],
+      notes: [],
+      explicit: false,
+      path: env[pathKey(env)]
+    };
+  }
+  const windows = (options.platform ?? process.platform) === "win32";
+  const api = windows ? win3210 : posix6;
+  const f = yield* fileSystem;
+  const get = (name) => windows ? caseInsensitiveEnv(env, name) : env[name];
+  const home = (windows ? firstNonEmpty(get("USERPROFILE"), get("HOME")) : undefined) ?? nativeUserHome(env);
+  const localAbsolute = (path) => api.isAbsolute(path) && !/[\p{Cc}]/u.test(path) && (!windows || /^[a-z]:[\\/][^:]*$/i.test(comparableToolPath(api, path)));
+  const scopePath = (path) => comparableToolPath(api, path);
+  const identity = (path) => windows ? scopePath(path).toLowerCase() : api.normalize(path);
+  const inside = (parent, child) => {
+    const relative = api.relative(scopePath(parent), scopePath(child));
+    return relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+  };
+  const knownHome = yield* try_2(() => f.realpathSync(home)).pipe(option2);
+  const excluded = toolPathExclusions(api, options.cwd ?? process.cwd(), {
+    includeCheckout: true,
+    ...isSome2(knownHome) ? { home } : {}
+  }, f);
+  if (excluded === undefined)
+    return yield* fail9("could not verify the launcher search against this checkout");
+  const notes = [];
+  const note = (message) => {
+    if (!notes.includes(message))
+      notes.push(message);
+  };
+  const ignored = (path) => excluded.some((parent) => inside(parent, path));
+  const pathDirs = pathEntries(env, windows);
+  const localAppData = get("LOCALAPPDATA");
+  const managedNode = windows && localAppData !== undefined && localAbsolute(localAppData) ? api.join(localAppData, "pi-node", "current") : undefined;
+  const cleanPath = [...pathDirs, ...managedNode === undefined ? [] : [managedNode]].flatMap((path) => {
+    if (!localAbsolute(path) || temporaryLauncher(path) || ignored(path))
+      return [];
+    try {
+      const physical = f.realpathSync(path);
+      if (!localAbsolute(physical) || temporaryLauncher(physical) || ignored(physical) || !f.statSync(physical).isDirectory())
+        return [];
+      return [physical];
+    } catch {
+      return [];
+    }
+  }).join(windows ? ";" : ":");
+  const verified = (candidate) => {
+    if (!localAbsolute(candidate) || ignored(candidate))
+      return;
+    try {
+      f.accessSync(candidate, windows ? constants8.F_OK : constants8.X_OK);
+      if (!f.statSync(candidate).isFile())
+        return;
+      const path = f.realpathSync(candidate);
+      if (!localAbsolute(path) || ignored(path) || temporaryLauncher(path)) {
+        note("skipped a launcher that resolves to a temporary, project-local or unverified location");
+        return;
+      }
+      if (windows && !/\.(?:exe|cmd|bat)$/i.test(path))
+        return;
+      if (windows && isBatchFile(path) && !cmdExeArguments(path, ["--version"]).ok)
+        return;
+      return path;
+    } catch {
+      return;
+    }
+  };
+  const names = (name) => windows && api.extname(name) === "" ? [name + ".exe", name + ".cmd", name + ".bat"] : [name];
+  if (override !== undefined && localAbsolute(override)) {
+    const path = temporaryLauncher(override) ? undefined : verified(override);
+    if (path === undefined)
+      return yield* fail9("the configured T3 Pi Binary path is not a verified permanent executable; no fallback was used");
+    return {
+      candidates: [{ path, source: "T3 Binary path" }],
+      notes,
+      explicit: true,
+      path: cleanPath
+    };
+  }
+  if (override !== undefined && !/^[a-z0-9][a-z0-9._+-]*$/i.test(override))
+    return yield* fail9("the configured T3 Pi Binary path must name an executable on PATH or use a local absolute path; no fallback was used");
+  const directories = [];
+  const addDir = (path, source) => {
+    if (path === undefined || !localAbsolute(path))
+      return;
+    if (temporaryLauncher(path)) {
+      if (names(override ?? "pi").some((name) => f.existsSync(api.join(path, name))))
+        note("skipped a temporary package-runner or project dependency entry on PATH");
+    } else if (ignored(path)) {
+      note("skipped a checkout-local launcher directory");
+    } else if (!directories.some((entry) => identity(entry.path) === identity(path))) {
+      directories.push({ path, source });
+    }
+  };
+  for (const path of pathDirs)
+    addDir(path, "PATH");
+  if (override === undefined) {
+    addDir(get("BUN_INSTALL_BIN"), "Bun global bin");
+    const bun = get("BUN_INSTALL");
+    if (bun !== undefined && localAbsolute(bun))
+      addDir(api.join(bun, "bin"), "Bun global bin");
+    addDir(api.join(home, ".bun", "bin"), "Bun global bin");
+    const profile = get("PI_CODING_AGENT_DIR");
+    if (profile !== undefined && localAbsolute(profile))
+      addDir(api.join(profile, "bin"), "Pi managed install");
+    addDir(api.join(home, ".pi", "agent", "bin"), "Pi managed install");
+    if (windows) {
+      const appData = get("APPDATA");
+      if (appData !== undefined && localAbsolute(appData))
+        addDir(api.join(appData, "npm"), "npm user bin");
+      addDir(api.join(home, "AppData", "Roaming", "npm"), "npm user bin");
+    }
+  }
+  const resolved = [];
+  for (const directory of directories) {
+    for (const name of names(override ?? "pi")) {
+      const path = verified(api.join(directory.path, name));
+      if (path !== undefined && !resolved.some((entry) => identity(entry.path) === identity(path))) {
+        resolved.push({
+          path,
+          source: override === undefined ? directory.source : "T3 Binary path"
+        });
+        if (override !== undefined)
+          return { candidates: resolved, notes, explicit: true, path: cleanPath };
+      }
+    }
+  }
+  if (override !== undefined)
+    return yield* fail9("the configured T3 Pi Binary path was not found in a verified PATH directory; no fallback was used");
+  return { candidates: resolved, notes, explicit: false, path: cleanPath };
+});
+var hasPiLauncher = (env, options = {}) => discoverLaunchers(env, options).pipe(map5(({ candidates, notes }) => candidates.length > 0 || options.t3Settings !== undefined && notes.length > 0), orElseSucceed2(() => options.t3Settings !== undefined));
+var isolatedEnv = (env, directory, path, windows) => definedEnv({
+  [pathKey(env, windows)]: path,
+  ...windows ? { NoDefaultCurrentDirectoryInExePath: "1" } : {},
+  SystemRoot: caseInsensitiveEnv(env, "SYSTEMROOT"),
+  WINDIR: caseInsensitiveEnv(env, "WINDIR"),
+  PATHEXT: caseInsensitiveEnv(env, "PATHEXT"),
+  HOME: directory,
+  USERPROFILE: directory,
+  APPDATA: directory,
+  LOCALAPPDATA: directory,
+  XDG_CONFIG_HOME: directory,
+  XDG_STATE_HOME: directory,
+  XDG_DATA_HOME: directory,
+  XDG_CACHE_HOME: directory,
+  PI_CODING_AGENT_DIR: directory,
+  PI_OFFLINE: "1",
+  PI_TELEMETRY: "0",
+  NODE_DISABLE_COMPILE_CACHE: "1",
+  TEMP: directory,
+  TMP: directory,
+  TMPDIR: directory,
+  TERM: "dumb",
+  NO_COLOR: "1"
+});
+var RecordValue = Record(String6, Unknown2);
+var Response2 = fromJsonString2(StructWithRest(Struct({
+  id: String6,
+  type: Literal2("response"),
+  command: String6,
+  success: Literal2(true),
+  data: RecordValue
+}), [RecordValue]));
+var State = StructWithRest(Struct({ sessionId: NonEmptyString, isStreaming: Boolean3 }), [RecordValue]);
+var Command = StructWithRest(Struct({ name: String6 }), [RecordValue]);
+var Commands = StructWithRest(Struct({ commands: ArraySchema(Command) }), [
+  RecordValue
+]);
+var hasState = is2(State);
+var hasCommands = is2(Commands);
+var parseResponse = decodeUnknownOption2(Response2, { onExcessProperty: "error" });
+var hasRpc = (text) => {
+  const replies = text.split(/\r?\n/).flatMap((line) => toArray(parseResponse(line)));
+  const state = replies.find(({ id, command }) => id === "ha-state" && command === "get_state");
+  const commands = replies.find(({ id, command }) => id === "ha-commands" && command === "get_commands")?.data;
+  return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
+};
+var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
+  try: () => mkdtemp2(join18(tmpdir3(), "holyagent-pi-probe-")),
+  catch: () => fail9("could not create a disposable Pi probe profile")
+}), (directory) => gen2(function* () {
+  const childEnv = isolatedEnv(env, directory, searchPath, windows);
+  const invoke = (args, stdin) => run({
+    executable: path,
+    args,
+    cwd: directory,
+    env: childEnv,
+    ...stdin === undefined ? {} : { stdin }
+  }).pipe(timeoutOption2(TIMEOUT_MS), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(fail9(`isolated Pi ${args[0] ?? "probe"} timed out`))));
+  const versionResult = yield* invoke(["--version"]);
+  const version = versionResult.stdout.trim();
+  if (versionResult.exitCode !== 0 || version.length > 96 || !VERSION.test(version))
+    return yield* fail9(`${path} did not report a version for --version (exit ${versionResult.exitCode})`);
+  const helpResult = yield* invoke(["--help"]);
+  const help = helpResult.stdout;
+  if (helpResult.exitCode !== 0 || !/\bpi install\b[^\r\n]*\[-l\]/.test(help) || !/\bpi remove\b[^\r\n]*\[-l\]/.test(help))
+    return yield* fail9(`${version} at ${path} does not advertise local package install and remove`);
+  const options = new Set(help.match(/--[a-z][a-z0-9-]*/g));
+  if (![...SAFE_FLAGS, "--mode", "--extension"].every((flag) => options.has(flag)))
+    return yield* fail9(`${version} at ${path} does not advertise isolated RPC and extension options`);
+  if (requireAgentDir && !options.has("--agent-dir"))
+    return yield* fail9(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
+  const extension = join18(directory, "probe.mjs");
+  yield* tryPromise2({
+    try: () => writeFile5(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
+    catch: () => fail9("could not stage the disposable Pi probe extension")
+  });
+  const rpc = yield* invoke(["--mode", "rpc", ...SAFE_FLAGS, "--extension", extension], RPC_INPUT);
+  if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
+    return yield* fail9(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
+  return version;
+}), (directory) => tryPromise2(() => rm11(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2));
+var probePiHost = fn2("probePiHost")(function* (env, options = {}) {
+  const { candidates, notes, explicit, path: searchPath } = yield* discoverLaunchers(env, options);
+  const rejected = [...notes];
+  const transport = yield* serviceOption2(PiProbeTransport);
+  const run = isSome2(transport) ? transport.value.run : liveRun;
+  for (const candidate of candidates.slice(0, MAX_AUTOMATIC_PROBES)) {
+    const result = yield* result2(probeLauncher(candidate.path, env, searchPath, (options.platform ?? process.platform) === "win32", options.requireAgentDir === true, run));
+    if (result._tag === "Success") {
+      const fallback = rejected.length > 0 || candidate.source !== "PATH" && !explicit;
+      return {
+        path: candidate.path,
+        searchPath,
+        version: result.success,
+        notes: fallback ? [
+          ...rejected,
+          `selected ${candidate.path} (${candidate.source}; CLI and RPC compatible) for setup only`
+        ] : []
+      };
+    }
+    if (explicit)
+      return yield* fail9(`${result.failure.message}; the configured T3 Pi Binary path was kept and no fallback was used`);
+    rejected.push(result.failure.message);
+  }
+  if (candidates.length > MAX_AUTOMATIC_PROBES)
+    rejected.push("additional installed launchers were not probed; set T3 Code\u2019s Binary path explicitly");
+  return yield* fail9(rejected.length === 0 ? "not found on PATH" : rejected.join("; "));
+});
+
+init_shell();
+var PI_MINIMUM_NODE = "22.19.0";
+var PI_INSTALL = "npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest";
+var PI_LATEST = "npm view @earendil-works/pi-coding-agent dist-tags.latest --registry=https://registry.npmjs.org";
+var NODE_FIX = `install Node.js ${PI_MINIMUM_NODE} or newer (https://nodejs.org)`;
+var PI_HOST_GUIDANCE = `use a compatible Pi on PATH. If Pi is missing, install with \`${PI_INSTALL}\` (Node.js ${PI_MINIMUM_NODE} or newer; https://pi.dev). For an existing install, run \`${PI_LATEST}\` and update through your original manager only if the compatible stable release is newer`;
+var PACKAGE_COMMAND = `pi install npm:holyagent@${package_default.version}`;
+var packageFix = (scope) => scope === "user" ? `install it with \`${PACKAGE_COMMAND}\`` : `install it with \`${PACKAGE_COMMAND}\` (add -l for this project only)`;
+var VERSION2 = /(\d+)\.(\d+)\.(\d+)/;
+var releaseIn = (text) => {
+  const [, major, minor, patch] = VERSION2.exec(text) ?? [];
+  return major === undefined || minor === undefined || patch === undefined ? undefined : [Number(major), Number(minor), Number(patch)];
+};
+var compareReleases = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+var MINIMUM_NODE = releaseIn(PI_MINIMUM_NODE) ?? [0, 0, 0];
+var checkVersioned = (env, name, command, texts) => gen2(function* () {
+  const shell = yield* Shell;
+  const found = yield* shell.which(command);
+  if (isNone2(found))
+    return fail8(name, `not found on PATH; ${texts.fix}`);
+  const result = yield* shell.run(command, ["--version"], { cwd: homeDirectory(env) });
+  const output = `${result.stdout}
+${result.stderr}`;
+  const release = result.exitCode === 0 ? releaseIn(output) : undefined;
+  if (release === undefined)
+    return fail8(name, `${found.value} did not report a version for --version (exit ${result.exitCode}); ${texts.fix}`);
+  const shown = release.join(".");
+  const verdict = texts.judge(release, shown, found.value);
+  return verdict.ok ? pass(name, verdict.detail) : fail8(name, verdict.detail);
+});
+var checkPi = (env, cwd, surface) => probePiHost(env, { cwd, ...surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {} }).pipe(match4({
+  onSuccess: ({ version, path, notes }) => [
+    pass("pi", `${version} (${path}; CLI and RPC compatible)`),
+    ...notes.map((note) => hint(`pi: ${note}`))
+  ],
+  onFailure: ({ message }) => [fail8("pi", `${message}; ${PI_HOST_GUIDANCE}`)]
+}));
+var checkNode = (env) => checkVersioned(env, "node", "node", {
+  fix: NODE_FIX,
+  judge: (release, shown, path) => compareReleases(release, MINIMUM_NODE) < 0 ? {
+    ok: false,
+    detail: `${shown} at ${path} is older than ${PI_MINIMUM_NODE}, which Pi needs; ${NODE_FIX}`
+  } : { ok: true, detail: `${shown} (${path})` }
+});
+var Open2 = Record(String6, Unknown2);
+var PackageEntry = Union2([
+  String6,
+  StructWithRest(Struct({ source: String6 }), [Open2])
+]);
+var PiSettings = StructWithRest(Struct({ packages: optionalKey2(ArraySchema(PackageEntry)) }), [Open2]);
+var GIT_LEAD = /^(?:git:|[a-z][a-z0-9+.-]*:\/\/)(?:[^/@]*@)?|^[^/@:\s]+@[^/@:\s]+:/i;
+var sourceName = (source) => {
+  const bare = source.startsWith("npm:") ? source.slice("npm:".length) : source;
+  if (source.startsWith("npm:") && bare.startsWith("@"))
+    return;
+  const path = GIT_LEAD.test(bare) ? bare.replace(GIT_LEAD, "").split("@")[0] ?? "" : bare;
+  const last = path.split(/[/\\:]/).filter(Boolean).at(-1) ?? "";
+  return (last.split("@")[0] ?? "").replace(/\.git$/, "");
+};
+var isHolyagentSource = (source) => {
+  const normal = source.replaceAll("\\", "/").replace(/\/+$/, "");
+  return sourceName(source) === "holyagent" || normal.endsWith("/packages/integrations/pi/dist");
+};
+var piAgentDirectory = (env, cwd = process.cwd()) => {
+  const home = nativeUserHome(env);
+  const set = firstNonEmpty(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
+  if (set === undefined)
+    return join19(home, ".pi", "agent");
+  return resolve7(cwd, normalizePiProfilePath(set, home));
+};
+var verifyPiAgentDirectory = (env, cwd) => try_2({
+  try: () => {
+    const path = piAgentDirectory(env, cwd);
+    if (path.includes("\x00"))
+      throw new Error("Invalid path");
+    return path;
+  },
+  catch: () => new SetupFailure({
+    message: "PI_CODING_AGENT_DIR is not a valid local Pi profile path; no Pi settings were changed"
+  })
+});
+var piSettingsSources = (file) => gen2(function* () {
+  const fs = yield* fileSystem;
+  const exists = yield* fileOperation(file, "read", () => fs.stat(file).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)));
+  if (!exists)
+    return [];
+  const text = yield* fileOperation(file, "read", () => fs.readFile(file, "utf8"));
+  if (text.trim() === "")
+    return [];
+  const settings = yield* decodeUnknownEffect2(fromJsonString2(PiSettings))(text, {
+    onExcessProperty: "error"
+  }).pipe(mapError2((error) => new SetupFailure({ message: `${file} is not valid Pi settings: ${error.message}` })));
+  return (settings.packages ?? []).map((entry) => typeof entry === "string" ? entry : entry.source);
+});
+var piSettingsFiles = (env, cwd) => [join19(piAgentDirectory(env, cwd), "settings.json"), join19(cwd, ".pi", "settings.json")];
+var piPresenceFiles = (env, cwd, scope) => {
+  const [globalFile, projectFile] = piSettingsFiles(env, cwd);
+  return scope === "user" ? [globalFile] : [globalFile, projectFile];
+};
+var parseNpmSource = (source) => {
+  if (!source.startsWith("npm:"))
+    return;
+  const spec = source.slice("npm:".length);
+  const at = spec.indexOf("@", 1);
+  return at < 0 ? { name: spec, version: undefined } : { name: spec.slice(0, at), version: spec.slice(at + 1) };
+};
+var listsAtPin = (listed, wanted) => {
+  const want = parseNpmSource(wanted);
+  return listed.some((source) => {
+    const found = parseNpmSource(source);
+    return found !== undefined && want !== undefined && found.name === want.name && found.version !== undefined && want.version !== undefined && (commandSpecifier(found.version) === want.version || inRange(found.version, want.version));
+  });
+};
+var piInUse = (env, options = {}) => gen2(function* () {
+  if (firstNonEmpty(env["HOLYAGENT_HOST"]) === "pi")
+    return true;
+  return yield* hasPiLauncher(env, options);
+});
+var piExecutionSurface = (env, selected) => selected ?? (env["HOLYAGENT_T3_HOSTED"] === "1" ? "t3" : undefined);
+var headlessBrowserRoute = (config, surface) => {
+  const { browserUse, mcp } = config.pi.features;
+  if (surface === "t3") {
+    const detail = mcp ? "T3 Code provides the headless browser through the Preview tools in its Pi threads" : "enable Pi MCP to make the Preview tools available in T3 Code";
+    return { probe: false, lines: [hint(`T3 Preview: ${detail}`)] };
+  }
+  if (!browserUse)
+    return { probe: false, lines: [] };
+  if (!mcp)
+    return {
+      probe: false,
+      lines: [hint("browser-use: Pi MCP is off, so the headless browser server is not started")]
+    };
+  if (surface === undefined)
+    return {
+      probe: false,
+      lines: [
+        hint("headless browser: T3-hosted Pi uses T3 Preview; only standalone Pi launches browser-use and needs uvx and Chromium")
+      ]
+    };
+  return { probe: true, lines: [] };
+};
+var loadPiConfigSource = (env, cwd, scope) => loadConfigWithSource({ projectDirectories: scope === "user" ? [] : [stateDirectory(cwd)], env });
+var loadPiConfig = (env, cwd, scope, choices = {}, providers) => {
+  if (providers?.providers.length === 0)
+    return fail5(new SetupFailure({ message: "Select at least one Pi model provider" }));
+  const config = loadPiConfigSource(env, cwd, scope).pipe(flatMap2(({ config, written }) => providers === undefined ? succeed6(config) : decodeUnknownEffect2(Config)({
+    ...written,
+    pi: { ...written.pi, ...providers }
+  })));
+  return config.pipe(map5((config) => ({
+    ...config,
+    pi: { ...config.pi, features: { ...config.pi.features, ...choices } }
+  })), mapError2((error) => new SetupFailure({ message: error.message })));
+};
+var checkPackage = (env, cwd, scope) => gen2(function* () {
+  const files = piPresenceFiles(env, cwd, scope);
+  const outcomes = yield* forEach2(files, (file) => piSettingsSources(file).pipe(map5((sources) => ({
+    file,
+    listed: sources.some(isHolyagentSource),
+    problem: undefined
+  })), catchTag2("SetupFailure", (error) => succeed6({ file, listed: false, problem: error.message }))));
+  const found = outcomes.find((outcome) => outcome.listed);
+  if (found !== undefined)
+    return pass("pi package", `listed in ${found.file}`);
+  const problems = outcomes.flatMap((outcome) => outcome.problem === undefined ? [] : [outcome.problem]);
+  return fail8("pi package", problems.length > 0 ? `${problems.join("; ")}; fix the file, or ${packageFix(scope)}` : `not in the packages of ${files.join(" or ")}; ${packageFix(scope)}`);
+});
+var listedSources = (files) => forEach2(files, (file) => piSettingsSources(file).pipe(orElseSucceed2(() => []))).pipe(map5((lists) => lists.flat()));
+var installFix = (source, scope) => `install it with \`pi install ${source}\`${scope === "user" ? "" : " (add -l for this project only)"}, or re-run \`holyagent setup\``;
+var checkBasePackages = (files, scope, config, listed) => {
+  const wanted = piPackages(config, undefined, "normal", []);
+  const missing = wanted.filter((source) => !listsAtPin(listed, source));
+  if (missing.length === 0)
+    return [pass("pi base packages", `${wanted.length} packages listed at their pins`)];
+  return missing.map((source) => fail8(`pi base package ${parseNpmSource(source)?.name ?? source}`, `not listed at ${source} in the packages of ${files.join(" or ")}; ${installFix(source, scope)}`));
+};
+var conversionRegistration = (sources) => sources.some((source) => parseNpmSource(source.trim())?.name === "@howaboua/pi-codex-conversion") ? [
+  hint("pi-codex-conversion: a separate registration is listed; HolyAgent does not install or configure it. It can replace the Codex provider and change Pi's tool loadout. Check its scope in Pi before using it alongside HolyAgent.")
+] : [];
+var unmetNeed = (env, need, platform = process.platform) => gen2(function* () {
+  if (need.kind === "display")
+    return hasDisplay(env, platform) ? undefined : "needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)";
+  if (need.kind === "chromium") {
+    const fs = yield* fileSystem;
+    return findChromiumWith(fs, env, platform) === undefined ? `needs a Chromium; ${chromiumFixWith(fs, env, need.fix)}` : undefined;
+  }
+  if (need.kind === "node")
+    return yield* unmetNode(env, need);
+  if (need.kind === "env")
+    return (env[need.name] ?? "").trim() === "" ? `needs ${need.name}; ${need.fix}` : undefined;
+  const found = yield* (yield* Shell).which(need.command);
+  return isSome2(found) ? undefined : `needs ${need.command} on PATH; ${need.fix}`;
+});
+var unmetNode = (env, need) => gen2(function* () {
+  const shell = yield* Shell;
+  const found = yield* shell.which("node");
+  const minimum = need.minimum.join(".");
+  if (isNone2(found))
+    return `needs Node.js ${minimum} or newer on PATH; ${need.fix}`;
+  const result = yield* shell.run("node", ["--version"], { cwd: homeDirectory(env) });
+  const release = result.exitCode === 0 ? releaseIn(`${result.stdout}
+${result.stderr}`) : undefined;
+  if (release === undefined)
+    return `needs Node.js ${minimum} or newer, and ${found.value} did not report a version for --version (exit ${result.exitCode}); ${need.fix}`;
+  return compareReleases(release, need.minimum) < 0 ? `needs Node.js ${minimum} or newer, but ${found.value} is ${release.join(".")}; ${need.fix}` : undefined;
+});
+var checkCapability = (env, scope, capability, form, listed, files, platform) => gen2(function* () {
+  const name = `pi capability ${capability.name}`;
+  const reason = unavailableIn(capability, form, platform);
+  if (reason !== undefined)
+    return hint(`${name}: not offered in the ${form} form (${reason}); nothing is expected of it`);
+  const content = formContent(capability, form);
+  const problems = [];
+  if (capability.health.includes("needs")) {
+    const system = platform?.split("-", 1)[0];
+    for (const need of formNeeds(capability, form)) {
+      const unmet = yield* unmetNeed(env, need, system);
+      if (unmet !== undefined)
+        problems.push(unmet);
+    }
+  }
+  const sources = (content?.packages ?? []).map((package_) => piPackageSource(package_));
+  if (capability.health.includes("packages")) {
+    for (const source of sources.filter((wanted) => !listsAtPin(listed, wanted)))
+      problems.push(`${source} is not listed in the packages of ${files.join(" or ")}; ${installFix(source, scope)}`);
+  }
+  if (problems.length > 0)
+    return fail8(name, problems.join("; "));
+  const count = sources.length === 1 ? "1 package" : `${sources.length} packages`;
+  const what = sources.length === 0 ? "nothing to install" : capability.health.includes("packages") ? `${count} listed at ${sources.length === 1 ? "its pin" : "their pins"}` : `${count}, not checked`;
+  return pass(name, `${form} form, ${capability.applicability}, ${what}`);
+});
+var checkPairing = (env, capability, form, platform) => gen2(function* () {
+  if (unavailableIn(capability, form, platform) !== undefined)
+    return [];
+  if (formContent(capability, form)?.pairing !== true)
+    return [];
+  const name = `pi capability ${capability.name} pairing`;
+  const found = yield* readBrowseState(env, platform).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+  if (found instanceof SetupFailure)
+    return [fail8(name, found.message)];
+  const { text, fix } = describeBrowseState(found);
+  return found.state === "paired" ? [pass(name, text)] : [hint(`${name}: ${text}${fix === undefined ? "" : `; ${fix}`}`)];
+});
+var checkServers = (capability, form, config) => {
+  const reason = unavailableIn(capability, form) === undefined ? serversWithheld(capability, form, config.pi.features) : undefined;
+  return reason === undefined ? [] : [hint(`pi capability ${capability.name}: ${reason}`)];
+};
+var checkCapabilities = (env, cwd, scope, config, choice, listed, surface) => gen2(function* () {
+  const files = piPresenceFiles(env, cwd, scope);
+  const headless = choice.form === "headless" ? headlessBrowserRoute(config, surface) : undefined;
+  const lines = yield* forEach2(enabledCapabilities(config.pi.features, { providers: enabledPiProviders(config) }).filter(({ feature }) => feature !== "browserUse" || headless?.probe !== false), (capability) => gen2(function* () {
+    return [
+      yield* checkCapability(env, scope, capability, choice.form, listed, files),
+      ...yield* checkPairing(env, capability, choice.form),
+      ...checkServers(capability, choice.form, config)
+    ];
+  }));
+  return [pass("pi form", describeForm(choice)), ...headless?.lines ?? [], ...lines.flat()];
+});
+var piChecks = (env, cwd, scope, choice = DEFAULT_FORM_CHOICE, surface = piExecutionSurface(env)) => gen2(function* () {
+  if (!(yield* piInUse(env, {
+    cwd,
+    ...surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {}
+  })))
+    return [
+      hint("pi: not in use (HOLYAGENT_HOST is not pi and pi is not on PATH); Pi checks skipped")
+    ];
+  return yield* loadPiConfig(env, cwd, scope).pipe(matchEffect3({
+    onFailure: (error) => succeed6([fail8("pi config", error.message)]),
+    onSuccess: (config) => config.pi.enable ? gen2(function* () {
+      const files = piPresenceFiles(env, cwd, scope);
+      const listed = yield* listedSources(files);
+      const [pi, node, pkg] = yield* all2([
+        checkPi(env, cwd, surface),
+        checkNode(env),
+        checkPackage(env, cwd, scope)
+      ]);
+      return [
+        ...pi,
+        node,
+        pkg,
+        ...checkBasePackages(files, scope, config, listed),
+        ...conversionRegistration(listed),
+        ...yield* checkCapabilities(env, cwd, scope, config, choice, listed, surface)
+      ];
+    }) : succeed6([])
+  }));
+});
+
 init_record();
 init_settings2();
 var T3_STORAGE_CLEANUP = {
@@ -26418,8 +26205,8 @@ var checkT3Prerequisites = (env, piUsed) => gen2(function* () {
     ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
   ];
 });
-var t3Home = (env) => firstNonEmpty(nativeEnvValue(env, "T3CODE_HOME")) ?? join23(nativeUserHome(env), ".t3");
-var t3SettingsFile = (env) => join23(t3Home(env), "userdata", "settings.json");
+var t3Home = (env) => firstNonEmpty(nativeEnvValue(env, "T3CODE_HOME")) ?? join21(nativeUserHome(env), ".t3");
+var t3SettingsFile = (env) => join21(t3Home(env), "userdata", "settings.json");
 var refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
     if (settings[key] !== undefined && settings[key] !== true)
@@ -26453,7 +26240,7 @@ var initializedT3Home = fn2("initializedT3Home")(function* (path) {
 var deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
   if (platform === "darwin") {
     const developer = firstNonEmpty(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
-    const simulator = join23(developer, "Platforms", "iPhoneSimulator.platform");
+    const simulator = join21(developer, "Platforms", "iPhoneSimulator.platform");
     if (yield* isDirectory2(simulator))
       return `Xcode (${developer})`;
   }
@@ -26862,294 +26649,512 @@ var checkT3Settings = (env, cwd, options = {}) => gen2(function* () {
   ])));
 });
 
-var PI_MINIMUM_NODE = "22.19.0";
-var PI_INSTALL = "npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest";
-var PI_LATEST = "npm view @earendil-works/pi-coding-agent dist-tags.latest --registry=https://registry.npmjs.org";
-var NODE_FIX = `install Node.js ${PI_MINIMUM_NODE} or newer (https://nodejs.org)`;
-var PI_HOST_GUIDANCE = `use a compatible Pi on PATH. If Pi is missing, install with \`${PI_INSTALL}\` (Node.js ${PI_MINIMUM_NODE} or newer; https://pi.dev). For an existing install, run \`${PI_LATEST}\` and update through your original manager only if the compatible stable release is newer`;
-var PACKAGE_COMMAND = `pi install npm:holyagent@${package_default.version}`;
-var packageFix = (scope) => scope === "user" ? `install it with \`${PACKAGE_COMMAND}\`` : `install it with \`${PACKAGE_COMMAND}\` (add -l for this project only)`;
-var VERSION2 = /(\d+)\.(\d+)\.(\d+)/;
-var releaseIn = (text) => {
-  const [, major, minor, patch] = VERSION2.exec(text) ?? [];
-  return major === undefined || minor === undefined || patch === undefined ? undefined : [Number(major), Number(minor), Number(patch)];
+init_environment();
+init_files2();
+init_layout();
+var CodexProfile = Struct({
+  model: optionalKey2(Text),
+  model_reasoning_effort: optionalKey2(Text)
+});
+var codexProfile = (launched, env) => readText2(join22(firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join22(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`));
+var codexAgent = (route, env) => {
+  const agent = launchedAgent("codex", route.baseAgent);
+  const earlier = launchedAgent("codex", route.agent);
+  return gen2(function* () {
+    if ((yield* codexProfile(agent, env)) !== undefined)
+      return { agent };
+    if ((yield* codexProfile(earlier, env)) === undefined)
+      return { agent };
+    return {
+      agent: earlier,
+      note: `This Codex home still has the profiles of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup codex\` and start a new Codex session to get it.`
+    };
+  }).pipe(orElseSucceed2(() => ({ agent })));
 };
-var compareReleases = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-var MINIMUM_NODE = releaseIn(PI_MINIMUM_NODE) ?? [0, 0, 0];
-var checkVersioned = (env, name, command, texts) => gen2(function* () {
-  const shell = yield* Shell;
-  const found = yield* shell.which(command);
-  if (isNone2(found))
-    return fail8(name, `not found on PATH; ${texts.fix}`);
-  const result = yield* shell.run(command, ["--version"], { cwd: homeDirectory(env) });
-  const output = `${result.stdout}
-${result.stderr}`;
-  const release = result.exitCode === 0 ? releaseIn(output) : undefined;
-  if (release === undefined)
-    return fail8(name, `${found.value} did not report a version for --version (exit ${result.exitCode}); ${texts.fix}`);
-  const shown = release.join(".");
-  const verdict = texts.judge(release, shown, found.value);
-  return verdict.ok ? pass(name, verdict.detail) : fail8(name, verdict.detail);
+var codexRoute = (launched, env) => gen2(function* () {
+  const text = yield* codexProfile(launched, env);
+  if (text === undefined)
+    return {};
+  const profile = yield* tryPromise2(() => parseToml(text)).pipe(flatMap2(decodeUnknownEffect2(CodexProfile)));
+  return {
+    ...profile.model === undefined ? {} : { model: profile.model },
+    ...profile.model_reasoning_effort === undefined ? {} : { effort: profile.model_reasoning_effort }
+  };
 });
-var checkPi = (env, cwd, surface) => probePiHost(env, { cwd, ...surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {} }).pipe(match4({
-  onSuccess: ({ version, path, notes }) => [
-    pass("pi", `${version} (${path}; CLI and RPC compatible)`),
-    ...notes.map((note) => hint(`pi: ${note}`))
-  ],
-  onFailure: ({ message }) => [fail8("pi", `${message}; ${PI_HOST_GUIDANCE}`)]
-}));
-var checkNode = (env) => checkVersioned(env, "node", "node", {
-  fix: NODE_FIX,
-  judge: (release, shown, path) => compareReleases(release, MINIMUM_NODE) < 0 ? {
-    ok: false,
-    detail: `${shown} at ${path} is older than ${PI_MINIMUM_NODE}, which Pi needs; ${NODE_FIX}`
-  } : { ok: true, detail: `${shown} (${path})` }
+var hostRoute = (host, assignment, root, env, type) => {
+  if (host === "codex")
+    return (type === undefined ? codexAgent(routeFor(assignment.roleTask), env).pipe(map5(({ agent }) => agent)) : succeed6(launchedAgent("codex", agentTypeName(type, "codex")))).pipe(flatMap2((launched) => codexRoute(launched, env)), orElseSucceed2(() => ({})));
+  if (host !== "pi")
+    return succeed6({});
+  const intended = assignment.specialist?.intendedLaunch;
+  if (intended?.host === "pi")
+    return succeed6({ model: intended.model, effort: intended.effort });
+  return loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => {
+    if (!config.pi.enable)
+      return {};
+    const route = routeModel(config, assignment.roleTask, { screen: assignment.screen === true });
+    return { model: subagentModel(route), effort: route.thinking };
+  }), orElseSucceed2(() => ({})));
+};
+
+init_dist();
+var REPORT_FIELDS = Struct({
+  status: Literals(["done", "partial", "blocked"]),
+  changed_paths: ArraySchema(String6),
+  checks: ArraySchema(Struct({ command: String6, exit: Int })),
+  blockers: ArraySchema(String6),
+  notes: ArraySchema(String6),
+  evidence: ArraySchema(Struct({ key: String6, support: String6 }))
 });
-var Open2 = Record(String6, Unknown2);
-var PackageEntry = Union2([
-  String6,
-  StructWithRest(Struct({ source: String6 }), [Open2])
+var JsonReport = StructWithRest(REPORT_FIELDS, [
+  Record(String6, Unknown2)
 ]);
-var PiSettings = StructWithRest(Struct({ packages: optionalKey2(ArraySchema(PackageEntry)) }), [Open2]);
-var GIT_LEAD = /^(?:git:|[a-z][a-z0-9+.-]*:\/\/)(?:[^/@]*@)?|^[^/@:\s]+@[^/@:\s]+:/i;
-var sourceName = (source) => {
-  const bare = source.startsWith("npm:") ? source.slice("npm:".length) : source;
-  if (source.startsWith("npm:") && bare.startsWith("@"))
-    return;
-  const path = GIT_LEAD.test(bare) ? bare.replace(GIT_LEAD, "").split("@")[0] ?? "" : bare;
-  const last = path.split(/[/\\:]/).filter(Boolean).at(-1) ?? "";
-  return (last.split("@")[0] ?? "").replace(/\.git$/, "");
-};
-var isHolyagentSource = (source) => {
-  const normal = source.replaceAll("\\", "/").replace(/\/+$/, "");
-  return sourceName(source) === "holyagent" || normal.endsWith("/packages/integrations/pi/dist");
-};
-var piAgentDirectory = (env, cwd = process.cwd()) => {
-  const home = nativeUserHome(env);
-  const set = firstNonEmpty(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
-  if (set === undefined)
-    return join24(home, ".pi", "agent");
-  return resolve9(cwd, normalizePiProfilePath(set, home));
-};
-var verifyPiAgentDirectory = (env, cwd) => try_2({
-  try: () => {
-    const path = piAgentDirectory(env, cwd);
-    if (path.includes("\x00"))
-      throw new Error("Invalid path");
-    return path;
-  },
-  catch: () => new SetupFailure({
-    message: "PI_CODING_AGENT_DIR is not a valid local Pi profile path; no Pi settings were changed"
-  })
+var KNOWN = new Set(Object.keys(REPORT_FIELDS.fields));
+
+init_dist();
+init_schema();
+
+var STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
+
+init_errors();
+init_route();
+
+init_dist();
+class InvalidPiRecord extends TaggedError2("InvalidPiRecord") {
+  get message() {
+    return `${this.source}: ${this.detail}`;
+  }
+}
+var JournalEntry = Struct({
+  index: Int.check(isGreaterThanOrEqualTo2(0)),
+  key: String6,
+  ok: Boolean3,
+  text: optionalKey2(String6),
+  resumed: optionalKey2(Literal2(true))
 });
-var piSettingsSources = (file) => gen2(function* () {
-  const fs = yield* fileSystem;
-  const exists = yield* fileOperation(file, "read", () => fs.stat(file).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)));
-  if (!exists)
-    return [];
-  const text = yield* fileOperation(file, "read", () => fs.readFile(file, "utf8"));
-  if (text.trim() === "")
-    return [];
-  const settings = yield* decodeUnknownEffect2(fromJsonString2(PiSettings))(text, {
-    onExcessProperty: "error"
-  }).pipe(mapError2((error) => new SetupFailure({ message: `${file} is not valid Pi settings: ${error.message}` })));
-  return (settings.packages ?? []).map((entry) => typeof entry === "string" ? entry : entry.source);
+var JournalLine = fromJsonString2(JournalEntry);
+var AGENT_RECORD_ENTRY_TYPE = "subagents:record";
+var AgentRecordData = Struct({
+  id: String6,
+  type: String6,
+  description: String6,
+  status: Literals([
+    "queued",
+    "running",
+    "completed",
+    "steered",
+    "aborted",
+    "stopped",
+    "error"
+  ]),
+  result: optionalKey2(String6),
+  error: optionalKey2(String6),
+  startedAt: Number6,
+  completedAt: optionalKey2(Number6),
+  sessionFile: optionalKey2(String6),
+  handle: optionalKey2(String6),
+  alias: optionalKey2(String6),
+  worktreeLost: optionalKey2(Boolean3)
 });
-var piSettingsFiles = (env, cwd) => [join24(piAgentDirectory(env, cwd), "settings.json"), join24(cwd, ".pi", "settings.json")];
-var piPresenceFiles = (env, cwd, scope) => {
-  const [globalFile, projectFile] = piSettingsFiles(env, cwd);
-  return scope === "user" ? [globalFile] : [globalFile, projectFile];
+var RecordEntry = Struct({
+  type: Literal2("custom"),
+  customType: Literal2(AGENT_RECORD_ENTRY_TYPE),
+  data: AgentRecordData,
+  id: String6,
+  parentId: NullOr(String6),
+  timestamp: String6
+});
+var RecordLine = fromJsonString2(RecordEntry);
+var SessionLine = fromJsonString2(Struct({ type: String6, customType: optionalKey2(String6) }));
+
+class PiRecordMissing extends TaggedError2("PiRecordMissing") {
+  get message() {
+    return `${this.source} holds no ${AGENT_RECORD_ENTRY_TYPE} entry for agent ${this.agentId}: it is still running, was evicted before it was persisted, or belongs to another session`;
+  }
+}
+
+var PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
+var dispatchedAssignment = (prompt) => PROMPT_LINE.exec(prompt.split(`
+`, 1)[0] ?? "")?.[1];
+var Started = Struct({
+  type: Literal2("started"),
+  key: String6,
+  agentId: String6,
+  label: String6
+});
+var Resulted = Struct({
+  type: Literal2("result"),
+  key: String6,
+  agentId: String6,
+  result: Unknown2
+});
+var Other = Struct({
+  type: String6.check(isPattern2(/^(?!(?:started|result)$)/))
+});
+var JournalLine2 = fromJsonString2(Union2([Started, Resulted, Other]));
+
+var Draft = Struct({
+  ...AssignmentDraft.fields,
+  intentId: optionalKey2(IntentId),
+  intentRevision: optionalKey2(Revision)
+});
+var Reference2 = Struct({ id: AssignmentId });
+var WorkTreeField = { workTree: optionalKey2(String6) };
+var schemas = {
+  create: Draft,
+  update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
+  dispatch: Union2([
+    Struct({ ...Reference2.fields, ...WorkTreeField }),
+    Struct({ ...Draft.fields, ...WorkTreeField })
+  ]),
+  start: Struct({ ...Reference2.fields, ...WorkTreeField }),
+  record: Union2([
+    Struct({
+      id: AssignmentId,
+      agent: String6,
+      type: optionalKey2(String6),
+      effort: optionalKey2(LaunchEffort)
+    }),
+    Struct({ id: AssignmentId, failed: Literal2(true) })
+  ]),
+  close: Struct({
+    id: AssignmentId,
+    outcome: Literals(["success", "failure", "errored", "interrupted", "stopped"]),
+    accept: optionalKey2(String6),
+    report: optionalKey2(String6),
+    reportJson: optionalKey2(JsonReport),
+    fromAgent: optionalKey2(Boolean3)
+  }),
+  accept: Struct({
+    id: AssignmentId,
+    rationale: String6,
+    carryForward: optionalKey2(Boolean3),
+    report: optionalKey2(String6)
+  }),
+  show: Reference2,
+  list: Struct({
+    state: optionalKey2(AssignmentState),
+    all: optionalKey2(Boolean3),
+    role: optionalKey2(String6),
+    kind: optionalKey2(AgentKind)
+  }),
+  reports: Struct({ source: String6 })
 };
-var parseNpmSource = (source) => {
-  if (!source.startsWith("npm:"))
-    return;
-  const spec = source.slice("npm:".length);
-  const at = spec.indexOf("@", 1);
-  return at < 0 ? { name: spec, version: undefined } : { name: spec.slice(0, at), version: spec.slice(at + 1) };
+
+class MissingAsset extends TaggedError2("MissingAsset") {
+}
+var now = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
+init_dist();
+init_load();
+init_errors();
+init_project();
+init_files2();
+init_layout();
+init_dist();
+var schemas2 = {
+  create: Struct({
+    objective: IntentDraft.fields.objective,
+    requirements: IntentDraft.fields.requirements,
+    ship: IntentDraft.fields.ship,
+    ...GoalDraftFields
+  }),
+  show: Struct({ id: optionalKey2(IntentId) }),
+  list: Struct({}),
+  update: Struct({
+    ...IntentUpdate.fields,
+    id: optionalKey2(IntentId),
+    material: optionalKey2(Boolean3)
+  }),
+  baseline: Struct({ ...BaselineInput.fields, id: optionalKey2(IntentId) }),
+  close: IntentClosing,
+  reopen: Struct({ id: optionalKey2(IntentId) }),
+  use: Struct({ id: IntentId })
 };
-var listsAtPin = (listed, wanted) => {
-  const want = parseNpmSource(wanted);
-  return listed.some((source) => {
-    const found = parseNpmSource(source);
-    return found !== undefined && want !== undefined && found.name === want.name && found.version !== undefined && want.version !== undefined && (commandSpecifier(found.version) === want.version || inRange(found.version, want.version));
-  });
-};
-var piInUse = (env, options = {}) => gen2(function* () {
-  if (firstNonEmpty(env["HOLYAGENT_HOST"]) === "pi")
+var now2 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
+var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false));
+class NoReopenTarget extends TaggedError2("NoReopenTarget") {
+  get message() {
+    return "No Intent is in use, so there is none to reopen";
+  }
+}
+init_dist();
+init_layout();
+
+init_usage();
+
+init_dist();
+init_usage();
+init_layout();
+init_mode();
+
+init_dist();
+init_layout();
+var CONFIG_PATH = `${STATE_DIRECTORY}/${CONFIG_FILE}`;
+var DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
+var Settings = fromJsonString2(Struct({
+  vcs: optionalKey2(Struct({
+    stateMode: optionalKey2(Unknown2),
+    stateBranch: optionalKey2(Unknown2)
+  }))
+}));
+var projectFileDiffers = gitMaybe([
+  "diff",
+  "--name-only",
+  `${DEFAULT_BRANCH}...HEAD`,
+  "--",
+  CONFIG_PATH
+]).pipe(map5((names) => names !== undefined && names !== ""));
+
+var requireOwnIdentity = gen2(function* () {
+  const identity = {
+    name: (yield* gitMaybe(["config", "user.name"])) ?? "",
+    email: (yield* gitMaybe(["config", "user.email"])) ?? ""
+  };
+  if (looksLikeAgent(identity))
+    return yield* new AgentIdentity({ identity: `${identity.name} <${identity.email}>` });
+});
+var requireOwnAuthor = gen2(function* () {
+  const line = yield* gitMaybe(["var", "GIT_AUTHOR_IDENT"]);
+  const author = line === undefined ? undefined : parseIdent(line);
+  if (author === undefined)
+    return yield* new CloudAuthor({ author: "(none set)" });
+  if (author.name === "" || author.email === "" || looksLikeAgent(author))
+    return yield* new CloudAuthor({ author: `${author.name} <${author.email}>` });
+});
+var stagedPaths = git3(["diff", "--cached", "--name-only", "--no-renames", "-z"]).pipe(map5((names) => names.split("\x00").filter((path) => path !== "")));
+var ignoresCase = gitMaybe(["config", "--type=bool", "--get", "core.ignorecase"]).pipe(map5((value) => value === "true"));
+var stateMode = resolveSettings((args) => Git.use((service) => service.run(args))).pipe(map5(({ mode }) => mode ?? "local"), mapError2((error) => new Usage({
+  message: error.message,
+  hint: `Set git config ${STATE_MODE_KEY} (and ${STATE_BRANCH_KEY}) to a valid value, or unset it.`
+})));
+var changedState = gen2(function* () {
+  const args = [
+    "status",
+    "--porcelain",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+    "--",
+    ...TRACKED_STATE_PATHSPEC
+  ];
+  const ran = yield* Git.use((service) => service.run(args));
+  if (ran.code !== 0)
+    return yield* new GitFailed({ args, code: ran.code, output: ran.stderr.trim() });
+  return ran.stdout.split("\x00").filter((entry) => entry.length > 3).map((entry) => entry.slice(3));
+});
+
+init_usage();
+var SESSION_TRAILER = /^\s*claude-session\s*:/i;
+var GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\b.*\bclaude\s+code\b/iu;
+var PI_GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?pi(?:[\s-]coding[\s-]agent)?\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu;
+var CODEX_GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?codex\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu;
+var CO_AUTHOR = /^\s*co-authored-by\s*:\s*(.*)$/i;
+var SESSION_LINK = /https?:\/\/claude\.ai\/[^\s)]*/gi;
+var PI_SESSION_LINK = /https?:\/\/(?:[\w-]+\.)*pi\.dev\/session\/[^\s)]*/gi;
+var PI_AGENT_NAME = /^pi[\s-]coding[\s-]agent$/i;
+var namesAgent = (coAuthor) => looksLikeAgent({
+  name: coAuthor.replace(/<.*$/, ""),
+  email: /<([^<>]*)>/.exec(coAuthor)?.[1] ?? ""
+}) || /@(?:[\w-]+\.)*(?:anthropic\.com|pi\.dev)\b/i.test(coAuthor) || PI_AGENT_NAME.test(coAuthor.replace(/<.*$/, "").replace(/\s+/g, " ").trim());
+var isAttribution = (line) => {
+  if (SESSION_TRAILER.test(line) || GENERATED_FOOTER.test(line) || PI_GENERATED_FOOTER.test(line) || CODEX_GENERATED_FOOTER.test(line))
     return true;
-  return yield* hasPiLauncher(env, options);
-});
-var piExecutionSurface = (env, selected) => selected ?? (env["HOLYAGENT_T3_HOSTED"] === "1" ? "t3" : undefined);
-var headlessBrowserRoute = (config, surface) => {
-  const { browserUse, mcp } = config.pi.features;
-  if (surface === "t3") {
-    const detail = mcp ? "T3 Code provides the headless browser through the Preview tools in its Pi threads" : "enable Pi MCP to make the Preview tools available in T3 Code";
-    return { probe: false, lines: [hint(`T3 Preview: ${detail}`)] };
-  }
-  if (!browserUse)
-    return { probe: false, lines: [] };
-  if (!mcp)
-    return {
-      probe: false,
-      lines: [hint("browser-use: Pi MCP is off, so the headless browser server is not started")]
-    };
-  if (surface === undefined)
-    return {
-      probe: false,
-      lines: [
-        hint("headless browser: T3-hosted Pi uses T3 Preview; only standalone Pi launches browser-use and needs uvx and Chromium")
-      ]
-    };
-  return { probe: true, lines: [] };
+  const coAuthor = CO_AUTHOR.exec(line);
+  return coAuthor !== null && namesAgent(coAuthor[1] ?? "");
 };
-var loadPiConfigSource = (env, cwd, scope) => loadConfigWithSource({ projectDirectories: scope === "user" ? [] : [stateDirectory(cwd)], env });
-var loadPiConfig = (env, cwd, scope, choices = {}, providers) => {
-  if (providers?.providers.length === 0)
-    return fail5(new SetupFailure({ message: "Select at least one Pi model provider" }));
-  const config = loadPiConfigSource(env, cwd, scope).pipe(flatMap2(({ config, written }) => providers === undefined ? succeed6(config) : decodeUnknownEffect2(Config)({
-    ...written,
-    pi: { ...written.pi, ...providers }
-  })));
-  return config.pipe(map5((config) => ({
-    ...config,
-    pi: { ...config.pi, features: { ...config.pi.features, ...choices } }
-  })), mapError2((error) => new SetupFailure({ message: error.message })));
+var DEFAULT_PHRASES = [
+  "the user",
+  "user asked",
+  "as requested",
+  "the assistant",
+  "this session",
+  "subagent",
+  "Claude Code",
+  "Claude Opus",
+  "Claude Sonnet",
+  "Claude Haiku",
+  "Claude Fable"
+];
+var cleanMessage = (text) => text.split(`
+`).filter((line) => !isAttribution(line)).flatMap((line) => {
+  const stripped = line.replace(SESSION_LINK, "").replace(PI_SESSION_LINK, "");
+  return stripped === line ? [line] : stripped.trim() === "" ? [] : [stripped.trimEnd()];
+}).join(`
+`).replace(/\n{3,}/g, `
+
+`).trim();
+var phraseExpression = (phrase) => new RegExp(`\\b${phrase.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")}\\b`, "i");
+var forbiddenPhrases = (text, allowed = []) => {
+  const skipped = new Set(allowed.map((phrase) => phrase.trim().toLowerCase()));
+  return DEFAULT_PHRASES.filter((phrase) => !skipped.has(phrase.toLowerCase()) && phraseExpression(phrase).test(text));
 };
-var checkPackage = (env, cwd, scope) => gen2(function* () {
-  const files = piPresenceFiles(env, cwd, scope);
-  const outcomes = yield* forEach2(files, (file) => piSettingsSources(file).pipe(map5((sources) => ({
-    file,
-    listed: sources.some(isHolyagentSource),
-    problem: undefined
-  })), catchTag2("SetupFailure", (error) => succeed6({ file, listed: false, problem: error.message }))));
-  const found = outcomes.find((outcome) => outcome.listed);
-  if (found !== undefined)
-    return pass("pi package", `listed in ${found.file}`);
-  const problems = outcomes.flatMap((outcome) => outcome.problem === undefined ? [] : [outcome.problem]);
-  return fail8("pi package", problems.length > 0 ? `${problems.join("; ")}; fix the file, or ${packageFix(scope)}` : `not in the packages of ${files.join(" or ")}; ${packageFix(scope)}`);
+
+init_dist();
+init_usage();
+init_filesystem();
+init_files2();
+
+init_dist();
+var nowIso = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
+
+var Created = Struct({
+  number: Int,
+  html_url: String6,
+  head: Struct({ ref: String6 })
 });
-var listedSources = (files) => forEach2(files, (file) => piSettingsSources(file).pipe(orElseSucceed2(() => []))).pipe(map5((lists) => lists.flat()));
-var installFix = (source, scope) => `install it with \`pi install ${source}\`${scope === "user" ? "" : " (add -l for this project only)"}, or re-run \`holyagent setup\``;
-var checkBasePackages = (files, scope, config, listed) => {
-  const wanted = piPackages(config, undefined, "normal", []);
-  const missing = wanted.filter((source) => !listsAtPin(listed, source));
-  if (missing.length === 0)
-    return [pass("pi base packages", `${wanted.length} packages listed at their pins`)];
-  return missing.map((source) => fail8(`pi base package ${parseNpmSource(source)?.name ?? source}`, `not listed at ${source} in the packages of ${files.join(" or ")}; ${installFix(source, scope)}`));
+var MAX_BODY_BYTES = 256 * 1024;
+
+init_dist();
+init_load();
+init_schema();
+var readSettings = (directories, env = process.env) => loadConfig({ projectDirectories: directories, env }).pipe(map5((config) => config.vcs));
+
+init_usage();
+var schemas3 = {
+  commit: Struct({
+    messages: ArraySchema(String6),
+    paths: ArraySchema(String6)
+  }),
+  identity: Struct({ name: String6, email: String6 }),
+  pr: Struct({
+    base: optional2(String6),
+    title: optional2(String6),
+    body: optional2(String6),
+    bodyFile: optional2(String6),
+    update: optional2(Int)
+  })
 };
-var conversionRegistration = (sources) => sources.some((source) => parseNpmSource(source.trim())?.name === "@howaboua/pi-codex-conversion") ? [
-  hint("pi-codex-conversion: a separate registration is listed; HolyAgent does not install or configure it. It can replace the Codex provider and change Pi's tool loadout. Check its scope in Pi before using it alongside HolyAgent.")
-] : [];
-var unmetNeed = (env, need, platform = process.platform) => gen2(function* () {
-  if (need.kind === "display")
-    return hasDisplay(env, platform) ? undefined : "needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)";
-  if (need.kind === "chromium") {
-    const fs = yield* fileSystem;
-    return findChromiumWith(fs, env, platform) === undefined ? `needs a Chromium; ${chromiumFixWith(fs, env, need.fix)}` : undefined;
-  }
-  if (need.kind === "node")
-    return yield* unmetNode(env, need);
-  if (need.kind === "env")
-    return (env[need.name] ?? "").trim() === "" ? `needs ${need.name}; ${need.fix}` : undefined;
-  const found = yield* (yield* Shell).which(need.command);
-  return isSome2(found) ? undefined : `needs ${need.command} on PATH; ${need.fix}`;
+init_dist();
+init_schema();
+
+init_dist();
+init_channel();
+
+init_dist();
+init_environment();
+init_shell();
+import { posix as posix7, win32 as win3211 } from "path";
+var Installed = Struct({
+  version: String6,
+  install_path: String6,
+  installed: Boolean3,
+  active: Boolean3,
+  requested_version: optional2(String6),
+  source: optional2(Record(String6, String6)),
+  sources: optional2(ArraySchema(Record(String6, String6))),
+  symlinked_to: optional2(String6),
+  broken: optional2(Boolean3),
+  scheduled_for_pruning: optional2(Boolean3),
+  prune_after: optional2(String6)
 });
-var unmetNode = (env, need) => gen2(function* () {
+var Inventory = fromJsonString2(ArraySchema(Installed));
+var Bins = fromJsonString2(ArraySchema(Struct({ name: String6, path: String6, symlink: Boolean3 })));
+var tool = "npm:ctx7";
+var discoveryOptions = {
+  MISE_OFFLINE: "1",
+  MISE_AUTO_INSTALL: "0",
+  MISE_NOT_FOUND_AUTO_INSTALL: "0"
+};
+var versionNumber = /^\d+\.\d+\.\d+(?:[-+][\dA-Za-z.-]+)*$/;
+var controls = /\p{Cc}/u;
+var managedCtx7Prefix = (env, api = process.platform === "win32" ? win3211 : posix7) => api.join(firstNonEmpty(env.HOLYAGENT_HOME) ?? homeDirectory(env), ".holyagent", "tools", "ctx7");
+var managedCtx7Bin = (env, api = process.platform === "win32" ? win3211 : posix7) => api.join(managedCtx7Prefix(env, api), "bin");
+var findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
+  const api = platform === "win32" ? win3211 : posix7;
   const shell = yield* Shell;
-  const found = yield* shell.which("node");
-  const minimum = need.minimum.join(".");
-  if (isNone2(found))
-    return `needs Node.js ${minimum} or newer on PATH; ${need.fix}`;
-  const result = yield* shell.run("node", ["--version"], { cwd: homeDirectory(env) });
-  const release = result.exitCode === 0 ? releaseIn(`${result.stdout}
-${result.stderr}`) : undefined;
-  if (release === undefined)
-    return `needs Node.js ${minimum} or newer, and ${found.value} did not report a version for --version (exit ${result.exitCode}); ${need.fix}`;
-  return compareReleases(release, need.minimum) < 0 ? `needs Node.js ${minimum} or newer, but ${found.value} is ${release.join(".")}; ${need.fix}` : undefined;
+  return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) });
 });
-var checkCapability = (env, scope, capability, form, listed, files, platform) => gen2(function* () {
-  const name = `pi capability ${capability.name}`;
-  const reason = unavailableIn(capability, form, platform);
-  if (reason !== undefined)
-    return hint(`${name}: not offered in the ${form} form (${reason}); nothing is expected of it`);
-  const content = formContent(capability, form);
-  const problems = [];
-  if (capability.health.includes("needs")) {
-    const system = platform?.split("-", 1)[0];
-    for (const need of formNeeds(capability, form)) {
-      const unmet = yield* unmetNeed(env, need, system);
-      if (unmet !== undefined)
-        problems.push(unmet);
+var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform = process.platform) {
+  const shell = yield* Shell;
+  const onPath = yield* shell.which("ctx7");
+  if (isSome2(onPath))
+    return { kind: "path", path: onPath.value };
+  const inBun = yield* shell.which("ctx7", { includeBunBin: true });
+  if (isSome2(inBun))
+    return { kind: "bun", path: inBun.value };
+  const configured = yield* findManagedCtx7(env, platform);
+  const fallback = (kind) => isSome2(configured) ? { kind: "managed", path: configured.value } : { kind };
+  const mise = yield* shell.which("mise", {
+    strict: { cwd, platform, excludeCheckout: true, excludeIndependentCheckouts: true }
+  });
+  if (isNone2(mise))
+    return fallback(isSome2(yield* shell.which("mise")) ? "unverified" : "missing");
+  const options = { cwd: homeDirectory(env), env: discoveryOptions };
+  const inventory = yield* shell.run(mise.value, ["--no-config", "ls", "--installed", "--json", tool], options);
+  const records = decodeUnknownOption2(Inventory)(inventory.stdout, {
+    onExcessProperty: "error"
+  });
+  if (inventory.exitCode !== 0 || isNone2(records))
+    return fallback("unverified");
+  if (records.value.length === 0)
+    return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified");
+  const api = platform === "win32" ? win3211 : posix7;
+  const absolute = (path) => api.isAbsolute(path) && !controls.test(path) && (platform !== "win32" || /^(?:[a-z]:[\\/]|\\\\[^?.])/i.test(path));
+  const installed = records.value.filter((record) => record.installed && !record.broken && versionNumber.test(record.version) && absolute(record.install_path));
+  for (const record of installed.toReversed()) {
+    const reported = yield* shell.run(mise.value, ["--no-config", "bin-paths", "--json", `${tool}@${record.version}`], options);
+    const bins = decodeUnknownOption2(Bins)(reported.stdout, { onExcessProperty: "error" });
+    if (reported.exitCode !== 0 || isNone2(bins))
+      continue;
+    for (const bin of bins.value) {
+      if (!absolute(bin.path))
+        continue;
+      const name = api.basename(bin.path);
+      if (platform === "win32" ? !/^ctx7(?:\.(?:exe|cmd|bat))?$/i.test(name) : name !== "ctx7")
+        continue;
+      const relative = api.relative(record.install_path, bin.path);
+      if (relative === "" || relative === ".." || relative.startsWith(`..${api.sep}`) || api.isAbsolute(relative))
+        continue;
+      const found = yield* shell.which("ctx7", { directory: api.dirname(bin.path) });
+      if (isSome2(found) && api.relative(bin.path, found.value) === "")
+        return { kind: "mise", path: found.value };
     }
   }
-  const sources = (content?.packages ?? []).map((package_) => piPackageSource(package_));
-  if (capability.health.includes("packages")) {
-    for (const source of sources.filter((wanted) => !listsAtPin(listed, wanted)))
-      problems.push(`${source} is not listed in the packages of ${files.join(" or ")}; ${installFix(source, scope)}`);
-  }
-  if (problems.length > 0)
-    return fail8(name, problems.join("; "));
-  const count = sources.length === 1 ? "1 package" : `${sources.length} packages`;
-  const what = sources.length === 0 ? "nothing to install" : capability.health.includes("packages") ? `${count} listed at ${sources.length === 1 ? "its pin" : "their pins"}` : `${count}, not checked`;
-  return pass(name, `${form} form, ${capability.applicability}, ${what}`);
+  return fallback("unverified");
 });
-var checkPairing = (env, capability, form, platform) => gen2(function* () {
-  if (unavailableIn(capability, form, platform) !== undefined)
-    return [];
-  if (formContent(capability, form)?.pairing !== true)
-    return [];
-  const name = `pi capability ${capability.name} pairing`;
-  const found = yield* readBrowseState(env, platform).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-  if (found instanceof SetupFailure)
-    return [fail8(name, found.message)];
-  const { text, fix } = describeBrowseState(found);
-  return found.state === "paired" ? [pass(name, text)] : [hint(`${name}: ${text}${fix === undefined ? "" : `; ${fix}`}`)];
-});
-var checkServers = (capability, form, config) => {
-  const reason = unavailableIn(capability, form) === undefined ? serversWithheld(capability, form, config.pi.features) : undefined;
-  return reason === undefined ? [] : [hint(`pi capability ${capability.name}: ${reason}`)];
+var CTX7_MISE_UNVERIFIED = "could not verify mise's npm:ctx7 installation; make an existing ctx7 available on PATH or check mise";
+
+init_errors4();
+
+init_dist();
+init_integrations();
+init_user_file();
+init_filesystem();
+init_layout();
+init_scope();
+import { join as join24 } from "path";
+var INTEGRATION_LABELS = {
+  claude: "Claude Code",
+  pi: "Pi",
+  codex: "Codex",
+  agy: "Antigravity CLI"
 };
-var checkCapabilities = (env, cwd, scope, config, choice, listed, surface) => gen2(function* () {
-  const files = piPresenceFiles(env, cwd, scope);
-  const headless = choice.form === "headless" ? headlessBrowserRoute(config, surface) : undefined;
-  const lines = yield* forEach2(enabledCapabilities(config.pi.features, { providers: enabledPiProviders(config) }).filter(({ feature }) => feature !== "browserUse" || headless?.probe !== false), (capability) => gen2(function* () {
-    return [
-      yield* checkCapability(env, scope, capability, choice.form, listed, files),
-      ...yield* checkPairing(env, capability, choice.form),
-      ...checkServers(capability, choice.form, config)
-    ];
-  }));
-  return [pass("pi form", describeForm(choice)), ...headless?.lines ?? [], ...lines.flat()];
+var integrationSwitch = (integration) => `${integration}.enable`;
+var Switch = Struct({ enable: optionalKey2(Boolean3) });
+var SwitchesFile = fromJsonString2(Struct({
+  claude: optionalKey2(Switch),
+  pi: optionalKey2(Switch),
+  codex: optionalKey2(Switch),
+  agy: optionalKey2(Switch)
+}));
+var writtenIn = (path, integration) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.readFile(path, "utf8"))), flatMap2((text) => decodeUnknownEffect2(SwitchesFile)(text).pipe(map5((file) => file[integration]?.enable), orElseSucceed2(() => {
+  return;
+}), map5((value) => ({ read: true, value })))), orElseSucceed2(() => ({ read: false, value: undefined })));
+var integrationEnabled = (env, integration, options = {}) => gen2(function* () {
+  const user = (yield* writtenIn(userConfigFile(env), integration)).value;
+  if (integration !== "pi" || (options.scope ?? "user") === "user")
+    return user ?? true;
+  if (user === false)
+    return false;
+  for (const root of yield* projectRoots(options.cwd ?? process.cwd())) {
+    const project = yield* writtenIn(join24(stateDirectory(root), CONFIG_FILE), integration);
+    if (project.read)
+      return project.value ?? user ?? true;
+  }
+  return user ?? true;
 });
-var piChecks = (env, cwd, scope, choice = DEFAULT_FORM_CHOICE, surface = piExecutionSurface(env)) => gen2(function* () {
-  if (!(yield* piInUse(env, {
-    cwd,
-    ...surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {}
-  })))
-    return [
-      hint("pi: not in use (HOLYAGENT_HOST is not pi and pi is not on PATH); Pi checks skipped")
-    ];
-  return yield* loadPiConfig(env, cwd, scope).pipe(matchEffect3({
-    onFailure: (error) => succeed6([fail8("pi config", error.message)]),
-    onSuccess: (config) => config.pi.enable ? gen2(function* () {
-      const files = piPresenceFiles(env, cwd, scope);
-      const listed = yield* listedSources(files);
-      const [pi, node, pkg] = yield* all2([
-        checkPi(env, cwd, surface),
-        checkNode(env),
-        checkPackage(env, cwd, scope)
-      ]);
-      return [
-        ...pi,
-        node,
-        pkg,
-        ...checkBasePackages(files, scope, config, listed),
-        ...conversionRegistration(listed),
-        ...yield* checkCapabilities(env, cwd, scope, config, choice, listed, surface)
-      ];
-    }) : succeed6([])
-  }));
-});
+var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
+var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
 init_dist();
 init_capabilities();
@@ -27166,6 +27171,7 @@ var escapeRegExp = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp).join(".*")}$`);
 var T3_TOOL = patternRegExp(`${T3_PREFIX}*`);
 var T3_VISUAL = T3_VISUAL_TOOLS.map(patternRegExp);
+var INSPECTING = new Set(["visual", "inspector"]);
 var toolSettings = (config, _profile = providerProfile(config), form = "normal", platform) => {
   const { enable, features } = config.pi;
   if (!enable)
@@ -30270,11 +30276,10 @@ init_dist();
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
   const assignment = yield* findAssignment(snapshot.project, id);
   const route = routeFor(assignment.roleTask);
-  const agents = agentsFor(route, assignment.screen);
   const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host);
-  if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+  if (launchedAs !== undefined && (launched === undefined || !isAgentFor(route, assignment.screen, launched)))
     return yield* new AgentMismatch({
-      expected: agents.join(" or "),
+      expected: agentsFor(route, assignment.screen).join(" or "),
       launched: launchedAs.type
     });
   const profile = launchProfile(route, launchedAs ?? {});
@@ -30307,7 +30312,7 @@ var recordedLaunch = (launch) => {
         effort: launch.effort,
         model: launch.model,
         host: launch.host,
-        route: yield* hostRoute(launch.host, found, root, launch.env)
+        route: yield* hostRoute(launch.host, found, root, launch.env, typeof type === "string" ? type : undefined)
       });
     })));
     const { specialist } = assignment;

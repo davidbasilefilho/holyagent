@@ -1,7 +1,7 @@
 {
   "name": "holyagent",
   "version": "0.5.2",
-  "description": "HolyAgent for Pi: its skills, its 18 specialists and an extension, built from the shared holyagent runtime.",
+  "description": "HolyAgent for Pi: its skills, its specialists and an extension, built from the shared holyagent runtime.",
   "license": "Apache-2.0",
   "author": "davidbasilefilho",
   "repository": {

@@ -213,7 +213,7 @@ describe("the launch record", () => {
     }
     // The agent type is not the one the Assignment was dispatched to: recording by hand would bind
     // the wrong agent, so the root dispatches again.
-    for (const wrong of ["reviewer-code", "general-purpose", undefined]) {
+    for (const wrong of ["default-writer", "general-purpose", undefined]) {
       const note = await text(launched(prompt, wrong))
       expect(note).toStartWith(`holyagent: could not record the launch of ${id} (AgentMismatch).`)
       expect(note).toContain("dispatch the Assignment again")
@@ -251,9 +251,9 @@ describe("the launch record", () => {
     const bare = await mkdtemp(join(tmpdir(), "holyagent-pi-launch-bare-"))
     try {
       const marker =
-        "Role: Reviewer.testing (reviewer-testing). Assignment: assignment-0mg8k2x1a-0001.\nRead the brief."
+        "Role: Reviewer.testing (default-reader). Assignment: assignment-0mg8k2x1a-0001.\nRead the brief."
       const { emit } = register({ env: { HOME: bare } }, bare)
-      const result = (await emit(launched(marker, "reviewer-testing"))) as {
+      const result = (await emit(launched(marker, "default-reader"))) as {
         content: ReadonlyArray<{ text: string }>
       }
       expect(result.content[1]?.text).toContain(

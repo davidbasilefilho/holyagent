@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdir, readdir, realpath, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join, relative } from "node:path"
 
-import { ROUTES } from "@holyagent/core/domain/route.ts"
+import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
@@ -189,14 +189,14 @@ const conflictedProfile = async () => {
   return { config, instructions }
 }
 
-test("the packed public setup writes the assembled root text and each role's specialist text", async () => {
+test("the packed public setup writes the assembled root text and each base agent's specialist text", async () => {
   const output = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
   expect(output.code, output.stdout + output.stderr).toBe(0)
   const home = nativeHome()
   const agents = await Bun.file(join(home, "AGENTS.md")).text()
   // The managed block holds the root text, line endings aside.
   expect(agents.replaceAll("\r\n", "\n")).toContain(CODEX_ROOT_TEXT.trimEnd())
-  for (const { agent } of ROUTES) {
+  for (const { name: agent } of BASE_AGENTS) {
     const role = Bun.TOML.parse(
       await Bun.file(join(home, "agents", `holyagent-${agent}.toml`)).text(),
     ) as Record<string, string>

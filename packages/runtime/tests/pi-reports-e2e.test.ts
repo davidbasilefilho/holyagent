@@ -94,7 +94,7 @@ describe("assignment dispatch under each host", () => {
       JSON.stringify({ pi: { enable: false } }),
     )
     const off = await dispatch(draft("off"))
-    expect(off.agent).toBe("worker-implementation")
+    expect(off.agent).toBe("default-writer")
     expect(off).not.toHaveProperty("model")
     expect(off).not.toHaveProperty("effort")
   })
@@ -117,12 +117,12 @@ describe("assignment reports under pi", () => {
         null,
       ])
     // The Pi root passes the printed agent as `agentType`, and the package ships the bare name.
-    expect(a.agent).toBe("worker-implementation")
-    expect(b.agent).toBe("reviewer-code")
+    expect(a.agent).toBe("default-writer")
+    expect(b.agent).toBe("default-reader")
     // The model and thinking are the Pi route table's, in the form the package takes.
     expect([a.model, a.effort]).toEqual(["kimi-coding/kimi-for-coding", "high"])
     expect([b.model, b.effort]).toEqual(["kimi-coding/kimi-for-coding", "high"])
-    expect(a.prompt).toContain("(worker-implementation)")
+    expect(a.prompt).toContain("(default-writer)")
     const journal = [
       { index: 0, key: key(a), ok: true, text: "first report" },
       { index: 1, key: key(b), ok: false },

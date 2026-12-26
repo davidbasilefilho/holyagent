@@ -346,7 +346,7 @@ export const FIXTURES: ReadonlyArray<PiFixture> = [
         toolName: "Agent",
         // A launch names the model `assignment dispatch` printed.
         input: {
-          subagent_type: "reviewer-code",
+          subagent_type: "default-reader",
           model: "kimi-coding/kimi-for-coding",
           prompt: "Review the change.",
         },
@@ -363,7 +363,7 @@ export const FIXTURES: ReadonlyArray<PiFixture> = [
         toolName: "SubagentWorkflow",
         input: {
           script:
-            "export const meta = { name: 'w', description: 'd' }\nreturn await agent('review', { agentType: 'reviewer-code' })",
+            "export const meta = { name: 'w', description: 'd' }\nreturn await agent('review', { agentType: 'default-reader' })",
         },
       } satisfies ToolCallEvent,
       {

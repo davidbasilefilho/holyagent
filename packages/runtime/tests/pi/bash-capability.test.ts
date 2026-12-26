@@ -41,7 +41,7 @@ describe("Billion Context's bash guardrails", () => {
   test("are turned off in the environment of the root and every specialist while the shell is on", () => {
     expect(justBashOn(withBash(true))).toBe(true)
     expect(justBashEnvironment(withBash(true))).toEqual(BILLION_CONTEXT_GUARDRAILS_OFF)
-    for (const key of ["root", "Explorer.map", "Worker.implementation"] as const)
+    for (const key of ["root", "reader", "writer"] as const)
       expect(toolArgs(withBash(true), key).env).toMatchObject(BILLION_CONTEXT_GUARDRAILS_OFF)
   })
 

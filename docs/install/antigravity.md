@@ -27,7 +27,7 @@ In a terminal, any conversation is told to read the root's rules first; in T3 Co
 
 ## Models
 
-Pick **Gemini Neon** for the conversation: `agy --agent holyagent --model gemini-4-neon`, or `/model` inside it. Specialists run on Gemini Helium, and on the model you picked for the heavy kind of work ([how](../../packages/integrations/agy/README.md#models)). Google keeps Gemini Carbon for work of many hours and for a problem Neon is stuck on: pick it with `/model` when that happens. The heavy specialists then run on it too.
+Pick **Gemini Neon** for the conversation: `agy --agent holyagent --model gemini-4-neon`, or `/model` inside it. The `light` and `default` agents run on Gemini Helium, and the `heavy` ones on the model you picked ([how](../../packages/integrations/agy/README.md#models)). Google keeps Gemini Carbon for work of many hours and for a problem Neon is stuck on: pick it with `/model` when that happens. The `heavy` agents then run on it too.
 
 **In T3 Code**, add `--t3-code true` to the setup command, because each account there has a folder of its own ([T3 Code](../guide/t3-code.md)).
 

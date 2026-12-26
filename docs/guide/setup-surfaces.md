@@ -121,7 +121,11 @@ If the installation fails and only the old entry disappeared, setup puts the ent
 
 ### Codex files
 
-Setup replaces only the root file and role files it can prove are its own, where nothing but the instructions changed. It reports a backup for each under `CODEX_HOME/holyagent/setup-backups`. To go back, copy the backup over the file after you check for newer edits.
+Setup replaces only the root file and agent files it can prove are its own, where nothing but the instructions changed. It reports a backup for each under `CODEX_HOME/holyagent/setup-backups`. To go back, copy the backup over the file after you check for newer edits.
+
+Earlier versions wrote one file per role, such as `agents/holyagent-reviewer-code.toml`. Setup removes each one that is as it wrote it, and keeps one you changed. For both it names the file that replaced it.
+
+If setup fails or is stopped partway, run it again. The old agent files are removed only at the end, and the setup receipt already names the new ones, so [turning Codex off](#codex) removes the agent files of both versions.
 
 It does not replace files it does not own, settings, policy options or anything you opted out of. If your changes affect those, keep the files or choose a separate profile.
 

@@ -177,9 +177,9 @@ try {
   )
   assert.match(
     await run(
-      `text(await tools.Agent(${JSON.stringify({ ...inputs[0], subagent_type: "worker-integration" })}))`,
+      `text(await tools.Agent(${JSON.stringify({ ...inputs[0], subagent_type: "default-writer" })}))`,
     ),
-    /role or screen/,
+    /Agent type or screen/,
   )
   assert.deepEqual(await snapshot(join(cwd, ".holyagent")), before)
   assert.ok(

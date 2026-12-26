@@ -11,7 +11,7 @@ import {
 } from "@holyagent/core/domain/launch.ts"
 import { record } from "@holyagent/core/domain/lifecycle.ts"
 import { findAssignment } from "@holyagent/core/domain/project.ts"
-import { agentsFor, routeFor } from "@holyagent/core/domain/route.ts"
+import { agentsFor, isAgentFor, routeFor } from "@holyagent/core/domain/route.ts"
 import { writeLaunchNote } from "@holyagent/core/state/launches.ts"
 import { readOpenState, type Snapshot } from "@holyagent/core/state/store.ts"
 import { resolveState } from "@holyagent/core/state/tree.ts"
@@ -54,12 +54,14 @@ export const launchTransition = (
     const route = routeFor(assignment.roleTask)
     // A screen Assignment may be launched as the agent file of either form; the one a machine
     // uses is decided at dispatch, and a plain agent never carries the screen tools.
-    const agents = agentsFor(route, assignment.screen)
     const launched =
       launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host)
-    if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+    if (
+      launchedAs !== undefined &&
+      (launched === undefined || !isAgentFor(route, assignment.screen, launched))
+    )
       return yield* new AgentMismatch({
-        expected: agents.join(" or "),
+        expected: agentsFor(route, assignment.screen).join(" or "),
         launched: launchedAs.type,
       })
     const profile = launchProfile(route, launchedAs ?? {})
@@ -158,7 +160,13 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
             effort: launch.effort,
             model: launch.model,
             host: launch.host,
-            route: yield* hostRoute(launch.host, found, root, launch.env),
+            route: yield* hostRoute(
+              launch.host,
+              found,
+              root,
+              launch.env,
+              typeof type === "string" ? type : undefined,
+            ),
           })
         }),
       ),

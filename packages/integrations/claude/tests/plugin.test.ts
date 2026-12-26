@@ -819,6 +819,7 @@ test("Claude agents name owned skills for the Skill tool and the host lists them
     const prompt = agent(name)?.content ?? ""
     // The design skills share one line, for the agents whose work may render. The light writer does
     // specified mechanical work and a reader judges no render, so neither is sent to one.
+    // The brief names the method file by path, so no agent is sent to the methods skill.
     const designs = kindOfAgent(name) !== "reader" && name !== "light-writer"
     for (const entry of OWNED_SKILLS)
       expect({
@@ -829,7 +830,7 @@ test("Claude agents name owned skills for the Skill tool and the host lists them
         name,
         skill: entry.name,
         routed:
-          entry.roles.includes(kindOfAgent(name)) ||
+          (entry.kinds.includes(kindOfAgent(name)) && entry.name !== "methods") ||
           (designs && DESIGN_SKILLS.includes(entry.name)),
       })
     expect(withholds(`agents/${name}.md`, "Skill")).toBe(false)

@@ -6,9 +6,8 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
-import { launchedAgent } from "../../../core/src/domain/host.ts"
-import { agentTypeName } from "../../../core/src/domain/launch.ts"
-import { ROUTES } from "../../../core/src/domain/route.ts"
+import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
+import { agyUserTarget } from "../../../core/src/setup/agy-folders.ts"
 import { Shell } from "../../../core/src/setup/shell.ts"
 import { AGENT_COMMANDS } from "../../../runtime/src/cli/agent-commands.ts"
 import { AGY_SESSION_START, agySessionContext } from "../../../runtime/src/cli/agy-session-hook.ts"
@@ -17,7 +16,6 @@ import { AGY_SKILL_BYTES, agyPluginFiles, fitSkill } from "../../../runtime/src/
 import {
   AGY_COMMAND_RULE,
   AGY_RECEIPT,
-  agyUserTarget,
   checkAgy,
   setupAgy,
   undoAgy,
@@ -49,27 +47,24 @@ describe("the packed instructions", () => {
   test("give back every Codex and agy file byte for byte", async () => {
     const folder = join(import.meta.dir, "../../../runtime/src/setup")
     for (const host of ["agy", "codex"] as const)
-      for (const name of ["root", ...ROUTES.map(({ agent }) => agent)])
+      for (const name of ["root", ...BASE_AGENTS.map((agent) => agent.name)])
         expect(hostInstructions(host, name), `${host} ${name}`).toBe(
           await Bun.file(join(folder, host, "instructions", `${name}.md`)).text(),
         )
   })
 
   test("have no text for a name no host has", () => {
-    expect(() => hostInstructions("agy", "worker-unknown")).toThrow("no agy instructions")
+    expect(() => hostInstructions("agy", "worker-implementation")).toThrow("no agy instructions")
   })
 })
 
 describe("the Antigravity plugin", () => {
-  test("holds the root, each specialist under the name dispatch prints with its heavy copy, and the hook", () => {
+  test("holds the root, the ten base agents and the hook, and no agent of a role", () => {
     const agents = files.filter(({ path }) => path.startsWith("agents/")).map(({ path }) => path)
     expect(agents.toSorted()).toEqual(
       [
         "agents/holyagent.md",
-        ...ROUTES.map(({ agent }) => `agents/${launchedAgent("agy", agent)}.md`),
-        ...ROUTES.filter(({ tier }) => tier !== "heavy").map(
-          ({ agent }) => `agents/${launchedAgent("agy", agent)}-heavy.md`,
-        ),
+        ...BASE_AGENTS.map(({ name }) => `agents/holyagent-${name}.md`),
       ].toSorted(),
     )
     expect(JSON.parse(text("plugin.json"))).toMatchObject({ name: "holyagent", version: "1.2.3" })
@@ -80,10 +75,14 @@ describe("the Antigravity plugin", () => {
     expect(AGENT_COMMANDS).toContain(AGY_SESSION_START)
   })
 
-  test("gives the write tools to writers alone, and lets only the root ask or launch", () => {
-    for (const route of ROUTES) {
-      const agent = text(`agents/holyagent-${route.agent}.md`)
-      expect(agent.includes("  - write_file\n")).toBe(route.mutability === "ScopedWrite")
+  test("gives the edit tools to the kinds that edit, and lets only the root ask or launch", () => {
+    for (const { name, kind } of BASE_AGENTS) {
+      const agent = text(`agents/holyagent-${name}.md`)
+      const edits = kind === "writer" || kind === "visual"
+      for (const tool of ["write_file", "edit_file"])
+        expect(agent.includes(`  - ${tool}\n`), `${name} ${tool}`).toBe(edits)
+      // Its brief comes through a command.
+      expect(agent, name).toContain("  - run_command\n")
       expect(agent).not.toMatch(/ {2}- (?:ask_question|invoke_subagent)\n/)
       expect(agent).toContain("mainAgent: false\nsubagent: true\n")
     }
@@ -94,24 +93,11 @@ describe("the Antigravity plugin", () => {
     expect(root).not.toContain("- swarm\n")
   })
 
-  test("runs the light and default roles on pro and the heavy ones on the root's model, which the user picks", () => {
+  test("runs the light and default agents on pro and the heavy ones on the root's model, which the user picks", () => {
     const model = (name: string) => /^model: (.+)$/m.exec(text(`agents/${name}.md`))?.[1]
     expect(model("holyagent")).toBe("inherit")
-    for (const { agent, tier } of ROUTES)
-      expect(model(`holyagent-${agent}`), agent).toBe(tier === "heavy" ? "inherit" : "pro")
-    for (const { agent } of ROUTES.filter(({ tier }) => tier !== "heavy"))
-      expect(text(`agents/holyagent-${agent}-heavy.md`).split("---\n").slice(2)).toEqual(
-        text(`agents/holyagent-${agent}.md`).split("---\n").slice(2),
-      )
-    expect(model("holyagent-worker-debugging-heavy")).toBe("inherit")
-    expect(files.some(({ path }) => path.includes("reviewer-security-heavy"))).toBe(false)
-  })
-
-  test("a record takes a heavy copy as the agent of its role, on agy alone", () => {
-    expect(agentTypeName("holyagent-worker-debugging-heavy", "agy")).toBe("worker-debugging")
-    expect(agentTypeName("holyagent-worker-debugging-heavy", "codex")).toBe(
-      "worker-debugging-heavy",
-    )
+    for (const { name, tier } of BASE_AGENTS)
+      expect(model(`holyagent-${name}`), name).toBe(tier === "heavy" ? "inherit" : "pro")
   })
 
   test("names no tool of another host in the text of an agent", () => {

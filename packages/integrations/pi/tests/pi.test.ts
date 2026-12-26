@@ -6,7 +6,7 @@ import { join, resolve } from "node:path"
 
 import { Config, defaultConfig } from "@holyagent/core/config/schema.ts"
 import { toPosix } from "@holyagent/core/domain/paths.ts"
-import { type Route, ROUTES } from "@holyagent/core/domain/route.ts"
+import { type AgentKind, BASE_AGENTS } from "@holyagent/core/domain/route.ts"
 import { $ } from "bun"
 import { Effect, Schema } from "effect"
 
@@ -27,6 +27,7 @@ import {
   HOST_MODULES,
 } from "../src/generate.ts"
 import { HEADLESS_SCREEN_NOTE } from "../src/screen.ts"
+import { AGENT_TYPES } from "../src/specialists.ts"
 import { generateStandalone } from "../src/standalone.ts"
 import { removeTemporary } from "./temp-folder.ts"
 
@@ -236,7 +237,7 @@ describe("the specialists", () => {
     }
   })
 
-  test("a screen specialist has its role's prompt and tools, plus the computer-use, browse and T3 preview tools; the others have none of the browse and preview-only tools", () => {
+  test("a screen specialist has its plain form's prompt and tools, plus the computer-use, browse and T3 preview tools; the others have none of the browse and preview-only tools", () => {
     const body = (name: string) =>
       parsed(files.find((entry) => entry.path.endsWith(`/${name}.md`)) ?? { content: "" }).body
     const toolsOf = (name: string) =>
@@ -244,28 +245,28 @@ describe("the specialists", () => {
         parsed(files.find((entry) => entry.path.endsWith(`/${name}.md`)) ?? { content: "" })
           .frontmatter["tools"],
       ).split(", ")
-    for (const route of ROUTES) {
-      const own = toolsOf(route.agent)
-      const screen = toolsOf(`${route.agent}-screen`)
-      expect(body(`${route.agent}-screen`), route.agent).toBe(body(route.agent))
-      expect(screen, route.agent).toEqual([...agentTools(config, route, true)])
-      for (const tool of own) expect(screen, route.agent).toContain(tool)
+    for (const { name: agent, kind } of BASE_AGENTS) {
+      const own = toolsOf(agent)
+      const screen = toolsOf(`${agent}-screen`)
+      expect(body(`${agent}-screen`), agent).toBe(body(agent))
+      expect(screen, agent).toEqual([...agentTools(config, kind, true)])
+      for (const tool of own) expect(screen, agent).toContain(tool)
       for (const tool of ["mcp__browse__*", "mcp__t3*code__preview_*"])
-        expect(screen, route.agent).toContain(tool)
-      // The role's own file never has browse, and only the visual roles have T3's tools or computer use.
-      expect(own, route.agent).not.toContain("mcp__browse__*")
-      if (!route.capabilities.includes("VisualInspection")) {
+        expect(screen, agent).toContain(tool)
+      // The plain file never has browse, and only the visual kinds have T3's tools or computer use.
+      expect(own, agent).not.toContain("mcp__browse__*")
+      if (kind === "reader" || kind === "writer") {
         expect(
           own.some((tool) => tool.startsWith("mcp__holyagent_cua_driver__")),
-          route.agent,
+          agent,
         ).toBe(false)
         expect(
           screen.some((tool) => tool.startsWith("mcp__holyagent_cua_driver__")),
-          route.agent,
+          agent,
         ).toBe(false)
         expect(
           own.some((tool) => tool.startsWith("mcp__t3")),
-          route.agent,
+          agent,
         ).toBe(false)
       }
     }
@@ -274,86 +275,85 @@ describe("the specialists", () => {
   test("a headless screen specialist lists the headless browser's tools and no computer-use or browse tool, and its prompt says it has no desktop", () => {
     const file = (name: string) =>
       parsed(files.find((entry) => entry.path.endsWith(`/${name}.md`)) ?? { content: "" })
-    for (const route of ROUTES) {
-      const headless = file(`${route.agent}-headless-screen`)
+    for (const { name: agent, kind } of BASE_AGENTS) {
+      const headless = file(`${agent}-headless-screen`)
       const tools = String(headless.frontmatter["tools"]).split(", ")
-      expect(tools, route.agent).toEqual([...agentTools(config, route, true, "headless")])
+      expect(tools, agent).toEqual([...agentTools(config, kind, true, "headless")])
       for (const tool of [
         "mcp__browser_use__browser_exec",
         "mcp__browser_use__browser_screenshot",
         "mcp__t3*code__preview_*",
       ])
-        expect(tools, route.agent).toContain(tool)
-      // Not even a visual role, whose own file has them: the machine has no desktop to drive.
+        expect(tools, agent).toContain(tool)
+      // Not even a visual kind, whose own file has them: the machine has no desktop to drive.
       for (const tool of ["mcp__holyagent_cua_driver__get_window_state", "mcp__browse__*"])
-        expect(tools, route.agent).not.toContain(tool)
+        expect(tools, agent).not.toContain(tool)
       expect(
         tools.some((tool) => /browse__|computer/.test(tool)),
-        route.agent,
+        agent,
       ).toBe(false)
       // browser_login opens a browser for a person to approve, so no file grants it or the pattern.
-      expect(tools, route.agent).not.toContain("mcp__browser_use__browser_login")
-      expect(tools, route.agent).not.toContain("mcp__browser_use__*")
+      expect(tools, agent).not.toContain("mcp__browser_use__browser_login")
+      expect(tools, agent).not.toContain("mcp__browser_use__*")
       // The normal screen file has browse and computer use and never the browser-use server.
-      const normal = String(file(`${route.agent}-screen`).frontmatter["tools"]).split(", ")
+      const normal = String(file(`${agent}-screen`).frontmatter["tools"]).split(", ")
       expect(normal.some((tool) => tool.startsWith("mcp__browser_use__"))).toBe(false)
-      expect(normal, route.agent).toContain("mcp__browse__*")
-      // The prompt is the role's, then the note that this machine has a headless browser and no desktop.
-      expect(headless.body, route.agent).toStartWith(file(route.agent).body)
-      expect(headless.body.trimEnd(), route.agent).toEndWith(HEADLESS_SCREEN_NOTE)
-      expect(file(`${route.agent}-screen`).body, route.agent).toBe(file(route.agent).body)
+      expect(normal, agent).toContain("mcp__browse__*")
+      // The prompt is the plain file's, then the note that this machine has a headless browser and no desktop.
+      expect(headless.body, agent).toStartWith(file(agent).body)
+      expect(headless.body.trimEnd(), agent).toEndWith(HEADLESS_SCREEN_NOTE)
+      expect(file(`${agent}-screen`).body, agent).toBe(file(agent).body)
     }
   })
 
-  test("the roles differ in tools as the config decides", () => {
-    const tools = (agent: string) =>
-      agentTools(config, ROUTES.find((route) => route.agent === agent) as Route)
-    expect(tools("explorer-map")).toEqual([
-      "read",
-      "grep",
-      "find",
-      "ls",
-      "ext:pi-fff/multi_grep",
-      "ext:pi-fff/ffgrep",
-      "ext:pi-fff/fffind",
-      "ext:pi-fff/fff-multi-grep",
-      "ext:builtin:codemode",
-    ])
-    expect(tools("worker-implementation")).toContain("write")
-    // A shell is `bash` and Windows' `powershell` together, in the agent files of every role.
-    for (const agent of ["worker-implementation", "worker-operations", "reviewer-code"]) {
-      expect(tools(agent)).toContain("bash")
-      expect(tools(agent)).toContain("powershell")
+  test("the kinds differ in tools as the config decides", () => {
+    const tools = (kind: AgentKind) => agentTools(config, kind)
+    for (const kind of ["reader", "writer", "visual"] as const) {
+      // A shell is `bash` and Windows' `powershell` together.
+      expect(tools(kind)).toContain("bash")
+      expect(tools(kind)).toContain("powershell")
     }
-    expect(tools("explorer-map")).not.toContain("powershell")
-    expect(tools("reviewer-audit")).not.toContain("powershell")
-    expect(tools("reviewer-code")).not.toContain("write")
-    expect(tools("librarian-research")).toContain("ext:pi-provider-kimi-code/moonshot_search")
-    expect(tools("reviewer-visual").some((tool) => tool.startsWith("mcp__t3"))).toBe(true)
-    expect(tools("reviewer-visual")).toContain("mcp__holyagent_cua_driver__get_window_state")
-    for (const route of ROUTES)
-      for (const root of ["todo", "ask_user_question"])
-        expect(tools(route.agent)).not.toContain(root)
+    expect(tools("inspector")).not.toContain("bash")
+    expect(tools("inspector")).not.toContain("powershell")
+    expect(tools("inspector").some((tool) => tool.startsWith("mcp__t3"))).toBe(true)
+    expect(tools("inspector")).toContain("mcp__holyagent_cua_driver__get_window_state")
+    for (const { kind } of BASE_AGENTS)
+      for (const root of ["todo", "ask_user_question"]) expect(tools(kind)).not.toContain(root)
+  })
+
+  test("are the base agents in every family, and only a writer or a visual one can edit a file", () => {
+    for (const folder of ["agents", ...EXTRA_PI_FAMILIES.map(familyAgents)]) {
+      const shipped = generated.filter(
+        (file) => file.path.startsWith(`${DIST_DIRECTORY}/${folder}/`) && file.path.endsWith(".md"),
+      )
+      expect(shipped.map((file) => file.path.split("/").at(-1) ?? "").toSorted()).toEqual(
+        AGENT_TYPES.map((name) => `${name}.md`).toSorted(),
+      )
+      for (const file of shipped) {
+        const { frontmatter } = parsed(file)
+        const tools = String(frontmatter["tools"]).split(", ")
+        const edits = /-(?:writer|visual)(?:-|$)/.test(String(frontmatter["name"]))
+        for (const tool of ["write", "edit"]) expect(tools.includes(tool), file.path).toBe(edits)
+      }
+    }
   })
 
   test("follow the config: no web tools with web off, no T3 tools with mcp off, the web kit as a fallback", () => {
-    const librarian = ROUTES.find((route) => route.agent === "librarian-research") as Route
-    const visual = ROUTES.find((route) => route.agent === "reviewer-visual") as Route
     const withFeatures = (features: Partial<typeof config.pi.features>) => ({
       ...config,
       pi: { ...config.pi, features: { ...config.pi.features, ...features } },
     })
-    expect(agentTools(withFeatures({ web: false }), librarian).join()).not.toContain("web")
-    expect(agentTools(withFeatures({ web: "pi-web-kit" }), librarian)).toContain(
+    expect(agentTools(withFeatures({ web: false }), "reader").join()).not.toContain("web")
+    expect(agentTools(withFeatures({ web: "pi-web-kit" }), "reader")).toContain(
       "ext:pi-web-kit/web_search",
     )
-    expect(agentTools(withFeatures({ mcp: false }), visual).join()).not.toContain("mcp__")
-    expect(agentTools(withFeatures({ computerUse: false }), visual).join()).not.toContain(
+    expect(agentTools(withFeatures({ mcp: false }), "inspector").join()).not.toContain("mcp__")
+    expect(agentTools(withFeatures({ computerUse: false }), "inspector").join()).not.toContain(
       "computer",
     )
   })
 
-  test("every web-using specialist lists the web tools of every provider, so a Codex session has pi-web-kit's", async () => {
+  test("every reader lists the web tools of every provider, so a Codex session has pi-web-kit's", async () => {
     const codex = await Effect.runPromise(
       Schema.decodeUnknownEffect(Config)({ pi: { provider: "openai-codex" } }),
     )
@@ -363,24 +363,23 @@ describe("the specialists", () => {
       "ext:pi-web-kit/web_search",
       "ext:pi-web-kit/web_fetch",
     ]
-    const searchers = ["librarian-lookup", "librarian-research"]
-    for (const route of ROUTES) {
-      const searches = searchers.includes(route.agent)
+    for (const { name: agent, kind } of BASE_AGENTS) {
+      const expected = kind === "reader" ? web : []
       // Under either provider's config and in every family's file, the tools line is the same.
       for (const from of [config, codex])
         expect(
-          agentTools(from, route).filter((tool) => web.includes(tool)),
-          route.agent,
-        ).toEqual(searches ? web : [])
+          agentTools(from, kind).filter((tool) => web.includes(tool)),
+          agent,
+        ).toEqual(expected)
       for (const folder of ["agents", ...EXTRA_PI_FAMILIES.map(familyAgents)]) {
         const file = generated.find(
-          (entry) => entry.path === `${DIST_DIRECTORY}/${folder}/${route.agent}.md`,
+          (entry) => entry.path === `${DIST_DIRECTORY}/${folder}/${agent}.md`,
         )
         const tools = String(parsed(file ?? { content: "" }).frontmatter["tools"]).split(", ")
         expect(
           tools.filter((tool) => web.includes(tool)),
-          `${folder}/${route.agent}`,
-        ).toEqual(searches ? web : [])
+          `${folder}/${agent}`,
+        ).toEqual(expected)
       }
     }
   })
