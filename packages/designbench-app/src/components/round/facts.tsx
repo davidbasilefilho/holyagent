@@ -22,6 +22,12 @@ const timed = (seconds: number | null | undefined): string =>
 
 const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? "" : "s"}`
 
+/** What a run took of a plan of that price, in dollars and as a share of its month. */
+const ofPlan = (cost: number | null, feeUsd: number): string =>
+  cost === null
+    ? NOT_RECORDED
+    : `$${cost.toFixed(3)} (${((cost / feeUsd) * 100).toFixed(2)}% of the month)`
+
 /** A count of tokens with what it costs, or with a note that its cost was not recorded. */
 const spent = (tokens: number, cost: number | undefined): string =>
   `${formatTokens(tokens)}, ${
@@ -97,6 +103,8 @@ const FACTS: ReadonlyArray<Fact> = [
   ["Cache write tokens", (run) => spent(run.tokens.cacheCreation, run.tokenCosts?.cacheWrite)],
   ["Output tokens", (run) => spent(run.tokens.output, run.tokenCosts?.output)],
   ["API-equivalent cost", (run) => formatCost(run.costUsd)],
+  ["Cost on Claude Max 5x ($100)", (run) => ofPlan(run.maxCostUsd, 100)],
+  ["Cost on Claude Ultra ($200)", (run) => ofPlan(run.ultraCostUsd, 200)],
   [
     "Cost by role",
     (run) =>
@@ -128,7 +136,7 @@ const FACTS: ReadonlyArray<Fact> = [
  * API's rates, never an amount that was paid.
  */
 const COST_NOTE =
-  "API-equivalent cost is what the tokens would cost at API prices, not what was paid, and the four kinds of token add up to it. Input is the part of the prompts that was neither read from the cache nor written to it. Wall time is the whole session; the main agent's active time and its waiting for agents add up to it, and turns, active time and waiting are summed over every resume."
+  "API-equivalent cost is what the tokens would cost at API prices, not what was paid, and the four kinds of token add up to it. Subscription cost is the part of a Claude Max plan the session took, from MyPriors' measure of how much API use the plan gives for its price; it assumes the plan is used in full. Input is the part of the prompts that was neither read from the cache nor written to it. Wall time is the whole session; the main agent's active time and its waiting for agents add up to it, and turns, active time and waiting are summed over every resume."
 
 /**
  * How each condition's session ran, side by side. A round that ran the Sonnet-builder arm shows it

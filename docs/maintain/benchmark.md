@@ -55,6 +55,7 @@ A round runs real sessions for hours, on your own Claude Code login and plan. Yo
 | `--type <web\|tui\|desktop>`       | What the agent builds. `web` by default                                                   |
 | `--out <folder>`                   | Where the round is kept while it runs. `~/holyagent-benchmark` by default                 |
 | `--repeats <n>`                    | How many runs of each condition. 1 by default ([the repeat rule](#the-repeat-rule))       |
+| `--parallel <n>`                   | How many sessions run at once. 2 by default, so the two of a repeat share the machine     |
 | `--timeout-minutes <n>`            | How long one session may run. 90 by default                                               |
 | `--max-wait-minutes <n>`           | How long to wait for a plan limit to reset. 330 by default                                |
 | `--no-reuse`                       | Runs the baseline again, even when a stored run would do                                  |
@@ -105,7 +106,7 @@ Each run is one unattended Claude Code session. It starts from a fresh copy of t
 
 The session builds five different designs of it, called **visions**. Vision N follows brief N of a [fixed set](#the-vision-briefs), the same for both conditions, so you can compare vision 3 with vision 3. The prompt asks for interaction, fluid and restrained motion and accessibility, and for visions that differ in layout, type, color and motion, not only in palette. It also names every automatic check the work will face.
 
-The runs go one after another. Installed packages are shared through a cache that only the runner writes, so one session cannot influence the next.
+The two runs of a repeat go side by side, so both have the same machine and the round takes the time of one. Installed packages are shared through a cache that only the runner writes, so one session cannot influence the next.
 
 ### Artifact types
 
@@ -573,7 +574,9 @@ A run from before telemetry existed counts as `missing`, never as an estimate. T
 
 ## What a round costs
 
-A round uses your plan. These are the costs the sessions of round 2 (`2026-12-web-2`) reported at API prices, not a bill:
+A round uses your plan. Each run shows its cost three ways. The API-equivalent cost is its tokens at API prices. The other two are what it took of Claude Max 5x ($100 a month) and of Claude Ultra ($200 a month), in dollars and as a share of the month: that same cost divided by how many dollars of API use a dollar of the plan gives, which [MyPriors](https://mypriors.com/subsidies) measures for each model and prices its own tasks with. It assumes the plan is used in full. Claude plans have doubled limits until January 3, 2027, and the measure counts that, so read the page again after it. The numbers are in `scripts/benchmark/plan-value.csv`, and `mise run benchmark -- plan-value` reads them again. Every round is priced with the same ones, so rounds can be compared.
+
+These are the API-equivalent costs the sessions of round 2 (`2026-12-web-2`) reported, not a bill:
 
 | Run       | Cost   | Turns | Output tokens | Cache reads | Session time      |
 | --------- | ------ | ----- | ------------- | ----------- | ----------------- |

@@ -22,7 +22,7 @@ import { councilView, present } from "./views.ts"
 // Node inside Pi, records launches without loading the commands.
 export { launchTransition, PLUGIN_NAMESPACE } from "./agent-launch.ts"
 
-const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
+const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [text or {text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
 
 const DRAFT_NOTES: ReadonlyArray<string> = [
   "required: roleTask, objective and criteria; unknown fields are refused",
@@ -105,7 +105,7 @@ const reportsNotes = (words: HostWords): ReadonlyArray<string> =>
         ...(words.reportsNote === undefined ? [] : [words.reportsNote]),
       ]
 
-const RAISE_USAGE = "assignment raise <id> --reason <text>"
+const RAISE_USAGE = "assignment raise <id...> --reason <text>"
 
 const COUNCIL_USAGE = "assignment council <id> [--input <json>]"
 
@@ -211,19 +211,24 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     ],
     flags: { reason: "string" },
     positionals: 1,
+    repeats: true,
     run: (call) =>
       Effect.gen(function* () {
         const reason = yield* requiredFlag(call.args, "reason", RAISE_USAGE)
-        const id = call.args.positionals[0] ?? ""
-        const { assignment } = yield* call.update((snapshot) =>
-          raiseTier(snapshot.project, id, { reason }),
+        const raised = yield* Effect.forEach(call.args.positionals, (id) =>
+          call
+            .update((snapshot) => raiseTier(snapshot.project, id, { reason }))
+            .pipe(
+              Effect.map(({ assignment }) => ({
+                id: assignment.id,
+                state: assignment.state,
+                dispatchedTier: assignment.specialist?.dispatchedTier,
+                raiseReason: assignment.specialist?.raiseReason,
+              })),
+            ),
         )
-        return present({
-          id: assignment.id,
-          state: assignment.state,
-          dispatchedTier: assignment.specialist?.dispatchedTier,
-          raiseReason: assignment.specialist?.raiseReason,
-        })
+        const [first] = raised
+        return present(raised.length === 1 && first !== undefined ? first : { raised })
       }),
   },
   // Before the bare `assignment council`, whose path is a prefix of it: the first match runs.

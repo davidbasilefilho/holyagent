@@ -334,6 +334,14 @@ describe("a launch above the tier dispatch printed", () => {
     const { id } = started.assignment
 
     const raised = await holy("assignment", "raise", id, "--reason=a review where a miss is costly")
+    const both = await holy(
+      "assignment",
+      "raise",
+      id,
+      id,
+      "--reason=a review where a miss is costly",
+    )
+    expect(both.code, both.stdout + both.stderr).toBe(0)
     expect(raised.code, raised.stdout + raised.stderr).toBe(0)
     const note = await launched(started.prompt, "holyagent:heavy-reader", "high", "agent-heavy")
 

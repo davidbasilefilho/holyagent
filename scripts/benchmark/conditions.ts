@@ -47,7 +47,11 @@ export const WORKSPACE_SETTINGS = ".claude/settings.local.json"
  * must not load beside it (the check counts a key that is set, whatever its value).
  */
 export const holyagentWorkspaceSettings = (): JsonObject =>
-  applyDefaults({ enabledPlugins: { [PLUGIN_ID]: false } }, userSettingsDefaults("1h")).merged
+  applyDefaults(
+    // How long Claude Code keeps conversations is asked of the person, so an answer goes in too.
+    { enabledPlugins: { [PLUGIN_ID]: false }, cleanupPeriodDays: 30 },
+    userSettingsDefaults("1h"),
+  ).merged
 
 /**
  * The setup of the HolyAgent condition: the plugin built at the named commit, and nothing else.

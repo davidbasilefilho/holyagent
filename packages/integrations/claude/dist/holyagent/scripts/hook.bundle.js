@@ -19498,6 +19498,7 @@ var listEdit = (item) => Struct({
 var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
 
 init_dist();
+init_primitives();
 import { sep } from "path";
 var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
 var pathProblem = (path) => {
@@ -19524,6 +19525,10 @@ var ownershipProblem = (path) => {
   return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
 };
 var OwnershipPath = String6.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
+var OwnershipPathInput = Text.pipe(decodeTo2(Text, {
+  decode: transform((path) => path.replace(/(?<=.)\/(?:\*\*)?$/u, "")),
+  encode: passthrough2()
+}));
 var pathsOverlap = (a, b) => {
   if (a === WHOLE_TREE || b === WHOLE_TREE)
     return true;
@@ -19723,11 +19728,18 @@ var Criterion = Struct({
   blocking: Boolean3,
   dimension: Dimension
 });
-var CriterionInput2 = Struct({
-  ...Criterion.fields,
-  dimension: caseInsensitive(Dimension, "Dimension")
-}).annotate({
-  message: `Expected a criterion: {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`
+var CriterionInput2 = Union2([
+  Text.pipe(decodeTo2(Criterion, {
+    decode: transform((text) => ({
+      text,
+      blocking: true,
+      dimension: "behavior"
+    })),
+    encode: transform(({ text }) => text)
+  })),
+  Struct({ ...Criterion.fields, dimension: caseInsensitive(Dimension, "Dimension") })
+]).annotate({
+  message: `Expected a criterion: "<what must hold>", or {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`
 });
 var Acceptance = Struct({
   revision: Revision,
@@ -19771,7 +19783,7 @@ var AssignmentDraft = Struct({
   constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   criteria: NonEmptyArray(CriterionInput2),
   evidence: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
-  ownershipPaths: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
+  ownershipPaths: ArraySchema(OwnershipPathInput).pipe(withDecodingDefaultKey(succeed6([]))),
   operationalResources: optionalKey2(ArraySchema(OperationalResource)),
   dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
   independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
@@ -19862,7 +19874,7 @@ var AssignmentUpdate = Struct({
   constraints: optionalKey2(listEdit(Text)),
   criteria: optionalKey2(listEdit(CriterionInput2)),
   evidence: optionalKey2(listEdit(Text)),
-  ownershipPaths: optionalKey2(listEdit(Text)),
+  ownershipPaths: optionalKey2(listEdit(OwnershipPathInput)),
   operationalResources: optionalKey2(listEdit(OperationalResource)),
   dependencies: optionalKey2(listEdit(AssignmentId)),
   independentFrom: optionalKey2(listEdit(AssignmentId)),
@@ -29543,12 +29555,13 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   const usage = agentPorts === undefined ? command.usage : agentPorts.help(command.path)?.usage ?? command.usage;
   const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags, command.renamedFlags);
   const count = args.positionals.length;
-  if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1))
+  if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1) && !(command.repeats && count > command.positionals))
     return yield* new Usage({
       message: `Expected ${command.positionals} argument(s), got ${count}`,
       hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`
     });
-  yield* refuseBadId(command.path, args.positionals[0]);
+  for (const id of command.repeats ? args.positionals : args.positionals.slice(0, 1))
+    yield* refuseBadId(command.path, id);
   const emitted = [];
   const capture = (text) => sync2(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;

@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path"
 
-import { Effect, Schema } from "effect"
+import { Effect, Schema, SchemaGetter } from "effect"
 
 import { CouncilStep } from "./council.ts"
 import {
@@ -17,7 +17,7 @@ import { AgentId, AssignmentId, IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
 import { claudeLaunchCheck, launchedFields, ranOn } from "./launch.ts"
 import { applyListEdit, immutableFields, listEdit, refuseImmutable } from "./list-edit.ts"
-import { OwnershipPath, ownershipProblem } from "./paths.ts"
+import { OwnershipPath, OwnershipPathInput, ownershipProblem } from "./paths.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import {
   type Change,
@@ -63,14 +63,24 @@ export const Criterion = Schema.Struct({
 export type Criterion = typeof Criterion.Type
 
 /**
- * A {@link Criterion} as it is given in a draft or an edit: its dimension in any case, so `Behavior`
- * is `behavior`. Stored records keep the strict {@link Criterion}.
+ * A {@link Criterion} as it is given in a draft or an edit: its text alone, which makes a blocking
+ * criterion of behavior, or the whole object, its dimension in any case, so `Behavior` is
+ * `behavior`. Stored records keep the strict {@link Criterion}.
  */
-export const CriterionInput = Schema.Struct({
-  ...Criterion.fields,
-  dimension: caseInsensitive(Dimension, "Dimension"),
-}).annotate({
-  message: `Expected a criterion: {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`,
+export const CriterionInput = Schema.Union([
+  Text.pipe(
+    Schema.decodeTo(Criterion, {
+      decode: SchemaGetter.transform((text: string) => ({
+        text,
+        blocking: true,
+        dimension: "behavior" as const,
+      })),
+      encode: SchemaGetter.transform(({ text }: typeof Criterion.Encoded) => text),
+    }),
+  ),
+  Schema.Struct({ ...Criterion.fields, dimension: caseInsensitive(Dimension, "Dimension") }),
+]).annotate({
+  message: `Expected a criterion: "<what must hold>", or {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`,
 })
 
 /** The root's review of one Succeeded Assignment, with the support it found for each check. */
@@ -164,7 +174,9 @@ export const AssignmentDraft = Schema.Struct({
   criteria: Schema.NonEmptyArray(CriterionInput),
   evidence: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   // Checked by createAssignment, which names the offending path.
-  ownershipPaths: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  ownershipPaths: Schema.Array(OwnershipPathInput).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
   operationalResources: Schema.optionalKey(Schema.Array(OperationalResource)),
   dependencies: Schema.Array(AssignmentId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   independentFrom: Schema.Array(AssignmentId).pipe(
@@ -464,7 +476,7 @@ export const AssignmentUpdate = Schema.Struct({
   constraints: Schema.optionalKey(listEdit(Text)),
   criteria: Schema.optionalKey(listEdit(CriterionInput)),
   evidence: Schema.optionalKey(listEdit(Text)),
-  ownershipPaths: Schema.optionalKey(listEdit(Text)),
+  ownershipPaths: Schema.optionalKey(listEdit(OwnershipPathInput)),
   operationalResources: Schema.optionalKey(listEdit(OperationalResource)),
   dependencies: Schema.optionalKey(listEdit(AssignmentId)),
   independentFrom: Schema.optionalKey(listEdit(AssignmentId)),
