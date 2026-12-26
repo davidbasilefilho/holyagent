@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { botIdentity, gitEnv } from "./reconcile-git.ts"
+import { isolatedGitEnv } from "./git.ts"
 import { RESULTS } from "./test-cache.ts"
 import {
   describeSelection,
@@ -25,7 +25,7 @@ import {
 import { entriesToRun } from "./test-os.ts"
 
 const repoRoot = join(import.meta.dir, "..")
-const env = { ...process.env, ...gitEnv(botIdentity) }
+const env = { ...process.env, ...isolatedGitEnv }
 
 const roots: string[] = []
 
@@ -730,7 +730,7 @@ describe("this repository", () => {
   })
 
   test("runs everything for a module the runner scripts import, and for none of the product", async () => {
-    const selection = await Effect.runPromise(select(repoRoot, ["scripts/reconcile-git.ts"]))
+    const selection = await Effect.runPromise(select(repoRoot, ["scripts/git.ts"]))
     expect(selection.mode).toBe("full")
     expect(selection.reason).toContain("runner scripts")
     // The runner scripts name no product module, so a change to one still selects by impact.

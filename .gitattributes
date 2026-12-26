@@ -1,1 +1,8 @@
 * text=auto eol=lf
+
+# What `mise run build` writes. GitHub folds these files in a diff, and the reconcile workflow leaves
+# them out of its comment on the lines that dev kept.
+packages/integrations/*/dist/** linguist-generated
+packages/integrations/pi/dist-standalone/** linguist-generated
+packages/runtime/src/setup/codex/*.generated.json linguist-generated
+packages/runtime/src/setup/codex/instructions/** linguist-generated
