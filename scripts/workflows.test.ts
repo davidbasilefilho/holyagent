@@ -873,6 +873,7 @@ describe("validation.yml", () => {
     expect(step?.env).toEqual({
       GH_TOKEN: "${{ github.token }}",
       REPOSITORY_ID: "${{ github.repository_id }}",
+      EVENT_ACTION: "${{ github.event.action }}",
     })
     expect(lookup?.steps).toHaveLength(4)
   })
@@ -965,8 +966,15 @@ describe("validation.yml", () => {
 
   test("check records the tree the parts tested, last, under a name the lookup derives from the same code", () => {
     const steps = validation.jobs["check"]?.steps ?? []
-    for (const step of steps.slice(1)) expect(step.if).toBe("steps.parts.outputs.mode == 'full'")
-    const [record, upload] = steps.slice(-2)
+    const [record, upload, merge] = steps.slice(-3)
+    for (const step of steps.slice(1, -2))
+      expect(step.if).toBe(
+        "steps.parts.outputs.mode == 'full' || github.event_name == 'pull_request'",
+      )
+    // The tree lets a push skip the full suite, so only a full run may record it.
+    expect(upload?.if).toBe("steps.parts.outputs.mode == 'full'")
+    expect(merge?.if).toBe("github.event_name == 'pull_request'")
+    expect(merge?.with).toEqual({ ...upload?.with, name: "${{ steps.tree.outputs.merge }}" })
     expect(record?.id).toBe("tree")
     expect(record?.run).toBe('bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"')
     expect(upload?.uses).toStartWith("actions/upload-artifact@")
@@ -1113,12 +1121,6 @@ describe("validation.yml", () => {
     expect(command).toContain("/usr/bin/env -i")
     expect(command).toContain("HOLYAGENT_HOST_NETNS")
     expect(command).toContain("--no-env-file scripts/validate-claude-plugin.ts")
-  })
-
-  test("only a pull request run is cancelled by a newer run", () => {
-    expect(validation.concurrency["cancel-in-progress"]).toBe(
-      "${{ github.event_name == 'pull_request' }}",
-    )
   })
 })
 

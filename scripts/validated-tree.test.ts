@@ -13,6 +13,8 @@ import {
   LookupError,
   main,
   makeValidationRuns,
+  mergeArtifactName,
+  readMerge,
   readTree,
   recordStep,
   REQUIRED_JOBS,
@@ -290,6 +292,32 @@ describe("decideReuse", () => {
   })
 })
 
+describe("decideReuse for an edit of a pull request's text", () => {
+  const merge = { base: "b".repeat(40), head: "c".repeat(40) }
+  const tested = passing({ artifacts: [artifact(11, { name: mergeArtifactName(merge) })] })
+
+  test("reuses a run of the same merge, which nothing but an edit asks for", () => {
+    const { api, asked } = github(tested)
+    expect(Effect.runSync(decideReuse(api, REPOSITORY, TREE, merge)).run).toBe(11)
+    expect(asked.slice(0, 2)).toEqual([
+      `artifacts ${artifactName(TREE)}`,
+      `artifacts ${mergeArtifactName(merge)}`,
+    ])
+    expect(decide(tested).decision.reuse).toBe(false)
+  })
+
+  test("validates in full when that run failed, or tested another base", () => {
+    const failed = { ...tested, runs: { 11: run(11, { conclusion: "failure" }) } }
+    expect(Effect.runSync(decideReuse(github(failed).api, REPOSITORY, TREE, merge)).reuse).toBe(
+      false,
+    )
+    const moved = { ...merge, base: "d".repeat(40) }
+    expect(Effect.runSync(decideReuse(github(tested).api, REPOSITORY, TREE, moved)).reuse).toBe(
+      false,
+    )
+  })
+})
+
 describe("the GitHub client", () => {
   interface Seen {
     readonly path: string
@@ -410,13 +438,22 @@ describe("the steps", () => {
     expect(asked).toEqual([])
   })
 
-  test("record writes the tree to the file and the artifact name to the output", async () => {
+  test("record writes the tree to the file and the artifact names to the output", async () => {
     const dir = scratch()
-    await Effect.runPromise(
-      recordStep(join(dir, "tree.txt"), join(dir, "output"), Effect.succeed(TREE)),
-    )
+    const record = (merge?: { base: string; head: string }) =>
+      Effect.runPromise(
+        recordStep(
+          join(dir, "tree.txt"),
+          join(dir, "output"),
+          Effect.succeed(TREE),
+          Effect.succeed(merge),
+        ),
+      )
+    await record()
     expect(readFileSync(join(dir, "tree.txt"), "utf8")).toBe(`${TREE}\n`)
     expect(readFileSync(join(dir, "output"), "utf8")).toBe(`name=validated-tree-${TREE}\n`)
+    await record({ base: "1", head: "2" })
+    expect(readFileSync(join(dir, "output"), "utf8")).toEndWith("\nmerge=validated-merge-1-2\n")
   })
 
   test("record fails when the tree cannot be read, so the job does not upload a wrong record", async () => {
@@ -427,6 +464,7 @@ describe("the steps", () => {
           join(dir, "tree.txt"),
           join(dir, "output"),
           Effect.fail(new LookupError({ detail: "no repository" })),
+          Effect.succeed(undefined),
         ),
       ),
     )
@@ -477,6 +515,24 @@ describe("readTree", () => {
     const expected = git(dir, "rev-parse", "HEAD^{tree}").stdout.toString().trim()
     expect(expected).toMatch(/^[a-f0-9]{40}$/)
     expect(await Effect.runPromise(readTree(dir))).toBe(expected)
+  })
+
+  test("readMerge reads both parents of a merge, in a checkout of that one commit too", async () => {
+    const dir = scratch()
+    const id = () => git(dir, "rev-parse", "HEAD").stdout.toString().trim()
+    git(dir, "init", "--quiet")
+    git(dir, "commit", "--quiet", "--allow-empty", "-m", "base")
+    git(dir, "checkout", "--quiet", "-b", "work")
+    git(dir, "commit", "--quiet", "--allow-empty", "-m", "head")
+    const head = id()
+    expect(await Effect.runPromise(readMerge(dir))).toBeUndefined()
+    git(dir, "checkout", "--quiet", "--detach", "HEAD^")
+    const base = id()
+    git(dir, "merge", "--quiet", "--no-ff", "-m", "merge", head)
+    const shallow = scratch()
+    git(shallow, "clone", "--quiet", "--depth=1", `file://${dir}`, "one")
+    for (const cwd of [dir, join(shallow, "one")])
+      expect(await Effect.runPromise(readMerge(cwd))).toEqual({ base, head })
   })
 
   test("fails outside a repository", async () => {
