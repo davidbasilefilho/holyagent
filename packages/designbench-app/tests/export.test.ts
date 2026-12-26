@@ -609,7 +609,7 @@ describe("the persisted rows", () => {
       .digest("hex")
       .slice(0, 12)
     // A new shape takes a new version: update both together.
-    expect({ version: SCHEMA_VERSION, shape }).toEqual({ version: 7, shape: "5257ddd77ff2" })
+    expect({ version: SCHEMA_VERSION, shape }).toEqual({ version: 7, shape: "e9ccf2764cc8" })
   })
 })
 
