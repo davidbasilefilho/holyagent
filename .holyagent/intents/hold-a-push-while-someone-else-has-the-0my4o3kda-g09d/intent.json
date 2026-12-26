@@ -24,7 +24,7 @@
   ],
   "revision": 3,
   "state": "Open",
-  "status": "Merged into next: #548, #554, #556, #557, #559, #560; #511 is on npm in 0.5.2-dev.2026-12-26.21-51-13. Open: #561 (messages written for the person who reads them). On branch release/0.5.2/feat/tiered-agents: the end of the 18 fixed roles in Pi, Codex and agy; the review's two blockers are in repair, then push and pull request into next. #562 is under the compiled-hooks Intent. Later in 0.5.2: watch the new rules in a long session, try the other models without the old limits, a new benchmark round. A stable release waits for the maintainer.",
+  "status": "All five parts asked for 0.5.2 are merged into next: #548, #554, #556, #557, #559, #560, #561, #562, #563. Next: see that the development version with #563 is on npm. Later in 0.5.2: watch the new rules in a long session, try the writing rule and the removed limits on the other models, warn about a person's own .pi/agents file with an old role name, a new benchmark round. A stable release waits for the maintainer.",
   "ship": "0.5.2",
   "createdAt": "2026-12-26T17:02:31.390Z"
 }
