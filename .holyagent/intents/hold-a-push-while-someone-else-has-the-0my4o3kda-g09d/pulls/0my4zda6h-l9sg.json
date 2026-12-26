@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my4zda6h-l9sg",
+  "intentId": "intent-0my4o3kda-g09d",
+  "number": 563,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/563",
+  "branch": "release/0.5.2/feat/tiered-agents",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-26T22:18:00.521Z"
+}
