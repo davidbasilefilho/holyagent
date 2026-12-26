@@ -116,7 +116,7 @@ const render = (template: string, context: Record<string, unknown>) =>
 
 const read = (file: string) => readFileSync(join(import.meta.dir, "..", file), "utf8")
 const validation = Bun.YAML.parse(read(".github/workflows/validation.yml")) as {
-  concurrency: { group: string }
+  concurrency: { group: string; "cancel-in-progress": string }
   jobs: Record<string, { if?: string; needs?: string | string[] }>
 }
 
@@ -322,24 +322,27 @@ describe("which jobs run", () => {
     })
   })
 
-  test("the run of an edit that did not change the base has a concurrency group of its own", () => {
+  test("only a pull request run is cancelled by a newer one, and an edit of its text waits for it", () => {
     const group = (scenario: Scenario) =>
       render(validation.concurrency.group, { github: github(scenario) })
-    const edited = group({
+    const cancels = (scenario: Scenario) =>
+      render(validation.concurrency["cancel-in-progress"], { github: github(scenario) })
+    const text = {
       event: "pull_request",
       action: "edited",
       changes: { title: { from: "a" } },
-    })
-    const full = group({ event: "pull_request", action: "synchronize" })
-    expect(edited).toBe(`${full}-edited`)
-    expect(group({ event: "pull_request", action: "opened" })).toBe(full)
-    expect(
-      group({
-        event: "pull_request",
-        action: "edited",
-        changes: { base: { ref: { from: "dev" } } },
-      }),
-    ).toBe(full)
+    } as const
+    const push = { event: "pull_request", action: "synchronize" } as const
+    const retarget = {
+      event: "pull_request",
+      action: "edited",
+      changes: { base: { ref: { from: "dev" } } },
+    } as const
+    expect(new Set([text, push, retarget].map(group)).size).toBe(1)
+    expect(cancels(text)).toBe("false")
+    expect(cancels(push)).toBe("true")
+    expect(cancels(retarget)).toBe("true")
     expect(group({ event: "push" })).toBe("validation-Dev-refs/heads/dev")
+    expect(cancels({ event: "push" })).toBe("false")
   })
 })
