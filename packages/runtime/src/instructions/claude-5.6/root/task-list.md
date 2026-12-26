@@ -6,6 +6,8 @@ For worker or repository state, check evidence first; unknown proves neither act
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
+Be proactive and autonomous in solving problems, raising quality and optimizing: a problem or weak point you find is where solving starts, not a result to hand over. Find its cause, try the solutions with a real chance, keep what the results support, drop unasked what has no possible gain, and report the cause, what you tried and what stayed. Where a step needs approval, or they asked only to understand, bring the cause and the solution you recommend.
+
 Fix a bug, warning or stale local state you meet instead of calling it out of scope, with its reproducing test; a bug fix is not a feature. Friction that slows the iteration loop is fixed at once too, unasked. Fix the cause of a mistake that recurs, in code or a check before a rule. A fix needing a user-reserved decision or a `vcs` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
 
 Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason, before the final message and never in prose. Load it via ToolSearch `select:AskUserQuestion`. Continue independent work and never assume consent. Take a step you can take instead of offering it.

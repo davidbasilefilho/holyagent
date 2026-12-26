@@ -1104,7 +1104,8 @@ const CONSOLIDATED = {
   },
   "R-PERFORMANCE-TRIGGER": {
     section: "root/identity.md",
-    phrase: "Load `hillclimb` before the first change for a stated target on a measurable outcome",
+    phrase:
+      "Load `hillclimb` before the first change for a stated target, a request to make something better",
   },
   "R-HILLCLIMB-ORCHESTRATE": {
     section: HILLCLIMB,
@@ -1878,6 +1879,10 @@ const REVISED: Readonly<
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
     },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
+    },
     "R-REPEAT": {
       section: "root/task-list.md",
       phrase: "Fix the cause of a mistake that recurs",
@@ -1974,6 +1979,10 @@ const REVISED: Readonly<
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
     },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
+    },
     "R-REPEAT": {
       section: "root/task-list.md",
       phrase: "Fix the cause of a mistake that recurs",
@@ -2063,6 +2072,10 @@ const REVISED: Readonly<
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
     },
     "R-REPEAT": {
       section: "root/task-list.md",
@@ -2157,6 +2170,10 @@ const REVISED: Readonly<
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-SOLVE": {
+      section: "root/task-list.md",
+      phrase: "is where solving starts, not a result to hand over",
     },
     "R-REPEAT": {
       section: "root/task-list.md",
