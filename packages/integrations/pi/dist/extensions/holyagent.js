@@ -24606,7 +24606,7 @@ var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
 init_dist();
 import { join as join33, resolve as resolve12 } from "node:path";
-var version = "0.5.1";
+var version = "0.5.2";
 var package_default = {
   name: "holyagent",
   version,
