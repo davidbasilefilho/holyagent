@@ -41,9 +41,6 @@ describe("agent typed flags", () => {
     )
     expect(invalid("intent create", '{"objective":"x"}').message).toContain("positional")
     expect(invalid("intent update")._tag).toBe("Usage")
-    expect(invalid("intent update", "--clear-requirements", "--requirement=a").message).toContain(
-      "either",
-    )
   })
 
   test("maps every assignment draft flag to canonical typed fields", () => {

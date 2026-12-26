@@ -221,26 +221,36 @@ describe("intent update item flags", () => {
     })
   })
 
-  test("--requirement still replaces the list and --clear-requirements still clears it", async () => {
+  test("--requirement keeps what is recorded, and only --clear-requirements drops it", async () => {
     const id = await create()
+    const update = async (...flags: ReadonlyArray<string>) =>
+      data(await agent("intent", "update", "--full", id, ...flags))["requirements"]
 
-    const replaced = data(
-      await agent("intent", "update", "--full", id, "--requirement=only", "--requirement=two"),
-    )
-    const cleared = data(await agent("intent", "update", "--full", id, "--clear-requirements"))
-
-    expect(replaced["requirements"]).toEqual(["only", "two"])
-    expect(cleared["requirements"]).toBeUndefined()
+    expect(await update("--requirement=fourth", "--add-requirement=fifth")).toEqual([
+      "first",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+    ])
+    expect(await update("--clear-requirements", "--requirement=only")).toEqual(["only"])
+    expect(await update("--clear-requirements")).toBeUndefined()
   })
 
-  test("refuses item flags beside a flag that replaces or clears the list", async () => {
+  test("refuses item flags beside the flag that drops the list", async () => {
     const id = await create()
 
-    for (const replacing of ["--requirement=x", "--clear-requirements"]) {
-      const result = await agent("intent", "update", "--full", id, replacing, "--add-requirement=y")
-      expect(result.code).toBe(2)
-      expect(said(result)).toContain("replace the whole list")
-    }
+    const result = await agent(
+      "intent",
+      "update",
+      "--full",
+      id,
+      "--clear-requirements",
+      "--add-requirement=y",
+    )
+
+    expect(result.code).toBe(2)
+    expect(said(result)).toContain("drops the whole list")
     expect((await shown(id))["requirements"]).toEqual(["first", "second", "third"])
   })
 
