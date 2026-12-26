@@ -596,6 +596,9 @@ The root creates a branch with a conventional name. Whether a cloud session may 
 - A [report from 2026-08-31](https://github.com/anthropics/claude-code/issues/91018) shows the branch selected in the web UI being pushed to directly. That is a user's report, not documentation.
 - The [cloud sessions page](https://code.claude.com/docs/en/claude-code-on-the-web) says only that GitHub operations go through a proxy that adds the credential. On 2026-11-03 it named no limit on branches.
 - Interactive sessions have no documented setting for this. Routines (scheduled runs) do: at claude.ai/code/routines, edit the routine and turn on "Allow unrestricted branch pushes" under Permissions. That comes from a mirror of the routines page and a third-party guide, and a [report](https://github.com/anthropics/claude-code/issues/44949) says a routine pushed to `main` with it off, so do not count on it as a barrier.
+- On 2026-12-26 a session told to push only to its `claude/<name>` branch pushed `release/0.5.2/...` branches with no refusal: that limit was an instruction to the session, not a barrier.
+
+So in your own repository, having HolyAgent installed counts as your permission to push the branch it creates, even where the platform names another. To keep a session on the platform's branch, name that branch as the work branch.
 
 GitHub's branch protection applies in every case. If a push is refused, the root stops, does not work around it, and asks whether to push to the assigned branch instead.
 

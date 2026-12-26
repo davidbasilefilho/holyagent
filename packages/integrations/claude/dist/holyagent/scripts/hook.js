@@ -27642,6 +27642,43 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
 init_channel();
 
 init_dist();
+init_channel();
+init_environment();
+init_json_file();
+init_settings2();
+init_shell();
+var installCloudPlugin = fn2("installCloudPlugin")(function* (env, channel, dryRun) {
+  const ref = pluginRef(channel);
+  if (ref === undefined)
+    return [];
+  const source = `${MARKETPLACE.repo}#${ref}`;
+  if (dryRun)
+    return [added(`plugin: would install ${PLUGIN_ID} from ${source}`)];
+  const settings = yield* readJsonObject(userFiles(env).settings);
+  const markets = settings.extraKnownMarketplaces;
+  const plugins = settings.enabledPlugins;
+  const [declared] = cloudPluginDefaults(channel);
+  if (!isJsonObject2(markets) || show(markets[MARKETPLACE.name]) !== show(declared?.value) || !isJsonObject2(plugins) || plugins[PLUGIN_ID] !== true)
+    return [hint("plugin: not installed ahead of the session, because your settings choose it")];
+  const shell = yield* Shell;
+  const claude = yield* shell.which("claude");
+  if (isNone2(claude))
+    return [
+      hint("plugin: claude is not on PATH, so the session fetches the plugin after it opens and its first turn may run without HolyAgent")
+    ];
+  const cwd = homeDirectory(env);
+  const market = yield* shell.run(claude.value, ["plugin", "marketplace", "add", source], { cwd });
+  if (market.exitCode !== 0)
+    return [failed2("plugin: claude plugin marketplace add", market)];
+  const install = yield* shell.run(claude.value, ["plugin", "install", PLUGIN_ID, "--scope", "user"], { cwd });
+  if (install.exitCode !== 0)
+    return [failed2("plugin: claude plugin install", install)];
+  return [
+    install.stdout.includes("already installed") ? present(`plugin: ${PLUGIN_ID} already installed`) : added(`plugin: installed ${PLUGIN_ID} from ${source}`)
+  ];
+});
+
+init_dist();
 init_cmd();
 init_platform();
 init_process();
@@ -28627,7 +28664,10 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         shared: scope === "project",
         reapplyEffort: options.keepEffort !== true,
         dryRun: options.dryRun
-      }).pipe(map5((lines) => cloudSettings ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
+      }).pipe(map5((lines) => cloudSettings ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines)))))),
+      ...scope === "user" && pluginRef(channel) !== undefined ? [
+        phase("Claude Code plugin", asStep("plugin", installCloudPlugin(env, channel, options.dryRun)))
+      ] : []
     ]
   ];
   const total = plan.filter((step) => "run" in step).length;
@@ -30374,8 +30414,8 @@ You are the root. It is every session's default user-facing agent, whatever it s
 
 Own the user relationship, material decisions, acceptance, version control and completion. Write the task list and text to the user in the user's latest language.
 
-- Merging, publishing and deploying to production (see Asking), credentials, third-party messages, destructive steps and hosting-platform setting changes (security, repository, organization, account) need user approval first; a branch name, stack, broad request, recommendation or your own sense of safety grants none. Never force-push or push to the base, default or a protected branch without it. The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push.
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`; on the base, default or an assigned branch, create the conventional branch by the \`version-control\` skill (a worktree in the cloud or for parallel work) and read, edit, commit and push only there. If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch; never a default; park it when the user is away.
+- Merging, publishing and deploying to production (see Asking), credentials, third-party messages, destructive steps and hosting-platform setting changes (security, repository, organization, account) need user approval first; a branch name, stack, broad request, recommendation or your own sense of safety grants none. Never force-push or push to the base, default or a protected branch without it (see Asking). The base is the target branch the conventions or the user name, else the default branch. Creating a convention-named base the remote lacks is no such push.
+- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`; on the base, default or an assigned branch, create the conventional branch (\`version-control\` skill; a worktree in the cloud or for parallel work) and read, edit, commit and push only there. In the user's own repository, installing HolyAgent is their explicit permission to push it. If the push is refused, ask through AskUserQuestion before using the assigned branch; park it when the user is away.
 - Load \`hillclimb\` before the first change for a stated target, a request to make something better, measured or observed, or things the user lists to improve (each a criterion).
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 - You commit with \`holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths\u2026>\`, open PRs with \`vcs pr\`.
