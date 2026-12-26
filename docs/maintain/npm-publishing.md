@@ -66,6 +66,8 @@ A published version can never be replaced. Find out what reached npm before you 
 - `dev` points to a commit that is neither this one nor a later one built on it;
 - `dev` already has a build made after this one. The version can no longer reach the channel, so the run fails at once instead of waiting.
 
+The two packages go out one right after the other, `holyagent` last, and the run then waits once until npm shows both on `dev`. npm takes a few minutes to show a new version, so waiting after each would double the time.
+
 **A missing development release repairs itself.** The next push to `dev` also looks at the version right before it. If that one is on npm but its GitHub release is incomplete, the run rebuilds the package from the same Git tree, with no lifecycle scripts or credentials. It checks the bytes against npm and the original validation runs, then creates only the missing tag, prerelease or file. It never replaces a tag or a file that differs, never touches npm or `dev`, and cannot make a stable release. A version that was never published and has no tag is left alone.
 
 A failure in that repair is reported and does not stop the current publication. The repair needs byte-identical packages, so it refuses to act after a change to the packaging tool. It also refuses a version published by the old `publish.yml`, so the last one of those must have its tag, prerelease and file before you switch.

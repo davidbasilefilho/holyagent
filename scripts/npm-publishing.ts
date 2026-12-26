@@ -46,6 +46,9 @@ export const MAIN_PACKAGE_DIRECTORY = "packages/integrations/pi/dist"
  */
 export const STANDALONE_PACKAGE_DIRECTORY = "packages/integrations/pi/dist-standalone"
 
+/** The two packages one run publishes to the dev channel, always with the same version. */
+const DEV_CHANNEL_PACKAGES = ["pi-holyagent-skills", "holyagent"] as const
+
 const PACKAGE_DIRECTORIES: ReadonlyArray<string> = [
   MAIN_PACKAGE_DIRECTORY,
   STANDALONE_PACKAGE_DIRECTORY,
@@ -403,6 +406,10 @@ const observeStandalone = (
  * It resolves to whether this call wrote the package with `npm publish`, which an existing or
  * staged version found by this call does not.
  *
+ * On the dev channel only the main package waits for npm to show what was written, and it waits for
+ * both packages: the standalone one is published just before it, so its own wait would double the
+ * time.
+ *
  * `afterWrite` says this same run wrote an earlier package: a dev head that moved to a descendant
  * of the run's commit no longer supersedes the run, which finishes its pair. A run that wrote
  * nothing is superseded by such a head, so a stale rerun cannot move the dev channel backwards.
@@ -481,7 +488,9 @@ export const publishArtifact = (
           detail: `npm publish failed: ${published.stderr || published.stdout}`,
         })
       }
-      if (tag === "dev") {
+      // The main package is published right after this one and waits for both, so the run waits for
+      // npm once.
+      if (tag === "dev" && !standalone) {
         const postcheck = currentProtectedDev(context, request).pipe(
           Effect.mapError(
             () =>
@@ -496,8 +505,13 @@ export const publishArtifact = (
             yield* waitForReadback
             yield* postcheck
           }
-          const visible = yield* readDevChannel(manifest.name, request).pipe(Effect.option)
-          if (visible._tag === "Some" && visible.value === manifest.version) {
+          const visible = yield* Effect.forEach(DEV_CHANNEL_PACKAGES, (name) =>
+            readDevChannel(name, request),
+          ).pipe(Effect.option)
+          if (
+            visible._tag === "Some" &&
+            visible.value.every((channel) => channel === manifest.version)
+          ) {
             yield* postcheck
             return true
           }
