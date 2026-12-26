@@ -14,7 +14,7 @@ Commits and PR text read as the account owner wrote them, in English and the tar
 
 Stage only the exact paths of the change and check the staged diff for unrelated changes.
 
-The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first: its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not.
+The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first: its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not. The convention holds for every commit, a merge commit and one that joins branches or patches included: replace a default title (`Merge branch …`, `merge: …`) that the convention does not use. In a fork, the upstream project's convention holds unless the fork states its own. Bring in someone else's change with its author kept (`git cherry-pick`, `git am` or a merge), and never commit it again as the user's own.
 
 ## With plain Git
 
