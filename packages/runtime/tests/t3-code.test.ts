@@ -21,7 +21,7 @@ const T3_TOOLS = new Set(
   html_preview html_render link_pull_request link_pull_requests preview_act preview_dialog
   preview_evaluate preview_navigate preview_open preview_recording_start preview_recording_stop
   preview_resize preview_set_appearance preview_snapshot preview_status preview_wait_for
-  request_secret send_to_user t3_worktree_handoff unwatch_pull_request
+  request_secret send_to_user t3_thread_send t3_worktree_handoff unwatch_pull_request
   watch_pull_request`.split(/\s+/),
 )
 
