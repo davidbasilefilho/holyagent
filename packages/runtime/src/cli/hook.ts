@@ -463,7 +463,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           Effect.flatMap((task) =>
             task === undefined || typeof report !== "string"
               ? Effect.void
-              : saveReport(call.cwd, call.env, task.assignmentId, report),
+              : saveReport(task.folder ?? call.cwd, call.env, task.assignmentId, report),
           ),
           Effect.as(NOTHING),
         )

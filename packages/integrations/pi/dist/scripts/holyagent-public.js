@@ -13093,7 +13093,11 @@ var inT3Thread = (host, env) => Boolean(env["T3CODE_THREAD_ID"]) && (host === "c
   const [, agent, assignmentId] = DISPATCH_LINE.exec(prompt.split(`
 `, 1)[0] ?? "") ?? [];
   return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
-}, BEFORE_TASK, t3DispatchedTask = (message) => dispatchedTask(message.replace(BEFORE_TASK, "")), T3_DRIVERS, driverOf = (host) => host === "pi" ? "pi" : T3_DRIVERS[host], T3_MODELS, t3Target = (host, caller, tier, profile = {}) => {
+}, BEFORE_TASK, RECORDS_LINE, recordsLine = (folder) => `The records of this Assignment are in ${folder}: run \`holyagent-cli\` there.`, t3DispatchedTask = (message) => {
+  const task = dispatchedTask(message.replace(BEFORE_TASK, ""));
+  const folder = RECORDS_LINE.exec(message)?.[1];
+  return task === undefined || folder === undefined ? task : { ...task, folder };
+}, T3_DRIVERS, driverOf = (host) => host === "pi" ? "pi" : T3_DRIVERS[host], T3_MODELS, t3Target = (host, caller, tier, profile = {}) => {
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
   const options = host === "claude" ? { effort: TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
   return {
@@ -13117,6 +13121,7 @@ var init_t3 = __esm(() => {
   init_route();
   DISPATCH_LINE = /^Role: \S+ \((\S+)\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
   BEFORE_TASK = /^(?:\s*(?:<user_request>|\[T3 Code: [^\n]*\]|Act as the \w+ sub-agent for this task\.)[ \t]*\n)*\s*/i;
+  RECORDS_LINE = /^The records of this Assignment are in (.+): run `holyagent-cli` there\.$/m;
   T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
   T3_MODELS = {
     claude: {
@@ -24075,9 +24080,11 @@ var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id
   })));
 }, create2 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open8(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false))), markRulesDelivered = (sessionId) => create2(sessionId).pipe(asVoid2), claimRulesDelivery, writeMarker = (file, text) => ensureMarkers().pipe(andThen2(io(file, () => rm11(file, { force: true }).then(() => writeFile6(file, text, { flag: "wx" })))), asVoid2), readMarker = (file, bytes) => ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, bytes))), map5((text) => text.trim() || undefined), orElseSucceed2(() => {
   return;
-})), startedOf = (sessionId) => markerOf(`${sessionId}.started`), recordStartedVersion = (sessionId, version) => writeMarker(startedOf(sessionId), version), STARTED_BYTES = 80, readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES), threadOf = (threadId) => markerOf(`${createHash8("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`), THREAD_BYTES = 200, recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`), readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map5((text) => {
-  const [agent, assignmentId] = text?.split(" ") ?? [];
-  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
+})), startedOf = (sessionId) => markerOf(`${sessionId}.started`), recordStartedVersion = (sessionId, version) => writeMarker(startedOf(sessionId), version), STARTED_BYTES = 80, readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES), threadOf = (threadId) => markerOf(`${createHash8("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`), THREAD_BYTES = 8192, recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), [task.agent, task.assignmentId, task.folder ?? ""].join(`
+`)), readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map5((text) => {
+  const [agent, assignmentId, folder] = text?.split(`
+`) ?? [];
+  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId, ...folder ? { folder } : {} };
 }));
 var init_delivery = __esm(() => {
   init_dist();
@@ -25717,8 +25724,8 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
         ...started,
         briefPath: path,
         workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
-        prompt: rules === undefined ? prompt : `${prompt}
-${rules}`,
+        prompt: [prompt, inThread ? recordsLine(root) : undefined, rules].filter((line) => line !== undefined).join(`
+`),
         agent,
         target: inThread ? {
           ...launchHost === "pi" ? {} : yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env),
@@ -62131,7 +62138,7 @@ var HOOK_COMMANDS = [
   hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing", (payload, call) => {
     const report = payload.last_assistant_message;
     if (t3ChildThread(call.env) !== undefined && isMainThread(payload))
-      return threadTask(call.env).pipe(flatMap2((task) => task === undefined || typeof report !== "string" ? void_3 : saveReport(call.cwd, call.env, task.assignmentId, report)), as2(NOTHING));
+      return threadTask(call.env).pipe(flatMap2((task) => task === undefined || typeof report !== "string" ? void_3 : saveReport(task.folder ?? call.cwd, call.env, task.assignmentId, report)), as2(NOTHING));
     const sessionId = payload.session_id;
     if (!isIdleStop(payload) || !isSessionId(sessionId))
       return succeed6(NOTHING);
@@ -64459,7 +64466,7 @@ var AGY_STOP = agyHook("agy-stop", "Stop of the Antigravity CLI: in a T3 Code th
     return;
   const report = lastMessage(yield* tryPromise2(() => readFile13(transcriptPath, "utf8")));
   if (report !== undefined)
-    yield* saveReport(cwd, env, task.assignmentId, report);
+    yield* saveReport(task.folder ?? cwd, env, task.assignmentId, report);
 }).pipe(ignore2, as2({})));
 
 init_environment2();

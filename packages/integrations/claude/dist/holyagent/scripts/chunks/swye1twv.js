@@ -193,6 +193,7 @@ import {
   directiveFor,
   inT3Thread,
   isT3Child,
+  recordsLine,
   T3_DRIVERS,
   driverOf,
   T3_MODELS,
@@ -211,7 +212,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./573k58xy.js";
+} from "./1cng42pf.js";
 import {
   PROVIDERS2,
   providerProfile,
@@ -305,7 +306,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./7p4p2gb9.js";
+} from "./cfscekzg.js";
 import {
   HARNESSES,
   harnessOf,
@@ -5432,11 +5433,13 @@ var readMarker = (file, bytes) => ensureMarkers().pipe(andThen(io(file, () => re
   return;
 }));
 var threadOf = (threadId) => markerOf(`${createHash7("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
-var THREAD_BYTES = 200;
-var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`);
+var THREAD_BYTES = 8192;
+var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), [task.agent, task.assignmentId, task.folder ?? ""].join(`
+`));
 var readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map3((text) => {
-  const [agent, assignmentId] = text?.split(" ") ?? [];
-  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
+  const [agent, assignmentId, folder] = text?.split(`
+`) ?? [];
+  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId, ...folder ? { folder } : {} };
 }));
 
 var SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
@@ -7077,8 +7080,8 @@ var dispatch = (context, input) => gen(function* () {
         ...started,
         briefPath: path,
         workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
-        prompt: rules === undefined ? prompt : `${prompt}
-${rules}`,
+        prompt: [prompt, inThread ? recordsLine(root) : undefined, rules].filter((line) => line !== undefined).join(`
+`),
         agent,
         target: inThread ? {
           ...launchHost === "pi" ? {} : yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env),
@@ -11213,7 +11216,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./qgepkv8d.js"));
+var setupCommands = () => promise(() => import("./1yhpmcx2.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
