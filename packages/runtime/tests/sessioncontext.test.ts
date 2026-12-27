@@ -172,6 +172,35 @@ describe("the requirements of the Intent in use", () => {
     expect(shown).toBeGreaterThan(0)
     expect(text.endsWith(SESSION_REMINDER)).toBe(true)
   })
+
+  test("keeps the active Intent and its status ahead of other Intents and long requirements", () => {
+    const activeStatus = `Next: merge the open PR after checks pass. ${"Detail ".repeat(20)}`
+    const status = {
+      intents: [
+        ...Array.from({ length: 12 }, (_, at) => ({
+          id: `intent-other-${String(at).padStart(2, "0")}`,
+          revision: 1,
+          objective: LONG,
+          running: 0,
+          unaccepted: 0,
+        })),
+        {
+          id: "intent-active",
+          revision: 2,
+          status: activeStatus,
+          objective: LONG,
+        },
+      ],
+      inUse: "intent-active",
+    }
+    const long = LONG.slice(0, 1000)
+    const requirements = Array.from({ length: 20 }, (_, at) => `Requirement ${at}: ${long}`)
+    const text = sessionContext(status, ROOT_CORE, undefined, intent(requirements))
+    expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+    expect(text).toContain("intent-active")
+    expect(text).toContain("Next: merge the open PR after checks pass.")
+    expect(text).toMatch(/\+\d+ more requirements; run `holyagent-cli intent show` for all of them/)
+  })
 })
 
 describe("the takeover line and the legacy context", () => {

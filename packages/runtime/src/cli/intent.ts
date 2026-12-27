@@ -98,12 +98,13 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["intent", "show"],
-    usage: "intent show [id]",
+    usage: "intent show [id] [--status]",
     summary: "Show an Intent: the one named, else the one in use",
     notes: [
+      "--status prints only the status with real line breaks, without the rest of the Intent",
       "`spend` sums what its agents used, as measured when their Assignments closed: tokens, calls and the API-equivalent cost (list prices, not a bill)",
     ],
-    flags: {},
+    flags: { status: "boolean" },
     positionals: 1,
     optional: true,
     core: true,

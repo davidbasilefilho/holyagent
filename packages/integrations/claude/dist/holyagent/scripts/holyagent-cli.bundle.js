@@ -167,7 +167,7 @@ import {
   StateScope,
   plan,
   status,
-  reconcile,
+  reconcileSnapshot,
   stateMode,
   stateBranch,
   migrate,
@@ -198,7 +198,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/swye1twv.js";
+} from "./chunks/t1wphh5k.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -221,6 +221,7 @@ import {
   fileExists2,
   readStdin,
   spawnProcess,
+  which,
   mainScript
 } from "./chunks/5zrpadf7.js";
 import {
@@ -393,6 +394,21 @@ var spendOf = (rows) => {
   const spend = sumUsage(rows);
   return spend === undefined ? {} : { spend: usageView(spend) };
 };
+var staleReadyOf = (assignments, intents) => {
+  const openRevisions = new Map(intents.filter((intent) => intent.state === "Open").map((intent) => [intent.id, intent.revision]));
+  return byId(assignments.filter((row) => {
+    const live = openRevisions.get(row.intentId);
+    return row.state === "Ready" && live !== undefined && row.intentRevision !== live;
+  })).map((row) => ({
+    id: row.id,
+    role: roleOfAssignment(row),
+    rev: row.intentRevision,
+    liveRev: openRevisions.get(row.intentId) ?? row.intentRevision,
+    intent: row.intentId,
+    objective: oneLine(row.objective)
+  }));
+};
+var STALE_READY_NEXT = "close stale Ready Assignments (planned against an older revision, they cannot start): holyagent-cli assignment close <id> --outcome stopped, then plan a new one if still needed";
 var statusFrom = (snapshot, options = {}) => {
   const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
   const openIds = new Set(open.map((intent) => intent.id));
@@ -400,37 +416,58 @@ var statusFrom = (snapshot, options = {}) => {
   const waiting = (id) => live.filter((row) => row.intentId === id);
   const isRunning = (row) => row.state === "Running";
   const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
+  const stale = staleReadyOf(live, open);
   const active = intentInUse(snapshot);
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
+  const myStale = stale.filter((row) => row.intent === inUse).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }));
   return {
-    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
-      id,
-      revision,
-      objective: oneLine(objective),
-      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
-      ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
-      ...id === inUse ? present({
-        status: status === undefined ? undefined : oneLine(status),
-        requirements: requirements.length === 0 ? undefined : requirements.length,
-        assumptions: goal === undefined || goal.assumptions.length === 0 ? undefined : goal.assumptions.length
-      }) : {},
-      ...parked === undefined ? {} : { parked: oneLine(parked.reason) },
-      ...id === inUse ? {} : {
-        running: waiting(id).filter(isRunning).length,
-        unaccepted: waiting(id).filter(isUnaccepted).length
-      }
-    })),
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => {
+      const otherStale = stale.filter((row) => row.intent === id).length;
+      return {
+        id,
+        revision,
+        ...id === inUse && status !== undefined ? { status: oneLine(status) } : {},
+        objective: oneLine(objective),
+        ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
+        ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
+        ...id === inUse ? present({
+          requirements: requirements.length === 0 ? undefined : requirements.length,
+          assumptions: goal === undefined || goal.assumptions.length === 0 ? undefined : goal.assumptions.length
+        }) : {},
+        ...parked === undefined ? {} : { parked: oneLine(parked.reason) },
+        ...id === inUse ? {} : {
+          running: waiting(id).filter(isRunning).length,
+          unaccepted: waiting(id).filter(isUnaccepted).length,
+          ...otherStale === 0 ? {} : { staleReady: otherStale }
+        }
+      };
+    }),
     ...present({
       inUse,
       goal: active?.goal === undefined ? undefined : goalSummary(active.goal),
       running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, launch, objective }) => ({ id, role, agent, launch, objective })),
-      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective }))
+      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective })),
+      staleReady: myStale,
+      next: myStale.length === 0 ? undefined : STALE_READY_NEXT
     })
   };
 };
-var reconcileRows = (rows, words) => {
+var reconcileRows = (rows, words, intents = []) => {
   const running = byId(rows.filter((row) => row.state === "Running"));
+  const staleReady = staleReadyOf(rows, intents).map(({ id, role, rev, liveRev, intent }) => ({
+    id,
+    role,
+    rev,
+    liveRev,
+    intent
+  }));
+  const next = [
+    ...running.length === 0 ? [] : [
+      `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
+    ],
+    ...staleReady.length === 0 ? [] : [STALE_READY_NEXT]
+  ];
   return {
     running: running.map((row) => ({
       id: row.id,
@@ -440,7 +477,8 @@ var reconcileRows = (rows, words) => {
       startedAt: row.specialist?.startedAt ?? null
     })),
     ...present({
-      next: running.length === 0 ? undefined : `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
+      staleReady,
+      next: next.length === 0 ? undefined : next.join("; ")
     })
   };
 };
@@ -469,8 +507,8 @@ var intentView = (intent, links, spend) => present({
   id: intent.id,
   revision: intent.revision,
   state: intent.state,
-  objective: intent.objective,
   status: intent.status,
+  objective: intent.objective,
   ship: intent.ship,
   requirements: intent.requirements,
   goal: intent.goal === undefined ? undefined : goalView(intent.goal),
@@ -818,12 +856,16 @@ var usages = {
     notes: [
       "Outcomes: success, failure, errored, interrupted, stopped. Success requires --report-file or --from-agent. --report-json reads a structured report from that file. A word that means an outcome (`accepted`, `done`, `cancelled`) is read as it and the result says so.",
       "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped, or, for a T3 Code thread, from the report that thread saved when it ended (Claude Code and agy); it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
-      "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact."
+      "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact. --accept cannot carry work from an older revision forward: close without --accept, then run `assignment accept <id> --carry-forward --rationale <text>`."
     ]
   },
   "assignment accept": {
     usage: "assignment accept <id> --rationale <text> [--report-file <path>] [--carry-forward]",
-    notes: ["Without --report-file, acceptance uses the stored report."]
+    notes: [
+      "Without --report-file, acceptance uses the stored report.",
+      "--carry-forward accepts, at the live revision, work that finished at an earlier one and still holds; the rationale says why.",
+      "When a later change touched the files it established, a bounded validation Assignment reassesses it first."
+    ]
   }
 };
 var agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined;
@@ -1809,6 +1851,8 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "intent show": {
       const found = yield* show2(context, id === "" ? {} : { id });
+      if (booleanFlag(call.args, "status"))
+        return new Bare(found.status === undefined ? "no status recorded" : found.status.trimEnd());
       const notes = (yield* readNotes(call.env).pipe(orElseSucceed(() => []))).filter((note) => note.intent === found.id).map(({ id: note, text, path }) => ({ id: note, text, path: path ?? "" }));
       return {
         ...intentView(found, found.links, found.spend),
@@ -2067,8 +2111,10 @@ var coreCommand = (name) => (call) => gen(function* () {
       const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip });
       return notice === undefined ? view : { ...view, notice };
     }
-    case "reconcile":
-      return reconcileRows(yield* reconcile(context, {}), wordsFor(host, call.env));
+    case "reconcile": {
+      const project = yield* reconcileSnapshot(context, {});
+      return reconcileRows(project.assignments, wordsFor(host, call.env), project.intents);
+    }
     case "state mode": {
       const given = call.args.positionals[0];
       const scope = yield* choiceFlag(StateScope, "scope", stringFlag(call.args, "scope") ?? "user", USAGES.stateMode);
@@ -2852,7 +2898,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/1yhpmcx2.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/7fc5k2jy.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3844,12 +3890,13 @@ var INTENT_COMMANDS = [
   },
   {
     path: ["intent", "show"],
-    usage: "intent show [id]",
+    usage: "intent show [id] [--status]",
     summary: "Show an Intent: the one named, else the one in use",
     notes: [
+      "--status prints only the status with real line breaks, without the rest of the Intent",
       "`spend` sums what its agents used, as measured when their Assignments closed: tokens, calls and the API-equivalent cost (list prices, not a bill)"
     ],
-    flags: {},
+    flags: { status: "boolean" },
     positionals: 1,
     optional: true,
     core: true,
@@ -4057,8 +4104,35 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 import { tmpdir as tmpdir2 } from "os";
 import { dirname as dirname4, resolve as resolve2 } from "path";
 
+import { existsSync, readFileSync } from "fs";
+import { join as join9 } from "path";
+var LIMITS = ["TasksMax=4096", "MemoryMax=75%", "MemorySwapMax=0"];
+var underUserSystemd = () => existsSync("/proc/self/cgroup") && /\/user@\d+\.service\//.test(readFileSync("/proc/self/cgroup", "utf8"));
+var withCeiling = (argv, call) => {
+  const [program = ""] = argv;
+  const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
+  if (process.platform !== "linux" || XDG_RUNTIME_DIR === "")
+    return argv;
+  if (!existsSync(join9(XDG_RUNTIME_DIR, "systemd", "private")) || !underUserSystemd())
+    return argv;
+  const systemd = which("systemd-run", { PATH });
+  if (systemd === null || which(program, { PATH, cwd: call.cwd }) === null)
+    return argv;
+  return [
+    systemd,
+    "--user",
+    "--scope",
+    "--quiet",
+    "--collect",
+    "--slice-inherit",
+    ...LIMITS.flatMap((limit) => ["-p", limit]),
+    "--",
+    ...argv
+  ];
+};
+
 import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
-import { join as join9, win32 } from "path";
+import { join as join10, win32 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -4083,7 +4157,7 @@ var VENDORS = {
 };
 var kernelCards = (folder) => gen(function* () {
   const entries = yield* tryPromise(() => readdir2(folder)).pipe(orElseSucceed(() => []));
-  const read = (entry, file) => tryPromise(() => readFile3(join9(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const read = (entry, file) => tryPromise(() => readFile3(join10(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
   const figure = (text) => text === "" ? undefined : Number(text);
   const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
     const vendor = yield* read(entry, "vendor");
@@ -4324,6 +4398,7 @@ var leaseRun = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
+    "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
@@ -4351,13 +4426,14 @@ var leaseRun = {
     });
     const run = (lease, group) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
+      const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env });
       const onStart = first || switches.has("measure") ? undefined : giveWay;
-      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), {
+      return call.surface === "agent" ? spawn(command[0] ?? "", command.slice(1), {
         cwd: call.cwd,
         env,
         ...onStart === undefined ? {} : { onStart }
       }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env, onStart }, group).pipe(map3((code) => new Verbatim("", "", code)));
+`, 127)))) : inherited(command, { cwd: call.cwd, env, onStart }, group).pipe(map3((code) => new Verbatim("", "", code)));
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
@@ -4589,7 +4665,7 @@ var OVERVIEW_COMMANDS = [
   {
     path: ["status"],
     usage: "status",
-    summary: "Summarize the open Intents and the work waiting on the root: the Running and unaccepted Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
+    summary: "Summarize the open Intents and the work waiting on the root: the Running, unaccepted and stale Ready Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
     notes: [
       "each Intent row also carries `spend` once an Assignment of it was measured: the tokens its agents used, their calls and the API-equivalent cost (list prices, not a bill)"
     ],
@@ -4601,7 +4677,7 @@ var OVERVIEW_COMMANDS = [
   {
     path: ["reconcile"],
     usage: "reconcile",
-    summary: "List the Running Assignments with their agent ids, to confirm after a resume",
+    summary: "List the Running Assignments with their agent ids and stale Ready Assignments from older revisions, to settle after a resume",
     flags: {},
     positionals: 0,
     core: true,
@@ -4652,7 +4728,7 @@ var SETUP_STATUS = {
 };
 
 import { readdir as readdir3 } from "fs/promises";
-import { join as join10 } from "path";
+import { join as join11 } from "path";
 var RepoInfo = Struct({
   fork: Boolean2,
   permissions: optionalKey(Struct({ admin: optionalKey(Boolean2) }))
@@ -4739,7 +4815,7 @@ var scanDir = (dir, prefix, root) => tryPromise({
     return;
   }
 }).pipe(map3((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed(() => []));
-var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join10(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
+var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join11(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
 var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
 var unsettledOptions = (branch, cloud, flag) => [
   {
@@ -5588,11 +5664,13 @@ var refuseBadId = ([group, action], id) => {
 };
 var showHelp = (commands, agent, surface, profile, env, path = []) => {
   const words = wordsFor(agent, env);
+  const detailed = commands.length === 1 && commands[0]?.path.length === path.length;
   if (surface === "agent" && profile.agent !== undefined) {
     const inputHelp = profile.agent.help;
     return toon({
       usage: path.length === 0 ? "holyagent-cli <command> [flags]" : `holyagent-cli ${path.join(" ")} --help`,
-      commands: commands.map((command) => agentCommandHelp(command, words, path.length > 0, inputHelp)),
+      commands: commands.map((command) => agentCommandHelp(command, words, detailed, inputHelp)),
+      ...path.length > 0 && !detailed && commands.length > 0 ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] } : {},
       ...path.length === 0 ? {
         notes: [
           "Run holyagent-cli help <command> for its flags.",
@@ -5602,7 +5680,15 @@ var showHelp = (commands, agent, surface, profile, env, path = []) => {
       } : {}
     });
   }
-  const output = path.length === 0 ? topHelp(commands, words, surface) : commands.map((command) => surface === "public" && profile.publicView !== undefined ? profile.publicView.commandHelp(forWords(command, words)) : help(command, words)).join(`
+  const output = path.length === 0 ? topHelp(commands, words, surface) : [
+    ...commands.map((command) => {
+      const resolved = forWords(command, words);
+      if (!detailed)
+        return `${resolved.usage}  ${resolved.summary}`;
+      return surface === "public" && profile.publicView !== undefined ? profile.publicView.commandHelp(resolved) : help(command, words);
+    }),
+    ...detailed ? [] : [`Run holyagent help ${path.join(" ")} <command> for details.`]
+  ].join(`
 `);
   return { stdout: `${output}
 `, stderr: "", code: 0 };

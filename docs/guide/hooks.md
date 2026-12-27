@@ -94,9 +94,9 @@ It misses one case. After `git switch -c` in a clone that started on the assigne
 
 The whole text stays within 9,400 characters (`CONTEXT_BUDGET` in `packages/runtime/src/cli/sessioncontext.ts`). Claude Code cuts at 10,000 without saying so.
 
-When it does not fit, the list from other sessions shrinks first, to 5, 3, 1 and then 0 rows. Then the status shrinks: 10 rows of 200 characters, 5 of 120, 3 of 80, 1 of 60, then only counts. A `+N more` line says what was left out. An Intent's status gets twice the length of an objective.
+When it does not fit, the list from other sessions shrinks first, to 5, 3, 1 and then 0 rows. Then the status shrinks: 10 rows (200-character objectives, 1,200-character status), 5 (120, 800), 3 (80, 600), 1 (60, 400), then only counts. The active Intent is placed first so slicing keeps it and its status ahead of other Intents. A `+N more` line says what was left out.
 
-Requirements stay whole for as long as the status can still shrink. After that, the first ones that fit are kept, with a `+N more requirements` line that names `holyagent-cli intent show`. A test keeps at least 1,000 characters free for the status in the worst case.
+Requirements stay whole while the status shrinks. When the active Intent has a status, requirements trim (keeping the first ones that fit, with a `+N more requirements` line that names `holyagent-cli intent show`) before the active Intent drops to counts only; without one, they trim after the status reaches counts only. A test keeps at least 1,000 characters free for the status in the worst case.
 
 ### On other agents
 
