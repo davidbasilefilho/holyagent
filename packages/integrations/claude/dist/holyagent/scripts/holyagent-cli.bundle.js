@@ -221,6 +221,7 @@ import {
   fileExists2,
   readStdin,
   spawnProcess,
+  which,
   mainScript
 } from "./chunks/7bsqvv30.js";
 import {
@@ -4033,8 +4034,34 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 import { tmpdir as tmpdir2 } from "os";
 import { dirname as dirname4, resolve as resolve2 } from "path";
 
+import { existsSync } from "fs";
+import { join as join8 } from "path";
+var LIMITS = ["TasksMax=4096", "MemoryMax=75%", "MemorySwapMax=0"];
+var withCeiling = (argv, call) => {
+  const [program = ""] = argv;
+  const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
+  if (process.platform !== "linux" || XDG_RUNTIME_DIR === "")
+    return argv;
+  if (!existsSync(join8(XDG_RUNTIME_DIR, "systemd", "private")))
+    return argv;
+  const systemd = which("systemd-run", { PATH });
+  if (systemd === null || which(program, { PATH, cwd: call.cwd }) === null)
+    return argv;
+  return [
+    systemd,
+    "--user",
+    "--scope",
+    "--quiet",
+    "--collect",
+    "--slice-inherit",
+    ...LIMITS.flatMap((limit) => ["-p", limit]),
+    "--",
+    ...argv
+  ];
+};
+
 import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
-import { join as join8, win32 } from "path";
+import { join as join9, win32 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -4059,7 +4086,7 @@ var VENDORS = {
 };
 var kernelCards = (folder) => gen(function* () {
   const entries = yield* tryPromise(() => readdir2(folder)).pipe(orElseSucceed(() => []));
-  const read = (entry, file) => tryPromise(() => readFile3(join8(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const read = (entry, file) => tryPromise(() => readFile3(join9(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
   const figure = (text) => text === "" ? undefined : Number(text);
   const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
     const vendor = yield* read(entry, "vendor");
@@ -4300,6 +4327,7 @@ var leaseRun = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
+    "on Linux with systemd the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
@@ -4327,13 +4355,14 @@ var leaseRun = {
     });
     const run = (lease, group) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
+      const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env });
       const onStart = first || switches.has("measure") ? undefined : giveWay;
-      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), {
+      return call.surface === "agent" ? spawn(command[0] ?? "", command.slice(1), {
         cwd: call.cwd,
         env,
         ...onStart === undefined ? {} : { onStart }
       }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env, onStart }, group).pipe(map3((code) => new Verbatim("", "", code)));
+`, 127)))) : inherited(command, { cwd: call.cwd, env, onStart }, group).pipe(map3((code) => new Verbatim("", "", code)));
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
@@ -4628,7 +4657,7 @@ var SETUP_STATUS = {
 };
 
 import { readdir as readdir3 } from "fs/promises";
-import { join as join9 } from "path";
+import { join as join10 } from "path";
 var RepoInfo = Struct({
   fork: Boolean2,
   permissions: optionalKey(Struct({ admin: optionalKey(Boolean2) }))
@@ -4715,7 +4744,7 @@ var scanDir = (dir, prefix, root) => tryPromise({
     return;
   }
 }).pipe(map3((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed(() => []));
-var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join9(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
+var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join10(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
 var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
 var unsettledOptions = (branch, cloud, flag) => [
   {
