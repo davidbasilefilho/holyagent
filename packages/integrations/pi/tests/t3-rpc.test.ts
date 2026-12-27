@@ -225,6 +225,8 @@ const drive = async (env: Record<string, string | undefined>, events: ReadonlyAr
         if (key === "ui") return recorded.ui
         // The auto-review gate reads the active model's provider; no model keeps it inert.
         if (key === "model") return undefined
+        // The time of the last reply is read before each run; these sessions have none.
+        if (key === "sessionManager") return { getBranch: () => [] }
         touched.push(String(key))
         throw new Error(`the extension used ctx.${String(key)}`)
       },

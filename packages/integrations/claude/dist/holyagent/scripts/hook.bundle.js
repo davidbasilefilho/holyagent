@@ -30409,6 +30409,7 @@ var Payload = Struct({
   agent_id: optionalKey2(String6),
   cwd: optionalKey2(String6),
   session_id: optionalKey2(String6),
+  transcript_path: optionalKey2(Unknown2),
   hook_event_name: optionalKey2(String6),
   source: optionalKey2(String6),
   permission_mode: optionalKey2(Unknown2),
@@ -30421,6 +30422,29 @@ var Payload = Struct({
 init_platform();
 import { dirname as dirname22, join as join42 } from "path";
 init_dist();
+
+var ELAPSED_MS = 5 * 60000;
+var MINUTE = 60000;
+var counted = (count, unit) => `${count} ${unit}${count === 1 ? "" : "s"}`;
+var spanText = (ms) => {
+  const minutes = Math.floor(ms / MINUTE);
+  const units = [
+    counted(Math.floor(minutes / 1440), "day"),
+    counted(Math.floor(minutes / 60) % 24, "hour"),
+    counted(minutes % 60, "minute")
+  ];
+  const first = units.findIndex((text) => !text.startsWith("0 "));
+  return first === -1 ? units[2] : units.slice(first, first + 2).filter((text) => !text.startsWith("0 ")).join(" ");
+};
+var two = (value) => String(value).padStart(2, "0");
+var clockText = (at) => {
+  const date = new Date(at);
+  const offset = -date.getTimezoneOffset();
+  const from = Math.abs(offset);
+  const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  return `${day} ${two(date.getHours())}:${two(date.getMinutes())} (UTC${offset < 0 ? "-" : "+"}${two(Math.floor(from / 60))}:${two(from % 60)})`;
+};
+var pauseLine = (repliedAt, now) => repliedAt === undefined || !(now - repliedAt >= ELAPSED_MS) ? undefined : `it is ${clockText(now)}, ${spanText(now - repliedAt)} after your last reply. What you saw before then may have changed.`;
 
 init_platform();
 init_dist();
@@ -30616,6 +30640,27 @@ var versionNoticeFor = (sessionId, env) => gen2(function* () {
 }).pipe(orElseSucceed2(() => {
   return;
 }));
+var TRANSCRIPT_TAIL = 256 * 1024;
+var Reply = fromJsonString2(Struct({ type: Literal2("assistant"), timestamp: String6 }));
+var lastReply = (tail) => {
+  for (const line of tail.split(`
+`).toReversed()) {
+    if (!line.includes('"assistant"'))
+      continue;
+    const entry = getOrUndefined(decodeUnknownOption2(Reply)(line));
+    if (entry !== undefined)
+      return Date.parse(entry.timestamp);
+  }
+  return;
+};
+var pauseNoticeFor = (transcript) => typeof transcript !== "string" || transcript === "" ? succeed6(undefined) : gen2(function* () {
+  const size = yield* sync2(() => fileSize(transcript));
+  const bytes = yield* tryPromise2(() => readByteRange(transcript, Math.max(0, size - TRANSCRIPT_TAIL), size));
+  const line = pauseLine(lastReply(new TextDecoder().decode(bytes)), yield* currentTimeMillis2);
+  return line === undefined ? undefined : `holyagent: ${line}`;
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
 var rootRulesReply = (payload, env) => {
   const core = rootCore(payload, env);
   const event = payload.hook_event_name;
@@ -30625,8 +30670,11 @@ var rootRulesReply = (payload, env) => {
     return succeed6("");
   return gen2(function* () {
     const rules = core !== undefined && (yield* claimRulesDelivery(sessionId).pipe(orElseSucceed2(() => false))) ? core : undefined;
-    const update = event === "UserPromptSubmit" ? yield* versionNoticeFor(sessionId, env) : undefined;
-    return rules !== undefined ? reply(event, bareContext(rules, cloud, update)) : update === undefined ? "" : reply(event, update);
+    const notices = event === "UserPromptSubmit" ? [yield* pauseNoticeFor(payload.transcript_path), yield* versionNoticeFor(sessionId, env)] : [];
+    const notice = notices.filter((text) => text !== undefined).join(`
+
+`) || undefined;
+    return rules !== undefined ? reply(event, bareContext(rules, cloud, notice)) : notice === undefined ? "" : reply(event, notice);
   });
 };
 
@@ -38035,7 +38083,7 @@ var HOOK_COMMANDS = [
     const recordStarted = isSessionId(payload.session_id) ? recordStartedVersion(payload.session_id, cachePlace(call.env.CLAUDE_PLUGIN_ROOT)?.folder ?? BUNDLED_VERSION).pipe(ignore2) : void_3;
     return recordStarted.pipe(andThen2(rootFileReadable(call.env)), flatMap2((readable) => start(rootCore(payload, call.env, !readable), readable)));
   }),
-  hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root whose plugin did not change", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
+  hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
   hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
     prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
     type: payload.tool_input?.subagent_type,

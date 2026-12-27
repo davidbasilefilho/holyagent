@@ -166,6 +166,14 @@ The text has the same size limit as in Claude Code. If the requirements do not f
 
 Reading the records has a deadline of ten seconds in all and eight per command. A command that is stopped gets 2 s to exit.
 
+The model also learns of three things that Pi shows only to you:
+
+- **A pause.** A message five minutes or more after the last reply arrives with the time and the length of the pause.
+- **A slow call.** The result of a call that ran for five minutes or more ends with how long it took.
+- **The context.** When another 10% of the context window has filled, the next result ends with how much is used, for example `42k of the 200k tokens of context are used`.
+
+The last two go at the end of a tool's result, so what was sent before stays the same and the cache stays valid. A specialist gets them too.
+
 ### Notices you may see
 
 - **`holyagent: ...`** reports a command that failed or timed out, or a config file with a mistake. The extension never breaks Pi over it.

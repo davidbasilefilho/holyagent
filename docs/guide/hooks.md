@@ -10,7 +10,7 @@ You do not set them up. They come with the plugin and need only [Bun](../install
 | [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work that is still marked as running               |
 | [`agent-launch`](#agent-launch)        | After the `Agent` tool                                        | Records which agent took an Assignment                        |
 | [`workflow`](#workflow)                | Before the `Workflow` tool                                    | Skips the permission prompt for a script it has checked       |
-| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them at its start    |
+| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them, and the time   |
 | [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                | Remembers child sessions, so the stop reminder waits for them |
 
 No hook stands between a shell command and its run. They add context, record something or allow a checked workflow.
@@ -296,6 +296,16 @@ Claude Code installs each copy in its own folder, `<claude>/plugins/cache/<marke
 The check takes about 0.2 ms, next to about 50 ms to start Bun. It uses no network and no Git.
 
 **On Pi**, the extension compares its version with the `package.json` of its own folder and shows you the same text as a notice ([pi/extensions.md](../pi/extensions.md#the-extension-entry)). **On Codex** there is no notice.
+
+### When you come back after a while
+
+Claude Code does not tell the agent how long you were away. When your message comes five minutes or more after the agent's last reply, the hook says so, because a check, a file or another session may have moved on since:
+
+```text
+holyagent: it is 2026-12-27 14:33 (UTC-03:00), 3 hours 5 minutes after your last reply. What you saw before then may have changed.
+```
+
+The time is the one on the machine that runs Claude Code, which in a cloud session is usually UTC. The last reply comes from the end of the session's own transcript, so nothing is stored. The root gets this line too, and a shorter pause adds nothing.
 
 ### Details for maintainers
 

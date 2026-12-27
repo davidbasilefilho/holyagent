@@ -141,6 +141,10 @@ const EXISTING_COVERAGE = {
       section: "root/delegating.md",
       phrase: "Delegate when the work splits into independent pieces",
     },
+    "R-KEEP-GOING": {
+      section: "root/user-messages.md",
+      phrase: "so both advance",
+    },
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
@@ -496,6 +500,10 @@ const EXISTING_COVERAGE = {
       section: "root/delegating.md",
       phrase: "Delegate when the work splits into independent pieces",
     },
+    "R-KEEP-GOING": {
+      section: "root/user-messages.md",
+      phrase: "so both advance",
+    },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-WAKE": {
@@ -849,6 +857,10 @@ const EXISTING_COVERAGE = {
     "R-DELEGATE": {
       section: "root/delegating.md",
       phrase: "Delegate when the work splits into independent pieces",
+    },
+    "R-KEEP-GOING": {
+      section: "root/user-messages.md",
+      phrase: "so both advance",
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
@@ -1869,6 +1881,10 @@ const REVISED: Readonly<
       section: "root/delegating.md",
       phrase: "Delegate when the work splits into independent pieces",
     },
+    "R-KEEP-GOING": {
+      section: "root/user-messages.md",
+      phrase: "so both advance",
+    },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
@@ -1973,6 +1989,10 @@ const REVISED: Readonly<
       section: "root/delegating.md",
       phrase: "Delegate when the work splits into independent pieces",
     },
+    "R-KEEP-GOING": {
+      section: "root/user-messages.md",
+      phrase: "so both advance",
+    },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
@@ -2066,6 +2086,10 @@ const REVISED: Readonly<
     "R-DELEGATE": {
       section: "root/delegating.md",
       phrase: "Delegate when the work splits into independent pieces",
+    },
+    "R-KEEP-GOING": {
+      section: "root/user-messages.md",
+      phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
@@ -2164,6 +2188,10 @@ const REVISED: Readonly<
     "R-DELEGATE": {
       section: "root/delegating.md",
       phrase: "Delegate when the work splits into independent pieces",
+    },
+    "R-KEEP-GOING": {
+      section: "root/user-messages.md",
+      phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
@@ -2964,6 +2992,10 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-DELEGATE": {
       section: "root/delegating.md",
       phrase: "one specialist, several or none can each be right",
+    },
+    "R-KEEP-GOING": {
+      section: "root/user-messages.md",
+      phrase: "so both advance",
     },
     "R-S-CONTEXT": {
       section: "specialist/working.md",
