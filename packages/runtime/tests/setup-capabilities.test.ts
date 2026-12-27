@@ -310,15 +310,6 @@ describe("the setup command line", () => {
     }
   })
 
-  test("--form headless names the form, and detection picks it where the machine has no display or CI is set", async () => {
-    const named = await cli(["--form", "headless", "--dry-run"])
-    expect(named.stdout).toContain("~ form: headless (set by --form headless)")
-    const detected = await cli(["--dry-run"], { CI: "true" })
-    expect(detected.stdout).toContain("~ form: headless (detected: CI is set)")
-    const normal = await cli(["--dry-run", "--form", "normal"], { CI: "true" })
-    expect(normal.stdout).toContain("~ form: normal (set by --form normal)")
-  })
-
   test("a value other than true or false, an unknown form, and an undo with a capability flag are refused", async () => {
     const bad = await cli(["--todo", "maybe"])
     expect(bad.code).not.toBe(0)

@@ -257,11 +257,7 @@ The automated tests replay made-up T3 traffic. They do not start T3 Code or sign
 
 ## Tests
 
-The tests replay `pi --mode rpc` traffic that we wrote from T3's launch code and Pi's types. It was not recorded from T3. They run in the existing `check` and `windows` jobs and check that HolyAgent uses only `select`, `confirm`, `input`, `editor`, `notify` and `setStatus`, and never `setWidget`, `custom()` or `setTitle`.
-
-`t3.test.ts` and `extension.test.ts` in `packages/integrations/pi/tests` cover the detection of T3, the access mode, the active tools and the refused calls. The fixture of a specialist that finishes late only documents what we assume.
-
-A Pi update can make a replay fail. Then [write the traffic again](../maintain/development.md#re-recording-the-pi-fixtures).
+`t3.test.ts` and `extension.test.ts` in `packages/integrations/pi/tests` cover the detection of T3, the access mode, the active tools and the refused calls.
 
 ## Sources
 

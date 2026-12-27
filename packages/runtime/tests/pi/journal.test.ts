@@ -2,15 +2,12 @@ import { describe, expect, test } from "bun:test"
 
 import {
   agentRecordIn,
-  assignmentStatusOf,
   decodePiJournal,
   journalKey,
   matchJournal,
   outcomeOfRecord,
   type PiAgentRecord,
-  type PiAssignmentStatus,
   type PiJournalEntry,
-  type PiOutcome,
   piRecordReport,
 } from "@holyagent/core/pi/journal.ts"
 import { Effect } from "effect"
@@ -201,6 +198,10 @@ describe("agent records", () => {
       ended: "aborted",
       status: "failed",
     })
+    expect(await ended({ status: "stopped" })).toMatchObject({
+      ended: "stopped",
+      status: "interrupted",
+    })
     expect(await ended({ status: "running" })).toMatchObject({ ended: "exit", status: "failed" })
   })
 
@@ -227,22 +228,7 @@ describe("agent records", () => {
   })
 })
 
-describe("assignmentStatusOf", () => {
-  const cases: ReadonlyArray<
-    readonly [PiOutcome, PiAssignmentStatus["status"], PiAssignmentStatus["close"]]
-  > = [
-    ["ok", "done", "success"],
-    ["error", "failed", "errored"],
-    ["length", "failed", "errored"],
-    ["empty", "failed", "errored"],
-    ["exit", "failed", "errored"],
-    ["aborted", "failed", "errored"],
-    ["stopped", "interrupted", "stopped"],
-  ]
-  test.each(cases)("%s is %s, closed as %s", (outcome, status, close) => {
-    expect(assignmentStatusOf(outcome)).toEqual({ status, close })
-  })
-
+describe("outcomeOfRecord", () => {
   test("maps the package's record statuses", () => {
     const of = (status: PiAgentRecord["status"], result?: string) =>
       outcomeOfRecord({

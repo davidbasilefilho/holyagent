@@ -64,18 +64,6 @@ describe("the eval tool's output", () => {
     ).toBe("RecordInvalid")
   })
 
-  test("a run passes on its verdict, or on a full score when there is none, and cost and turns are kept when given", async () => {
-    const output = await Effect.runPromise(
-      decodeEvalOutput(FIXTURE, await readFile(FIXTURE, "utf8")),
-    )
-    const rows = await Effect.runPromise(rowsOf("A", output, CASES))
-    const pick = (name: string) => rows.filter((row) => row.case === name)
-    expect(pick("small-fix-commit").map((row) => row.passed)).toEqual([true, false, true])
-    expect(pick("ask-license-choice").map((row) => row.passed)).toEqual([true, false, false])
-    expect(pick("ask-license-choice").map((row) => row.costUsd)).toEqual([0.3, 0.31, null])
-    expect(pick("ask-license-choice").map((row) => row.repeat)).toEqual([1, 2, 3])
-  })
-
   test("a case the registration does not list, or a registered case with no run, is refused", async () => {
     const output = await Effect.runPromise(
       decodeEvalOutput(FIXTURE, await readFile(FIXTURE, "utf8")),

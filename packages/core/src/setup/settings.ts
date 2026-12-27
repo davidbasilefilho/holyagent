@@ -40,7 +40,7 @@ export const SYNCED_PLUGIN_ID = `${MARKETPLACE.name}@synced`
 
 /**
  * The plugin entries a claude.ai cloud session needs for `channel`. `latest` and no channel need
- * none: claude.ai syncs the plugin itself, from main. `dev` and an exact version point the
+ * none: claude.ai syncs the plugin itself, from main. `next`, `dev` and an exact version point the
  * marketplace at that git ref ({@link pluginRef}) and enable its plugin in place of the synced
  * copy, which `enabledPlugins` switches off so that the two do not load side by side. The claude.ai
  * account route cannot pin a ref (its plugin settings page accepts only `owner/repo` or a Git URL),
@@ -95,10 +95,10 @@ const cloudSetupCommand = (harness: "claude" | "codex"): string =>
  * failure is seen without a pin. Nothing records or reports a Codex Cloud run, so its line has no
  * `|| true` and a failed `bunx` fails the Install script, where its log shows it.
  *
- * `channel` is the release the person chose: `latest`, `dev` or an exact version. Without one the
- * line runs `latest` (the recommended default) and carries no `--channel`. With one it runs that
- * release and states the answer as `--channel`, so the run records it whatever bunx does with its
- * environment. `flags` are the other saved answers, such as the telemetry flags.
+ * `channel` is the release the person chose: `latest`, `next`, `dev` or an exact version. Without
+ * one the line runs `latest` (the recommended default) and carries no `--channel`. With one it runs
+ * that release and states the answer as `--channel`, so the run records it whatever bunx does with
+ * its environment. `flags` are the other saved answers, such as the telemetry flags.
  */
 export const cloudSetupLine = (
   harness: "claude" | "codex",
@@ -298,7 +298,7 @@ const CONTEXT_LEFT_VARIABLE = "CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT"
  * user said how long to keep their history. {@link CONTEXT_LEFT_VARIABLE} stays out of the
  * project's shared settings. In a claude.ai cloud session (`cloud`) the marketplace and plugin
  * entries follow the release `channel` the person chose: `latest`, or none, leaves them out,
- * because claude.ai syncs the plugin itself from main; `dev` or an exact version writes
+ * because claude.ai syncs the plugin itself from main; `next`, `dev` or an exact version writes
  * {@link cloudPluginDefaults}, which load that release's plugin instead. For the project's shared
  * settings (`shared`) the compaction defaults are written only once the user answered
  * `choices.compaction` with `apply`, since they change compaction for everyone who works in the
@@ -528,8 +528,8 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
    */
   readonly cloud?: boolean
   /**
-   * The release channel the person chose, for a cloud session's plugin entries: `dev` or an exact
-   * version writes them, `latest` or none leaves them to claude.ai.
+   * The release channel the person chose, for a cloud session's plugin entries: `next`, `dev` or an
+   * exact version writes them, `latest` or none leaves them to claude.ai.
    */
   readonly channel?: string
   /**

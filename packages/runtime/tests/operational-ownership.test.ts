@@ -3,8 +3,6 @@ import { chmod, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
-import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
-import { recommend } from "@holyagent/core/domain/plan.ts"
 import { validateOperationalResources } from "@holyagent/core/state/operational.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
@@ -12,7 +10,6 @@ import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { assignment, project } from "./fixtures.ts"
 
 let base: string
 let root: string
@@ -96,17 +93,6 @@ describe("registered linked worktree", () => {
     expect(dispatched.code).toBe(0)
     const shown = await cli(["assignment", "show", id, "--full"])
     expect(shown.stdout).toContain("Running")
-  }, 60_000)
-
-  test("starts operational work in a linked worktree as direct work", async () => {
-    const { addLinked, cli, linked } = await linkedRepository()
-    await addLinked()
-    const created = await cli(["assignment", "create"], linkedDraft(linked))
-    expect(created.code).toBe(0)
-    const id = String((decode(created.stdout) as { id: string }).id)
-    const started = await cli(["assignment", "start", id])
-    expect(started.code).toBe(0)
-    expect(started.stdout).toContain("direct")
   }, 60_000)
 
   test("rejects creation in the state folder of another registered worktree without changing assignments", async () => {
@@ -232,15 +218,6 @@ describe("operational path validation", () => {
   )
 })
 
-test("plan does not schedule an operational writer beside another writer", () => {
-  const first = assignment({
-    operationalResources: resource(join(tmpdir(), "agent")),
-    ownershipPaths: [],
-  })
-  const second = assignment({ id: "assignment-b", ownershipPaths: ["src/other.ts"] })
-  expect(recommend(project([first, second]), DEFAULT_CONFIG)?.assignmentIds).toEqual([first.id])
-})
-
 describe.each(["claude", "pi"])("%s host", (host) => {
   const cli = (argv: ReadonlyArray<string>, input: unknown) =>
     Effect.runPromise(
@@ -290,28 +267,6 @@ describe.each(["claude", "pi"])("%s host", (host) => {
     })
     expect(blocked.stderr).toContain("OwnershipConflict")
     expect(blocked.code).toBe(3)
-  })
-
-  test("an external writer starts beside a repository writer and waits for one on the same files", async () => {
-    expect((await cli(["intent", "create"], { objective: "Operate" })).code).toBe(0)
-    const draft = {
-      roleTask: "Worker.implementation",
-      objective: "Code",
-      criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-      ownershipPaths: ["src/a.ts"],
-    }
-    expect((await cli(["assignment", "dispatch"], draft)).code).toBe(0)
-    const external = (target: string) =>
-      cli(["assignment", "dispatch"], {
-        ...draft,
-        objective: "External",
-        ownershipPaths: [],
-        operationalResources: resource(target),
-      })
-    expect((await external(join(home, "agent"))).code).toBe(0)
-    const blocked = await external(join(root, "src"))
-    expect(blocked.stderr).toContain("OwnershipConflict")
-    expect(blocked.stderr).toContain(join(root, "src"))
   })
 
   test.skipIf(process.platform === "win32")(

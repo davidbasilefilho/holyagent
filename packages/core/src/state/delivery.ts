@@ -1,12 +1,14 @@
 // `open` with the `wx` flag is the atomic create-if-absent: Bun has no exclusive-create API, and
 // the hooks of parallel tool calls run at the same time, so a check followed by a write could
 // deliver twice.
+import { createHash } from "node:crypto"
 import { lstat, mkdir, open, rm, writeFile } from "node:fs/promises"
 import { tmpdir, userInfo } from "node:os"
 import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import type { DispatchedTask } from "../domain/t3.ts"
 import { readTextPrefix } from "../platform/index.ts"
 import { StateIo } from "./errors.ts"
 import { hasCode, io } from "./files.ts"
@@ -91,27 +93,38 @@ export const markRulesDelivered = (sessionId: string) => create(sessionId).pipe(
  */
 export const claimRulesDelivery = create
 
+/**
+ * Writes a marker that holds text, replacing an earlier one: the file is removed and made again
+ * with the exclusive-create flag, so no write follows a link. Fails when the marker folder is
+ * unusable.
+ */
+const writeMarker = (file: string, text: string) =>
+  ensureMarkers().pipe(
+    Effect.andThen(
+      io(file, () => rm(file, { force: true }).then(() => writeFile(file, text, { flag: "wx" }))),
+    ),
+    Effect.asVoid,
+  )
+
+/** The start of a marker's text, trimmed; undefined when it has none or cannot be read. */
+const readMarker = (file: string, bytes: number): Effect.Effect<string | undefined> =>
+  ensureMarkers().pipe(
+    Effect.andThen(io(file, () => readTextPrefix(file, bytes))),
+    Effect.map((text) => text.trim() || undefined),
+    Effect.orElseSucceed(() => undefined),
+  )
+
 /** The marker that holds the version a session started with, beside the marker of the rules. */
 const startedOf = (sessionId: string) => markerOf(`${sessionId}.started`)
 
 /**
  * Records the HolyAgent version a session runs, in a marker of its own that holds the version as
  * text. A record of an earlier start is replaced, since a resumed session may be a new process that
- * loaded a newer plugin; the file is removed and made again with the exclusive-create flag, so no
- * write follows a link. Fails when the marker folder is unusable. The caller checks the id with
+ * loaded a newer plugin. Fails when the marker folder is unusable. The caller checks the id with
  * {@link isSessionId}.
  */
-export const recordStartedVersion = (sessionId: string, version: string) => {
-  const file = startedOf(sessionId)
-  return ensureMarkers().pipe(
-    Effect.andThen(
-      io(file, () =>
-        rm(file, { force: true }).then(() => writeFile(file, version, { flag: "wx" })),
-      ),
-    ),
-    Effect.asVoid,
-  )
-}
+export const recordStartedVersion = (sessionId: string, version: string) =>
+  writeMarker(startedOf(sessionId), version)
 
 /** The longest record {@link readStartedVersion} reads: a version is far shorter. */
 const STARTED_BYTES = 80
@@ -122,11 +135,25 @@ const STARTED_BYTES = 80
  * {@link STARTED_BYTES} bytes are read, so a file that is not a record costs nothing. The caller
  * checks the id with {@link isSessionId} and the text before it uses it.
  */
-export const readStartedVersion = (sessionId: string): Effect.Effect<string | undefined> => {
-  const file = startedOf(sessionId)
-  return ensureMarkers().pipe(
-    Effect.andThen(io(file, () => readTextPrefix(file, STARTED_BYTES))),
-    Effect.map((text) => text.trim() || undefined),
-    Effect.orElseSucceed(() => undefined),
+export const readStartedVersion = (sessionId: string): Effect.Effect<string | undefined> =>
+  readMarker(startedOf(sessionId), STARTED_BYTES)
+
+/** The marker of a T3 Code thread, whose id is too long and has characters no file name takes. */
+const threadOf = (threadId: string) =>
+  markerOf(`${createHash("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`)
+
+/** The longest record {@link readThreadTask} reads: an agent's name and an Assignment's id. */
+const THREAD_BYTES = 200
+
+/** Records the Assignment a T3 Code thread was opened for, so its later events know the thread. */
+export const recordThreadTask = (threadId: string, task: DispatchedTask) =>
+  writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`)
+
+/** The Assignment {@link recordThreadTask} stored for a T3 Code thread; undefined with none. */
+export const readThreadTask = (threadId: string): Effect.Effect<DispatchedTask | undefined> =>
+  readMarker(threadOf(threadId), THREAD_BYTES).pipe(
+    Effect.map((text) => {
+      const [agent, assignmentId] = text?.split(" ") ?? []
+      return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId }
+    }),
   )
-}

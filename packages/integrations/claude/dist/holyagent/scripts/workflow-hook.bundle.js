@@ -8361,6 +8361,8 @@ var Payload = Struct({
   transcript_path: optionalKey2(Unknown2),
   hook_event_name: optionalKey2(String5),
   source: optionalKey2(String5),
+  prompt: optionalKey2(String5),
+  last_assistant_message: optionalKey2(Unknown2),
   permission_mode: optionalKey2(Unknown2),
   tool_response: optionalKey2(Unknown2),
   stop_hook_active: optionalKey2(Unknown2),

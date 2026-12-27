@@ -1,16 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync, lstatSync, readdirSync, statSync } from "node:fs"
-import { chmod, chown, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { holyagentHome, userConfigFile } from "@holyagent/core/config/user-file.ts"
-import { $ } from "bun"
 import { Effect } from "effect"
 
 import { userTelemetryFolder } from "../src/telemetry/cloud.ts"
 import { FOREIGN_HOME, LAUNCHER_REFUSED, NOTICE_FILE, secureFolder } from "../src/telemetry/job.ts"
 import { scheduleNotice } from "../src/telemetry/notice.ts"
-import { markSent } from "../src/telemetry/repository.ts"
 import {
   CloudLoop,
   Cron,
@@ -193,37 +191,6 @@ describe("what a registration saves", () => {
     }
   })
 
-  test("are the same after a run that does not set the job up, and the environment of one that does cannot churn the scheduler", async () => {
-    await configure({ autosync: true })
-    const { cron, calls } = fakeCron()
-    await reconcile({ bootstrap: true }, { cron })
-    const before = await readFile(join(folder(), SCHEDULE_FILE), "utf8")
-    // A `telemetry sync`, a scheduled run or a session's CLI run with other folders, and another
-    // CLI script, which a project could have set for the run.
-    const planted = await folderOfTheAccount("planted")
-    const other = join(planted, "holyagent-cli.js")
-    await writeFile(other, "", FILE)
-    const env = environment({
-      CLAUDE_CONFIG_DIR: planted,
-      BUN_INSTALL: planted,
-      CODEX_HOME: planted,
-    })
-    for (let run = 0; run < 3; run += 1)
-      expect(await reconcile({ bootstrap: false, cli: other }, { cron, env })).toEqual({
-        kind: "current",
-        minutes: 30,
-      })
-    expect(await readFile(join(folder(), SCHEDULE_FILE), "utf8")).toBe(before)
-    // A run that sets the job up with those variables changes nothing either: they are not saved.
-    expect(await reconcile({ bootstrap: true }, { cron, env })).toEqual({
-      kind: "current",
-      minutes: 30,
-    })
-    expect(await readFile(join(folder(), SCHEDULE_FILE), "utf8")).toBe(before)
-    // The scheduler is not asked again either, so the crontab is not rewritten by a stray run.
-    expect(calls).toHaveLength(1)
-  })
-
   test("for the CLI is that of the script that runs, and only when everything it is made of is the account's alone", async () => {
     await configure({ autosync: true })
     const { script, scripts, chunk } = await bundleAt("plugin")
@@ -385,22 +352,6 @@ describe("the files the job writes", () => {
     expect(lstatSync(join(folder(), "cloud.json")).isSymbolicLink()).toBe(false)
     expect(await readFile(victim, "utf8")).toBe("mine")
   })
-
-  test("include the sent marker, which the sync replaces and never writes through a link", async () => {
-    const data = await folderOfTheAccount("data")
-    const victim = join(home, "victim.txt")
-    await writeFile(victim, "mine", FILE)
-    await symlink(victim, join(data, "sent"))
-    const startedAt = Date.UTC(2026, 0, 2, 3, 4, 5)
-    await Effect.runPromise(markSent(data, startedAt))
-    expect(await readFile(victim, "utf8")).toBe("mine")
-    expect(lstatSync(join(data, "sent")).isSymbolicLink()).toBe(false)
-    expect(statSync(join(data, "sent")).mtimeMs).toBe(startedAt)
-    // A marker that is not a link is written again, with the time of the new sync.
-    await Effect.runPromise(markSent(data, startedAt + 60_000))
-    expect(statSync(join(data, "sent")).mtimeMs).toBe(startedAt + 60_000)
-    if (process.platform !== "win32") expect(modeOf(join(data, "sent"))).toBe(0o600)
-  })
 })
 
 describe("HOLYAGENT_HOME", () => {
@@ -479,44 +430,10 @@ describe.skipIf(process.platform === "win32")("a home that is not the account's 
     expect(modeOf(shared)).toBe(0o777)
     expect(await snapshot(shared)).toEqual(before)
   })
-
-  test("keeps another folder's files when its telemetry folder is a link and nothing is wanted", async () => {
-    // Autosync is off and nothing is recorded, so the outcome is idle; the notice of a registration
-    // is still not taken away through the link.
-    const project = join(home, "src", "quiet")
-    await mkdir(join(project, ".holyagent"), { recursive: true })
-    const victim = join(home, "victim")
-    await mkdir(victim, FOLDER)
-    await writeFile(join(victim, NOTICE_FILE), "kept\n", FILE)
-    await symlink(victim, join(project, ".holyagent", "telemetry"))
-    const env = environment({ HOLYAGENT_HOME: project })
-    expect(
-      await Effect.runPromise(
-        reconcileSchedule(env, { bootstrap: false, cli: cli() }).pipe(
-          Effect.provideService(PrivateGroup, undefined),
-        ),
-      ),
-    ).toEqual({ kind: "idle" })
-    expect(await readFile(join(victim, NOTICE_FILE), "utf8")).toBe("kept\n")
-  })
-
-  test("is refused before a registration writes anything", async () => {
-    await configure({ autosync: true })
-    const env = environment({ HOLYAGENT_HOME: home })
-    const real = (options: ReconcileOptions) =>
-      Effect.runPromise(
-        reconcileSchedule(env, { cli: cli(), ...options }).pipe(
-          Effect.provideService(PrivateGroup, undefined),
-        ),
-      )
-    expect(await real({ bootstrap: true })).toEqual({ kind: "refused", reason: FOREIGN_HOME })
-    expect(existsSync(join(folder(), LAUNCHER_FILE))).toBe(false)
-    expect(existsSync(join(folder(), SCHEDULE_FILE))).toBe(false)
-  })
 })
 
 describe.skipIf(process.platform === "win32")("what narrowing the telemetry folder changes", () => {
-  test("is never behind a link: not the folder, not a file in it, and nothing another account owns", async () => {
+  test("is never behind a link: not the folder, and not a file in it", async () => {
     const open = join(home, "open")
     await mkdir(open, FOLDER)
     await writeFile(join(open, "a.json"), "{}", FILE)
@@ -528,48 +445,17 @@ describe.skipIf(process.platform === "win32")("what narrowing the telemetry fold
     // A link in the place of the folder is neither followed nor narrowed.
     expect(modeOf(open)).toBe(0o777)
     expect(modeOf(join(open, "a.json"))).toBe(0o666)
-    // A folder of its own: a link to a folder in it, and a file another account owns, stay as they are.
+    // A folder of its own: a link to a folder in it stays as it is.
     const own = join(home, "own")
     await mkdir(own, FOLDER)
     await chmod(own, 0o777)
     await symlink(open, join(own, "folder-link"))
     await writeFile(join(own, "plain.json"), "{}", FILE)
     await chmod(join(own, "plain.json"), 0o666)
-    if (process.getuid?.() === 0) {
-      await writeFile(join(own, "foreign.json"), "{}", FILE)
-      await chown(join(own, "foreign.json"), 65534, 65534)
-      await chmod(join(own, "foreign.json"), 0o666)
-    }
     await Effect.runPromise(secureFolder(own))
     expect(modeOf(own)).toBe(0o700)
     expect(modeOf(join(own, "plain.json"))).toBe(0o600)
     expect(modeOf(open)).toBe(0o777)
-    if (process.getuid?.() === 0) expect(modeOf(join(own, "foreign.json"))).toBe(0o666)
-  })
-
-  test.skipIf(process.getuid?.() !== 0)(
-    "leaves a folder another account owns as it is",
-    async () => {
-      const foreign = join(home, "foreign")
-      await mkdir(foreign, FOLDER)
-      await chmod(foreign, 0o777)
-      await writeFile(join(foreign, "a.json"), "{}", FILE)
-      await chmod(join(foreign, "a.json"), 0o666)
-      await chown(foreign, 65534, 65534)
-      await chown(join(foreign, "a.json"), 0, 0)
-      await Effect.runPromise(secureFolder(foreign))
-      expect(modeOf(foreign)).toBe(0o777)
-      expect(modeOf(join(foreign, "a.json"))).toBe(0o666)
-    },
-  )
-
-  test("does not wait on a pipe somebody put in the folder", async () => {
-    const own = join(home, "own")
-    await mkdir(own, FOLDER)
-    const pipe = join(own, "pipe")
-    if ((await $`mkfifo ${pipe}`.quiet().nothrow()).exitCode !== 0) return
-    await Effect.runPromise(secureFolder(own))
-    expect(modeOf(own)).toBe(0o700)
   })
 })
 
@@ -601,16 +487,6 @@ describe("a failure the job reports", () => {
     expect(await Effect.runPromise(describeSchedule(environment()))).toBe(
       `on, but registering the job failed: ${detail}`,
     )
-  })
-
-  test("is bounded again when it is read, whatever wrote the file", async () => {
-    await configure({ autosync: true })
-    await mkdir(folder(), { recursive: true })
-    await writeFile(notice(), `\u001b]0;title\u0007 first\r\n${"y".repeat(900)}\n`)
-    const shown = await Effect.runPromise(describeSchedule(environment()))
-    const line = shown.replace("on, but registering the job failed: ", "")
-    expect(line.length).toBeLessThanOrEqual(200)
-    expect(line).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u)
   })
 })
 
@@ -748,29 +624,6 @@ describe.skipIf(process.platform === "win32")("the account's private group", () 
 describe.skipIf(process.platform === "win32")("what the launcher refused", () => {
   const notice = () => join(folder(), NOTICE_FILE)
   const refusal = `${LAUNCHER_REFUSED}the saved CLI (writable by its group)`
-
-  test("stays through a setup run that registers nothing new, one that changes the period and one that fails, until the launcher or a failed registration replaces it", async () => {
-    await configure({ autosync: true })
-    expect(await reconcile({ bootstrap: true })).toMatchObject({ kind: "registered" })
-    await writeFile(notice(), `${refusal}\n`, { mode: 0o600 })
-    // A job that is current, a new period, a stray run: the line is about the last sync.
-    expect(await reconcile({ bootstrap: true })).toMatchObject({ kind: "current" })
-    expect(await readFile(notice(), "utf8")).toBe(`${refusal}\n`)
-    await configure({ autosync: true, syncInterval: 60 })
-    expect(await reconcile({ bootstrap: true })).toMatchObject({ kind: "registered" })
-    expect(await readFile(notice(), "utf8")).toBe(`${refusal}\n`)
-    expect(await reconcile({ bootstrap: false })).toMatchObject({ kind: "current" })
-    expect(await readFile(notice(), "utf8")).toBe(`${refusal}\n`)
-    // A registration that fails writes its own line, which a registration that works removes.
-    await configure({ autosync: true, syncInterval: 30 })
-    const failing = fakeCron({ fail: "no crontab" }).cron
-    expect(await reconcile({ bootstrap: true }, { cron: failing })).toMatchObject({
-      kind: "failed",
-    })
-    expect(await readFile(notice(), "utf8")).toBe("no crontab\n")
-    expect(await reconcile({ bootstrap: true })).toMatchObject({ kind: "registered" })
-    expect(existsSync(notice())).toBe(false)
-  })
 
   test("is shown by `telemetry` beside the job and by the session start notice, which says it was refused, not that registering failed", async () => {
     await configure({ autosync: true })

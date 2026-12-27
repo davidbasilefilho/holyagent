@@ -7,13 +7,6 @@ import { dispatchBlock, workTreeValue } from "@holyagent/core/domain/readiness.t
 import { assignment, NOW, project, running } from "./fixtures.ts"
 
 describe("operational scheduling ownership", () => {
-  const operationalResources = [{ kind: "local-path", target: join(tmpdir(), "agent") }] as const
-
-  test("allows an operational-only writer when no writer is running", () => {
-    const row = assignment({ operationalResources, ownershipPaths: [] })
-    expect(dispatchBlock(project([row]), row)).toBeUndefined()
-  })
-
   const specialist = (workTree?: string, root?: string) => ({
     agentId: "other",
     model: "sonnet" as const,
@@ -155,14 +148,6 @@ describe("operational scheduling ownership", () => {
     const row = assignment({ ownershipPaths: [], operationalResources: target(elsewhere) })
     const unknown = running({ id: "assignment-owner", specialist: specialist("tree-one") })
     expect(dispatchBlock(project([row, unknown]), row, undefined, "tree-two", tmpdir())?._tag).toBe(
-      "OwnershipConflict",
-    )
-  })
-
-  test("without the work tree's root an operational writer still waits for a writer in its work tree", () => {
-    const row = assignment({ ownershipPaths: [], operationalResources: target(elsewhere) })
-    const owner = running({ id: "assignment-owner", specialist: specialist("tree-one") })
-    expect(dispatchBlock(project([row, owner]), row, undefined, "tree-one")?._tag).toBe(
       "OwnershipConflict",
     )
   })

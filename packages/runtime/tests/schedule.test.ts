@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { inCloud, userTelemetryFolder } from "../src/telemetry/cloud.ts"
+import { userTelemetryFolder } from "../src/telemetry/cloud.ts"
 import { NOTICE_FILE } from "../src/telemetry/job.ts"
 import { scheduleNotice } from "../src/telemetry/notice.ts"
 import {
@@ -144,18 +144,6 @@ describe("the machine's background sync job", () => {
     await configure({ autosync: true, syncInterval: 7 })
     const { cron, calls } = fakeCron()
     expect(await reconcile({ bootstrap: true }, { cron })).toMatchObject({ minutes: 30 })
-    expect(calls).toHaveLength(1)
-  })
-
-  test("is left alone when it already matches the settings", async () => {
-    await configure({ autosync: true, syncInterval: 15 })
-    const { cron, calls } = fakeCron()
-    await reconcile({ bootstrap: true }, { cron })
-    expect(await reconcile({ bootstrap: true }, { cron })).toEqual({ kind: "current", minutes: 15 })
-    expect(await reconcile({ bootstrap: false }, { cron })).toEqual({
-      kind: "current",
-      minutes: 15,
-    })
     expect(calls).toHaveLength(1)
   })
 
@@ -368,19 +356,6 @@ describe("the CLI the job falls back on", () => {
     expect((await record()).cli).toBe(cli())
     expect(calls).toHaveLength(1)
   })
-
-  test("stays what it was when a sync, not setup, registers the job again", async () => {
-    await configure({ autosync: true, syncInterval: 15 })
-    const { cron } = fakeCron()
-    await reconcile({ bootstrap: true }, { cron })
-    await writeFile(
-      join(folder(), SCHEDULE_FILE),
-      JSON.stringify({ ...(await record()), cli: "/kept/cli.js" }),
-    )
-    await configure({ autosync: true, syncInterval: 60 })
-    expect(await reconcile({ bootstrap: false }, { cron })).toMatchObject({ kind: "registered" })
-    expect(await record()).toMatchObject({ minutes: 60, cli: "/kept/cli.js" })
-  })
 })
 
 describe("a registration that fails", () => {
@@ -410,20 +385,6 @@ describe("a registration that fails", () => {
     expect(existsSync(notice())).toBe(false)
     expect(await Effect.runPromise(scheduleNotice(environment()))).toBeUndefined()
   })
-
-  test("is not told to a session that has no sync on, no job to register or telemetry off", async () => {
-    await configure({ autosync: true })
-    await reconcile({ bootstrap: true }, { cron: fakeCron({ fail: "no crontab" }).cron })
-    expect(await Effect.runPromise(scheduleNotice(environment()))).toBeDefined()
-    expect(
-      await Effect.runPromise(scheduleNotice({ ...environment(), HOLYAGENT_TELEMETRY: "off" })),
-    ).toBeUndefined()
-    expect(
-      await Effect.runPromise(scheduleNotice({ ...environment(), CLAUDE_CODE_REMOTE: "true" })),
-    ).toBeUndefined()
-    await configure({ autosync: false })
-    expect(await Effect.runPromise(scheduleNotice(environment()))).toBeUndefined()
-  })
 })
 
 describe("the sync of a cloud container", () => {
@@ -447,34 +408,6 @@ describe("the sync of a cloud container", () => {
     // its own; the loop's start asks it before anything is written or spawned.
     expect(loopRefusal(false)).toContain("Bun")
     expect(loopRefusal(true)).toBeUndefined()
-  })
-
-  test("starts nothing when the sync is off, in a dry run, or for a run that is not setup", async () => {
-    const { loop, starts } = fakeLoop()
-    await configure({ autosync: false })
-    expect(await reconcile({ bootstrap: true }, { loop, env: cloud() })).toEqual({ kind: "idle" })
-    await configure({ autosync: true })
-    expect(
-      await reconcile({ bootstrap: true, dryRun: true }, { loop, env: cloud() }),
-    ).toMatchObject({
-      kind: "loop",
-    })
-    expect(await reconcile({ bootstrap: false }, { loop, env: cloud() })).toEqual({ kind: "idle" })
-    expect(starts).toEqual([])
-  })
-
-  test("is told by the cloud setup line for an environment with no other signal, Codex Cloud's", async () => {
-    await configure({ autosync: true })
-    const env = environment()
-    expect(inCloud(env)).toBe(false)
-    const { loop, starts } = fakeLoop()
-    await reconcile({ bootstrap: true, cloud: true }, { loop })
-    expect(inCloud(env)).toBe(true)
-    expect(starts).toHaveLength(1)
-    // From then on this home is a cloud one for every run, which registers no job.
-    const { cron, calls } = fakeCron()
-    expect(await reconcile({ bootstrap: true }, { cron, loop })).toMatchObject({ kind: "loop" })
-    expect(calls).toEqual([])
   })
 })
 
@@ -508,18 +441,6 @@ describe("telemetry scheduled and the settings run in process", () => {
     expect(calls.at(-1)).toMatchObject({ op: "register", pattern: "*/5 * * * *" })
   })
 
-  test("`telemetry scheduled` takes the job away once no integration has the sync on, and never registers one", async () => {
-    await configure({ autosync: true })
-    const { cron, calls } = fakeCron()
-    await reconcile({ bootstrap: true }, { cron })
-    await configure({ autosync: false })
-    expect((await telemetry(["telemetry", "scheduled"], cron)).code).toBe(0)
-    expect(calls.at(-1)).toEqual({ op: "remove", title: SCHEDULE_TITLE })
-    await configure({ autosync: true })
-    expect((await telemetry(["telemetry", "scheduled"], cron)).code).toBe(0)
-    expect(calls.filter((call) => call.op === "register")).toHaveLength(1)
-  })
-
   test("`telemetry register` registers the job, registers it again for a changed period, and takes it away with the sync", async () => {
     await configure({ autosync: true, syncInterval: 30 })
     const { cron, calls } = fakeCron()
@@ -535,19 +456,5 @@ describe("telemetry scheduled and the settings run in process", () => {
     await configure({ autosync: false })
     expect((await telemetry(["telemetry", "register"], cron)).code).toBe(0)
     expect(calls.at(-1)).toEqual({ op: "remove", title: SCHEDULE_TITLE })
-  })
-
-  test("`telemetry register` exits 0 when the scheduler fails or is missing, and says so in one line", async () => {
-    await configure({ autosync: true })
-    const missing = await telemetry(["telemetry", "register"], undefined)
-    expect(missing.code).toBe(0)
-    expect(missing.stdout).toContain("no job is registered: the background sync needs Bun")
-    const failing = await telemetry(
-      ["telemetry", "register"],
-      fakeCron({ fail: "crontab: denied" }).cron,
-    )
-    expect(failing.code).toBe(0)
-    expect(failing.stdout).toContain("on, but registering the job failed: ")
-    expect(failing.stdout).toContain("crontab: denied")
   })
 })

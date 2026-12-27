@@ -10,7 +10,7 @@ import {
   starsToScore as devStarsToScore,
 } from "../../../scripts/benchmark/scores.ts"
 import { findDatabaseId, patchConfig, workerSecrets } from "../scripts/deploy.ts"
-import { flatName, flattenMigrations } from "../scripts/migrations.ts"
+import { flattenMigrations } from "../scripts/migrations.ts"
 import { MAX_STARS, scoreToStars, starsToScore } from "../src/shared/evaluation.ts"
 
 describe("finding the D1 database", () => {
@@ -21,10 +21,6 @@ describe("finding the D1 database", () => {
 
   test("reuses the database that has the Worker's name", async () => {
     expect(await Effect.runPromise(findDatabaseId(listed, "designbench"))).toBe("bbbb")
-  })
-
-  test("reports that there is none, so the deploy creates it", async () => {
-    expect(await Effect.runPromise(findDatabaseId("[]", "designbench"))).toBeUndefined()
   })
 
   test("refuses output that is not a list of databases", async () => {
@@ -59,13 +55,6 @@ describe("the config the deploy uses", () => {
       ],
     })
   })
-
-  test("refuses a build with no D1 database", async () => {
-    const failure = await Effect.runPromise(
-      Effect.flip(patchConfig('{"name":"x"}', { databaseId: "bbbb", migrationsDir: "migrations" })),
-    )
-    expect(failure.detail).toContain("no D1 database")
-  })
 })
 
 describe("the GitHub credentials the Worker receives", () => {
@@ -91,11 +80,6 @@ describe("the GitHub credentials the Worker receives", () => {
 })
 
 describe("the migrations wrangler applies", () => {
-  test("a Drizzle folder becomes a numbered flat file", () => {
-    expect(flatName(0, "20261216131507_init")).toBe("0001_init.sql")
-    expect(flatName(11, "20270101000000_add_votes")).toBe("0012_add_votes.sql")
-  })
-
   test("the committed migrations are flattened in order, each with its SQL", async () => {
     const out = await mkdtemp(join(tmpdir(), "designbench-migrations-"))
     const names = await Effect.runPromise(

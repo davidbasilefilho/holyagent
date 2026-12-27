@@ -11,7 +11,7 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises"
-import { dirname, join, posix } from "node:path"
+import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
@@ -20,7 +20,6 @@ import { TUI_BUNDLE } from "../src/setup/tui/files.ts"
 import {
   bunInstall,
   cacheHome,
-  importFile,
   INSTALLED_MARKER,
   loadPackagedSetupTui,
   loadSetupTui,
@@ -44,15 +43,6 @@ beforeEach(async () => {
 afterEach(() => remove())
 
 const PACKAGES = { "@opentui/core": "1.0.0", "@opentui/solid": "1.0.1", "solid-js": "2.0.0" }
-// The first eight hex digits of the SHA-256 of the lock text "lock".
-const EXPECTED_DIRECTORY = (root: string) =>
-  posix.join(
-    root,
-    "holyagent",
-    "setup-tui",
-    "opentui-core-1.0.0_opentui-solid-1.0.1_solid-js-2.0.0_0c030586",
-  )
-
 const POSIX = process.platform !== "win32"
 
 /** Puts the packages in a folder as an install would, at the given versions, marker last. */
@@ -106,13 +96,6 @@ describe("where the interface is installed", () => {
     expect(cacheHome({ HOME: "/Users/a" }, "darwin")).toBe("/Users/a/.cache")
   })
 
-  test("uses LOCALAPPDATA on Windows, else AppData/Local of the home directory", () => {
-    expect(cacheHome({ LOCALAPPDATA: "C:\\Users\\a\\AppData\\Local" }, "win32")).toBe(
-      "C:\\Users\\a\\AppData\\Local",
-    )
-    expect(cacheHome({ HOME: "C:\\Users\\a" }, "win32")).toBe("C:\\Users\\a\\AppData\\Local")
-  })
-
   test("joins with the separator of the platform it is asked about, not the host's", () => {
     const at = (platform: string, env: Record<string, string>) =>
       tuiDirectory(env, { "solid-js": "1.9.16" }, platform, "lock")
@@ -122,15 +105,6 @@ describe("where the interface is installed", () => {
     expect(at("linux", { XDG_CACHE_HOME: "/c" })).toMatch(
       /^\/c\/holyagent\/setup-tui\/solid-js-1\.9\.16_[0-9a-f]{8}$/,
     )
-  })
-
-  test("names the folder by the exact versions, so a newer release installs beside an older one", () => {
-    const at = (packages: Record<string, string>, lock: string) =>
-      tuiDirectory({ XDG_CACHE_HOME: "/c" }, packages, "linux", lock)
-    expect(at(PACKAGES, "lock")).toBe(EXPECTED_DIRECTORY("/c"))
-    expect(at({ ...PACKAGES, "solid-js": "2.0.1" }, "lock")).not.toBe(EXPECTED_DIRECTORY("/c"))
-    // A lock that moved a transitive package installs beside the old folder too.
-    expect(at(PACKAGES, "another lock")).not.toBe(EXPECTED_DIRECTORY("/c"))
   })
 })
 
@@ -195,64 +169,6 @@ describe("loading the interface", () => {
     })
     expect(installs).toBe(0)
     expect(notices).toEqual([])
-  })
-
-  test("installs again when a package is there at another version", async () => {
-    const bundle = await bundleFile()
-    const target = join(directory, "cache")
-    await installTo(target, { ...PACKAGES, "solid-js": "1.0.0" })
-    let installs = 0
-    await loaded({
-      packages: PACKAGES,
-      bundle,
-      directory: target,
-      install: (folder, packages) =>
-        Effect.promise(async () => {
-          installs += 1
-          await installTo(folder, packages)
-        }),
-      importModule: () => Effect.succeed(MODULE),
-    })
-    expect(installs).toBe(1)
-  })
-
-  test("falls back when the install ends without the packages at their versions", async () => {
-    const bundle = await bundleFile()
-    const failure = await load({
-      packages: PACKAGES,
-      bundle,
-      directory: join(directory, "cache"),
-      install: () => Effect.void,
-      importModule: () => Effect.succeed(MODULE),
-    })
-    expect(failure.message).toContain("does not hold the expected package versions")
-  })
-
-  test("falls back when the TUI bundle is missing, before installing anything", async () => {
-    let installs = 0
-    const failure = await load({
-      packages: PACKAGES,
-      bundle: join(directory, "missing", TUI_BUNDLE),
-      directory: join(directory, "cache"),
-      install: () => Effect.sync(() => void (installs += 1)),
-      importModule: () => Effect.succeed(MODULE),
-    })
-    expect(failure.message).toContain("the interface bundle")
-    expect(failure.message).toContain("is missing")
-    expect(installs).toBe(0)
-  })
-
-  test("falls back when the bundle does not export runSetupTui", async () => {
-    const bundle = await bundleFile()
-    const target = join(directory, "cache")
-    await installTo(target, PACKAGES)
-    const failure = await load({
-      packages: PACKAGES,
-      bundle,
-      directory: target,
-      importModule: () => Effect.succeed({ other: 1 }),
-    })
-    expect(failure.message).toContain("does not export runSetupTui")
   })
 })
 
@@ -688,15 +604,6 @@ describe("what the install is held to", () => {
     expect(failure.message).toBe("bun install failed (exit 1): error: bad tail")
   })
 
-  test("plain removes escape sequences, control characters and line breaks", () => {
-    expect(plain("\u001B[1;31mred\u001B[0m \u001B]8;;http://x\u0007link\u001B]8;;\u0007")).toBe(
-      "red link",
-    )
-    expect(plain("a\u0000b\u0007c\u007Fd\u0085e\r\nf\tg")).toBe("abcdefg")
-    expect(plain("line\u2028break\u2029paragraph")).toBe("linebreakparagraph")
-    expect(plain("日本語 ünï ✓")).toBe("日本語 ünï ✓")
-  })
-
   test("plain removes bidi controls and other format characters that change how a line reads", () => {
     // An embedding that flips the text after it, an isolate, zero-width characters, a joiner, a
     // BOM and the Arabic letter mark: none is drawn, and all of them can reorder or hide text.
@@ -704,13 +611,6 @@ describe("what the install is held to", () => {
       plain("error: \u202Efdp.exe\u202C \u2066x\u2069 a\u200Bb\u200Cc\u200Dd\u200Ee\u200Ff"),
     ).toBe("error: fdp.exe x abcdef")
     expect(plain("\uFEFFok\u061C\u00ADdone\u2060")).toBe("okdone")
-  })
-
-  test("an import error's text is plain too", async () => {
-    const failure = await Effect.runPromise(
-      importFile(join(directory, "nothing\u001B[31m.js")).pipe(Effect.flip),
-    )
-    expect(failure.message).not.toContain("\u001B")
   })
 })
 

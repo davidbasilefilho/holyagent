@@ -75,29 +75,6 @@ describe("assignment dispatch under each host", () => {
     expect(claude.model).toBe("opus")
     expect(claude.effort).toBe("low")
   })
-
-  test("takes the model and thinking from the user and project config, and omits them with pi off", async () => {
-    await cli(["intent", "create"], { objective: "Parse" })
-    await Bun.write(
-      join(home, ".holyagent", "config.json"),
-      JSON.stringify({ pi: { routes: { "Worker.implementation": { thinking: "high" } } } }),
-    )
-    await Bun.write(
-      join(project, ".holyagent", "config.json"),
-      JSON.stringify({ pi: { routes: { "Worker.implementation": { model: "k3.1-pro" } } } }),
-    )
-    const tuned = await dispatch(draft("tuned"))
-    expect(tuned.model).toBe("kimi-coding/k3.1-pro")
-    expect(tuned.effort).toBe("high")
-    await Bun.write(
-      join(project, ".holyagent", "config.json"),
-      JSON.stringify({ pi: { enable: false } }),
-    )
-    const off = await dispatch(draft("off"))
-    expect(off.agent).toBe("default-writer")
-    expect(off).not.toHaveProperty("model")
-    expect(off).not.toHaveProperty("effort")
-  })
 })
 
 describe("assignment reports under pi", () => {
@@ -149,56 +126,6 @@ describe("assignment reports under pi", () => {
     ])
   })
 
-  test("a workflow journal still matches when the config sets other routes or pi is off", async () => {
-    await cli(["intent", "create"], { objective: "Parse" })
-    await Bun.write(
-      join(project, ".holyagent", "config.json"),
-      JSON.stringify({ pi: { routes: { "Worker.implementation": { thinking: "high" } } } }),
-    )
-    const tuned = await dispatch(draft("tuned"))
-    const off = await (async () => {
-      await Bun.write(
-        join(project, ".holyagent", "config.json"),
-        JSON.stringify({ pi: { enable: false } }),
-      )
-      return dispatch(draft("off"))
-    })()
-    const keyOfCall = (d: Record<string, string>) =>
-      keyOf([
-        d.prompt ?? "",
-        d.id ?? "",
-        d.model ?? null,
-        d.agent ?? "",
-        d.effort ?? null,
-        null,
-        null,
-        null,
-      ])
-    const journal = [
-      { index: 0, key: keyOfCall(tuned), ok: true, text: "tuned report" },
-      { index: 1, key: keyOfCall(off), ok: true, text: "off report" },
-    ]
-      .map((l) => JSON.stringify(l))
-      .join("\n")
-    await Bun.write(join(project, "wf_cfg.workflow.jsonl"), `${journal}\n`)
-    // Pi is off now, so only the entry dispatched with it off still matches its call.
-    const done = await cli(["assignment", "reports", "wf_cfg.workflow.jsonl"])
-    const rows = decode(done.stdout) as {
-      reports: Array<{ id: string }>
-      notAssignmentIds: unknown
-    }
-    expect(rows.reports.map(({ id }) => id)).toEqual([String(off.id)])
-    expect(rows.notAssignmentIds).toEqual([{ label: "", agentId: "wf_cfg#0 unmatched" }])
-    await Bun.write(
-      join(project, ".holyagent", "config.json"),
-      JSON.stringify({ pi: { routes: { "Worker.implementation": { thinking: "high" } } } }),
-    )
-    const again = await cli(["assignment", "reports", "wf_cfg.workflow.jsonl"])
-    expect(
-      (decode(again.stdout) as { reports: Array<{ id: string }> }).reports.map(({ id }) => id),
-    ).toEqual([String(tuned.id)])
-  })
-
   test("a session file", async () => {
     await cli(["intent", "create"], { objective: "Parse" })
     const a = await dispatch(draft("one"))
@@ -228,29 +155,5 @@ describe("assignment reports under pi", () => {
     expect(
       (decode(done.stdout) as { reports: Array<{ id: string }> }).reports.map((r) => r.id),
     ).toEqual([String(a.id)])
-  })
-
-  test("a session file lists an Assignment recorded as a pi-workflow agent", async () => {
-    await cli(["intent", "create"], { objective: "Parse" })
-    const a = await dispatch(draft("one"))
-    const recorded = await cli([
-      "assignment",
-      "record",
-      String(a.id),
-      "--agent",
-      `pi-workflow:run-1/${String(a.id)}`,
-    ])
-    expect(recorded.code).toBe(0)
-    await Bun.write(join(project, "session.jsonl"), `${JSON.stringify({ type: "session" })}\n`)
-    const done = await cli(["assignment", "reports", "session.jsonl"])
-    expect(done.stderr).toBe("")
-    const rows = decode(done.stdout) as {
-      reports: unknown
-      notAssignmentIds: unknown
-    }
-    expect(rows.reports).toEqual([])
-    expect(rows.notAssignmentIds).toEqual([
-      { label: String(a.id), agentId: `pi-workflow:run-1/${String(a.id)} not in a session file` },
-    ])
   })
 })

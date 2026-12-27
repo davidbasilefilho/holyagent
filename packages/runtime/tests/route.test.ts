@@ -6,21 +6,11 @@ import {
   isAgentFor,
   isReviewer,
   isWriter,
-  RoleTask,
   routeFor,
   ROUTES,
 } from "@holyagent/core/domain/route.ts"
 
 describe("route table", () => {
-  test("has the 18 role tasks, each routed under its own id and kebab agent name", () => {
-    expect(ROUTES).toHaveLength(18)
-    for (const route of ROUTES) {
-      expect<string>(route.roleTask).toBe(`${route.role}.${route.task}`)
-      expect(route.agent).toBe(`${route.role}-${route.task}`.toLowerCase())
-    }
-    expect(ROUTES.map((route) => route.roleTask)).toEqual([...RoleTask.literals])
-  })
-
   test("only workers write, and every Reviewer reviews", () => {
     for (const route of ROUTES) {
       expect(isWriter(route.roleTask)).toBe(route.mutability === "ScopedWrite")

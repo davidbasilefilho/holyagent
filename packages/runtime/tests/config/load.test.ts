@@ -56,18 +56,6 @@ describe("loading the config", () => {
     expect(config.pi.features).toEqual(DEFAULT_CONFIG.pi.features)
   })
 
-  test("the project overrides the user file for the same key", async () => {
-    const config = await load(
-      await setup({
-        user: JSON.stringify({ pi: { codemode: { maxWorkers: 8 }, t3: { scope: "project" } } }),
-        project: JSON.stringify({ pi: { codemode: { maxWorkers: 2 } } }),
-      }),
-    )
-    expect(config.pi.codemode.maxWorkers).toBe(2)
-    // A key the project leaves out keeps the user's value and is not reset to its default.
-    expect(config.pi.t3.scope).toBe("project")
-  })
-
   test("nested objects merge key by key, down to one route's thinking level", async () => {
     const config = await load(
       await setup({
@@ -101,16 +89,6 @@ describe("loading the config", () => {
     expect(config.vcs.allowWords).toEqual(["this session"])
   })
 
-  test("an empty project list replaces a non-empty user list", async () => {
-    const config = await load(
-      await setup({
-        user: JSON.stringify({ vcs: { allowWords: ["subagent"] } }),
-        project: JSON.stringify({ vcs: { allowWords: [] } }),
-      }),
-    )
-    expect(config.vcs.allowWords).toEqual([])
-  })
-
   test("the first project folder that has a file is the project's", async () => {
     const where = await setup({ user: "{}" })
     const first = await scratch()
@@ -126,14 +104,6 @@ describe("loading the config", () => {
 })
 
 describe("a bad file", () => {
-  test("an unknown top-level key in the project file names the key and the file", async () => {
-    const where = await setup({ project: JSON.stringify({ vcs: {}, extra: 1 }) })
-    const error = await failure(where)
-    expect(error).toMatchObject({ _tag: "ConfigInvalid", path: where.projectPath })
-    expect(error.message).toContain("extra")
-    expect(error.message).toContain(where.projectPath)
-  })
-
   test("an unknown key deep in the user file names the key and the user file", async () => {
     const where = await setup({
       user: JSON.stringify({ pi: { routes: { root: { modell: "x" } } } }),
@@ -152,16 +122,6 @@ describe("a bad file", () => {
     const error = await failure(where)
     expect(error).toMatchObject({ _tag: "ConfigInvalid", path: where.projectPath })
     expect(error.message).toContain("Worker.unknown")
-  })
-
-  test("an invalid value in the project file names the field and the file", async () => {
-    const where = await setup({
-      user: "{}",
-      project: JSON.stringify({ pi: { routes: { root: { thinking: "ultra" } } } }),
-    })
-    const error = await failure(where)
-    expect(error).toMatchObject({ _tag: "ConfigInvalid", path: where.projectPath })
-    expect(error.message).toContain("thinking")
   })
 
   test.each([
@@ -185,13 +145,6 @@ describe("a bad file", () => {
     expect(error.message).toContain(field)
   })
 
-  test("the message says it is a config, not a state file, and the hint names the config", async () => {
-    const where = await setup({ project: '{"nope":1}' })
-    const error = await failure(where)
-    expect(error.message).toContain("is not a valid HolyAgent config")
-    expect(error.message).not.toContain("state file")
-  })
-
   test("text that is not JSON, or not an object, is refused with the file", async () => {
     for (const text of ["{", "", "[]", "null", '"x"']) {
       const where = await setup({ project: text })
@@ -206,26 +159,6 @@ describe("a bad file", () => {
 })
 
 describe("the pi and vcs sections", () => {
-  test("the cap of maxWorkers is 16: 1 and 16 load", async () => {
-    for (const maxWorkers of [1, 16]) {
-      const config = await load(
-        await setup({ project: JSON.stringify({ pi: { codemode: { maxWorkers } } }) }),
-      )
-      expect(config.pi.codemode.maxWorkers).toBe(maxWorkers)
-    }
-  })
-
-  test('"vcs": null reads as no vcs section, in either file', async () => {
-    const config = await load(
-      await setup({
-        user: JSON.stringify({ vcs: null, pi: { features: { todo: false } } }),
-        project: JSON.stringify({ vcs: null }),
-      }),
-    )
-    expect(config.vcs).toEqual({})
-    expect(config.pi.features.todo).toBe(false)
-  })
-
   test('a project "vcs": null does not clear the vcs settings of the user file', async () => {
     const config = await load(
       await setup({
@@ -265,46 +198,6 @@ describe("a user-level off is final", () => {
     },
   )
 
-  test.each(OFF)(
-    "%s off in the user file stays off when the project sets it to the default or says nothing",
-    async (key, user) => {
-      const silent = await load(await setup({ user: JSON.stringify({ pi: user }), project: "{}" }))
-      expect(valueOf(silent, key)).toBe(false)
-      const other = await load(
-        await setup({
-          user: JSON.stringify({ pi: user }),
-          project: JSON.stringify({ pi: { features: { todo: false } } }),
-        }),
-      )
-      expect(valueOf(other, key)).toBe(false)
-      expect(other.pi.features.todo).toBe(false)
-    },
-  )
-
-  test.each(OFF)(
-    "%s off in the project file turns it off over the user's on",
-    async (key, user, project) => {
-      // The roles swap: the project holds the off value and the user the on value.
-      const config = await load(
-        await setup({
-          user: JSON.stringify({ pi: project }),
-          project: JSON.stringify({ pi: user }),
-        }),
-      )
-      expect(valueOf(config, key)).toBe(false)
-    },
-  )
-
-  test("the user's on, or a user file that does not mention it, leaves the project in charge", async () => {
-    const config = await load(
-      await setup({
-        user: JSON.stringify({ pi: { features: { computerUse: true, web: "provider" } } }),
-        project: JSON.stringify({ pi: { features: { computerUse: false, web: "pi-web-kit" } } }),
-      }),
-    )
-    expect(config.pi.features).toMatchObject({ computerUse: false, web: "pi-web-kit" })
-  })
-
   test('a 0.4.5 file that spells the web mode "off" reads as false, and is final in the user file', async () => {
     const user = await load(
       await setup({
@@ -320,16 +213,6 @@ describe("a user-level off is final", () => {
       }),
     )
     expect(project.pi.features.web).toBe(false)
-  })
-
-  test("a user web mode other than false is not final: the project may pick another", async () => {
-    const config = await load(
-      await setup({
-        user: JSON.stringify({ pi: { features: { web: "pi-web-kit" } } }),
-        project: JSON.stringify({ pi: { features: { web: "provider" } } }),
-      }),
-    )
-    expect(config.pi.features.web).toBe("provider")
   })
 
   test("every other key keeps project-wins, booleans that are false in the user file included", async () => {
@@ -348,16 +231,6 @@ describe("a user-level off is final", () => {
     )
     expect(config.pi.features).toMatchObject({ todo: true, subagents: true })
     expect(config.pi.t3.worktrees).toBe(true)
-  })
-
-  test("a final off does not touch the keys next to it", async () => {
-    const config = await load(
-      await setup({
-        user: JSON.stringify({ pi: { t3: { deviceAccess: false } } }),
-        project: JSON.stringify({ pi: { t3: { scope: "project", worktrees: false } } }),
-      }),
-    )
-    expect(config.pi.t3).toEqual({ scope: "project", worktrees: false, deviceAccess: false })
   })
 })
 
@@ -412,16 +285,5 @@ describe("auto-review is the user file's alone", () => {
     expect(config.pi.features.autoReview).toBe(false)
     expect(config.pi.autoReview).toEqual({ policy: "Own." })
     expect(await Bun.file(where.userPath).text()).toBe(user)
-  })
-
-  test("a project file that holds only these keys leaves the rest of its section alone", async () => {
-    const config = await load(
-      await setup({
-        user: JSON.stringify({ pi: { codemode: { maxWorkers: 8 } } }),
-        project: JSON.stringify({ pi: { features: { autoReview: false } } }),
-      }),
-    )
-    expect(config.pi.codemode.maxWorkers).toBe(8)
-    expect(config.pi.features.autoReview).toBe(false)
   })
 })

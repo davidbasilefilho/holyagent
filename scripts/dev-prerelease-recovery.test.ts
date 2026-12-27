@@ -202,7 +202,7 @@ describe("the protected dev head as GitHub reports it", () => {
   // A reader that answers the repository paths it was given and records every path it was asked.
   const github = (answers: Record<string, unknown>) => {
     const paths: string[] = []
-    const read: Parameters<typeof confirmProtectedDev>[1] = (path, schema) => {
+    const read: Parameters<typeof confirmProtectedDev>[2] = (path, schema) => {
       paths.push(path)
       return path in answers
         ? Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" })(answers[path]).pipe(
@@ -214,13 +214,19 @@ describe("the protected dev head as GitHub reports it", () => {
   }
   const compare = `compare/${commit}...${other}`
 
+  test("reads the branch the run published from", async () => {
+    const next = github({ "branches/next": { ...head(commit), name: "next" } })
+    await Effect.runPromise(confirmProtectedDev("next", commit, next.read))
+    expect(next.paths).toEqual(["branches/next"])
+  })
+
   test("compares the run's commit with the head, in that direction, only when the head moved", async () => {
     const own = github({ "branches/dev": head(commit) })
-    await Effect.runPromise(confirmProtectedDev(commit, own.read))
+    await Effect.runPromise(confirmProtectedDev("dev", commit, own.read))
     expect(own.paths).toEqual(["branches/dev"])
 
     const ahead = github({ "branches/dev": head(other), [compare]: { status: "ahead" } })
-    await Effect.runPromise(confirmProtectedDev(commit, ahead.read))
+    await Effect.runPromise(confirmProtectedDev("dev", commit, ahead.read))
     expect(ahead.paths).toEqual(["branches/dev", compare])
   })
 
@@ -228,6 +234,7 @@ describe("the protected dev head as GitHub reports it", () => {
     for (const status of ["diverged", "behind", "identical"]) {
       const result = await Effect.runPromiseExit(
         confirmProtectedDev(
+          "dev",
           commit,
           github({ "branches/dev": head(other), [compare]: { status } }).read,
         ),
@@ -246,7 +253,7 @@ describe("the protected dev head as GitHub reports it", () => {
     ])
       expect(
         Exit.isFailure(
-          await Effect.runPromiseExit(confirmProtectedDev(commit, github(answers).read)),
+          await Effect.runPromiseExit(confirmProtectedDev("dev", commit, github(answers).read)),
         ),
       ).toBe(true)
   })
@@ -283,7 +290,7 @@ describe("the historical dev publication is bound to its first, signed attempt",
 
   test("authorizes a late publication after independently verified provenance and validation", async () => {
     expect(
-      await Effect.runPromise(verifyOriginalDevRun(commit, identity, run, jobs)),
+      await Effect.runPromise(verifyOriginalDevRun("dev", commit, identity, run, jobs)),
     ).toBeUndefined()
   })
 
@@ -305,7 +312,7 @@ describe("the historical dev publication is bound to its first, signed attempt",
       expect(
         Exit.isFailure(
           await Effect.runPromiseExit(
-            verifyOriginalDevRun(commit, identity, { ...run, ...changed }, jobs),
+            verifyOriginalDevRun("dev", commit, identity, { ...run, ...changed }, jobs),
           ),
         ),
       ).toBe(true)
@@ -329,7 +336,9 @@ describe("the historical dev publication is bound to its first, signed attempt",
     ]) {
       expect(
         Exit.isFailure(
-          await Effect.runPromiseExit(verifyOriginalDevRun(commit, identity, run, changedJobs)),
+          await Effect.runPromiseExit(
+            verifyOriginalDevRun("dev", commit, identity, run, changedJobs),
+          ),
         ),
       ).toBe(true)
     }

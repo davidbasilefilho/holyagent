@@ -73,13 +73,13 @@ export const launchTransition = (
     )
   })
 
-/** Ids the host makes are short words; anything else is not echoed into a command to run. */
-const SAFE_ID = /^[\w.:-]{1,80}$/
-
 /**
- * The id as it may be recorded and echoed into a command; nothing for a value that is not a short
- * word.
+ * Ids the host makes are short words, and a T3 Code thread's is a longer one with `%` in it;
+ * anything else is not echoed into a command to run.
  */
+const SAFE_ID = /^[\w.:%-]{1,240}$/
+
+/** The id as it may be recorded and echoed into a command; nothing for a value that is not one word. */
 export const safeAgentId = (value: unknown): string | undefined =>
   typeof value === "string" && SAFE_ID.test(value) ? value : undefined
 
@@ -109,7 +109,10 @@ export interface LaunchedAgent {
   readonly effort?: unknown
   /** The `model` of the launch call, recorded on a host with models of its own. */
   readonly model?: unknown
-  /** The host the launch ran on, which decides its agent type's prefix and whose model it ran on. */
+  /**
+   * The host the launch ran on, which decides its agent type's prefix and whose model it ran on;
+   * the one the Assignment was dispatched to when not given.
+   */
   readonly host?: AgentHost
   /**
    * The agent id to record, already checked with {@link safeAgentId}; nothing when the result named
@@ -155,13 +158,14 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
       Effect.flatMap((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, id)
+          const host = launch.host ?? found.specialist?.host
           return yield* launchTransition(snapshot, id, agentId, {
             type: typeof type === "string" ? type : undefined,
             effort: launch.effort,
             model: launch.model,
-            host: launch.host,
+            host,
             route: yield* hostRoute(
-              launch.host,
+              host,
               found,
               root,
               launch.env,

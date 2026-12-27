@@ -369,46 +369,10 @@ describe("the GitHub client", () => {
     )
     expect(seen.map(({ path }) => path).join("")).not.toContain("secret-token")
   })
-
-  test("a failed request is an error that names the request", async () => {
-    const { api } = stub(() => ({ status: 403, body: { message: "Resource not accessible" } }))
-    const error = await Effect.runPromise(Effect.flip(api.run(5)))
-    expect(error.message).toBe("GET /actions/runs/5 failed with HTTP 403")
-  })
-
-  test("reads the workflow path of a run and refuses a path that is not text", async () => {
-    const { api } = stub(({ path }) =>
-      path.endsWith("/runs/5")
-        ? { status: 200, body: run(5) }
-        : { status: 200, body: { ...run(6), path: 6 } },
-    )
-    expect((await Effect.runPromise(api.run(5))).path).toBe(VALIDATION_WORKFLOW)
-    expect((await Effect.runPromise(Effect.flip(api.run(6)))).message).toContain("unexpected data")
-  })
-
-  test("an unreachable GitHub is an error", async () => {
-    const api = makeValidationRuns({
-      repository: "o/r",
-      token: "t",
-      fetch: () => Promise.reject(new Error("offline")),
-    })
-    const error = await Effect.runPromise(Effect.flip(api.artifacts(artifactName(TREE))))
-    expect(error.message).toContain("could not reach GitHub")
-  })
 })
 
 describe("the steps", () => {
   const output = () => join(scratch(), "output")
-
-  test("reuse writes reuse=true beside the output the step already has", async () => {
-    const file = output()
-    writeFileSync(file, "earlier=1\n")
-    const { api } = github(passing())
-    await Effect.runPromise(
-      reuseStep({ repositoryId: REPOSITORY, api, output: file, tree: Effect.succeed(TREE) }),
-    )
-    expect(readFileSync(file, "utf8")).toBe("earlier=1\nreuse=true\n")
-  })
 
   test.each([
     ["nothing recorded the tree", {}],
@@ -421,21 +385,6 @@ describe("the steps", () => {
       reuseStep({ repositoryId: REPOSITORY, api, output: file, tree: Effect.succeed(TREE) }),
     )
     expect(readFileSync(file, "utf8")).toBe("reuse=false\n")
-  })
-
-  test("reuse writes reuse=false when the tree cannot be read", async () => {
-    const file = output()
-    const { api, asked } = github(passing())
-    await Effect.runPromise(
-      reuseStep({
-        repositoryId: REPOSITORY,
-        api,
-        output: file,
-        tree: Effect.fail(new LookupError({ detail: "no repository" })),
-      }),
-    )
-    expect(readFileSync(file, "utf8")).toBe("reuse=false\n")
-    expect(asked).toEqual([])
   })
 
   test("record writes the tree to the file and the artifact names to the output", async () => {

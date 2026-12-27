@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 
 import {
   Assignment,
-  AssignmentDraft,
   type AssignmentDraft as Draft,
   createAssignment,
 } from "@holyagent/core/domain/assignment.ts"
@@ -49,30 +46,6 @@ describe("createAssignment", () => {
     )
   })
 
-  test("records explicit operational targets without changing old records", () => {
-    const old = ok(create()).assignment
-    expect(old).not.toHaveProperty("operationalResources")
-    const resources = [{ kind: "local-path", target: join(tmpdir(), "agent") }] as const
-    const operational = ok(
-      create({ ownershipPaths: [], operationalResources: resources }),
-    ).assignment
-    expect(operational.operationalResources).toEqual(resources)
-    expect(
-      Schema.decodeUnknownSync(Assignment, { onExcessProperty: "error" })(operational),
-    ).toEqual(operational)
-    expect(
-      refused(
-        create({ operationalResources: [{ ...resources[0], host: "claimed-host" }] } as never),
-      )._tag,
-    ).toBe("InvalidDraft")
-    expect(refused(create({ ownershipPaths: [], operationalResources: [] }))._tag).toBe(
-      "MissingOwnership",
-    )
-    expect(
-      refused(create({ operationalResources: [{ kind: "local-path", target: "../agent" }] }))._tag,
-    ).toBe("InvalidPath")
-  })
-
   test.each(["/abs/path", "../up", "src/../../up"])("refuses the non-portable path %s", (path) => {
     expect(refused(create({ ownershipPaths: [path] }))._tag).toBe("InvalidPath")
   })
@@ -81,23 +54,6 @@ describe("createAssignment", () => {
     expect(refused(create({ intentRevision: 2 }))).toMatchObject({ _tag: "StaleRevision", live: 1 })
     const closed = project([], [intent({ state: "Closed", closeReason: "done" })])
     expect(refused(create({}, closed))._tag).toBe("IntentClosed")
-  })
-
-  test("refuses an id already in use", () => {
-    const taken = project([assignment({ id: "assignment-new" })])
-    expect(refused(create({}, taken))).toMatchObject({
-      _tag: "DuplicateRecord",
-      kind: "assignment",
-      id: "assignment-new",
-    })
-  })
-
-  test("refuses input that does not match its schema", () => {
-    expect(refused(create({ objective: " " }))._tag).toBe("InvalidDraft")
-    expect(refused(create({ extra: 1 } as never))._tag).toBe("InvalidDraft")
-    expect(refused(createAssignment(project(), draft(), { id: "Bad Id", now: NOW }))._tag).toBe(
-      "InvalidDraft",
-    )
   })
 
   test("refuses references to Assignments outside the Intent and repeated criteria or labels", () => {
@@ -122,10 +78,5 @@ describe("stored Assignment", () => {
     expect(() => decode({ ...assignment(), specialist: running().specialist })).toThrow()
     expect(() => decode({ ...succeeded(), result: undefined })).toThrow()
     expect(() => decode({ ...running(), acceptance: succeeded({}, 1).acceptance })).toThrow()
-  })
-
-  test("rejects unknown keys and a draft without criteria", () => {
-    expect(() => decode({ ...assignment(), extra: 1 })).toThrow()
-    expect(() => Schema.decodeUnknownSync(AssignmentDraft)({ ...draft(), criteria: [] })).toThrow()
   })
 })

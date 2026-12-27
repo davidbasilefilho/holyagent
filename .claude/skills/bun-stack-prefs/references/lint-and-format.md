@@ -32,7 +32,7 @@ Config file: `.oxlintrc.json` (also `.oxlintrc.jsonc`, `oxlint.config.ts`, `oxli
 }
 ```
 
-This config loaded and ran: it flagged an undocumented exported function and a type error, and left an undocumented private function alone.
+This config flags undocumented exported functions and type errors while leaving private functions alone.
 
 - **`options.typeAware` and `options.typeCheck`**: booleans, equal to `--type-aware` and `--type-check`. Both need `oxlint-tsgolint`, are valid in the root config only (nested configs must not set them), and a CLI flag overrides the config. `typeCheck` reports TypeScript compiler diagnostics and is experimental. Type-aware rules live in the `typescript/*` namespace (for example `typescript/no-floating-promises`) and need `"typescript"` in `plugins`.
 - **Plugins**: setting `plugins` overwrites the default set, so list every plugin wanted. The valid names are `eslint, react, unicorn, typescript, oxc, import, jsdoc, jest, vitest, jsx-a11y, nextjs, react-perf, promise, node, vue`; the defaults are `eslint, typescript, unicorn, oxc`. Choose for the project: add `react` (includes hooks and React Compiler rules) with `jsx-a11y` and `react-perf` for React, `nextjs` for Next.js, `vue` for Vue, `node` for Node code. Tests use `bun test`, so add `jest` or `vitest` rules only after checking they apply to `bun:test` files.
@@ -60,4 +60,4 @@ Config file: `.oxfmtrc.json` (also `.oxfmtrc.jsonc`, `oxfmt.config.ts`, `oxfmt.c
 - `jsdoc`, `sortImports` and `sortTailwindcss` default to off, so set them explicitly. `sortPackageJson` defaults to on; set it anyway. Its key order is not compatible with `prettier-plugin-packagejson`.
 - Tailwind sub-options: `config` (Tailwind v3), `stylesheet` (Tailwind v4), `functions`, `attributes`, `preserveDuplicates`, `preserveWhitespace`. Set `stylesheet` or `config` to the project's entry file.
 - Other options (exact casing, defaults): `printWidth` (100), `tabWidth` (2), `useTabs`, `semi`, `singleQuote`, `jsxSingleQuote`, `trailingComma`, `bracketSpacing`, `arrowParens`, `quoteProps`, `objectWrap`, `endOfLine`, `proseWrap`, `singleAttributePerLine`, `ignorePatterns`, `overrides`. `jsdoc` and `sortImports` take sub-options when an object is given instead of `true`.
-- CLI: `oxfmt` writes by default, `oxfmt --check` checks (it exited 1 on an unformatted file when tried), `--list-different` lists files that would change. With no paths it uses the current directory and honors `.gitignore`.
+- CLI: `oxfmt` writes by default, `oxfmt --check` checks formatting (exits 1 when changes are needed), and `--list-different` lists files that would change. With no paths, it formats the current directory and honors `.gitignore`.

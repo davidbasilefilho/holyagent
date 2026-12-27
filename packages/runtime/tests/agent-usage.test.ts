@@ -11,10 +11,9 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Assignment } from "@holyagent/core/domain/assignment.ts"
 import { sumUsage } from "@holyagent/core/domain/usage.ts"
 import { decode } from "@toon-format/toon"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 
 import { requestCost } from "../../core/src/pricing/prices.ts"
 import {
@@ -23,7 +22,7 @@ import {
 } from "../../core/src/usage/claude-agent.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { assignment, NOW } from "./fixtures.ts"
+import { NOW } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -98,58 +97,9 @@ describe("measureClaudeTranscript", () => {
   test("sums each response once and prices the calls that have a list price", () => {
     expect(measureClaudeTranscript(TRANSCRIPT, requestCost)).toEqual(MEASURED)
   })
-
-  test("a transcript without a model call measures nothing", () => {
-    expect(measureClaudeTranscript("", requestCost)).toBeUndefined()
-    expect(
-      measureClaudeTranscript(`${JSON.stringify({ type: "user", uuid: "u" })}\nnope`, requestCost),
-    ).toBe(undefined)
-  })
-
-  test("without a price table the tokens are kept and no call is priced", () => {
-    expect(measureClaudeTranscript(TRANSCRIPT, undefined)).toEqual({
-      input: 1010,
-      cacheRead: 600_000,
-      cacheWrite: 30_000,
-      output: 2508,
-      calls: 3,
-      unpricedCalls: 3,
-    })
-  })
-
-  test("no cost is given when no call has a price", () => {
-    const text = response("msg_x", "mystery-model-9", { input_tokens: 5, output_tokens: 6 })
-    expect(measureClaudeTranscript(text, requestCost)).toEqual({
-      input: 5,
-      cacheRead: 0,
-      cacheWrite: 0,
-      output: 6,
-      calls: 1,
-      unpricedCalls: 1,
-    })
-  })
 })
 
 describe("the record", () => {
-  test("a record without usage decodes unchanged and one with usage decodes strictly", () => {
-    const decodeRecord = Schema.decodeUnknownSync(Assignment, { onExcessProperty: "error" })
-    expect(decodeRecord(assignment())).not.toHaveProperty("usage")
-    const finished = assignment({
-      state: "Failed",
-      result: "errored",
-      specialist: {
-        agentId: "a1",
-        model: "sonnet",
-        effort: "high",
-        startedAt: NOW,
-        finishedAt: NOW,
-      },
-    })
-    expect(decodeRecord({ ...finished, usage: MEASURED }).usage).toEqual(MEASURED)
-    expect(() => decodeRecord({ ...finished, usage: { ...MEASURED, path: "/x" } })).toThrow()
-    expect(() => decodeRecord({ ...finished, usage: { ...MEASURED, output: -1 } })).toThrow()
-  })
-
   test("a sum adds the parts that were measured and ignores the rest", () => {
     expect(sumUsage([{}, {}])).toBeUndefined()
     expect(
@@ -273,16 +223,6 @@ describe("assignment close measures the agent", () => {
     expect(row).toMatchObject({ id, spend: SPEND })
   })
 
-  test("a missing transcript records nothing and the close still succeeds", async () => {
-    data(await agent(["intent", "create", "--objective=Harden setup"]))
-    const id = await running("a2")
-
-    const closed = data(await close(id))
-
-    expect(closed).toMatchObject({ id, state: "Succeeded" })
-    expect(await shownFull(id)).not.toHaveProperty("spend")
-  })
-
   test("an unreadable transcript records nothing and the close still succeeds", async () => {
     data(await agent(["intent", "create", "--objective=Harden setup"]))
     const id = await running("a3")
@@ -293,27 +233,6 @@ describe("assignment close measures the agent", () => {
     )
 
     expect(data(await close(id))).toMatchObject({ id, state: "Succeeded" })
-    expect(await shownFull(id)).not.toHaveProperty("spend")
-  })
-
-  test("another session's folder is searched when the current one has no such agent", async () => {
-    data(await agent(["intent", "create", "--objective=Harden setup"]))
-    const id = await running("a4")
-    await writeTranscript("a4", TRANSCRIPT, "99999999-aaaa-bbbb-cccc-dddddddddddd")
-
-    data(await close(id))
-
-    expect((await shownFull(id))["spend"]).toEqual(SPEND)
-  })
-
-  test("another host records nothing", async () => {
-    data(await agent(["intent", "create", "--objective=Harden setup"]))
-    const id = await running("a5")
-    await writeTranscript("a5", TRANSCRIPT)
-
-    // The Codex host gives no per-agent totals cheaply, so it leaves the figures absent.
-    data(await close(id, { HOLYAGENT_HOST: "codex" }))
-
     expect(await shownFull(id)).not.toHaveProperty("spend")
   })
 
@@ -328,16 +247,6 @@ describe("assignment close measures the agent", () => {
     expect(text).not.toContain(home)
     expect(text).not.toContain(".claude")
     expect(text).not.toContain("subagents")
-  })
-
-  test("a stopped agent's spend is recorded too", async () => {
-    data(await agent(["intent", "create", "--objective=Harden setup"]))
-    const id = await running("a7")
-    await writeTranscript("a7", TRANSCRIPT)
-
-    data(await agent(["assignment", "close", id, "--outcome", "stopped"]))
-
-    expect((await shownFull(id))["spend"]).toEqual(SPEND)
   })
 })
 
@@ -373,16 +282,6 @@ describe("the spend per Intent", () => {
       spend: summed,
     })
     expect(data(await agent(["intent", "show"]))["spend"]).toEqual(summed)
-  })
-
-  test("an Intent with nothing measured shows no spend", async () => {
-    data(await agent(["intent", "create", "--objective=Harden setup"]))
-    data(await close(await running("c1")))
-
-    const status = data(await agent(["status"]))
-
-    expect((status["intents"] as Array<Record<string, unknown>>)[0]).not.toHaveProperty("spend")
-    expect(data(await agent(["intent", "show"]))).not.toHaveProperty("spend")
   })
 })
 

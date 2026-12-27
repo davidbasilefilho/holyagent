@@ -46,14 +46,14 @@ To know whether you are behind, ask for `holyagent doctor` in a session. Its `pl
 
 ### Try the development version
 
-The `dev` branch has what the next release will bring, before it is released. To install from it instead of the default branch:
+Two branches have what is not released yet: `next` the coming release while it is being finished, and `dev` the one after it. While nothing has started for the one after, both are the same. To install from one of them instead of the default branch, name it after the `#`:
 
 ```sh
-claude plugin marketplace add davidbasilefilho/holyagent#dev
+claude plugin marketplace add davidbasilefilho/holyagent#next
 claude plugin install holyagent@holyagent --scope user
 ```
 
-The [update command](#update) is the same on `dev`.
+The [update command](#update) is the same on both.
 
 **To change a branch you already follow**, first edit the `ref` of the marketplace in `~/.claude/settings.json`, because Claude Code refuses an address that differs from that entry. To go back to releases, take `ref` out:
 
@@ -128,18 +128,19 @@ The channel is the release that the line runs, as root, each time a container st
 | Channel  | The line runs                         | What it means                                                                                         |
 | -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `latest` | `holyagent@latest`                    | The newest stable release. The recommended default. New releases reach the next session by themselves |
-| `dev`    | `holyagent@dev`                       | The newest prerelease, to try what is next                                                            |
+| `next`   | `holyagent@next`                      | The coming release while it is being finished, updated with each change                               |
+| `dev`    | `holyagent@dev`                       | The release after that one, still in development                                                      |
 | `0.5.0`  | `holyagent@0.5.0 ... --channel 0.5.0` | Exactly that release, until you change the line                                                       |
 
-`latest` and `dev` run a release that you have not reviewed. If that worries you, use an exact version, and remember that it goes stale until you edit it.
+`latest`, `next` and `dev` run a release that you have not reviewed. If that worries you, use an exact version, and remember that it goes stale until you edit it.
 
-The setup skill asks for the channel in a cloud session, because only the cloud line uses it. You can also answer with `--channel latest|dev|<version>`, or save it with `holyagent settings set releaseChannel dev`. Only your own config decides it, so a repository cannot point your environment at another release. The chosen channel is written on the line as `--channel <channel>`. Until you choose, the line runs `latest` and says so (`~ channel: not chosen yet; the cloud setup line runs latest`). Running `bunx holyagent@dev` by hand does not choose it for you.
+The setup skill asks for the channel in a cloud session, because only the cloud line uses it. You can also answer with `--channel latest|next|dev|<version>`, or save it with `holyagent settings set releaseChannel dev`. Only your own config decides it, so a repository cannot point your environment at another release. The chosen channel is written on the line as `--channel <channel>`. Until you choose, the line runs `latest` and says so (`~ channel: not chosen yet; the cloud setup line runs latest`). Running `bunx holyagent@dev` by hand does not choose it for you.
 
 ### The plugin a cloud session loads
 
 The line runs HolyAgent's command. The plugin your session loads is something else: claude.ai syncs it from the repository's main branch. On `latest` that is the one you get, so the two can be different releases for a while.
 
-claude.ai's plugin settings accept only `owner/repo` or a Git URL, and refuse a branch such as `davidbasilefilho/holyagent#dev`. So on `dev` or an exact version, setup picks the plugin through your settings. It writes this where unset:
+claude.ai's plugin settings accept only `owner/repo` or a Git URL, and refuse a branch such as `davidbasilefilho/holyagent#dev`. So on `next`, `dev` or an exact version, setup picks the plugin through your settings. It writes this where unset:
 
 ```json
 {

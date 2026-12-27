@@ -186,20 +186,20 @@ To do it yourself, use either of these. They take the same flags:
 
 Setup adds what is missing and keeps every value you already set, with one exception: [the root's effort](#the-roots-effort-and-window). Each line of the report starts with a mark: `+` added, `=` already right, `~` kept or needs you, `-` removed, `!` failed.
 
-| Key                                                                                          | Value                                                                                     |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `attribution.commit`, `attribution.pr`                                                       | `""`                                                                                      |
-| `attribution.sessionUrl`                                                                     | `false`                                                                                   |
-| `agent`                                                                                      | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))       |
-| `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                |
-| `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                |
-| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                    |
-| `env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT`                                              | `"1"` ([the context left](#the-context-left-and-the-time))                                |
-| `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window)) |
-| `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel`    | `high`; a plain run replaces another value                                                |
-| `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel` | `xhigh`; a plain run replaces another value                                               |
-| `extraKnownMarketplaces.holyagent`                                                           | GitHub `davidbasilefilho/holyagent` (in a cloud session, only on `dev` or exact version)  |
-| `enabledPlugins["holyagent@holyagent"]`                                                      | `true` (in a cloud session, only on `dev` or exact version)                               |
+| Key                                                                                          | Value                                                                                            |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `attribution.commit`, `attribution.pr`                                                       | `""`                                                                                             |
+| `attribution.sessionUrl`                                                                     | `false`                                                                                          |
+| `agent`                                                                                      | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))              |
+| `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                       |
+| `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                       |
+| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                           |
+| `env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT`                                              | `"1"` ([the context left](#the-context-left-and-the-time))                                       |
+| `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window))        |
+| `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel`    | `high`; a plain run replaces another value                                                       |
+| `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel` | `xhigh`; a plain run replaces another value                                                      |
+| `extraKnownMarketplaces.holyagent`                                                           | GitHub `davidbasilefilho/holyagent` (in a cloud session, only on `next`, `dev` or exact version) |
+| `enabledPlugins["holyagent@holyagent"]`                                                      | `true` (in a cloud session, only on `next`, `dev` or exact version)                              |
 
 The keys go to your user settings, `~/.claude/settings.json` or the file in `CLAUDE_CONFIG_DIR`, unless you choose another [scope](#scope-and-undo). Setup also keeps a private record of what it added, `holyagent/setup-records.json` in the same folder (mode 600), so it can undo exactly that.
 
@@ -439,7 +439,7 @@ HolyAgent keeps Intents and Assignments in a `.holyagent/` folder, created by th
 | `branch` | On a branch of their own, `holyagent/state`, in one worktree that every worktree of the clone shares       |
 | `work`   | In your work tree, committed with the work. Choose it only when the repository's owner wants records there |
 
-See the mode with `holyagent-cli state mode`, and set it with `holyagent-cli state mode branch` (or `work`, `local`). In `branch` mode, `holyagent-cli state sync` carries the records to and from the remote ([state files](state.md#carrying-the-state-branch)).
+See the mode with `holyagent-cli state mode`, set it with `holyagent-cli state mode branch` (or `work`, `local`), or run `holyagent-cli state mode --choose` on an unset repository to record a settled mode or report what to ask. In `branch` mode, `holyagent-cli state sync` carries the records to and from the remote ([state files](state.md#carrying-the-state-branch)).
 
 The root creates an Intent before the first commit, push, pull request or deploy of a piece of work, so what was done, decided and left survives the conversation. A question, a read or one small fix with nothing left after it needs none.
 
@@ -457,7 +457,7 @@ Two settings hold it, `stateMode` and `stateBranch` (default `holyagent/state`, 
 2. Your global git config, under the project's address: `holyagent."github.com/owner/repo".stateMode`. The address is the origin URL in lower case, without credentials, port or `.git`.
 3. `vcs.stateMode` and `vcs.stateBranch` in `.holyagent/config.json`, as the default branch has them on `origin/HEAD`. Your checkout's copy is never read, so a branch cannot redirect the records by editing its own file. `~/.holyagent/config.json` is not read for these two, so `settings set` refuses to write them there and names `holyagent-cli state mode`.
 
-`holyagent-cli state mode [mode]` and `state branch [name]` print the value and its `source`. When they write, they write to your global git config for this project, or to the clone's with `--scope clone`. A global write in a clone without an origin is refused. Because the clone's own setting outranks yours, a global write may change nothing, and the output says so. To set the project file, change it on the default branch through a pull request.
+`holyagent-cli state mode [mode] [--choose]` and `state branch [name]` print the value and its `source`. When they write, they write to your global git config for this project, or to the clone's with `--scope clone` (`--choose` falls back to `clone` in a clone without an origin unless `--scope user` was passed). A global write in a clone without an origin is refused. Because the clone's own setting outranks yours, a global write may change nothing, and the output says so. To set the project file, change it on the default branch through a pull request.
 
 ### Changing the mode
 
@@ -589,7 +589,7 @@ Add this line as the setup script of your claude.ai environment:
 
 It runs as root before Claude Code starts, so every new session reads the settings it writes. A session that is already running does not. `latest` is the default [release channel](../install/claude-code.md#the-release-channel). If you chose another, use the line the session-start notice prints.
 
-On `latest` the line writes no plugin entries, because claude.ai syncs the plugin itself. On `dev` or an exact version it does, so the session loads that release. `--cloud` is implied when `CLAUDE_CODE_REMOTE=true`.
+On `latest` the line writes no plugin entries, because claude.ai syncs the plugin itself. On `next`, `dev` or an exact version it does, so the session loads that release. `--cloud` is implied when `CLAUDE_CODE_REMOTE=true`.
 
 Until the script is in place, the session-start notice and the plugin's doctor say so and name the line. If nothing sets a compaction window, the notice adds that the session compacts at the model's default, and the same script fixes it. The details, including what a failed run looks like, are in [the environment's setup script](../install/claude-code.md#the-environments-setup-script). Codex Cloud has [its own line](setup-surfaces.md#cloud-setup-by-harness).
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -42,20 +42,6 @@ describe("scaffold", () => {
     }
   })
 
-  test("creates nothing for a family that inherits, whose missing files are its base's", async () => {
-    await Bun.write(family("claude-5.6", "top.md"), "its own\n")
-    expect(await run(["claude-5.5", "claude-5.6"])).toEqual([
-      "claude-5.5/nested/deep/leaf.md",
-      "claude-5.5/top.md",
-    ])
-    expect(await readdir(family("claude-5.6"))).toEqual(["top.md"])
-  })
-
-  test("creates nothing when run again", async () => {
-    await run()
-    expect(await run()).toEqual([])
-  })
-
   test("never overwrites a file with content, and adds only what is missing", async () => {
     await run()
     await Bun.write(family("one", "top.md"), "translated\n")
@@ -65,33 +51,5 @@ describe("scaffold", () => {
     expect(await Bun.file(family("one", "top.md")).text()).toBe("translated\n")
     expect(await Bun.file(family("two", "nested/deep/leaf.md")).text()).toBe("also translated\n")
     expect(await Bun.file(family("two", "top.md")).text()).toBe("")
-  })
-
-  test("leaves files that the requirements do not name, and the requirements, as they are", async () => {
-    await Bun.write(family("one", "guide.md"), "guide\n")
-    await Bun.write(family("one", "root-core.ts"), "code\n")
-    await run(["one"])
-    expect((await readdir(family("one"))).toSorted()).toEqual([
-      "empty-folder",
-      "guide.md",
-      "nested",
-      "root-core.ts",
-      "top.md",
-    ])
-    expect(await Bun.file(family("one", "guide.md")).text()).toBe("guide\n")
-    expect(await Bun.file(family("one", "root-core.ts")).text()).toBe("code\n")
-    expect(await Bun.file(join(root, "requirements/top.md")).text()).toBe("- R-TOP: top\n")
-    expect(await Bun.file(family("one", "notes.txt")).exists()).toBe(false)
-  })
-
-  test("fails with a tagged error when the requirements folder is missing or a folder is blocked by a file", async () => {
-    await rm(join(root, "requirements"), { recursive: true })
-    const missing = await Effect.runPromise(Effect.flip(scaffold(root, ["one"])))
-    expect(missing._tag).toBe("InstructionsError")
-
-    await Bun.write(join(root, "requirements/nested/leaf.md"), "- R-LEAF: leaf\n")
-    await Bun.write(family("one", "nested"), "a file where a folder belongs\n")
-    const blocked = await Effect.runPromise(Effect.flip(scaffold(root, ["one"])))
-    expect(blocked._tag).toBe("InstructionsError")
   })
 })

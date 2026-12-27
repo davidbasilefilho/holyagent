@@ -1471,7 +1471,11 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     if (content !== undefined)
       replaced.push({ path, content, by, owned: digest(content) === receipt.files[path] })
   }
-  const beforePlugin = [...pluginAssets, ...retired]
+  const beforePlugin = [
+    ...pluginAssets,
+    // The check walks up to the main plugin's folder, which a file of another plugin is not under.
+    ...retired.filter(({ path }) => path.startsWith(`${sourceRoot}${sep}`)),
+  ]
   yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
   // An AGENTS.md that setup left as the user wrote it is not setup's to take back, so the receipt
   // does not claim it: turning Codex off would otherwise delete the user's file.
@@ -1747,15 +1751,15 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             const removed = yield* Effect.gen(function* () {
               if ((yield* read(home, backupRelative)) !== asset.content)
                 return yield* fail("The legacy skill was edited during migration.")
-              // The folders it leaves empty go too, up to the plugin's `skills/`; one that holds a
-              // file this version ships, or one still to retire, stays.
+              // The folders it leaves empty go too, up to the marketplace's `plugins/`; one that
+              // holds a file this version ships, or one still to retire, stays.
               const holds = (folder: string) =>
                 [...assets, ...retired.slice(index + 1)].some(({ path }) =>
                   path.startsWith(`${folder}${sep}`),
                 )
               for (
                 let folder = dirname(asset.path);
-                basename(folder) !== "skills" && !holds(folder);
+                folder !== pluginsRoot && !holds(folder);
                 folder = dirname(folder)
               ) {
                 const emptied = yield* inside(home, folder)

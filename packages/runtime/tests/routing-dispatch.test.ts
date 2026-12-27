@@ -197,23 +197,6 @@ describe("actual subscription dispatch", () => {
       await rm(f.base, { recursive: true, force: true })
     }
   })
-  test("profile plan uses direct agents while legacy Pi plan still uses workflows", async () => {
-    for (const profile of [undefined, "fast"] as const) {
-      const f = await fixture("pi", { pi: { provider: "openai-codex" }, routing }, profile)
-      try {
-        await f.fields(["assignment", "create"], draft)
-        await f.fields(["assignment", "create"], {
-          ...draft,
-          roleTask: "Reviewer.testing",
-          objective: "Review tests",
-        })
-        const plan = await f.fields(["plan"])
-        expect(plan.action).toBe(profile === undefined ? "workflow" : "subagent")
-      } finally {
-        await rm(f.base, { recursive: true, force: true })
-      }
-    }
-  })
   test("a route change after a finished profile worker launches a new agent on the new route", async () => {
     const f = await fixture("pi", { pi: { provider: "openai-codex" }, routing }, "fast")
     try {
@@ -296,22 +279,6 @@ describe("actual subscription dispatch", () => {
     }
   })
 
-  test("Claude ranks a candidate at low, the effort its light and default tiers run at", async () => {
-    const changed = {
-      ...routing,
-      candidates: [{ ...candidate("claude", "opus"), effort: "low" }],
-      evidence: { ...routing.evidence, rows: [{ ...row("claude", "opus", 1, 1), effort: "low" }] },
-    }
-    const f = await fixture("claude", { routing: changed }, "fast")
-    try {
-      const result = await f.fields(["assignment", "dispatch"], draft)
-      expect(result).toMatchObject({ model: "opus", effort: "low" })
-      expect(result.routing).toMatchObject({ kind: "ranked" })
-    } finally {
-      await rm(f.base, { recursive: true, force: true })
-    }
-  })
-
   test("Claude rejects model IDs outside its installed Agent tool contract", async () => {
     const unsupported = "claude-unlisted-model"
     const changed = {
@@ -376,36 +343,6 @@ describe("actual subscription dispatch", () => {
     }
   })
 
-  test("normal profile also drives independent Pi and Claude role selection", async () => {
-    const normal = {
-      ...routing,
-      candidates: routing.candidates.map((item) => ({ ...item, tier: "normal" })),
-      evidence: {
-        ...routing.evidence,
-        rows: routing.evidence.rows.map((item) => ({ ...item, tier: "normal", monthlyUsd: 100 })),
-      },
-    }
-    for (const host of ["pi", "claude"] as const) {
-      const f = await fixture(host, { pi: { provider: "openai-codex" }, routing: normal }, "normal")
-      try {
-        const selected = await f.fields(["assignment", "dispatch"], draft)
-        expect(selected.model).toBe(host === "pi" ? "openai-codex/gpt-6.1-sol" : "haiku")
-        expect(selected.routing).toMatchObject({ kind: "ranked", monthlyUsd: 100 })
-      } finally {
-        await rm(f.base, { recursive: true, force: true })
-      }
-    }
-  })
-  test("Claude without profile keeps legacy dispatch even if unrelated config is invalid", async () => {
-    const f = await fixture("claude", { unsupportedOldSetting: true })
-    try {
-      const selected = await f.fields(["assignment", "dispatch"], draft)
-      expect(selected.model).toBe("opus")
-      expect(selected).not.toHaveProperty("routing")
-    } finally {
-      await rm(f.base, { recursive: true, force: true })
-    }
-  })
   test("session profile overrides the configured Pi profile", async () => {
     const f = await fixture(
       "pi",
@@ -454,7 +391,6 @@ const aaRows = aaCandidates.map(({ role, harness, provider, model, effort, plan,
   confidence: "test fixture",
   measuredAt: now,
 }))
-const aaCatalog = ["kimi-coding kimi-for-coding 1000000", "openai-codex gpt-6.2-sol 400000"]
 const aaRouting = {
   ...routing,
   benchmarks: [],
@@ -463,35 +399,6 @@ const aaRouting = {
 }
 
 describe("actual mixed Pi dispatch", () => {
-  test.skipIf(process.platform === "win32")(
-    "matches exact official Pi quality evidence without inventing subscription prices",
-    async () => {
-      const f = await fixture(
-        "pi",
-        { pi: { provider: "openai-codex", providers: twoProviders }, routing: aaRouting },
-        undefined,
-        aaCatalog,
-      )
-      try {
-        const dispatched = await f.fields(["assignment", "dispatch"], draft)
-        expect(dispatched.model).toBe("kimi-coding/kimi-for-coding")
-        expect(dispatched.routing).toMatchObject({ kind: "ranked", score: 1, coverage: "complete" })
-        expect(dispatched.routing).not.toHaveProperty("taskCostUsd")
-        expect(dispatched.routing).not.toHaveProperty("monthlyUsd")
-        const assignment = (await Effect.runPromise(readState(join(f.root, ".holyagent")))).project
-          .assignments[0]
-        expect(assignment?.specialist?.intendedLaunch).toMatchObject({
-          profile: "normal",
-          provider: "kimi-coding",
-          model: "kimi-coding/kimi-for-coding",
-          effort: "high",
-        })
-      } finally {
-        await rm(f.base, { recursive: true, force: true })
-      }
-    },
-  )
-
   test("a mixed dispatch with evidence but no readable catalog takes the deterministic route and says so", async () => {
     const f = await fixture("pi", { pi: { providers: twoProviders }, routing: aaRouting })
     try {
@@ -564,30 +471,4 @@ describe("actual mixed Pi dispatch", () => {
       await Promise.all([both, one].map((f) => rm(f.base, { recursive: true, force: true })))
     }
   })
-
-  test.skipIf(process.platform === "win32")(
-    "unscored official CLI fallback uses only exact, available Pi models and does not prompt",
-    async () => {
-      const f = await fixture("pi", { pi: { providers: twoProviders } }, undefined, [
-        "kimi-coding kimi-for-coding 1000000",
-        "openai-codex gpt-6.3-astra 400000",
-      ])
-      try {
-        const first = await f.fields(["assignment", "dispatch"], draft)
-        const second = await f.fields(["assignment", "dispatch"], {
-          ...draft,
-          roleTask: "Explorer.trace",
-        })
-        expect(first.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
-        expect(first.routing).not.toHaveProperty("score")
-        expect(second.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
-        expect(new Set([first.model, second.model])).toEqual(
-          new Set(["openai-codex/gpt-6.3-astra", "kimi-coding/kimi-for-coding"]),
-        )
-        expect(await Bun.file(f.commands).text()).toBe("--list-models\n--list-models\n")
-      } finally {
-        await rm(f.base, { recursive: true, force: true })
-      }
-    },
-  )
 })

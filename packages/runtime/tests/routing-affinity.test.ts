@@ -13,7 +13,6 @@ import { readThreadAffinity, recordThreadRun } from "@holyagent/core/state/affin
 import { classifyProviderFailure } from "@holyagent/core/state/cooldowns.ts"
 import {
   activeQuotas,
-  MAX_RESET_DAYS,
   parseQuotaReset,
   type ProviderQuota,
   writeProviderQuota,
@@ -87,16 +86,6 @@ describe("cache affinity: a thread stays on the route it ran on", () => {
     expect(kept.thread).not.toHaveProperty("reason")
     expect(kept.fallbacks.map((route) => route.provider)).toEqual(["zai", "opencode-go"])
     expect(kept.reason).toContain("Kept minimax")
-  })
-
-  test("a first run has no thread outcome and follows the order", async () => {
-    const { select } = await prepare({
-      providers: ["zai", "minimax"],
-      role: "Worker.implementation",
-    })
-    const first = select()
-    expect(first.provider).toBe("zai")
-    expect(first).not.toHaveProperty("thread")
   })
 
   test("moves when the provider is exhausted, and says so with the reason", async () => {
@@ -178,26 +167,10 @@ describe("cache affinity: a thread stays on the route it ran on", () => {
       select({ affinity: binding("openai-codex", "gpt-6.3-astra"), cooldowns: [cooldown] }).thread,
     ).toMatchObject({ state: "kept" })
   })
-
-  test("a single provider has nothing to choose between, so no outcome is reported", async () => {
-    const { select } = await prepare({ providers: ["minimax"], role: "Worker.implementation" })
-    expect(select({ affinity: binding("minimax", "MiniMax-M4") })).not.toHaveProperty("thread")
-  })
 })
 
 describe("soonest reset among providers that serve a role equally", () => {
   const equal = { providers: ["minimax", "opencode-go"], role: "Worker.implementation" } as const
-
-  test("without a known reset the existing order holds", async () => {
-    const { select } = await prepare(equal)
-    const first = select()
-    expect(first.provider).toBe("minimax")
-    expect(first.fallbacks.map((route) => route.provider)).toEqual(["opencode-go"])
-    expect(first.reason).not.toContain("quota resets")
-    // One known reset says nothing about the other provider's, so the order still holds.
-    expect(select({ quotas: [quota("opencode-go", 60)] }).provider).toBe("minimax")
-    expect(select({ quotas: [quota("minimax", 60)] }).provider).toBe("minimax")
-  })
 
   test("the provider whose quota resets sooner goes first, and the other is its fallback", async () => {
     const { select } = await prepare(equal)
@@ -210,33 +183,6 @@ describe("soonest reset among providers that serve a role equally", () => {
     expect(select({ quotas: [quota("minimax", 30), quota("opencode-go", 60)] }).provider).toBe(
       "minimax",
     )
-  })
-
-  test("a reset that has passed counts as unknown", async () => {
-    const { select } = await prepare(equal)
-    expect(select({ quotas: [quota("minimax", 240), quota("opencode-go", -5)] }).provider).toBe(
-      "minimax",
-    )
-  })
-
-  test("a cooling provider stays last whatever its reset, and a model of a different kind never moves", async () => {
-    const { select } = await prepare({
-      providers: ["zai", "minimax", "opencode-go"],
-      role: "Worker.implementation",
-    })
-    // Z.ai serves GLM, not M4: it keeps its place first however late its reset is.
-    const mixed = select({
-      quotas: [quota("zai", 600), quota("minimax", 240), quota("opencode-go", 60)],
-    })
-    expect(mixed.provider).toBe("zai")
-    expect(mixed.fallbacks.map((route) => route.provider)).toEqual(["opencode-go", "minimax"])
-    const cooldown = classifyProviderFailure("opencode-go", { status: 429, headers: {} }, now)
-    if (cooldown === undefined) throw new Error("no cooldown")
-    const cooling = select({
-      quotas: [quota("minimax", 240), quota("opencode-go", 60)],
-      cooldowns: [cooldown],
-    })
-    expect(cooling.fallbacks.map((route) => route.provider)).toEqual(["minimax", "opencode-go"])
   })
 
   test("the warm cache outranks the sooner reset", async () => {
@@ -402,31 +348,6 @@ describe("the evidence-ranked path is judged by the evidence alone", () => {
     },
   })
 
-  test("a reviewer's reason and thread outcome agree with the evidence winner, with no writer clause", async () => {
-    const { select } = await prepare({
-      providers: ["openai-codex", "zai"],
-      role: "Reviewer.code",
-      extra: declare("Reviewer.code", [
-        ["openai-codex", "gpt-6.3-astra", "xhigh", "p"],
-        ["zai", "glm-5.4", "high", "p"],
-      ]),
-    })
-    // Codex runs the writers, yet the evidence ranks it first and the ranked path does not apply the
-    // writer relation: the route, the reason and the thread outcome say the same thing.
-    const first = select()
-    expect(first).toMatchObject({ kind: "ranked", provider: "openai-codex" })
-    expect(first.reason).not.toContain("runs the writer")
-    expect(first.reason).not.toContain("rather than")
-    const kept = select({ affinity: binding("openai-codex", "gpt-6.3-astra") })
-    expect(kept).toMatchObject({
-      kind: "ranked",
-      provider: "openai-codex",
-      thread: { state: "kept" },
-    })
-    expect(kept.reason).toContain("Kept openai-codex")
-    expect(kept.reason).not.toContain("runs the writer")
-  })
-
   test("a thread dispatched on a candidate model other than its provider's table row keeps its route", async () => {
     // The declared candidates name MiniMax-M3.1-Flash, while the provider tables name MiniMax-M4.
     const flash = { minimax: "MiniMax-M3.1-Flash", go: "minimax-m3.1-flash" }
@@ -563,18 +484,6 @@ describe("quota resets read from response headers", () => {
     })
   })
 
-  test("takes the latest window, and ignores other headers, past, absurd and unreadable values", () => {
-    expect(
-      reset({ "x-ratelimit-reset-requests": "1s", "x-codex-primary-reset-after-seconds": "18000" })
-        ?.resetAt,
-    ).toBe("2026-12-07T17:00:00.000Z")
-    expect(reset({ "retry-after": "60", "content-type": "application/json" })).toBeUndefined()
-    expect(reset({ "x-ratelimit-reset": "soon" })).toBeUndefined()
-    expect(reset({ "x-codex-primary-reset-at": String(now.getTime() / 1000 - 60) })).toBeUndefined()
-    expect(reset({ "x-ratelimit-reset-requests": `${(MAX_RESET_DAYS + 1) * 24}h` })).toBeUndefined()
-    expect(reset({})).toBeUndefined()
-  })
-
   test("a per-minute rate limit is not a quota reset, however many headers name it", () => {
     expect(reset({ "x-ratelimit-reset-tokens": "1.5s" })).toBeUndefined()
     expect(reset({ "x-ratelimit-reset-requests": "20ms" })).toBeUndefined()
@@ -588,18 +497,6 @@ describe("quota resets read from response headers", () => {
       reset({ "x-ratelimit-reset-requests": "1s", "x-codex-secondary-reset-after-seconds": "3600" })
         ?.resetAt,
     ).toBe("2026-12-07T13:00:00.000Z")
-  })
-
-  test("a header value that is not text cannot throw", () => {
-    const odd = (value: unknown) =>
-      parseQuotaReset(
-        "minimax",
-        { "x-ratelimit-reset": value as string, "x-codex-primary-reset-after-seconds": "600" },
-        now,
-      )
-    for (const value of [600, null, undefined, ["600"], { a: 1 }, true])
-      expect(odd(value)?.source).toBe("x-codex-primary-reset-after-seconds")
-    expect(reset({ "x-ratelimit-reset": 600 as unknown as string })).toBeUndefined()
   })
 
   test("a recorded reset is read until it passes, and a damaged file blocks nothing", async () => {

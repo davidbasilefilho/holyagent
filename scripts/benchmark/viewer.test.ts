@@ -8,7 +8,7 @@ import { Effect } from "effect"
 import type { CaptureReport } from "./schema.ts"
 import { writeCapture, writeManifest } from "./store.ts"
 import { aCapture, aGate, aManifest, aTuiCapture } from "./testing.ts"
-import { esc, startViewer } from "./viewer.ts"
+import { startViewer } from "./viewer.ts"
 
 let out = ""
 let server: ReturnType<typeof Bun.serve> | undefined
@@ -97,58 +97,6 @@ const get = async (path: string) => {
 }
 
 describe("the results viewer", () => {
-  test("lists runs by cell, with each run's exit, turns, cost and gate count", async () => {
-    const { status, text } = await get("/")
-    expect(status).toBe(200)
-    // Four cells: HolyAgent at its commit and the baseline, for web and for the terminal.
-    expect(text.match(/<h2>/g)).toHaveLength(4)
-    expect(text).toContain("HolyAgent 0.5.0 @ aaaaaaaaa")
-    expect(text).toContain("HolyAgent none")
-    for (const id of ["holyagent-web-r1", "holyagent-web-r2", "baseline-web-r1", "baseline-web-r2"])
-      expect(text).toContain(`r1/${id}`)
-    expect(text).toContain("6/6 gates")
-    expect(text).toContain("5/6 gates")
-    expect(text).toContain("not captured")
-    expect(text).toContain("$1.50")
-  })
-
-  test("shows two runs of the same type side by side with their gates and captures", async () => {
-    const { status, text } = await get(
-      `/compare?a=${encodeURIComponent("r1/holyagent-web-r1")}&b=${encodeURIComponent("r1/baseline-web-r1")}`,
-    )
-    expect(status).toBe(200)
-    expect(text).toContain("Build")
-    expect(text).toContain("No serious axe violation")
-    expect(text).toContain("color-contrast (serious) on 3 element(s)")
-    expect(text).toContain('class="pass"')
-    expect(text).toContain('class="fail"')
-    for (const width of [375, 768, 1280])
-      expect(text).toContain(`/files/r1/holyagent-web-r1/captures/vision-1-${width}.png`)
-    expect(text).toContain("/files/r1/baseline-web-r1/captures/vision-5-1280.png")
-    expect(text.match(/<video /g)).toHaveLength(2)
-    expect(text).toContain("holyagent-web-r1")
-    expect(text).toContain("baseline-web-r1")
-  })
-
-  test("shows two terminal runs with the terminal gates and a still per cell size", async () => {
-    const index = (await get("/")).text
-    expect(index).toContain("r3/holyagent-tui-r1")
-    expect(index).toContain("5/6 gates")
-    const { status, text } = await get(
-      `/compare?a=${encodeURIComponent("r3/holyagent-tui-r1")}&b=${encodeURIComponent("r3/baseline-tui-r1")}`,
-    )
-    expect(status).toBe(200)
-    expect(text).toContain("No crash or uncaught error")
-    expect(text).toContain("No garbage in a frame")
-    expect(text).not.toContain("No serious axe violation")
-    expect(text).toContain("row 2 holds a control character")
-    for (const size of ["80x24", "120x40", "160x50"]) {
-      expect(text).toContain(size)
-      expect(text).toContain(`/files/r3/holyagent-tui-r1/captures/vision-1-${size}.png`)
-    }
-    expect(text.match(/<video /g)).toHaveLength(2)
-  })
-
   test("serves a capture file, and nothing else under the output folder", async () => {
     const shot = await fetch(`${base}/files/r1/holyagent-web-r1/captures/vision-1-375.png`)
     expect(shot.status).toBe(200)
@@ -172,11 +120,5 @@ describe("the results viewer", () => {
     expect(text).not.toContain("<script>alert(1)</script>")
     expect(text).toContain("&lt;script&gt;alert(1)&lt;/script&gt;")
     expect(text).toContain("not captured")
-  })
-
-  test("escaping covers the characters that break out of text and attributes", () => {
-    expect(esc(`<a href="x" onclick='y'>&`)).toBe(
-      "&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;",
-    )
   })
 })

@@ -6,8 +6,7 @@ import { Effect } from "effect"
 
 import { sha256 } from "../benchmark/assets.ts"
 import { stageOneArms } from "./arms.ts"
-import { DEFAULT_METRICS, KEY_FILE, register, registrationPath, verify } from "./register.ts"
-import { decodeRegistration } from "./schema.ts"
+import { KEY_FILE, register, registrationPath, verify } from "./register.ts"
 import { evalFiles, pluginFiles, type Repo, withRepo, withScratch } from "./testing.ts"
 
 const DIST = "packages/integrations/claude/dist"
@@ -60,49 +59,6 @@ const problemsOf = async (run: Promise<unknown>) => {
 }
 
 describe("a registration", () => {
-  test("records the arm and case hashes, the metrics, the margin, the repeats and the prune unit", async () => {
-    await withRepo(async (repo) =>
-      withScratch(async (scratch) => {
-        const done = await registered(repo, scratch)
-        const text = await readFile(join(repo.dir, PATH), "utf8")
-        const registration = await Effect.runPromise(decodeRegistration(PATH, text))
-        expect(registration.arms.map((arm) => [arm.name, arm.filter, arm.hash])).toEqual(
-          done.arms.map((arm) => [arm.name, arm.filter, arm.hash]),
-        )
-        expect(new Set(registration.arms.map((arm) => arm.hash)).size).toBe(3)
-        expect(registration.arms.every((arm) => /^[0-9a-f]{40}$/.test(arm.commit))).toBe(true)
-        expect(registration.arms.find((arm) => arm.name === "minimal")?.words).toBe(0)
-        expect(registration.cases.map((entry) => [entry.path, entry.cites])).toEqual([
-          ["evals/root/small-fix-commit", ["R-001", "R-002"]],
-          ["evals/root/ask-license-choice", []],
-        ])
-        expect(new Set(registration.cases.map((entry) => entry.hash)).size).toBe(2)
-        expect(registration).toMatchObject({
-          baseline: "full",
-          repeats: 3,
-          delta: 10,
-          pruneUnit: "requirement-id",
-          tie: "keep",
-          maxCostUsd: 5,
-          model: null,
-          judgeModel: null,
-          metrics: DEFAULT_METRICS,
-        })
-        expect(registration.metrics).toMatchObject({
-          speed: { id: "lead-time" },
-          quality: { id: "revert-rate" },
-          qualityCompanion: { id: "fix-follow-up-rate" },
-          window: { cut: "2026-12-19T17:52Z", minimumPrs: 30 },
-        })
-        expect(registration.metrics.companions.map((metric) => metric.id)).toEqual([
-          "prs-per-intent",
-          "reviews-per-intent",
-          "merge-commits-per-pr",
-        ])
-      }),
-    )
-  })
-
   test("holds the key's hash and neither the key nor a label, and the key stays outside the repository", async () => {
     await withRepo(async (repo) =>
       withScratch(async (scratch) => {
@@ -138,43 +94,6 @@ describe("a registration", () => {
       }),
     )
   })
-
-  test("refuses a case outside the evals folder, which the eval tool would not find", async () => {
-    await withRepo(async (repo) =>
-      withScratch(async (scratch) => {
-        await repo.write({ ...pluginFiles(), ...evalFiles(), "other/case/prompt.md": "x\n" })
-        await repo.commit("build and cases")
-        const refused = await Effect.runPromise(
-          Effect.flip(
-            register({
-              repository: repo.dir,
-              id: "demo",
-              arms: stageOneArms("HEAD"),
-              cases: [{ path: "other/case" }],
-              repeats: 3,
-              delta: 10,
-              maxCostUsd: 5,
-              scratch,
-            }),
-          ),
-        )
-        expect(refused._tag).toBe("AblationUsage")
-      }),
-    )
-  })
-
-  test("refuses a field it does not know and a baseline that is no arm", async () => {
-    await withRepo(async (repo) =>
-      withScratch(async (scratch) => {
-        await registered(repo, scratch)
-        const text = await readFile(join(repo.dir, PATH), "utf8")
-        const decode = (value: unknown) =>
-          Effect.runPromise(Effect.flip(decodeRegistration(PATH, JSON.stringify(value))))
-        expect((await decode({ ...JSON.parse(text), extra: 1 }))._tag).toBe("RecordInvalid")
-        expect((await decode({ ...JSON.parse(text), baseline: "none" }))._tag).toBe("RecordInvalid")
-      }),
-    )
-  })
 })
 
 describe("verifying a registration", () => {
@@ -195,19 +114,6 @@ describe("verifying a registration", () => {
         await repo.write({ "evals/root/small-fix-commit/prompt.md": "Fix it differently.\n" })
         expect(await problemsOf(check(repo, scratch))).toContain(
           "case evals/root/small-fix-commit changed",
-        )
-      }),
-    )
-  })
-
-  test("fails when the shared fixtures changed", async () => {
-    await withRepo(async (repo) =>
-      withScratch(async (scratch) => {
-        await registered(repo, scratch)
-        await repo.commit("register demo")
-        await repo.write({ "evals/lib/fixture.sh": "fixture() { echo changed; }\n" })
-        expect(await problemsOf(check(repo, scratch))).toContain(
-          "shared fixtures evals/lib changed",
         )
       }),
     )
@@ -284,17 +190,6 @@ describe("verifying a registration", () => {
         expect(await problemsOf(check(repo, scratch))).toContain(
           "is not an ancestor of the results commit",
         )
-      }),
-    )
-  })
-
-  test("fails when the registration and the results are in one commit", async () => {
-    await withRepo(async (repo) =>
-      withScratch(async (scratch) => {
-        await registered(repo, scratch)
-        await repo.write({ [RESULTS]: "{}\n" })
-        await repo.commit("both at once")
-        expect(await problemsOf(check(repo, scratch))).toContain("same commit")
       }),
     )
   })

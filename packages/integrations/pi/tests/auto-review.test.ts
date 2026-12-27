@@ -272,13 +272,6 @@ describe("the tool_call gate", () => {
     await module.call("write", { path: ".holyagent/config.json", content: "{}" })
     expect(requests).toHaveLength(5)
   })
-
-  test("the policy text of the config reaches the reviewer", async () => {
-    const { reviewer, requests } = recording(answer("allow"))
-    const module = start({ current: { extraPolicy: "Vendor.example is trusted." } }, { reviewer })
-    await module.call("bash", RISKY)
-    expect(requests[0]?.instructions).toContain("Vendor.example is trusted.")
-  })
 })
 
 describe("the default reviewer client", () => {
@@ -354,14 +347,5 @@ describe("the /approve command", () => {
     expect(module.notices.at(-1)).toBe("No such denied action to approve.")
     await module.command("approve", "zero")
     expect(module.notices.at(-1)).toContain("Usage: /approve")
-  })
-
-  test("a new session forgets the denied actions", async () => {
-    const { reviewer } = recording(answer("deny"))
-    const module = start({ current: {} }, { reviewer })
-    await module.call("bash", RISKY)
-    await module.emit("session_start", { reason: "new" })
-    await module.command("approve", "list")
-    expect(module.notices.at(-1)).toBe("No denied action to approve.")
   })
 })

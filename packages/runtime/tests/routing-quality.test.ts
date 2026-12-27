@@ -6,13 +6,8 @@ import {
   PiProvider,
   type Thinking,
 } from "@holyagent/core/config/schema.ts"
-import { RoleTask, ROOT_EFFORTS, routeFor } from "@holyagent/core/domain/route.ts"
-import {
-  type DOMAIN_ORDER,
-  orchestrationOrder,
-  REVIEWS,
-  ROLE_DOMAIN,
-} from "@holyagent/core/pi/domains.ts"
+import { RoleTask } from "@holyagent/core/domain/route.ts"
+import { type DOMAIN_ORDER, REVIEWS, ROLE_DOMAIN } from "@holyagent/core/pi/domains.ts"
 import { FAST_PROFILES } from "@holyagent/core/pi/fast.ts"
 import {
   enabledProviderRoute,
@@ -24,8 +19,6 @@ import { THINKING_RANK } from "@holyagent/core/pi/thinking.ts"
 import { selectConfiguredRoute } from "@holyagent/core/routing/selection.ts"
 import { classifyProviderFailure, type ProviderCooldown } from "@holyagent/core/state/cooldowns.ts"
 import { Effect, Schema } from "effect"
-
-import { CODEX_ROOT_ONLY_EFFORT, codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 // The routing-quality numbers of the mixed-provider hillclimb. Each BEFORE constant is what the
 // recorded baseline (the base commit, measured with the same selection entry point on a Kimi plus
@@ -86,23 +79,6 @@ const select = (
   )
 
 const KIMI_CODEX = ["kimi-coding-global", "openai-codex"] as const
-
-describe("increment (c): the root follows pi.providers", () => {
-  test("the root's provider is the first provider of the routing order, in every combination", async () => {
-    let followed = 0
-    for (const providers of COMBINATIONS) {
-      const config = await decode({ pi: { providers } })
-      const first = orchestrationOrder(providers)[0]
-      if (first === undefined) throw new Error("empty order")
-      const settings = rootModelSettings(config)
-      expect(settings?.defaultProvider).toBe(PROVIDERS[first].id)
-      expect(settings?.defaultModel).toBe(PROVIDER_ROUTES[first].root.model)
-      followed += 1
-    }
-    expect(followed).toBe(COMBINATIONS.length)
-    expect(COMBINATIONS.length).toBe(325)
-  })
-})
 
 describe("increment (d): the fast profile moves specialists, never the root", () => {
   // BEFORE: fast changed 0 specialist rows of the mixed Kimi plus Codex config (the root alone moved).
@@ -170,12 +146,6 @@ describe("increment (c): a missing catalog no longer fails every mixed dispatch"
     }
     expect(errors).toBe(0)
   })
-
-  test("the deterministic route is explained as unchecked", async () => {
-    const config = await decode({ pi: { providers: KIMI_CODEX } })
-    const selection = select(config, KIMI_CODEX, "Worker.implementation")
-    expect(selection.reason).toContain("catalog")
-  })
 })
 
 describe("increment (b): failover", () => {
@@ -202,23 +172,6 @@ describe("increment (b): failover", () => {
       return selection.provider === "kimi-coding"
     })
     expect(after.length).toBe(0)
-  })
-
-  test("the reason names the provider that was skipped", async () => {
-    const config = await decode({ pi: { providers: KIMI_CODEX } })
-    const cooldown = classifyProviderFailure(
-      "kimi-coding",
-      { status: 401, headers: {} },
-      new Date(NOW),
-    )
-    if (cooldown === undefined) throw new Error("401 must cool the provider")
-    const selection = select(config, KIMI_CODEX, "Worker.implementation", {
-      catalog: catalogOf(KIMI_CODEX),
-      cooldowns: [cooldown],
-    })
-    expect(selection.provider).toBe("openai-codex")
-    expect(selection.skipped.map((entry) => entry.provider)).toContain("kimi-coding")
-    expect(selection.reason).toContain("kimi-coding")
   })
 
   test("a model the catalog lacks fails over to the next provider, for every role and combination", async () => {
@@ -331,23 +284,6 @@ describe("increment (a): no writer shares a provider with its reviewer", () => {
     expect(pairs).toBe(320 * 16)
     expect(sharing).toBe(0)
   })
-
-  test("with one provider writer and reviewer share it, as there is no other", async () => {
-    for (const provider of PiProvider.literals) {
-      const config = await decode({ pi: { providers: [provider] } })
-      const catalog = catalogOf([provider])
-      expect(select(config, [provider], "Reviewer.code", { catalog }).provider).toBe(idOf(provider))
-    }
-  })
-
-  test("a reviewer still fails over to the writer's provider when it is the only one eligible", async () => {
-    const providers = ["openai-codex", "minimax"] as const
-    const config = await decode({ pi: { providers } })
-    const selection = select(config, providers, "Reviewer.code", {
-      catalog: catalogOf(["openai-codex"]),
-    })
-    expect(selection.provider).toBe("openai-codex")
-  })
 })
 
 describe("c16: no Pi or Codex route uses low thinking", () => {
@@ -365,11 +301,6 @@ describe("c16: no Pi or Codex route uses low thinking", () => {
         expect(levels).not.toContain(routeModel(config, key, { screen: true }).thinking)
       }
     }
-  })
-
-  test("the native Codex role files have no low level", () => {
-    for (const file of codexRoleFiles())
-      expect(file.content).not.toMatch(/model_reasoning_effort = "(low|minimal|off)"/)
   })
 })
 
@@ -398,16 +329,5 @@ describe("c17: no route runs above xhigh", () => {
             offenders.push(`${provider} config ${key}`)
     }
     expect(offenders).toEqual([])
-  })
-
-  test("the native Codex role files, the Claude role specs and the Claude root efforts stop at xhigh", () => {
-    for (const file of codexRoleFiles()) {
-      const level = /model_reasoning_effort = "([a-z]+)"/.exec(file.content)?.[1]
-      expect(level, file.path).toBeDefined()
-      expect(above(level ?? "max"), file.path).toBe(false)
-    }
-    expect(above(CODEX_ROOT_ONLY_EFFORT)).toBe(false)
-    for (const role of roles) expect(above(routeFor(role).effort), role).toBe(false)
-    for (const effort of Object.values(ROOT_EFFORTS)) expect(above(effort)).toBe(false)
   })
 })

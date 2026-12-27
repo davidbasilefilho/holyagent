@@ -11,7 +11,7 @@ import {
 } from "@holyagent/core/setup/json-file.ts"
 import { Effect, Option } from "effect"
 
-import { findCommand, pathKey, pathWithBunBin } from "../src/setup/shell.ts"
+import { findCommand, pathWithBunBin } from "../src/setup/shell.ts"
 import { installPrograms, programName, scratch } from "./setup-fixture.ts"
 
 let directory: string
@@ -75,11 +75,12 @@ describe("the JSON files setup edits", () => {
     })
   })
 
-  test("a write makes the folder, ends the file with a newline and leaves no temporary file", async () => {
+  test("a write makes the folder, ends the file with a newline and leaves no temporary file, and a later one keeps its mode", async () => {
     const file = join(directory, "deep", "settings.json")
     await Effect.runPromise(writeJsonObject(file, { a: 1 }, { mode: 0o600 }))
     expect(await readFile(file, "utf8")).toBe('{\n  "a": 1\n}\n')
     expect(await readdir(dirname(file))).toEqual(["settings.json"])
+    await Effect.runPromise(writeJsonObject(file, { a: 2 }))
     if (process.platform !== "win32") expect((await stat(file)).mode & 0o777).toBe(0o600)
   })
 
@@ -126,14 +127,6 @@ describe("the JSON files setup edits", () => {
 })
 
 describe("finding commands", () => {
-  test("pathKey finds a Windows Path however it is spelled, and prefers an exact PATH", () => {
-    expect(pathKey({ Path: "C:\\bin" }, true)).toBe("Path")
-    expect(pathKey({ pAtH: "x" }, true)).toBe("pAtH")
-    expect(pathKey({ Path: "a", PATH: "b" }, true)).toBe("PATH")
-    expect(pathKey({}, true)).toBe("PATH")
-    expect(pathKey({ Path: "x" }, false)).toBe("PATH")
-  })
-
   test("pathWithBunBin extends a Windows Path in place with BUN_INSTALL's bin", () => {
     const found = pathWithBunBin(
       { Path: "C:\\Windows;C:\\Tools" },

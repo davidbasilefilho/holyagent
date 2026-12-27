@@ -1,6 +1,6 @@
 # Runtime
 
-Sourced from the Convex, Cloudflare and Vercel runtime docs and from the `portablejs/portable` repository, read on 2026-11-04. Runtimes change often: re-check the deploy target's current docs with web search or fetch before deciding what it supports.
+Sourced from Convex, Cloudflare, Vercel runtime docs, and `portablejs/portable` on 2026-11-04. Re-check the deploy target's current docs before deciding what it supports.
 
 ## The rule in practice
 

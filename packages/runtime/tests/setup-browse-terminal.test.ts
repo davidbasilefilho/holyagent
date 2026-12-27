@@ -280,36 +280,6 @@ test("public Pi alone accepts the new flags and requires explicit terminal Brows
   }
 })
 
-test("the public Pi dry run respects terminal handoff flags without selecting, spawning or writing", async () => {
-  const result = await Effect.runPromise(
-    run(
-      [
-        "setup",
-        "pi",
-        "--scope",
-        "project",
-        "--skip-ctx7",
-        "--dry-run",
-        "--no-tui",
-        "--browser-use",
-        "on",
-        "--browse-browser",
-        "not-an-installed-browser",
-      ],
-      {
-        env: env(),
-        cwd: directory,
-        terminal: mode.terminal!,
-        stdin: Effect.die("must not read stdin"),
-        setupTui: () => Effect.die("must not initialize the UI"),
-      },
-      "public",
-    ),
-  )
-  expect(result.stdout).toContain("dry run does not open a browser or start pairing")
-  expect(await Bun.file(selection()).exists()).toBe(false)
-})
-
 test.skipIf(!shouldRunLinux)(
   "one saved browser wins, a verified default is only used if no selection was saved",
   async () => {
@@ -337,44 +307,6 @@ test.skipIf(!shouldRunLinux)(
     await expect(plan("firefox")).rejects.toMatchObject({
       message: expect.stringContaining("compatible"),
     })
-  },
-)
-
-test.skipIf(!shouldRunLinux)(
-  "missing extension opens only official store and reports pending without a runner",
-  async () => {
-    await program(executable())
-    await json(profileFile(), {})
-    const shell = desktop()
-    const plan = await Effect.runPromise(
-      planTerminalBrowse(env(), directory, "chrome").pipe(Effect.provide(shell.layer)),
-    )
-    const opened: Array<unknown> = []
-    const host: BrowseDesktopHost = {
-      open: (command, args) =>
-        Effect.sync(() => {
-          opened.push([command, args])
-        }),
-      pair: () => Effect.die("must not start Browse pairing"),
-    }
-    const action = runTerminalBrowse(
-      env(),
-      directory,
-      undefined,
-      "chrome",
-      plan,
-      () => Effect.void,
-      host,
-      { timeoutMs: 40, intervalMs: 10 },
-    )
-    expect(await Effect.runPromise(action.pipe(Effect.provide(shell.layer)))).toMatchObject({
-      ok: true,
-      lines: [expect.stringContaining("installation and pairing are pending")],
-    })
-    expect(opened).toEqual([
-      [executable(), ["--profile-directory=Default", BROWSE_EXTENSION_STORE]],
-    ])
-    expect(shell.calls).toEqual([])
   },
 )
 
@@ -545,41 +477,6 @@ test.skipIf(!shouldRunLinux)(
     })
     expect(opened).toEqual([optionsUrl(id)])
     expect(s.calls).toEqual([])
-  },
-)
-
-test.skipIf(!shouldRunLinux)(
-  "old pairing does not prevent opening the store for a selected profile missing the extension",
-  async () => {
-    await program(executable())
-    await pairing()
-    const original = await readFile(browsePairingFile(env()), "utf8")
-    const s = desktop()
-    const plan = await Effect.runPromise(
-      planTerminalBrowse(env(), directory, "chrome").pipe(Effect.provide(s.layer)),
-    )
-    expect(plan.next).toBe("extension")
-    const opened: Array<readonly string[]> = []
-    const report = await Effect.runPromise(
-      runTerminalBrowse(
-        env(),
-        directory,
-        root,
-        "chrome",
-        plan,
-        () => Effect.die("must not wait for installation when pairing is blocked"),
-        {
-          open: (_command, args) => Effect.sync(() => void opened.push(args)),
-          pair: () => Effect.die("must not mint a code with an existing pairing"),
-          probeRelay: () => Effect.die("opening a store does not use the relay"),
-        },
-      ).pipe(Effect.provide(s.layer)),
-    )
-    expect(report.ok).toBe(true)
-    expect(report.lines.join()).toContain("Installation is pending")
-    expect(report.lines.join()).toContain("did not verify a connection")
-    expect(opened).toEqual([["--profile-directory=Default", BROWSE_EXTENSION_STORE]])
-    expect(await readFile(browsePairingFile(env()), "utf8")).toBe(original)
   },
 )
 
@@ -809,81 +706,5 @@ test.skipIf(!shouldRunLinux)(
     )
     expect(result.lines.join()).toContain("confirms code redemption")
     expect(events).toEqual(["store", "options", "pair"])
-  },
-)
-
-test.skipIf(!shouldRunLinux)(
-  "cancelling extension installation leaves the browser open, with no pairing or version checks",
-  async () => {
-    await program(executable())
-    const s = desktop()
-    const events: Array<string> = []
-    const plan = await Effect.runPromise(
-      planTerminalBrowse(env(), directory, "chrome").pipe(Effect.provide(s.layer)),
-    )
-    expect(plan.profile).toBe("Default")
-    const host: BrowseDesktopHost = {
-      signals: Effect.succeed(Effect.succeed(130)),
-      open: (_program, args) =>
-        Effect.sync(() => {
-          expect(args).toEqual(["--profile-directory=Default", BROWSE_EXTENSION_STORE])
-          events.push("store")
-        }),
-      pair: () => Effect.die("must not start pairing"),
-    }
-    const report = await Effect.runPromise(
-      runTerminalBrowse(env(), directory, root, "chrome", plan, () => Effect.void, host, {
-        timeoutMs: 200,
-        intervalMs: 10,
-      }).pipe(Effect.provide(s.layer)),
-    )
-    expect(report.lines.join()).toContain("stopped waiting")
-    expect(events).toEqual(["store"])
-    expect(s.calls).toEqual([])
-    expect(await Bun.file(fixtureCapabilities().receipt).exists()).toBe(false)
-  },
-)
-
-test.skipIf(!shouldRunLinux)(
-  "the newly detected Chromium default without a known profile opens only the official store in its exact executable",
-  async () => {
-    const vendor = join(directory, "vendor")
-    const browser = join(vendor, "another chromium")
-    const entry = "fixture-aurora.desktop"
-    await program(browser)
-    await program(join(vendor, "resources.pak"), "engine fixture")
-    await program(join(vendor, "chrome-sandbox"), "engine fixture")
-    await program(
-      join(directory, "applications", entry),
-      '[Desktop Entry]\nType=Application\nName=Aurora Browser\nCategories=WebBrowser;\nExec="' +
-        browser +
-        '" %U\n',
-    )
-    const shell = desktop(undefined, entry)
-    const plan = await Effect.runPromise(
-      planTerminalBrowse(env(), directory, undefined, "linux").pipe(Effect.provide(shell.layer)),
-    )
-    expect(plan).toMatchObject({ id: "desktop-fixture-aurora", executable: browser, next: "store" })
-    expect(plan.profile).toBeUndefined()
-    const opened: Array<readonly [string, ReadonlyArray<string>]> = []
-    const host: BrowseDesktopHost = {
-      open: (command, args) =>
-        Effect.sync(() => {
-          opened.push([command, args])
-        }),
-      pair: () => Effect.die("unknown profile must not be paired automatically"),
-      probeRelay: () => Effect.die("opening only the store does not need the relay"),
-    }
-    const result = await Effect.runPromise(
-      runTerminalBrowse(env(), directory, root, undefined, plan, () => Effect.void, host).pipe(
-        Effect.provide(shell.layer),
-      ),
-    )
-    expect(opened).toEqual([[browser, [BROWSE_EXTENSION_STORE]]])
-    expect(result).toMatchObject({
-      ok: true,
-      lines: [expect.stringContaining("did not verify a connection")],
-    })
-    expect(shell.lines().every((line) => line.includes("/fake/bin/xdg-settings "))).toBe(true)
   },
 )

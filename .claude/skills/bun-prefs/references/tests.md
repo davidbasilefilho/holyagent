@@ -225,21 +225,6 @@ for (const { file, json } of workspaces) {
 console.log(`Version ${rootPkg.json.version} synced to ${workspaces.length} workspaces.`);
 ```
 
-## How these were verified
+## Verification
 
-The files were run with Bun 1.4.4 in a throwaway workspace root with `workspaces: ["apps/*", "packages/*", "!packages/ignored"]`, a root catalog, an `npm:` alias, `file:`, `github:`, `catalog:` and `workspace:` specifiers.
-- Passing fixture: `bun test` exited 0 with 4 tests passing, including a prerelease-only dependency declared as `^0.21.0-ts7.1.0-beta`. The excluded workspace, with a wrong version and a `~` range, was correctly ignored.
-- Failing fixture: `bun test` exited 1 with 3 of 4 failing, reporting a catalog entry `^4.1.0`, an alias `^3.1.0`, `~1.0.0`, `latest`, a peer `^19.2.1`, a prerelease with a nonzero patch `^0.21.1-beta`, a hard-coded sibling `^1.2.3`, a workspace version `1.2.4` against root `1.2.3` and a workspace with no version.
-- Union and override cases: `^18.0.0 || ^19.0.0` and `"react-dom": "$react"` passed; `^18.0.0 || ~19.0.0`, `^18.0.0 ||`, `>=18 || ^19.0.0` and `^18.1.0 || ^19.0.0` failed.
-- Peer-range exception, in a second throwaway workspace with hand-written `node_modules/<pkg>/package.json` files for the constraining packages (`peerDependencies` of `better-auth: ">=1.7.16 <1.8.0"` and `floor-pkg: ">=0.5.3 <0.6.0"`):
-  - Passing: `better-auth` declared `~1.7.16` in the root and in a workspace, and `floor-pkg` declared `~0.5.3`, passed (4 tests, exit 0).
-  - Failing: `better-auth` as `~1.6.15` (differs from the peer range), `~1.2.3` and `~2.0.0` that no peer requires, `~1.0.0` against a plain `^1.0.0` peer (not narrower than the caret), and `~0.5.0` below a `0.x` peer floor all failed with the existing bad cases.
-  - Passing `~1.7.16` failed (exit 1) once the constraining package was removed from `node_modules`.
-- Peer-range lookup and exact lower bound, in a third throwaway workspace:
-  - Isolated installs: `bun install` (Bun 1.4.4) on a workspace root whose `apps/web` declares `react` and `react-dom` left the root `node_modules` with only `.bun`, and linked both packages into `apps/web/node_modules`. A root-only lookup therefore misses a package declared only in a workspace.
-  - Passing (exit 0, 4 tests): `better-auth` declared `~1.7.16` in `apps/web`, with the constraining package present only in `apps/web/node_modules`; `floor-pkg` declared `~0.5.3` in `apps/api`, with its constraining package in the root `node_modules`.
-  - Failing (exit 1, only the intended entries reported): `~1.7.20` against `>=1.7.16 <1.8.0`, `~1.7.10` against `>=1.7.16 <1.8.0`, `~1.0.0` against `^1.0.0`, `~1.2.3` that no peer requires, `~1.7.16` whose constraining package is not installed, and `~0.5.0` against `>=0.5.0 <0.6.0`. `~1.7.10` against `>=1.7.10 <1.8.0` passed.
-  - Before the change, the same passing fixture failed and `~1.7.20` passed.
-- Sync script: `bun scripts/sync-version.ts 2.0.0` rewrote the root and every non-excluded workspace and left the excluded one alone.
-
-Re-run them after any edit, with one passing and one failing fixture.
+Tested on Bun 1.4.4 against passing and failing workspace fixtures covering catalogs, aliases, unions, prereleases, excluded workspaces, and the peer-range exception. Because Bun's isolated installs link dependencies only into the declaring workspace's `node_modules` (leaving root `node_modules` with only `.bun`), `peerNarrows` checks the declaring workspace before the root. Re-run both a passing and a failing fixture after any edit.

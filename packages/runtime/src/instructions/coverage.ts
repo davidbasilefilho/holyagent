@@ -1657,7 +1657,7 @@ const T3_COVERAGE = {
   },
   "R-T3-SPECIALISTS": {
     carriedBy: T3_FILE,
-    phrase: "gets neither the role's instructions and tools nor its Assignment record",
+    phrase: "Each one is a thread of its own, started with `delegate_task`",
   },
   "R-T3-RENDERS": { carriedBy: T3_FILE, phrase: "A visual change still needs its captures" },
 } as const satisfies Record<string, Coverage>

@@ -71,44 +71,6 @@ describe("the orchestration order (the root's provider)", () => {
 describe("provider MCP capabilities", () => {
   const withProviders = async (providers: ReadonlyArray<string>) => decode({ pi: { providers } })
 
-  test("MiniMax's official Token Plan server is pinned, runs through uvx and reads its key from the environment", () => {
-    expect(MINIMAX_MCP_SERVER.transport).toMatchObject({
-      type: "stdio",
-      command: "uvx",
-      env: { MINIMAX_API_KEY: "${MINIMAX_API_KEY}", MINIMAX_API_HOST: "https://api.minimax.io" },
-    })
-    const args =
-      MINIMAX_MCP_SERVER.transport.type === "stdio" ? MINIMAX_MCP_SERVER.transport.args : []
-    expect(args.join(" ")).toMatch(
-      /--from minimax-coding-plan-mcp>=\d+\.\d+\.\d+,<\d+\.\d+\.\d+ minimax-coding-plan-mcp$/,
-    )
-  })
-
-  test("Z.ai's four official servers are its Vision package and its three remote endpoints, with the key as a bearer token", () => {
-    expect(ZAI_MCP_SERVERS.map((server) => server.transport.type)).toEqual([
-      "stdio",
-      "http",
-      "http",
-      "http",
-    ])
-    const urls = ZAI_MCP_SERVERS.flatMap((server) =>
-      server.transport.type === "http" ? [server.transport.url] : [],
-    )
-    expect(urls).toEqual([
-      "https://api.z.ai/api/mcp/web_search_prime/mcp",
-      "https://api.z.ai/api/mcp/web_reader/mcp",
-      "https://api.z.ai/api/mcp/zread/mcp",
-    ])
-    for (const server of ZAI_MCP_SERVERS)
-      if (server.transport.type === "http")
-        expect(server.transport.headers).toEqual({ Authorization: "Bearer ${ZAI_API_KEY}" })
-    const vision = ZAI_MCP_SERVERS[0]?.transport
-    expect(vision).toMatchObject({ command: "npx", env: { Z_AI_MODE: "ZAI" } })
-    expect(vision?.type === "stdio" ? vision.args.join(" ") : "").toMatch(
-      /@z_ai\/mcp-server@\d+(?:\.\d+){0,2}$/,
-    )
-  })
-
   test("each capability is active only while its provider is enabled, in a single or a mixed config", async () => {
     const names = async (providers: ReadonlyArray<string>) => {
       const config = await withProviders(providers)

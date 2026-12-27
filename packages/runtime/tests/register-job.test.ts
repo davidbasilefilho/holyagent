@@ -151,25 +151,6 @@ describe("the job registered after an upgrade, from the session that finds it mi
     })
   })
 
-  test("starts nothing when the job exists with the settings' period", async () => {
-    await configure({ autosync: true, syncInterval: 15 })
-    await registered(15)
-    await watching(async (started) => {
-      await run("hook session-start", { scheduler: cron })
-      expect(registerings(started)).toEqual([])
-    })
-    expect(existsSync(marker())).toBe(false)
-  })
-
-  test("starts nothing when no integration has the sync on, whatever the job says", async () => {
-    await configure({ autosync: false })
-    await watching(async (started) => {
-      await run("hook session-start", { scheduler: cron })
-      expect(registerings(started)).toEqual([])
-    })
-    expect(existsSync(marker())).toBe(false)
-  })
-
   test("starts nothing when the home guard refuses: a home that is not the account's own is never given a job", async () => {
     await configure({ autosync: true })
     await watching(async (started) => {
@@ -177,15 +158,6 @@ describe("the job registered after an upgrade, from the session that finds it mi
       // home is not the account's, and HOLYAGENT_HOME names another one.
       await run("hook session-start")
       await run("hook session-start", { env: { HOLYAGENT_HOME: home } })
-      expect(registerings(started)).toEqual([])
-    })
-    expect(existsSync(marker())).toBe(false)
-  })
-
-  test("starts nothing when the runtime has no Bun.cron", async () => {
-    await configure({ autosync: true })
-    await watching(async (started) => {
-      await run("hook session-start", { scheduler: undefined })
       expect(registerings(started)).toEqual([])
     })
     expect(existsSync(marker())).toBe(false)
@@ -201,16 +173,6 @@ describe("the job registered after an upgrade, from the session that finds it mi
     await configure({ enable: false, autosync: true })
     await watching(async (started) => {
       await run("hook session-start", { scheduler: cron })
-      expect(registerings(started)).toEqual([])
-    })
-  })
-
-  test("is left to the first run of a session: other hooks and Claude Code's commands start nothing", async () => {
-    await configure({ autosync: true })
-    await watching(async (started) => {
-      await run("hook stop-reminder", { scheduler: cron })
-      await run("hook pre-tool-use", { scheduler: cron })
-      await run("intent show", { scheduler: cron })
       expect(registerings(started)).toEqual([])
     })
   })

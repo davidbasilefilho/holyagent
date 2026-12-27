@@ -133,10 +133,16 @@ const skills = (): ReadonlyArray<AgyAsset> => {
 }
 
 /**
+ * The tools the gate looks at: the ones that launch an agent or ask the user, and the one through
+ * which `agy` calls a tool of T3 Code by name. No other call waits for the hook.
+ */
+const LAUNCH_AND_ASK =
+  "invoke_subagent|define_subagent|run_workflow|ask_question|.*_(delegate_task|create_threads|t3_thread_launch|tool_call)"
+
+/**
  * The files of the HolyAgent plugin for the Antigravity CLI, by their path below its folder: the
- * manifest, the session-start hook, the root agent, the ten base agents and the skills. The root
- * keeps the model the user picked and is not launched by another agent, and no specialist can be
- * the main one.
+ * manifest, the hooks, the root agent, the ten base agents and the skills. The root keeps the model
+ * the user picked and is not launched by another agent, and no specialist can be the main one.
  */
 export const agyPluginFiles = (assetVersion = version): ReadonlyArray<AgyAsset> => [
   {
@@ -153,6 +159,13 @@ export const agyPluginFiles = (assetVersion = version): ReadonlyArray<AgyAsset> 
     content: json({
       [AGY_PLUGIN]: {
         SessionStart: [{ type: "command", command: "holyagent-cli hook agy-session-start" }],
+        PreToolUse: [
+          {
+            matcher: LAUNCH_AND_ASK,
+            hooks: [{ type: "command", command: "holyagent-cli hook agy-tool-gate" }],
+          },
+        ],
+        Stop: [{ type: "command", command: "holyagent-cli hook agy-stop" }],
       },
     }),
   },

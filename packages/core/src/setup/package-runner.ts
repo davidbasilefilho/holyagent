@@ -21,7 +21,7 @@ export const isBunxPackageRoot = (root: string): boolean => bunxRootPattern.test
 export const bunxReleaseChannel = (
   env: Env,
   roots: ReadonlyArray<string>,
-): "dev" | "latest" | undefined => {
+): "dev" | "next" | "latest" | undefined => {
   if (
     env.npm_command !== "exec" ||
     !/(?:^|\/)bunx?(?:\.exe)?$/i.test(portable(env.npm_execpath ?? ""))
@@ -32,7 +32,7 @@ export const bunxReleaseChannel = (
     return match === null ? [] : [match[1]]
   })
   const [selector] = requests
-  return (selector === "dev" || selector === "latest") &&
+  return (selector === "dev" || selector === "next" || selector === "latest") &&
     requests.every((request) => request === selector)
     ? selector
     : undefined

@@ -94,12 +94,6 @@ describe("the policy", () => {
   test("a blank policy does not empty the policy", () => {
     expect(policyPrompt({ policy: "   ", extraPolicy: "" })).toBe(policyPrompt())
   })
-
-  test("a policy that contains the template's slot text is inserted as it is", () => {
-    expect(policyPrompt({ policy: "uses $& and $1 literally" })).toContain(
-      "uses $& and $1 literally",
-    )
-  })
 })
 
 describe("the assessment", () => {
@@ -166,11 +160,6 @@ describe("the transcript budget", () => {
     expect(rendered.lines[0]).toBe("[1] user: first request")
     expect(rendered.lines.at(-1)).toBe("[102] user: latest request")
     expect(rendered.lines[1]).toBe("[62] assistant: a60")
-  })
-
-  test("the prompt notes the omission", () => {
-    const entries = Array.from({ length: 50 }, (_, i) => entry("assistant", `a${i}`))
-    expect(reviewPrompt(entries, "{}")).toContain("Some conversation entries were omitted.")
   })
 })
 

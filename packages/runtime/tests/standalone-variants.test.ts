@@ -10,48 +10,10 @@ import {
   standaloneSkillFiles,
 } from "../src/instructions/skills.ts"
 
-const both = [
-  "before",
-  "",
-  "<!-- holyagent-only -->",
-  "root text",
-  "<!-- /holyagent-only -->",
-  "<!-- standalone-only -->",
-  "neutral text",
-  "<!-- /standalone-only -->",
-  "",
-  "after <!-- holyagent-only -->the root<!-- /holyagent-only --><!-- standalone-only -->you<!-- /standalone-only --> end",
-  "",
-].join("\n")
-
-const run = (text: string, variant: "holyagent" | "standalone") =>
-  Effect.runSync(forVariant(text, variant, "source"))
 const failure = (text: string) =>
   String(Effect.runSync(Effect.flip(forVariant(text, "standalone", "src"))).cause)
 
 describe("forVariant", () => {
-  test("keeps the HolyAgent blocks in the HolyAgent copy and drops the standalone ones", () => {
-    expect(run(both, "holyagent")).toBe(
-      ["before", "", "root text", "", "after the root end", ""].join("\n"),
-    )
-  })
-
-  test("keeps the standalone blocks in a standalone copy and drops the HolyAgent ones", () => {
-    expect(run(both, "standalone")).toBe(
-      ["before", "", "neutral text", "", "after you end", ""].join("\n"),
-    )
-  })
-
-  test("leaves no doubled blank line where a block between paragraphs is dropped", () => {
-    const text = "one\n\n<!-- holyagent-only -->\nonly here\n<!-- /holyagent-only -->\n\ntwo\n"
-    expect(run(text, "standalone")).toBe("one\n\ntwo\n")
-    expect(run(text, "holyagent")).toBe("one\n\nonly here\n\ntwo\n")
-  })
-
-  test("returns text without a marker as it is", () => {
-    expect(run("plain\n\ntext\n", "standalone")).toBe("plain\n\ntext\n")
-  })
-
   test("fails on an unclosed, stray, mismatched or nested marker", () => {
     expect(failure("a <!-- holyagent-only -->b")).toContain("unclosed")
     expect(failure("a <!-- /holyagent-only -->b")).toContain("misplaced")

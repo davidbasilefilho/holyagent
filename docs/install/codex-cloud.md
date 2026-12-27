@@ -86,7 +86,7 @@ This is the longer route, with an installer that checks more and leaves a receip
    HOLYAGENT_INSTALL
    ```
 
-   Keep `latest` for the stable release, use `dev` only when deliberately testing a development build, or set an exact approved version. Do not switch channels without saying so, or assume that a command documented on `dev` exists on `latest`.
+   Keep `latest` for the stable release, use `next` or `dev` only when deliberately testing a build that is not released, or set an exact approved version. Do not switch channels without saying so, or assume that a command documented on `dev` exists on `latest`.
 
 3. If you know which profile the managed startup uses, and the package has `--apply`, turn on the [profile step](#provision-the-effective-managed-profile) in the same script. If not, stop before you change a Codex profile, and note that this is still open.
 4. Run the script and read the log. A successful installation log names the exact HolyAgent version, the global manager and its bin directory, both absolute launcher paths, the `ctx7` check and the path of `install-receipt.json`. Check that the receipt exists and matches the log. If you asked for the profile step, its own log must succeed too. A missing or failed log or receipt means that step is not done.

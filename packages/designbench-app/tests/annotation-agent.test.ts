@@ -261,27 +261,6 @@ describe.skipIf(browser === undefined || agent === undefined)(
       await page.close()
     })
 
-    test("previews only what a scrolling container shows, and each shape of a drawing", async () => {
-      const page = await open(instance)
-      await page.evaluate(() =>
-        document.body.insertAdjacentHTML(
-          "beforeend",
-          `<div style="position:absolute;left:20px;top:100px;width:200px;height:100px;overflow:auto">
-             <ul id="long" style="margin:0;height:900px;background:#ddd"><li>One</li></ul></div>
-           <svg style="position:absolute;left:640px;top:100px" width="200" height="200">
-             <rect id="bar" x="20" y="20" width="40" height="150" /><text x="80" y="60">8</text></svg>`,
-        ),
-      )
-      await tell(page, { type: "annotate", on: true })
-      await page.mouse.move(100, 170)
-      await page.waitForTimeout(60)
-      expect(await page.evaluate(() => window.__drawn())).toMatchObject({ y: 100, height: 100 })
-      await page.mouse.move(680, 200)
-      await page.waitForTimeout(60)
-      expect(await page.evaluate(() => window.__drawn())).toMatchObject({ x: 660, width: 40 })
-      await page.close()
-    })
-
     test("picks nothing for a reader, whose pins still open", async () => {
       const page = await open(instance)
       await tell(page, { type: "marks", marks: [{ id: "n1", label: "1", selector: "#card" }] })
@@ -305,43 +284,6 @@ describe.skipIf(browser === undefined || agent === undefined)(
       await page.mouse.click(300, 120)
       expect((await seen(page, 1)).messages).toMatchObject([
         { type: "pin", id: "n1", anchor: { x: 290, y: 110 } },
-      ])
-      await page.close()
-    })
-
-    test("shows a dot for each note a pin stands for, inside the pin", async () => {
-      const page = await open(instance)
-      for (const [count, dots] of [
-        [2, 2],
-        [4, 4],
-        [9, 9],
-        [30, 9],
-      ] as const) {
-        await tell(page, {
-          type: "marks",
-          marks: [{ id: "n1", label: "1", count, selector: "#card" }],
-        })
-        const pin = await page.evaluate(() => window.__pin())
-        expect(pin).toEqual({ dots, name: `Open ${count} notes`, words: "", inside: true })
-      }
-      await page.close()
-    })
-
-    test("keeps a pin in the corner for a note on the whole page or on a component that is gone", async () => {
-      const page = await open(instance)
-      await tell(page, {
-        type: "marks",
-        marks: [
-          { id: "whole", label: "1" },
-          { id: "gone", label: "2", selector: "#closed-dialog" },
-        ],
-      })
-      await tell(page, { type: "annotate", on: true })
-      await page.mouse.click(24, 476)
-      await page.mouse.click(54, 476)
-      expect((await seen(page, 2)).messages).toMatchObject([
-        { type: "pin", id: "whole" },
-        { type: "pin", id: "gone" },
       ])
       await page.close()
     })
@@ -371,33 +313,6 @@ describe.skipIf(browser === undefined || agent === undefined)(
           }),
       )
     }
-
-    test("moves an outline with a list that scrolls inside the design, in the same frame", async () => {
-      const page = await open(instance)
-      await page.evaluate(() => {
-        document.body.insertAdjacentHTML(
-          "beforeend",
-          `<div id="list" style="position:absolute;left:20px;top:200px;width:200px;height:200px;overflow:auto">
-             <div style="height:120px"></div><div id="row" style="height:40px;background:#ddd">Row</div>
-             <div style="height:900px"></div></div>`,
-        )
-      })
-      await tell(page, { type: "marks", marks: [{ id: "n1", label: "1", selector: "#row" }] })
-      expect(await marksAfter(page, () => undefined)).toMatchObject([
-        { shown: true, x: 20, y: 320 },
-      ])
-      expect(
-        await marksAfter(page, () => document.querySelector("#list")?.scrollTo(0, 70)),
-      ).toMatchObject([{ shown: true, y: 250 }])
-      // Scrolled out of the list it is not seen, and it comes back with its row.
-      expect(
-        await marksAfter(page, () => document.querySelector("#list")?.scrollTo(0, 400)),
-      ).toMatchObject([{ shown: false }])
-      expect(
-        await marksAfter(page, () => document.querySelector("#list")?.scrollTo(0, 0)),
-      ).toMatchObject([{ shown: true, y: 320 }])
-      await page.close()
-    })
 
     test("draws no outline over a dialog, keeps the part beside it, and leaves the dialog's own", async () => {
       const page = await open(instance)

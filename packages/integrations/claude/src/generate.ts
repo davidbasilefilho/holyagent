@@ -243,7 +243,7 @@ const hooks = (): GeneratedFile => ({
         },
       ],
       PostToolUse: [
-        { matcher: "Agent", hooks: [hookCommand("agent-launch")] },
+        { matcher: "Agent|mcp__t3-code__delegate_task", hooks: [hookCommand("agent-launch")] },
         { matcher: CHILD_TOOL_MATCHER, hooks: [hookCommand("cloud-child")] },
       ],
       Stop: [{ hooks: [hookCommand("stop-reminder")] }],

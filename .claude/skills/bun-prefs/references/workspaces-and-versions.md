@@ -28,5 +28,4 @@ Sourced from the Bun docs (workspaces, catalogs, `bun run`, `bun add`, bunfig) a
 
 - Default: the root `package.json` `version` is canonical. `scripts/sync-version.ts` copies it into each workspace; `versions.test.ts` fails on drift.
 - Internal dependencies use `workspace:*`, so there is no internal version to keep in sync.
-- A release tool that bumps a group of packages together (Changesets "fixed" mode is the usual candidate) may replace the sync script. This behavior was not verified; read its current docs before proposing it, and keep the test.
-- If the project already has one canonical place (for example a shared config or a version file), keep it, make the sync script read it, and point the test at it.
+- If the project already has one canonical version file (for example a shared config), keep it, make the sync script read it, and point the test at it.

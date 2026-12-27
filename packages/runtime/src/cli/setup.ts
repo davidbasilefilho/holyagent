@@ -170,7 +170,7 @@ const CLAUDE_CHOICE_USAGE =
 // the release channel. The channel rides on the telemetry names below, so every setup command that
 // takes one takes the other.
 const TELEMETRY_USAGE =
-  " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]"
+  " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|next|dev|<version>]"
 
 /**
  * The flags that carry the telemetry choices, so that an unattended run (a cloud environment's
@@ -187,7 +187,7 @@ const TELEMETRY_FLAGS = {
 const TELEMETRY_NOTES = [
   "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
-  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)",
+  "--channel latest|next|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest, next and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, next, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest`, `@next` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)",
 ] as const
 
 /** Says when the terminal setup asks the telemetry questions; the Claude Code skill asks its own. */
@@ -603,9 +603,9 @@ const telemetryChoices = Effect.fn("telemetryChoices")(function* (
 })
 
 /**
- * The release channel the command line gives, `--channel latest|dev|<version>`, or undefined when
- * the flag is left out. A value that is no channel stops the run with the usage before anything is
- * written, because it goes into the command a cloud environment runs as root.
+ * The release channel the command line gives, `--channel latest|next|dev|<version>`, or undefined
+ * when the flag is left out. A value that is no channel stops the run with the usage before
+ * anything is written, because it goes into the command a cloud environment runs as root.
  */
 const channelChoice = Effect.fn("channelChoice")(function* (
   args: Parameters<typeof stringFlag>[0],

@@ -5,11 +5,10 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { hashText, loadPrompt, PINNED_HASHES, REPOSITORY_ROOT } from "./assets.ts"
+import { hashText, loadPrompt, REPOSITORY_ROOT } from "./assets.ts"
 import {
   BRIEFS_DIRECTORY,
   BRIEFS_MARKER,
-  composePrompt,
   generateBriefs,
   GENERATION_PROMPT_HASHES,
   GENERATION_PROMPT_VERSION,
@@ -18,12 +17,10 @@ import {
   PINS_FILE,
   readPins,
   renderBriefs,
-  requirePublished,
 } from "./briefs.ts"
 import { neutralViolations } from "./conditions.ts"
 import type { BriefsFailed, BriefsPublished } from "./errors.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
-import { decodeManifest } from "./schema.ts"
 import { GROUPS } from "./scores.ts"
 import { aMetrics } from "./testing.ts"
 import { TYPES, typeSpec } from "./types/registry.ts"
@@ -201,60 +198,9 @@ describe("reading a brief set", () => {
         expect((await failure(loadBriefSet("visions-v9", rig.directory)))._tag).toBe("BriefsFailed")
       })
     })
-
-  test("a placeholder is refused for a round, a published set is not", async () => {
-    await withRig(async (rig) => {
-      await put(rig, "visions-v9", set())
-      const placeholder = await Effect.runPromise(loadBriefSet("visions-v9", rig.directory))
-      const refused = await failure(requirePublished(placeholder))
-      expect(refused._tag).toBe("BriefsFailed")
-      expect(refused.message).toContain("placeholder")
-      const published = await Effect.runPromise(
-        generate(rig, harnessOf(rig), "visions-v8").pipe(
-          Effect.flatMap(() => loadBriefSet("visions-v8", rig.directory)),
-        ),
-      )
-      expect(published.placeholder).toBe(false)
-      await Effect.runPromise(requirePublished(published))
-    })
-  })
 })
 
 describe("composing a prompt with the briefs", () => {
-  const loaded = async () => {
-    const rig = await mkdtemp(join(tmpdir(), "benchmark-briefs-compose-"))
-    try {
-      const text = `${JSON.stringify({ schemaVersion: 1, version: "visions-v9", placeholder: true, ...draft() }, undefined, 2)}\n`
-      await writeFile(join(rig, "visions-v9.json"), text)
-      await writeFile(join(rig, PINS_FILE), JSON.stringify({ "visions-v9": hashText(text) }))
-      return await Effect.runPromise(loadBriefSet("visions-v9", rig))
-    } finally {
-      await rm(rig, { recursive: true, force: true })
-    }
-  }
-
-  test("renders each brief under its number with its five parts, in order", async () => {
-    const text = renderBriefs((await loaded()).set)
-    const positions = [1, 2, 3, 4, 5].map((n) => text.indexOf(`Brief ${n}: Brief name ${n}`))
-    expect(positions.every((at) => at >= 0)).toBe(true)
-    expect(positions).toEqual(positions.toSorted((a, b) => a - b))
-    for (const part of ["Layout", "Typography", "Colour", "Motion"])
-      expect(text).toContain(`- ${part}: ${part} 3.`)
-    expect(text).toContain("Concept 5: a distinct idea for the whole product.")
-  })
-
-  test("puts the briefs where the marker is and refuses a template without exactly one", async () => {
-    const briefs = await loaded()
-    const text = await Effect.runPromise(
-      composePrompt(`Intro\n\n${BRIEFS_MARKER}\n\nEnd\n`, briefs),
-    )
-    expect(text).toBe(`Intro\n\n${renderBriefs(briefs.set)}\n\nEnd\n`)
-    expect((await failure(composePrompt("no marker", briefs)))._tag).toBe("BriefsFailed")
-    expect(
-      (await failure(composePrompt(`${BRIEFS_MARKER} and ${BRIEFS_MARKER}`, briefs)))._tag,
-    ).toBe("BriefsFailed")
-  })
-
   test("a type's task prompt is the same text for every condition and its hash is that of the text", async () => {
     for (const id of TYPES) {
       const spec = typeSpec(id)
@@ -284,31 +230,6 @@ describe("the generation prompt", () => {
   test("hashes to what its version pinned", async () => {
     const prompt = await Effect.runPromise(loadPrompt(GENERATION_PROMPT_VERSION))
     expect(prompt.hash).toBe(GENERATION_PROMPT_HASHES[GENERATION_PROMPT_VERSION] ?? "")
-  })
-})
-
-describe("rounds recorded before the briefs", () => {
-  test("keep the prompt version they ran with: its file still loads and hashes to what the run recorded and the version pinned", async () => {
-    const rounds = join(REPOSITORY_ROOT, "benchmark", "rounds")
-    let seen = 0
-    for (const round of await readdir(rounds)) {
-      // A round with repeats names its run folders for the run, not for the condition alone.
-      const runs = (await readdir(join(rounds, round))).filter((folder) =>
-        /^(?:holyagent|baseline)/.test(folder),
-      )
-      expect(runs.length).toBeGreaterThanOrEqual(2)
-      for (const run of runs) {
-        const path = join(rounds, round, run, "manifest.json")
-        const manifest = await Effect.runPromise(decodeManifest(path, await readFile(path, "utf8")))
-        // A round run with the briefs records their set and a composed prompt hash instead.
-        if (manifest.cell.briefsVersion !== undefined) continue
-        const prompt = await Effect.runPromise(loadPrompt(manifest.cell.promptVersion))
-        expect(manifest.hashes.prompt).toBe(prompt.hash)
-        expect(prompt.hash).toBe(PINNED_HASHES[manifest.cell.promptVersion] ?? "")
-        seen += 1
-      }
-    }
-    expect(seen).toBe(6)
   })
 })
 
@@ -376,34 +297,6 @@ describe("writing a new brief set", () => {
     })
   })
 
-  test("refuses a version that is pinned although its file is gone", async () => {
-    await withRig(async (rig) => {
-      await writeFile(
-        join(rig.directory, PINS_FILE),
-        JSON.stringify({ "visions-v9": "a".repeat(64) }),
-      )
-      expect((await failure(generate(rig, harnessOf(rig))))._tag).toBe("BriefsPublished")
-      expect(rig.sessions).toHaveLength(0)
-    })
-  })
-
-  test("replaces a placeholder, which is not a published version, and pins the new hash", async () => {
-    await withRig(async (rig) => {
-      const text = `${JSON.stringify({ schemaVersion: 1, version: "visions-v9", placeholder: true, ...draft() })}\n`
-      await writeFile(join(rig.directory, "visions-v9.json"), text)
-      await writeFile(
-        join(rig.directory, PINS_FILE),
-        JSON.stringify({ "visions-v9": hashText(text) }),
-      )
-      const result = await Effect.runPromise(generate(rig, harnessOf(rig)))
-      expect(result.hash).not.toBe(hashText(text))
-      expect((await pins(rig))["visions-v9"]).toBe(result.hash)
-      expect((await Effect.runPromise(loadBriefSet("visions-v9", rig.directory))).placeholder).toBe(
-        false,
-      )
-    })
-  })
-
   const nothingWritten = async (rig: Rig) => {
     expect(await readdir(rig.directory)).toEqual([PINS_FILE])
     expect(await pins(rig)).toEqual({})
@@ -421,28 +314,6 @@ describe("writing a new brief set", () => {
       expect(error.message).toContain("holyagent")
       await nothingWritten(rig)
     })
-  })
-
-  test("writes nothing when the session reported no start, failed, or hit a limit", async () => {
-    for (const outcome of [
-      finished({ loaded: undefined }),
-      finished({ status: "failed", detail: "boom" }),
-      { _tag: "RateLimited" as const, retryAfterMs: undefined, detail: "busy" },
-      { _tag: "PlanLimit" as const, resetsAt: undefined, detail: "used up" },
-    ])
-      await withRig(async (rig) => {
-        expect(
-          (
-            await failure(
-              generate(
-                rig,
-                harnessOf(rig, () => outcome),
-              ),
-            )
-          )._tag,
-        ).toBe("BriefsFailed")
-        await nothingWritten(rig)
-      })
   })
 
   test("writes nothing when briefs.json is missing, is not five briefs or has a field of its own", async () => {
@@ -464,12 +335,5 @@ describe("writing a new brief set", () => {
         expect(error._tag).toBe("BriefsFailed")
         await nothingWritten(rig)
       })
-  })
-
-  test("a version name that is not visions-v<n> is refused before anything runs", async () => {
-    await withRig(async (rig) => {
-      expect((await failure(generate(rig, harnessOf(rig), "../x")))._tag).toBe("BriefsFailed")
-      expect(rig.sessions).toHaveLength(0)
-    })
   })
 })

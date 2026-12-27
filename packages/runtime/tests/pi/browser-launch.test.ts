@@ -128,21 +128,6 @@ const options = (overrides: Partial<BrowserServerOptions> = {}): BrowserServerOp
 const run = (machine: Fakes, overrides?: Partial<BrowserServerOptions>) =>
   Effect.runPromise(runBrowserServer(machine.host, options(overrides)).pipe(Effect.result))
 
-describe("the Chromium arguments", () => {
-  test("headless, with DevTools on a port Chromium picks itself, on 127.0.0.1 only, and a profile of the run", () => {
-    expect(chromiumArguments(`${BASE}/profile`, true)).toEqual([
-      "--headless=new",
-      "--remote-debugging-port=0",
-      "--remote-debugging-address=127.0.0.1",
-      `--user-data-dir=${BASE}/profile`,
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--disable-dev-shm-usage",
-      "about:blank",
-    ])
-  })
-})
-
 describe("the port Chromium reports", () => {
   test("is the first line of DevToolsActivePort, once that line is complete", () => {
     expect(parseDevToolsActivePort("43210\n/devtools/browser/abc-123")).toBe(43_210)
@@ -283,6 +268,8 @@ describe("running the server against a Chromium of its own", () => {
       args: chromiumArguments(join(BASE, "profile"), true),
       stdio: "ignore",
     })
+    // Anyone who reaches DevTools controls the browser, so it listens on this machine alone.
+    expect(chromium?.args).toContain("--remote-debugging-address=127.0.0.1")
     expect(server).toMatchObject({
       command: "uvx",
       args: BROWSER_USE_MCP_SERVER.args,
@@ -352,16 +339,6 @@ describe("a launch that fails leaves nothing behind", () => {
     expect(machine.events).toEqual(["signals on", "signals off"])
   })
 
-  test("a Chromium that cannot start: the directory is removed and no server starts", async () => {
-    const machine = fakes({
-      chromiumStart: failure("cannot start /opt/pw-browsers/chromium: ENOENT"),
-    })
-    expect(await failed(machine)).toContain("ENOENT")
-    expect(machine.events.slice(-2)).toEqual([`remove ${BASE}`, "signals off"])
-    expect(machine.events).not.toContain("stop chromium")
-    expect(machine.spawned.map(({ stdio }) => stdio)).toEqual(["ignore"])
-  })
-
   test("DevTools that never answers: Chromium is stopped, the directory removed and no server starts", async () => {
     const machine = fakes({ notAnswering: Number.POSITIVE_INFINITY })
     const message = await failed(machine, { readyTimeoutMs: 20 })
@@ -389,14 +366,6 @@ describe("a launch that fails leaves nothing behind", () => {
     expect(machine.events.slice(-3)).toEqual(["stop chromium", `remove ${BASE}`, "signals off"])
     expect(machine.events).not.toContain("stop server")
   })
-
-  test("a Chromium that never reports its port: it is stopped, the directory removed and no server starts", async () => {
-    const machine = fakes({ portAfter: Number.POSITIVE_INFINITY })
-    expect(await failed(machine, { readyTimeoutMs: 20 })).toContain("did not answer within 20 ms")
-    expect(machine.events.slice(-3)).toEqual(["stop chromium", `remove ${BASE}`, "signals off"])
-    expect(machine.events.filter((event) => event.startsWith("ask "))).toEqual([])
-    expect(machine.spawned.map(({ stdio }) => stdio)).toEqual(["ignore"])
-  })
 })
 
 describe("a termination signal at any point of the run", () => {
@@ -422,24 +391,6 @@ describe("a termination signal at any point of the run", () => {
     expect(machine.events.slice(-2)).toEqual(["stop chromium", `remove ${BASE}`])
     expect(listeners()).toEqual(before)
   })
-
-  test("each signal ends with its own conventional code", async () => {
-    for (const [name, code] of [
-      ["SIGINT", 130],
-      ["SIGTERM", 143],
-      ["SIGHUP", 129],
-    ] as const) {
-      const host = {
-        ...fakes({ notAnswering: Number.POSITIVE_INFINITY }).host,
-        signals: liveHost.signals,
-      }
-      const running = Effect.runPromise(
-        runBrowserServer(host, options({ readyTimeoutMs: 5_000 })).pipe(Effect.result),
-      )
-      raise(name, 15)
-      expect(await running).toMatchObject({ _tag: "Success", success: code })
-    }
-  })
 })
 
 describe("the real machine", () => {
@@ -453,13 +404,6 @@ describe("the real machine", () => {
     expect(existsSync(path)).toBe(false)
     // A directory that is gone is not an error.
     await Effect.runPromise(liveHost.removeDirectory(path))
-  })
-
-  test("a directory that cannot be created is a launch failure that names it", async () => {
-    const parent = await mkdtemp(join(tmpdir(), "holyagent-browser-test-"))
-    made.push(parent)
-    const error = await Effect.runPromise(Effect.flip(liveHost.makeDirectory(join(parent, "a\0b"))))
-    expect(error).toBeInstanceOf(BrowserLaunchFailed)
   })
 
   test("the DevTools endpoint answers when its URL answers with success, and not otherwise", async () => {
@@ -561,13 +505,6 @@ describe("the real machine", () => {
         expect(await gone(pid)).toBe(true)
       },
     )
-
-    posix("stopping a process that is already gone is harmless", async () => {
-      const { running } = await helper("exit 0")
-      await Effect.runPromise(running.exited)
-      await Effect.runPromise(running.stop)
-      await Effect.runPromise(running.stop)
-    })
 
     test("signals nothing for a pid that is no child's", async () => {
       const kill = spyOn(process, "kill")

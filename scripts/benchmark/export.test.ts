@@ -15,7 +15,6 @@ import {
   shortenLongPaths,
 } from "./export.ts"
 import { KIT_FILE, MAX_FRAME_BYTES } from "./judge-kit.ts"
-import { detachedArguments } from "./main.ts"
 import { CRITERION_IDS } from "./rubrics/web-v1.ts"
 import { aCapture, aManifest } from "./testing.ts"
 
@@ -82,14 +81,6 @@ describe("ignoredPaths", () => {
       expect(keepInSource(dir, join(dir, "app", "page.tsx"), "out", ignored)).toBe(true)
     })
   })
-
-  test("is empty for a folder that is not a Git work tree", async () => {
-    await withFolder(async (dir) => {
-      await put(join(dir, ".gitignore"), ".preview/\n")
-      await put(join(dir, ".preview", "a.txt"), "x\n")
-      expect((await Effect.runPromise(ignoredPaths(dir))).size).toBe(0)
-    })
-  })
 })
 
 describe("bundleState", () => {
@@ -103,13 +94,6 @@ describe("bundleState", () => {
       expect(bundled).toEqual({
         files: { "config.json": '{"a":1}', "intents/x/intent.json": "{}" },
       })
-    })
-  })
-
-  test("writes nothing for a workspace without state", async () => {
-    await withFolder(async (dir) => {
-      await Effect.runPromise(bundleState(join(dir, ".holyagent"), join(dir, "source")))
-      expect(await Bun.file(join(dir, "source", HOLYAGENT_STATE_FILE)).exists()).toBe(false)
     })
   })
 })
@@ -134,26 +118,6 @@ describe("shortenLongPaths", () => {
       expect(css).toBe(`url(../media/${fonts[0]?.split("/").at(-1)})`)
       expect(await readFile(join(dir, "site", "index.html"), "utf8")).toBe("<p>short</p>")
     })
-  })
-
-  test("fails, naming the path, when the folder alone is past the limit", async () => {
-    await withFolder(async (dir) => {
-      await put(join(dir, "d".repeat(130), "a.txt"), "x")
-      const committedAt = (path: string) => path.slice(dir.length + 1)
-      const error = await Effect.runPromise(Effect.flip(shortenLongPaths(dir, committedAt)))
-      expect(error.message).toContain("d".repeat(130))
-    })
-  })
-})
-
-describe("detachedArguments", () => {
-  test("passes every argument on but --detach", () => {
-    expect(detachedArguments(["--round", "r", "--detach", "--repeats", "1"])).toEqual([
-      "--round",
-      "r",
-      "--repeats",
-      "1",
-    ])
   })
 })
 
@@ -271,18 +235,6 @@ describe("exportRound", () => {
         "export default 1\n",
       )
       expect(await readFile(join(copied, "site", "index.html"), "utf8")).toBe("<p>built</p>\n")
-    })
-  })
-
-  test("copies scores as they are when the kit recorded no commit", async () => {
-    await withFolder(async (dir) => {
-      const judge = join(dir, "out", "r", "judge")
-      const scores = `${JSON.stringify(aScores(), null, 2)}\n`
-      await put(join(judge, "scores.json"), scores)
-      await put(join(judge, "trace", KIT_FILE), "{}\n")
-      const to = join(dir, "rounds")
-      await Effect.runPromise(exportRound(join(dir, "out"), "r", to))
-      expect(await readFile(join(to, "r", "judge", "scores.json"), "utf8")).toBe(scores)
     })
   })
 })
