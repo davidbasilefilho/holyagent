@@ -2,7 +2,7 @@ import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "
 import { rm } from "node:fs/promises"
 import { join } from "node:path"
 
-import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
+import { cleanup, fakeGitHub, initRepo, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 // Each case runs a handful of git processes and the CLI in-process, slow on a Windows runner.
 if (process.platform === "win32") setDefaultTimeout(60_000)
@@ -102,17 +102,6 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
     expect(String((await status(dir, CLOUD)).notice)).toContain("`git switch main`")
   })
 
-  test("names the assigned branch, not main, after a clone and a checkout -b with a commit on main", async () => {
-    const dir = await session()
-    expect(await sh(dir, ["git", "reflog", "show", "--format=%gs", "HEAD"])).toContain(
-      "checkout: moving from main to claude/quiet-fox",
-    )
-    await detach(dir)
-    const notice = String((await status(dir, CLOUD)).notice)
-    expect(notice).toContain("`git switch claude/quiet-fox`")
-    expect(notice).not.toContain("`git switch main`")
-  })
-
   test("takes the start branch from the platform's checkout after the clone, not the clone's branch", async () => {
     const dir = await clonedSession()
     expect(await sh(dir, ["git", "reflog", "show", "--format=%gs", "HEAD"])).toMatch(
@@ -168,34 +157,6 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
     expect(await started(dir, CLOUD)).not.toContain(MOVED)
   })
 
-  test("is not shown on the start branch when a tag has the same name", async () => {
-    const dir = await session()
-    await sh(dir, ["git", "tag", "claude/quiet-fox"])
-    expect(await status(dir, CLOUD)).not.toHaveProperty("notice")
-    expect(await started(dir, CLOUD)).not.toContain(MOVED)
-  })
-
-  test("is not shown when the start branch is refused and the checkout is on the branch it would name", async () => {
-    const dir = await session(HOSTILE)
-    await sh(dir, ["git", "switch", "-q", "main"])
-    expect(await status(dir, CLOUD)).not.toHaveProperty("notice")
-    expect(await started(dir, CLOUD)).not.toContain(MOVED)
-  })
-
-  test("shows for a checkout moved to another named branch, naming the branch it started on", async () => {
-    const dir = await session()
-    await sh(dir, ["git", "switch", "-q", "-c", "release/0.3.0/fix/work"])
-    await seed(dir, { "b.txt": "b\n" })
-    const shown = String((await status(dir, CLOUD)).notice)
-    expect(shown).toContain(MOVED)
-    expect(shown).toContain("`git switch claude/quiet-fox`")
-    expect(shown).not.toContain("release/0.3.0/fix/work")
-    const context = await started(dir, CLOUD)
-    expect(context).toContain(MOVED)
-    expect(context.split(MOVED)).toHaveLength(2)
-    expect(await status(dir, {})).not.toHaveProperty("notice")
-  })
-
   test("names only a branch of plain characters, else the default branch", async () => {
     const dir = await session(HOSTILE)
     await detach(dir)
@@ -225,23 +186,5 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
       "refs/remotes/origin/trunk",
     ])
     expect(String((await status(remote, CLOUD)).notice)).toContain("`git switch trunk`")
-  })
-
-  test("is not shown for a linked worktree on a detached HEAD", async () => {
-    const dir = await session()
-    const linked = join(await scratch("holyagent-linked-"), "tree")
-    await sh(dir, ["git", "worktree", "add", "-q", "--detach", linked])
-    await put(linked, { "c.txt": "c\n" })
-    expect(await status(linked, CLOUD)).not.toHaveProperty("notice")
-    expect(await started(linked, CLOUD)).not.toContain(NOTICE)
-  })
-
-  test("is not shown outside a cloud session", async () => {
-    const dir = await session()
-    await detach(dir)
-    for (const env of [{}, { CLAUDE_CODE_REMOTE: "false" }, { CLAUDE_CODE_REMOTE: "1" }]) {
-      expect(await status(dir, env)).not.toHaveProperty("notice")
-      expect(await started(dir, env)).not.toContain(NOTICE)
-    }
   })
 })

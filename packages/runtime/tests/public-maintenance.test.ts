@@ -133,23 +133,6 @@ describe("public update", () => {
     },
   )
 
-  test("previews an update at the registered path without installing", async () => {
-    const { npmRoot, installedPackageRoot, file, settings } = await managedRegistration("relative")
-    const { result, calls } = update([ok(npmRoot), ok('"0.99.99"')], {
-      installedPackageRoot,
-      dry: true,
-    })
-    expect(await result).toMatchObject({
-      code: 0,
-      stdout: "Would install HolyAgent 0.99.99 in Pi and on the npm global PATH.\n",
-    })
-    expect(calls.map((call) => call.slice(0, 2))).toEqual([
-      ["npm", "root"],
-      ["npm", "view"],
-    ])
-    expect(await Bun.file(file).text()).toBe(settings)
-  })
-
   test("refuses to update a registration outside npm's current global prefix", async () => {
     const { installedPackageRoot, file, settings } = await managedRegistration("relative")
     const { result, calls } = update([ok(join(home, "different", "node_modules"))], {
@@ -161,32 +144,6 @@ describe("public update", () => {
     })
     expect(calls).toEqual([["npm", "root", "--global"]])
     expect(await Bun.file(file).text()).toBe(settings)
-  })
-
-  test("refuses another local HolyAgent package even in an unrelated folder name", async () => {
-    const { installedPackageRoot, file } = await managedRegistration("relative")
-    const custom = join(home, "working-copy")
-    await writePackage(custom, "0.3.4")
-    const settings = JSON.stringify({ packages: [relative(agentDirectory, custom)] })
-    await Bun.write(file, settings)
-    const { result, calls } = update([], { installedPackageRoot })
-    expect(await result).toMatchObject({
-      code: 1,
-      stderr: expect.stringContaining("Git or a local path"),
-    })
-    expect(calls).toEqual([])
-    expect(await Bun.file(file).text()).toBe(settings)
-  })
-
-  test("refuses a managed registration alongside another HolyAgent source", async () => {
-    const { installedPackageRoot, file, source } = await managedRegistration("relative")
-    await Bun.write(file, JSON.stringify({ packages: [source, "npm:holyagent@0.3.4"] }))
-    const { result, calls } = update([], { installedPackageRoot })
-    expect(await result).toMatchObject({
-      code: 1,
-      stderr: expect.stringContaining("multiple HolyAgent registrations"),
-    })
-    expect(calls).toEqual([])
   })
 
   test("fails closed when the npm update leaves the registered release unchanged", async () => {

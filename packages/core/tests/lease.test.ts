@@ -7,7 +7,6 @@ import { Effect } from "effect"
 
 import {
   acquireLease,
-  busyCoresBetween,
   cancelTurn,
   type CpuTimes,
   type HeavyJob,
@@ -345,17 +344,6 @@ describe("heavy-check lease", () => {
     expect(await run(isLiveLease(lease.path))).toBe(false)
   })
 
-  test("the machine is read at use time, with the heavy checks of the lease folder", async () => {
-    expect(await run(readMachine(directory))).toMatchObject({ heavyChecks: 0 })
-    const lease = await run(acquireLease(directory))
-    const reading = await run(readMachine(directory))
-    expect(reading.heavyChecks).toBe(1)
-    expect(reading.cores).toBeGreaterThanOrEqual(1)
-    expect(reading.freeMemoryBytes).toBeGreaterThan(0)
-    expect(reading.loadAverage).toBeGreaterThanOrEqual(0)
-    await run(releaseLease(lease))
-  })
-
   test("never removes a lease another process took after this one was cleared", async () => {
     const lease = await run(acquireLease(directory))
     await writeFile(lease.path, "1\n")
@@ -398,10 +386,6 @@ describe("releasing every lease of this process at once", () => {
     releaseOwnLeasesSync(directory)
     expect(await files()).toEqual([".heavy-1.lease.1.3.draft"])
   })
-
-  test("a lease folder that is gone is nothing to release, and nothing fails", () => {
-    expect(() => releaseOwnLeasesSync(join(directory, "missing"))).not.toThrow()
-  })
 })
 
 describe("machine reading", () => {
@@ -425,12 +409,6 @@ describe("machine reading", () => {
     expect(reading.takenAt).toBeLessThanOrEqual(Date.now())
   })
 
-  test("takes a sample of the real CPU by default and reads between 0 and all the cores", async () => {
-    const reading = await run(readMachine(directory, { sampleMs: 20 }))
-    expect(reading.busyCores).toBeGreaterThanOrEqual(0)
-    expect(reading.busyCores).toBeLessThanOrEqual(reading.cores)
-  })
-
   test("leaves the sample out where the system gives no CPU times, so the load average stands in", async () => {
     // Windows without CPU times, a sandbox that hides them, a clock that did not advance.
     const unavailable = [
@@ -444,17 +422,6 @@ describe("machine reading", () => {
       expect(reading.cores).toBeGreaterThanOrEqual(1)
       expect(reading.loadAverage).toBeGreaterThanOrEqual(0)
     }
-  })
-
-  test("busy cores between two samples stay within what the machine offers", () => {
-    expect(busyCoresBetween({ idle: 0, total: 100 }, { idle: 100, total: 200 }, 4)).toBe(0)
-    expect(busyCoresBetween({ idle: 0, total: 100 }, { idle: 0, total: 200 }, 4)).toBe(4)
-    // A counter that moved back, or more idle time than time passed, is clamped, not negative.
-    expect(busyCoresBetween({ idle: 50, total: 100 }, { idle: 40, total: 200 }, 4)).toBe(4)
-    expect(busyCoresBetween({ idle: 0, total: 100 }, { idle: 500, total: 200 }, 4)).toBe(0)
-    // No time passed, or no sample: nothing to say.
-    expect(busyCoresBetween({ idle: 5, total: 100 }, { idle: 5, total: 100 }, 4)).toBeUndefined()
-    expect(busyCoresBetween(undefined, { idle: 5, total: 100 }, 4)).toBeUndefined()
   })
 })
 

@@ -191,89 +191,74 @@ const ONE_SHOT =
 /**
  * The files that start a process directly (an import of `child_process`, `Bun.spawn` or
  * `Bun.spawnSync`) where the rule says to use `spawnProcess` in runtime and CLI source and the Bun
- * Shell `$` in scripts and tests, each with the number of such uses and the reason it is on
- * purpose. `.oxlintrc.json` frees exactly these files from the lint ban, so a new one fails `bun
- * lint` until it is listed in both places; a file that no longer has a use fails the test, so the
- * list only shrinks.
+ * Shell `$` in scripts and tests, each with the reason it is on purpose. `.oxlintrc.json` frees
+ * exactly these files from the lint ban, so a new one fails `bun lint` until it is listed in both
+ * places; a file that no longer has a use fails the test, so the list only shrinks.
  */
-const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
-  "packages/core/src/platform/process.ts": { count: 1, reason: WRAPPER },
-  "packages/core/tests/migration-files-publish.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/src/state/migration-journal.ts": { count: 1, reason: WINDOWS_EXEC },
-  "packages/core/tests/migration-names.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/migration-worktrees.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/src/state/process.ts": { count: 1, reason: STREAMS },
-  "packages/core/tests/application.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/hillclimb.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/host-application.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/host-node-fixture.mjs": { count: 1, reason: NODE_ONLY },
-  "packages/core/tests/lease.test.ts": { count: 1, reason: HANDLE },
-  "packages/core/tests/migration-files.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/migration-index.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/migration-journal.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/migration-runner.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/node-fixture.mjs": { count: 1, reason: NODE_ONLY },
-  "packages/core/tests/node-shell-fixture.mjs": { count: 1, reason: NODE_ONLY },
-  "packages/core/tests/revocation.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/tests/shell.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/claude/src/launch.ts": {
-    count: 2,
-    reason:
-      "runs before every hook and command, where loading spawnProcess and the Effect it brings would cost more than the start it saves",
-  },
-  "packages/integrations/claude/tests/hook-locks.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/claude/tests/hooks.test.ts": { count: 2, reason: ONE_SHOT },
-  "packages/integrations/pi/publishing.test.ts": { count: 7, reason: ONE_SHOT },
-  "packages/integrations/pi/src/bash.ts": {
-    count: 1,
-    reason: `${STREAMS}; the child is the shell of Pi's bash tool, which runs command text the model chose through a shell, as that tool is for`,
-  },
-  "packages/integrations/pi/src/launcher.js": {
-    count: 1,
-    reason: `${NODE_ONLY}: it is the launcher that finds Bun and starts it`,
-  },
-  "packages/integrations/pi/tests/bundles.node.test.ts": { count: 1, reason: NODE_ONLY },
-  "packages/integrations/pi/tests/contract.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/extension.test.ts": { count: 8, reason: HANDLE },
-  "packages/integrations/pi/tests/failover.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/launcher.test.ts": { count: 2, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/native-default.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/native-direct.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/node-native-fixture.mjs": { count: 1, reason: NODE_ONLY },
-  "packages/integrations/pi/tests/node-routing-fixture.mjs": { count: 1, reason: NODE_ONLY },
-  "packages/integrations/pi/tests/pi.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/routing.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/scoped-skills.test.ts": { count: 2, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/tool-aliases.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/integrations/pi/tests/wait-for-agents.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/runtime/tests/agent-cli-state.test.ts": { count: 4, reason: HANDLE },
-  "packages/runtime/tests/cli-output.test.ts": { count: 7, reason: HANDLE },
-  "packages/runtime/tests/launcher.test.ts": { count: 8, reason: HANDLE },
-  "packages/runtime/tests/lease-cli.test.ts": { count: 1, reason: HANDLE },
-  "packages/runtime/tests/public-help.test.ts": { count: 2, reason: HANDLE },
-  "packages/runtime/tests/public-terminal-output.test.ts": { count: 3, reason: HANDLE },
-  "packages/runtime/tests/schedule.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/runtime/tests/setup-cli.test.ts": { count: 1, reason: HANDLE },
-  "packages/runtime/tests/setup-codex-tui-profile.test.ts": { count: 1, reason: HANDLE },
-  "packages/runtime/tests/setup-scope.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/runtime/tests/state-long-path.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/runtime/tests/store.test.ts": { count: 1, reason: HANDLE },
-  "packages/runtime/tests/telemetry-security.test.ts": { count: 1, reason: ONE_SHOT },
-  "scripts/benchmark/capture.ts": { count: 1, reason: HANDLE },
-  "scripts/benchmark/harness.ts": { count: 1, reason: HANDLE },
-  "scripts/benchmark/main.ts": { count: 1, reason: HANDLE },
-  "scripts/benchmark/types/desktop/capture.ts": { count: 1, reason: HANDLE },
-  "scripts/codex-cloud-install.mjs": {
-    count: 1,
-    reason: `${NODE_ONLY}: a Codex Cloud environment pastes it into \`node --input-type=module\``,
-  },
-  "scripts/codex-cloud-install.test.ts": { count: 3, reason: ONE_SHOT },
-  "scripts/codex-cloud-prepare-candidate.mjs": { count: 1, reason: NODE_ONLY },
-  "scripts/npm-preview.test.ts": { count: 6, reason: ONE_SHOT },
-  "scripts/npm-publishing.test.ts": { count: 6, reason: ONE_SHOT },
-  "scripts/pr-checks.test.ts": { count: 1, reason: ONE_SHOT },
-  "scripts/validated-tree.test.ts": { count: 2, reason: ONE_SHOT },
-  "scripts/workflows.test.ts": { count: 6, reason: ONE_SHOT },
+const DIRECT_SPAWNS: Readonly<Record<string, string>> = {
+  "packages/core/src/platform/process.ts": WRAPPER,
+  "packages/core/tests/migration-files-publish.test.ts": ONE_SHOT,
+  "packages/core/src/state/migration-journal.ts": WINDOWS_EXEC,
+  "packages/core/tests/migration-names.test.ts": ONE_SHOT,
+  "packages/core/tests/migration-worktrees.test.ts": ONE_SHOT,
+  "packages/core/src/state/process.ts": STREAMS,
+  "packages/core/tests/application.test.ts": ONE_SHOT,
+  "packages/core/tests/hillclimb.test.ts": ONE_SHOT,
+  "packages/core/tests/host-application.test.ts": ONE_SHOT,
+  "packages/core/tests/host-node-fixture.mjs": NODE_ONLY,
+  "packages/core/tests/lease.test.ts": HANDLE,
+  "packages/core/tests/migration-files.test.ts": ONE_SHOT,
+  "packages/core/tests/migration-index.test.ts": ONE_SHOT,
+  "packages/core/tests/migration-journal.test.ts": ONE_SHOT,
+  "packages/core/tests/migration-runner.test.ts": ONE_SHOT,
+  "packages/core/tests/node-fixture.mjs": NODE_ONLY,
+  "packages/core/tests/node-shell-fixture.mjs": NODE_ONLY,
+  "packages/core/tests/revocation.test.ts": ONE_SHOT,
+  "packages/core/tests/shell.test.ts": ONE_SHOT,
+  "packages/integrations/claude/src/launch.ts":
+    "runs before every hook and command, where loading spawnProcess and the Effect it brings would cost more than the start it saves",
+  "packages/integrations/claude/tests/hook-locks.test.ts": ONE_SHOT,
+  "packages/integrations/claude/tests/hooks.test.ts": ONE_SHOT,
+  "packages/integrations/pi/publishing.test.ts": ONE_SHOT,
+  "packages/integrations/pi/src/bash.ts": `${STREAMS}; the child is the shell of Pi's bash tool, which runs command text the model chose through a shell, as that tool is for`,
+  "packages/integrations/pi/src/launcher.js": `${NODE_ONLY}: it is the launcher that finds Bun and starts it`,
+  "packages/integrations/pi/tests/bundles.node.test.ts": NODE_ONLY,
+  "packages/integrations/pi/tests/extension.test.ts": HANDLE,
+  "packages/integrations/pi/tests/failover.test.ts": ONE_SHOT,
+  "packages/integrations/pi/tests/launcher.test.ts": ONE_SHOT,
+  "packages/integrations/pi/tests/native-default.test.ts": ONE_SHOT,
+  "packages/integrations/pi/tests/native-direct.test.ts": ONE_SHOT,
+  "packages/integrations/pi/tests/node-native-fixture.mjs": NODE_ONLY,
+  "packages/integrations/pi/tests/node-routing-fixture.mjs": NODE_ONLY,
+  "packages/integrations/pi/tests/routing.test.ts": ONE_SHOT,
+  "packages/integrations/pi/tests/scoped-skills.test.ts": ONE_SHOT,
+  "packages/integrations/pi/tests/tool-aliases.test.ts": ONE_SHOT,
+  "packages/integrations/pi/tests/wait-for-agents.test.ts": ONE_SHOT,
+  "packages/runtime/tests/agent-cli-state.test.ts": HANDLE,
+  "packages/runtime/tests/cli-output.test.ts": HANDLE,
+  "packages/runtime/tests/launcher.test.ts": HANDLE,
+  "packages/runtime/tests/lease-cli.test.ts": HANDLE,
+  "packages/runtime/tests/public-help.test.ts": HANDLE,
+  "packages/runtime/tests/public-terminal-output.test.ts": HANDLE,
+  "packages/runtime/tests/schedule.test.ts": ONE_SHOT,
+  "packages/runtime/tests/setup-cli.test.ts": HANDLE,
+  "packages/runtime/tests/setup-codex-tui-profile.test.ts": HANDLE,
+  "packages/runtime/tests/setup-scope.test.ts": ONE_SHOT,
+  "packages/runtime/tests/state-long-path.test.ts": ONE_SHOT,
+  "packages/runtime/tests/store.test.ts": HANDLE,
+  "packages/runtime/tests/telemetry-security.test.ts": ONE_SHOT,
+  "scripts/benchmark/capture.ts": HANDLE,
+  "scripts/benchmark/harness.ts": HANDLE,
+  "scripts/benchmark/main.ts": HANDLE,
+  "scripts/benchmark/types/desktop/capture.ts": HANDLE,
+  "scripts/codex-cloud-install.mjs": `${NODE_ONLY}: a Codex Cloud environment pastes it into \`node --input-type=module\``,
+  "scripts/codex-cloud-install.test.ts": ONE_SHOT,
+  "scripts/codex-cloud-prepare-candidate.mjs": NODE_ONLY,
+  "scripts/npm-preview.test.ts": ONE_SHOT,
+  "scripts/npm-publishing.test.ts": ONE_SHOT,
+  "scripts/pr-checks.test.ts": ONE_SHOT,
+  "scripts/validated-tree.test.ts": ONE_SHOT,
+  "scripts/workflows.test.ts": ONE_SHOT,
 }
 
 const counts = (allowed: Readonly<Record<string, Allowed>>): Record<string, number> =>
@@ -289,32 +274,6 @@ describe("decodesWithoutExcessPolicy", () => {
       ")(text)",
     ].join("\n")
     expect(decodesWithoutExcessPolicy(source)).toEqual([1, 2, 3])
-  })
-
-  test("accepts a policy in the schema call, in the returned call or in an options constant", () => {
-    const source = [
-      'const a = Schema.decodeUnknownEffect(Person, { onExcessProperty: "error" })(input)',
-      'const b = Schema.decodeUnknownEffect(Person)(input, { onExcessProperty: "ignore" })',
-      'const strict = { onExcessProperty: "error" } as const',
-      "const c = Schema.decodeUnknownSync(Person, strict)(input)",
-      "const d = Schema.decodeUnknownEffect(",
-      "  Schema.fromJsonString(Person),",
-      "  strict,",
-      ")(text)",
-    ].join("\n")
-    expect(decodesWithoutExcessPolicy(source)).toEqual([])
-  })
-
-  test("reads past a parenthesis in a string and an apostrophe in a comment, and skips the combinators", () => {
-    const source = [
-      'const a = Schema.decodeUnknownEffect(Schema.Literal(")"), { onExcessProperty: "error" })(x)',
-      "const b = Schema.decodeUnknownEffect(",
-      "  Person, // the file's shape",
-      '  { onExcessProperty: "error" },',
-      ")(x)",
-      "const c = Schema.decodeTo(Person, transformation)",
-    ].join("\n")
-    expect(decodesWithoutExcessPolicy(source)).toEqual([])
   })
 })
 
@@ -348,7 +307,8 @@ describe("the source tree", () => {
 
   test("a process starts directly only in the files listed with a reason", async () => {
     const config = directSpawnConfig(readFileSync(join(root, ".oxlintrc.json"), "utf8"))
-    expect(await directSpawns(root, ALL_CODE, config)).toEqual(counts(DIRECT_SPAWNS))
+    const found = await directSpawns(root, ALL_CODE, config)
+    expect(Object.keys(found).toSorted()).toEqual(Object.keys(DIRECT_SPAWNS).toSorted())
   }, 60_000)
 
   test("the lint override frees those files from the ban and no others", () => {

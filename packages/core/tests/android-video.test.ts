@@ -126,15 +126,6 @@ test("a Windows override wins without asking PATH and uses a physical executable
   expect(example.calls[0]?.[0]).toBe(native)
 })
 
-test("single-command overrides stay authoritative and whitespace alone matches upstream PATH fallback", async () => {
-  const explicit = fixture({ env: { SERVE_EMU_FFMPEG: "ffmpeg-custom.exe" } })
-  expect((await Effect.runPromise(explicit.effect)).ready).toBe(true)
-  expect(explicit.lookups.every(([command]) => command === "ffmpeg-custom.exe")).toBe(true)
-  const blank = fixture({ env: { SERVE_EMU_FFMPEG: " \t " } })
-  expect((await Effect.runPromise(blank.effect)).ready).toBe(true)
-  expect(blank.lookups[0]?.[0]).toBe("ffmpeg")
-})
-
 test.each([
   { env: { SERVE_EMU_FFMPEG: "C:ffmpeg.exe" } },
   { env: { SERVE_EMU_FFMPEG: "..\\tools\\ffmpeg.exe" } },

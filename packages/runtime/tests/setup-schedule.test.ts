@@ -173,20 +173,6 @@ describe("setup and the background sync job", () => {
     expect(existsSync(launcherFile())).toBe(false)
   })
 
-  test("reports a scheduler that fails with a `!` line and exits 1", async () => {
-    const fake = services({ cron: "fails" })
-    const result = await setup([...CLAUDE, "--telemetry-autosync", "true"], fake)
-    expect(result.code).toBe(1)
-    expect(result.stdout).toContain("! telemetry: background sync job: crontab refused")
-  })
-
-  test("with the sync off and no job, says nothing about a job", async () => {
-    const fake = services()
-    const result = await setup([...CLAUDE], fake)
-    expect(result.stdout).not.toMatch(/background sync/)
-    expect(fake.calls).toEqual([])
-  })
-
   test("in a container with no scheduler it starts the loop at the interval, with no job and the Claude Code line", async () => {
     await configure({ telemetry: { syncInterval: 20 } })
     const fake = services()

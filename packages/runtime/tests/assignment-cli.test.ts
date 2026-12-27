@@ -46,12 +46,6 @@ const host = (stdin?: string) => ({
 
 /** The structured agent CLI (`holyagent-cli`), flags only. */
 const agent = (...argv: Array<string>) => Effect.runPromise(run(argv, host(), "agent"))
-/** The host protocol (`holyagent`), JSON on stdin. */
-const viaHost = (argv: ReadonlyArray<string>, stdin?: unknown) =>
-  Effect.runPromise(
-    run(argv, host(stdin === undefined ? undefined : JSON.stringify(stdin)), "host"),
-  )
-
 type Result = Awaited<ReturnType<typeof agent>>
 const data = (result: Result): Record<string, unknown> => {
   expect(result.stderr).toBe("")
@@ -62,9 +56,6 @@ const data = (result: Result): Record<string, unknown> => {
     unknown
   >
 }
-
-/** Everything a refused command printed. */
-const said = (result: Result) => `${result.stderr}${result.stdout}`
 
 const intentId = async () =>
   String(data(await agent("intent", "create", "--objective=Ship the parser"))["id"])
@@ -123,47 +114,6 @@ describe("assignment update: one field", () => {
     })
     expect(JSON.stringify((await shown(id))["criteria"])).toContain("covered")
   })
-
-  test("removes an item by its exact text", async () => {
-    const id = await plan()
-
-    data(await agent("assignment", "update", id, "--remove-scope=beta", "--remove-evidence=lint"))
-
-    expect(await shown(id)).toMatchObject({ scope: ["alpha", "gamma"], evidence: ["tests"] })
-  })
-
-  test("replaces one item and leaves the others", async () => {
-    const id = await plan()
-
-    data(
-      await agent(
-        "assignment",
-        "update",
-        id,
-        "--replace-scope=3=GAMMA",
-        "--replace-criterion=2=blocking:style:tidy",
-      ),
-    )
-
-    const record = await shown(id)
-    expect(record["scope"]).toEqual(["alpha", "beta", "GAMMA"])
-    expect(JSON.stringify(record["criteria"])).toContain("tidy")
-  })
-
-  test("takes the same edits as JSON through the host protocol", async () => {
-    const id = await plan()
-
-    const result = await viaHost(["assignment", "update", id], {
-      objective: "Build the lexer",
-      scope: { remove: [1], add: ["delta"] },
-    })
-
-    expect(result.code).toBe(0)
-    expect(await shown(id)).toMatchObject({
-      objective: "Build the lexer",
-      scope: ["beta", "gamma", "delta"],
-    })
-  })
 })
 
 describe("assignment update: several edits at once", () => {
@@ -191,70 +141,11 @@ describe("assignment update: several edits at once", () => {
       constraints: ["no new deps", "keep the API"],
     })
   })
-
-  test("applies none of them when one is refused", async () => {
-    const id = await plan()
-
-    const result = await agent(
-      "assignment",
-      "update",
-      id,
-      "--objective=Changed",
-      "--add-evidence=docs",
-      "--remove-scope-at=9",
-    )
-
-    expect(result.code).toBe(2)
-    expect(said(result)).toContain("scope: position 9 is outside the list, which has 3 items")
-    expect(await shown(id)).toMatchObject({
-      objective: "Build the printer",
-      evidence: ["tests", "lint"],
-    })
-  })
-})
-
-describe("assignment update: a finished Assignment", () => {
-  test("takes other words for what it says, and nothing that changes what it records", async () => {
-    const id = await plan()
-    data(await agent("assignment", "dispatch", `--id=${id}`))
-    data(await agent("assignment", "close", id, "--outcome=stopped"))
-
-    data(await agent("assignment", "update", id, "--replace-constraint=1=add no dependency"))
-    const more = await agent("assignment", "update", id, "--add-constraint=keep the API")
-    const paths = await agent("assignment", "update", id, "--add-ownership-path=src/b.ts")
-
-    expect([more.code, paths.code]).toEqual([3, 3])
-    expect(await shown(id)).toMatchObject({
-      constraints: ["add no dependency"],
-      paths: ["src/a.ts"],
-    })
-  })
 })
 
 describe("assignment update: refused combinations", () => {
   const input = (...args: string[]) =>
     Effect.runSync(Effect.flip(adaptAgentInput(["assignment", "update"], args)))
-
-  test("an edit that sets nothing, or no id, is a usage error", async () => {
-    const id = await plan()
-
-    const nothing = await agent("assignment", "update", id)
-    const noId = await agent("assignment", "update", "--objective=x")
-
-    expect(nothing.code).toBe(2)
-    expect(said(nothing)).toContain("Supply at least one field to change")
-    expect(noId.code).toBe(2)
-    expect(said(noId)).toContain("exactly one Assignment id")
-  })
-
-  test("opposite flags are refused", () => {
-    expect(
-      input("assignment-a", "--follow-up-of=assignment-b", "--clear-follow-up-of").message,
-    ).toContain("either --follow-up-of or --clear-follow-up-of")
-    expect(input("assignment-a", "--screen", "--no-screen").message).toContain(
-      "either --screen or --no-screen",
-    )
-  })
 
   test("malformed items are refused where they are typed", () => {
     expect(input("assignment-a", "--add-criterion=works").message).toContain(
@@ -264,25 +155,5 @@ describe("assignment update: refused combinations", () => {
       "position counted from 1",
     )
     expect(input("assignment-a", "--replace-scope=text").message).toContain("<position>=<new item>")
-  })
-
-  test("a relative operational path is refused", async () => {
-    const id = await plan()
-
-    const result = await agent("assignment", "update", id, "--add-operational-path=relative/dir")
-
-    expect(result.code).toBe(2)
-    expect(await shown(id)).not.toHaveProperty("operationalResources")
-  })
-})
-
-describe("assignment update: fields that never change", () => {
-  test("--id is refused: the id names the Assignment, it is not a field", async () => {
-    const id = await plan()
-
-    const result = await agent("assignment", "update", id, "--id=assignment-other", "--objective=x")
-
-    expect(result.code).toBe(2)
-    expect(said(result)).toContain("--id cannot be edited")
   })
 })

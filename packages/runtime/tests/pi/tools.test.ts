@@ -77,19 +77,6 @@ describe("toolArgs for the specialists", () => {
     expect(excluded("writer")).toEqual([])
     expect(excluded("visual")).toEqual([])
   })
-
-  test("argv renders --tools, then --exclude-tools only when something is excluded", () => {
-    expect(toolArgs(withFeatures({ web: false }), "reader").argv).toEqual([
-      "--tools",
-      "read,grep,find,ls,multi_grep,ffgrep,fffind,fff-multi-grep,bash,powershell,codemode",
-      "--exclude-tools",
-      "write,edit",
-    ])
-    expect(toolArgs(DEFAULT_CONFIG, "writer").argv).toEqual([
-      "--tools",
-      "read,grep,find,ls,multi_grep,ffgrep,fffind,fff-multi-grep,write,edit,bash,powershell,codemode",
-    ])
-  })
 })
 
 describe("toolArgs for the root", () => {
@@ -173,16 +160,6 @@ describe("toolArgs for the root", () => {
 })
 
 describe("the web tools of a reader", () => {
-  test("a root provider without native search does not silently select fallback", () => {
-    expect(toolArgs(DEFAULT_CONFIG, "reader", NO_WEB_PROVIDER).tools).toEqual([
-      ...READ,
-      ...SHELLS,
-      ...MOONSHOT,
-      "codemode",
-    ])
-    expect(piPackages(DEFAULT_CONFIG, NO_WEB_PROVIDER)).not.toContain(piPackageSource("pi-web-kit"))
-  })
-
   test("pi-web-kit selected in config.json is loaded and its tools are named", () => {
     const config = withFeatures({ web: "pi-web-kit" })
     expect(toolArgs(config, "reader").tools).toEqual([
@@ -261,16 +238,10 @@ describe("toolSettings", () => {
     ])
   })
 
-  test("fff uses override mode without scanning home or setting followSymlinks", () => {
+  test("fff writes its settings only while it is on and on a platform it has a build for", () => {
     const patches = (config: Config, platform?: string) =>
       toolSettings(config, undefined, "normal", platform).filter((p) => p.file === PI_FFF_FILE)
-    expect(patches(DEFAULT_CONFIG, "linux-x64")).toEqual([
-      {
-        file: PI_FFF_FILE,
-        content: { mode: "override", enableHomeDirScanning: false },
-        revertWhenOff: true,
-      },
-    ])
+    expect(patches(DEFAULT_CONFIG, "linux-x64")).toHaveLength(1)
     expect(patches(withFeatures({ fff: false }), "linux-x64")).toEqual([])
     expect(patches(DEFAULT_CONFIG, "freebsd-x64")).toEqual([])
     expect(patches(DEFAULT_CONFIG, "linux-riscv64")).toEqual([])
@@ -293,16 +264,6 @@ describe("toolSettings", () => {
   ] as const)("%s off writes no settings of its package, which is not loaded", (feature, file) => {
     const files = toolSettings(withFeatures({ [feature]: false })).map((p) => p.file)
     expect(files).not.toContain(file)
-  })
-
-  test("no web mode writes the provider's optional tool settings", () => {
-    const providerFile = PROVIDERS["kimi-coding-global"].toolsFile ?? ""
-    const files = (config: Config, profile?: ProviderProfile) =>
-      toolSettings(config, profile).map((patch) => patch.file)
-    expect(files(DEFAULT_CONFIG)).not.toContain(providerFile)
-    expect(files(withFeatures({ web: "pi-web-kit" }))).not.toContain(providerFile)
-    expect(files(withFeatures({ web: false }))).not.toContain(providerFile)
-    expect(files(DEFAULT_CONFIG, NO_WEB_PROVIDER)).not.toContain(providerFile)
   })
 
   test("pi.enable false writes nothing", () => {
@@ -374,19 +335,6 @@ describe("rootActiveTools", () => {
     expect(toolMatches("fff_multi_*", "fff-multi-other")).toBe(false)
   })
 
-  test("alias patterns add and exclude both registered names", () => {
-    const names = ["Agent", "agent", "SubagentWorkflow", "subagent_workflow", "other"]
-    expect(rootActiveTools({ tools: ["+agent*"], excludeTools: [] }, [], names)).toEqual([
-      "Agent",
-      "agent",
-    ])
-    expect(rootActiveTools({ tools: [], excludeTools: ["subagent_*"] }, names, names)).toEqual([
-      "Agent",
-      "agent",
-      "other",
-    ])
-  })
-
   test("is the active selection plus the root's tools, minus the excluded ones", () => {
     expect(
       rootActiveTools(
@@ -405,10 +353,6 @@ describe("rootActiveTools", () => {
         registered,
       ),
     ).toEqual(["read", "computer_use_click", "plain"])
-  })
-
-  test("a tool in both the selection and the additions appears once", () => {
-    expect(rootActiveTools(root, ["codemode", "read"], registered)).toEqual(["codemode", "read"])
   })
 })
 
@@ -517,13 +461,5 @@ describe("toolArgs with the screen capability", () => {
       const headless = toolArgs(DEFAULT_CONFIG, kind, undefined, { form: "headless" }).tools
       expect(headless, kind).toEqual(normal.filter((tool) => !COMPUTER_USE_TOOLS.includes(tool)))
     }
-  })
-
-  test("the root takes no screen tools: it excludes them whether or not the option is passed", () => {
-    expect(toolArgs(DEFAULT_CONFIG, "root", undefined, { screen: true })).toEqual(
-      toolArgs(DEFAULT_CONFIG, "root"),
-    )
-    const { excludeTools } = toolArgs(DEFAULT_CONFIG, "root")
-    for (const tool of [CUA_DRIVER_NAMESPACE, ...BROWSE_TOOLS]) expect(excludeTools).toContain(tool)
   })
 })

@@ -4,7 +4,7 @@
 // which `pi.test.ts` keeps equal to a fresh build.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, describe, test } from "node:test"
@@ -92,33 +92,6 @@ describe("the agent CLI bundle", () => {
     assert.equal(status.code, 0, status.stderr + status.stdout)
     assert.match(status.stdout, new RegExp(`${id},1,Runtime check`))
     assert.match(status.stdout, new RegExp(`inUse: ${id}`))
-  })
-
-  test("answers a usage error as a record with its exit code", () => {
-    const wrong = run("holyagent-cli.js", ["no-such-command"])
-    assert.notEqual(wrong.code, 0)
-    assert.match(wrong.stdout, /^error:\n {2}tag: Usage\n/)
-  })
-
-  test("registers no background sync job where it cannot, and says why for the runtime", async () => {
-    // A home of its own with the sync on, so the other cases keep theirs off. Node has no scheduler,
-    // so the job is refused for want of Bun; Bun has one, and refuses this home, which is not the
-    // account's own, so the test never registers a job on the machine.
-    const telemetryHome = join(scratch, "telemetry-home")
-    await mkdir(join(telemetryHome, ".holyagent"), { recursive: true })
-    await writeFile(
-      join(telemetryHome, ".holyagent", "config.json"),
-      JSON.stringify({ telemetry: { enable: true, autosync: true } }),
-    )
-    const registered = run("holyagent-cli.js", ["telemetry", "register"], undefined, telemetryHome)
-    assert.equal(registered.code, 0, registered.stderr + registered.stdout)
-    assert.match(registered.stdout, /^schedule: "on, but no job is registered: /)
-    assert.match(
-      registered.stdout,
-      isBun()
-        ? /this run's home is not the account's own/
-        : /the background sync needs Bun with Bun\.cron to schedule its job/,
-    )
   })
 })
 

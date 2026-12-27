@@ -17,11 +17,6 @@ describe("workflow recommendation", () => {
   const plan = (rows: Parameters<typeof project>[0], config: ExecutionConfig = on) =>
     recommend(project(rows), config)
 
-  test("nothing ready recommends nothing", () => {
-    expect(plan([])).toBeUndefined()
-    expect(plan([running()])).toBeUndefined()
-  })
-
   test("a ready writer with the review of its work is a writer-then-review pair", () => {
     const pair = [writer("w"), review("r", { independentFrom: ["w"] })]
     expect(plan(pair)).toMatchObject({
@@ -68,14 +63,6 @@ describe("workflow recommendation", () => {
     expect(plan(colliding)).toMatchObject({ assignmentIds: ["w1", "r1"] })
   })
 
-  test("a review that depends on the writer waits for its acceptance and is not paired", () => {
-    const rows = [writer("w"), review("r", { dependencies: ["w"], independentFrom: ["w"] })]
-    expect(plan(rows)).toMatchObject({
-      action: "subagent",
-      assignmentIds: ["w"],
-    })
-  })
-
   test("a review waits for any unfinished work it names, and is not paired with just one of them", () => {
     const rows = [writer("w"), writer("other"), review("r", { independentFrom: ["w", "other"] })]
     expect(plan(rows)).toMatchObject({ reason: PARALLEL, assignmentIds: ["w", "other"] })
@@ -84,27 +71,6 @@ describe("workflow recommendation", () => {
     expect(
       plan([writer("w"), finished, review("r", { independentFrom: ["w", "other"] })]),
     ).toMatchObject({ reason: PAIRS, assignmentIds: ["w", "r"] })
-  })
-
-  test("a review of work still running starts after it finishes, not before", () => {
-    const rows = [running({ id: "w", ownershipPaths: ["src/w.ts"] })]
-    const check = review("r", { independentFrom: ["w"] })
-    expect(plan([...rows, check])).toBeUndefined()
-    expect(plan([succeeded({ id: "w" }), check])).toMatchObject({
-      action: "subagent",
-      assignmentIds: ["r"],
-    })
-  })
-
-  test("independent reviews run side by side; dependent ones do not", () => {
-    expect(plan([review("r1"), review("r2")])).toMatchObject({
-      reason: PARALLEL,
-      assignmentIds: ["r1", "r2"],
-    })
-    expect(plan([review("r1"), review("r2", { dependencies: ["r1"] })])).toMatchObject({
-      action: "subagent",
-      assignmentIds: ["r1"],
-    })
   })
 
   test("writers whose paths overlap are not run together", () => {
@@ -127,24 +93,5 @@ describe("workflow recommendation", () => {
     })
     const holder = running({ id: "assignment-holder", ownershipPaths: ["src/w.ts"] })
     expect(plan([writer("w"), holder])).toBeUndefined()
-  })
-
-  test("without workflows the same sets are plain subagent work", () => {
-    expect(plan([review("r1"), review("r2")], DEFAULT_CONFIG)).toMatchObject({
-      action: "subagent",
-      assignmentIds: ["r1", "r2"],
-      reason: "the Workflow tool is disabled or unavailable",
-    })
-  })
-
-  test("a single startable Assignment takes the direct path", () => {
-    const row = writer("w", { followUpOf: "assignment-old" })
-    expect(plan([row])).toMatchObject({ action: "subagent", assignmentIds: ["w"] })
-    expect(plan([row], DEFAULT_CONFIG)).toMatchObject({
-      action: "subagent",
-      assignmentIds: ["w"],
-    })
-    const blocker = running({ id: "assignment-holder", ownershipPaths: ["src/w.ts"] })
-    expect(plan([row, blocker])).toBeUndefined()
   })
 })

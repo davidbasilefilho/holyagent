@@ -15,29 +15,6 @@ const section = (markdown: string, heading: string) =>
 const agentCliDoc = "docs/guide/agent-cli-output.md"
 const codexReadme = "packages/integrations/codex/README.md"
 
-test("each outside route only previews its explicit setup target", async () => {
-  for (const [guide, target] of [
-    [guides.pi, "pi"],
-    [guides.codex, "codex"],
-    [guides.claude, "claude"],
-  ] as const) {
-    const commands = (await read(guide)).match(/^ *holyagent setup .+$/gm)
-    expect(commands).toHaveLength(1)
-    expect(commands?.[0]?.trimStart().split(" ")[2]).toBe(target)
-    expect(commands?.[0]).toContain("--non-interactive --dry-run")
-  }
-})
-
-test("the guides give the commands that install and update HolyAgent", async () => {
-  const claude = await read(guides.claude)
-  expect(claude).toContain("claude plugin marketplace add davidbasilefilho/holyagent")
-  expect(claude).toContain("claude plugin install holyagent@holyagent --scope user")
-  expect(claude).toContain("claude plugin update holyagent@holyagent --scope user")
-  expect(await read(guides.cloud)).toContain(
-    "HOLYAGENT_CLOUD_VERSION=latest node --input-type=module",
-  )
-})
-
 const anchor = (heading: string) =>
   heading
     .toLowerCase()

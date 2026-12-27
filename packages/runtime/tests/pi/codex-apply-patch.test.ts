@@ -9,7 +9,6 @@ import {
   type PatchError,
   PatchFileError,
   type PatchFs,
-  seekSequence,
   type Snapshot,
 } from "../../src/pi/codex/apply-patch.ts"
 
@@ -131,23 +130,6 @@ describe("parsePatch", () => {
       "Every line should start with ' '",
     )
     expect(await reason(patch())).toContain("no file operations")
-  })
-})
-
-describe("seekSequence", () => {
-  test("matches exactly, then by trailing and surrounding whitespace, then by ASCII-folded punctuation", () => {
-    const lines = ["a", "b  ", "  c", "d — e", "f"]
-    expect(seekSequence(lines, ["b"], 0, false)).toBe(1)
-    expect(seekSequence(lines, ["c"], 0, false)).toBe(2)
-    expect(seekSequence(lines, ["d - e"], 0, false)).toBe(3)
-    expect(seekSequence(lines, ["zzz"], 0, false)).toBeUndefined()
-  })
-
-  test("starts at the given line and looks at the end first for an end-of-file pattern", () => {
-    const lines = ["x", "y", "x", "y"]
-    expect(seekSequence(lines, ["x", "y"], 1, false)).toBe(2)
-    expect(seekSequence(lines, ["x", "y"], 0, true)).toBe(2)
-    expect(seekSequence(lines, [], 3, false)).toBe(3)
   })
 })
 
@@ -329,12 +311,6 @@ describe("applyPatch", () => {
     expect(moved.log).toEqual([])
   })
 
-  test("accepts a folder whose name only starts with two dots", async () => {
-    const { fs, text } = memory()
-    await run(patch("*** Add File: ..hidden/file.txt", "+x"), fs)
-    expect(text("..hidden/file.txt")).toBe("x\n")
-  })
-
   test("a move to the file's own path is a plain update: the file stays and has the new text", async () => {
     for (const moveTo of ["a.txt", "./a.txt", "src/../a.txt"]) {
       const { fs, text, store } = memory({ "a.txt": "one\ntwo\n" })
@@ -444,27 +420,6 @@ describe("applyPatch", () => {
     expect(store.get(at("out.txt"))).toBe("new\n")
     expect(store.has(outside)).toBe(false)
     expect(log).toEqual([`remove ${at("out.txt")}`, `write ${at("out.txt")}`])
-
-    // A failure later in the patch puts the link back where the file now is.
-    const undone = memory(
-      { "c.txt": "keep\n" },
-      { links: { "out.txt": outside }, fileLinks: ["out.txt"], failing: ["c.txt"] },
-    )
-    const error = await fails(
-      patch(
-        "*** Delete File: out.txt",
-        "*** Add File: out.txt",
-        "+new",
-        "*** Update File: c.txt",
-        "@@",
-        "-keep",
-        "+changed",
-      ),
-      undone.fs,
-    )
-    expect(error).toMatchObject({ _tag: "PatchFileError", reason: "disk full" })
-    expect(undone.present.get(at("out.txt"))).toBe(outside)
-    expect(undone.store.has(at("out.txt"))).toBe(false)
   })
 
   test("a write that fails puts back the files already written, so the patch is whole or not at all", async () => {

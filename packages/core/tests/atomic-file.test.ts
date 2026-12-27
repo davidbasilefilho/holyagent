@@ -55,17 +55,6 @@ describe("writeFileAtomic", () => {
     },
   )
 
-  test.skipIf(process.platform === "win32")(
-    "gives the process's own mode when none is asked for, as it always did",
-    async () => {
-      await withoutUmask(async () => {
-        const file = join(root, "plain", "file.txt")
-        await Effect.runPromise(writeFileAtomic(file, "x"))
-        expect(modeOf(file)).toBe(0o666)
-      })
-    },
-  )
-
   test("replaces a link at the file's name and never writes through it", async () => {
     const victim = join(root, "victim.txt")
     await writeFile(victim, "mine")

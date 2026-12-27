@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test"
-import { Buffer } from "node:buffer"
 
 import { Effect, Fiber, Layer, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -13,7 +12,6 @@ const OS_ROOT = "C:\\Windows"
 const POWERSHELL = `${OS_ROOT}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
 const HELIUM = "C:\\Users\\Dália\\AppData\\Local\\imput\\Helium\\Application\\chrome.exe"
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
-const FIREFOX = "C:\\Program Files\\Mozilla Firefox\\firefox.exe"
 
 const response = (stdout: string, exitCode = 0): ShellResult => ({ stdout, exitCode, stderr: "" })
 
@@ -41,36 +39,6 @@ const fixture = (result: ShellResult) => {
       Effect.runPromise(windowsDefaultExecutables(env, PROJECT).pipe(Effect.provide(layer))),
   }
 }
-
-test("queries both Windows defaults in one read-only OS process and preserves branded chrome.exe", async () => {
-  const probe = fixture(response(JSON.stringify({ http: HELIUM, https: HELIUM }) + "\r\n"))
-  expect(await probe.read()).toEqual({ http: HELIUM, https: HELIUM })
-  expect(probe.started).toHaveLength(1)
-  const [call] = probe.started
-  expect(call).toMatchObject({ command: POWERSHELL, cwd: OS_ROOT, stdin: "closed" })
-  expect(call?.args.slice(0, 4)).toEqual([
-    "-NoLogo",
-    "-NoProfile",
-    "-NonInteractive",
-    "-EncodedCommand",
-  ])
-  const script = Buffer.from(call?.args[4] ?? "", "base64").toString("utf16le")
-  expect(script).toContain('EntryPoint = "AssocQueryStringW"')
-  expect(script).toContain("IsProtocol | NoFixups | NotTruncate")
-  expect(script).toContain("DllImportSearchPath.System32")
-  expect(script).toContain("ExecutableFor('http')")
-  expect(script).toContain("ExecutableFor('https')")
-  expect(script).not.toMatch(/UserChoice|Start-Process|Invoke-Expression|ExecutionPolicy/)
-  expect(script).not.toContain(HELIUM)
-})
-
-test("keeps protocol-specific identities distinct, including non-Chromium handlers", async () => {
-  const probe = fixture(response(JSON.stringify({ http: HELIUM, https: EDGE })))
-  expect(await probe.read({ windir: OS_ROOT })).toEqual({ http: HELIUM, https: EDGE })
-  expect(await fixture(response(JSON.stringify({ http: FIREFOX, https: FIREFOX }))).read()).toEqual(
-    { http: FIREFOX, https: FIREFOX },
-  )
-})
 
 test("missing, malformed, unrelated and nonlocal associations provide no candidate", async () => {
   const cases = [

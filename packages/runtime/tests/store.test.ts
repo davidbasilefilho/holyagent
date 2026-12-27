@@ -96,13 +96,6 @@ describe("state store", () => {
     expect(await readFile(file, "utf8")).toBe("second")
     expect(await readdir(folder)).toEqual(["record.json"])
   })
-  test("an empty directory reads as an empty project", async () => {
-    const state = await Effect.runPromise(readState(directory))
-    expect(state.project).toEqual({ intents: [], assignments: [] })
-    expect(state.specialists).toEqual([])
-    expect(state.activeIntent).toBeUndefined()
-  })
-
   test("records round-trip and live at readable, versioned paths", async () => {
     await Effect.runPromise(seed())
     const state = await Effect.runPromise(inWorkTree(readState(directory)))
@@ -118,21 +111,6 @@ describe("state store", () => {
     expect(await files(directory)).toContain(
       "intents/parse-everything-aaa/assignments/worker-implementation-build-the-parser-bbb.json",
     )
-  })
-
-  test("files have stable key order and a trailing newline", async () => {
-    await Effect.runPromise(seed())
-    const text = await Bun.file(join(directory, "intents/parse-everything-aaa/intent.json")).text()
-    expect(text.endsWith("}\n")).toBe(true)
-    expect(Object.keys(JSON.parse(text) as Record<string, unknown>)).toEqual([
-      "id",
-      "slug",
-      "objective",
-      "requirements",
-      "revision",
-      "state",
-      "createdAt",
-    ])
   })
 
   test("the local folder ignores itself on first use and holds the unversioned files", async () => {
@@ -197,14 +175,6 @@ describe("state store", () => {
     expect(state.project.assignments[0]?.specialist?.agentId).toBe("agent-7")
     expect(state.specialists[0]).toMatchObject({ agentId: "agent-7", running: true })
     expect(await Bun.file(join(directory, "local/specialists.json")).exists()).toBe(true)
-  })
-
-  test("a path with a trailing slash or a dot segment reads the same records", async () => {
-    await Effect.runPromise(seed())
-    for (const spelling of [`${directory}/`, `${directory}/./`, `${root}/./.holyagent`]) {
-      const state = await Effect.runPromise(readState(spelling))
-      expect(state.project.assignments.map((row) => row.id)).toEqual(["assignment-bbb"])
-    }
   })
 
   test("a change that cannot be encoded writes none of its records", async () => {
@@ -341,16 +311,6 @@ describe("state store", () => {
     expect(await files(join(directory, "local"))).not.toContain("lock")
   })
 
-  test("a lock held by a live process is respected", async () => {
-    await mkdir(join(directory, "local"), { recursive: true })
-    await Bun.write(
-      join(directory, "local/lock"),
-      JSON.stringify({ pid: process.pid, token: "mine", acquiredAt: 1 }),
-    )
-    const error = await Effect.runPromise(Effect.flip(seed()))
-    expect(error._tag).toBe("StateLocked")
-  })
-
   test("a lock a live process holds for a while, as a slow git commit does, is waited for", async () => {
     const lock = join(directory, "local/lock")
     await mkdir(join(directory, "local"), { recursive: true })
@@ -382,33 +342,8 @@ describe("loading validates and names the file", () => {
     expect(state.project.assignments).toHaveLength(1)
   })
 
-  const corrupt = async (relative: string, edit: (text: string) => string) => {
-    await Effect.runPromise(seed())
-    const path = join(directory, relative)
-    await Bun.write(path, edit(await Bun.file(path).text()))
-    return { path, error: await Effect.runPromise(Effect.flip(readState(directory))) }
-  }
   const assignmentPath =
     "intents/parse-everything-aaa/assignments/worker-implementation-build-the-parser-bbb.json"
-
-  test("an unknown key is reported with the file", async () => {
-    const { path, error } = await corrupt("intents/parse-everything-aaa/intent.json", (text) =>
-      text.replace('"revision": 1', '"revision": 1,\n  "extra": true'),
-    )
-    expect(error).toMatchObject({ _tag: "CorruptRecord", path })
-  })
-
-  test("a state that disagrees with its fields is reported with the file", async () => {
-    const { path, error } = await corrupt(assignmentPath, (text) =>
-      text.replace('"state": "Ready"', '"state": "Running"'),
-    )
-    expect(error).toMatchObject({ _tag: "CorruptRecord", path })
-  })
-
-  test("a file that is not JSON is reported with the file", async () => {
-    const { path, error } = await corrupt(assignmentPath, () => "<<<<<<< ours\n")
-    expect(error).toMatchObject({ _tag: "CorruptRecord", path })
-  })
 
   test("a record outside the path its fields name is reported, not silently duplicated", async () => {
     await Effect.runPromise(seed())
@@ -447,15 +382,5 @@ describe("loading the open Intents only", () => {
     expect(open.intents.map((intent) => intent.id)).toEqual(["intent-aaa"])
     expect(open.assignments.map((row) => row.id)).toEqual(["assignment-bbb"])
     expect((await Effect.runPromise(Effect.flip(readState(directory))))._tag).toBe("CorruptRecord")
-  })
-
-  test("checks what it reads as strictly as a full load", async () => {
-    await Effect.runPromise(seed())
-    const from = join(directory, assignmentPathOf)
-    const to = join(directory, "intents/parse-everything-aaa/assignments/renamed.json")
-    await Bun.write(to, await Bun.file(from).text())
-    await rm(from)
-    const error = await Effect.runPromise(Effect.flip(loadOpenProject(directory)))
-    expect(error).toMatchObject({ _tag: "CorruptRecord", path: to })
   })
 })

@@ -106,9 +106,7 @@ Never read `agent_end` as done. A retry, a compaction or a queued message can st
 
 ## CI and Windows
 
-**CI replays recorded Pi sessions and starts no real Pi.** The recordings and tests are in `packages/integrations/pi/tests` and run in the existing `check` and `windows` jobs. They cover the Pi events HolyAgent relies on (`agent_settled`, tool events, `extension_ui_request`) and T3 Code's `pi --mode rpc` traffic ([t3-code.md](t3-code.md#tests)).
-
-`mise run deps:update` moves the Pi packages and the Pi used for development, but does not record again. If Pi's events changed, a replay fails until you [record them again](../maintain/development.md#re-recording-the-pi-fixtures).
+**CI starts no real Pi.** The tests in `packages/integrations/pi/tests` call the extension's own handlers, and the type check compares the events it reads with the types of the Pi installed for development, so a field that Pi renames fails there.
 
 **Windows** differs in a few ways:
 

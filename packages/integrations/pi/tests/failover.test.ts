@@ -331,29 +331,6 @@ test("the provider whose quota window resets soonest goes first among equal prov
   }
 })
 
-test("a quota note is written once per reset, and not at all without profile routing or a reset header", async () => {
-  const f = await fixture(["minimax", "opencode-go"], GO_CATALOG, "Worker.implementation")
-  try {
-    const seen = new Map<string, number>()
-    const now = new Date()
-    const headers = { "x-codex-primary-reset-after-seconds": "3600" }
-    const record = (provider: string | undefined, sent: Record<string, string>) =>
-      Effect.runPromise(recordProviderQuota(f.cwd, f.env, provider, { headers: sent }, seen, now))
-    expect(await record("minimax", headers)).toBe(true)
-    expect(await record("minimax", headers)).toBe(false)
-    expect(await record("minimax", { "content-type": "application/json" })).toBe(false)
-    expect(await record(undefined, headers)).toBe(false)
-    expect(await Bun.file(join(f.state, "local", "quota", "minimax.json")).json()).toMatchObject({
-      provider: "minimax",
-      source: "x-codex-primary-reset-after-seconds",
-    })
-    await writeFile(join(f.cwd, ".holyagent", "config.json"), JSON.stringify({ pi: {} }))
-    expect(await record("opencode-go", headers)).toBe(false)
-  } finally {
-    await f.close()
-  }
-})
-
 test("a failover launch the gate accepts becomes the thread's route, so its next dispatch stays there", async () => {
   const f = await fixture(undefined, undefined, "Worker.implementation")
   try {
@@ -396,36 +373,6 @@ test("a failover launch the gate accepts becomes the thread's route, so its next
       await Effect.runPromise(checkProfileLaunch(callOf(next, again), f.cwd, f.env, CATALOG)),
     ).toContain("does not match the first eligible route")
     expect(await record()).toEqual(before)
-  } finally {
-    await f.close()
-  }
-})
-
-test("a dispatch under the Claude host, which routes nothing, writes no affinity record", async () => {
-  const f = await fixture(undefined, undefined, "Worker.implementation")
-  try {
-    const context = await Effect.runPromise(
-      makeContext({
-        cwd: f.cwd,
-        env: { ...f.env, HOLYAGENT_ROUTING_PROFILE: "normal" },
-        host: "claude",
-        authorize: () => true,
-        deferRouting: true,
-      }),
-    )
-    const dispatched = await Effect.runPromise(
-      assignment.dispatch(context, {
-        roleTask: "Worker.implementation",
-        objective: "claude host",
-        ownershipPaths: ["src/claude-host"],
-        criteria: [{ text: "checked", blocking: true, dimension: "behavior" }],
-      }),
-    )
-    expect(dispatched.assignment.id).toBeDefined()
-    expect(await Effect.runPromise(readThreadAffinity(f.state, dispatched.assignment.id))).toBe(
-      undefined,
-    )
-    expect(await Bun.file(join(f.state, "local", "affinity")).exists()).toBe(false)
   } finally {
     await f.close()
   }

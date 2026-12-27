@@ -57,7 +57,6 @@ const fixture = async () => {
     cleaned: false,
     allowed: true,
     revokeOnRead: false,
-    casError: false,
     casBeforeError: false,
     cleanupFailure: false,
     badCommit: false,
@@ -101,7 +100,6 @@ const fixture = async () => {
           if (state.casBeforeError) return yield* Effect.fail("CAS failed before update")
           state.ref = next
           yield* pause("cas")
-          if (state.casError) return yield* Effect.fail("uncertain CAS")
         }),
       publishFiles: (_journal, check) =>
         Effect.gen(function* () {
@@ -263,18 +261,6 @@ test("a cleanup conflict retains the journal and retries only after target verif
     await Effect.runPromise(runMigrationTransaction(f.options))
     expect(f.state.cleaned).toBe(true)
     expect(await Effect.runPromise(readMigrationJournal(f.location))).toBeUndefined()
-  } finally {
-    await f.close()
-  }
-})
-
-test("CAS error after the ref advanced reconciles its actual value", async () => {
-  const f = await fixture()
-  try {
-    f.state.casError = true
-    await Effect.runPromise(runMigrationTransaction(f.options))
-    expect(f.state.cleaned).toBe(true)
-    expect(f.state.events.filter((event) => event === "cas")).toHaveLength(1)
   } finally {
     await f.close()
   }

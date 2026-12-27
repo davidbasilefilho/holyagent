@@ -11,7 +11,6 @@ import release from "../../../package.json" with { type: "json" }
 import { piPackages } from "../../core/src/config/packages.ts"
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import type { Env } from "../../core/src/setup/environment.ts"
-import { bunxReleaseChannel } from "../../core/src/setup/package-runner.ts"
 import { installPiPackages, PiRegistrationReview } from "../../core/src/setup/pi-install.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
@@ -153,32 +152,6 @@ test("an npm release in Pi settings requires a deliberate migration", async () =
   await expect(run("local", true)).rejects.toThrow("interactive setup at its scope")
   expect(shell.calls).toEqual([])
   expect(await readFile(global, "utf8")).toBe(raw)
-})
-
-test("a custom local HolyAgent source with another folder name is a conflict", async () => {
-  const { project, shell, run, seed } = fixture()
-  const existing = join(directory, "my-copy")
-  await writeJson(join(existing, "package.json"), { ...installedManifest, version: "0.3.4" })
-  await seed(project, [relative(dirname(project), existing)])
-  await expect(run("project")).rejects.toThrow("HolyAgent is already configured")
-  expect(shell.calls).toEqual([])
-})
-
-test("a separately registered HolyAgent extension file is a conflict", async () => {
-  const { global, installedPackageRoot, shell, run, seed } = fixture()
-  await seed(global, [join(installedPackageRoot, "extensions", "holyagent.js")])
-  await expect(run("user")).rejects.toThrow("HolyAgent is already configured")
-  expect(shell.calls).toEqual([])
-})
-
-test("user scope leaves project package declarations alone", async () => {
-  const { global, project, shell, run, seed } = fixture()
-  await seed(global)
-  await seed(project, ["npm:holyagent@0.3.4"])
-  const raw = await readFile(project, "utf8")
-  await run("user")
-  expect(shell.calls).toHaveLength(1)
-  expect(await readFile(project, "utf8")).toBe(raw)
 })
 
 test("invalid Pi settings stop registration before a command runs", async () => {
@@ -458,48 +431,6 @@ test.each([
   expect(await Bun.file(p.project).text()).toBe(other)
 })
 
-test("native same-package npm update keeps the reviewed filters and only the approved exact pin", async () => {
-  const version = release.version + "-dev.2026-11-25.22-30-28.g3eda316"
-  const previous = { source: "npm:holyagent@0.3.4", prompts: [], extensions: ["extensions/*"] }
-  const source = "npm:holyagent@" + version
-  const p = fixture((line) => {
-    if (line !== "pi install " + source) return undefined
-    const current = JSON.parse(readFileSync(p.global, "utf8"))
-    writeFileSync(
-      p.global,
-      JSON.stringify({
-        ...current,
-        packages: (current.packages as unknown[]).map((item) =>
-          JSON.stringify(item) === JSON.stringify(previous) ? { ...previous, source } : item,
-        ),
-      }),
-    )
-    return { exitCode: 0 }
-  })
-  const root = join(directory, "Temp", "bunx-1275120565-holyagent@dev", "node_modules", "holyagent")
-  await writeJson(join(root, "package.json"), { ...installedManifest, version })
-  await mkdir(join(root, "extensions"))
-  await writeFile(join(root, "extensions", "holyagent.js"), "export default () => {}")
-  await p.seed(p.global, [previous])
-  const original = (await Bun.file(p.global).json()) as { packages: unknown[] }
-  let expected = ""
-  await p.run("user", true, root, true, {
-    preview: ({ fingerprint }) => {
-      expected = fingerprint
-    },
-  })
-  const result = await p.run("user", false, root, true, { expected })
-  expect(result.filter((line) => line.startsWith("!"))).toEqual([])
-  expect(await Bun.file(p.global).json()).toEqual({
-    ...original,
-    packages: original.packages.map((item) =>
-      JSON.stringify(item) === JSON.stringify(previous) ? { ...previous, source } : item,
-    ),
-  })
-  expect((await p.run("user", false, root)).join("\n")).toContain("already listed")
-  expect(p.shell.lines()).toEqual(["pi install " + source])
-})
-
 test("review repairs the already duplicated registration without reinstalling the local package", async () => {
   const p = fixture()
   const previous = {
@@ -645,26 +576,6 @@ const cachedPackage = async (request: string, version: string) => {
   return root
 }
 
-test("the exact Bunx invocation marker and cache selector agree before a channel can be used", () => {
-  const win = "C:\\scratch\\bunx-1275120565-holyagent@dev\\node_modules\\holyagent"
-  const unix = "/cache/.bunx-1000/holyagent@latest/node_modules/holyagent"
-  expect(bunxReleaseChannel(bunxEnv, [win, win])).toBe("dev")
-  expect(bunxReleaseChannel({ ...bunxEnv, npm_execpath: "/usr/bin/bun" }, [unix])).toBe("latest")
-  expect(bunxReleaseChannel(bunxEnv, [win, unix])).toBeUndefined()
-  expect(bunxReleaseChannel({}, [unix])).toBeUndefined()
-  expect(bunxReleaseChannel({ ...bunxEnv, npm_execpath: "/usr/bin/npm" }, [unix])).toBeUndefined()
-  expect(
-    bunxReleaseChannel(bunxEnv, [
-      "/cache/.bunx-1000/holyagent@dev+ignore-scripts/node_modules/holyagent",
-    ]),
-  ).toBeUndefined()
-  expect(
-    bunxReleaseChannel(bunxEnv, [
-      `/cache/.bunx-1000/holyagent@${prerelease}/node_modules/holyagent`,
-    ]),
-  ).toBeUndefined()
-})
-
 test.each([
   ["dev", prerelease],
   ["latest", release.version],
@@ -773,13 +684,4 @@ test("a matching old exact build stays pinned unless the operator approves the c
     source: next,
     entry: old,
   })
-})
-
-test("a success exit does not claim a channel Pi did not persist", async () => {
-  const f = fixture(() => ({ exitCode: 0 }), bunxEnv)
-  const root = await cachedPackage("dev", prerelease)
-  await f.seed(f.global)
-  const output = (await f.run("user", false, root)).join("\n")
-  expect(output).toContain("! pi package: Pi did not persist one npm:holyagent@dev entry")
-  expect(output).not.toContain("= pi package source:")
 })

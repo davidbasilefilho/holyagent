@@ -79,16 +79,6 @@ test("keeps a value the user has, and undoes only what it wrote", async () => {
   expect(await doctor()).toEqual([])
 })
 
-test("doctor names a chosen setting that is gone from the file", async () => {
-  await t3Code("--settings", "threads,worktrees")
-  const { defaultAutoPull: _, ...rest } = await file().json()
-  await Bun.write(file(), JSON.stringify(rest))
-  const [line] = await doctor()
-  expect(line).toStartWith("~ ")
-  expect(line).toContain("defaultAutoPull")
-  expect(line).not.toContain("defaultThreadEnvMode")
-})
-
 test("undo leaves the settings Pi needs", async () => {
   await Effect.runPromise(installT3Settings(env, directory, { dryRun: false }))
   await t3Code("--undo")

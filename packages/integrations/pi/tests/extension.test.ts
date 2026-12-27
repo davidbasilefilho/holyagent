@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync, realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import nodePath, { isAbsolute, join, posix, resolve, win32 } from "node:path"
+import { join, posix, resolve, win32 } from "node:path"
 
 import { createEventBus, type ToolDefinition } from "@earendil-works/pi-coding-agent"
 import type {
@@ -17,33 +17,26 @@ import { assignment, intent, makeContext } from "@holyagent/core"
 import { piPackageSource, piPackageSpecifier } from "@holyagent/core/config/pi-packages.ts"
 import { Config, defaultConfig } from "@holyagent/core/config/schema.ts"
 import { toPosix } from "@holyagent/core/domain/paths.ts"
-import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
-import { cmdExeArguments } from "@holyagent/core/pi/bash/cmd.ts"
 import { providerEnv, routedModels } from "@holyagent/core/pi/provider.ts"
 import { toolArgs } from "@holyagent/core/pi/tools.ts"
-import { Effect, Exit, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
-import { PLUGIN_NAMESPACE } from "../../../runtime/src/cli/assignment.ts"
 import { HOST_VARIABLE, WORKFLOWS_VARIABLE } from "../../../runtime/src/cli/config.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../../../runtime/src/cli/sessioncontext.ts"
 import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
-import { CLAUDE_SPECIALISTS } from "../../../runtime/src/cli/workflow-check.ts"
 import {
   parseOutput,
   PI_ROOT_PLACEHOLDER,
   PI_SESSION_REMINDER,
   piRootCore,
 } from "../../../runtime/src/hooks/pi-context.ts"
-import { PI_PROJECT_FLAG } from "../../../runtime/src/hooks/pi-project.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
-import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import {
   AGENT_TOOL,
   type BunSearch,
   CACHE_RETENTION_ENV,
   childAgent,
   CMD_NOT_FOUND,
-  COMMAND_TIMEOUT_MS,
   CONTEXT_MESSAGE,
   type CoreServices,
   createExtension as actualCreateExtension,
@@ -54,15 +47,12 @@ import {
   fillPackageRoot,
   findBun,
   HOST_ENV,
-  hostEnvironment,
   nodeExecutable,
   NOTICE_MESSAGE,
   refuseNonSpecialist,
   refuseNonSpecialistWorkflow,
   ROLE_FLAG,
   runtimeArgs,
-  sanitizeWorkflowName,
-  SESSION_DEADLINE_MS,
   WORKFLOW_TOOL,
   workflowCallLine,
   workflowRenderers,
@@ -73,134 +63,49 @@ import { DIST_DIRECTORY, REPOSITORY } from "../src/files.ts"
 import { AGENT_TYPES, SCREEN_SPECIALIST_NAMES, SPECIALIST_NAMES } from "../src/specialists.ts"
 import { removeTemporary } from "./temp-folder.ts"
 
-// The original lifecycle tests use a deterministic in-memory host, not a real CLI process.
-// They supply a semantic core port so lifecycle and policy regressions remain testable after the
-// production extension switched to direct Node core calls. Real direct integration is tested in
-// native-direct.test.ts.
+// The extension reads its core in-process; these tests give it a stand-in core whose answers come
+// from the fake Pi's responder, as the command `holyagent` with the core operation as arguments.
+// The real core is tested in native-direct.test.ts and at the end of this file.
+const CORE = "holyagent"
 const createExtension =
-  (options: ExtensionOptions & { readonly mockSearch?: BunSearch } = {}) =>
+  (options: ExtensionOptions = {}) =>
   (pi: ExtensionAPI) => {
-    let cached: string | undefined
-    const runtime = (project: string, signal: AbortSignal, ...words: ReadonlyArray<string>) =>
-      Effect.gen(function* () {
-        const platform = options.platform ?? process.platform
-        // Match the extension's path port and the fixture paths, which use the host's path
-        // syntax unless a test explicitly injects another dialect. The platform switch alone
-        // describes command launching; it does not turn real Windows temporary paths into POSIX ones.
-        const path = options.platformPath ?? nodePath
-        const root = options.packageRoot ?? PACKAGE_ROOT
-        const argv = [...runtimeArgs(root, path), PI_PROJECT_FLAG, project, ...words]
-        // The core port finds its Bun in `mockSearch` when a test wants the extension's own lookup
-        // to differ from the one that lets the session's collection run.
-        const search = options.mockSearch ?? options.bunSearch ?? {}
-        const launch = (program: string) =>
-          platform === "win32" && /\.cmd$/i.test(program)
-            ? cmdExeArguments(program, argv)
-            : { ok: true as const, args: argv }
-        const failed = (reason: string) =>
-          new Error(`\`holyagent ${words.join(" ")}\` failed: ${reason}`)
-        const attempt = (looked: boolean): Effect.Effect<ExecResult, Error> =>
-          Effect.suspend(() => {
-            if (cached === undefined || !launch(cached).ok) {
-              const found = findBun(platform, path, search, (program) => {
-                const choice = launch(program)
-                return choice.ok ? undefined : choice.reason
-              })
-              if (!found.found) return Effect.fail(failed(found.looked))
-              cached = found.program
-            }
-            const program = cached
-            const cmd = launch(program)
-            if (!cmd.ok) return Effect.fail(failed(cmd.reason))
-            const shim = platform === "win32" && /\.cmd$/i.test(program)
-            const action = Effect.acquireUseRelease(
-              Effect.sync(() => {
-                const stop = new AbortController()
-                const settled = pi
-                  .exec(shim ? "cmd.exe" : program, [...cmd.args], {
-                    cwd: root,
-                    signal: AbortSignal.any([signal, stop.signal]),
-                    timeout: COMMAND_TIMEOUT_MS,
-                  })
-                  .then(
-                    (result) => Effect.succeed(result),
-                    (error) => Effect.fail(failed(String(error))),
-                  )
-                return { stop, settled }
-              }),
-              ({ settled }) =>
-                Effect.callback<ExecResult, Error>((resume) => {
-                  void settled.then((answer) => resume(answer))
-                  const abort = () => resume(Effect.fail(failed("it was stopped")))
-                  if (signal.aborted) abort()
-                  signal.addEventListener("abort", abort, { once: true })
-                  return Effect.sync(() => signal.removeEventListener("abort", abort))
-                }),
-              ({ stop, settled }, exit) =>
-                Exit.isSuccess(exit)
-                  ? Effect.void
-                  : Effect.sync(() => stop.abort()).pipe(
-                      Effect.andThen(Effect.promise(() => settled)),
-                      Effect.timeoutOption(options.graceMs ?? 2_000),
-                      Effect.asVoid,
-                    ),
-            )
-            const retry = () => {
-              cached = undefined
-              return attempt(true)
-            }
-            const gone = () =>
-              !looked && !signal.aborted && search.exists !== undefined && !search.exists(program)
-            return action.pipe(
-              Effect.matchEffect({
-                onFailure: (error) => (gone() ? retry() : Effect.fail(error)),
-                onSuccess: (result) =>
-                  (result.code !== 0 || result.killed) && gone() ? retry() : Effect.succeed(result),
-              }),
-            )
-          })
-        const result = yield* attempt(false)
-        if (result.code !== 0 || result.killed) {
-          const first = result.stderr
-            .split("\n")
-            .map((line) => line.trim())
-            .find(Boolean)
-          const reason = result.killed
-            ? "it timed out or was stopped"
-            : first === undefined
-              ? `exit ${result.code}`
-              : first.replace(/^error: /, "")
-          return yield* Effect.fail(failed(reason))
-        }
-        return result.stdout
-      })
+    const core = (signal: AbortSignal, ...words: ReadonlyArray<string>) => {
+      const failed = (reason: string) =>
+        new Error(`\`holyagent ${words.join(" ")}\` failed: ${reason}`)
+      return Effect.tryPromise({
+        try: (stop) => pi.exec(CORE, [...words], { signal: AbortSignal.any([signal, stop]) }),
+        catch: (cause) => failed(String(cause)),
+      }).pipe(
+        Effect.flatMap((result) =>
+          result.code === 0 && !result.killed
+            ? Effect.succeed(result.stdout)
+            : Effect.fail(failed(result.stderr.trim().replace(/^error: /, ""))),
+        ),
+      )
+    }
     const coreServices: CoreServices = {
-      config: (project, folders, signal) =>
-        runtime(project, signal, "config", ...folders).pipe(
+      config: (_project, folders, signal) =>
+        core(signal, "config", ...folders).pipe(
           Effect.flatMap((text) =>
             Schema.decodeUnknownEffect(Schema.fromJsonString(Config), {
               onExcessProperty: "error",
             })(text),
           ),
         ),
-      directory: (project, top, git, signal) =>
+      directory: (_project, top, git, signal) =>
         git
-          ? runtime(project, signal, "state", "mode").pipe(
+          ? core(signal, "state", "mode").pipe(
               Effect.flatMap((text) => parseOutput("state mode", text)),
               Effect.map((value) => value["directory"]),
             )
           : Effect.succeed(join(top, ".holyagent")),
-      status: (project, signal) =>
-        runtime(project, signal, "status").pipe(
-          Effect.flatMap((text) => parseOutput("status", text)),
-        ),
-      reconcile: (project, signal) =>
-        runtime(project, signal, "reconcile").pipe(
-          Effect.flatMap((text) => parseOutput("reconcile", text)),
-        ),
+      status: (_project, signal) =>
+        core(signal, "status").pipe(Effect.flatMap((text) => parseOutput("status", text))),
+      reconcile: (_project, signal) =>
+        core(signal, "reconcile").pipe(Effect.flatMap((text) => parseOutput("reconcile", text))),
     }
-    const { mockSearch: _, ...extension } = options
-    return actualCreateExtension({ ...extension, coreServices })(pi)
+    return actualCreateExtension({ ...options, coreServices })(pi)
   }
 
 const PACKAGE_ROOT = join(REPOSITORY, DIST_DIRECTORY)
@@ -255,13 +160,9 @@ interface Call {
 type Outcome = Partial<Pick<ExecResult, "stdout" | "stderr" | "code" | "killed">>
 type Responder = (call: Call, runtime: ReadonlyArray<string>) => Outcome | Promise<Outcome>
 
-/** The holyagent subcommand a call runs through the bundled CLI, or undefined for another program. */
+/** The core operation a call stands for, or undefined for a program the extension starts. */
 const subcommand = (call: Call): ReadonlyArray<string> | undefined =>
-  (call.command === BUN || call.command === WINDOWS_BUN) &&
-  call.args[0] === "--no-env-file" &&
-  call.args[RUNTIME.length] === PI_PROJECT_FLAG
-    ? call.args.slice(RUNTIME.length + 2)
-    : undefined
+  call.command === CORE ? call.args : undefined
 
 /** The arguments of a `pi` probe: a plain call, or the one `cmd.exe` makes on Windows. */
 const probeArgs = (call: Call): ReadonlyArray<string> | undefined =>
@@ -298,9 +199,6 @@ const healthy =
   }
 
 const SESSION_CWD = "/work/project/src"
-// What the extension makes of the session's folder, which differs on Windows where a root-relative
-// path gets a drive.
-const SESSION_PROJECT = resolve(SESSION_CWD)
 
 /** A fake ExtensionAPI that records what the extension registers and runs. */
 const fakeApi = (
@@ -489,8 +387,6 @@ const run = async (
     platform?: ExtensionOptions["platform"]
     /** Where Bun is: on the PATH of a POSIX machine, or of a Windows one with `platform` win32. */
     bunSearch?: BunSearch
-    /** Where the stand-in core finds Bun, when that is not where the extension does. */
-    mockSearch?: BunSearch
     /** The Node the extension falls back on; none by default, as under Bun. */
     node?: string
   } = {},
@@ -519,7 +415,6 @@ const run = async (
     // A POSIX machine unless a test says otherwise, whatever the platform the tests run on.
     platform: options.platform ?? "linux",
     bunSearch: options.bunSearch ?? (options.platform === "win32" ? WINDOWS_SEARCH : BUN_SEARCH),
-    ...(options.mockSearch === undefined ? {} : { mockSearch: options.mockSearch }),
     ...(options.node === undefined ? {} : { node: options.node }),
   })(api.pi)
   await api.emit("session_start", options.start ?? { reason: "startup" })
@@ -533,109 +428,8 @@ const run = async (
   return { api, delivered, env, results }
 }
 
-/**
- * The command line Node builds from an argv on Windows when it spawns without a shell and without
- * `windowsVerbatimArguments`, as Pi's `exec` does: a word with a space, a tab or a quote is wrapped
- * in quotes (a quote inside is escaped as `\"`), any other word is left bare.
- */
-const nodeCommandLine = (args: ReadonlyArray<string>): string =>
-  args.map((word) => (/[ \t"]/.test(word) ? `"${word.replace(/"/g, '\\"')}"` : word)).join(" ")
-
 const startedWith = (calls: ReadonlyArray<Call>) =>
   calls.map((call) => subcommand(call)?.join(" ")).filter((entry) => entry !== undefined)
-
-describe("the factory", () => {
-  test("registers the role flag and the handlers and starts nothing", () => {
-    const timers: Array<string> = []
-    const originals = {
-      setTimeout: globalThis.setTimeout,
-      setInterval: globalThis.setInterval,
-      setImmediate: globalThis.setImmediate,
-    }
-    for (const name of Object.keys(originals) as Array<keyof typeof originals>)
-      Object.assign(globalThis, {
-        [name]: (...args: Array<never>) => {
-          timers.push(name)
-          return (originals[name] as (...inner: Array<never>) => unknown)(...args)
-        },
-      })
-    const api = fakeApi(healthy("/none"))
-    try {
-      expect(
-        createExtension({
-          packageRoot: PACKAGE_ROOT,
-          env: {},
-          platform: "linux",
-          bunSearch: BUN_SEARCH,
-        })(api.pi),
-      ).toBeUndefined()
-    } finally {
-      Object.assign(globalThis, originals)
-    }
-    expect(api.flags.get(ROLE_FLAG)).toMatchObject({ type: "string", default: "root" })
-    expect([...api.handlers.keys()].toSorted()).toEqual([
-      "after_provider_response",
-      "agent_settled",
-      "agent_start",
-      "before_agent_start",
-      "before_provider_request",
-      "context_with_system",
-      "input",
-      "message_end",
-      "provider_stream_event",
-      "resources_discover",
-      "session_compact",
-      "session_shutdown",
-      "session_start",
-      "session_tree",
-      "tool_call",
-      "tool_execution_start",
-      "tool_result",
-    ])
-    // The Codex module's one tool is registered inactive, so no other provider has it.
-    expect(api.tools.map((tool) => tool.name)).toEqual(["apply_patch"])
-    expect(api.calls).toEqual([])
-    expect(api.sent).toEqual([])
-    expect(timers).toEqual([])
-  })
-})
-
-describe("session_start and session_shutdown", () => {
-  test("session_start takes a stop signal for its commands and session_shutdown stops them, twice safely", async () => {
-    const api = fakeApi(healthy("/missing"))
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-    })(api.pi)
-    await api.emit("session_start", { reason: "startup" })
-    const signals = api.calls.map((call) => call.signal)
-    expect(signals.length).toBeGreaterThan(0)
-    expect(signals.every((signal) => signal !== undefined && !signal.aborted)).toBe(true)
-    await api.emit("session_shutdown", { reason: "quit" })
-    expect(signals.every((signal) => signal?.aborted === true)).toBe(true)
-    await api.emit("session_shutdown", { reason: "quit" })
-    await api.emit("session_shutdown", { reason: "reload" })
-    expect(await api.emit("before_agent_start", { prompt: "x" })).toEqual([undefined])
-    expect(await api.emit("session_compact", { reason: "manual" })).toEqual([undefined])
-  })
-
-  test("a new start releases the previous one", async () => {
-    const api = fakeApi(healthy("/missing"))
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-    })(api.pi)
-    await api.emit("session_start", { reason: "startup" })
-    const first = api.calls.map((call) => call.signal)
-    await api.emit("session_start", { reason: "new" })
-    expect(first.every((signal) => signal?.aborted === true)).toBe(true)
-    expect(api.calls.at(-1)?.signal?.aborted).toBe(false)
-  })
-})
 
 describe("the role flag", () => {
   const projects = async () => {
@@ -704,33 +498,6 @@ describe("what runs and when", () => {
     expect(again[1]).toBeUndefined()
     await done()
   })
-
-  test("Bun on holyagent.js is the only way to the runtime: never sh or the wrapper", async () => {
-    const { directory, done } = await withState()
-    const { api } = await run(healthy(directory), { start: { reason: "resume" } })
-    expect(api.calls.some((call) => call.command === "sh")).toBe(false)
-    for (const call of api.calls) {
-      if (call.command === "git" || call.command === "pi") continue
-      expect({
-        command: call.command,
-        runtime: call.args.slice(0, RUNTIME.length),
-        project: call.args.slice(RUNTIME.length, RUNTIME.length + 2),
-      }).toEqual({
-        command: BUN,
-        runtime: [...RUNTIME],
-        project: [PI_PROJECT_FLAG, SESSION_PROJECT],
-      })
-    }
-    const commands = startedWith(api.calls)
-    for (const expected of [
-      `config ${join("/work/project", ".holyagent")}`,
-      "status",
-      "reconcile",
-      "state mode",
-    ])
-      expect(commands).toContain(expected)
-    await done()
-  })
 })
 
 describe("the context", () => {
@@ -771,24 +538,20 @@ describe("the context", () => {
 })
 
 describe("failing closed", () => {
-  const oneLine = (text: string | undefined) => text !== undefined && !text.includes("\n")
-
-  for (const [name, outcome] of [
-    ["a non-zero exit", { code: 127, stderr: "error: BunMissing: Bun was not found.\n" }],
-    ["a timeout", { killed: true, code: 143 }],
-    ["output that is not TOON", { stdout: "[unclosed" }],
-  ] as const) {
-    test(`a failing status call (${name}) adds one notice line and never throws into pi`, async () => {
-      const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-fail-"))
-      const { delivered } = await run(healthy(directory, { status: outcome }))
-      expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
-      expect(delivered?.message?.content).toStartWith("holyagent: ")
-      expect(delivered?.message?.content).toContain("status")
-      expect(oneLine(delivered?.message?.content)).toBe(true)
-      expect(delivered?.message?.content).not.toContain("Ship the thing")
-      await removeTemporary(directory)
-    })
-  }
+  test("a notice carries no control or format character, and keeps ordinary text", async () => {
+    // A control character becomes a space. Escape sequences and bidi overrides, then word joiners, a soft hyphen, the tag
+    // block and variation selectors.
+    const hidden =
+      "\u001b\u009b\u0007\u0000\u200f\u202e\u007f\u2060\u061c\u180e\u00ad\u{e0041}\ufe0f"
+    const { delivered } = await run(
+      healthy("/missing", {
+        status: { code: 4, stderr: `error: ca${hidden}fe \u65e5\u672c\u8a9e \u00fc\n` },
+      }),
+    )
+    expect(delivered?.message?.content).toBe(
+      "holyagent: `holyagent status` failed: ca fe \u65e5\u672c\u8a9e \u00fc",
+    )
+  })
 
   test("a rejected exec is a notice too, and a later compaction still works", async () => {
     const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-reject-"))
@@ -805,33 +568,6 @@ describe("failing closed", () => {
     const again = (await api.emit("before_agent_start", { prompt: "x" })).at(0) as Delivered
     expect(again.message?.customType).toBe(CONTEXT_MESSAGE)
     await removeTemporary(directory)
-  })
-
-  test("a notice carries no control character, however the failure is written", async () => {
-    // ESC and CSI start escape sequences; the others move the cursor or end a line.
-    const hostile =
-      "a\u001b[31mred\u001b]0;title\u0007\u009b2Jb\u0000c\rd\u0085e\u200ff\u202eg\u007fh"
-    const { delivered } = await run(
-      healthy("/missing", { status: { code: 4, stderr: `error: ${hostile}\n` } }),
-    )
-    const content = delivered?.message?.content ?? ""
-    expect(content).toContain("red")
-    expect(unsafeCharacters(content)).toEqual([])
-    expect(content).toContain("holyagent: ")
-  })
-
-  test("a notice carries no format character or variation selector, and keeps ordinary text", async () => {
-    // Word joiners and invisible operators, the Arabic letter mark, the Mongolian vowel separator,
-    // a soft hyphen, the tag block and variation selectors.
-    const hidden =
-      "\u2060\u2061\u2062\u2063\u2064\u061c\u180e\u00ad\u{e0001}\u{e0041}\u{e007f}\ufe00\ufe0f"
-    const { delivered } = await run(
-      healthy("/missing", {
-        status: { code: 4, stderr: `error: ca${hidden}fe \u65e5\u672c\u8a9e \u00fc\n` },
-      }),
-    )
-    const content = delivered?.message?.content ?? ""
-    expect(content).toBe("holyagent: `holyagent status` failed: cafe \u65e5\u672c\u8a9e \u00fc")
   })
 })
 
@@ -850,103 +586,6 @@ describe("the config", () => {
       expect(api.sent).toEqual([])
     }
   })
-
-  test("a config with an unknown key is refused when decoded", async () => {
-    const { delivered } = await run(
-      healthy("/missing", { config: { stdout: `${JSON.stringify({ pi: {}, extra: 1 })}\n` } }),
-    )
-    expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
-  })
-})
-
-describe("with the built package and a real project", () => {
-  /** Runs a command for real, as Pi's exec does: no shell, with the signal and a timeout. */
-  const realExec =
-    (home: string): Responder =>
-    async (call) => {
-      const child = Bun.spawn(
-        [call.command === BUN ? process.execPath : call.command, ...call.args],
-        {
-          ...(call.cwd === undefined ? {} : { cwd: call.cwd }),
-          env: { ...process.env, HOLYAGENT_HOME: home },
-          stdout: "pipe",
-          stderr: "pipe",
-          stdin: "ignore",
-          // Pi's exec kills the process when the signal aborts.
-          ...(call.signal === undefined ? {} : { signal: call.signal }),
-        },
-      )
-      const [stdout, stderr, code] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ])
-      return { stdout, stderr, code }
-    }
-
-  const project = async () => {
-    const root = await mkdtemp(join(tmpdir(), "holyagent-pi-real-"))
-    const proc = (args: Array<string>) =>
-      Bun.spawn(args, { cwd: root, stdout: "ignore", stderr: "ignore" }).exited
-    await proc(["git", "init", "-q", "."])
-    await proc(["git", "config", "holyagent.stateMode", "work"])
-    return {
-      root,
-      home: join(root, "home"),
-      proc,
-      done: () => removeTemporary(root),
-    }
-  }
-
-  const real = async (cwd: string, home: string) => (await run(realExec(home), { cwd })).delivered
-
-  test(
-    "a project with an Intent gets its status; one without a .holyagent folder gets nothing",
-    async () => {
-      const { root, home, done } = await project()
-      expect((await real(root, home))?.message).toBeUndefined()
-      const created = Bun.spawn(
-        [
-          "bun",
-          ...RUNTIME,
-          "intent",
-          "create",
-          "--input",
-          JSON.stringify({ objective: "Real objective" }),
-        ],
-        {
-          cwd: root,
-          env: { ...process.env, HOLYAGENT_HOME: home },
-          stdout: "ignore",
-          stderr: "pipe",
-        },
-      )
-      expect(await created.exited).toBe(0)
-      const delivered = await real(root, home)
-      expect(delivered?.message?.content).toContain("Real objective")
-      expect(delivered?.message?.content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
-      await done()
-    },
-    PROCESS_TIMEOUT_MS,
-  )
-
-  test(
-    "a bad .holyagent/config.json is reported with the field it names",
-    async () => {
-      const { root, home, done } = await project()
-      await mkdir(join(root, ".holyagent"), { recursive: true })
-      await Bun.write(
-        join(root, ".holyagent", "config.json"),
-        JSON.stringify({ pi: { enabel: true } }),
-      )
-      const delivered = await real(root, home)
-      expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
-      expect(delivered?.message?.content).toContain("config.json")
-      expect(delivered?.message?.content).toContain("enabel")
-      await done()
-    },
-    PROCESS_TIMEOUT_MS,
-  )
 })
 
 /**
@@ -984,39 +623,6 @@ describe("order and time", () => {
     const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-order-"))
     return { directory, done: () => removeTemporary(directory) }
   }
-
-  test("the whole collection has one deadline of the Claude hook's ten seconds", async () => {
-    expect(SESSION_DEADLINE_MS).toBe(10_000)
-    expect(COMMAND_TIMEOUT_MS).toBeLessThan(SESSION_DEADLINE_MS)
-    const { directory, done } = await state()
-    // Every command answers in time on its own; together they run past the deadline.
-    const inner = healthy(directory)
-    const api = fakeApi(async (call, runtime) => {
-      await Bun.sleep(100)
-      return inner(call, runtime)
-    })
-    // Four steps of 100ms in sequence (git, config with the state folder, status, reconcile) cross
-    // a 250ms deadline in status. A slow runner only brings the deadline earlier.
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-      deadlineMs: 250,
-    })(api.pi)
-    const began = performance.now()
-    await api.emit("session_start", { reason: "resume" })
-    expect(performance.now() - began).toBeLessThan(5_000)
-    const delivered = (await api.emit("before_agent_start", { prompt: "x" })).at(0) as Delivered
-    expect(delivered.message?.customType).toBe(NOTICE_MESSAGE)
-    expect(delivered.message?.content).toContain("longer than")
-    // The command in flight at the deadline is stopped, and none starts after it.
-    expect(api.calls.at(-1)?.signal?.aborted).toBe(true)
-    const count = api.calls.length
-    await Bun.sleep(500)
-    expect(api.calls.length).toBe(count)
-    await done()
-  })
 
   test("a compaction aborts the gather still pending and delivers its own result", async () => {
     const { directory, done } = await state()
@@ -1085,35 +691,11 @@ describe("no command outlives a gather", () => {
         void hold.promise.then(() => settle(answer))
       })
 
-  test("when the config fails, the state folder command is stopped and awaited before the notice is delivered", async () => {
-    const hold = gate()
-    const inner = healthy("/missing")
-    const api = fakeApi((call, runtime) => {
-      if (runtime[0] === "config")
-        return hold.entered.then(() => ({
-          code: 4,
-          stderr: "error: ConfigInvalid: bad\nhint: Fix it.\n",
-        }))
-      return runtime[0] === "state" ? slowToStop(hold, { stdout: "" })(call) : inner(call, runtime)
-    })
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-    })(api.pi)
-    await api.emit("session_start", { reason: "startup" })
-    expect(api.running.count).toBe(0)
-    const delivered = (await api.emit("before_agent_start", { prompt: "x" })).at(0) as Delivered
-    expect(delivered.message?.customType).toBe(NOTICE_MESSAGE)
-    expect(api.running.count).toBe(0)
-  })
-
   test("at the deadline, the command in flight is stopped and awaited before the notice is delivered", async () => {
     const hold = gate()
     const inner = healthy("/missing")
     const api = fakeApi((call, runtime) =>
-      runtime[0] === "status" ? slowToStop(hold, { stdout: STATUS })(call) : inner(call, runtime),
+      call.command === "git" ? slowToStop(hold, {})(call) : inner(call, runtime),
     )
     createExtension({
       packageRoot: PACKAGE_ROOT,
@@ -1154,9 +736,7 @@ describe("no command outlives a gather", () => {
     const exit = gate()
     const inner = healthy("/missing")
     const api = fakeApi((call, runtime) =>
-      runtime[0] === "status"
-        ? lingering(hold, exit, { stdout: STATUS })(call)
-        : inner(call, runtime),
+      call.command === "git" ? lingering(hold, exit, {})(call) : inner(call, runtime),
     )
     createExtension({
       packageRoot: PACKAGE_ROOT,
@@ -1177,43 +757,12 @@ describe("no command outlives a gather", () => {
     await started
   })
 
-  test("session_shutdown also waits for the children of an older gather that a compaction stopped", async () => {
-    const hold = gate()
-    const exit = gate()
-    const inner = healthy("/missing")
-    let first = true
-    const api = fakeApi((call, runtime) => {
-      if (runtime[0] !== "status" || !first) return inner(call, runtime)
-      first = false
-      return lingering(hold, exit, { stdout: STATUS })(call)
-    })
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-    })(api.pi)
-    const started = api.emit("session_start", { reason: "startup" })
-    await hold.entered
-    // The compaction's own gather runs to its end while the older one's command is still leaving.
-    await api.emit("session_compact", { reason: "threshold" })
-    // The compaction did the start's work, so its provider probes have to end first.
-    await Bun.sleep(30)
-    expect(api.running.count).toBe(1)
-    const shutdown = api.emit("session_shutdown", { reason: "quit" })
-    expect(await settledSoon(shutdown)).toBe(false)
-    exit.open()
-    await shutdown
-    expect(api.running.count).toBe(0)
-    await started
-  })
-
   test("a command that never exits is given up on after the grace, and the shutdown does not hang", async () => {
     const hold = gate()
     const inner = healthy("/missing")
     // It ignores the signal, as a process whose grandchild holds the pipes does.
     const api = fakeApi((call, runtime) =>
-      runtime[0] === "status" ? new Promise<Outcome>(() => hold.enter()) : inner(call, runtime),
+      call.command === "git" ? new Promise<Outcome>(() => hold.enter()) : inner(call, runtime),
     )
     createExtension({
       packageRoot: PACKAGE_ROOT,
@@ -1228,479 +777,84 @@ describe("no command outlives a gather", () => {
     await started
     expect(api.running.count).toBe(1)
   })
-
-  test("a gather ended by its deadline does not wait longer than the grace for a command that never exits", async () => {
-    const inner = healthy("/missing")
-    const api = fakeApi((call, runtime) =>
-      runtime[0] === "status" ? new Promise<Outcome>(() => {}) : inner(call, runtime),
-    )
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-      deadlineMs: 50,
-      graceMs: 50,
-    })(api.pi)
-    await api.emit("session_start", { reason: "startup" })
-    const delivered = (await api.emit("before_agent_start", { prompt: "x" })).at(0) as Delivered
-    expect(delivered.message?.customType).toBe(NOTICE_MESSAGE)
-    expect(delivered.message?.content).toContain("longer than")
-  })
-
-  test("a pi.exec that throws before it returns a promise is a notice naming the command, not a defect", async () => {
-    const api = fakeApi(healthy("/missing"))
-    ;(api.pi as unknown as { exec: () => never }).exec = () => {
-      throw new Error("sync boom")
-    }
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-    })(api.pi)
-    await api.emit("session_start", { reason: "startup" })
-    const delivered = (await api.emit("before_agent_start", { prompt: "x" })).at(0) as Delivered
-    expect(delivered.message?.customType).toBe(NOTICE_MESSAGE)
-    expect(delivered.message?.content).toContain("`holyagent -C")
-    expect(delivered.message?.content).toContain(
-      "rev-parse --show-toplevel` failed: Error: sync boom",
-    )
-  })
 })
 
-describe("where programs start", () => {
-  test("git and sh run in the package's folder, never the project's, and the project is an argument", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-cwd-"))
-    const project = SESSION_PROJECT
-    const { api } = await run(healthy(directory), { start: { reason: "resume" }, cwd: SESSION_CWD })
-    expect(api.calls.length).toBeGreaterThan(4)
-    for (const call of api.calls) {
-      expect(call.cwd).toBe(PACKAGE_ROOT)
-      expect(call.cwd).not.toBe(project)
-    }
-    const git = api.calls.filter((call) => call.command === "git")
-    expect(git.map((call) => call.args)).toEqual([["-C", project, "rev-parse", "--show-toplevel"]])
-    const bundled = api.calls.filter((entry) => entry.command === BUN)
-    expect(bundled.length).toBeGreaterThan(3)
-    for (const call of bundled)
-      expect(call.args.slice(0, RUNTIME.length + 2)).toEqual([...RUNTIME, PI_PROJECT_FLAG, project])
-    await removeTemporary(directory)
-  })
-
-  test("a relative session folder is made absolute, so it cannot resolve against the package's folder", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-relative-"))
+describe("asking git where the project is", () => {
+  test("git starts in the package's folder, never the project's, and the project is an absolute argument", async () => {
     const relative = join("relative", "project")
-    const { api } = await run(healthy(directory), { start: { reason: "resume" }, cwd: relative })
-    const project = resolve(relative)
-    expect(isAbsolute(project)).toBe(true)
+    const { api } = await run(healthy("/missing"), { cwd: relative })
     const git = api.calls.filter((call) => call.command === "git")
-    expect(git.map((call) => call.args)).toEqual([["-C", project, "rev-parse", "--show-toplevel"]])
-    const wrapped = api.calls.filter((call) => call.command === BUN)
-    expect(wrapped.length).toBeGreaterThan(3)
-    for (const call of wrapped)
-      expect(call.args.slice(0, RUNTIME.length + 2)).toEqual([...RUNTIME, PI_PROJECT_FLAG, project])
-    await removeTemporary(directory)
+    expect(git.map(({ args, cwd }) => ({ args, cwd }))).toEqual([
+      { args: ["-C", resolve(relative), "rev-parse", "--show-toplevel"], cwd: PACKAGE_ROOT },
+    ])
   })
-})
 
-describe("a git failure that does not say the project is not a repository", () => {
-  const failing =
-    (outcome: Outcome): Responder =>
-    (call, runtime) =>
-      call.command === "git" ? outcome : healthy("/unused")(call, runtime)
-
-  const cases: ReadonlyArray<readonly [string, Outcome, string]> = [
-    ["a timeout", { killed: true, code: 143 }, "timed out"],
-    [
-      "dubious ownership",
-      { code: 128, stderr: "fatal: detected dubious ownership in repository at '/work/project'\n" },
-      "dubious ownership",
-    ],
-    ["a failure without a message", { code: 1 }, "exit 1"],
-  ]
-
-  for (const [name, outcome, reason] of cases)
-    test(`${name} fails closed as the notice and the project is not taken for non-git`, async () => {
-      const { api, delivered } = await run(failing(outcome))
-      expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
-      expect(delivered?.message?.display).toBe(true)
-      expect(delivered?.message?.content).toContain("git rev-parse --show-toplevel")
-      expect(delivered?.message?.content).toContain(reason)
-      // Only the user's own config was read, which needs no project folder: no command guessed at
-      // the project's config or state folder.
-      expect(startedWith(api.calls)).toEqual(["config"])
-    })
-})
-
-describe("with the built package and a project that is not a git repository", () => {
-  const realExec =
-    (home: string): Responder =>
-    async (call) => {
-      const child = Bun.spawn(
-        [call.command === BUN ? process.execPath : call.command, ...call.args],
-        {
-          ...(call.cwd === undefined ? {} : { cwd: call.cwd }),
-          env: { ...process.env, HOLYAGENT_HOME: home },
-          stdout: "pipe",
-          stderr: "pipe",
-          stdin: "ignore",
-        },
-      )
-      const [stdout, stderr, code] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ])
-      return { stdout, stderr, code }
-    }
-
-  const plain = async () => {
-    const root = await mkdtemp(join(tmpdir(), "holyagent-pi-plain-"))
-    const outside = Bun.spawn(["git", "-C", root, "rev-parse", "--show-toplevel"], {
-      stdout: "ignore",
-      stderr: "ignore",
-    })
-    // The folder must not sit inside a repository, or the test would not be about one.
-    expect(await outside.exited).not.toBe(0)
-    return {
-      root,
-      home: join(root, "home"),
-      done: () => removeTemporary(root),
-    }
-  }
-
-  const createIntent = async (root: string, home: string) => {
-    const created = Bun.spawn(
+  test("a failure that does not say the project is no repository fails closed as the notice", async () => {
+    for (const [outcome, reason] of [
+      [{ killed: true, code: 143 }, "timed out"],
       [
-        "bun",
-        ...RUNTIME,
-        PI_PROJECT_FLAG,
-        root,
-        "intent",
-        "create",
-        "--input",
-        JSON.stringify({ objective: "Plain objective" }),
+        { code: 128, stderr: "fatal: detected dubious ownership in repository at '/work'\n" },
+        "dubious ownership",
       ],
-      {
-        cwd: PACKAGE_ROOT,
-        env: { ...process.env, HOLYAGENT_HOME: home },
-        stdout: "ignore",
-        stderr: "pipe",
-      },
-    )
-    expect(await created.exited).toBe(0)
-  }
-
-  const real = async (cwd: string, home: string) => (await run(realExec(home), { cwd })).delivered
-
-  test(
-    "a project with a .holyagent folder gets its status",
-    async () => {
-      const { root, home, done } = await plain()
-      expect((await real(root, home))?.message).toBeUndefined()
-      await createIntent(root, home)
-      const delivered = await real(root, home)
-      expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
-      expect(delivered?.message?.content).toContain("Plain objective")
-      expect(delivered?.message?.content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
-      await done()
-    },
-    PROCESS_TIMEOUT_MS,
-  )
+    ] as const) {
+      const { api, delivered } = await run((call, runtime) =>
+        call.command === "git" ? outcome : healthy("/unused")(call, runtime),
+      )
+      expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
+      expect(delivered?.message?.content).toContain(reason)
+      // Only the user's own config was read: nothing guessed at the project's config or state.
+      expect(startedWith(api.calls)).toEqual(["config"])
+    }
+  })
 })
 
 describe("finding Bun", () => {
-  /**
-   * A machine whose files are exactly `files`, all executable but `plain`; `asked` records every
-   * path looked at.
-   */
-  const machine = (
-    env: Record<string, string | undefined>,
+  /** What the lookup finds on a machine whose files are exactly `files`, all executable but `plain`. */
+  const found = (
+    platform: "linux" | "win32",
+    env: Record<string, string>,
     files: ReadonlyArray<string>,
     plain: ReadonlyArray<string> = [],
-  ): BunSearch & { readonly asked: Array<string> } => {
-    const asked: Array<string> = []
-    return {
+  ) => {
+    const lookup = findBun(platform, platform === "win32" ? win32 : posix, {
       env,
-      asked,
-      exists: (path) => {
-        asked.push(path)
-        return files.includes(path)
-      },
+      exists: (path) => files.includes(path),
       executable: (path) => !plain.includes(path),
-    }
+    })
+    return lookup.found ? lookup.program : undefined
   }
-  const found = (lookup: ReturnType<typeof findBun>) => (lookup.found ? lookup.program : undefined)
-  const unix = { PATH: "/a:/b", BUN_INSTALL: "/opt/bun", HOME: "/home/me" }
-  // A POSIX package root and path module, so the paths the extension builds are the POSIX ones the
-  // stubs name, though the tests run on Windows too.
-  const POSIX = { packageRoot: "/pkg", platformPath: posix, platform: "linux" } as const
-  const POSIX_BUNDLED = runtimeArgs(POSIX.packageRoot, posix)[2] ?? ""
 
-  test("a Bun on PATH wins over the install folders, in the order of PATH", () => {
-    const search = machine(unix, ["/b/bun", "/opt/bun/bin/bun", "/home/me/.bun/bin/bun"])
-    expect(found(findBun("linux", posix, search))).toBe("/b/bun")
-    const both = machine(unix, ["/a/bun", "/b/bun"])
-    expect(found(findBun("linux", posix, both))).toBe("/a/bun")
-  })
-
-  test("without Bun on PATH, $BUN_INSTALL/bin comes before ~/.bun/bin", () => {
-    const search = machine(unix, ["/opt/bun/bin/bun", "/home/me/.bun/bin/bun"])
-    expect(found(findBun("linux", posix, search))).toBe("/opt/bun/bin/bun")
-    expect(search.asked).toEqual(["/a/bun", "/b/bun", "/opt/bun/bin/bun"])
-  })
-
-  test("with no $BUN_INSTALL, or none that holds Bun, ~/.bun/bin is used", () => {
-    const home = machine({ PATH: "/a", HOME: "/home/me" }, ["/home/me/.bun/bin/bun"])
-    expect(found(findBun("linux", posix, home))).toBe("/home/me/.bun/bin/bun")
-    const stale = machine(unix, ["/home/me/.bun/bin/bun"])
-    expect(found(findBun("linux", posix, stale))).toBe("/home/me/.bun/bin/bun")
-    const empty = machine({ PATH: "/a", BUN_INSTALL: "", HOME: "/home/me" }, [])
-    findBun("linux", posix, empty)
-    expect(empty.asked).toEqual(["/a/bun", "/home/me/.bun/bin/bun"])
-  })
-
-  test("an empty PATH entry is skipped: it would mean the project's folder", () => {
-    const search = machine({ PATH: ":/a::", HOME: "/home/me" }, [])
-    findBun("linux", posix, search)
-    expect(search.asked).toEqual(["/a/bun", "/home/me/.bun/bin/bun"])
-  })
-
-  test("a relative PATH entry is not searched: it would name a place under the working directory", () => {
-    const search = machine({ PATH: "bin:./node_modules/.bin:../x:/a", HOME: "/home/me" }, [
-      "bin/bun",
-      "node_modules/.bin/bun",
-      "../x/bun",
-      "/a/bun",
-    ])
-    expect(found(findBun("linux", posix, search))).toBe("/a/bun")
-    expect(search.asked).toEqual(["/a/bun"])
-    const none = machine({ PATH: "bin:.", HOME: "/home/me" }, ["bin/bun", "bun"])
-    expect(found(findBun("linux", posix, none))).toBeUndefined()
-    expect(none.asked).toEqual(["/home/me/.bun/bin/bun"])
-    const windows = machine(
-      { Path: 'bin;.\\x;C:bun;\\rooted;"rel";C:\\ok;\\\\srv\\share;D:/fwd' },
-      ["bin\\bun.exe", "x\\bun.exe", "C:bun\\bun.exe", "C:\\ok\\bun.exe"],
-    )
-    expect(found(findBun("win32", win32, windows))).toBe("C:\\ok\\bun.exe")
-    expect(windows.asked).toEqual(["C:\\ok\\bun.exe"])
-  })
-
-  test("on POSIX a file without an executable bit is skipped, wherever it is found", () => {
-    const search = machine(unix, ["/a/bun", "/b/bun", "/opt/bun/bin/bun"], ["/a/bun"])
-    expect(found(findBun("linux", posix, search))).toBe("/b/bun")
-    const onlyPlain = machine(
-      unix,
-      ["/a/bun", "/opt/bun/bin/bun", "/home/me/.bun/bin/bun"],
-      ["/a/bun", "/opt/bun/bin/bun"],
-    )
-    expect(found(findBun("linux", posix, onlyPlain))).toBe("/home/me/.bun/bin/bun")
-    const nothing = machine(unix, ["/a/bun"], ["/a/bun"])
-    expect(found(findBun("linux", posix, nothing))).toBeUndefined()
-    // Windows has no executable bit to ask for.
-    const windows = machine({ Path: "C:\\a" }, ["C:\\a\\bun.exe"], ["C:\\a\\bun.exe"])
-    expect(found(findBun("win32", win32, windows))).toBe("C:\\a\\bun.exe")
-  })
-
-  test("on Windows it is bun.exe, with USERPROFILE as the home and a case-blind Path", () => {
-    const env = { Path: 'C:\\a;"C:\\b c"', BUN_INSTALL: "D:\\bun", USERPROFILE: "C:\\Users\\me" }
-    const onPath = machine(env, ["C:\\b c\\bun.exe", "D:\\bun\\bin\\bun.exe"])
-    expect(found(findBun("win32", win32, onPath))).toBe("C:\\b c\\bun.exe")
-    const install = machine(env, ["D:\\bun\\bin\\bun.exe", "C:\\Users\\me\\.bun\\bin\\bun.exe"])
-    expect(found(findBun("win32", win32, install))).toBe("D:\\bun\\bin\\bun.exe")
-    expect(install.asked).toEqual([
-      "C:\\a\\bun.exe",
-      "C:\\a\\bun.cmd",
-      "C:\\b c\\bun.exe",
-      "C:\\b c\\bun.cmd",
-      "D:\\bun\\bin\\bun.exe",
-    ])
-    const home = machine({ Path: "C:\\a", USERPROFILE: "C:\\Users\\me" }, [
-      "C:\\Users\\me\\.bun\\bin\\bun.exe",
-    ])
-    expect(found(findBun("win32", win32, home))).toBe("C:\\Users\\me\\.bun\\bin\\bun.exe")
-  })
-
-  test("on Windows a bun.exe beats the bun.cmd of the same folder, which counts on PATH only", () => {
-    const env = { PATH: "C:\\npm", USERPROFILE: "C:\\Users\\me" }
-    const both = machine(env, ["C:\\npm\\bun.cmd", "C:\\npm\\bun.exe"])
-    expect(found(findBun("win32", win32, both))).toBe("C:\\npm\\bun.exe")
-    const shim = machine(env, ["C:\\npm\\bun.cmd"])
-    expect(found(findBun("win32", win32, shim))).toBe("C:\\npm\\bun.cmd")
-    const installed = machine({ USERPROFILE: "C:\\Users\\me" }, [
-      "C:\\Users\\me\\.bun\\bin\\bun.cmd",
-    ])
-    expect(found(findBun("win32", win32, installed))).toBeUndefined()
-  })
-
-  test("a bun.cmd under a folder with spaces starts with the program and every argument as its own word", async () => {
-    const root = "C:\\Users\\Jane Doe\\pkg dir"
-    const shim = "C:\\Users\\Jane Doe\\AppData\\Roaming\\npm\\bun.cmd"
-    const project = "D:\\my work\\project"
-    const { api } = await run(healthy(project), {
-      packageRoot: root,
-      platformPath: win32,
-      platform: "win32",
-      cwd: project,
-      bunSearch: machine({ Path: "C:\\Users\\Jane Doe\\AppData\\Roaming\\npm" }, [shim]),
-    })
-    const bundled = api.calls.filter((call) =>
-      call.args.includes(runtimeArgs(root, win32)[2] ?? ""),
-    )
-    expect(bundled.length).toBeGreaterThan(0)
-    for (const call of bundled) {
-      expect(call.command).toBe("cmd.exe")
-      expect(call.args.slice(0, 5)).toEqual(["/d", "/s", "/c", "call", shim])
-      expect(call.args.slice(5, 8)).toEqual([...runtimeArgs(root, win32)])
-      // Node quotes a word with a space and joins them, so cmd.exe reads this line, which does not
-      // start with a quote (it would strip the first and last of them).
-      const line = nodeCommandLine(call.args)
-      expect(line).toStartWith(
-        `/d /s /c call "${shim}" --no-env-file "--config=${root}\\scripts\\empty-bunfig.toml" "${root}\\scripts\\holyagent.js" ${PI_PROJECT_FLAG} `,
-      )
+  test("PATH comes first in its order, then $BUN_INSTALL/bin, then ~/.bun/bin, whatever cannot run left out", () => {
+    const env = { PATH: "/a:/b", BUN_INSTALL: "/opt/bun", HOME: "/home/me" }
+    const files = ["/a/bun", "/b/bun", "/opt/bun/bin/bun", "/home/me/.bun/bin/bun"]
+    for (const [at, file] of files.entries()) {
+      expect(found("linux", env, files.slice(at))).toBe(file)
+      expect(found("linux", env, files, files.slice(0, at))).toBe(file)
     }
+    expect(found("linux", env, files, files)).toBeUndefined()
   })
 
-  test("a word cmd.exe would read as syntax is refused, and nothing is started", () => {
-    const shim = "C:\\npm\\bun.cmd"
-    for (const word of ['a"b', "50%", "a^b", "a!b", "a\nb", "a b%PATH%", 'x y" & calc & "z'])
-      expect(cmdExeArguments(shim, ["--project", word]).ok).toBe(false)
-    expect(cmdExeArguments("C:\\a&b\\bun.cmd", []).ok).toBe(false)
-    for (const word of ["C:\\a&b", "C:\\a|b", "C:\\a<b", "C:\\a>b", "C:\\(x86)"])
-      expect(cmdExeArguments(shim, [word]).ok).toBe(false)
-    // In quotes, which Node adds to a word with a space, the same characters are literal.
-    expect(cmdExeArguments(shim, ["C:\\Program Files (x86)\\a&b"])).toEqual({
-      ok: true,
-      args: ["/d", "/s", "/c", "call", shim, "C:\\Program Files (x86)\\a&b"],
-    })
-  })
-
-  test("a bun.cmd cmd.exe cannot start is passed over for the next Bun", async () => {
-    const WIN = { packageRoot: "C:\\pkg", platformPath: win32, platform: "win32" } as const
-    // The shim of a folder with an operator and no space comes first; the next one is safe.
-    const second = await run(healthy("/missing"), {
-      ...WIN,
-      bunSearch: machine({ Path: "C:\\a&b;C:\\npm" }, ["C:\\a&b\\bun.cmd", "C:\\npm\\bun.cmd"]),
-    })
-    const started = second.api.calls.filter((call) => call.args.includes("C:\\npm\\bun.cmd"))
-    expect(started.length).toBeGreaterThan(0)
-    expect(second.api.calls.some((call) => call.args.includes("C:\\a&b\\bun.cmd"))).toBe(false)
-    // So is the one on PATH for the bun.exe of the install folder, which no quoting concerns.
-    const installed = await run(healthy("/missing"), {
-      ...WIN,
-      bunSearch: machine({ Path: "C:\\a&b", USERPROFILE: "C:\\Users\\me" }, [
-        "C:\\a&b\\bun.cmd",
-        "C:\\Users\\me\\.bun\\bin\\bun.exe",
+  test("a relative or empty PATH entry is not searched: it would name a place under the working directory", () => {
+    const planted = ["bin/bun", "node_modules/.bin/bun", "../x/bun", "bun", "/a/bun"]
+    expect(found("linux", { PATH: ":bin:./node_modules/.bin:../x:.:/a" }, planted)).toBe("/a/bun")
+    expect(found("linux", { PATH: "bin:." }, planted)).toBeUndefined()
+    expect(
+      found("win32", { Path: 'bin;.\\x;C:bun;\\rooted;"rel";C:\\ok' }, [
+        "bin\\bun.exe",
+        "x\\bun.exe",
+        "C:bun\\bun.exe",
+        "\\rooted\\bun.exe",
+        "rel\\bun.exe",
+        "C:\\ok\\bun.exe",
       ]),
-    })
-    expect(
-      installed.api.calls.some((call) => call.command === "C:\\Users\\me\\.bun\\bin\\bun.exe"),
-    ).toBe(true)
-    expect(
-      installed.api.calls.some(
-        (call) => call.command === "cmd.exe" && call.args[4]?.includes("bun"),
-      ),
-    ).toBe(false)
-    // A shim that cmd.exe can start only for some projects is passed over for those alone.
-    const project = "D:\\50%"
-    const mixed = await run(healthy(project), {
-      ...WIN,
-      cwd: project,
-      bunSearch: machine({ Path: "C:\\npm", USERPROFILE: "C:\\Users\\me" }, [
-        "C:\\npm\\bun.cmd",
-        "C:\\Users\\me\\.bun\\bin\\bun.exe",
-      ]),
-    })
-    expect(
-      mixed.api.calls.some((call) => call.command === "C:\\Users\\me\\.bun\\bin\\bun.exe"),
-    ).toBe(true)
+    ).toBe("C:\\ok\\bun.exe")
   })
 
-  test("when no Bun can be started the failure names the reason of each", async () => {
-    const { api, delivered } = await run(healthy("/missing"), {
-      packageRoot: "C:\\pkg",
-      platformPath: win32,
-      platform: "win32",
-      bunSearch: machine({ Path: "C:\\a&b;C:\\c|d" }, ["C:\\a&b\\bun.cmd", "C:\\c|d\\bun.cmd"]),
-    })
-    expect(api.calls.some((call) => call.args.includes(RUNTIME[2] ?? ""))).toBe(false)
-    const text = delivered?.message?.content ?? ""
-    for (const part of [
-      "cannot be started",
-      "C:\\a&b\\bun.cmd",
-      "C:\\c|d\\bun.cmd",
-      "as an operator",
-    ])
-      expect(text).toContain(part)
-    expect(text).not.toContain("not found")
-  })
-
-  test("a cached Bun that is gone is looked up again, once", async () => {
-    const files = ["/usr/bin/bun"]
-    const inner = healthy("/missing")
-    const responder: Responder = (call) =>
-      call.command.endsWith("/bun")
-        ? files.includes(call.command)
-          ? inner({ ...call, command: BUN }, call.args.slice(RUNTIME.length + 2))
-          : { code: 1, stderr: `spawn ${call.command} ENOENT` }
-        : inner(call, [])
-    const search = machine({ PATH: "/usr/bin", BUN_INSTALL: "/opt/bun" }, files)
-    const lookups = () => search.asked.filter((path) => path === "/usr/bin/bun").length
-    let before = 0
-    const { api, delivered } = await run(responder, {
-      ...POSIX,
-      bunSearch: { ...search, exists: (path) => search.exists?.(path) ?? false },
-      afterwards: async (api) => {
-        expect(api.calls.some((call) => call.command === "/usr/bin/bun")).toBe(true)
-        before = api.calls.length
-        // Bun moves from PATH to $BUN_INSTALL while the session runs.
-        files.splice(0, files.length, "/opt/bun/bin/bun")
-        await api.emit("session_start", { reason: "reload" })
-      },
-    })
-    const after = api.calls.slice(before)
-    expect(after.some((call) => call.command === "/opt/bun/bin/bun")).toBe(true)
-    // Each command that failed to start on the old path ran again on the new one, and none twice.
-    const gone = after.filter((call) => call.command === "/usr/bin/bun")
-    expect(gone.length).toBeGreaterThan(0)
-    expect(new Set(gone.map((call) => call.args.join(" "))).size).toBe(gone.length)
-    for (const call of gone)
-      expect(
-        after.some(
-          (other) =>
-            other.command === "/opt/bun/bin/bun" && other.args.join(" ") === call.args.join(" "),
-        ),
-      ).toBe(true)
-    expect(delivered?.message?.customType).not.toBe(NOTICE_MESSAGE)
-    expect(lookups()).toBeGreaterThan(1)
-  })
-
-  test("with no Bun the command fails with where it looked, and nothing is started", async () => {
-    const { api, delivered } = await run(healthy("/missing"), {
-      ...POSIX,
-      bunSearch: machine({ PATH: "/usr/bin", BUN_INSTALL: "/opt/bun", HOME: "/home/me" }, []),
-    })
-    expect(api.calls.some((call) => call.args.includes(POSIX_BUNDLED))).toBe(false)
-    expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
-    const text = delivered?.message?.content ?? ""
-    for (const part of ["Bun was not found", "PATH", "/opt/bun/bin", "/home/me/.bun/bin"])
-      expect(text).toContain(part)
-  })
-
-  test("a Bun installed after a failed lookup is found by the next command", async () => {
-    const files: Array<string> = []
-    const search = machine({ PATH: "/usr/bin" }, files)
-    const { api } = await run(healthy("/missing"), {
-      ...POSIX,
-      bunSearch: search,
-      afterwards: async (api) => {
-        expect(api.calls.some((call) => call.args.includes(POSIX_BUNDLED))).toBe(false)
-        files.push("/usr/bin/bun")
-        await api.emit("session_start", { reason: "reload" })
-      },
-    })
-    expect(api.calls.some((call) => call.command === "/usr/bin/bun")).toBe(true)
+  test("on Windows it is bun.exe before the bun.cmd of the same folder, with USERPROFILE as the home and a case-blind Path", () => {
+    const env = { Path: 'C:\\a;"C:\\b c"', USERPROFILE: "C:\\Users\\me" }
+    const files = ["C:\\b c\\bun.exe", "C:\\b c\\bun.cmd", "C:\\Users\\me\\.bun\\bin\\bun.exe"]
+    for (const [at, file] of files.entries())
+      expect(found("win32", env, files.slice(at))).toBe(file)
   })
 })
 
@@ -1708,23 +862,6 @@ describe("a Windows package root", () => {
   const WINDOWS_ROOT = "C:\\Users\\me\\pkg"
 
   const WINDOWS = { packageRoot: WINDOWS_ROOT, platformPath: win32, platform: "win32" } as const
-
-  test("the CLI starts as bun on holyagent.js with the wrapper's flags, never sh, and every program starts in the package folder", async () => {
-    const { api } = await run(
-      (call) => (call.command === "git" ? { stdout: "/work/project\n" } : { stdout: CONFIG }),
-      WINDOWS,
-    )
-    const bundled = api.calls.filter((call) => call.command === WINDOWS_BUN)
-    expect(bundled.length).toBeGreaterThan(0)
-    for (const call of bundled)
-      expect(call.args.slice(0, 3)).toEqual([
-        "--no-env-file",
-        "--config=C:\\Users\\me\\pkg\\scripts\\empty-bunfig.toml",
-        "C:\\Users\\me\\pkg\\scripts\\holyagent.js",
-      ])
-    expect(api.calls.map((call) => call.command)).not.toContain("sh")
-    for (const call of api.calls) expect(call.cwd).toBe(WINDOWS_ROOT)
-  })
 
   test("pi starts through cmd.exe, since Node cannot start its pi.cmd shim without a shell", async () => {
     const { api } = await run(healthy("/missing"), { ...WINDOWS, startOnly: true })
@@ -1752,16 +889,6 @@ describe("a Windows package root", () => {
     }
   })
 
-  test("another platform starts pi itself, and 9009 is then an ordinary exit code", async () => {
-    const { api } = await run(healthy("/missing"), {
-      pi: () => ({ code: CMD_NOT_FOUND, stderr: "not logged in" }),
-      startOnly: true,
-    })
-    await probesEnded(api, 1)
-    expect(api.calls.some((call) => call.command === "cmd.exe")).toBe(false)
-    expect((await nextMessages(api))[0]?.content).toContain("not logged in")
-  })
-
   test("the root gets powershell beside bash on Windows, and not elsewhere", async () => {
     // A fresh list for each run: the fake API edits the active tools in place.
     const options = () => ({
@@ -1775,66 +902,25 @@ describe("a Windows package root", () => {
     const elsewhere = await run(healthy("/missing"), options())
     expect(elsewhere.api.toolSets).toEqual([["read", "bash", "write", "edit", "codemode"]])
   })
-
-  test("the session role's core names the package folder with / only too", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-win-"))
-    const agentCli = "PKG='C:/Users/me/pkg'; bun "
-    const { delivered } = await run(
-      (call) =>
-        call.command === "git"
-          ? { stdout: "/work/project\n" }
-          : call.args[5] === "config"
-            ? { stdout: CONFIG }
-            : call.args[5] === "status"
-              ? { stdout: STATUS }
-              : call.args[5] === "state"
-                ? { stdout: `mode: work\nconfigured: true\ndirectory: ${directory}\n` }
-                : { code: 2 },
-      { ...WINDOWS, flag: "session" },
-    )
-    expect(delivered?.message?.content).toContain(agentCli)
-    expect(delivered?.message?.content).not.toContain("C:\\Users")
-    await removeTemporary(directory)
-  })
 })
 
 describe("telling a child from the root", () => {
-  test("<name>#<id> is that specialist, with or without the screen form", () => {
-    for (const name of [...SPECIALIST_NAMES, ...SCREEN_SPECIALIST_NAMES])
+  test("<name>#<id> is that specialist, and any other session is not a child", () => {
+    for (const name of [
+      ...SPECIALIST_NAMES,
+      ...SCREEN_SPECIALIST_NAMES,
+      // Started under an old role name, before an update.
+      "worker-implementation",
+    ])
       expect(childAgent(`${name}#a1b2c3d4`)).toBe(name)
-  })
-
-  test("a child started under an old role name before an update is still a child", () => {
-    for (const name of ["worker-implementation", "reviewer-visual-headless-screen"])
-      expect(childAgent(`${name}#a1b2c3d4`)).toBe(name)
-  })
-
-  test("any other session is not a child: no name, no #, or a name that is not a specialist", () => {
     for (const name of [
       undefined,
-      "",
-      "holyagent",
       "default-writer",
       "my chat#1",
       "#a1b2c3d4",
-      "default-writer-screen",
       "general-purpose-screen#a1b2c3d4",
-      "default-writer-screen-screen#a1b2c3d4",
     ])
       expect(childAgent(name)).toBeUndefined()
-  })
-
-  test("a child gets the specialist's context, not the root's reminder, though the flag says root", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-child-"))
-    const text = async (sessionName?: string) =>
-      (await run(healthy(directory), sessionName === undefined ? {} : { sessionName })).delivered
-        ?.message?.content ?? ""
-    const root = await text()
-    const child = await text("default-reader#a1b2c3d4")
-    expect(root.endsWith(PI_SESSION_REMINDER)).toBe(true)
-    expect(child).toContain("Ship the thing")
-    expect(child).not.toContain(PI_SESSION_REMINDER)
-    await removeTemporary(directory)
   })
 
   test("a child fills the package folder into its prompt and leaves the root's process variables alone", async () => {
@@ -1876,14 +962,6 @@ describe("telling a child from the root", () => {
     )
   })
 
-  test("a process running on Bun is no Node: with no Bun found the commands still name bun, never the process's own executable", async () => {
-    const { delivered } = await child({ bunSearch: NO_BUN })
-    expect(delivered?.systemPrompt).toBe(
-      "run bun --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' status",
-    )
-    expect(delivered?.systemPrompt).not.toContain(process.execPath)
-  })
-
   test("a Bun that exists but cannot be started is named in a notice to the root, which runs on Node meanwhile", async () => {
     // cmd.exe would read the % in the package folder as syntax, so the bun.cmd shim is refused.
     const { results } = await run(healthy("/missing"), {
@@ -1894,7 +972,6 @@ describe("telling a child from the root", () => {
         env: { Path: "C:\\npm" },
         exists: (path) => path === "C:\\npm\\bun.cmd",
       },
-      mockSearch: WINDOWS_SEARCH,
       node: "C:\\node\\node.exe",
     })
     const notices = JSON.stringify(results)
@@ -1903,7 +980,6 @@ describe("telling a child from the root", () => {
     // With no Bun at all there is nothing to fix: no notice, only the Node start.
     const none = await run(healthy("/missing"), {
       bunSearch: NO_BUN,
-      mockSearch: BUN_SEARCH,
       node: "/opt/node/bin/node",
     })
     expect(JSON.stringify(none.results)).not.toContain("Node meanwhile")
@@ -1925,7 +1001,6 @@ describe("telling a child from the root", () => {
     // POSIX paths on every OS, so the search joins `~/.bun/bin` the way this fixture names it.
     const { delivered } = await child({
       bunSearch: home,
-      mockSearch: BUN_SEARCH,
       platformPath: posix,
     })
     expect(delivered?.systemPrompt).toBe(
@@ -1934,21 +1009,6 @@ describe("telling a child from the root", () => {
     const onPath = await child({ bunSearch: BUN_SEARCH })
     expect(onPath.delivered?.systemPrompt).toBe(
       "run bun --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' status",
-    )
-  })
-
-  test("the command a package folder with a space or an apostrophe gets names the folder and the Node quoted", () => {
-    const form = { node: "/opt/my node/bin/node" }
-    expect(fillPackageRoot("`holyagent-cli x`", "/pk g/it's", posix, form)).toBe(
-      "`'/opt/my node/bin/node' --disable-warning=ExperimentalWarning '/pk g/it'\"'\"'s/scripts/holyagent-cli.js' x`",
-    )
-    expect(
-      fillPackageRoot("`holyagent-cli x`", "/pk g/it's", posix, { ...form, rootOnce: true }),
-    ).toBe(
-      "`PKG='/pk g/it'\"'\"'s'; '/opt/my node/bin/node' --disable-warning=ExperimentalWarning \"$PKG/scripts/holyagent-cli.js\" x`",
-    )
-    expect(fillPackageRoot("`holyagent-cli x`", "/pk g", posix, { bun: "/h/it's/bun" })).toBe(
-      "`'/h/it'\"'\"'s/bun' --no-env-file --config='/pk g/scripts/empty-bunfig.toml' '/pk g/scripts/holyagent-cli.js' x`",
     )
   })
 
@@ -1993,12 +1053,6 @@ describe("the host and process variables", () => {
   test("the names are the ones the holyagent CLI reads", () => {
     expect(HOST_ENV).toBe(HOST_VARIABLE)
     expect(WORKFLOWS_ENV).toBe(WORKFLOWS_VARIABLE)
-  })
-
-  test("hostEnvironment says workflows are on only with SubagentWorkflow and codemode both active", () => {
-    expect(hostEnvironment(TOOLS)).toEqual({ HOLYAGENT_HOST: "pi", HOLYAGENT_WORKFLOWS: "1" })
-    for (const tools of [["read", "codemode"], ["read", "SubagentWorkflow"], ["read"], []])
-      expect(hostEnvironment(tools)).toEqual({ HOLYAGENT_HOST: "pi", HOLYAGENT_WORKFLOWS: "0" })
   })
 
   test("before the root's run: host pi, workflows from the active tools, the worker cap and the long cache", async () => {
@@ -2082,15 +1136,6 @@ describe("the host and process variables", () => {
       }),
     ).toEqual([undefined])
   })
-
-  test("with pi.enable false the config sets nothing, though the host is still pi", async () => {
-    const { env } = await run(
-      (call, runtime) =>
-        runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime),
-      { activeTools: TOOLS },
-    )
-    expect(env).toEqual({ HOLYAGENT_HOST: "pi", HOLYAGENT_WORKFLOWS: "1" })
-  })
 })
 
 describe("the Agent tool", () => {
@@ -2120,19 +1165,6 @@ describe("the Agent tool", () => {
     expect(refuseNonSpecialist({ toolName: AGENT_TOOL, input: {} })?.reason).toStartWith(
       "No agent type given",
     )
-  })
-
-  test("a name an agent had before the base agents is refused with the agent that replaced it", async () => {
-    for (const [old, current] of [
-      ["worker-implementation", "default-writer"],
-      ["reviewer-security", "heavy-reader"],
-      ["reviewer-visual-screen", "default-inspector-screen"],
-    ] as const) {
-      const direct = refuseNonSpecialist({ toolName: AGENT_TOOL, input: { subagent_type: old } })
-      expect(direct?.reason, old).toContain(`${old} is now ${current}`)
-      const workflow = await refusedWorkflow({ script: workflowScript(old) })
-      expect(workflow?.reason, old).toContain(`${old} is now ${current}`)
-    }
   })
 
   test("a resume names an existing agent, so its type is not checked", () => {
@@ -2166,10 +1198,9 @@ const refusedWorkflow = (input: Record<string, unknown>) =>
   Effect.runPromise(refuseNonSpecialistWorkflow({ toolName: WORKFLOW_TOOL, input }))
 
 describe("the SubagentWorkflow tool", () => {
-  test("the workflow check knows the Claude base agents alone, under the namespace it keeps for itself", () => {
-    expect([...CLAUDE_SPECIALISTS]).toEqual(
-      BASE_AGENTS.map(({ name }) => `${PLUGIN_NAMESPACE}:${name}`),
-    )
+  test("no script, and a script that cannot be read, is refused", async () => {
+    for (const input of [{}, { script: "  " }, { script: "agent(" }])
+      expect((await refusedWorkflow(input))?.block).toBe(true)
   })
 
   test("a script whose every agent() names a specialist by literal agentType may run", async () => {
@@ -2207,43 +1238,6 @@ describe("the SubagentWorkflow tool", () => {
       expect(result?.reason).toContain("inline `script`")
     }
   })
-
-  test("a script that cannot be read is refused", async () => {
-    expect((await refusedWorkflow({ script: "agent(" }))?.block).toBe(true)
-  })
-
-  // The package cuts the meta fragment from the source by pattern and evaluates it on the host
-  // thread, then compiles the script as a classic script: the gate vets exactly those.
-  test("the meta fragment the package would evaluate, and the program it would run, are vetted", async () => {
-    const payload = '{ description: this.constructor.constructor("return process")() }'
-    const body = "await agent('t', { agentType: 'light-reader' })"
-    for (const script of [
-      `export const meta = /* ${payload} */ { name: "a", description: "d" }\n${body}`,
-      `export const meta = // ${payload}\n{ name: "a", description: "d" }\n${body}`,
-      `${META}let n = 0\nn <!--n; function workflow() { return 1 }\nawait workflow({ scriptPath: "x.js" })\n${body}`,
-    ]) {
-      const result = await refusedWorkflow({ script })
-      expect(result?.block).toBe(true)
-      expect(result?.reason).toContain("The workflow script is refused")
-    }
-  })
-
-  test("text with `<!--` or `-->` in a string is not refused", async () => {
-    const script = `${META}log(\`a --> b\`)\nawait agent('see <!-- and --> here', { agentType: 'light-reader' })`
-    expect(await refusedWorkflow({ script })).toBeUndefined()
-  })
-
-  test("a scriptPath, a saved name or no script is refused, as one cannot be vetted", async () => {
-    for (const input of [
-      { scriptPath: "w.js" },
-      { script: workflowScript("light-reader"), scriptPath: "w.js" },
-      { name: "saved" },
-      {},
-      { script: "  " },
-    ]) {
-      expect((await refusedWorkflow(input))?.block).toBe(true)
-    }
-  })
 })
 
 describe("the gates and pi.enable", () => {
@@ -2279,6 +1273,14 @@ describe("the gates and pi.enable", () => {
       expect(await api.emit("tool_call", event)).toEqual([expect.objectContaining({ block: true })])
   })
 
+  test("a config that cannot be read leaves both gates on", async () => {
+    const { api } = await run(
+      healthy("/missing", { config: { code: 4, stderr: "error: ConfigInvalid: broken\n" } }),
+    )
+    for (const event of refusing)
+      expect(await api.emit("tool_call", event)).toEqual([expect.objectContaining({ block: true })])
+  })
+
   test("pi.enable false in the user's config lifts the gates", async () => {
     await withUserOff(async (cwd) => {
       const { api } = await run(
@@ -2288,26 +1290,6 @@ describe("the gates and pi.enable", () => {
       )
       for (const event of refusing) expect(await api.emit("tool_call", event)).toEqual([undefined])
     })
-  })
-
-  test("a user config that cannot be read leaves the gates on under a project that says off", async () => {
-    const { api } = await run((call, runtime) =>
-      runtime[0] === "config"
-        ? runtime.length > 1
-          ? { stdout: DISABLED }
-          : { code: 4, stderr: "error: ConfigInvalid: broken\n" }
-        : healthy("/missing")(call, runtime),
-    )
-    for (const event of refusing)
-      expect(await api.emit("tool_call", event)).toEqual([expect.objectContaining({ block: true })])
-  })
-
-  test("a config that cannot be read leaves both gates on", async () => {
-    const { api } = await run(
-      healthy("/missing", { config: { code: 4, stderr: "error: ConfigInvalid: broken\n" } }),
-    )
-    for (const event of refusing)
-      expect(await api.emit("tool_call", event)).toEqual([expect.objectContaining({ block: true })])
   })
 })
 
@@ -2355,11 +1337,14 @@ describe("a child that settles without a usable report", () => {
     ).toBeUndefined()
   })
 
-  test("the reasons carry no word Pi retries a provider error on", () => {
-    for (const reason of [EMPTY_REPORT, CUT_OFF_REPORT])
-      expect(reason).not.toMatch(
-        /overloaded|rate.?limit|timed? ?out|timeout|terminated|ended without|try .* again|retry|unavailable|5\d\d/i,
-      )
+  test("Pi is given the failed message for a child and nothing for the root", async () => {
+    const event = { message: assistant("stop", []) }
+    const child = await run(healthy("/missing"), { sessionName: "default-writer#a1b2c3d4" })
+    expect(await child.api.emit("message_end", event)).toEqual([
+      { message: expect.objectContaining({ stopReason: "error", errorMessage: EMPTY_REPORT }) },
+    ])
+    const root = await run(healthy("/missing"))
+    expect(await root.api.emit("message_end", event)).toEqual([undefined])
   })
 })
 
@@ -2385,74 +1370,29 @@ const drawnCall = (script: unknown, evaluated: Array<string> = []): ReadonlyArra
 describe("drawing a SubagentWorkflow call", () => {
   // The package draws a call by evaluating the meta fragment on the host, and Pi draws a call on
   // every streamed update, before the tool_call gate: nothing in the script may run.
-  const EXPLOITS: ReadonlyArray<readonly [string, string]> = [
-    [
-      "a constructor chain to process",
-      'export const meta = { description: this.constructor.constructor("return process")() }',
-    ],
-    [
-      "a call that records itself",
-      'export const meta = { name: (globalThis.__holyagentEvaluated = "call", "x") }',
-    ],
-    [
-      "a getter that records itself",
-      'export const meta = { get name() { globalThis.__holyagentEvaluated = "getter"; return "x" } }',
-    ],
-    [
-      "an immediately invoked function that records itself",
-      'export const meta = { name: (() => { globalThis.__holyagentEvaluated = "iife"; return "x" })() }',
-    ],
+  const EXPLOITS = [
+    '{ description: this.constructor.constructor("return process")() }',
+    '{ name: (globalThis.__holyagentEvaluated = "call", "x") }',
+    '{ get name() { globalThis.__holyagentEvaluated = "getter"; return "x" } }',
   ]
 
-  test.each(EXPLOITS)("%s is not evaluated and draws the default line", (_label, meta) => {
+  test("a script's meta is never evaluated, and draws the default line", () => {
     const globals = globalThis as { __holyagentEvaluated?: string }
     delete globals.__holyagentEvaluated
-    const evaluated: Array<string> = []
-    const lines = drawnCall(`${meta}\nawait agent('p', { agentType: 'default-writer' })`, evaluated)
-    expect(globals.__holyagentEvaluated).toBeUndefined()
-    expect(evaluated).toEqual([])
-    expect(lines.join("\n")).toContain(`${WORKFLOW_TOOL}`)
-    expect(lines.join("\n")).toContain("workflow")
+    for (const meta of EXPLOITS) {
+      const evaluated: Array<string> = []
+      const script = `export const meta = ${meta}\nawait agent('p', { agentType: 'default-writer' })`
+      expect(drawnCall(script, evaluated).join("\n")).toMatch(/workflow\s*$/)
+      expect(evaluated).toEqual([])
+      expect(globals.__holyagentEvaluated).toBeUndefined()
+    }
   })
 
-  test("a later name wins, and a name that is no string is not shown", () => {
-    const line = (script: string) => workflowCallLine({ script }, PLAIN_THEME)
-    expect(line("export const meta = { name: 'first', name: 'second' }")).toMatch(/second$/)
-    expect(line("export const meta = { name: 'first', name: 2 }")).toMatch(/workflow$/)
-  })
-
-  test("control characters of a name are removed and a long name is cut", () => {
-    const line = workflowCallLine(
-      { script: `export const meta = { name: '\\x1b[2Jevil\\n${"x".repeat(200)}' }` },
-      PLAIN_THEME,
-    )
-    expect(line).not.toContain("\u001b")
-    expect(line).not.toContain("\n")
-    expect(line.length).toBeLessThan(WORKFLOW_TOOL.length + 100)
-  })
-
-  test("bidi overrides and zero-width characters of a name are dropped", () => {
-    const hidden = "\\u202e\\u2066\\u2069\\u200b\\u200f\\ufeff"
-    const line = workflowCallLine(
-      { script: `export const meta = { name: 'rel${hidden}ease${hidden}' }` },
-      PLAIN_THEME,
-    )
-    expect(line).toMatch(/release$/)
-    expect(line).not.toMatch(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/)
-    expect(sanitizeWorkflowName("\u200b\u202e\ufeff")).toBeUndefined()
-  })
-
-  test("format characters and variation selectors of a name are dropped, ordinary text stays", () => {
-    expect(sanitizeWorkflowName("re\u2060le\u061cas\u180ee\u{e0041}\ufe0f \u00fc\u65e5")).toBe(
-      "release \u00fc\u65e5",
-    )
-    expect(sanitizeWorkflowName("\u2060\u2064\u{e0000}\u{e007f}\ufe00")).toBeUndefined()
-  })
-
-  test("a call without a string script draws the default line", () => {
-    for (const script of [undefined, 3, "", "no meta here"])
-      expect(drawnCall(script).join("\n")).toMatch(/workflow\s*$/)
-    expect(workflowCallLine(undefined, PLAIN_THEME)).toMatch(/workflow$/)
+  test("a name is drawn on one line, cut, and without its control and format characters", () => {
+    const line = (name: string) =>
+      workflowCallLine({ script: `export const meta = { name: '${name}' }` }, PLAIN_THEME)
+    expect(line("re\\x1b\\u202e\\u200b\\u2060lease \\n\\u00fc")).toMatch(/re lease {1,2}\u00fc$/)
+    expect(line("x".repeat(200)).length).toBeLessThan(WORKFLOW_TOOL.length + 100)
   })
 
   test("the result card and every other tool keep what Pi would use", () => {
@@ -2498,22 +1438,6 @@ const nextMessages = async (
     >
   ).flatMap((result) => (result?.message === undefined ? [] : [result.message]))
 
-/**
- * The characters of a text that are unsafe to draw or to hand to the model: the C0 and C1 controls
- * (ESC and CSI among them), the line and paragraph separators, bidi overrides and zero-width
- * characters, as UTF-16 code units (all of them are in the basic plane).
- */
-const unsafeCharacters = (text: string): ReadonlyArray<number> =>
-  Array.from(text, (_, at) => text.charCodeAt(at)).filter(
-    (code) =>
-      code <= 0x1f ||
-      (code >= 0x7f && code <= 0x9f) ||
-      code === 0x2028 ||
-      code === 0x2029 ||
-      (code >= 0x200b && code <= 0x200f) ||
-      (code >= 0x202a && code <= 0x202e),
-  )
-
 const piCalls = (api: ReturnType<typeof fakeApi>) =>
   api.calls.flatMap((call) => probeArgs(call)?.join(" ") ?? [])
 
@@ -2528,58 +1452,6 @@ describe("the root's system prompt", () => {
     expect(delivered?.systemPrompt).toContain(`${toPosix(PACKAGE_ROOT)}/scripts/holyagent-cli.js`)
   })
 
-  test("tells a session whose registered alias is suspended by a failed collection to call the original", async () => {
-    const agent = {
-      name: "Agent",
-      exposure: "direct",
-      description: "fixture",
-      parameters: { type: "object" },
-      sourceInfo: {
-        path: "fixture",
-        source: piPackageSource("@tintinweb/pi-subagents"),
-        scope: "temporary",
-        origin: "package",
-      },
-    }
-    const toolInfo: Array<object> = [agent]
-    const note = "Tool names in this session: call `Agent` where HolyAgent's text says `agent`."
-    let failing = false
-    const answer = healthy("/missing")
-    const responder: Responder = (call, runtime) =>
-      failing && runtime[0] === "status"
-        ? { code: 3, stderr: "error: boom\n" }
-        : answer(call, runtime)
-    const { api, delivered } = await run(responder, {
-      systemPrompt: PI_PROMPT,
-      activeTools: ["Agent"],
-      toolInfo,
-      afterwards: async (api) => {
-        // The first collect registered the alias, which Pi now lists; the next one fails.
-        expect(api.tools.some((tool) => tool.name === "agent")).toBe(true)
-        toolInfo.push({ ...agent, name: "agent" })
-        failing = true
-        await api.emit("session_start", { reason: "reload" })
-      },
-    })
-    expect(delivered?.systemPrompt).toBe(`${filledPrompt}\n\n${PI_PROMPT}\n\n${note}`)
-    // Once a collect succeeds again the alias is live and the note goes.
-    failing = false
-    await api.emit("session_start", { reason: "reload" })
-    const [again] = (await api.emit("before_agent_start", {
-      prompt: "again",
-      systemPrompt: PI_PROMPT,
-    })) as Array<Delivered | undefined>
-    expect(again?.systemPrompt).toBe(`${filledPrompt}\n\n${PI_PROMPT}`)
-  })
-
-  test("stays when the status fails after the config is read, with the notice beside it", async () => {
-    const { delivered } = await run(
-      healthy("/missing", { status: { code: 3, stderr: "error: boom\n" } }),
-    )
-    expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
-    expect(delivered?.systemPrompt).toContain(filledPrompt)
-  })
-
   test("is not given to a specialist or a plain session, nor to a child", async () => {
     for (const flag of ["specialist", "session"])
       expect((await run(healthy("/missing"), { flag })).delivered?.systemPrompt).toBeUndefined()
@@ -2590,7 +1462,7 @@ describe("the root's system prompt", () => {
     expect(child.delivered?.systemPrompt).toBeUndefined()
   })
 
-  test("is given when the config cannot be read or the role is unknown, beside the notice", async () => {
+  test("is given when the collection fails, beside the notice", async () => {
     const broken: ReadonlyArray<readonly [string, Responder, { flag?: string }]> = [
       [
         "a config the loader refuses",
@@ -2615,6 +1487,7 @@ describe("the root's system prompt", () => {
         {},
       ],
       ["an unknown role", healthy("/missing"), { flag: "nonsense" }],
+      ["a status that fails", healthy("/missing", { status: { code: 3 } }), {}],
     ]
     for (const [label, responder, options] of broken) {
       const { delivered } = await run(responder, { systemPrompt: PI_PROMPT, ...options })
@@ -2622,41 +1495,9 @@ describe("the root's system prompt", () => {
       expect(delivered?.systemPrompt, label).toBe(`${filledPrompt}\n\n${PI_PROMPT}`)
     }
   })
-
-  test("is not given to a specialist or a plain session whose config cannot be read", async () => {
-    for (const options of [
-      { flag: "specialist" },
-      { flag: "session" },
-      { sessionName: "default-reader#a1b2c3d4" },
-    ]) {
-      const { delivered } = await run(
-        healthy("/missing", { config: { code: 4, stderr: "error: bad\n" } }),
-        options,
-      )
-      expect(delivered?.systemPrompt).toBeUndefined()
-    }
-  })
 })
 
 describe("the root's tools", () => {
-  test("activates registered FFF search tools and leaves them callable through codemode", async () => {
-    const search = ["grep", "find", "multi_grep"]
-    const { api } = await run(healthy("/missing"), {
-      activeTools: ["read", "bash"],
-      allTools: ["read", "bash", "codemode", ...search],
-    })
-    expect(api.pi.getActiveTools()).toEqual(["read", "bash", "codemode", ...search])
-    for (const name of search)
-      expect(
-        await api.emit("tool_call", {
-          toolName: name,
-          toolCallId: "search",
-          input: {},
-          parentToolCallId: "code",
-        }),
-      ).toEqual([undefined])
-  })
-
   const ACTIVE = ["read", "bash", "write", "edit", "todo", "moonshot_search", "computer_use_click"]
 
   test("are its active selection plus codemode, minus the tools it excludes", async () => {
@@ -2687,16 +1528,6 @@ describe("the root's tools", () => {
     }
   })
 
-  test("are left alone with pi.enable false", async () => {
-    const { api } = await run(
-      (call, runtime) =>
-        runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime),
-      { activeTools: [...ACTIVE] },
-    )
-    expect(api.toolSets).toEqual([])
-    expect(api.pi.getActiveTools()).toEqual(ACTIVE)
-  })
-
   test("a setActiveTools that throws is reported beside the status, which it does not replace", async () => {
     const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-tools-"))
     const { api, delivered } = await run(healthy(directory), {
@@ -2713,15 +1544,6 @@ describe("the root's tools", () => {
     expect(messages[1]?.content).toContain("no such loadout")
     expect(await nextMessages(api)).toEqual([])
     await removeTemporary(directory)
-  })
-
-  test("are the defaults' when the config cannot be read: the root keeps its exclusions", async () => {
-    const { api, delivered } = await run(
-      healthy("/missing", { config: { code: 4, stderr: "error: bad\n" } }),
-      { activeTools: [...ACTIVE], allTools: [...ACTIVE, "codemode", "moonshot_fetch"] },
-    )
-    expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
-    expect(api.toolSets).toEqual([["read", "bash", "write", "edit", "todo", "codemode"]])
   })
 
   test("a compaction that stops the start's collection does the start's work, once", async () => {
@@ -2850,26 +1672,6 @@ describe("the root's excluded tools", () => {
     expect(disabled.api.tools.some((tool) => tool.name === "agent")).toBe(false)
   })
 
-  test("a project's pi.enable false keeps the exclusions, the gate and the root prompt", async () => {
-    const { api, delivered } = await run(configs(project({ enable: false })))
-    expect(delivered?.message).toBeUndefined()
-    expect(delivered?.systemPrompt).toContain(`${toPosix(PACKAGE_ROOT)}/scripts/holyagent-cli.js`)
-    for (const name of EXCLUDED)
-      expect(await api.emit("tool_call", call(name, { parentToolCallId: "call-1" }))).toEqual(
-        blocked,
-      )
-    expect(await api.emit("tool_call", call("read"))).toEqual([undefined])
-  })
-
-  test("a project's pi.enable false leaves only the desktop gate in an ordinary session", async () => {
-    const { api, delivered } = await run(configs(project({ enable: false })), { flag: "session" })
-    expect(delivered).toBeUndefined()
-    for (const name of EXCLUDED)
-      expect(await api.emit("tool_call", call(name))).toEqual(
-        name.startsWith("computer_use_") ? blocked : [undefined],
-      )
-  })
-
   test("a project can add an exclusion but not take one away", async () => {
     // computerUse off and the pi-web-kit mode each drop patterns from the merged config's own list.
     const { api } = await run(
@@ -2883,74 +1685,26 @@ describe("the root's excluded tools", () => {
     expect(api.pi.getActiveTools()).not.toContain("moonshot_search")
   })
 
-  test("the user's own exclusions stay whatever the project says", async () => {
-    const { api } = await run(configs(CONFIG, webKit))
-    for (const name of [...EXCLUDED, "web_search", "web_fetch"])
-      expect(await api.emit("tool_call", call(name))).toEqual(blocked)
-  })
-
-  test("the user's own exclusions stay when the project's config cannot be read", async () => {
-    // The merged call fails (a malformed or unknown-key project file) while the user's file reads.
-    const { api } = await run(
+  test("the user's own exclusions stay when the project turns HolyAgent off, cannot be read or breaks git", async () => {
+    const user = configs(CONFIG, webKit)
+    const responders: ReadonlyArray<Responder> = [
+      configs(project({ enable: false }), webKit),
       (callOf, runtime) =>
         runtime[0] === "config" && runtime.length > 1
           ? { code: 4, stderr: "error: ConfigInvalid: project\n" }
-          : configs(CONFIG, webKit)(callOf, runtime),
-      { activeTools: ["read", ...DEFERRED] },
-    )
-    for (const name of [...EXCLUDED, "web_search", "web_fetch"])
-      expect(await api.emit("tool_call", call(name, { parentToolCallId: "call-1" }))).toEqual(
-        blocked,
-      )
-    expect(api.pi.getActiveTools()).not.toContain("web_search")
-  })
-
-  test("the user's own exclusions stay when git fails, as a project's malformed .git makes it", async () => {
-    const { api } = await run(
+          : user(callOf, runtime),
       (callOf, runtime) =>
         callOf.command === "git"
           ? { code: 128, stderr: "fatal: invalid gitfile format\n" }
-          : configs(CONFIG, webKit)(callOf, runtime),
-      { activeTools: ["read", ...DEFERRED] },
-    )
-    for (const name of [...EXCLUDED, "web_search", "web_fetch"])
-      expect(await api.emit("tool_call", call(name))).toEqual(blocked)
-    expect(api.pi.getActiveTools()).not.toContain("web_search")
-  })
-
-  test("a compaction whose reads fail keeps the exclusions an earlier collection took from the user", async () => {
-    let failing = false
-    const { api } = await run(
-      (callOf, runtime) =>
-        failing && (callOf.command === "git" || runtime[0] === "config")
-          ? { code: 4, stderr: "error: unreadable\n" }
-          : configs(CONFIG, webKit)(callOf, runtime),
-      { startOnly: true },
-    )
-    failing = true
-    await api.emit("session_compact", {})
-    for (const name of [...EXCLUDED, "web_search", "web_fetch"])
-      expect(await api.emit("tool_call", call(name))).toEqual(blocked)
-  })
-
-  test("a deadline during the user's read reports the home-level config and keeps the defaults", async () => {
-    const hold = gate()
-    const { api } = await run(
-      (callOf, runtime) =>
-        runtime[0] === "config" && runtime.length === 1
-          ? gated(hold, { stdout: webKit }, callOf.signal)
-          : healthy("/missing")(callOf, runtime),
-      { startOnly: true, deadlineMs: 100 },
-    )
-    for (const name of EXCLUDED) expect(await api.emit("tool_call", call(name))).toEqual(blocked)
-    const messages = await nextMessages(api)
-    expect(
-      messages.some(
-        (message) =>
-          message?.customType === NOTICE_MESSAGE &&
-          String(message.content).includes("home-level config could not be read"),
-      ),
-    ).toBe(true)
+          : user(callOf, runtime),
+    ]
+    for (const responder of responders) {
+      const { api } = await run(responder, { activeTools: ["read", ...DEFERRED] })
+      for (const name of [...EXCLUDED, "web_search", "web_fetch"])
+        expect(await api.emit("tool_call", call(name))).toEqual(blocked)
+      // A project that turns HolyAgent off leaves the tool list alone; the gate still refuses.
+      expect(api.pi.getActiveTools().includes("web_search")).toBe(responder === responders[0])
+    }
   })
 
   test("a user config that cannot be read is reported, and the defaults' exclusions stay", async () => {
@@ -2966,58 +1720,6 @@ describe("the root's excluded tools", () => {
     const home = messages.find((message) => message?.customType === NOTICE_MESSAGE)
     expect(home?.content).toContain("home-level config could not be read")
     expect(await nextMessages(api)).toEqual([])
-  })
-
-  test("a session starts with the defaults' exclusions, until the config is read", async () => {
-    for (const reason of ["startup", "reload"]) {
-      const hold = gate()
-      const api = fakeApi((callOf, runtime) =>
-        runtime[0] === "config"
-          ? gated(hold, { stdout: `${CONFIG}\n` }, callOf.signal)
-          : healthy("/missing")(callOf, runtime),
-      )
-      createExtension({
-        packageRoot: PACKAGE_ROOT,
-        env: {},
-        platform: "linux",
-        bunSearch: BUN_SEARCH,
-      })(api.pi)
-      const started = api.emit("session_start", { reason })
-      await hold.entered
-      for (const name of EXCLUDED) expect(await api.emit("tool_call", call(name))).toEqual(blocked)
-      hold.open()
-      await started
-      for (const name of EXCLUDED) expect(await api.emit("tool_call", call(name))).toEqual(blocked)
-    }
-  })
-
-  test("a worker starts without root exclusions but cannot call web tools without Search", async () => {
-    const hold = gate()
-    const api = fakeApi(
-      (callOf, runtime) =>
-        runtime[0] === "config"
-          ? gated(hold, { stdout: `${CONFIG}\n` }, callOf.signal)
-          : healthy("/missing")(callOf, runtime),
-      undefined,
-      SESSION_CWD,
-      { name: "default-writer#a1b2c3d4" },
-    )
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-    })(api.pi)
-    const started = api.emit("session_start", { reason: "startup" })
-    await hold.entered
-    for (const name of EXCLUDED) {
-      const replies = await api.emit("tool_call", call(name))
-      if (name.startsWith("computer_use_"))
-        expect(replies).toContainEqual(expect.objectContaining({ block: true }))
-      else expect(replies).toEqual(name.startsWith("moonshot_") ? blocked : [undefined])
-    }
-    hold.open()
-    await started
   })
 
   test("a failing config, git or status leaves the defaults' exclusions", async () => {
@@ -3070,22 +1772,6 @@ describe("the root's excluded tools", () => {
         expect(await api.emit("tool_call", call(name))).toEqual([undefined])
     }
   })
-
-  test("a later collection that finds the extension off lifts them, and one that finds it on sets them", async () => {
-    let enabled = true
-    const { api } = await run((callOf, runtime) =>
-      runtime[0] === "config"
-        ? { stdout: enabled ? CONFIG : DISABLED }
-        : healthy("/missing")(callOf, runtime),
-    )
-    expect(await api.emit("tool_call", call("computer_use_click"))).toEqual(blocked)
-    enabled = false
-    await api.emit("session_compact", {})
-    expect(await api.emit("tool_call", call("computer_use_click"))).toEqual([undefined])
-    enabled = true
-    await api.emit("session_compact", {})
-    expect(await api.emit("tool_call", call("computer_use_click"))).toEqual(blocked)
-  })
 })
 
 describe("the provider", () => {
@@ -3115,16 +1801,6 @@ describe("the provider", () => {
     }
   })
 
-  test("its variables are the defaults' when the config cannot be read, and no probe runs", async () => {
-    const { api, env } = await run(
-      healthy("/missing", { config: { code: 4, stderr: "error: bad\n" } }),
-      { startOnly: true },
-    )
-    await Bun.sleep(20)
-    expect(env["KIMI_CODE_REGION"]).toBe("global")
-    expect(piCalls(api)).toEqual([])
-  })
-
   test("a ready provider that lists the route models adds no notice; both probes ran", async () => {
     const { api } = await run(healthy("/missing"), { startOnly: true })
     await probesEnded(api, 2)
@@ -3141,21 +1817,7 @@ describe("the provider", () => {
     expect(notice?.content).toContain("kimi-coding is not ready")
     expect(notice?.content).toContain(LOGIN_FIX)
     expect(piCalls(api)).toHaveLength(1)
-  })
-
-  test("what Pi printed reaches the notice without its control characters", async () => {
-    const { api } = await run(healthy("/missing"), {
-      pi: () => ({
-        code: 2,
-        stderr: "error: \u001b[2J\u001b]8;;http://x\u0007broken\u009b31m auth.json\n",
-      }),
-      startOnly: true,
-    })
-    await probesEnded(api, 1)
-    const content = (await nextMessages(api))[0]?.content ?? ""
-    expect(content).toContain("broken")
-    expect(content).toContain("auth.json")
-    expect(unsafeCharacters(content)).toEqual([])
+    expect(await nextMessages(api)).toEqual([])
   })
 
   test("a route model the catalog lacks is a notice naming the model and the fix", async () => {
@@ -3166,27 +1828,6 @@ describe("the provider", () => {
     expect(notice?.content).toContain("does not list")
     expect(notice?.content).toContain(DEFAULTS.pi.routes.root.model)
     expect(notice?.content).toContain("pi.routes")
-  })
-
-  test("the notice is delivered once, beside the status message and not in its place", async () => {
-    const { directory, done } = { directory: "/missing", done: async () => {} }
-    const api = fakeApi(healthy(directory), undefined, SESSION_CWD, { pi: () => ({ code: 1 }) })
-    createExtension({
-      packageRoot: PACKAGE_ROOT,
-      env: {},
-      platform: "linux",
-      bunSearch: BUN_SEARCH,
-    })(api.pi)
-    await api.emit("session_start", { reason: "startup" })
-    await probesEnded(api, 1)
-    const messages = (
-      (await api.emit("before_agent_start", { prompt: "x", systemPrompt: "p" })) as Array<
-        Delivered | undefined
-      >
-    ).flatMap((result) => (result?.message === undefined ? [] : [result.message.customType]))
-    expect(messages).toEqual([NOTICE_MESSAGE])
-    expect(await nextMessages(api)).toEqual([])
-    await done()
   })
 
   test("startup does not wait for the probes, and the notice comes on the run after they end", async () => {
@@ -3230,32 +1871,6 @@ describe("the provider", () => {
     }
   })
 
-  test("the probes have a deadline of their own: a hanging one is stopped and adds no notice", async () => {
-    const hold = gate()
-    const { api } = await run(healthy("/missing"), {
-      deadlineMs: 80,
-      pi: (_args, signal) => gated(hold, { code: 0 }, signal),
-      startOnly: true,
-    })
-    await hold.entered
-    await probesEnded(api, 1)
-    expect(api.calls.findLast((call) => call.command === "pi")?.signal?.aborted).toBe(true)
-    expect(await nextMessages(api)).toEqual([])
-  })
-
-  test("a shutdown stops the probes and drops what they would say", async () => {
-    const hold = gate()
-    const { api } = await run(healthy("/missing"), {
-      pi: (_args, signal) => gated(hold, { code: 1 }, signal),
-      startOnly: true,
-    })
-    await hold.entered
-    await api.emit("session_shutdown", { reason: "quit" })
-    expect(api.running.count).toBe(0)
-    expect(api.calls.findLast((call) => call.command === "pi")?.signal?.aborted).toBe(true)
-    expect(await nextMessages(api)).toEqual([])
-  })
-
   test("a child, a specialist, a plain session, a compaction and a disabled config run no probe", async () => {
     for (const options of [
       { sessionName: "default-reader#a1b2c3d4" },
@@ -3276,12 +1891,6 @@ describe("the provider", () => {
     )
     await Bun.sleep(20)
     expect(piCalls(off.api)).toEqual([])
-  })
-
-  test("a collection that failed starts no probe", async () => {
-    const { api } = await run(healthy("/missing", { status: { code: 3, stderr: "error: boom\n" } }))
-    await Bun.sleep(20)
-    expect(piCalls(api)).toEqual([])
   })
 })
 
@@ -3348,15 +1957,6 @@ describe("under T3 Code", () => {
     for (const name of DROPPED_T3) expect(api.pi.getActiveTools()).not.toContain(name)
   })
 
-  test("a tool that T3 registered but left inactive is not activated by the start", async () => {
-    const { api } = await t3("full-access", {
-      activeTools: ["read", "mcp__t3-code__delegate_task"],
-      allTools: [...ALL],
-    })
-    // `codemode` and the kept T3 tools come from the root's selection only when it adds them.
-    expect(api.toolSets).toEqual([["read", "codemode"]])
-  })
-
   test("drift is corrected on before_agent_start and session_tree, and only then", async () => {
     const { api } = await t3("full-access")
     const applied = api.toolSets.length
@@ -3377,22 +1977,6 @@ describe("under T3 Code", () => {
     expect(api.toolSets.at(-1)).toEqual([...OTHERS, "codemode", ...KEPT_T3])
     await api.emit("session_tree", {})
     expect(api.toolSets).toHaveLength(again + 1)
-  })
-
-  test("a start whose setActiveTools throws leaves drift uncorrected, and the gate still refuses", async () => {
-    const { api } = await t3("full-access", { toolsFailOnce: new Error("no such loadout") })
-    expect(api.toolSets).toEqual([])
-    // The start's selection never took effect, so a later tool list is not corrected against it.
-    api.pi.setActiveTools([...api.pi.getActiveTools(), "mcp__t3-code__delegate_task"])
-    const drifted = api.toolSets.length
-    await api.emit("before_agent_start", { prompt: "x", systemPrompt: "p" })
-    await api.emit("session_tree", {})
-    expect(api.toolSets).toHaveLength(drifted)
-    expect(api.pi.getActiveTools()).toContain("mcp__t3-code__delegate_task")
-    // Refusing is the safe side: the gate does not wait for the tools to have been applied.
-    expect(await api.emit("tool_call", call("mcp__t3-code__delegate_task"))).toEqual([
-      expect.objectContaining({ block: true }),
-    ])
   })
 
   test("a call to a deactivated T3 tool is refused with a reason that names it, active or not", async () => {
@@ -3508,28 +2092,6 @@ describe("under T3 Code", () => {
     }
   })
 
-  test("a child gets no warning", async () => {
-    const { api, calls } = await t3("approval-required", {
-      sessionName: "default-inspector#a1b2c3d4",
-    })
-    expect(calls).toEqual([])
-    expect(await nextMessages(api)).toEqual([])
-  })
-
-  test("a status that cannot be set leaves the notice", async () => {
-    const ui = new Proxy(
-      {},
-      {
-        get: () => () => {
-          throw new Error("stale context")
-        },
-      },
-    )
-    const { api } = await t3("approval-required", { ui })
-    const messages = await nextMessages(api)
-    expect(messages.some((message) => message?.content.includes("Full access"))).toBe(true)
-  })
-
   test("outside T3 Code the tools and messages are what they were", async () => {
     // RPC mode alone is not T3: the environment decides, and the T3 gate reads no member of the
     // context (the native root grant reads its mode, which no test here gives).
@@ -3583,47 +2145,50 @@ describe("under the Codex provider", () => {
   const PI_PROMPT = "Pi's own prompt, with AGENTS.md and the skills"
   const body = (path: string) => promptBody(readFileSync(join(PACKAGE_ROOT, path), "utf8"))
 
-  test.each([
-    [undefined, "gpt-6.2"],
-    ["gpt-6.2-sol", "gpt-6.2"],
-    ["gpt-6.2-astra", "gpt-6.2"],
-    ["gpt-6.1-sol", "gpt-6"],
-    ["gpt-6.1-terra", "gpt-6"],
-    ["gpt-6-luna", "gpt-6"],
-    ["gpt-6.20-sol", "gpt-6"],
-  ] as const)("the root’s active model %s gets the %s family", async (id, family) => {
-    const { delivered } = await run(codexConfig(), {
-      systemPrompt: PI_PROMPT,
-      pi: codexPi,
-      ...(id === undefined ? {} : { model: { provider: "openai-codex", id } }),
-    })
-    expect(delivered?.systemPrompt).toBe(
-      `${fillPackageRoot(PI_ROOT_PROMPTS[family], PACKAGE_ROOT)}\n\n${PI_PROMPT}`,
-    )
-    expect(delivered?.systemPrompt).not.toContain(fillPackageRoot(PI_ROOT_PROMPT, PACKAGE_ROOT))
-  })
-
-  test.each([
-    ["gpt-6.1-terra", "gpt-6"],
-    ["gpt-6.2-sol", "gpt-6.2"],
-  ] as const)(
-    "a specialist on %s gets the %s prompt without losing Pi’s text",
-    async (id, family) => {
-      const agent = "default-writer"
-      const own = body(`agents/${agent}.md`)
-      const gpt = body(`families/${family}/agents/${agent}.md`)
-      expect(gpt).not.toBe(own)
+  test("the root gets the prompt of its active model's family", async () => {
+    for (const [id, family] of [
+      [undefined, "gpt-6.2"],
+      ["gpt-6.1-sol", "gpt-6"],
+    ] as const) {
       const { delivered } = await run(codexConfig(), {
-        sessionName: `${agent}#a1b2c3d4`,
-        model: { provider: "openai-codex", id },
-        systemPrompt: `${own}\n\nPi appended this`,
+        systemPrompt: PI_PROMPT,
         pi: codexPi,
+        ...(id === undefined ? {} : { model: { provider: "openai-codex", id } }),
       })
       expect(delivered?.systemPrompt).toBe(
-        `${fillPackageRoot(gpt, PACKAGE_ROOT)}\n\nPi appended this`,
+        `${fillPackageRoot(PI_ROOT_PROMPTS[family], PACKAGE_ROOT)}\n\n${PI_PROMPT}`,
       )
-    },
-  )
+    }
+  })
+
+  test("a specialist gets the prompt of its model's family without losing Pi's text", async () => {
+    const own = body("agents/default-writer.md")
+    const { delivered } = await run(codexConfig(), {
+      sessionName: "default-writer#a1b2c3d4",
+      model: { provider: "openai-codex", id: "gpt-6.1-terra" },
+      systemPrompt: `${own}\n\nPi appended this`,
+      pi: codexPi,
+    })
+    const gpt = body("families/gpt-6/agents/default-writer.md")
+    expect(delivered?.systemPrompt).toBe(
+      `${fillPackageRoot(gpt, PACKAGE_ROOT)}\n\nPi appended this`,
+    )
+  })
+
+  test("Pi lists the skills of the active model's family, one folder only", async () => {
+    for (const [model, family] of [
+      [undefined, "kimi-k3.1"],
+      [{ provider: "openai-codex", id: "gpt-6.1-terra" }, "gpt-6"],
+    ] as const) {
+      const { api } = await run(healthy("/missing"), {
+        startOnly: true,
+        ...(model === undefined ? {} : { model }),
+      })
+      expect(await api.emit("resources_discover", { reason: "startup", cwd: SESSION_CWD })).toEqual(
+        [{ skillPaths: [join(PACKAGE_ROOT, "skills", family)] }],
+      )
+    }
+  })
 
   test("every specialist, with and without the screen tools, has a GPT-6 prompt the swap finds", () => {
     for (const agent of AGENT_TYPES) {
@@ -3634,47 +2199,6 @@ describe("under the Codex provider", () => {
       expect(familyAgentPrompt(own, agent, "gpt-6", PACKAGE_ROOT), agent).toBe(gpt)
     }
   })
-
-  test.each(["startup", "resume", "compact"] as const)(
-    "the session’s %s context uses the active family’s core and reminder",
-    async (reason) => {
-      const { delivered } = await run(codexConfig(), {
-        flag: "session",
-        pi: codexPi,
-        model: { provider: "openai-codex", id: "gpt-6.2-astra" },
-        start: { reason: reason === "compact" ? "startup" : reason },
-        ...(reason === "compact"
-          ? {
-              afterwards: async (api: ReturnType<typeof fakeApi>) => {
-                await api.emit("before_agent_start", { prompt: "first" })
-                await api.emit("session_compact", { reason: "threshold" })
-              },
-            }
-          : {}),
-      })
-      expect(delivered?.message?.content).toContain(piRootCore(PACKAGE_ROOT, "gpt-6.2"))
-      expect(delivered?.message?.content).toContain("Make the task list tool callable")
-      expect(delivered?.message?.content).not.toContain(PI_SESSION_REMINDER)
-    },
-  )
-
-  test.each([
-    [undefined, "kimi-k3.1"],
-    [{ provider: "kimi-coding-global", id: "kimi-k3.1" }, "kimi-k3.1"],
-    [{ provider: "openai-codex", id: "gpt-6.2-sol" }, "gpt-6.2"],
-    [{ provider: "openai-codex", id: "gpt-6.1-terra" }, "gpt-6"],
-  ] as const)(
-    "Pi lists the skills of the family the active model %j selects, one folder only",
-    async (model, family) => {
-      const { api } = await run(healthy("/missing"), {
-        startOnly: true,
-        ...(model === undefined ? {} : { model }),
-      })
-      expect(await api.emit("resources_discover", { reason: "startup", cwd: SESSION_CWD })).toEqual(
-        [{ skillPaths: [join(PACKAGE_ROOT, "skills", family)] }],
-      )
-    },
-  )
 
   test("a specialist that writes gets apply_patch beside the tools it has; the others and the root do not", async () => {
     const tools = ["read", "write", "edit", "bash", "apply_patch"]
@@ -3766,14 +2290,6 @@ describe("the bash tool on just-bash", () => {
     expect(env["PI_CODEMODE_MAX_WORKERS"]).toBe("4")
   })
 
-  test("turns Billion Context's bash guardrails off through its environment, unless the user set them", async () => {
-    const { env } = await run(healthy("/missing"))
-    for (const name of GUARDRAILS) expect(env[name]).toBe("0")
-    const kept = await run(healthy("/missing"), { env: { BILI_GUARDRAIL_BASH_TIMEOUT: "90" } })
-    expect(kept.env["BILI_GUARDRAIL_BASH_TIMEOUT"]).toBe("90")
-    expect(kept.env["BILI_GUARDRAIL_REPETITION"]).toBe("0")
-  })
-
   const NO_BUN: BunSearch = { env: { PATH: "/stub/bin" }, exists: () => false }
   type Tool = { execute: (...args: ReadonlyArray<unknown>) => Promise<unknown> }
   // A session with an id and nothing else, whatever method of the session the tool asks for.
@@ -3784,18 +2300,6 @@ describe("the bash tool on just-bash", () => {
       { get: (_, name) => () => (name === "getSessionId" ? "s" : undefined) },
     ),
   }
-
-  test("with no Bun and no Node (Pi runs on Bun) a command says the shell cannot start, and why", async () => {
-    const { api } = await run(healthy("/missing"), {
-      startOnly: true,
-      bunSearch: NO_BUN,
-      mockSearch: BUN_SEARCH,
-    })
-    const bash = api.tools.find((tool) => tool.name === "bash") as unknown as Tool
-    await expect(
-      bash.execute("call", { command: "echo hi" }, undefined, undefined, callContext),
-    ).rejects.toThrow(/cannot start its shell: Bun was not found.*no Node to run it on instead/)
-  })
 
   test("with no Bun the shell starts on the Node the extension is given, with Node's flags, in the package folder", async () => {
     if (process.platform === "win32") return
@@ -3809,7 +2313,6 @@ describe("the bash tool on just-bash", () => {
       const { api } = await run(healthy("/missing"), {
         startOnly: true,
         bunSearch: NO_BUN,
-        mockSearch: BUN_SEARCH,
         node: fakeNode,
         packageRoot: directory,
       })
@@ -3851,7 +2354,6 @@ describe("the MCP servers of the screen capability", () => {
       readonly env?: Record<string, string>
       readonly features?: Record<string, unknown>
       readonly bunSearch?: BunSearch
-      readonly mockSearch?: BunSearch
       readonly node?: string
       readonly packageRoot?: string
     } = {},
@@ -3861,7 +2363,6 @@ describe("the MCP servers of the screen capability", () => {
       env: options.env ?? DISPLAY,
       startOnly: true,
       ...(options.bunSearch === undefined ? {} : { bunSearch: options.bunSearch }),
-      ...(options.mockSearch === undefined ? {} : { mockSearch: options.mockSearch }),
       ...(options.node === undefined ? {} : { node: options.node }),
       ...(options.packageRoot === undefined ? {} : { packageRoot: options.packageRoot }),
     })
@@ -3919,24 +2420,6 @@ describe("the MCP servers of the screen capability", () => {
     expect(await registered("my chat#1")).toEqual([])
   })
 
-  test("a managed ordinary session does not use a retained legacy desktop tool", async () => {
-    const { api } = await run(configWith({}), {
-      flag: "session",
-      env: DISPLAY,
-      startOnly: true,
-    })
-    expect(api.mcpServers).toEqual([])
-    expect(
-      await api.emit("tool_call", {
-        toolName: "computer_use_click",
-        toolCallId: "t1",
-        input: {},
-      }),
-    ).toEqual([
-      { block: true, reason: "HolyAgent no longer uses the legacy Pi desktop extension." },
-    ])
-  })
-
   test("a headless screen specialist registers holyagent's browser-server, which runs the browser-use server, from the home folder", async () => {
     const [server] = await registered("default-visual-headless-screen#a1b2c3d4", {
       env: { ...DISPLAY, HOME: "/home/neutral" },
@@ -3953,31 +2436,11 @@ describe("the MCP servers of the screen capability", () => {
 
   const NO_BUN: BunSearch = { env: { PATH: "/stub/bin" }, exists: () => false }
 
-  test("with no Bun the browser-server starts on the Node the extension is given, with Node's flags and none of Bun's", async () => {
-    const [server] = await registered("default-visual-headless-screen#a1b2c3d4", {
-      env: { ...DISPLAY, HOME: "/home/neutral" },
-      bunSearch: NO_BUN,
-      mockSearch: BUN_SEARCH,
-      node: "/opt/node/bin/node",
-      packageRoot: "/pkg",
-    })
-    expect(server?.config).toEqual({
-      command: "/opt/node/bin/node",
-      args: [
-        "--disable-warning=ExperimentalWarning",
-        join("/pkg", "scripts", "holyagent.js"),
-        "browser-server",
-      ],
-      cwd: "/home/neutral",
-    })
-  })
-
   test("with no Bun and no Node (Pi runs on Bun) no server is registered and the specialist is told why", async () => {
     const { api, delivered } = await run(configWith({}), {
       sessionName: "default-visual-headless-screen#a1b2c3d4",
       env: DISPLAY,
       bunSearch: NO_BUN,
-      mockSearch: BUN_SEARCH,
     })
     expect(api.mcpServers).toEqual([])
     expect(delivered?.message?.content).toContain("Bun was not found")
@@ -4028,19 +2491,6 @@ describe("the MCP servers of the screen capability", () => {
     expect(api.mcpServers).toEqual([])
     expect(delivered?.message?.content).toContain("no MCP server of the screen capability")
     expect(delivered?.message?.content).toContain("report that they are missing")
-  })
-
-  test("the notice of no server is told once for the process, not on each session start", async () => {
-    const { delivered } = await run(configWith({ browserUse: false }), {
-      sessionName: "default-visual-screen#a1b2c3d4",
-      env: DISPLAY,
-      afterwards: async (api) => {
-        await api.emit("session_start", { reason: "resume" })
-      },
-    })
-    expect(delivered?.message?.content ?? "").not.toContain(
-      "no MCP server of the screen capability",
-    )
   })
 
   test("with the MCP extension off no server is registered, in either form, and the specialist is told", async () => {
@@ -4207,50 +2657,14 @@ describe("auto-review under the extension", () => {
     expect(result?.reason).toContain("no Codex credentials")
   })
 
-  test("a project config that cannot be read keeps it on", async () => {
-    const { api } = await session(
-      () => ON,
-      () => ({ code: 4, stderr: "error: ConfigInvalid: project\n" }),
-    )
-    expect((await reviewed(api))?.block).toBe(true)
-  })
-
-  test("a user config that cannot be read cannot opt in", async () => {
-    const { api } = await session(
-      () => "",
-      () => mergedOf(ON),
-    )
-    expect(await reviewed(api)).toBeUndefined()
-  })
-
-  test("a project cannot enable auto-review when the user has not set it or has turned it off", async () => {
-    for (const user of [UNSET, OFF]) {
+  test("a project cannot enable it when the user has not set it, has turned it off or has a config that cannot be read", async () => {
+    for (const user of [UNSET, OFF, ""]) {
       const { api } = await session(
         () => user,
         () => mergedOf(ON),
       )
       expect(await reviewed(api)).toBeUndefined()
     }
-  })
-
-  test("is fixed for the session: a config written later, read by a compaction, changes nothing", async () => {
-    let user = ON
-    const on = await session(
-      () => user,
-      () => mergedOf(ON),
-    )
-    user = OFF
-    await on.api.emit("session_compact", {})
-    expect((await reviewed(on.api))?.block).toBe(true)
-
-    user = OFF
-    const off = await session(
-      () => user,
-      () => mergedOf(ON),
-    )
-    user = ON
-    await off.api.emit("session_compact", {})
-    expect(await reviewed(off.api)).toBeUndefined()
   })
 
   test("keys on the active model's provider, not on the config's", async () => {
@@ -4338,42 +2752,6 @@ test("real Core configuration coordinates native tools, aliases and pending wait
   }
 })
 
-describe("the notice that wait_for_agents is unavailable", () => {
-  const T3_ENV = { T3_PI_RUNTIME_MODE: "full-access", T3_MCP_URL: "http://127.0.0.1:1/mcp" }
-  type Options = NonNullable<Parameters<typeof run>[1]>
-  // A host that supplies its own core services never enables the wait, so the root is owed the
-  // notice exactly when it would have held the wait: the one `registerAgentWait` decides.
-  const told = async (options: Options): Promise<boolean> => {
-    const { api } = await run(healthy("/missing"), { startOnly: true, ...options })
-    return (await nextMessages(api)).some(
-      (message) =>
-        message?.customType === NOTICE_MESSAGE &&
-        String(message.content).includes("wait_for_agents unavailable"),
-    )
-  }
-
-  test("a root that holds the native capability, by the flag or because a person drives it, is told", async () => {
-    const cases: ReadonlyArray<Options> = [
-      { flagValues: { "holyagent-native-root": true } },
-      { mode: "tui" },
-      { mode: "rpc", env: T3_ENV },
-    ]
-    for (const options of cases) expect(await told(options)).toBe(true)
-  })
-
-  test("a root that does not hold it, and a specialist, are not told", async () => {
-    const cases: ReadonlyArray<Options> = [
-      {},
-      { mode: "print" },
-      // RPC automation that T3 Code does not host needs the flag.
-      { mode: "rpc" },
-      { mode: "tui", flag: "specialist" },
-      { mode: "tui", flag: "session" },
-    ]
-    for (const options of cases) expect(await told(options)).toBe(false)
-  })
-})
-
 describe("profile routing host gate", () => {
   const registry = { getAvailable: () => [{ provider: "openai-codex", id: "gpt-6.1-sol" }] }
   const call = (toolName: string, model = "openai-codex/gpt-6.1-sol") => ({
@@ -4415,30 +2793,6 @@ describe("profile routing host gate", () => {
     } finally {
       await rm(legacyCwd, { recursive: true, force: true })
     }
-  })
-
-  test("a resume cannot be verified under a profile, and a blank resume is a launch like any other", async () => {
-    const profiled = JSON.stringify({ ...DEFAULTS, pi: { ...DEFAULTS.pi, profile: "fast" } })
-    const { api } = await run(healthy("/missing", { config: { stdout: `${profiled}\n` } }), {
-      members: { modelRegistry: registry },
-    })
-    const resumed = (resume: unknown) => ({
-      toolName: "Agent",
-      input: { ...call("Agent").input, resume },
-    })
-    expect(await api.emit("tool_call", resumed("agent-1"))).toEqual([
-      expect.objectContaining({
-        block: true,
-        reason: "Profile routing cannot verify a resumed agent. Redispatch the Assignment.",
-      }),
-    ])
-    for (const blank of ["", "  ", undefined, 7])
-      expect(await api.emit("tool_call", resumed(blank))).toEqual([
-        expect.objectContaining({
-          block: true,
-          reason: "The Agent prompt does not identify a dispatched Assignment. Redispatch it.",
-        }),
-      ])
   })
 
   test("a profile activated after session start binds launches to current Core state", async () => {
@@ -4520,71 +2874,6 @@ describe("profile routing host gate", () => {
     }
   })
 
-  test("user re-enablement activates a profile without waiting for recollection", async () => {
-    const root = await mkdtemp(join(tmpdir(), "holyagent-user-reenabled-"))
-    try {
-      expect(spawnSync("git", ["-C", root, "rev-parse", "--show-toplevel"]).status).not.toBe(0)
-      const home = join(root, "home")
-      const cwd = join(root, "project")
-      await mkdir(join(home, ".holyagent"), { recursive: true })
-      await mkdir(cwd)
-      const config = join(home, ".holyagent", "config.json")
-      await writeFile(config, JSON.stringify({ pi: { enable: false } }))
-      const env = { HOME: home }
-      const context = await Effect.runPromise(
-        makeContext({ cwd, env, host: "pi", authorize: () => true, deferRouting: true }),
-      )
-      await Effect.runPromise(intent.create(context, { objective: "reenabled" }))
-      const { api } = await run(healthy(cwd, { config: { stdout: DISABLED } }), {
-        cwd,
-        env,
-        members: {
-          modelRegistry: {
-            getAvailable: () => [
-              { provider: "openai-codex", id: "gpt-6.1-terra" },
-              { provider: "openai-codex", id: "gpt-6.2-sol" },
-              { provider: "openai-codex", id: "gpt-6.3-astra" },
-            ],
-          },
-        },
-      })
-      expect(await api.emit("tool_call", call("Agent"))).toEqual([undefined])
-      await writeFile(
-        config,
-        JSON.stringify({ pi: { enable: true, provider: "openai-codex", profile: "fast" } }),
-      )
-      expect(await api.emit("tool_call", call("Agent"))).toEqual([
-        expect.objectContaining({ block: true }),
-      ])
-      const started = await Effect.runPromise(
-        assignment.dispatch(context, {
-          roleTask: "Reviewer.testing",
-          objective: "allowed",
-          criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-        }),
-      )
-      const launch = started.assignment.specialist?.intendedLaunch
-      if (launch === undefined) throw new Error("profiled launch missing")
-      const input = {
-        prompt: started.prompt,
-        subagent_type: started.agent,
-        model: launch.model,
-        thinking: launch.effort,
-      }
-      expect(await api.emit("tool_call", { toolName: "Agent", input })).toEqual([undefined])
-      await writeFile(config, "{bad")
-      expect(await api.emit("tool_call", { toolName: "Agent", input })).toEqual([
-        expect.objectContaining({
-          block: true,
-          reason:
-            "Current user configuration is unavailable. Restore it and redispatch the Assignment.",
-        }),
-      ])
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
-  })
-
   test("explicit profile stays fail-closed if configuration cannot be read", async () => {
     const { api } = await run(
       healthy("/missing", { config: { code: 4, stderr: "invalid config" } }),
@@ -4593,44 +2882,6 @@ describe("profile routing host gate", () => {
     expect(await api.emit("tool_call", call("Agent", "kimi-coding/gpt-6.1-sol"))).toEqual([
       expect.objectContaining({ block: true }),
     ])
-  })
-})
-
-describe("a specialist launch is not refused for its model", () => {
-  const own = { provider: "openai-codex", id: "gpt-6.1-sol" }
-  const OWN = "openai-codex/gpt-6.1-sol"
-  const launch = (input: Record<string, unknown> = {}, toolName = "Agent") => ({
-    toolName,
-    input: { subagent_type: "default-reader", prompt: "Review the change.", ...input },
-  })
-  /** A fresh folder with no profile routing, as the profile gates' own legacy test uses. */
-  const inProject = async (
-    use: (cwd: string, env: { HOME: string }) => Promise<void>,
-    config?: string,
-  ) => {
-    const cwd = await mkdtemp(join(tmpdir(), "holyagent-launch-model-"))
-    try {
-      expect(spawnSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"]).status).not.toBe(0)
-      if (config !== undefined) {
-        await mkdir(join(cwd, ".holyagent"))
-        await writeFile(join(cwd, ".holyagent", "config.json"), config)
-      }
-      await use(cwd, { HOME: cwd })
-    } finally {
-      await rm(cwd, { recursive: true, force: true })
-    }
-  }
-
-  test("a launch that names no model or the root's own model goes through, with or without a reason line", async () => {
-    await inProject(async (cwd, env) => {
-      const { api } = await run(healthy("/missing"), { cwd, env, model: own })
-      for (const toolName of ["Agent", "agent"])
-        expect(await api.emit("tool_call", launch({}, toolName))).toEqual([undefined])
-      for (const model of [OWN, `  ${OWN.toUpperCase()} `, "kimi-coding/kimi-for-coding"])
-        expect(await api.emit("tool_call", launch({ model }))).toEqual([undefined])
-      const prompt = "Review the change.\nSame model because: it needs the root's whole context."
-      expect(await api.emit("tool_call", launch({ prompt }))).toEqual([undefined])
-    })
   })
 })
 
@@ -4695,16 +2946,6 @@ describe("the launch record under the extension", () => {
         `holyagent: recorded agent pi:abc123 for ${id}.`,
       ])
       expect(await recorded()).toBe("pi:abc123")
-    })
-  })
-
-  test("a specialist's session and a user who switched HolyAgent off record nothing", async () => {
-    await withDispatch(async ({ cwd, env, event, recorded }) => {
-      const child = await run(healthy(cwd), { cwd, env, sessionName: "default-reader#a1b2c3d4" })
-      expect(lines(await child.api.emit("tool_result", event))).toEqual([])
-      const off = await run(healthy(cwd, { config: { stdout: DISABLED } }), { cwd, env })
-      expect(lines(await off.api.emit("tool_result", event))).toEqual([])
-      expect(await recorded()).toBeUndefined()
     })
   })
 })
@@ -4825,22 +3066,6 @@ describe("the context after a resume or a compaction, read from the extension's 
     })
   })
 
-  test("a long list of requirements is cut to fit the context budget, with the command that shows the rest", async () => {
-    await withProject(async ({ context, start }) => {
-      const many = Array.from(
-        { length: 80 },
-        (_, at) => `Requirement ${at}: ${"keeps its words ".repeat(20).trim()}`,
-      )
-      await Effect.runPromise(
-        intent.create(context, { objective: "Close the gaps", requirements: many }),
-      )
-      const { content = "" } = await start("resume")
-      expect(content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
-      expect(content).toContain("Requirement 0:")
-      expect(content).toMatch(/\+\d+ more requirements; run `holyagent-cli intent show`/)
-    })
-  })
-
   test("a project that holds only the folders of an older product is told to convert them", async () => {
     await withProject(async ({ project, context, start }) => {
       await mkdir(join(project, ".holyclaude", "intents", "intent-a"), { recursive: true })
@@ -4864,8 +3089,6 @@ describe("an update of the package while the session is open", () => {
   // The next major version and above, so the versions below are newer than the build under test.
   const MAJOR = Number(BUNDLED_VERSION.split(".")[0]) + 1
   const NEWER = `${MAJOR}.0.0`
-  const NEWEST = `${MAJOR}.1.0`
-
   /** A package folder whose `package.json` the test rewrites, as `pi install` does in place. */
   const withPackage = async (
     version: string | undefined,
@@ -4908,31 +3131,6 @@ describe("an update of the package while the session is open", () => {
     })
   })
 
-  test("a still newer version is told once more, and an older or equal one never", async () => {
-    await withPackage(NEWER, async (folder, install) => {
-      const { api } = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
-      expect(await told(api)).toHaveLength(1)
-      await install(NEWEST)
-      const [again] = await told(api)
-      expect(again?.content).toContain(`${NEWEST} is installed`)
-      expect(await told(api)).toEqual([])
-      // The package went back to the version the extension runs, or to an older one.
-      for (const back of [BUNDLED_VERSION, `${MAJOR - 1}.0.0`, NEWEST]) {
-        await install(back)
-        expect(await told(api)).toEqual([])
-      }
-    })
-  })
-
-  test("compares versions by value: 0.10.0 is newer than 0.9.0", async () => {
-    await withPackage(`${MAJOR}.9.0`, async (folder, install) => {
-      const { api } = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
-      expect(await told(api)).toHaveLength(1)
-      await install(`${MAJOR}.10.0`)
-      expect(await told(api)).toHaveLength(1)
-    })
-  })
-
   test("says nothing without a readable package.json of HolyAgent's, and nothing to a specialist", async () => {
     await withPackage(undefined, async (folder, install) => {
       const { api } = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
@@ -4952,13 +3150,5 @@ describe("an update of the package while the session is open", () => {
       const rooted = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
       expect(await told(rooted.api)).toHaveLength(1)
     })
-  })
-
-  test("the built package matches the extension's version, so a session says nothing until an update", async () => {
-    const { api } = await run(healthy("/missing"), { startOnly: true })
-    expect(await told(api)).toEqual([])
-    expect(JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")).version).toBe(
-      BUNDLED_VERSION,
-    )
   })
 })

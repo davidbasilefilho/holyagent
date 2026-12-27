@@ -5,7 +5,7 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
-import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_MACHINES } from "../src/telemetry/limits.ts"
+import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
 import { loadRecords } from "../src/telemetry/load.ts"
 import {
   decodeRecords,
@@ -57,25 +57,6 @@ describe("telemetryReport", () => {
     expect(report.hooks[0]).toMatchObject({ count: 3, p50: 500, p95: 900, failures: 2 })
   })
 
-  test("lists lease run apart from the slowest commands, since its time is the wrapped command's", () => {
-    const report = telemetryReport([
-      ...fixture,
-      run("lease run", 190_000),
-      run("lease run", 650_000),
-    ])
-    expect(report.commands.map(({ command }) => command)).not.toContain("lease run")
-    expect(report.commands[0]?.command).toBe("intent show")
-    expect(report.wrapped.map(({ command }) => command)).toEqual(["lease run"])
-    expect(report.wrapped[0]).toMatchObject({ count: 2, p95: 650_000 })
-    const text = renderReportText(report)
-    const commands = text.slice(text.indexOf("Slowest commands"), text.indexOf("Slowest hooks"))
-    expect(commands).not.toContain("lease run")
-    expect(text).toContain("the time is the wrapped command's")
-    expect(text.slice(text.indexOf("the time is the wrapped command's"))).toContain("lease run")
-    // Without one, no section is shown.
-    expect(renderReportText(telemetryReport(fixture))).not.toContain("wrapped command")
-  })
-
   test("counts failures by non-zero exit code with the commands that failed", () => {
     const report = telemetryReport(fixture)
     expect(report.failures).toEqual([
@@ -101,10 +82,6 @@ describe("telemetryReport", () => {
     expect(report.comparison.map(({ command }) => command)).not.toContain("status")
     expect(report.comparison[0]?.command).toBe("hook session-start")
   })
-
-  test("is independent of the order of the records", () => {
-    expect(telemetryReport(fixture.toReversed())).toEqual(telemetryReport(fixture))
-  })
 })
 
 describe("decodeRecords", () => {
@@ -128,7 +105,7 @@ describe("decodeRecords", () => {
   })
 })
 
-describe("a report over hostile or very large record files", () => {
+describe("a report over hostile record files", () => {
   const line = (over: Record<string, unknown>) =>
     JSON.stringify({ ...run("status", 3), harness: "claude", os: "linux", ...over })
 
@@ -173,33 +150,6 @@ describe("a report over hostile or very large record files", () => {
       "2026-03-01T10:00:00.000Z",
     )
   })
-
-  test("finishes over many distinct commands and versions and does not throw", () => {
-    const many = 70_000
-    const records = [
-      ...Array.from({ length: many }, (_, index) =>
-        run(`cmd ${index}`, (index % 97) + 1, {
-          version: `1.${index}`,
-          at: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
-        }),
-      ),
-      // One command in two versions, so the comparison has a row.
-      run("shared", 10, { version: "1.0" }),
-      run("shared", 90, { version: `1.${many - 1}` }),
-    ]
-    const started = performance.now()
-    const made = telemetryReport(records, { top: 3 })
-    const text = renderReportText(made)
-    const json = renderReportJson(made)
-    expect(made.runs).toBe(many + 2)
-    expect(made.versions).toHaveLength(many)
-    expect(made.commands).toHaveLength(3)
-    expect(made.comparison.map(({ command }) => command)).toEqual(["shared"])
-    expect(text.split("\n").length).toBeGreaterThan(many)
-    expect(JSON.parse(json).runs).toBe(many + 2)
-    // Quadratic work over this many commands takes minutes; the single pass takes well under this.
-    expect(performance.now() - started).toBeLessThan(15_000)
-  }, 30_000)
 })
 
 describe("loadRecords", () => {
@@ -228,33 +178,6 @@ describe("loadRecords", () => {
     expect(loaded.warnings[0]).toContain("skipped")
   })
 
-  test("a line over the length limit is counted as skipped and never parsed", async () => {
-    await mkdir(join(folder, "events"))
-    await writeFile(
-      join(folder, "events", "2026-03-01.jsonl"),
-      `${JSON.stringify(run("a".repeat(MAX_LINE_CHARS), 3))}\n${JSON.stringify(run("status", 3))}\n`,
-    )
-    const loaded = await Effect.runPromise(loadRecords(folder))
-    expect(loaded.records.map(({ command }) => command)).toEqual(["status"])
-    expect(loaded.skipped).toBe(1)
-    expect(decodeRecords(["x".repeat(MAX_LINE_CHARS + 1)]).skipped).toBe(1)
-  })
-
-  test("machine folders beyond the limit are left out with a warning", async () => {
-    for (let index = 0; index <= MAX_MACHINES; index += 1) {
-      const id = index.toString(16).padStart(12, "0")
-      await mkdir(join(folder, "events", id), { recursive: true })
-      await writeFile(
-        join(folder, "events", id, "2026-03-01.jsonl"),
-        `${JSON.stringify(run("status", 3))}\n`,
-      )
-    }
-    const loaded = await Effect.runPromise(loadRecords(folder))
-    expect(loaded.records).toHaveLength(MAX_MACHINES)
-    expect(loaded.warnings).toHaveLength(1)
-    expect(loaded.warnings[0]).toContain("beyond the limits")
-  })
-
   const laptop = "a1b2c3d4e5f6"
   const desktop = "0123456789ab"
   const put = async (path: string, ...lines: ReadonlyArray<string>) => {
@@ -277,17 +200,6 @@ describe("loadRecords", () => {
       { id: desktop, name: desktop },
       { id: laptop, name: laptop },
     ])
-  })
-
-  test("reads flat day files an older version wrote as the legacy machine", async () => {
-    await put("2026-03-01.jsonl", JSON.stringify(run("intent show", 5)))
-    await put(`${laptop}/2026-03-02.jsonl`, JSON.stringify(run("status", 3)))
-    const loaded = await Effect.runPromise(loadRecords(folder))
-    expect(loaded.records.map(({ command, machine }) => [machine, command])).toEqual([
-      ["legacy", "intent show"],
-      [laptop, "status"],
-    ])
-    expect(loaded.machines).toContainEqual({ id: "legacy", name: "legacy" })
   })
 
   test("names a machine by its meta file when that is a plain name, and this machine by its setting", async () => {

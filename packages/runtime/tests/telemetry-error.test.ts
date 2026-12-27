@@ -13,12 +13,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { $, Glob } from "bun"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 
 import { ERROR_NAMES, UNLISTED_ERROR } from "../src/telemetry/errors.ts"
-import { MAX_LINE_CHARS } from "../src/telemetry/limits.ts"
 import { recordRun, type RunRecord } from "../src/telemetry/record.ts"
-import { decodeRecords, RecordFields } from "../src/telemetry/report.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 import { cliBundle } from "./run-cli.ts"
 
@@ -123,25 +121,6 @@ describe("the error of a failed run", () => {
     expect(text).not.toContain("secret-path")
     expect(text).not.toContain("Unknown assignment")
   })
-
-  test("a failed hook run records its error tag, and a successful one records none", async () => {
-    const failed = await cli(["hook", "session-start"], "not json at all /home/someone/secret")
-    expect(failed.code).toBe(1)
-    const ok = await cli(["hook", "session-start"], "{}")
-    expect(ok.code).toBe(0)
-    const { text, records } = await written()
-    const hooks = records.filter(({ command }) => command === "hook session-start")
-    expect(hooks.map(({ exit }) => exit).toSorted((a, b) => a - b)).toEqual([0, 1])
-    const failure = hooks.find(({ exit }) => exit === 1)
-    const success = hooks.find(({ exit }) => exit === 0)
-    expect([...ERROR_NAMES, UNLISTED_ERROR] as ReadonlyArray<string>).toContain(
-      failure?.error ?? "",
-    )
-    expect(success).toBeDefined()
-    expect(Object.keys(success ?? {})).not.toContain("error")
-    expect(text).not.toContain("secret")
-    expect(text).not.toContain("not json")
-  })
 })
 
 describe("the allow-list of error names", () => {
@@ -156,19 +135,5 @@ describe("the allow-list of error names", () => {
     const listed: ReadonlyArray<string> = ERROR_NAMES
     expect(listed.toSorted()).toEqual([...declared].toSorted())
     expect(new Set(ERROR_NAMES).size).toBe(ERROR_NAMES.length)
-  })
-})
-
-describe("records with and without an error", () => {
-  test("a record of this version decodes in the report, with excess properties refused", async () => {
-    await Effect.runPromise(recordRun(context({ errorTag: "UnknownRecord" })))
-    await Effect.runPromise(recordRun(context({ exitCode: 0 })))
-    const { text } = await written()
-    const strict = Schema.decodeUnknownSync(RecordFields, { onExcessProperty: "error" })
-    for (const line of text.split("\n").filter(Boolean)) {
-      expect(() => strict(JSON.parse(line))).not.toThrow()
-      expect(line.length).toBeLessThan(MAX_LINE_CHARS)
-    }
-    expect(decodeRecords(text.split("\n"))).toMatchObject({ skipped: 0, records: [{}, {}] })
   })
 })

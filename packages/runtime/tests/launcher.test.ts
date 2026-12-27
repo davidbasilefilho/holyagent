@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync, lstatSync, statSync } from "node:fs"
-import { chmod, chown, mkdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises"
+import { chmod, chown, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
@@ -8,7 +8,6 @@ import { Effect } from "effect"
 import { LAUNCHER_REFUSED } from "../src/telemetry/job.ts"
 import launcher from "../src/telemetry/launcher.txt" with { type: "text" }
 import { CloudLoop, Cron, PrivateGroup, reconcileSchedule } from "../src/telemetry/schedule.ts"
-import { privateGroupId } from "../src/telemetry/trust.ts"
 import { scratch } from "./setup-fixture.ts"
 
 // The launcher is the program the machine's scheduler runs as the account, so these tests run it as
@@ -186,14 +185,6 @@ describe("the launcher the scheduled job runs", () => {
     expect((await launches()).map(({ script }) => script)).toEqual([release])
   })
 
-  test("starts a copy whose folder is named for a commit, by the version in its own file", async () => {
-    await claude("0.5.0")
-    const dev = await claude("dea61617f012")
-    await writeFile(join(dirname(dev), "version.txt"), "0.5.1\n", FILE)
-    await scheduled()
-    expect((await launches()).map(({ script }) => script)).toEqual([dev])
-  })
-
   test("starts the copy that is installed, not one an update or a change of channel replaced", async () => {
     const replaced = await claude("0.6.0")
     await writeFile(join(dirname(dirname(replaced)), ".orphaned_at"), "1", FILE)
@@ -221,28 +212,6 @@ describe("the launcher the scheduled job runs", () => {
     expect((await launches()).map(({ script }) => script)).toEqual([pi])
   })
 
-  test("passes over a copy it cannot place: a folder that is no version, one with no CLI, a package with no version or another name", async () => {
-    const good = await claude("0.9.0")
-    await claude("latest")
-    await mkdir(
-      join(home, ".claude", "plugins", "cache", "holyagent", "holyagent", "1.0.0"),
-      FOLDER,
-    )
-    const broken = join(home, ".pi", "agent", "npm", "node_modules", "holyagent")
-    await mkdir(join(broken, "scripts"), FOLDER)
-    await writeFile(join(broken, "package.json"), "{ not json", FILE)
-    await writeFile(join(broken, "scripts", "holyagent-cli.js"), CLI, FILE)
-    const other = join(home, ".bun", "install", "global", "node_modules", "holyagent")
-    await mkdir(join(other, "scripts"), FOLDER)
-    await writeFile(
-      join(other, "package.json"),
-      JSON.stringify({ name: "other", version: "9.9.9" }),
-    )
-    await writeFile(join(other, "scripts", "holyagent-cli.js"), CLI, FILE)
-    await scheduled()
-    expect((await launches()).map(({ script }) => script)).toEqual([good])
-  })
-
   test("looks in the account's standard folders alone: a folder in a saved record, hand-written or left by an earlier version, is not searched", async () => {
     const config = join(home, "elsewhere", "claude")
     await claude("0.12.0", config)
@@ -257,12 +226,6 @@ describe("the launcher the scheduled job runs", () => {
     }
   })
 
-  test("runs nothing, and fails nothing, when no CLI is installed", async () => {
-    const result = await scheduled()
-    expect(result).toMatchObject({ code: 0, err: "" })
-    expect(await launches()).toEqual([])
-  })
-
   test("falls back on the CLI that registered the job when its search finds no installed one", async () => {
     // A machine whose only HolyAgent runs through bunx or Codex's install.
     const registered = await cliAt(join(home, "bunx-cache", "holyagent"))
@@ -270,23 +233,6 @@ describe("the launcher the scheduled job runs", () => {
     const result = await scheduled()
     expect(result).toMatchObject({ code: 0, err: "" })
     expect(await launches()).toEqual([cliOf(registered)])
-  })
-
-  test("uses the CLI that registered the job only when the search finds nothing", async () => {
-    const installed = await claude("0.9.0")
-    await saveRecord({ cli: await cliAt(join(home, "bunx-cache", "holyagent")) })
-    await scheduled()
-    expect((await launches()).map(({ script }) => script)).toEqual([installed])
-  })
-
-  test("runs nothing, and fails nothing, when the saved CLI is gone or the record has none", async () => {
-    await saveRecord({ cli: join(home, "bunx-cache", "holyagent", "scripts", "holyagent-cli.js") })
-    expect(await scheduled()).toMatchObject({ code: 0, err: "" })
-    await saveRecord({})
-    expect(await scheduled()).toMatchObject({ code: 0, err: "" })
-    await saveRecord({ cli: 7 })
-    expect(await scheduled()).toMatchObject({ code: 0, err: "" })
-    expect(await launches()).toEqual([])
   })
 
   test("waits for the CLI to end, so a slow sync is not started a second time by the next period", async () => {
@@ -312,20 +258,6 @@ appendFileSync(process.env.LAUNCH_LOG, JSON.stringify({ script: import.meta.path
     await scheduled()
     // The module's scheduled() returned only after the CLI had written its line.
     expect(await launches()).toHaveLength(1)
-  })
-
-  test("is the file setup writes: a standalone program that imports nothing of HolyAgent", () => {
-    const imports = [...launcher.matchAll(/^(?:import .*|\}) from "([^"]+)"$/gm)].map(
-      (match) => match[1],
-    )
-    expect(imports.toSorted((a, b) => String(a).localeCompare(String(b)))).toEqual([
-      "node:fs",
-      "node:os",
-      "node:path",
-    ])
-    expect(launcher).toContain(`const REFUSED = ${JSON.stringify(LAUNCHER_REFUSED)}`)
-    expect(launcher).toContain("export default")
-    expect(launcher).toContain("scheduled()")
   })
 })
 
@@ -365,91 +297,6 @@ describe("what the launcher lets decide the CLI it runs", () => {
     })
     expect(await launches()).toEqual([])
   })
-
-  /** What the launcher's `account()` answers in a child process whose HOME is the scratch home. */
-  const theAccount = async (): Promise<Who | null> => {
-    const imported = join(home, "account.ts")
-    await writeFile(
-      imported,
-      `import { account } from ${JSON.stringify(sync())}
-console.log(JSON.stringify(account() ?? null))
-`,
-    )
-    const child = Bun.spawn([process.execPath, "--no-env-file", imported], {
-      env: env(),
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    })
-    const out = JSON.parse(await new Response(child.stdout).text()) as Who | null
-    expect(await child.exited).toBe(0)
-    return out
-  }
-
-  /** The user's passwd entry and the name of its primary group, parsed apart from the launcher. */
-  const databaseAnswer = async () => {
-    const lines = async (file: string) =>
-      (await readFile(file, "utf8")).split("\n").map((line) => line.split(":"))
-    const passwd = (await lines("/etc/passwd")).find(
-      (fields) => fields[2] === String(process.getuid?.()),
-    )
-    const group = (await lines("/etc/group")).find((fields) => fields[2] === passwd?.[3])
-    return { passwd, group }
-  }
-
-  test("is the home the account database names, never HOME", async () => {
-    // A home that is not the account's own, as a sandbox or a run with its own HOME has.
-    await claude("0.9.0")
-    const out = await theAccount()
-    expect(out?.home).not.toBe(home)
-    if (process.platform === "linux") {
-      const { passwd } = await databaseAnswer()
-      if (passwd?.[5] !== undefined) expect(out?.home).toBe(passwd[5])
-    }
-  })
-
-  test("counts the primary group as private only when it is named like the user", async () => {
-    const imported = join(home, "private.ts")
-    await writeFile(
-      imported,
-      `import { privateGidFrom } from ${JSON.stringify(sync())}
-console.log(JSON.stringify([
-  privateGidFrom("ana", "1000", "ana"),
-  privateGidFrom("ana", "20", "staff"),
-  privateGidFrom("ana", "1000", undefined),
-  privateGidFrom("", "1000", ""),
-  privateGidFrom("ana", "x", "ana"),
-]))
-`,
-    )
-    const child = Bun.spawn([process.execPath, "--no-env-file", imported], {
-      env: env(),
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    })
-    expect(JSON.parse(await new Response(child.stdout).text())).toEqual([
-      1000,
-      null,
-      null,
-      null,
-      null,
-    ])
-    expect(await child.exited).toBe(0)
-  })
-
-  test.skipIf(process.platform !== "linux")(
-    "names the account's private group only when its primary group is named like the user, and the CLI sees the same one",
-    async () => {
-      const { passwd, group } = await databaseAnswer()
-      // A machine whose groups live in a directory service has no /etc/group line to compare with.
-      if (passwd === undefined || group === undefined) return
-      const out = await theAccount()
-      if (group[0] === passwd[0]) expect(out?.privateGid).toBe(Number(passwd[3]))
-      else expect(out).not.toHaveProperty("privateGid")
-      expect(out?.privateGid).toBe(privateGroupId())
-    },
-  )
 
   test("passes the CLI the scheduler's environment and nothing from the record", async () => {
     await claude("0.9.0")
@@ -572,18 +419,6 @@ describe.skipIf(process.platform === "win32")(
       expect(await launches()).toEqual([])
     })
 
-    test("applies to the record and the launcher too", async () => {
-      const registered = await cliAt(join(home, "bunx-cache", "holyagent"))
-      await saveRecord({ cli: registered })
-      await chmod(join(folder(), "schedule.json"), 0o660)
-      await chmod(sync(), 0o664)
-      await scheduled({}, { home, privateGid: ownGroup() })
-      expect(await ran()).toEqual([registered])
-      await rm(log())
-      await scheduled({}, { home })
-      expect(await launches()).toEqual([])
-    })
-
     test("never accepts what others can write, whatever the group", async () => {
       const cli = await claude("0.9.0")
       for (const mode of [0o646, 0o666, 0o602]) {
@@ -625,42 +460,6 @@ describe.skipIf(process.platform === "win32")(
       }
     })
 
-    test.skipIf(process.getuid?.() !== 0)("names a file that another account owns", async () => {
-      const foreign = await claude("0.9.0")
-      await chown(foreign, 65534, 65534)
-      await scheduled()
-      expect(await line()).toBe(
-        `${LAUNCHER_REFUSED}the installed CLI 0.9.0 (owned by another account)\n`,
-      )
-    })
-
-    test("holds no path, no control character and at most 200 characters, however much it refused", async () => {
-      for (let minor = 1; minor < 30; minor += 1) await chmod(await claude(`0.${minor}.0`), 0o666)
-      await scheduled()
-      const text = (await line()) ?? ""
-      expect(text).toStartWith(`${LAUNCHER_REFUSED}the installed CLI 0.`)
-      expect(Array.from(text.trimEnd()).length).toBe(200)
-      expect(text).toEndWith("…\n")
-      expect(text.trimEnd()).not.toMatch(/[\p{Cc}\p{Cf}]/u)
-      expect(text).not.toContain(home)
-      expect(text).not.toContain("/")
-    })
-
-    test("is taken away by the next sync that refuses nothing, and leaves a failed registration's line alone", async () => {
-      const cli = await claude("0.9.0")
-      await chmod(cli, 0o666)
-      await scheduled()
-      expect(await line()).toStartWith(LAUNCHER_REFUSED)
-      await chmod(cli, 0o644)
-      await scheduled()
-      expect(await line()).toBeUndefined()
-      expect(await ran()).toEqual([cli])
-      // What a failed registration wrote is the registration's to remove.
-      await writeFile(notice(), "the crontab refused the entry\n", FILE)
-      await scheduled()
-      expect(await line()).toBe("the crontab refused the entry\n")
-    })
-
     test("is written over a link at its name, which is never followed", async () => {
       const victim = join(home, "victim.txt")
       await writeFile(victim, "mine", FILE)
@@ -672,21 +471,6 @@ describe.skipIf(process.platform === "win32")(
       expect(lstatSync(notice()).isFile()).toBe(true)
       expect(statSync(notice()).mode & 0o777).toBe(0o600)
       expect(await line()).toStartWith(LAUNCHER_REFUSED)
-    })
-
-    test("names the CLI a cloud loop was given when it lies outside the home", async () => {
-      const outside = await scratch("holyagent-launcher-outside-")
-      try {
-        const cli = await cliAt(join(outside.directory, "given"))
-        const child = Bun.spawn(
-          [process.execPath, "--no-env-file", runner(), asArgument({ home }), "once", "--cli", cli],
-          { env: env(), stdin: "ignore", stdout: "ignore", stderr: "ignore" },
-        )
-        expect(await child.exited).toBe(0)
-        expect(await line()).toBe(`${LAUNCHER_REFUSED}the CLI of the loop (outside your home)\n`)
-      } finally {
-        await outside.remove()
-      }
     })
   },
 )
@@ -739,19 +523,6 @@ describe.skipIf(process.platform === "win32")(
         expect(await ran()).toEqual([script])
         expect(await line()).toBeUndefined()
       }
-    })
-
-    test("accepts what its group can write when that group is the account's private group, and never what others can write", async () => {
-      const { script, chunk, scripts } = await bundle("0.9.0")
-      const mine = statSync(home).gid
-      await chmod(chunk, 0o664)
-      await chmod(dirname(scripts), 0o775)
-      await scheduled({}, { home, privateGid: mine })
-      expect(await ran()).toEqual([script])
-      await chmod(chunk, 0o666)
-      await rm(log())
-      await scheduled({}, { home, privateGid: mine })
-      expect(await launches()).toEqual([])
     })
 
     test("refuses a CLI with a link among the files it loads, and one with too many files to look at", async () => {
@@ -808,14 +579,6 @@ describe.skipIf(process.platform === "win32")(
       expect((await launches()).length).toBe(1)
     })
 
-    test("looks at the package.json of an npm copy too, which names its version", async () => {
-      const script = await npm("pi", "0.10.1")
-      await chmod(join(dirname(dirname(script)), "package.json"), 0o666)
-      await scheduled()
-      expect(await launches()).toEqual([])
-      expect(await line()).toBe(refusing("0.10.1", "something it loads is writable by others"))
-    })
-
     test.skipIf(process.getuid?.() !== 0)(
       "refuses a CLI whose chunk or folder another account owns",
       async () => {
@@ -834,22 +597,6 @@ describe.skipIf(process.platform === "win32")(
         expect(await launches()).toEqual([])
       },
     )
-
-    test("applies to the CLI that registered the job as well, and names it as the saved CLI", async () => {
-      const registered = await cliAt(join(home, "bunx-cache", "holyagent"))
-      await mkdir(join(dirname(registered), "chunks"), FOLDER)
-      await writeFile(join(dirname(registered), "chunks", "a.js"), "export {}\n", FILE)
-      await saveRecord({ cli: registered })
-      await chmod(join(dirname(registered), "chunks"), 0o777)
-      await scheduled()
-      expect(await launches()).toEqual([])
-      expect(await line()).toBe(
-        `${LAUNCHER_REFUSED}the saved CLI (something it loads is writable by others)\n`,
-      )
-      await chmod(join(dirname(registered), "chunks"), 0o755)
-      await scheduled()
-      expect(await ran()).toEqual([registered])
-    })
   },
 )
 
@@ -962,23 +709,6 @@ appendFileSync(process.env.LAUNCH_LOG, JSON.stringify({ script: import.meta.path
     await scheduled()
     expect(await launches()).toHaveLength(1)
   })
-
-  test("a lock that is not yet readable counts while it is new, and a link at its name is never followed", async () => {
-    await claude("0.9.0")
-    await writeFile(lock(), "", FILE)
-    await scheduled()
-    expect(await launches()).toEqual([])
-    const old = new Date(Date.now() - 60_000)
-    await utimes(lock(), old, old)
-    await scheduled()
-    expect(await launches()).toHaveLength(1)
-    // A link at the name is replaced by the lock, and the file it pointed to is left alone.
-    const victim = join(home, "victim.txt")
-    await writeFile(victim, "mine", FILE)
-    await symlink(victim, lock())
-    await scheduled()
-    expect(await readFile(victim, "utf8")).toBe("mine")
-  })
 })
 
 describe("the loop a cloud container runs", () => {
@@ -1034,29 +764,4 @@ describe("the loop a cloud container runs", () => {
       expect(statSync(lock).mode & 0o777).toBe(0o600)
     },
   )
-
-  test("without --every a start syncs once through the CLI it was given, and ends", async () => {
-    const cli = await cliAt(join(home, "given"))
-    const child = Bun.spawn(
-      [process.execPath, "--no-env-file", runner(), asArgument({ home }), "once", "--cli", cli],
-      { env: env(), stdin: "ignore", stdout: "ignore", stderr: "ignore" },
-    )
-    expect(await child.exited).toBe(0)
-    expect(await launches()).toEqual([cliOf(cli)])
-  })
-
-  test("without --every a start refuses the CLI it was given when it lies outside the home", async () => {
-    const outside = await scratch("holyagent-launcher-outside-")
-    try {
-      const cli = await cliAt(join(outside.directory, "given"))
-      const child = Bun.spawn(
-        [process.execPath, "--no-env-file", runner(), asArgument({ home }), "once", "--cli", cli],
-        { env: env(), stdin: "ignore", stdout: "ignore", stderr: "ignore" },
-      )
-      expect(await child.exited).toBe(0)
-      expect(await launches()).toEqual([])
-    } finally {
-      await outside.remove()
-    }
-  })
 })

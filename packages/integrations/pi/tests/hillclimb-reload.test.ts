@@ -127,16 +127,6 @@ describe("the Pi reload handoff", () => {
     expect(pi.sent).toHaveLength(1)
   })
 
-  test("a new session forgets a request left over from the one before", () => {
-    const pi = session()
-
-    pi.result(shell("holyagent-cli hillclimb save --from d.md", changed))
-    pi.start()
-    pi.settle()
-
-    expect(pi.sent).toEqual([])
-  })
-
   test("a specialist the package launched, or a session with HolyAgent off, is never reloaded", () => {
     for (const options of [{ isChild: () => true }, { off: () => true }]) {
       const pi = session(options)

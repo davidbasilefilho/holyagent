@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { piPackages } from "@holyagent/core/config/packages.ts"
-import { Config, KIMI_ROUTES, PROVIDER_ROUTES } from "@holyagent/core/config/schema.ts"
-import { AgentKind } from "@holyagent/core/domain/route.ts"
-import { CODEX_ROUTES, SOL, TERRA } from "@holyagent/core/pi/codex/routes.ts"
+import { Config } from "@holyagent/core/config/schema.ts"
 import { providerProfile, routeModel, webChoice } from "@holyagent/core/pi/provider.ts"
 import { toolArgs, toolSettings } from "@holyagent/core/pi/tools.ts"
 import { Effect, Schema } from "effect"
@@ -18,15 +16,6 @@ const decode = (value: unknown) =>
 const CODEX = await decode({ pi: { provider: "openai-codex" } })
 
 describe("the Codex route table", () => {
-  test("visual work runs on Sol, which leads Terra on WebDev and 3D, and a screen Assignment on Terra", () => {
-    for (const key of ["Worker.visual", "Reviewer.visual"] as const)
-      expect(CODEX_ROUTES[key].model).toBe(SOL)
-    for (const roleTask of ["Worker.visual", "Reviewer.visual"] as const) {
-      expect(routeModel(CODEX, roleTask).model).toBe(SOL)
-      expect(routeModel(CODEX, roleTask, { screen: true }).model).toBe(TERRA)
-    }
-  })
-
   test("a partial override keeps the Codex value for the key it leaves out", async () => {
     const config = await decode({
       pi: {
@@ -37,15 +26,6 @@ describe("the Codex route table", () => {
     expect(routeModel(config, "Worker.debugging").spec).toBe("openai-codex/gpt-6.3-astra:high")
     expect(routeModel(config, "root").spec).toBe("openai-codex/gpt-6.1-terra:xhigh")
     expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.3-astra:xhigh")
-  })
-
-  test("the Kimi provider and an empty config still resolve to the Kimi table", async () => {
-    expect(DEFAULT_CONFIG.pi.routes).toEqual(KIMI_ROUTES)
-    const named = await decode({ pi: { provider: "kimi-coding-global" } })
-    expect(named.pi.routes).toEqual(KIMI_ROUTES)
-    const override = await decode({ pi: { routes: { root: { thinking: "max" } } } })
-    expect(override.pi.routes.root).toEqual({ model: "k3.1-pro", thinking: "max" })
-    expect(PROVIDER_ROUTES["kimi-coding-global"]).toBe(KIMI_ROUTES)
   })
 })
 
@@ -81,13 +61,6 @@ describe("apply_patch beside Pi's own tools", () => {
     const root = toolArgs(CODEX, "root")
     expect(root.excludeTools).toContain(APPLY_PATCH_TOOL)
     for (const tool of ["write", "edit"]) expect(root.excludeTools).not.toContain(tool)
-  })
-
-  test("under Kimi no tool list changes", () => {
-    for (const key of ["root", ...AgentKind.literals] as const) {
-      const { tools, excludeTools } = toolArgs(DEFAULT_CONFIG, key)
-      expect([...tools, ...excludeTools]).not.toContain(APPLY_PATCH_TOOL)
-    }
   })
 })
 

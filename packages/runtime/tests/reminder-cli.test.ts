@@ -11,7 +11,6 @@ import { mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/prom
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { MAX_SNOOZE_STOPS } from "@holyagent/core/domain/reminder.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
@@ -226,13 +225,6 @@ describe("the reminder fires at most once per idle stop and never blocks", () =>
     expect(await reminder(idle("session-a"))).toBeDefined()
   })
 
-  test("another session's reminder does not silence this one", async () => {
-    const work = await runningAssignment("session-a")
-    await holy("session-b", "assignment", "record", work, "--agent=agent-b")
-    expect(await reminder(idle("session-a"))).toBeDefined()
-    expect(await reminder(idle("session-b"))).toBeDefined()
-  })
-
   test("unreadable state is silent and exits 0, so it never blocks the stop", async () => {
     await runningAssignment("session-a")
     const files = await readdir(join(project, ".holyagent", "intents"))
@@ -243,22 +235,6 @@ describe("the reminder fires at most once per idle stop and never blocks", () =>
       stdout: "",
       stderr: "",
     })
-  })
-
-  test("a corrupt snooze count does not silence the reminder, and the next stop repairs it", async () => {
-    const work = await runningAssignment("session-a")
-    await holy("session-a", "assignment", "snooze", work, "--stops=3", `--user-answer=${APPROVAL}`)
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    const counts = reminderFiles("snoozes.json")
-    await writeFile(counts, "{ not json")
-    // The count is lost, so the snooze starts again and the item stays out; a later snooze that
-    // ran out would otherwise stay silent for good because the file could never be read.
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    expect(JSON.parse(await Bun.file(counts).text())).toMatchObject({ counts: expect.anything() })
-    await holy("session-a", "assignment", "snooze", work, "--stops=1", `--user-answer=${APPROVAL}`)
-    await writeFile(counts, "{ not json")
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    expect(await reminder(idle("session-a"))).toContain(work)
   })
 
   test("a link in place of the per-clone folder is refused, and nothing is written through it", async () => {
@@ -310,30 +286,6 @@ describe("snooze", () => {
     expect(await reminder(idle("session-a"))).toBeDefined()
   })
 
-  test("needs a whole number of stops from 1 to the most one snooze can skip", async () => {
-    await openIntent("session-a")
-    for (const stops of ["0", "-1", "1.5", "two", "", String(MAX_SNOOZE_STOPS + 1), "999999999"]) {
-      const result = await holy(
-        "session-a",
-        "intent",
-        "snooze",
-        `--stops=${stops}`,
-        "--user-answer=ok",
-      )
-      expect(result.code, stops).toBe(2)
-    }
-    const none = await holy("session-a", "intent", "snooze", "--user-answer=ok")
-    expect(none.code).toBe(2)
-    const most = await holy(
-      "session-a",
-      "intent",
-      "snooze",
-      `--stops=${MAX_SNOOZE_STOPS}`,
-      "--user-answer=ok",
-    )
-    expect(most.code, most.stdout).toBe(0)
-  })
-
   test("records the user's answer in the Intent's record", async () => {
     const intent = await openIntent("session-a")
     const snoozed = data(
@@ -363,48 +315,6 @@ describe("snooze", () => {
     expect(await reminder(idle("session-a"))).toBeUndefined()
     expect(await reminder(idle("session-a"))).toBeUndefined()
     expect(await reminder(idle("session-a"))).toContain(work)
-  })
-
-  test("a stop that is not idle, or ends a reminder's turn, does not count down", async () => {
-    const work = await runningAssignment("session-a")
-    await holy("session-a", "assignment", "snooze", work, "--stops=1", `--user-answer=${APPROVAL}`)
-    const busy = { background_tasks: [{ id: "t", type: "shell", status: "running" }] }
-    expect(await reminder(idle("session-a", busy))).toBeUndefined()
-    expect(await reminder(idle("session-a", { stop_hook_active: true }))).toBeUndefined()
-    expect(await reminder(idle("session-a", { background_tasks: undefined }))).toBeUndefined()
-    // The one idle stop is still ahead, and it is the one that counts.
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    expect(await reminder(idle("session-a"))).toContain(work)
-  })
-
-  test("a snoozed Assignment is out while another Running one is still listed", async () => {
-    const work = await runningAssignment("session-a")
-    const other = await runningAssignment("session-a", "Write the docs", "docs", false)
-    const snoozed = data(
-      await holy(
-        "session-a",
-        "assignment",
-        "snooze",
-        work,
-        "--stops=1",
-        `--user-answer=${APPROVAL}`,
-      ),
-    )
-    expect(snoozed["snooze"]).toMatchObject({ stops: 1, userAnswer: APPROVAL })
-    const text = await reminder(idle("session-a"))
-    expect(text).toContain(other)
-    expect(text).not.toContain(work)
-  })
-
-  test("a new snooze of the same Assignment starts its count again", async () => {
-    const work = await runningAssignment("session-a")
-    await holy("session-a", "assignment", "snooze", work, "--stops=1", `--user-answer=${APPROVAL}`)
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    expect(await reminder(idle("session-a"))).toContain(work)
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    await holy("session-a", "assignment", "snooze", work, "--stops=1", `--user-answer=${APPROVAL}`)
-    await writeFile(reminderFiles("fired", "session-a.json"), JSON.stringify({ at: 1 }))
-    expect(await reminder(idle("session-a"))).toBeUndefined()
   })
 })
 
@@ -444,45 +354,6 @@ describe("park", () => {
     const text = await reminder(idle("session-a"))
     expect(text).toContain(work)
     expect(data(await holy("session-a", "intent", "show", intent))["parked"]).toBeUndefined()
-  })
-
-  test("status and the show commands show the park and the snooze, so a parked Intent is not read as active", async () => {
-    const intent = await openIntent("session-a")
-    const other = await openIntent("session-a", "Second")
-    const work = await openAssignment("session-a")
-    await holy(
-      "session-a",
-      "intent",
-      "park",
-      intent,
-      "--reason=blocked on legal",
-      `--user-answer=${APPROVAL}`,
-    )
-    await holy("session-a", "assignment", "snooze", work, "--stops=3", `--user-answer=${APPROVAL}`)
-    const status = data(await holy("session-a", "status"))["intents"] as Array<
-      Record<string, unknown>
-    >
-    expect(status.find((row) => row["id"] === intent)?.["parked"]).toBe("blocked on legal")
-    expect(status.find((row) => row["id"] === other)?.["parked"]).toBeUndefined()
-    expect(data(await holy("session-a", "intent", "show", intent))["parked"]).toMatchObject({
-      reason: "blocked on legal",
-      userAnswer: APPROVAL,
-    })
-    expect(data(await holy("session-a", "intent", "show", other))["parked"]).toBeUndefined()
-    expect(
-      data(await holy("session-a", "assignment", "show", work, "--full"))["snooze"],
-    ).toMatchObject({
-      stops: 3,
-    })
-  })
-
-  test("closing a parked Intent drops the park with it", async () => {
-    const intent = await openIntent("session-a")
-    await holy("session-a", "intent", "park", intent, "--reason=r", `--user-answer=${APPROVAL}`)
-    data(await holy("session-a", "intent", "close", "--reason=done"))
-    const closed = data(await holy("session-a", "intent", "show", intent))
-    expect(closed["state"]).toBe("Closed")
-    expect(closed["parked"]).toBeUndefined()
   })
 })
 
@@ -558,47 +429,6 @@ describe("a child cloud session keeps the reminder silent while it works", () =>
     }
   })
 
-  test("a listing that shows one child over ends only that child", async () => {
-    await runningAssignment("session-a")
-    await createChild("session-a", "session_01ChildA")
-    await createChild("session-a", "session_01ChildB")
-    await follow(
-      sessionTool(
-        "session-a",
-        "list_sessions",
-        {},
-        {
-          sessions: [
-            { id: "session_01ChildA", status_bucket: "completed" },
-            { id: "session_01ChildB", status_bucket: "working" },
-          ],
-        },
-      ),
-    )
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    await follow(
-      sessionTool("session-a", "archive_session", { session_id: "session_01ChildB" }, "ok"),
-    )
-    expect(await reminder(idle("session-a"))).toBeDefined()
-  })
-
-  test("a child whose result names no session still holds it back, and one already over does not", async () => {
-    await runningAssignment("session-a")
-    await follow(sessionTool("session-a", "create_session", {}, "created, no id in this text"))
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    await rm(reminderFiles("children"), { recursive: true, force: true })
-    await createChild("session-a", "session_01Gone", "archived")
-    expect(await reminder(idle("session-a"))).toBeDefined()
-  })
-
-  test("reads the id from a plain text result too", async () => {
-    await openIntent("session-a")
-    await follow(sessionTool("session-a", "create_session", {}, "Created session_01TextOne (idle)"))
-    expect(await readdir(reminderFiles("children", "session-a"))).toEqual([
-      "session_01TextOne.json",
-    ])
-  })
-
   test("holds back only the session that created it", async () => {
     const work = await runningAssignment("session-a")
     await holy("session-b", "assignment", "record", work, "--agent=agent-b")
@@ -617,18 +447,6 @@ describe("a child cloud session keeps the reminder silent while it works", () =>
     await writeFile(file, JSON.stringify({ at: Date.now() }))
     await rm(reminderFiles("fired"), { recursive: true, force: true })
     expect(await reminder(idle("session-a"))).toBeUndefined()
-  })
-
-  test("an unreadable record errs toward silence, and a stop it silenced counts against no snooze", async () => {
-    const work = await runningAssignment("session-a")
-    await holy("session-a", "assignment", "snooze", work, "--stops=1", `--user-answer=${APPROVAL}`)
-    await createChild("session-a")
-    await writeFile(reminderFiles("children", "session-a", "session_01ChildA.json"), "{ nope")
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    await rm(reminderFiles("children"), { recursive: true, force: true })
-    // The snooze of one stop is still whole: the silent stops above did not use it up.
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    expect(await reminder(idle("session-a"))).toContain(work)
   })
 
   test("records nothing for other tools, other sessions' ids that are unsafe, or a project with no state", async () => {

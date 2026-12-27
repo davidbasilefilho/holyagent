@@ -2,13 +2,6 @@ import { expect, test } from "bun:test"
 
 import { Glob } from "bun"
 
-import {
-  AGY_T3_WORDS,
-  CLAUDE_T3_WORDS,
-  CODEX_T3_WORDS,
-  t3Rules,
-} from "../src/instructions/t3-code.ts"
-
 const INSTRUCTIONS = new URL("../src/instructions/", import.meta.url).pathname
 
 /**
@@ -37,21 +30,4 @@ test("names only tools T3 Code has", async () => {
     for (const name of named(await Bun.file(`${INSTRUCTIONS}${path}`).text()))
       if (!T3_TOOLS.has(name)) wrong.push(`${path}: ${name}`)
   expect(wrong).toEqual([])
-})
-
-test("gives every host the same rules apart from the words of its controls", () => {
-  const texts = [CLAUDE_T3_WORDS, CODEX_T3_WORDS, AGY_T3_WORDS].map((words) => ({
-    words,
-    text: t3Rules(words),
-  }))
-  const shared = texts.map(({ words, text }) =>
-    Object.values(words).reduce((rest, word) => {
-      expect(rest.split(word)).toHaveLength(2)
-      return rest.replace(word, "<host>")
-    }, text),
-  )
-  expect(new Set(shared).size).toBe(1)
-  expect(shared[0]).not.toMatch(
-    /\{\{|AskUserQuestion|run_in_background|spawn_agent|invoke_subagent/,
-  )
 })

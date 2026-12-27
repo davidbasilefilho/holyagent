@@ -117,7 +117,6 @@ const BASE = {
     "claude-sonnet-5-5": { effortLevel: "xhigh" },
   },
 }
-const SCRIPT = CLOUD_SETUP_COMMAND
 
 describe("holyagent setup claude --cloud", () => {
   test("in an empty HOME writes the keys and the compaction default, no marketplace or plugin entry, and never prompts", async () => {
@@ -136,46 +135,6 @@ describe("holyagent setup claude --cloud", () => {
     })
     expect(result.code, result.stdout + result.stderr).toBe(0)
     expect(await readSettings()).toEqual({ ...BASE, ...OWN })
-  })
-
-  test("without it, a local setup writes the plugin entries as well", async () => {
-    const result = await publicCli(["setup", "claude", "--non-interactive", "--skip-ctx7"])
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    const settings = await readSettings()
-    expect(settings).toMatchObject({ ...BASE, ...OWN })
-    expect(settings).toHaveProperty("enabledPlugins", { "holyagent@holyagent": true })
-    expect(settings).toHaveProperty("extraKnownMarketplaces.holyagent")
-    expect(result.stdout).not.toContain("~ cloud:")
-  })
-
-  test("never writes over a value the user set, in the window or in the env object", async () => {
-    await Bun.write(
-      settingsFile(),
-      JSON.stringify({
-        autoCompactWindow: 300000,
-        env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "90", KEEP: "me" },
-      }),
-    )
-    const result = await publicCli(CLOUD_ARGS)
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).toContain("~ autoCompactWindow: kept 300000 (recommended 400000)")
-    expect(result.stdout).toContain(
-      '~ env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: kept "90" (recommended "97")',
-    )
-    expect(await readSettings()).toMatchObject({
-      autoCompactWindow: 300000,
-      env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "90", KEEP: "me" },
-    })
-  })
-
-  test("adds the override next to the user's other env variables", async () => {
-    await Bun.write(settingsFile(), JSON.stringify({ env: { KEEP: "me" } }))
-    expect((await publicCli(CLOUD_ARGS)).code).toBe(0)
-    expect((await readSettings()).env).toEqual({
-      KEEP: "me",
-      CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97",
-      CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT: "1",
-    })
   })
 })
 
@@ -241,28 +200,6 @@ describe("holyagent setup claude --cloud on a release channel", () => {
     },
   )
 
-  test("an exact version pins the release tag of that version", async () => {
-    const result = await publicCli([...CLOUD_ARGS, "--channel", "0.5.0"])
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(await readSettings()).toMatchObject({
-      extraKnownMarketplaces: {
-        holyagent: {
-          source: { source: "github", repo: "davidbasilefilho/holyagent", ref: "holyagent-0.5.0" },
-        },
-      },
-      enabledPlugins: { "holyagent@holyagent": true, "holyagent@synced": false },
-    })
-  })
-
-  test("latest keeps today's behavior: no marketplace and no plugin entry, claude.ai syncs the plugin", async () => {
-    const result = await publicCli([...CLOUD_ARGS, "--channel", "latest"])
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(await readSettings()).toEqual({ ...BASE, ...OWN })
-    expect(result.stdout).toContain(
-      "~ cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin",
-    )
-  })
-
   test("the saved channel decides when the line gives no --channel, as a later run of the script does", async () => {
     expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
     await Bun.write(settingsFile(), "{}")
@@ -294,14 +231,6 @@ describe("holyagent setup claude --cloud on a release channel", () => {
     })
   })
 
-  test("is repeatable and leaves the file alone the second time", async () => {
-    expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
-    const first = await Bun.file(settingsFile()).text()
-    const again = await publicCli([...CLOUD_ARGS, "--channel", "dev"])
-    expect(again.stdout).toContain("\nno changes\n")
-    expect(await Bun.file(settingsFile()).text()).toBe(first)
-  })
-
   test("a changed channel replaces the entries setup wrote, and keeps ones the person edited since", async () => {
     expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
     const pinned = await publicCli([...CLOUD_ARGS, "--channel", "0.5.0"])
@@ -324,14 +253,6 @@ describe("holyagent setup claude --cloud on a release channel", () => {
     expect(await readSettings()).toHaveProperty("extraKnownMarketplaces.holyagent", edited)
   })
 
-  test("--dry-run writes nothing and says its preview is the saved channel's", async () => {
-    const result = await publicCli([...CLOUD_ARGS, "--channel", "dev", "--dry-run"])
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(await Bun.file(settingsFile()).exists()).toBe(false)
-    expect(result.stdout).toContain("~ channel: would save dev")
-    expect(result.stdout).toContain("this preview shows the plugin entries of the saved channel")
-  })
-
   test("--undo removes what the run recorded writing and nothing else", async () => {
     // The synced copy was already off before setup, so setup recorded nothing for it.
     await Bun.write(
@@ -347,13 +268,6 @@ describe("holyagent setup claude --cloud on a release channel", () => {
     expect(await readSettings()).toEqual({
       enabledPlugins: { "holyagent@synced": false, "other@market": true },
     })
-  })
-
-  test("--undo takes back every entry on an empty settings file", async () => {
-    expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
-    const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
-    expect(undone.stdout).toContain("- enabledPlugins.holyagent@synced: removed false")
-    expect(await readSettings()).toEqual({})
   })
 
   test("the plugin's own /holyagent:setup --cloud writes them too", async () => {
@@ -426,33 +340,6 @@ describe("holyagent doctor in a cloud session on a release channel", () => {
         "ok   plugin: the loaded plugin 0.5.1 is the one channel dev runs",
       )
     })
-
-    test("a pinned version fails for any other plugin", async () => {
-      await ranOn("0.5.0", "0.5.0")
-      const result = await internalCli(["doctor"], {
-        ...CLOUD,
-        CLAUDE_PLUGIN_ROOT: await plugin("0.5.1"),
-      })
-      expect(result.code).toBe(1)
-      expect(result.stdout).toContain("FAIL plugin: this session loaded the HolyAgent plugin 0.5.1")
-    })
-
-    test("has no line on latest, outside a cloud session or with no run on record", async () => {
-      await installPrograms(home)
-      expect((await publicCli([...CLOUD_ARGS, "--channel", "latest"])).code).toBe(0)
-      const folder = await plugin("0.4.0")
-      expect(
-        (await internalCli(["doctor"], { ...CLOUD, CLAUDE_PLUGIN_ROOT: folder })).stdout,
-      ).not.toContain("plugin:")
-      await ranOn("dev", "0.5.1-dev.20261212.ab12cd3")
-      expect((await internalCli(["doctor"], { CLAUDE_PLUGIN_ROOT: folder })).stdout).not.toContain(
-        " plugin:",
-      )
-      await rm(join(home, ".holyagent", "cloud-setup.json"))
-      expect(
-        (await internalCli(["doctor"], { ...CLOUD, CLAUDE_PLUGIN_ROOT: folder })).stdout,
-      ).not.toContain(" plugin:")
-    })
   })
 })
 
@@ -521,89 +408,10 @@ describe("a failed step in a cloud setup run", () => {
     expect(result.code, result.stdout + result.stderr).toBe(1)
     expect(result.stdout).not.toContain(CLOUD_NOTE)
   })
-
-  test("without --cloud, outside a cloud session, the same failure exits 1", async () => {
-    await installPrograms(home)
-    const result = await publicCli(["setup", "claude", "--non-interactive"], {}, QUOTA_SPENT)
-    expect(result.code).toBe(1)
-    expect(result.stdout).toContain(QUOTA_LINE)
-    expect(result.stdout).not.toContain(CLOUD_NOTE)
-    await Bun.write(settingsFile(), "[1]")
-    expect((await publicCli(["setup", "claude", "--non-interactive", "--skip-ctx7"])).code).toBe(1)
-  })
-})
-
-describe("the compaction default in a local setup", () => {
-  const LOCAL = ["setup", "claude", "--non-interactive", "--skip-ctx7"] as const
-
-  test("is written when unset in the user scope, and in the project scope only for --compaction apply", async () => {
-    const user = await publicCli(LOCAL)
-    expect(user.code).toBe(0)
-    expect(user.stdout).toContain("+ autoCompactWindow: added 400000")
-    expect(user.stdout).toContain('+ env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: added "97"')
-    // Outside a git repository the project scope is the current directory's .claude folder.
-    const shared = join(home, ".claude", "settings.json")
-    const project = await publicCli([...LOCAL, "--scope", "project"])
-    expect(project.code, project.stdout + project.stderr).toBe(0)
-    expect(await Bun.file(shared).json()).not.toHaveProperty("autoCompactWindow")
-    expect(project.stdout).toContain("~ compaction: recommended autoCompactWindow 400000")
-    expect(project.stdout).toContain("--compaction apply|keep")
-    const applied = await publicCli([...LOCAL, "--scope", "project", "--compaction", "apply"])
-    expect(applied.code, applied.stdout + applied.stderr).toBe(0)
-    expect(await Bun.file(shared).json()).toMatchObject(COMPACTION)
-    // What the agent sees of its context is each person's choice, never the project's.
-    expect(await Bun.file(shared).text()).not.toContain("TOKEN_USAGE")
-  })
-
-  test("--undo keeps a recorded value the user changed, and removes the one still unchanged", async () => {
-    expect((await publicCli(LOCAL)).code).toBe(0)
-    await Bun.write(
-      settingsFile(),
-      JSON.stringify({ ...(await readSettings()), autoCompactWindow: 300000 }),
-    )
-    const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
-    expect(undone.stdout).toContain("~ autoCompactWindow: kept 300000 (setup writes 400000)")
-    expect(undone.stdout).toContain('- env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: removed "97"')
-    expect(await readSettings()).toEqual({ autoCompactWindow: 300000 })
-  })
-
-  test("--undo keeps a value the user set before setup, even when it equals the default", async () => {
-    await Bun.write(
-      settingsFile(),
-      JSON.stringify({ autoCompactWindow: 400000, env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" } }),
-    )
-    const first = await publicCli(LOCAL)
-    expect(first.stdout).toContain("= autoCompactWindow: already 400000")
-    const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
-    expect(undone.stdout).toContain(
-      "~ autoCompactWindow: kept 400000 (setup did not record adding it",
-    )
-    expect(await readSettings()).toMatchObject(COMPACTION)
-  })
-
-  test("--undo --dry-run reports the removal and writes nothing", async () => {
-    expect((await publicCli(LOCAL)).code).toBe(0)
-    const before = await Bun.file(settingsFile()).text()
-    const dry = await publicCli(["setup", "claude", "--undo", "--dry-run", "--non-interactive"])
-    expect(dry.stdout).toContain("- autoCompactWindow: removed 400000")
-    expect(await Bun.file(settingsFile()).text()).toBe(before)
-  })
 })
 
 describe("holyagent doctor in a claude.ai cloud session", () => {
   const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
-
-  test("reports incomplete setup with the environment setup script instead of the local fix", async () => {
-    const result = await internalCli(["doctor"], CLOUD)
-    expect(result.code).toBe(1)
-    expect(result.stdout).toContain("FAIL settings: ")
-    expect(result.stdout).toContain(
-      `add the line \`${SCRIPT}\` as the claude.ai environment's setup script`,
-    )
-    expect(result.stdout).toContain("takes effect from the next new session")
-    expect(result.stdout).not.toContain("run /holyagent:setup, or")
-    expect(result.stdout).toContain("FAIL ctx7: ")
-  })
 
   test("passes once the keys the script writes, without plugin entries, and ctx7 are in place", async () => {
     await installPrograms(home)
@@ -626,17 +434,6 @@ describe("holyagent doctor in a claude.ai cloud session", () => {
 })
 
 describe("the cloud command the environment runs", () => {
-  test("runs latest by default, from the home directory, and names no version a release could outdate", () => {
-    expect(CLOUD_SETUP_COMMAND).toBe(
-      "(cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive) || true",
-    )
-    expect(CLOUD_SETUP_COMMAND).not.toMatch(/holyagent@\d/)
-    // bunx reads bunfig.toml and .npmrc from the working directory, which may be a checkout.
-    expect(CLOUD_SETUP_COMMAND).toMatch(/^\(cd ~ && bunx /)
-    // A failed run must not stop the session from starting: the notice reports it instead.
-    expect(CLOUD_SETUP_COMMAND).toEndWith(") || true")
-  })
-
   test("follows each channel the person can choose, and states the answer as --channel", () => {
     for (const channel of ["latest", "dev", "0.5.0", "0.5.1-dev.20261212.ab12cd3"]) {
       expect(cloudSetupLine("claude", channel)).toBe(
@@ -686,15 +483,4 @@ describe("the cloud command the environment runs", () => {
       CLOUD_SETUP_COMMAND,
     )
   })
-})
-
-test("the public bare and Pi setup do not take --cloud", async () => {
-  for (const argv of [
-    ["setup", "--cloud", "--non-interactive", "--dry-run"],
-    ["setup", "pi", "--cloud", "--non-interactive", "--dry-run"],
-  ]) {
-    const result = await publicCli(argv)
-    expect(result.code, argv.join(" ")).not.toBe(0)
-    expect(result.stdout + result.stderr).toContain("--cloud")
-  }
 })

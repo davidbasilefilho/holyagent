@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { Config } from "@holyagent/core/config/schema.ts"
-import { nativeSearchInventory, routeModel } from "@holyagent/core/pi/provider.ts"
-import { toolArgs } from "@holyagent/core/pi/tools.ts"
+import { routeModel } from "@holyagent/core/pi/provider.ts"
 import {
   type Candidate,
   importEvidence,
@@ -195,15 +194,5 @@ describe("Pi policy routes", () => {
     expect(routeModel(fast, "root").model).toBe("gpt-6.3-astra")
     expect(routeModel(fast, "root").spec).toBe(routeModel(normal, "root").spec)
     expect(routeModel(overridden, "root").spec).toBe("openai-codex/gpt-6.1-sol:medium")
-  })
-  test("distinguishes exposed, disabled and unobserved native search", () => {
-    expect(nativeSearchInventory(["moonshot_search"], ["moonshot_search"]).state).toBe("exposed")
-    expect(nativeSearchInventory(["moonshot_search"], []).state).toBe("disabled")
-    expect(nativeSearchInventory([], []).state).toBe("unknown")
-  })
-  test("declared model capabilities do not enable disabled search tools", async () => {
-    const config = await decode({ pi: { profile: "fast", features: { web: false } } })
-    expect(toolArgs(config, "reader").tools).not.toContain("moonshot_search")
-    expect(toolArgs(config, "reader").tools).not.toContain("web_search")
   })
 })

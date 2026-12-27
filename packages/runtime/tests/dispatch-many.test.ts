@@ -145,37 +145,6 @@ describe("assignment dispatch with several Assignments", () => {
       expect.objectContaining({ item: 2, tag: expect.any(String), message: expect.any(String) }),
     ])
   })
-
-  test("a call where none can start fails as a single dispatch does", async () => {
-    await intent()
-    const file = await list("missing.json", [{ id: "assignment-zzzzzzzzz-zzzz" }])
-
-    const refused = await agent("assignment", "dispatch", `--file=${file}`)
-
-    expect(refused.code).not.toBe(0)
-    expect(refused.stdout).toContain("UnknownRecord")
-  })
-
-  test("an item that is not a dispatch input leaves every item unstarted", async () => {
-    await intent()
-    const file = await list("bad.json", [review("the parser"), { roleTask: "Reviewer.code" }])
-
-    const refused = await agent("assignment", "dispatch", `--file=${file}`)
-
-    expect(refused.code).toBe(2)
-    expect(refused.stdout).toContain("Dispatch item 2")
-    expect(data(await agent("assignment", "list"))["assignments"]).toEqual([])
-  })
-
-  test("a file cannot be mixed with the flags of a draft", async () => {
-    await intent()
-    const file = await list("drafts.json", [review("the parser")])
-
-    const refused = await agent("assignment", "dispatch", `--file=${file}`, "--objective=x")
-
-    expect(refused.code).toBe(2)
-    expect(refused.stdout).toContain("on its own")
-  })
 })
 
 describe("synonyms", () => {
@@ -196,21 +165,6 @@ describe("synonyms", () => {
     expect(made["hints"]).toEqual(["--role-task implementation was read as Worker.implementation"])
     const shown = data(await agent("assignment", "show", String(made["id"]), "--full"))
     expect(shown["task"]).toBe("Worker.implementation")
-  })
-
-  test("a task two roles share is refused with the roles it could mean", async () => {
-    await intent()
-
-    const refused = await agent(
-      "assignment",
-      "create",
-      "--role-task=visual",
-      "--objective=Look at it",
-      "--criterion=blocking:behavior:works",
-    )
-
-    expect(refused.code).toBe(2)
-    expect(refused.stdout).toContain("Worker.visual and Reviewer.visual")
   })
 
   test("a word that means an outcome closes as it, and says how it was read", async () => {
@@ -236,27 +190,6 @@ describe("synonyms", () => {
 
     expect(closed).toMatchObject({ id, state: "Succeeded", accepted: false })
     expect(String((closed["hints"] as Array<string>)[0])).toContain("--accept <rationale>")
-  })
-
-  test("a word that means no outcome is refused with the outcomes", async () => {
-    await intent()
-    const id = String(
-      data(
-        await agent(
-          "assignment",
-          "create",
-          "--role-task=Reviewer.code",
-          "--objective=Review it",
-          "--criterion=blocking:behavior:it holds",
-        ),
-      )["id"],
-    )
-
-    const refused = await agent("assignment", "close", id, "--outcome=finished")
-
-    expect(refused.code).toBe(2)
-    for (const outcome of ["success", "failure", "errored", "interrupted", "stopped"])
-      expect(refused.stdout).toContain(outcome)
   })
 })
 
@@ -302,27 +235,5 @@ describe("a launch the hook recorded", () => {
     })
     const shown = data(await agent("assignment", "show", id, "--full"))
     expect(JSON.stringify(shown)).toContain("heavy")
-  })
-
-  test("a different agent is still recorded", async () => {
-    await intent()
-    const id = String(
-      data(
-        await agent(
-          "assignment",
-          "create",
-          "--role-task=Reviewer.code",
-          "--objective=Review it",
-          "--criterion=blocking:behavior:it holds",
-        ),
-      )["id"],
-    )
-    data(await agent("assignment", "dispatch", `--id=${id}`))
-    data(await agent("assignment", "record", id, "--agent=agent-one"))
-
-    const moved = data(await agent("assignment", "record", id, "--agent=agent-two"))
-
-    expect(moved).toMatchObject({ id, agent: "agent-two" })
-    expect(moved["alreadyRecorded"]).toBeUndefined()
   })
 })

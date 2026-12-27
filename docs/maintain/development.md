@@ -186,37 +186,13 @@ It covers the workflows' actions, the mise tools, `packages/core/src/config/pi-p
 
 **Packages for Pi.** Setup passes Pi the range from `pi-packages.json`. On a command line the caret is left out (`2`, `0.6`, `0.0.5`), because `cmd.exe` treats `^` as an escape, and it means the same range. An installed package is accepted when its source names the range, that floor or an exact release inside it. The npm server of the `browser-use` capability (`@opencode/browse`) is in the table too, but Pi does not install it: it runs with `npx` from the public registry. Its headless form comes from PyPI, through `uvx --no-config`.
 
-**The Pi used for development** (`@earendil-works/pi-coding-agent`) is not in that table. It moves with `bun.lock`. No code compares its version: the extension asks the host for each feature it needs (`packages/integrations/pi/src/host-features.ts`) and does without the ones that are missing. After it moves, [record the fixtures again](#re-recording-the-pi-fixtures).
+**The Pi used for development** (`@earendil-works/pi-coding-agent`) is not in that table. It moves with `bun.lock`. No code compares its version: the extension asks the host for each feature it needs (`packages/integrations/pi/src/host-features.ts`) and does without the ones that are missing.
 
 ### `mise.lock`
 
 It holds each tool's version, download address and checksum for the platforms in `lockfile_platforms` of `mise.toml`: `linux-x64`, `macos-arm64` and `windows-x64`, the ones CI runs on. If CI gets another platform, add it there, or its install fails.
 
 On any other machine, such as `linux-arm64`, `mise install` adds entries of its own. Leave them out of your commit.
-
-### Re-recording the Pi fixtures
-
-When an update moves Pi, the test `packages/integrations/pi/tests/contract.test.ts` fails and tells you to record again. It ties the Pi events HolyAgent relies on to the version they were written for.
-
-1. Run both recorders:
-
-   ```sh
-   bun packages/integrations/pi/tests/fixtures/record.ts
-   bun packages/integrations/pi/tests/fixtures/t3/record.ts
-   ```
-
-2. Read the diff of `packages/integrations/pi/tests/fixtures/`. Only the version in the headers should change. Anything else is an event that Pi changed.
-3. Run `mise run check` and `mise run test`. A type error in `record.ts`, or a failing assertion, means that Pi changed something HolyAgent has to adapt to. Change `record.ts` to the new types and fix the code, then record.
-
-Do not edit the JSONL files by hand. The test fails when one differs from what the recorder writes.
-
-**These are not recordings of a real Pi.** The recorders build each event from Pi's exported types, so a renamed field fails the type check. Two events, `before_agent_start` and `session_compact`, are checked only for the fields we use. Nothing starts Pi, and the tests cover:
-
-- the extension's events, through the extension's own handlers;
-- the stream of a JSON-mode run, through `failedFinalMessage` and `assignmentStatusOf`, with a small reader in the test, because the real one is in `@tintinweb/pi-subagents`;
-- the UI requests of RPC mode, only by the shape of their fields.
-
-The files in `fixtures/t3/` do the same for T3 Code driving `pi --mode rpc`, and `t3-rpc.test.ts` replays them. That test runs the real extension at each access mode and checks that it uses only the UI calls T3 can show: `select`, `confirm`, `input`, `editor`, `notify` and `setStatus`. Below Full access the only call is the `setStatus` warning. One fixture, where a specialist finishes late and starts a new turn, only documents an assumption, because the tests run neither T3 Code nor `@tintinweb/pi-subagents`.
 
 ## Git hooks
 
@@ -234,7 +210,7 @@ The hooks fix and check what you commit. `bun install` sets them up in this clon
 
 - **No warnings.** The lint is type-aware and allows zero. Rules such as `no-floating-promises` catch what the type checker accepts, for example a promise nobody waits for.
 - **Effect in the runtime.** In `packages/runtime/src` the lint refuses `async`, `await`, `new Promise`, `try`/`catch` and `Promise` statics. Failures are tagged Effect errors there, and `Effect.runPromise` is for integration boundaries. The generators under `packages/integrations/` use plain async code.
-- **One way to start a process.** Runtime and CLI code uses `spawnProcess` or `spawnProcessSync` from `packages/core/src/platform/process.ts`, so it also works on Node. Scripts and tests use the Bun Shell, `$` from `bun`. The lint refuses `child_process`, `Bun.spawn`, and `spawn` from `bun` everywhere else. The few files that must spawn directly are in the last `overrides` entry of `.oxlintrc.json` and, with a count and a reason, in `scripts/source-policy.test.ts`. The two lists must agree, and they should only shrink. The lint reads names, so it misses a spawn through an alias. It stops a slip, not someone who wants a way around it.
+- **One way to start a process.** Runtime and CLI code uses `spawnProcess` or `spawnProcessSync` from `packages/core/src/platform/process.ts`, so it also works on Node. Scripts and tests use the Bun Shell, `$` from `bun`. The lint refuses `child_process`, `Bun.spawn`, and `spawn` from `bun` everywhere else. The few files that must spawn directly are in the last `overrides` entry of `.oxlintrc.json` and, with a reason, in `scripts/source-policy.test.ts`. The two lists must agree, and they should only shrink. The lint reads names, so it misses a spawn through an alias. It stops a slip, not someone who wants a way around it.
 - **JSDoc on what you export.** It covers functions, classes, methods, interfaces, types, enums and variables. Bun has no rule of its own for this, so it comes from `eslint-plugin-jsdoc`.
 - **ES2026.** The target is `ES2026`, not `ESNext`, which would also allow proposals no runtime ships. Bun has the whole ES2026 library. Node 22.13 lacks most of it, so [code that runs on Node](#code-that-runs-on-node) cannot use it.
 - **Format.** No semicolons, 100 columns, sorted imports and `package.json` keys, and `bracketSameLine`, which keeps the closing `>` of a tag on its last line.

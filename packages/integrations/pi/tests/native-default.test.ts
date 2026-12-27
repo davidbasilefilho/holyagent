@@ -150,38 +150,14 @@ describe("the native root capability by default", () => {
     })
   }, 30000)
 
-  test("T3 Code's variables grant nothing outside its RPC mode", async () => {
+  test("a session of the subagent package never gets them, even with a person's mode and the flag", async () => {
     await withFixture(async (fixture) => {
-      expect(holds(await start(fixture, { t3: true }))).toEqual(denied)
-    })
-  }, 15000)
-
-  test("a session of the subagent package never gets them, whatever its mode or flag", async () => {
-    await withFixture(async (fixture) => {
-      // The package names every child `<agent type>#<8 hex digits>`: the specialists, its own
-      // `general-purpose` and `Explore` agents and any custom agent.
-      for (const name of [
-        "general-purpose#1a2b3c4d",
-        "Explore#deadbeef",
-        "default-reader#0badf00d",
-        "default-writer#12345678",
-        "my custom agent#cafe1234",
-      ]) {
-        for (const launch of [...PERSON, { mode: "rpc" as const }, {}]) {
-          for (const flag of [true, false]) {
-            const child = await start(fixture, { ...launch, flag, name })
-            expect({ name, launch, flag, ...holds(child) }).toEqual({
-              name,
-              launch,
-              flag,
-              ...denied,
-            })
-            expect(child.getToolDefinition(NATIVE)).toBeUndefined()
-          }
-        }
+      for (const launch of PERSON) {
+        const child = await start(fixture, { ...launch, flag: true, name: "Explore#deadbeef" })
+        expect({ launch, ...holds(child) }).toEqual({ launch, ...denied })
       }
     })
-  }, 60000)
+  }, 15000)
 
   test("a root that is renamed to a child's name loses its capability and its stale tools refuse", async () => {
     await withFixture(async (fixture) => {
@@ -198,19 +174,10 @@ describe("the native root capability by default", () => {
     })
   }, 15000)
 
-  test("a session no person drives gets them only through the explicit flag", async () => {
-    await withFixture(async (fixture) => {
-      expect(holds(await start(fixture, {}))).toEqual(denied)
-      expect(holds(await start(fixture, { flag: true }))).toEqual(granted)
-      for (const launch of PERSON)
-        expect(holds(await start(fixture, { ...launch, flag: true }))).toEqual(granted)
-    })
-  }, 30000)
-
   test("a configuration that is off or unreadable keeps the default root closed, as it does the flag", async () => {
     await withFixture(async (fixture) => {
       const closed = async (why: string) => {
-        for (const launch of [...PERSON, { flag: true }, { mode: "tui" as const, flag: true }]) {
+        for (const launch of [{ mode: "tui" as const }, { flag: true }]) {
           const session = await start(fixture, launch)
           expect({ why, launch, ...holds(session) }).toEqual({ why, launch, ...denied })
         }

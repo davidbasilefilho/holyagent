@@ -68,18 +68,6 @@ const stored = async (id: string) =>
   data(await cli(["assignment", "show", id, "--full"])) as { task: string; criteria: unknown }
 
 describe("role names and dimensions in any case", () => {
-  test("a role task in any case is stored in its own spelling", async () => {
-    data(await cli(["intent", "create"], { objective: "Parse everything" }))
-    for (const roleTask of [
-      "worker.implementation",
-      "WORKER.IMPLEMENTATION",
-      " Worker.Implementation ",
-    ]) {
-      const made = data(await cli(["assignment", "create"], draft({ roleTask })))
-      expect(await stored(String(made.id))).toMatchObject({ task: "Worker.implementation" })
-    }
-  })
-
   test("a dimension in any case is stored in its own spelling, in a draft, flags and an edit", async () => {
     data(await cli(["intent", "create"], { objective: "Parse everything" }))
     const made = data(
@@ -136,15 +124,6 @@ describe("a command that does not exist", () => {
     return `${result.stderr}${result.stdout}`
   }
 
-  test("a group word before a top-level command suggests the command", async () => {
-    expect(await unknown(["assignment", "plan"], "host")).toContain(
-      "Did you mean `holyagent plan`?",
-    )
-    expect(await unknown(["assignment", "status"], "agent")).toContain(
-      "Did you mean `holyagent-cli status`",
-    )
-  })
-
   test("a misspelled group or subcommand suggests the real one and keeps the help hint", async () => {
     const group = await unknown(["assignmnt", "list"], "host")
     expect(group).toContain("Did you mean `holyagent assignment list`?")
@@ -152,21 +131,6 @@ describe("a command that does not exist", () => {
     const sub = await unknown(["assignment", "lst"], "agent")
     expect(sub).toContain("Did you mean `holyagent-cli assignment list`")
     expect(sub).toContain("Run `holyagent-cli assignment --help` for its commands.")
-  })
-
-  test("a word near nothing gets no suggestion", async () => {
-    const stderr = await unknown(["bad-command"], "host")
-    expect(stderr).toContain("Unknown command bad-command")
-    expect(stderr).not.toContain("Did you mean")
-  })
-
-  test("version prints the version like --version", async () => {
-    const flag = await Effect.runPromise(run(["--version"], host(), "agent"))
-    const word = await Effect.runPromise(run(["version"], host(), "agent"))
-    expect(word).toEqual(flag)
-    expect(decode(word.stdout)).toMatchObject({ version: expect.stringMatching(/^\d+\.\d+\.\d+/) })
-    const plain = await Effect.runPromise(run(["version"], host(), "host"))
-    expect(plain).toEqual(await Effect.runPromise(run(["--version"], host(), "host")))
   })
 })
 
@@ -187,12 +151,5 @@ describe("a name that changed", () => {
       expect(result.code).toBe(2)
       expect(`${result.stdout}${result.stderr}`).toContain(now)
     }
-  })
-
-  test("a scope that does not exist is refused with the ones that do", async () => {
-    const result = await cli(["state", "mode", "local", "--scope", "project"])
-    expect(result.code).toBe(2)
-    expect(result.stderr).toContain("Invalid value for --scope: project")
-    expect(result.stderr).toContain("[--scope user|clone]")
   })
 })

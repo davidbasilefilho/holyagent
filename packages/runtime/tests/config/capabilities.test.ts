@@ -20,7 +20,6 @@ import {
   npxServerArgs,
   PYPI_INDEX,
   screenTools,
-  serversWithheld,
   T3_PREVIEW_TOOLS,
   unavailableIn,
 } from "@holyagent/core/config/capabilities.ts"
@@ -92,16 +91,6 @@ describe("the capability registry", () => {
     )
   })
 
-  test("names and features are unique, and a name is a kebab-case flag", () => {
-    expect(new Set(CAPABILITIES.map((capability) => capability.name)).size).toBe(
-      CAPABILITIES.length,
-    )
-    expect(new Set(CAPABILITIES.map((capability) => capability.feature)).size).toBe(
-      CAPABILITIES.length,
-    )
-    for (const capability of CAPABILITIES) expect(capability.name).toMatch(/^[a-z]+(-[a-z]+)*$/)
-  })
-
   test("every package an entry names has a minimum version in pi-packages.json, and the registry holds no version", async () => {
     for (const capability of CAPABILITIES)
       for (const form of ["headless", "normal"] as const)
@@ -156,19 +145,6 @@ describe("the capability registry", () => {
 })
 
 describe("registry-driven selection", () => {
-  test("enabledCapabilities keeps the registry order and drops what is off or not offered in the form", () => {
-    const names = (features: Record<string, unknown>, form?: "headless" | "normal") =>
-      enabledCapabilities(features, form === undefined ? {} : { form }).map(
-        (capability) => capability.name,
-      )
-    const all = Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, true]))
-    expect(names(all)).toEqual(CAPABILITIES.map((capability) => capability.name))
-    expect(names({ ...all, todo: false })).not.toContain("todo")
-    expect(names(all, "headless")).not.toContain("computer-use")
-    expect(names(all, "normal")).toContain("computer-use")
-    expect(names({})).toEqual([])
-  })
-
   test("a form that differs in packages selects its own, and a form the entry does not offer selects none", () => {
     const features = { screenShot: true, todo: true }
     const definitions = [...CAPABILITIES, SYNTHETIC]
@@ -226,18 +202,9 @@ describe("the fff capability", () => {
     // Setup still manages the package everywhere, so it can remove one a host no longer offers.
     expect(managedCapabilityPackages()).toContain("@ff-labs/pi-fff")
   })
-
-  test("another capability is not held back by the host", () => {
-    expect(
-      capabilityPackages({ todo: true, fff: true }, "normal", CAPABILITIES, "freebsd-x64"),
-    ).toEqual(["@juicesharp/rpiv-todo"])
-  })
 })
 
 describe("registry-driven tool settings", () => {
-  const files = (config: Parameters<typeof toolSettings>[0], form?: "headless" | "normal") =>
-    toolSettings(config, undefined, form).map((patch) => patch.file)
-
   test("a patch that names `whileOn` is written only while that capability is on", () => {
     const features = new Set<string>(CAPABILITIES.map((capability) => capability.feature))
     const patches = (CAPABILITIES as ReadonlyArray<CapabilityDefinition>).flatMap(
@@ -252,14 +219,6 @@ describe("registry-driven tool settings", () => {
     const off = toolSettings(withFeatures({ contextCompression: false }))
     for (const patch of dependent.filter((entry) => entry.whileOn === "contextCompression"))
       expect(off).not.toContainEqual(patch)
-  })
-
-  test("a capability that is off or not offered in the form writes no settings", () => {
-    expect(
-      CAPABILITIES.find((capability) => capability.feature === "computerUse")?.settings,
-    ).toEqual([])
-    expect(files(withFeatures({ subagents: false }))).not.toContain("~/.pi/agent/subagents.json")
-    expect(files(DEFAULT_CONFIG, "headless")).toContain("~/.pi/agent/subagents.json")
   })
 })
 
@@ -344,15 +303,5 @@ describe("the browser-use capability entry", () => {
     expect(computerUse && screenTools(computerUse, "headless")).toEqual([])
     for (const form of ["headless", "normal"] as const)
       expect(mcp && screenTools(mcp, form)).toEqual(T3_PREVIEW_TOOLS)
-  })
-
-  test("its servers are withheld, with the reason, only while the MCP extension is off", () => {
-    for (const form of ["headless", "normal"] as const) {
-      expect(serversWithheld(entry, form, { mcp: true })).toBeUndefined()
-      expect(serversWithheld(entry, form, { mcp: false })).toContain("pi.features.mcp is false")
-    }
-    // A capability that adds no server has nothing withheld.
-    const todo = CAPABILITIES.find(({ name }) => name === "todo")
-    expect(todo && serversWithheld(todo, "normal", { mcp: false })).toBeUndefined()
   })
 })

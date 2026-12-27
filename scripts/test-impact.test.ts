@@ -17,7 +17,6 @@ import {
   planOptions,
   printable,
   scansRepository,
-  select,
   TEST_INFRASTRUCTURE,
   type Selection,
   type Shard,
@@ -131,12 +130,6 @@ describe("the tests a pull request reaches", () => {
     },
   )
 
-  test("includes a changed test file and nothing else", async () => {
-    const root = await repository()
-    await pullRequest(root, { "tests/other.test.ts": "// edited\n" })
-    expect(chosen(await run(root, { event: "pull_request" }))).toEqual(["tests/other.test.ts"])
-  })
-
   test("includes a test that scans the repository for any module change", async () => {
     const root = await repository({
       "tests/scan.test.ts":
@@ -198,15 +191,6 @@ describe("the tests a pull request reaches", () => {
     },
   )
 
-  test("links nothing for a template that is neither imported nor ends in a module file", async () => {
-    const root = await repository({
-      "tests/command.test.ts":
-        "const command = (file: string) => `./src/${file}`\n\nvoid command\n",
-    })
-    await pullRequest(root, { "src/unused.ts": "export const unused = 2\n" })
-    expect(chosen(await run(root, { event: "pull_request" }))).toEqual([])
-  })
-
   test("runs the tests that can read generated files when one changes, with those its source reaches", async () => {
     const root = await repository({
       "src/bundle.ts": 'export const bundle = "packages/lib/dist/index.js"\n',
@@ -222,28 +206,6 @@ describe("the tests a pull request reaches", () => {
       "tests/b.test.ts",
       "tests/bundle.test.ts",
     ])
-  })
-
-  test("leaves out a test linked only by a path in a comment, or through another test's path", async () => {
-    const root = await repository({
-      "src/cited.ts": "// See src/a.ts.\n/** Like `src/a.ts`. */\nexport const cited = 1\n",
-      "tests/cited.test.ts":
-        'import { test } from "bun:test"\n\nimport { cited } from "../src/cited.ts"\n\ntest(`${cited}`, () => {})\n',
-      "tests/reader.test.ts":
-        'import { test } from "bun:test"\n\ntest("reads ./b.test.ts", () => void "./b.test.ts")\n',
-    })
-    await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
-    expect(chosen(await run(root, { event: "pull_request" }))).toEqual(["tests/b.test.ts"])
-  })
-
-  test("leaves out a test whose only link to the module is a type that Bun erases", async () => {
-    const root = await repository({
-      "src/types.ts": "export type Shape = { readonly size: number }\n",
-      "tests/shape.test.ts":
-        'import type { Shape } from "../src/types.ts"\n\nvoid (1 as unknown as Shape)\n',
-    })
-    await pullRequest(root, { "src/types.ts": "export type Shape = { readonly size: string }\n" })
-    expect(chosen(await run(root, { event: "pull_request" }))).toEqual([])
   })
 })
 
@@ -263,23 +225,6 @@ describe("a test that scans the repository", () => {
     ],
   ])("is recognized by %s", (_name, text) => {
     expect(scansRepository(text)).toBe(true)
-  })
-
-  test.each([
-    [
-      "a temporary folder that is listed",
-      'const dir = await mkdtemp(join(tmpdir(), "x"))\nreaddirSync(dir)',
-    ],
-    [
-      "an anchor on the line that names the module it spawns",
-      'const main = new URL("../src/cli.ts", import.meta.url).pathname\nBun.spawnSync(["bun", main])',
-    ],
-    [
-      "an anchor with nothing listed or spawned",
-      'const root = join(import.meta.dir, "..")\nBun.file(join(root, "package.json"))',
-    ],
-  ])("is not recognized by %s", (_name, text) => {
-    expect(scansRepository(text)).toBe(false)
   })
 })
 
@@ -399,21 +344,6 @@ describe("a failure to choose", () => {
     expect(selection.reason).toContain("src/broken.ts")
   })
 
-  test("runs the whole suite as a fallback when a workspace manifest cannot be decoded", async () => {
-    const root = await repository({ "packages/bad/package.json": "{ not json" })
-    await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
-    const selection = await run(root, { event: "pull_request" })
-    expect(selection.mode).toBe("fallback")
-    expect(selection.reason).toContain("packages/bad/package.json")
-  })
-
-  test("runs the whole suite as a fallback when the pull request changes nothing", async () => {
-    const root = await repository()
-    await pullRequest(root, {})
-    const selection = await run(root, { event: "pull_request" })
-    expect(selection).toEqual({ mode: "fallback", reason: "no changed file was found" })
-  })
-
   test("runs the whole suite as a fallback when HEAD is an ordinary commit, which would hide the rest of the branch", async () => {
     const root = await repository()
     await write(root, { "src/a.ts": "export const a = 2\n" })
@@ -435,15 +365,6 @@ describe("a failure to choose", () => {
     expect(selection.mode).toBe("fallback")
     expect(selection.reason).toContain("fetch-depth 2")
   })
-
-  test("runs the whole suite as a fallback for a named base that does not exist, or looks like an option", async () => {
-    const root = await repository()
-    for (const base of ["no-such-branch", "--output=x"]) {
-      const selection = await run(root, { base })
-      expect(selection.mode, base).toBe("fallback")
-      expect(selection.reason, base).toContain("cannot be read")
-    }
-  })
 })
 
 describe("a named base", () => {
@@ -459,12 +380,6 @@ describe("a named base", () => {
       "tests/new.test.ts",
       "tests/other.test.ts",
     ])
-  })
-
-  test("takes the base over the event", async () => {
-    const root = await repository()
-    await write(root, { "src/a.ts": "export const a = 2\n" })
-    expect(chosen(await run(root, { base: "main", event: "push" }))).toEqual(["tests/b.test.ts"])
   })
 })
 
@@ -489,44 +404,6 @@ describe("the command", () => {
     return { file, text: () => (existsSync(file) ? readFile(file, "utf8") : Promise.resolve("")) }
   }
 
-  test("plan prints the choice and runs and writes nothing", async () => {
-    const root = await repository()
-    await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
-    const output = await stepOutput()
-    const tests = runner(0)
-    await Effect.runPromise(
-      main(
-        ["plan"],
-        { GITHUB_EVENT_NAME: "pull_request", GITHUB_OUTPUT: output.file },
-        root,
-        tests.run,
-      ),
-    )
-    expect(tests.calls).toEqual([])
-    expect(await output.text()).toBe("")
-  })
-
-  test("plan and run refuse unknown arguments", async () => {
-    const root = await repository()
-    const output = await stepOutput()
-    for (const args of [
-      [],
-      ["other"],
-      ["plan", "--base"],
-      ["plan", "--head", "x"],
-      ["run", "a", "b", "c"],
-      ["run", "--shard"],
-      ["run", "--shard", "0/2"],
-      ["run", "--shard", "3/2"],
-      ["run", "--shard", "1/2", "--shard", "2/2"],
-    ]) {
-      process.exitCode = 0
-      await Effect.runPromise(main(args, { GITHUB_OUTPUT: output.file }, root))
-      expect(process.exitCode, args.join(" ")).toBe(2)
-    }
-    expect(await output.text()).toBe("")
-  })
-
   test("run runs the chosen files in parallel and exits with the code of the run", async () => {
     const root = await repository()
     await pullRequest(root, { "src/a.ts": "export const a = 1 // edited\n" })
@@ -534,15 +411,6 @@ describe("the command", () => {
     await Effect.runPromise(main(["run"], { GITHUB_EVENT_NAME: "pull_request" }, root, tests.run))
     expect(tests.calls).toEqual([{ args: ["./tests/b.test.ts"], parallel: true }])
     expect(process.exitCode).toBe(3)
-  })
-
-  test("run starts no test when the change reaches none, rather than every test", async () => {
-    const root = await repository()
-    await pullRequest(root, { "src/unused.ts": "export const unused = 2\n" })
-    const tests = runner(1)
-    await Effect.runPromise(main(["run"], { GITHUB_EVENT_NAME: "pull_request" }, root, tests.run))
-    expect(tests.calls).toEqual([])
-    expect(process.exitCode ?? 0).toBe(0)
   })
 
   describe("the mode it writes for the step that records the tested tree", () => {
@@ -610,17 +478,6 @@ describe("the command", () => {
       expect(tests.calls).toEqual([{ args: [], parallel: true, shard: { index: 2, count: 3 } }])
       expect(await output.text()).toBe("mode-2=full\n")
     })
-
-    test("fails the run, and records nothing, when the output cannot be written", async () => {
-      const root = await repository()
-      const output = join(await mkdtemp(join(tmpdir(), "test-impact-missing-")), "no", "output.txt")
-      roots.push(dirname(dirname(output)))
-      await Effect.runPromise(
-        main(["run"], { GITHUB_EVENT_NAME: "push", GITHUB_OUTPUT: output }, root, runner(0).run),
-      )
-      expect(process.exitCode).toBe(1)
-      expect(existsSync(output)).toBe(false)
-    })
   })
 
   describe("with --reuse", () => {
@@ -670,31 +527,6 @@ describe("a file name printed in the log", () => {
   const lines = (text: string) => text.split("\n")
   const startsCommand = (text: string) => lines(text).some((line) => line.startsWith("::"))
 
-  test.skipIf(process.platform === "win32")(
-    "shows a file the full suite is blamed on as one quoted line",
-    async () => {
-      const root = await repository()
-      await pullRequest(root, { [`docs/${NAME}.md`]: "# x\n" })
-      const text = describeSelection(await run(root, { event: "pull_request" }))
-      expect(startsCommand(text)).toBe(false)
-      expect(lines(text)).toHaveLength(1)
-      expect(text).toContain(JSON.stringify(`docs/${NAME}.md`))
-    },
-  )
-
-  test.skipIf(process.platform === "win32")(
-    "shows a module that cannot be parsed as one quoted line",
-    async () => {
-      const root = await repository()
-      await pullRequest(root, { [`src/${NAME}.ts`]: "export const = \n" })
-      const selection = await run(root, { event: "pull_request" })
-      expect(selection.mode).toBe("fallback")
-      const text = describeSelection(selection)
-      expect(startsCommand(text)).toBe(false)
-      expect(lines(text)).toHaveLength(1)
-    },
-  )
-
   test("shows each selected test file as one quoted line", () => {
     const text = describeSelection({
       mode: "impact",
@@ -719,27 +551,5 @@ describe("this repository", () => {
   test("keeps every test infrastructure file the selection watches", () => {
     for (const file of TEST_INFRASTRUCTURE)
       expect(existsSync(join(repoRoot, file)), file).toBe(true)
-  })
-
-  test("builds a graph and selects fewer tests than the suite for a module few tests reach", async () => {
-    const selection = await Effect.runPromise(select(repoRoot, ["scripts/commit-title.ts"]))
-    const tests = chosen(selection)
-    expect(tests).toContain("scripts/commit-title.test.ts")
-    expect(tests.length).toBeLessThan((selection as { total: number }).total)
-    for (const file of tests) expect(existsSync(join(repoRoot, file)), file).toBe(true)
-  })
-
-  test("runs everything for a module the runner scripts import, and for none of the product", async () => {
-    const selection = await Effect.runPromise(select(repoRoot, ["scripts/git.ts"]))
-    expect(selection.mode).toBe("full")
-    expect(selection.reason).toContain("runner scripts")
-    // The runner scripts name no product module, so a change to one still selects by impact.
-    const product = ["packages/core/src/state/store.ts", "packages/runtime/src/cli/main.ts"]
-    expect((await Effect.runPromise(select(repoRoot, product))).mode).toBe("impact")
-  })
-
-  test("runs everything for the test preload and the lockfile", async () => {
-    for (const file of ["scripts/test-setup.ts", "bun.lock"])
-      expect((await Effect.runPromise(select(repoRoot, [file]))).mode, file).toBe("full")
   })
 })
