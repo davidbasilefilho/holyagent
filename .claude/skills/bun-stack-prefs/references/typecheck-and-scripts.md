@@ -51,8 +51,8 @@ Every task is a `package.json` script run with `bun run`. A starting set:
 }
 ```
 
-- `build` and `start` are placeholders: use the project's real entry points and build tool. `oxlint --fix` is listed in `oxlint --help` for the installed version. The `check` script was not run as a whole here, so run it in the project. `verify` shows `--sequential` for steps that must run in order; it stopped at the first failing step with that step's exit code when tried.
+- `build` and `start` are placeholders; replace them with the project's entry points and build tool. `verify` uses `--sequential` so ordered steps stop at the first failure with that step's exit code.
 - `dev` uses Bun's watch mode for hot watching. Bun flags go right after `bun` (`bun --watch run dev`); a flag after the script name is passed to the script. Check current Bun docs for `--watch` versus `--hot` before choosing.
-- `bun run --parallel a b` runs scripts at once, `bun run --sequential a b` one after the other, and both accept globs such as `"build:*"`. They combine with `--filter '*'` and `--workspaces` (add `--if-present` when some workspaces lack the script). Both ran under Bun 1.4.4 with output prefixed `script | `; they were introduced in Bun v1.3.9, so verify the project's Bun version supports them.
+- `bun run --parallel a b` runs scripts concurrently, `bun run --sequential a b` runs them in order, and both accept globs such as `"build:*"`. They combine with `--filter '*'` and `--workspaces` (add `--if-present` when some workspaces lack the script). Introduced in Bun v1.3.9; verify the project's Bun version supports them.
 - By default a failure kills the remaining scripts; `--no-exit-on-error` keeps them running. Per the v1.3.9 notes `--filter` respects dependency order while `--parallel` and `--sequential` do not: use `--parallel` for independent or long-lived scripts (checks, several dev servers) and `--sequential` when order matters, and plain `--filter` for dependency-ordered builds. Verify this against current docs.
 - In a monorepo, run package scripts through `bun run --filter` or `--workspaces` from the root (see `bun-prefs` for workspaces).
