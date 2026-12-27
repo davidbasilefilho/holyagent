@@ -370,6 +370,20 @@ test("dispatch weighs use against reset for small and judged work", async () => 
   ])
   expect((await dispatch(...judged)).provider).toBe("agy")
 
+  // The limit of hours counts before the weekly one: it would stop the work half done.
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-5h",
+      kind: "session",
+      label: "Session",
+      windowDurationMins: sessionMins,
+      usedPercent: 40,
+      resetsAt: at(0.8 * sessionMins * min),
+    },
+  ])
+  expect((await dispatch()).provider).toBe("claude")
+  expect((await dispatch(...judged)).provider).toBe("claude")
+
   // A nearly spent limit resetting in minutes still guards against hitting it before reset.
   await cachedWindows("antigravity", [
     {

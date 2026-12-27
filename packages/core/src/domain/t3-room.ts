@@ -47,6 +47,8 @@ export interface T3Place {
    * gone minus percentage used (positive is spare room, negative is ahead of pace).
    */
   readonly pace?: number
+  /** Whether a limit of a day or less runs out before it resets, which stops work half done. */
+  readonly cutsWork: boolean
   readonly limits: ReadonlyArray<{
     readonly label: string
     readonly left: number
@@ -107,7 +109,7 @@ const roomOf = (
   { limits }: T3Provider,
   model: string | undefined,
   now: Date,
-): Pick<T3Place, "left" | "pace" | "limits" | "use"> => {
+): Pick<T3Place, "left" | "pace" | "cutsWork" | "limits" | "use"> => {
   const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt)
   const measured =
     limits === undefined || !(age < FRESH_MS)
@@ -133,16 +135,18 @@ const roomOf = (
               ...(goneRaw === undefined ? {} : { gone: Math.round(goneRaw) || 0 }),
               ...(resetsAt === undefined ? {} : { resetsAt }),
               paceRaw,
+              short: duration !== undefined && duration <= DAY_MS,
             }
           })
-  if (measured.length === 0) return { limits: [], use: "any" }
+  if (measured.length === 0) return { cutsWork: false, limits: [], use: "any" }
   const left = Math.min(...measured.map((window) => window.left))
   const paces = measured.flatMap(({ paceRaw }) => (paceRaw === undefined ? [] : [paceRaw]))
   const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0
   return {
     left,
     ...(pace === undefined ? {} : { pace }),
-    limits: measured.map(({ paceRaw: _paceRaw, ...limit }) => limit),
+    cutsWork: measured.some(({ short, paceRaw }) => short && (paceRaw ?? 0) < AHEAD),
+    limits: measured.map(({ paceRaw: _paceRaw, short: _short, ...limit }) => limit),
     use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none",
   }
 }
@@ -225,9 +229,11 @@ export const t3Places = (
  * floors so work sent before a reset does not hit a nearly spent limit. Small work goes where pace
  * leaves the most room; work that needs judgment keeps the order of who does it best, except that a
  * plan more than 10 points ahead of its pace gives way to one with room (or the one least ahead
- * when all are). When period or reset is unknown, pace falls back to assuming half the period has
- * passed. An unknown reading comes after a known one and before a provider that is near its limit,
- * because T3 Code may not be signed in there; `own`, the driver of the session, is known to be.
+ * when all are). A limit of hours that runs out early counts before one of weeks, because it stops
+ * the work half done. When period or reset is unknown, pace falls back to assuming half the period
+ * has passed. An unknown reading comes after a known one and before a provider that is near its
+ * limit, because T3 Code may not be signed in there; `own`, the driver of the session, is known to
+ * be.
  */
 export const recommendedPlace = (
   places: ReadonlyArray<T3Place>,
@@ -247,10 +253,12 @@ export const recommendedPlace = (
   const [place] = candidates.toSorted((a, b) =>
     light
       ? bucket(a) - bucket(b) ||
+        Number(a.cutsWork) - Number(b.cutsWork) ||
         paceScore(b) - paceScore(a) ||
         (b.left ?? 0) - (a.left ?? 0) ||
         a.rank - b.rank
       : unsure(a) - unsure(b) ||
+        Number(a.cutsWork) - Number(b.cutsWork) ||
         Number(ahead(a)) - Number(ahead(b)) ||
         (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) ||
         a.rank - b.rank ||

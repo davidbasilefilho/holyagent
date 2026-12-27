@@ -1793,18 +1793,20 @@ var roomOf = ({ limits }, model, now) => {
       left: Math.round(Math.max(0, 100 - usedPercent)) || 0,
       ...goneRaw === undefined ? {} : { gone: Math.round(goneRaw) || 0 },
       ...resetsAt === undefined ? {} : { resetsAt },
-      paceRaw
+      paceRaw,
+      short: duration !== undefined && duration <= DAY_MS2
     };
   });
   if (measured.length === 0)
-    return { limits: [], use: "any" };
+    return { cutsWork: false, limits: [], use: "any" };
   const left = Math.min(...measured.map((window) => window.left));
   const paces = measured.flatMap(({ paceRaw }) => paceRaw === undefined ? [] : [paceRaw]);
   const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0;
   return {
     left,
     ...pace === undefined ? {} : { pace },
-    limits: measured.map(({ paceRaw: _paceRaw, ...limit }) => limit),
+    cutsWork: measured.some(({ short, paceRaw }) => short && (paceRaw ?? 0) < AHEAD),
+    limits: measured.map(({ paceRaw: _paceRaw, short: _short, ...limit }) => limit),
     use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none"
   };
 };
@@ -1866,7 +1868,7 @@ var recommendedPlace = (places, role, own) => {
     return use === "any" ? 0 : 1;
   };
   const candidates = places.filter(({ use }) => use === "any" || light && use === "small");
-  const [place] = candidates.toSorted((a, b) => light ? bucket(a) - bucket(b) || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0) || a.rank - b.rank : unsure(a) - unsure(b) || Number(ahead(a)) - Number(ahead(b)) || (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) || a.rank - b.rank || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0));
+  const [place] = candidates.toSorted((a, b) => light ? bucket(a) - bucket(b) || Number(a.cutsWork) - Number(b.cutsWork) || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0) || a.rank - b.rank : unsure(a) - unsure(b) || Number(a.cutsWork) - Number(b.cutsWork) || Number(ahead(a)) - Number(ahead(b)) || (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) || a.rank - b.rank || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0));
   if (place === undefined)
     return;
   const skippedBetter = !light && candidates.some((other) => unsure(other) === 0 && other.rank < place.rank);
@@ -11211,7 +11213,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./3c8zk97g.js"));
+var setupCommands = () => promise(() => import("./qgepkv8d.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

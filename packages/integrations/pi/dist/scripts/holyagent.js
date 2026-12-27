@@ -16370,18 +16370,20 @@ var FRESH_MS, HOUR_MS, DAY_MS2, NEAR = 20, SPENT = 5, AHEAD = -10, PERIOD, perio
       left: Math.round(Math.max(0, 100 - usedPercent)) || 0,
       ...goneRaw === undefined ? {} : { gone: Math.round(goneRaw) || 0 },
       ...resetsAt === undefined ? {} : { resetsAt },
-      paceRaw
+      paceRaw,
+      short: duration !== undefined && duration <= DAY_MS2
     };
   });
   if (measured.length === 0)
-    return { limits: [], use: "any" };
+    return { cutsWork: false, limits: [], use: "any" };
   const left = Math.min(...measured.map((window) => window.left));
   const paces = measured.flatMap(({ paceRaw }) => paceRaw === undefined ? [] : [paceRaw]);
   const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0;
   return {
     left,
     ...pace === undefined ? {} : { pace },
-    limits: measured.map(({ paceRaw: _paceRaw, ...limit }) => limit),
+    cutsWork: measured.some(({ short, paceRaw }) => short && (paceRaw ?? 0) < AHEAD),
+    limits: measured.map(({ paceRaw: _paceRaw, short: _short, ...limit }) => limit),
     use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none"
   };
 }, hostOf = (driver) => Object.keys(T3_DRIVERS).find((host) => T3_DRIVERS[host] === driver), rankOf = (role, key) => {
@@ -16439,7 +16441,7 @@ var FRESH_MS, HOUR_MS, DAY_MS2, NEAR = 20, SPENT = 5, AHEAD = -10, PERIOD, perio
     return use === "any" ? 0 : 1;
   };
   const candidates = places.filter(({ use }) => use === "any" || light && use === "small");
-  const [place] = candidates.toSorted((a, b) => light ? bucket(a) - bucket(b) || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0) || a.rank - b.rank : unsure(a) - unsure(b) || Number(ahead(a)) - Number(ahead(b)) || (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) || a.rank - b.rank || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0));
+  const [place] = candidates.toSorted((a, b) => light ? bucket(a) - bucket(b) || Number(a.cutsWork) - Number(b.cutsWork) || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0) || a.rank - b.rank : unsure(a) - unsure(b) || Number(a.cutsWork) - Number(b.cutsWork) || Number(ahead(a)) - Number(ahead(b)) || (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) || a.rank - b.rank || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0));
   if (place === undefined)
     return;
   const skippedBetter = !light && candidates.some((other) => unsure(other) === 0 && other.rank < place.rank);
@@ -63926,7 +63928,7 @@ var init_agent_input = __esm(() => {
         "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
         '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
         "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
-        "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch weighs each plan's use against how much of its period has passed (keeping the 20% and 5% floors so work does not hit a limit before reset): small work goes to the plan with the most room for its pace, work that needs judgment to who does it best unless it is more than 10 points ahead of pace and another plan has room, and `why` says which. `providers` has what is left, its pace and when each limit resets; unknown means T3 Code has no recent reading (or no period or reset for pace).",
+        "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch weighs each plan's use against how much of its period has passed (keeping the 20% and 5% floors so work does not hit a limit before reset): small work goes to the plan with the most room for its pace, work that needs judgment to who does it best unless it is more than 10 points ahead of pace and another plan has room, a limit of hours counts before a weekly one, and `why` says which. `providers` has what is left, its pace and when each limit resets; unknown means T3 Code has no recent reading (or no period or reset for pace).",
         ...DRAFT_NOTES2
       ]
     },
