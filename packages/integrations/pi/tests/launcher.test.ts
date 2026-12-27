@@ -113,6 +113,40 @@ describe("the launcher's choice of runtime", () => {
     PROCESS_TIMEOUT_MS,
   )
 
+  test.skipIf(process.platform === "win32")(
+    "a signal that ends the launcher ends the bundle it started",
+    async () => {
+      const node = Bun.which("node")
+      if (node === null) return
+      const root = await mkdtemp(join(tmpdir(), "holyagent-launcher-"))
+      try {
+        const fake = join(root, "bun")
+        await writeFile(
+          fake,
+          `#!/bin/sh\ntrap 'echo stopped; exit 7' TERM\necho ready\nwhile :; do /bin/sleep 0.05; done\n`,
+        )
+        await chmod(fake, 0o755)
+        const child = Bun.spawn([node, join(sources, "public-bin.js")], {
+          env: { PATH: root },
+          stdout: "pipe",
+        })
+        let output = ""
+        // The output ends only when the bundle does, because it holds the same pipe.
+        for await (const chunk of child.stdout.pipeThrough(new TextDecoderStream())) {
+          output += chunk
+          if (output === "ready\n") child.kill("SIGTERM")
+        }
+        expect({ output, code: await child.exited }).toEqual({
+          output: "ready\nstopped\n",
+          code: 7,
+        })
+      } finally {
+        await removeTemporary(root)
+      }
+    },
+    PROCESS_TIMEOUT_MS,
+  )
+
   test("the Node floor is the one the package declares in engines, and a version is judged against it", () => {
     const engines = (JSON.parse(manifest().content) as { engines: { node: string } }).engines
     expect(engines.node).toBe(`>=${NODE_FLOOR.join(".")}.0`)

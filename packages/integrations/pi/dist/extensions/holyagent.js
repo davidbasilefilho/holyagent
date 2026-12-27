@@ -12144,6 +12144,1004 @@ var init_dist = __esm(() => {
   init_Version();
 });
 
+function getLineColFromPtr(string, ptr) {
+  let lines = string.slice(0, ptr).split(/\r?\n/);
+  return [lines.length, lines.pop().length + 1];
+}
+function makeCodeBlock(string, line, column) {
+  let lines = string.split(/\r?\n/);
+  let codeblock = "";
+  let numberLen = (Math.log10(line + 1) | 0) + 1;
+  for (let i = line - 1;i <= line + 1; i++) {
+    let l = lines[i - 1];
+    if (!l)
+      continue;
+    codeblock += i.toString().padEnd(numberLen, " ");
+    codeblock += ":  ";
+    codeblock += l;
+    codeblock += `
+`;
+    if (i === line) {
+      codeblock += " ".repeat(numberLen + column + 2);
+      codeblock += `^
+`;
+    }
+  }
+  return codeblock;
+}
+var TomlError;
+var init_error = __esm(() => {
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+  TomlError = class TomlError extends Error {
+    line;
+    column;
+    codeblock;
+    constructor(message, options) {
+      const [line, column] = getLineColFromPtr(options.toml, options.ptr);
+      const codeblock = makeCodeBlock(options.toml, line, column);
+      super(`Invalid TOML document: ${message}
+
+${codeblock}`, options);
+      this.line = line;
+      this.column = column;
+      this.codeblock = codeblock;
+    }
+    static x(message, ctx, ptr) {
+      throw new TomlError(message, { toml: ctx.s, ptr: ptr ?? ctx.p });
+    }
+  };
+});
+
+function parseString(ctx) {
+  let startPtr = ctx.p;
+  let c = ctx.s.charCodeAt(ctx.p++);
+  let first = c;
+  let isLiteral = c === 39;
+  let isMultiline = c === ctx.s.charCodeAt(ctx.p) && c === ctx.s.charCodeAt(ctx.p + 1);
+  if (isMultiline) {
+    if ((c = ctx.s.charCodeAt(ctx.p += 2)) === 10)
+      ctx.p++;
+    else if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)
+      ctx.p += 2;
+  }
+  let parsed = "";
+  let sliceStart = ctx.p;
+  let state = 0;
+  for (;ctx.p < ctx.s.length; ctx.p++) {
+    c = ctx.s.charCodeAt(ctx.p);
+    if (isMultiline && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)) {
+      state = state && 3;
+    } else if (c < 32 && c !== 9 || c === 127) {
+      TomlError.x("control characters are not allowed in strings", ctx);
+    } else if ((!state || state === 3) && c === first && (!isMultiline || ctx.s.charCodeAt(ctx.p + 1) === first && ctx.s.charCodeAt(ctx.p + 2) === first)) {
+      if (isMultiline) {
+        if (ctx.s.charCodeAt(ctx.p + 3) === first)
+          ctx.p++;
+        if (ctx.s.charCodeAt(ctx.p + 3) === first)
+          ctx.p++;
+      }
+      if (!state) {
+        let s = ctx.s.slice(sliceStart, ctx.p);
+        parsed = parsed ? parsed + s : s;
+      }
+      ctx.p += isMultiline ? 3 : 1;
+      return parsed;
+    } else if (!state) {
+      if (!isLiteral && c === 92) {
+        parsed += ctx.s.slice(sliceStart, sliceStart = ctx.p);
+        state = 1;
+      }
+    } else if (state === 1) {
+      if (c === 120 || c === 117 || c === 85) {
+        let errPtr = ctx.p++ - 1;
+        let value = 0;
+        let len = c === 120 ? 2 : c === 117 ? 4 : 8;
+        for (let j = 0;j < len; j++, ctx.p++) {
+          let hex = ctx.s.charCodeAt(ctx.p);
+          let digit = hex >= 48 && hex <= 57 ? hex - 48 : hex >= 65 && hex <= 70 ? hex - 65 + 10 : hex >= 97 && hex <= 102 ? hex - 97 + 10 : -1;
+          if (digit < 0)
+            TomlError.x("invalid non-hex character in unicode escape", ctx);
+          value = value << 4 | digit;
+        }
+        if (value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
+          TomlError.x("invalid unicode escape", ctx, errPtr);
+        }
+        parsed += String.fromCodePoint(value);
+        sliceStart = ctx.p--;
+        state = 0;
+      } else if (isMultiline && (c === 32 || c === 9)) {
+        state = 2;
+      } else {
+        if (c === 98)
+          parsed += "\b";
+        else if (c === 116)
+          parsed += "\t";
+        else if (c === 110)
+          parsed += `
+`;
+        else if (c === 102)
+          parsed += "\f";
+        else if (c === 114)
+          parsed += "\r";
+        else if (c === 101)
+          parsed += "\x1B";
+        else if (c === 34)
+          parsed += '"';
+        else if (c === 92)
+          parsed += "\\";
+        else
+          TomlError.x("unrecognised escape sequence", ctx);
+        sliceStart = ctx.p + 1;
+        state = 0;
+      }
+    } else if (c !== 32 && c !== 9) {
+      if (state === 2)
+        TomlError.x("invalid escape: only line-ending whitespace may be escaped", ctx, sliceStart);
+      state = !isLiteral && c === 92 ? 1 : 0;
+      sliceStart = ctx.p;
+    }
+  }
+  TomlError.x("unfinished string", ctx, startPtr);
+}
+var init_primitive = __esm(() => {
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+var DATE_TIME_RE, TomlDate;
+var init_date = __esm(() => {
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+  DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[Tt ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|z|[-+]\d{2}:\d{2})?$/i;
+  TomlDate = class TomlDate extends Date {
+    #hasDate = false;
+    #hasTime = false;
+    #offset = null;
+    constructor(date, fasttype, unsafeDelim) {
+      let hasDate = true;
+      let hasTime = true;
+      let offset = "Z";
+      let c;
+      if (typeof date === "string") {
+        if (fasttype)
+          prep: {
+            if (fasttype < 3) {
+              if (+date.slice(11, 13) > 23) {
+                date = "";
+                break prep;
+              }
+              if (fasttype === 2) {
+                offset = null;
+                date += "Z";
+              } else if ((c = date.charCodeAt(date.length - 1)) !== 90 && c !== 122) {
+                offset = date.slice(date.length - 6);
+              }
+              if (unsafeDelim)
+                date = date.slice(0, 10) + "T" + date.slice(11);
+            } else if (fasttype === 4) {
+              date = +date.slice(0, 2) > 23 ? "" : `0000-01-01T${date}Z`;
+            }
+            hasDate = fasttype !== 4;
+            hasTime = fasttype !== 3;
+          }
+        else {
+          let match = date.match(DATE_TIME_RE);
+          if (match) {
+            if (!match[1]) {
+              hasDate = false;
+              date = `0000-01-01T${date}`;
+            }
+            hasTime = !!match[2];
+            hasTime && date[10] === " " && (date = date.replace(" ", "T"));
+            if (match[2] && +match[2] > 23) {
+              date = "";
+            } else {
+              offset = match[3] || null;
+              if (!offset && hasTime)
+                date += "Z";
+            }
+          } else {
+            date = "";
+          }
+        }
+      }
+      super(date);
+      if (!isNaN(this.getTime())) {
+        this.#hasDate = hasDate;
+        this.#hasTime = hasTime;
+        this.#offset = offset;
+      }
+    }
+    isDateTime() {
+      return this.#hasDate && this.#hasTime;
+    }
+    isLocal() {
+      return !this.#hasDate || !this.#hasTime || !this.#offset;
+    }
+    isDate() {
+      return this.#hasDate && !this.#hasTime;
+    }
+    isTime() {
+      return this.#hasTime && !this.#hasDate;
+    }
+    isValid() {
+      return this.#hasDate || this.#hasTime;
+    }
+    toISOString() {
+      let iso = super.toISOString();
+      if (this.isDate())
+        return iso.slice(0, 10);
+      if (this.isTime())
+        return iso.slice(11, 23);
+      if (this.#offset === null)
+        return iso.slice(0, -1);
+      if (this.#offset === "Z" || this.#offset === "z")
+        return iso;
+      let offset = +this.#offset.slice(1, 3) * 60 + +this.#offset.slice(4, 6);
+      offset = this.#offset[0] === "-" ? offset : -offset;
+      let offsetDate = new Date(this.getTime() - offset * 60000);
+      return offsetDate.toISOString().slice(0, -1) + this.#offset;
+    }
+    static wrapAsOffsetDateTime(jsDate, offset = "Z") {
+      let date = new TomlDate(jsDate);
+      date.#offset = offset;
+      return date;
+    }
+    static wrapAsLocalDateTime(jsDate) {
+      let date = new TomlDate(jsDate);
+      date.#offset = null;
+      return date;
+    }
+    static wrapAsLocalDate(jsDate) {
+      let date = new TomlDate(jsDate);
+      date.#hasTime = false;
+      date.#offset = null;
+      return date;
+    }
+    static wrapAsLocalTime(jsDate) {
+      let date = new TomlDate(jsDate);
+      date.#hasDate = false;
+      date.#offset = null;
+      return date;
+    }
+  };
+});
+
+function isDigit(char, base = 10) {
+  return base === 16 ? char > 47 && char < 58 || char > 64 && char < 71 || char > 96 && char < 103 : char > 47 && char < 48 + base;
+}
+function isEndOfValue(char, delim) {
+  return char === 32 || char === 9 || char === 10 || char === 13 || delim && (char === delim || char === 44) || char === 35;
+}
+function extractValue(ctx, end) {
+  let errPtr = ctx.p;
+  let c = ctx.s.charCodeAt(ctx.p);
+  if (c === 91 || c === 123) {
+    ctx.d-- || TomlError.x("document contains excessively nested structures. aborting.", ctx);
+    let value = c === 91 ? parseArray2(ctx) : parseInlineTable(ctx);
+    ctx.d++;
+    return value;
+  }
+  if (c === 34 || c === 39) {
+    return parseString(ctx);
+  }
+  if (c === 116) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 114 || ctx.s.charCodeAt(++ctx.p) !== 117 || ctx.s.charCodeAt(++ctx.p) !== 101)
+      TomlError.x("invalid value", ctx, errPtr);
+    return ctx.p++, true;
+  }
+  if (c === 102) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 108 || ctx.s.charCodeAt(++ctx.p) !== 115 || ctx.s.charCodeAt(++ctx.p) !== 101)
+      TomlError.x("invalid value", ctx, errPtr);
+    return ctx.p++, false;
+  }
+  if (c === 43 || c === 45) {
+    return parseNumber(ctx, ctx.p, ctx.s.charCodeAt(++ctx.p), 44 - c, end);
+  }
+  if (ctx.s.charCodeAt(ctx.p + 4) === 45 && ctx.s.charCodeAt(ctx.p + 7) === 45) {
+    return parseDate(ctx, c, end);
+  }
+  if (ctx.s.charCodeAt(ctx.p + 2) === 58) {
+    return parseTime(ctx, c, end);
+  }
+  return parseNumber(ctx, ctx.p, c, 0, end);
+}
+function parseNumber(ctx, startPtr, startChr, sign, endChr) {
+  let c = startChr;
+  let state = 0;
+  let hasUnderscores = false;
+  if (c === 105) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 110 || ctx.s.charCodeAt(++ctx.p) !== 102)
+      TomlError.x("invalid value", ctx, startPtr);
+    return ctx.p++, (sign || 1) / 0;
+  }
+  if (c === 110) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 110)
+      TomlError.x("invalid value", ctx, startPtr);
+    return ctx.p++, NaN;
+  }
+  if (c === 48) {
+    if (++ctx.p >= ctx.s.length || isEndOfValue(c = ctx.s.charCodeAt(ctx.p), endChr))
+      return ctx.bi === true ? 0n : 0;
+    if (!sign) {
+      if (c === 120)
+        return parseIntegerBaseN(ctx, startPtr, 16, endChr);
+      else if (c === 98)
+        return parseIntegerBaseN(ctx, startPtr, 2, endChr);
+      else if (c === 111)
+        return parseIntegerBaseN(ctx, startPtr, 8, endChr);
+    }
+    if (c === 46)
+      state = 2;
+    else if (c === 101 || c === 69)
+      state = 4;
+    else
+      TomlError.x("illegal leading zero", ctx, startPtr);
+  } else if (!isDigit(c))
+    TomlError.x("invalid value", ctx, startPtr);
+  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
+    if (!state)
+      state = 1;
+    if (c === 95) {
+      if (!(state & 1))
+        TomlError.x("illegal underscore", ctx);
+      state += 11;
+      hasUnderscores = true;
+    } else if (state === 1 && c === 46)
+      state = 2;
+    else if ((state === 1 || state === 3) && (c === 101 || c === 69))
+      state = 4;
+    else if (state === 4 && (c === 43 || c === 45)) {
+      state = 6;
+    } else if (!isDigit(c))
+      TomlError.x(`illegal character in numeric literal`, ctx);
+    else if (state > 9)
+      state -= 11;
+    else if (!(state & 1))
+      state++;
+  }
+  if (!state) {
+    let val = (startChr - 48) * (sign || 1);
+    return ctx.bi === true ? BigInt(val) : val;
+  }
+  if (!(state & 1))
+    TomlError.x("unfinished numeric value", ctx, startPtr);
+  let str = ctx.s.slice(startPtr, ctx.p);
+  if (hasUnderscores)
+    str = str.replaceAll("_", "");
+  return state > 1 ? parseFloat(str) : parseInteger(ctx, str, 10, startPtr);
+}
+function parseIntegerBaseN(ctx, startPtr, base, endChr) {
+  let c, underscore = 1;
+  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
+    if (c === 95) {
+      if (underscore & 1)
+        TomlError.x("illegal underscore", ctx);
+      underscore = 3;
+    } else if (!isDigit(c, base))
+      TomlError.x(`illegal character in numeric literal`, ctx);
+    else if (underscore & 1)
+      underscore--;
+  }
+  if (underscore & 1)
+    TomlError.x("unfinished numeric value", ctx);
+  let str = ctx.s.slice(startPtr + 2, ctx.p);
+  if (underscore)
+    str = str.replaceAll("_", "");
+  return parseInteger(ctx, str, base, startPtr);
+}
+function parseInteger(ctx, str, base, startPtr) {
+  if (ctx.bi !== true)
+    int: {
+      let val = parseInt(str, base);
+      if (!Number.isSafeInteger(val)) {
+        if (ctx.bi)
+          break int;
+        TomlError.x("integer value cannot be represented losslessly", ctx, startPtr);
+      }
+      return val;
+    }
+  return base === 10 ? BigInt(str) : BigInt((base === 2 ? "0b" : base === 8 ? "0o" : "0x") + str);
+}
+function parseDate(ctx, c, endChr) {
+  let startPtr = ctx.p++, unsafeSeparator;
+  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++))) {
+    return parseNumber(ctx, ctx.p = startPtr, c, 0, endChr);
+  }
+  ctx.p += 5;
+  if (!isDigit(ctx.s.charCodeAt(ctx.p++)))
+    TomlError.x("invalid date-time: date part is malformed", ctx, startPtr);
+  if (ctx.p >= ctx.s.length || ((c = ctx.s.charCodeAt(ctx.p)) !== 32 || (unsafeSeparator = true, !isDigit(ctx.s.charCodeAt(ctx.p + 1)))) && c !== 84 && c !== 116) {
+    let t = ctx.s.slice(startPtr, ctx.p);
+    return readDate(ctx, t, 3, false, startPtr);
+  }
+  if (ctx.s.charCodeAt(ctx.p += 3) !== 58)
+    TomlError.x("invalid date-time: time part is malformed", ctx, startPtr);
+  if (ctx.s.charCodeAt(ctx.p += 3) === 58)
+    ctx.p += 3;
+  if (ctx.s.charCodeAt(ctx.p) === 46)
+    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
+      ;
+  if (c = ctx.s.charCodeAt(ctx.p)) {
+    if (c === 90 || c === 122) {
+      let t = ctx.s.slice(startPtr, ++ctx.p);
+      return readDate(ctx, t, 1, unsafeSeparator, startPtr, "[+00:00]");
+    }
+    if (c === 43 || c === 45) {
+      let t = ctx.s.slice(startPtr, ctx.p += 6);
+      return readDate(ctx, t, 1, unsafeSeparator, startPtr, !ctx.ld && "[" + ctx.s.slice(ctx.p - 6, ctx.p) + "]");
+    }
+  }
+  let t = ctx.s.slice(startPtr, ctx.p);
+  return readDate(ctx, t, 2, unsafeSeparator, startPtr);
+}
+function parseTime(ctx, c, endChr) {
+  let start = ctx.p;
+  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(++ctx.p))) {
+    return parseNumber(ctx, --ctx.p, c, 0, endChr);
+  }
+  if (ctx.s.charCodeAt(ctx.p += 4) === 58)
+    ctx.p += 3;
+  if (ctx.s.charCodeAt(ctx.p) === 46)
+    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
+      ;
+  let t = ctx.s.slice(start, ctx.p);
+  return readDate(ctx, t, 4, false, start);
+}
+function readDate(ctx, str, type, unsafeDelim, errPtr, temporalSuffix) {
+  if (ctx.ld) {
+    let date = new TomlDate(str, type, unsafeDelim);
+    if (!date.isValid())
+      TomlError.x("invalid date", ctx, errPtr);
+    return date;
+  }
+  try {
+    if (temporalSuffix)
+      str += temporalSuffix;
+    switch (type) {
+      case 1:
+        return Temporal.ZonedDateTime.from(str);
+      case 2:
+        return Temporal.PlainDateTime.from(str);
+      case 3:
+        return Temporal.PlainDate.from(str);
+      case 4:
+        return Temporal.PlainTime.from(str);
+    }
+  } catch (e) {
+    TomlError.x(e instanceof Error ? e.message : "" + e, ctx, errPtr);
+  }
+}
+var init_extract = __esm(() => {
+  init_primitive();
+  init_struct();
+  init_error();
+  init_date();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+function skipComment(ctx) {
+  for (;ctx.p < ctx.s.length; ctx.p++) {
+    let c = ctx.s.charCodeAt(ctx.p);
+    if (c === 10)
+      break;
+    if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10) {
+      ctx.p++;
+      break;
+    }
+    if (c < 32 && c !== 9 || c === 127) {
+      TomlError.x("control characters are not allowed in comments", ctx);
+    }
+  }
+}
+function skipVoid(ctx, banNewLines, banComments) {
+  let c;
+  while (ctx.p < ctx.s.length) {
+    while (ctx.p < ctx.s.length && ((c = ctx.s.charCodeAt(ctx.p)) === 32 || c === 9 || !banNewLines && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)))
+      ctx.p++;
+    if (banComments || c !== 35)
+      break;
+    skipComment(ctx);
+  }
+}
+var init_util = __esm(() => {
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+function parseKey(ctx, end = 61) {
+  let startPtr;
+  let state = 0;
+  let parsed = [];
+  let sliceStart;
+  let c = ctx.s.charCodeAt(startPtr = ctx.p);
+  do {
+    if (c === end) {
+      if (!state)
+        TomlError.x("unexpected end of key", ctx);
+      if (state === 1)
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+      return ctx.p++, parsed;
+    } else if (c === 46) {
+      if (!state)
+        TomlError.x("illegal empty bare key", ctx);
+      if (state === 1)
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+      state = 0;
+    } else if (!state && (c === 34 || c === 39)) {
+      if (c === ctx.s.charCodeAt(ctx.p + 1) && c === ctx.s.charCodeAt(ctx.p + 2))
+        TomlError.x("illegal quoted key: multiline strings are not allowed", ctx);
+      parsed.push(parseString(ctx));
+      state = 2;
+      ctx.p--;
+    } else if (c === 32 || c === 9) {
+      if (state === 1) {
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+        state = 2;
+      }
+    } else if (state === 2 || c < 48 && c !== 45 || c > 57 && c < 65 || c > 90 && c < 97 && c !== 95 || c > 122) {
+      TomlError.x("illegal character in key", ctx);
+    } else if (!state) {
+      state = 1;
+      sliceStart = ctx.p;
+    }
+  } while (c = ctx.s.charCodeAt(++ctx.p));
+  TomlError.x("incomplete key-value: cannot find end of key", ctx, startPtr);
+}
+function parseInlineTable(ctx) {
+  let startPtr = ctx.p++;
+  let res = Object.create(null);
+  let seen = new Set;
+  let c;
+  while (ctx.p < ctx.s.length) {
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p)) === 125) {
+      ctx.p++;
+      return res;
+    }
+    let k;
+    let t = res;
+    let hasOwn = false;
+    let errPtr = ctx.p;
+    let key = parseKey(ctx);
+    for (let i = 0;i < key.length; i++) {
+      if (i)
+        t = hasOwn ? t[k] : t[k] = Object.create(null);
+      k = key[i];
+      if ((hasOwn = Object.hasOwn(t, k)) && (typeof t[k] !== "object" || seen.has(t[k]))) {
+        TomlError.x("trying to redefine an already defined value", ctx, errPtr);
+      }
+      let unsafe = k === "__proto__";
+      if (ctx.uk && (unsafe || k === "constructor")) {
+        t = ctx.uk !== 1 && TomlError.x("document contains an unsafe property", ctx, errPtr);
+        break;
+      }
+      if (!hasOwn && unsafe) {
+        Object.defineProperty(t, k, { enumerable: true, configurable: true, writable: true });
+      }
+    }
+    if (hasOwn) {
+      TomlError.x("trying to redefine an already defined value", ctx, errPtr);
+    }
+    skipVoid(ctx, true, true);
+    let value = extractValue(ctx, 125);
+    if (t && typeof (t[k] = value) === "object")
+      seen.add(value);
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p++)) === 125) {
+      return res;
+    }
+    if (c !== 44)
+      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
+  }
+  TomlError.x("unfinished table", ctx, startPtr);
+}
+function parseArray2(ctx) {
+  let startPtr = ctx.p++;
+  let res = [];
+  let c;
+  while (ctx.p < ctx.s.length) {
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p)) === 93) {
+      ctx.p++;
+      return res;
+    }
+    res.push(extractValue(ctx, 93));
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p++)) === 93) {
+      return res;
+    }
+    if (c !== 44)
+      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
+  }
+  TomlError.x("unfinished array", ctx, startPtr);
+}
+var init_struct = __esm(() => {
+  init_primitive();
+  init_extract();
+  init_util();
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+function peekTable(ctx, key, table, meta, type) {
+  let t = table;
+  let m = meta;
+  let k;
+  let hasOwn = false;
+  let state;
+  for (let i = 0;i < key.length; i++) {
+    if (i) {
+      t = hasOwn ? t[k] : t[k] = Object.create(null);
+      m = (state = m[k]).c;
+      if (type === 0 && (state.t === 1 || state.t === 2)) {
+        return null;
+      }
+      if (state.t === 2) {
+        let l = t.length - 1;
+        t = t[l];
+        m = m[l].c;
+      }
+    }
+    k = key[i];
+    if ((hasOwn = Object.hasOwn(t, k)) && m[k]?.t === 0 && m[k]?.d) {
+      return null;
+    }
+    if (!hasOwn) {
+      let unsafe = k === "__proto__";
+      if (ctx.uk && (unsafe || k === "constructor"))
+        return false;
+      if (unsafe) {
+        Object.defineProperty(t, k, { enumerable: true, configurable: true, writable: true });
+        Object.defineProperty(m, k, { enumerable: true, configurable: true, writable: true });
+      }
+      m[k] = {
+        t: i < key.length - 1 && type === 2 ? 3 : type,
+        d: false,
+        i: 0,
+        c: Object.create(null)
+      };
+    }
+  }
+  state = m[k];
+  if (state.t !== type && !(type === 1 && state.t === 3)) {
+    return null;
+  }
+  if (type === 2) {
+    if (!state.d) {
+      state.d = true;
+      t[k] = [];
+    }
+    t[k].push(t = Object.create(null));
+    state.c[state.i++] = state = { t: 1, d: false, i: 0, c: Object.create(null) };
+  }
+  if (state.d) {
+    return null;
+  }
+  state.d = true;
+  if (type === 1) {
+    t = hasOwn ? t[k] : t[k] = Object.create(null);
+  } else if (type === 0 && hasOwn) {
+    return null;
+  }
+  return [k, t, state.c];
+}
+function validateTablePeek(ctx, peek, ptr) {
+  if (peek === null || ctx.uk === 2)
+    TomlError.x(peek === null ? "trying to redefine an already defined table or value" : "document contains an unsafe property", ctx, ptr);
+}
+function parse(toml, options = {}) {
+  let ctx = {
+    s: toml,
+    p: 0,
+    d: options.maxDepth ?? 1000,
+    bi: options.integersAsBigInt ?? false,
+    ld: options.useLegacyDate ?? true,
+    uk: options.unsafeKeyBehaviour === "throw" ? 2 : options.unsafeKeyBehaviour === "drop" ? 1 : 0
+  };
+  let res = Object.create(null);
+  let meta = Object.create(null);
+  let tmp;
+  let skipping = false;
+  let tbl = res;
+  let m = meta;
+  if (toml.charCodeAt(0) === 65279)
+    ctx.p++;
+  skipVoid(ctx);
+  while (ctx.p < toml.length) {
+    if (toml.charCodeAt(ctx.p) === 91) {
+      let isTableArray = toml.charCodeAt(++ctx.p) === 91;
+      tmp = ctx.p += +isTableArray;
+      skipping = false;
+      let k = parseKey(ctx, 93);
+      if (isTableArray) {
+        if (toml.charCodeAt(ctx.p) !== 93) {
+          TomlError.x("expected end of table array declaration", ctx);
+        }
+        ctx.p++;
+      }
+      let p = peekTable(ctx, k, res, meta, isTableArray ? 2 : 1);
+      if (!p) {
+        validateTablePeek(ctx, p, tmp);
+        skipping = true;
+      } else {
+        m = p[2];
+        tbl = p[1];
+      }
+    } else {
+      tmp = ctx.p;
+      let k = parseKey(ctx);
+      let p = peekTable(ctx, k, tbl, m, 0);
+      if (!p && !skipping)
+        validateTablePeek(ctx, p, tmp);
+      skipVoid(ctx, true, true);
+      let v = extractValue(ctx, undefined);
+      if (p && !skipping)
+        p[1][p[0]] = v;
+    }
+    skipVoid(ctx, true);
+    if (ctx.p < toml.length && (tmp = toml.charCodeAt(ctx.p)) !== 10 && (tmp !== 13 || toml.charCodeAt(ctx.p + 1) !== 10)) {
+      TomlError.x("each key-value declaration must be followed by an end-of-line", ctx);
+    }
+    skipVoid(ctx);
+  }
+  return res;
+}
+var init_parse = __esm(() => {
+  init_struct();
+  init_extract();
+  init_util();
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+var HAS_WELLFORMED;
+var init_stringify = __esm(() => {
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+  HAS_WELLFORMED = !!"".isWellFormed;
+});
+
+var init_dist2 = __esm(() => {
+  init_parse();
+  init_stringify();
+  init_date();
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
 // packages/core/src/routing/data/aa-components.csv
 var aa_components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
 Claude Code,Fable 5.2,low,FrontierCode-AA 2.0,30.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.309115151515152"
@@ -13483,1013 +14481,15 @@ var init_prices = __esm(() => {
   PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
 });
 
-function getLineColFromPtr(string, ptr) {
-  let lines = string.slice(0, ptr).split(/\r?\n/);
-  return [lines.length, lines.pop().length + 1];
-}
-function makeCodeBlock(string, line, column) {
-  let lines = string.split(/\r?\n/);
-  let codeblock = "";
-  let numberLen = (Math.log10(line + 1) | 0) + 1;
-  for (let i = line - 1;i <= line + 1; i++) {
-    let l = lines[i - 1];
-    if (!l)
-      continue;
-    codeblock += i.toString().padEnd(numberLen, " ");
-    codeblock += ":  ";
-    codeblock += l;
-    codeblock += `
-`;
-    if (i === line) {
-      codeblock += " ".repeat(numberLen + column + 2);
-      codeblock += `^
-`;
-    }
-  }
-  return codeblock;
-}
-var TomlError;
-var init_error = __esm(() => {
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-  TomlError = class TomlError extends Error {
-    line;
-    column;
-    codeblock;
-    constructor(message, options) {
-      const [line, column] = getLineColFromPtr(options.toml, options.ptr);
-      const codeblock = makeCodeBlock(options.toml, line, column);
-      super(`Invalid TOML document: ${message}
-
-${codeblock}`, options);
-      this.line = line;
-      this.column = column;
-      this.codeblock = codeblock;
-    }
-    static x(message, ctx, ptr) {
-      throw new TomlError(message, { toml: ctx.s, ptr: ptr ?? ctx.p });
-    }
-  };
-});
-
-function parseString(ctx) {
-  let startPtr = ctx.p;
-  let c = ctx.s.charCodeAt(ctx.p++);
-  let first = c;
-  let isLiteral = c === 39;
-  let isMultiline = c === ctx.s.charCodeAt(ctx.p) && c === ctx.s.charCodeAt(ctx.p + 1);
-  if (isMultiline) {
-    if ((c = ctx.s.charCodeAt(ctx.p += 2)) === 10)
-      ctx.p++;
-    else if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)
-      ctx.p += 2;
-  }
-  let parsed = "";
-  let sliceStart = ctx.p;
-  let state = 0;
-  for (;ctx.p < ctx.s.length; ctx.p++) {
-    c = ctx.s.charCodeAt(ctx.p);
-    if (isMultiline && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)) {
-      state = state && 3;
-    } else if (c < 32 && c !== 9 || c === 127) {
-      TomlError.x("control characters are not allowed in strings", ctx);
-    } else if ((!state || state === 3) && c === first && (!isMultiline || ctx.s.charCodeAt(ctx.p + 1) === first && ctx.s.charCodeAt(ctx.p + 2) === first)) {
-      if (isMultiline) {
-        if (ctx.s.charCodeAt(ctx.p + 3) === first)
-          ctx.p++;
-        if (ctx.s.charCodeAt(ctx.p + 3) === first)
-          ctx.p++;
-      }
-      if (!state) {
-        let s = ctx.s.slice(sliceStart, ctx.p);
-        parsed = parsed ? parsed + s : s;
-      }
-      ctx.p += isMultiline ? 3 : 1;
-      return parsed;
-    } else if (!state) {
-      if (!isLiteral && c === 92) {
-        parsed += ctx.s.slice(sliceStart, sliceStart = ctx.p);
-        state = 1;
-      }
-    } else if (state === 1) {
-      if (c === 120 || c === 117 || c === 85) {
-        let errPtr = ctx.p++ - 1;
-        let value = 0;
-        let len = c === 120 ? 2 : c === 117 ? 4 : 8;
-        for (let j = 0;j < len; j++, ctx.p++) {
-          let hex = ctx.s.charCodeAt(ctx.p);
-          let digit = hex >= 48 && hex <= 57 ? hex - 48 : hex >= 65 && hex <= 70 ? hex - 65 + 10 : hex >= 97 && hex <= 102 ? hex - 97 + 10 : -1;
-          if (digit < 0)
-            TomlError.x("invalid non-hex character in unicode escape", ctx);
-          value = value << 4 | digit;
-        }
-        if (value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
-          TomlError.x("invalid unicode escape", ctx, errPtr);
-        }
-        parsed += String.fromCodePoint(value);
-        sliceStart = ctx.p--;
-        state = 0;
-      } else if (isMultiline && (c === 32 || c === 9)) {
-        state = 2;
-      } else {
-        if (c === 98)
-          parsed += "\b";
-        else if (c === 116)
-          parsed += "\t";
-        else if (c === 110)
-          parsed += `
-`;
-        else if (c === 102)
-          parsed += "\f";
-        else if (c === 114)
-          parsed += "\r";
-        else if (c === 101)
-          parsed += "\x1B";
-        else if (c === 34)
-          parsed += '"';
-        else if (c === 92)
-          parsed += "\\";
-        else
-          TomlError.x("unrecognised escape sequence", ctx);
-        sliceStart = ctx.p + 1;
-        state = 0;
-      }
-    } else if (c !== 32 && c !== 9) {
-      if (state === 2)
-        TomlError.x("invalid escape: only line-ending whitespace may be escaped", ctx, sliceStart);
-      state = !isLiteral && c === 92 ? 1 : 0;
-      sliceStart = ctx.p;
-    }
-  }
-  TomlError.x("unfinished string", ctx, startPtr);
-}
-var init_primitive = __esm(() => {
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-var DATE_TIME_RE, TomlDate;
-var init_date = __esm(() => {
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-  DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[Tt ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|z|[-+]\d{2}:\d{2})?$/i;
-  TomlDate = class TomlDate extends Date {
-    #hasDate = false;
-    #hasTime = false;
-    #offset = null;
-    constructor(date, fasttype, unsafeDelim) {
-      let hasDate = true;
-      let hasTime = true;
-      let offset = "Z";
-      let c;
-      if (typeof date === "string") {
-        if (fasttype)
-          prep: {
-            if (fasttype < 3) {
-              if (+date.slice(11, 13) > 23) {
-                date = "";
-                break prep;
-              }
-              if (fasttype === 2) {
-                offset = null;
-                date += "Z";
-              } else if ((c = date.charCodeAt(date.length - 1)) !== 90 && c !== 122) {
-                offset = date.slice(date.length - 6);
-              }
-              if (unsafeDelim)
-                date = date.slice(0, 10) + "T" + date.slice(11);
-            } else if (fasttype === 4) {
-              date = +date.slice(0, 2) > 23 ? "" : `0000-01-01T${date}Z`;
-            }
-            hasDate = fasttype !== 4;
-            hasTime = fasttype !== 3;
-          }
-        else {
-          let match = date.match(DATE_TIME_RE);
-          if (match) {
-            if (!match[1]) {
-              hasDate = false;
-              date = `0000-01-01T${date}`;
-            }
-            hasTime = !!match[2];
-            hasTime && date[10] === " " && (date = date.replace(" ", "T"));
-            if (match[2] && +match[2] > 23) {
-              date = "";
-            } else {
-              offset = match[3] || null;
-              if (!offset && hasTime)
-                date += "Z";
-            }
-          } else {
-            date = "";
-          }
-        }
-      }
-      super(date);
-      if (!isNaN(this.getTime())) {
-        this.#hasDate = hasDate;
-        this.#hasTime = hasTime;
-        this.#offset = offset;
-      }
-    }
-    isDateTime() {
-      return this.#hasDate && this.#hasTime;
-    }
-    isLocal() {
-      return !this.#hasDate || !this.#hasTime || !this.#offset;
-    }
-    isDate() {
-      return this.#hasDate && !this.#hasTime;
-    }
-    isTime() {
-      return this.#hasTime && !this.#hasDate;
-    }
-    isValid() {
-      return this.#hasDate || this.#hasTime;
-    }
-    toISOString() {
-      let iso = super.toISOString();
-      if (this.isDate())
-        return iso.slice(0, 10);
-      if (this.isTime())
-        return iso.slice(11, 23);
-      if (this.#offset === null)
-        return iso.slice(0, -1);
-      if (this.#offset === "Z" || this.#offset === "z")
-        return iso;
-      let offset = +this.#offset.slice(1, 3) * 60 + +this.#offset.slice(4, 6);
-      offset = this.#offset[0] === "-" ? offset : -offset;
-      let offsetDate = new Date(this.getTime() - offset * 60000);
-      return offsetDate.toISOString().slice(0, -1) + this.#offset;
-    }
-    static wrapAsOffsetDateTime(jsDate, offset = "Z") {
-      let date = new TomlDate(jsDate);
-      date.#offset = offset;
-      return date;
-    }
-    static wrapAsLocalDateTime(jsDate) {
-      let date = new TomlDate(jsDate);
-      date.#offset = null;
-      return date;
-    }
-    static wrapAsLocalDate(jsDate) {
-      let date = new TomlDate(jsDate);
-      date.#hasTime = false;
-      date.#offset = null;
-      return date;
-    }
-    static wrapAsLocalTime(jsDate) {
-      let date = new TomlDate(jsDate);
-      date.#hasDate = false;
-      date.#offset = null;
-      return date;
-    }
-  };
-});
-
-function isDigit(char, base = 10) {
-  return base === 16 ? char > 47 && char < 58 || char > 64 && char < 71 || char > 96 && char < 103 : char > 47 && char < 48 + base;
-}
-function isEndOfValue(char, delim) {
-  return char === 32 || char === 9 || char === 10 || char === 13 || delim && (char === delim || char === 44) || char === 35;
-}
-function extractValue(ctx, end) {
-  let errPtr = ctx.p;
-  let c = ctx.s.charCodeAt(ctx.p);
-  if (c === 91 || c === 123) {
-    ctx.d-- || TomlError.x("document contains excessively nested structures. aborting.", ctx);
-    let value = c === 91 ? parseArray2(ctx) : parseInlineTable(ctx);
-    ctx.d++;
-    return value;
-  }
-  if (c === 34 || c === 39) {
-    return parseString(ctx);
-  }
-  if (c === 116) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 114 || ctx.s.charCodeAt(++ctx.p) !== 117 || ctx.s.charCodeAt(++ctx.p) !== 101)
-      TomlError.x("invalid value", ctx, errPtr);
-    return ctx.p++, true;
-  }
-  if (c === 102) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 108 || ctx.s.charCodeAt(++ctx.p) !== 115 || ctx.s.charCodeAt(++ctx.p) !== 101)
-      TomlError.x("invalid value", ctx, errPtr);
-    return ctx.p++, false;
-  }
-  if (c === 43 || c === 45) {
-    return parseNumber(ctx, ctx.p, ctx.s.charCodeAt(++ctx.p), 44 - c, end);
-  }
-  if (ctx.s.charCodeAt(ctx.p + 4) === 45 && ctx.s.charCodeAt(ctx.p + 7) === 45) {
-    return parseDate(ctx, c, end);
-  }
-  if (ctx.s.charCodeAt(ctx.p + 2) === 58) {
-    return parseTime(ctx, c, end);
-  }
-  return parseNumber(ctx, ctx.p, c, 0, end);
-}
-function parseNumber(ctx, startPtr, startChr, sign, endChr) {
-  let c = startChr;
-  let state = 0;
-  let hasUnderscores = false;
-  if (c === 105) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 110 || ctx.s.charCodeAt(++ctx.p) !== 102)
-      TomlError.x("invalid value", ctx, startPtr);
-    return ctx.p++, (sign || 1) / 0;
-  }
-  if (c === 110) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 110)
-      TomlError.x("invalid value", ctx, startPtr);
-    return ctx.p++, NaN;
-  }
-  if (c === 48) {
-    if (++ctx.p >= ctx.s.length || isEndOfValue(c = ctx.s.charCodeAt(ctx.p), endChr))
-      return ctx.bi === true ? 0n : 0;
-    if (!sign) {
-      if (c === 120)
-        return parseIntegerBaseN(ctx, startPtr, 16, endChr);
-      else if (c === 98)
-        return parseIntegerBaseN(ctx, startPtr, 2, endChr);
-      else if (c === 111)
-        return parseIntegerBaseN(ctx, startPtr, 8, endChr);
-    }
-    if (c === 46)
-      state = 2;
-    else if (c === 101 || c === 69)
-      state = 4;
-    else
-      TomlError.x("illegal leading zero", ctx, startPtr);
-  } else if (!isDigit(c))
-    TomlError.x("invalid value", ctx, startPtr);
-  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
-    if (!state)
-      state = 1;
-    if (c === 95) {
-      if (!(state & 1))
-        TomlError.x("illegal underscore", ctx);
-      state += 11;
-      hasUnderscores = true;
-    } else if (state === 1 && c === 46)
-      state = 2;
-    else if ((state === 1 || state === 3) && (c === 101 || c === 69))
-      state = 4;
-    else if (state === 4 && (c === 43 || c === 45)) {
-      state = 6;
-    } else if (!isDigit(c))
-      TomlError.x(`illegal character in numeric literal`, ctx);
-    else if (state > 9)
-      state -= 11;
-    else if (!(state & 1))
-      state++;
-  }
-  if (!state) {
-    let val = (startChr - 48) * (sign || 1);
-    return ctx.bi === true ? BigInt(val) : val;
-  }
-  if (!(state & 1))
-    TomlError.x("unfinished numeric value", ctx, startPtr);
-  let str = ctx.s.slice(startPtr, ctx.p);
-  if (hasUnderscores)
-    str = str.replaceAll("_", "");
-  return state > 1 ? parseFloat(str) : parseInteger(ctx, str, 10, startPtr);
-}
-function parseIntegerBaseN(ctx, startPtr, base, endChr) {
-  let c, underscore = 1;
-  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
-    if (c === 95) {
-      if (underscore & 1)
-        TomlError.x("illegal underscore", ctx);
-      underscore = 3;
-    } else if (!isDigit(c, base))
-      TomlError.x(`illegal character in numeric literal`, ctx);
-    else if (underscore & 1)
-      underscore--;
-  }
-  if (underscore & 1)
-    TomlError.x("unfinished numeric value", ctx);
-  let str = ctx.s.slice(startPtr + 2, ctx.p);
-  if (underscore)
-    str = str.replaceAll("_", "");
-  return parseInteger(ctx, str, base, startPtr);
-}
-function parseInteger(ctx, str, base, startPtr) {
-  if (ctx.bi !== true)
-    int: {
-      let val = parseInt(str, base);
-      if (!Number.isSafeInteger(val)) {
-        if (ctx.bi)
-          break int;
-        TomlError.x("integer value cannot be represented losslessly", ctx, startPtr);
-      }
-      return val;
-    }
-  return base === 10 ? BigInt(str) : BigInt((base === 2 ? "0b" : base === 8 ? "0o" : "0x") + str);
-}
-function parseDate(ctx, c, endChr) {
-  let startPtr = ctx.p++, unsafeSeparator;
-  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++))) {
-    return parseNumber(ctx, ctx.p = startPtr, c, 0, endChr);
-  }
-  ctx.p += 5;
-  if (!isDigit(ctx.s.charCodeAt(ctx.p++)))
-    TomlError.x("invalid date-time: date part is malformed", ctx, startPtr);
-  if (ctx.p >= ctx.s.length || ((c = ctx.s.charCodeAt(ctx.p)) !== 32 || (unsafeSeparator = true, !isDigit(ctx.s.charCodeAt(ctx.p + 1)))) && c !== 84 && c !== 116) {
-    let t = ctx.s.slice(startPtr, ctx.p);
-    return readDate(ctx, t, 3, false, startPtr);
-  }
-  if (ctx.s.charCodeAt(ctx.p += 3) !== 58)
-    TomlError.x("invalid date-time: time part is malformed", ctx, startPtr);
-  if (ctx.s.charCodeAt(ctx.p += 3) === 58)
-    ctx.p += 3;
-  if (ctx.s.charCodeAt(ctx.p) === 46)
-    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
-      ;
-  if (c = ctx.s.charCodeAt(ctx.p)) {
-    if (c === 90 || c === 122) {
-      let t = ctx.s.slice(startPtr, ++ctx.p);
-      return readDate(ctx, t, 1, unsafeSeparator, startPtr, "[+00:00]");
-    }
-    if (c === 43 || c === 45) {
-      let t = ctx.s.slice(startPtr, ctx.p += 6);
-      return readDate(ctx, t, 1, unsafeSeparator, startPtr, !ctx.ld && "[" + ctx.s.slice(ctx.p - 6, ctx.p) + "]");
-    }
-  }
-  let t = ctx.s.slice(startPtr, ctx.p);
-  return readDate(ctx, t, 2, unsafeSeparator, startPtr);
-}
-function parseTime(ctx, c, endChr) {
-  let start = ctx.p;
-  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(++ctx.p))) {
-    return parseNumber(ctx, --ctx.p, c, 0, endChr);
-  }
-  if (ctx.s.charCodeAt(ctx.p += 4) === 58)
-    ctx.p += 3;
-  if (ctx.s.charCodeAt(ctx.p) === 46)
-    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
-      ;
-  let t = ctx.s.slice(start, ctx.p);
-  return readDate(ctx, t, 4, false, start);
-}
-function readDate(ctx, str, type, unsafeDelim, errPtr, temporalSuffix) {
-  if (ctx.ld) {
-    let date = new TomlDate(str, type, unsafeDelim);
-    if (!date.isValid())
-      TomlError.x("invalid date", ctx, errPtr);
-    return date;
-  }
-  try {
-    if (temporalSuffix)
-      str += temporalSuffix;
-    switch (type) {
-      case 1:
-        return Temporal.ZonedDateTime.from(str);
-      case 2:
-        return Temporal.PlainDateTime.from(str);
-      case 3:
-        return Temporal.PlainDate.from(str);
-      case 4:
-        return Temporal.PlainTime.from(str);
-    }
-  } catch (e) {
-    TomlError.x(e instanceof Error ? e.message : "" + e, ctx, errPtr);
-  }
-}
-var init_extract = __esm(() => {
-  init_primitive();
-  init_struct();
-  init_error();
-  init_date();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-function skipComment(ctx) {
-  for (;ctx.p < ctx.s.length; ctx.p++) {
-    let c = ctx.s.charCodeAt(ctx.p);
-    if (c === 10)
-      break;
-    if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10) {
-      ctx.p++;
-      break;
-    }
-    if (c < 32 && c !== 9 || c === 127) {
-      TomlError.x("control characters are not allowed in comments", ctx);
-    }
-  }
-}
-function skipVoid(ctx, banNewLines, banComments) {
-  let c;
-  while (ctx.p < ctx.s.length) {
-    while (ctx.p < ctx.s.length && ((c = ctx.s.charCodeAt(ctx.p)) === 32 || c === 9 || !banNewLines && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)))
-      ctx.p++;
-    if (banComments || c !== 35)
-      break;
-    skipComment(ctx);
-  }
-}
-var init_util = __esm(() => {
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-function parseKey(ctx, end = 61) {
-  let startPtr;
-  let state = 0;
-  let parsed = [];
-  let sliceStart;
-  let c = ctx.s.charCodeAt(startPtr = ctx.p);
-  do {
-    if (c === end) {
-      if (!state)
-        TomlError.x("unexpected end of key", ctx);
-      if (state === 1)
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-      return ctx.p++, parsed;
-    } else if (c === 46) {
-      if (!state)
-        TomlError.x("illegal empty bare key", ctx);
-      if (state === 1)
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-      state = 0;
-    } else if (!state && (c === 34 || c === 39)) {
-      if (c === ctx.s.charCodeAt(ctx.p + 1) && c === ctx.s.charCodeAt(ctx.p + 2))
-        TomlError.x("illegal quoted key: multiline strings are not allowed", ctx);
-      parsed.push(parseString(ctx));
-      state = 2;
-      ctx.p--;
-    } else if (c === 32 || c === 9) {
-      if (state === 1) {
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-        state = 2;
-      }
-    } else if (state === 2 || c < 48 && c !== 45 || c > 57 && c < 65 || c > 90 && c < 97 && c !== 95 || c > 122) {
-      TomlError.x("illegal character in key", ctx);
-    } else if (!state) {
-      state = 1;
-      sliceStart = ctx.p;
-    }
-  } while (c = ctx.s.charCodeAt(++ctx.p));
-  TomlError.x("incomplete key-value: cannot find end of key", ctx, startPtr);
-}
-function parseInlineTable(ctx) {
-  let startPtr = ctx.p++;
-  let res = Object.create(null);
-  let seen = new Set;
-  let c;
-  while (ctx.p < ctx.s.length) {
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p)) === 125) {
-      ctx.p++;
-      return res;
-    }
-    let k;
-    let t = res;
-    let hasOwn = false;
-    let errPtr = ctx.p;
-    let key = parseKey(ctx);
-    for (let i = 0;i < key.length; i++) {
-      if (i)
-        t = hasOwn ? t[k] : t[k] = Object.create(null);
-      k = key[i];
-      if ((hasOwn = Object.hasOwn(t, k)) && (typeof t[k] !== "object" || seen.has(t[k]))) {
-        TomlError.x("trying to redefine an already defined value", ctx, errPtr);
-      }
-      let unsafe = k === "__proto__";
-      if (ctx.uk && (unsafe || k === "constructor")) {
-        t = ctx.uk !== 1 && TomlError.x("document contains an unsafe property", ctx, errPtr);
-        break;
-      }
-      if (!hasOwn && unsafe) {
-        Object.defineProperty(t, k, { enumerable: true, configurable: true, writable: true });
-      }
-    }
-    if (hasOwn) {
-      TomlError.x("trying to redefine an already defined value", ctx, errPtr);
-    }
-    skipVoid(ctx, true, true);
-    let value = extractValue(ctx, 125);
-    if (t && typeof (t[k] = value) === "object")
-      seen.add(value);
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p++)) === 125) {
-      return res;
-    }
-    if (c !== 44)
-      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
-  }
-  TomlError.x("unfinished table", ctx, startPtr);
-}
-function parseArray2(ctx) {
-  let startPtr = ctx.p++;
-  let res = [];
-  let c;
-  while (ctx.p < ctx.s.length) {
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p)) === 93) {
-      ctx.p++;
-      return res;
-    }
-    res.push(extractValue(ctx, 93));
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p++)) === 93) {
-      return res;
-    }
-    if (c !== 44)
-      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
-  }
-  TomlError.x("unfinished array", ctx, startPtr);
-}
-var init_struct = __esm(() => {
-  init_primitive();
-  init_extract();
-  init_util();
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-function peekTable(ctx, key, table, meta, type) {
-  let t = table;
-  let m = meta;
-  let k;
-  let hasOwn = false;
-  let state;
-  for (let i = 0;i < key.length; i++) {
-    if (i) {
-      t = hasOwn ? t[k] : t[k] = Object.create(null);
-      m = (state = m[k]).c;
-      if (type === 0 && (state.t === 1 || state.t === 2)) {
-        return null;
-      }
-      if (state.t === 2) {
-        let l = t.length - 1;
-        t = t[l];
-        m = m[l].c;
-      }
-    }
-    k = key[i];
-    if ((hasOwn = Object.hasOwn(t, k)) && m[k]?.t === 0 && m[k]?.d) {
-      return null;
-    }
-    if (!hasOwn) {
-      let unsafe = k === "__proto__";
-      if (ctx.uk && (unsafe || k === "constructor"))
-        return false;
-      if (unsafe) {
-        Object.defineProperty(t, k, { enumerable: true, configurable: true, writable: true });
-        Object.defineProperty(m, k, { enumerable: true, configurable: true, writable: true });
-      }
-      m[k] = {
-        t: i < key.length - 1 && type === 2 ? 3 : type,
-        d: false,
-        i: 0,
-        c: Object.create(null)
-      };
-    }
-  }
-  state = m[k];
-  if (state.t !== type && !(type === 1 && state.t === 3)) {
-    return null;
-  }
-  if (type === 2) {
-    if (!state.d) {
-      state.d = true;
-      t[k] = [];
-    }
-    t[k].push(t = Object.create(null));
-    state.c[state.i++] = state = { t: 1, d: false, i: 0, c: Object.create(null) };
-  }
-  if (state.d) {
-    return null;
-  }
-  state.d = true;
-  if (type === 1) {
-    t = hasOwn ? t[k] : t[k] = Object.create(null);
-  } else if (type === 0 && hasOwn) {
-    return null;
-  }
-  return [k, t, state.c];
-}
-function validateTablePeek(ctx, peek, ptr) {
-  if (peek === null || ctx.uk === 2)
-    TomlError.x(peek === null ? "trying to redefine an already defined table or value" : "document contains an unsafe property", ctx, ptr);
-}
-function parse(toml, options = {}) {
-  let ctx = {
-    s: toml,
-    p: 0,
-    d: options.maxDepth ?? 1000,
-    bi: options.integersAsBigInt ?? false,
-    ld: options.useLegacyDate ?? true,
-    uk: options.unsafeKeyBehaviour === "throw" ? 2 : options.unsafeKeyBehaviour === "drop" ? 1 : 0
-  };
-  let res = Object.create(null);
-  let meta = Object.create(null);
-  let tmp;
-  let skipping = false;
-  let tbl = res;
-  let m = meta;
-  if (toml.charCodeAt(0) === 65279)
-    ctx.p++;
-  skipVoid(ctx);
-  while (ctx.p < toml.length) {
-    if (toml.charCodeAt(ctx.p) === 91) {
-      let isTableArray = toml.charCodeAt(++ctx.p) === 91;
-      tmp = ctx.p += +isTableArray;
-      skipping = false;
-      let k = parseKey(ctx, 93);
-      if (isTableArray) {
-        if (toml.charCodeAt(ctx.p) !== 93) {
-          TomlError.x("expected end of table array declaration", ctx);
-        }
-        ctx.p++;
-      }
-      let p = peekTable(ctx, k, res, meta, isTableArray ? 2 : 1);
-      if (!p) {
-        validateTablePeek(ctx, p, tmp);
-        skipping = true;
-      } else {
-        m = p[2];
-        tbl = p[1];
-      }
-    } else {
-      tmp = ctx.p;
-      let k = parseKey(ctx);
-      let p = peekTable(ctx, k, tbl, m, 0);
-      if (!p && !skipping)
-        validateTablePeek(ctx, p, tmp);
-      skipVoid(ctx, true, true);
-      let v = extractValue(ctx, undefined);
-      if (p && !skipping)
-        p[1][p[0]] = v;
-    }
-    skipVoid(ctx, true);
-    if (ctx.p < toml.length && (tmp = toml.charCodeAt(ctx.p)) !== 10 && (tmp !== 13 || toml.charCodeAt(ctx.p + 1) !== 10)) {
-      TomlError.x("each key-value declaration must be followed by an end-of-line", ctx);
-    }
-    skipVoid(ctx);
-  }
-  return res;
-}
-var init_parse = __esm(() => {
-  init_struct();
-  init_extract();
-  init_util();
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-var HAS_WELLFORMED;
-var init_stringify = __esm(() => {
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-  HAS_WELLFORMED = !!"".isWellFormed;
-});
-
-var init_dist2 = __esm(() => {
-  init_parse();
-  init_stringify();
-  init_date();
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
 import { statSync as statSync4 } from "node:fs";
-import nodePath2, { join as join49, resolve as resolve18 } from "node:path";
+import nodePath2, { join as join51, resolve as resolve18 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { Text as Text2 } from "@earendil-works/pi-tui";
 
 init_dist();
 import { readFile as readFile9, realpath as realpath6, rm as rm13, stat as stat8 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
-import { basename as basename8, resolve as resolve11 } from "node:path";
+import { basename as basename8, join as join34, resolve as resolve11 } from "node:path";
 
 init_dist();
 import { join as join4 } from "node:path";
@@ -16644,6 +16644,7 @@ var dispatchedTask = (prompt) => {
   return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
 };
 var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
+var driverOf = (host) => host === "pi" ? "pi" : T3_DRIVERS[host];
 var T3_MODELS = {
   claude: {
     light: "claude-sonnet-5-6",
@@ -17811,6 +17812,246 @@ var recordSwapper = (env, root) => {
 };
 var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
 var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, root));
+
+var APPLY_PATCH_TOOL = "apply_patch";
+
+var PROVIDERS = {
+  "kimi-coding-global": {
+    id: "kimi-coding",
+    package: "pi-provider-kimi-code",
+    family: "kimi-k3.1",
+    writeTools: [],
+    env: { KIMI_CODE_REGION: "global" },
+    loginFix: "Run /login kimi-coding in Pi, or set KIMI_API_KEY",
+    webTools: ["moonshot_search", "moonshot_fetch"],
+    toolsFile: "~/.pi/providers/kimi-coding/config.json"
+  },
+  "openai-codex": {
+    id: CODEX_PROVIDER_ID,
+    family: "gpt-6",
+    writeTools: [APPLY_PATCH_TOOL],
+    env: {},
+    loginFix: "Run /login openai-codex in Pi and sign in with the ChatGPT account that has Codex",
+    webTools: [],
+    screenRoute
+  },
+  minimax: {
+    id: MINIMAX_PROVIDER_ID,
+    family: "minimax-m4",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login minimax in Pi, or set MINIMAX_API_KEY to the Token Plan key (sk-cp-...)",
+    webTools: []
+  },
+  zai: {
+    id: ZAI_PROVIDER_ID,
+    family: "glm-5.4",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login zai in Pi, or set ZAI_API_KEY to the Coding Plan key",
+    webTools: []
+  },
+  "opencode-go": {
+    id: OPENCODE_GO_PROVIDER_ID,
+    family: "kimi-k3.1",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login opencode-go in Pi, or set OPENCODE_API_KEY",
+    webTools: []
+  }
+};
+var primaryProvider = (config) => config.pi.providers === undefined ? config.pi.provider : orchestrationOrder(config.pi.providers)[0] ?? config.pi.provider;
+var providerProfile = (config) => PROVIDERS[config.pi.routes.root.provider ?? primaryProvider(config)];
+var routeModel = (config, key, options = {}) => {
+  const row = config.pi.routes[key];
+  return resolvedRoute(key, row.provider ?? primaryProvider(config), row, options.screen === true);
+};
+var enabledProviderRoute = (key, provider, override, screen, profile) => {
+  const baseline = profileRoute(provider, key, profile);
+  return resolvedRoute(key, provider, { model: override?.model ?? baseline.model, thinking: override?.thinking ?? baseline.thinking }, screen);
+};
+var resolvedRoute = (key, provider, row, screen) => {
+  const profile = PROVIDERS[provider];
+  const { model, thinking } = screen && profile.screenRoute !== undefined ? profile.screenRoute(row) : row;
+  return {
+    key,
+    provider: profile.id,
+    model,
+    thinking,
+    spec: `${profile.id}/${model}:${thinking}`
+  };
+};
+var ROOT_MODEL_PAIR = ["defaultProvider", "defaultModel"];
+var rootModelSettings = (config) => {
+  const configured = routeModel(config, "root");
+  const enabled = enabledPiProviders(config);
+  const [fallback] = enabled;
+  if (fallback === undefined)
+    return;
+  const {
+    provider,
+    model: id,
+    thinking
+  } = enabled.some((candidate) => PROVIDERS[candidate].id === configured.provider) ? configured : resolvedRoute("root", fallback, defaultRootRoute(fallback), false);
+  const prefix = `${provider}/`;
+  const model = id.startsWith(prefix) && id.length > prefix.length ? id.slice(prefix.length) : id;
+  return { defaultProvider: provider, defaultModel: model, defaultThinkingLevel: thinking };
+};
+var ROOT_MODEL_KEYS = [...ROOT_MODEL_PAIR, "defaultThinkingLevel"];
+var subagentModel = ({ provider, model }) => `${provider}/${model}`;
+var providerRoutedModels = (config, provider) => Object.keys(config.pi.routes).map((key) => {
+  const { provider: named } = config.pi.routes[key];
+  return (named ?? primaryProvider(config)) === provider ? routeModel(config, key) : enabledProviderRoute(key, provider, undefined, false, config.pi.profile);
+});
+var routedModels = (config) => Object.keys(config.pi.routes).map((key) => routeModel(config, key));
+var enabledPiProviders = (config) => config.pi.providers === undefined ? [
+  ...new Set([
+    config.pi.provider,
+    ...Object.values(config.pi.routes).flatMap(({ provider }) => provider === undefined ? [] : [provider])
+  ])
+] : orchestrationOrder(config.pi.providers);
+var providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS[provider].env)));
+var WEB_KIT_TOOLS = ["web_search", "web_fetch"];
+var webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
+  source: "pi-web-kit",
+  tools: [...PROVIDERS["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
+};
+var nativeSearchInventory = (registered, active) => !registered.includes("moonshot_search") ? {
+  state: "unknown",
+  reason: "Kimi search is not exposed; installation or enablement is unknown"
+} : !active.includes("moonshot_search") ? { state: "disabled", reason: "Kimi search is registered but inactive" } : {
+  state: "exposed",
+  reason: "Kimi search is active; OAuth and account entitlement are checked by the tool on use"
+};
+
+var FRESH_MS = 60 * 60 * 1000;
+var HOUR_MS = 60 * 60 * 1000;
+var DAY_MS2 = 24 * HOUR_MS;
+var NEAR = 20;
+var SPENT = 5;
+var AHEAD = -10;
+var PERIOD = /^(?:session|hours?|hourly|days?|daily|weeks?|weekly|months?|monthly|plan|usage|limit|quota|h|d)$/;
+var periodMs = ({ windowDurationMins, kind, label }) => {
+  if (windowDurationMins !== undefined && windowDurationMins > 0)
+    return windowDurationMins * 60000;
+  const text = `${kind ?? ""} ${label}`.toLowerCase();
+  if (/\b(?:session|5h)\b/.test(text))
+    return 5 * HOUR_MS;
+  if (/\b(?:week|weekly)\b/.test(text))
+    return 7 * DAY_MS2;
+  if (/\b(?:day|daily)\b/.test(text))
+    return DAY_MS2;
+  if (/\b(?:month|monthly)\b/.test(text))
+    return 30 * DAY_MS2;
+  if (/\b(?:hour|hourly)\b/.test(text))
+    return HOUR_MS;
+  return;
+};
+var counts = (window, model) => {
+  const slug = model?.toLowerCase() ?? "";
+  if (window.modelIds !== undefined)
+    return window.modelIds.includes(model ?? "");
+  if (window.providerIds !== undefined)
+    return window.providerIds.includes(slug.split("/", 1)[0] ?? "");
+  const named = (window.label.toLowerCase().match(/[a-z]+/g) ?? []).filter((word) => !PERIOD.test(word));
+  return named.length === 0 || named.some((word) => slug.includes(word));
+};
+var roomOf = ({ limits }, model, now) => {
+  const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt);
+  const measured = limits === undefined || !(age < FRESH_MS) ? [] : limits.windows.filter((window) => counts(window, model)).filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime()).map((window) => {
+    const { label, usedPercent, resetsAt } = window;
+    const duration = periodMs(window);
+    const timeLeft = resetsAt === undefined ? undefined : Date.parse(resetsAt) - now.getTime();
+    const goneRaw = timeLeft === undefined || duration === undefined ? undefined : Math.min(100, Math.max(0, (1 - timeLeft / duration) * 100));
+    const usedRaw = Math.min(100, Math.max(0, usedPercent));
+    const paceRaw = goneRaw === undefined ? undefined : goneRaw - usedRaw;
+    return {
+      label,
+      left: Math.round(Math.max(0, 100 - usedPercent)) || 0,
+      ...goneRaw === undefined ? {} : { gone: Math.round(goneRaw) || 0 },
+      ...resetsAt === undefined ? {} : { resetsAt },
+      paceRaw,
+      short: duration !== undefined && duration <= DAY_MS2
+    };
+  });
+  if (measured.length === 0)
+    return { cutsWork: false, limits: [], use: "any" };
+  const left = Math.min(...measured.map((window) => window.left));
+  const paces = measured.flatMap(({ paceRaw }) => paceRaw === undefined ? [] : [paceRaw]);
+  const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0;
+  return {
+    left,
+    ...pace === undefined ? {} : { pace },
+    cutsWork: measured.some(({ short, paceRaw }) => short && (paceRaw ?? 0) < AHEAD),
+    limits: measured.map(({ paceRaw: _paceRaw, short: _short, ...limit }) => limit),
+    use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none"
+  };
+};
+var hostOf = (driver) => Object.keys(T3_DRIVERS).find((host) => T3_DRIVERS[host] === driver);
+var rankOf = (role, key) => {
+  const order = ["claude", ...DOMAIN_ORDER[ROLE_DOMAIN[role]].map(({ provider }) => provider)];
+  const place = order.indexOf(key);
+  return place === -1 ? order.length : place;
+};
+var t3Places = (providers, role, piModels, now) => {
+  const tier = routeFor(role).tier;
+  return providers.flatMap((provider) => {
+    const { driver, instanceId } = provider;
+    const several = providers.filter((other) => other.driver === driver).length > 1;
+    const account = several ? { providerInstanceId: instanceId } : {};
+    const known = hostOf(driver);
+    const name = instanceId === driver ? known ?? driver : instanceId;
+    if (driver === "pi")
+      return Object.keys(PROVIDERS).flatMap((id) => {
+        const route = PROVIDER_ROUTES[id][role];
+        const model = `${PROVIDERS[id].id}/${route.model}`;
+        return piModels.includes(model) ? [
+          {
+            name: `${name}/${PROVIDERS[id].id}`,
+            host: "pi",
+            driver,
+            target: {
+              driverKind: driver,
+              ...account,
+              model,
+              options: { thinking: route.thinking }
+            },
+            rank: rankOf(role, id),
+            ...roomOf(provider, model, now)
+          }
+        ] : [];
+      });
+    const model = known === "claude" || known === "agy" ? T3_MODELS[known][tier] : undefined;
+    return [
+      {
+        name,
+        host: known ?? "pi",
+        driver,
+        target: known === undefined ? { driverKind: driver, ...account } : account,
+        rank: rankOf(role, known === "codex" ? "openai-codex" : known ?? ""),
+        ...roomOf(provider, model, now)
+      }
+    ];
+  });
+};
+var recommendedPlace = (places, role, own) => {
+  const light = routeFor(role).tier === "light";
+  const paceScore = ({ left, pace }) => pace ?? (left === undefined ? 0 : left - 50);
+  const ahead = (place) => place.left !== undefined && paceScore(place) < AHEAD;
+  const unsure = ({ left, driver }) => Number(left === undefined && driver !== own);
+  const bucket = ({ left, use, driver }) => {
+    if (left === undefined)
+      return driver === own ? 1 : 2;
+    return use === "any" ? 0 : 1;
+  };
+  const candidates = places.filter(({ use }) => use === "any" || light && use === "small");
+  const [place] = candidates.toSorted((a, b) => light ? bucket(a) - bucket(b) || Number(a.cutsWork) - Number(b.cutsWork) || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0) || a.rank - b.rank : unsure(a) - unsure(b) || Number(a.cutsWork) - Number(b.cutsWork) || Number(ahead(a)) - Number(ahead(b)) || (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) || a.rank - b.rank || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0));
+  if (place === undefined)
+    return;
+  const skippedBetter = !light && candidates.some((other) => unsure(other) === 0 && other.rank < place.rank);
+  const reason = light ? place.pace === undefined ? "small work goes to the plan with the most left" : "small work goes to the plan with the most room for its pace" : skippedBetter ? ahead(place) ? "every plan with room is ahead of its pace, so this goes to the one least ahead" : "the better-ranked plan is ahead of its pace, so this goes to the next one with room" : "this work goes to who does it best among those with room";
+  return { place, reason };
+};
 
 init_dist();
 import {
@@ -20447,117 +20688,6 @@ var workTreeBranch = (root, env) => spawn("git", ["symbolic-ref", "--short", "-q
   env: gitEnvironment(env)
 }).pipe(map5((ran) => (ran.code === 0 ? new TextDecoder().decode(ran.stdout).trim() : "") || undefined), catchDefect2(() => succeed6(undefined)));
 
-var APPLY_PATCH_TOOL = "apply_patch";
-
-var PROVIDERS = {
-  "kimi-coding-global": {
-    id: "kimi-coding",
-    package: "pi-provider-kimi-code",
-    family: "kimi-k3.1",
-    writeTools: [],
-    env: { KIMI_CODE_REGION: "global" },
-    loginFix: "Run /login kimi-coding in Pi, or set KIMI_API_KEY",
-    webTools: ["moonshot_search", "moonshot_fetch"],
-    toolsFile: "~/.pi/providers/kimi-coding/config.json"
-  },
-  "openai-codex": {
-    id: CODEX_PROVIDER_ID,
-    family: "gpt-6",
-    writeTools: [APPLY_PATCH_TOOL],
-    env: {},
-    loginFix: "Run /login openai-codex in Pi and sign in with the ChatGPT account that has Codex",
-    webTools: [],
-    screenRoute
-  },
-  minimax: {
-    id: MINIMAX_PROVIDER_ID,
-    family: "minimax-m4",
-    writeTools: [],
-    env: {},
-    loginFix: "Run /login minimax in Pi, or set MINIMAX_API_KEY to the Token Plan key (sk-cp-...)",
-    webTools: []
-  },
-  zai: {
-    id: ZAI_PROVIDER_ID,
-    family: "glm-5.4",
-    writeTools: [],
-    env: {},
-    loginFix: "Run /login zai in Pi, or set ZAI_API_KEY to the Coding Plan key",
-    webTools: []
-  },
-  "opencode-go": {
-    id: OPENCODE_GO_PROVIDER_ID,
-    family: "kimi-k3.1",
-    writeTools: [],
-    env: {},
-    loginFix: "Run /login opencode-go in Pi, or set OPENCODE_API_KEY",
-    webTools: []
-  }
-};
-var primaryProvider = (config) => config.pi.providers === undefined ? config.pi.provider : orchestrationOrder(config.pi.providers)[0] ?? config.pi.provider;
-var providerProfile = (config) => PROVIDERS[config.pi.routes.root.provider ?? primaryProvider(config)];
-var routeModel = (config, key, options = {}) => {
-  const row = config.pi.routes[key];
-  return resolvedRoute(key, row.provider ?? primaryProvider(config), row, options.screen === true);
-};
-var enabledProviderRoute = (key, provider, override, screen, profile) => {
-  const baseline = profileRoute(provider, key, profile);
-  return resolvedRoute(key, provider, { model: override?.model ?? baseline.model, thinking: override?.thinking ?? baseline.thinking }, screen);
-};
-var resolvedRoute = (key, provider, row, screen) => {
-  const profile = PROVIDERS[provider];
-  const { model, thinking } = screen && profile.screenRoute !== undefined ? profile.screenRoute(row) : row;
-  return {
-    key,
-    provider: profile.id,
-    model,
-    thinking,
-    spec: `${profile.id}/${model}:${thinking}`
-  };
-};
-var ROOT_MODEL_PAIR = ["defaultProvider", "defaultModel"];
-var rootModelSettings = (config) => {
-  const configured = routeModel(config, "root");
-  const enabled = enabledPiProviders(config);
-  const [fallback] = enabled;
-  if (fallback === undefined)
-    return;
-  const {
-    provider,
-    model: id,
-    thinking
-  } = enabled.some((candidate) => PROVIDERS[candidate].id === configured.provider) ? configured : resolvedRoute("root", fallback, defaultRootRoute(fallback), false);
-  const prefix = `${provider}/`;
-  const model = id.startsWith(prefix) && id.length > prefix.length ? id.slice(prefix.length) : id;
-  return { defaultProvider: provider, defaultModel: model, defaultThinkingLevel: thinking };
-};
-var ROOT_MODEL_KEYS = [...ROOT_MODEL_PAIR, "defaultThinkingLevel"];
-var subagentModel = ({ provider, model }) => `${provider}/${model}`;
-var providerRoutedModels = (config, provider) => Object.keys(config.pi.routes).map((key) => {
-  const { provider: named } = config.pi.routes[key];
-  return (named ?? primaryProvider(config)) === provider ? routeModel(config, key) : enabledProviderRoute(key, provider, undefined, false, config.pi.profile);
-});
-var routedModels = (config) => Object.keys(config.pi.routes).map((key) => routeModel(config, key));
-var enabledPiProviders = (config) => config.pi.providers === undefined ? [
-  ...new Set([
-    config.pi.provider,
-    ...Object.values(config.pi.routes).flatMap(({ provider }) => provider === undefined ? [] : [provider])
-  ])
-] : orchestrationOrder(config.pi.providers);
-var providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS[provider].env)));
-var WEB_KIT_TOOLS = ["web_search", "web_fetch"];
-var webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
-  source: "pi-web-kit",
-  tools: [...PROVIDERS["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
-};
-var nativeSearchInventory = (registered, active) => !registered.includes("moonshot_search") ? {
-  state: "unknown",
-  reason: "Kimi search is not exposed; installation or enablement is unknown"
-} : !active.includes("moonshot_search") ? { state: "disabled", reason: "Kimi search is registered but inactive" } : {
-  state: "exposed",
-  reason: "Kimi search is active; OAuth and account entitlement are checked by the tool on use"
-};
-
 var serviceKey = (route) => `${route.model.toLowerCase()}@${route.thinking}`;
 var reorderByReset = (routes, resetOf) => {
   const placed = [...routes];
@@ -21151,327 +21281,14 @@ var activeQuotas = (directory, now) => gen2(function* () {
 });
 
 init_dist();
-import { readdir as readdir8, readFile as readFile6, stat as stat5 } from "node:fs/promises";
-import { join as join18 } from "node:path";
-
-import { homedir as homedir2 } from "node:os";
-import { join as join17 } from "node:path";
-var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
-var nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined);
-var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
-var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
-var nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback();
-var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join17(nativeUserHome(env, home), ".claude");
-var userFiles = (env) => {
-  const home = homeDirectory2(env);
-  const claudeDir = claudeConfigDirectory(env);
-  return {
-    claudeDir,
-    settings: join17(claudeDir, "settings.json"),
-    ctx7Credentials: join17(home, ".config", "context7", "credentials.json")
-  };
-};
-
-var Tokens = optional2(NullOr(Number6));
-var Name = optional2(NullOr(String6));
-var Line = Struct({
-  type: String6,
-  uuid: optional2(String6),
-  message: optional2(Struct({
-    id: optional2(String6),
-    model: Name,
-    usage: optional2(Struct({
-      input_tokens: Tokens,
-      output_tokens: Tokens,
-      cache_read_input_tokens: Tokens,
-      cache_creation_input_tokens: Tokens,
-      cache_creation: optional2(NullOr(Struct({ ephemeral_1h_input_tokens: Tokens }))),
-      speed: Name,
-      inference_geo: Name
-    }))
-  }))
-});
-var decodeLine = decodeUnknownOption2(fromJsonString2(Line));
-var SYNTHETIC = "<synthetic>";
-var count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
-var measureClaudeTranscript = (text, price) => {
-  const calls = new Map;
-  for (const line of text.split(`
-`)) {
-    if (!line.includes('"usage"'))
-      continue;
-    const decoded = decodeLine(line);
-    if (decoded._tag === "None")
-      continue;
-    const { type, uuid, message } = decoded.value;
-    if (type !== "assistant" || message?.usage === undefined || message.model === SYNTHETIC)
-      continue;
-    const key = message.id ?? uuid;
-    if (key !== undefined)
-      calls.set(key, message);
-  }
-  if (calls.size === 0)
-    return;
-  let input = 0;
-  let cacheRead = 0;
-  let cacheWrite = 0;
-  let output = 0;
-  let usd = 0;
-  let priced = 0;
-  for (const { model, usage } of calls.values()) {
-    if (usage === undefined)
-      continue;
-    const tokens = {
-      input: count(usage.input_tokens),
-      cacheRead: count(usage.cache_read_input_tokens),
-      cacheWrite: count(usage.cache_creation_input_tokens),
-      output: count(usage.output_tokens)
-    };
-    input += tokens.input;
-    cacheRead += tokens.cacheRead;
-    cacheWrite += tokens.cacheWrite;
-    output += tokens.output;
-    const cost = price === undefined || model === undefined || model === null ? undefined : price(model, { ...tokens, cacheWrite1h: count(usage.cache_creation?.ephemeral_1h_input_tokens) }, { geo: usage.inference_geo ?? undefined, speed: usage.speed ?? undefined });
-    if (cost?.status === "priced") {
-      usd += cost.usd;
-      priced += 1;
-    }
-  }
-  const unpriced = calls.size - priced;
-  return {
-    input,
-    cacheRead,
-    cacheWrite,
-    output,
-    calls: calls.size,
-    ...priced === 0 ? {} : { apiEquivalentUsd: roundUsd(usd) },
-    ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
-  };
-};
-var Block = Struct({
-  type: String6,
-  text: optional2(String6),
-  name: optional2(String6),
-  input: optional2(Unknown2)
-});
-var ContentLine = Struct({
-  type: String6,
-  isApiErrorMessage: optional2(Boolean3),
-  message: optional2(Struct({
-    id: optional2(String6),
-    content: optional2(Union2([String6, ArraySchema(Block)]))
-  }))
-});
-var decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
-var HANDBACK_TOOL = "SubagentHandback";
-var handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
-var isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text");
-var finalClaudeReport = (text) => {
-  const lines = text.split(`
-`);
-  let id;
-  let started = false;
-  const texts = [];
-  let handback;
-  let working = false;
-  for (let at = lines.length - 1;at >= 0; at--) {
-    const line = lines[at] ?? "";
-    const assistant = line.includes('"assistant"');
-    if (!assistant && (started || !line.includes('"user"')))
-      continue;
-    const decoded = decodeContent(line);
-    if (decoded._tag === "None")
-      continue;
-    if (decoded.value.type === "user") {
-      if (!started && isNewMessage(decoded.value.message?.content))
-        return;
-      continue;
-    }
-    if (decoded.value.type !== "assistant")
-      continue;
-    if (!started && decoded.value.isApiErrorMessage === true)
-      return;
-    const { message } = decoded.value;
-    const content = message?.content;
-    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
-    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use"))
-      continue;
-    if (started && (message?.id === undefined || message.id !== id))
-      break;
-    started = true;
-    id = message?.id;
-    for (const block of blocks.toReversed()) {
-      if (block.type === "text" && block.text !== undefined)
-        texts.unshift(block.text);
-      else if (block.type === "tool_use") {
-        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
-        if (given?._tag === "Some")
-          handback ??= given.value.message;
-        else
-          working = true;
-      }
-    }
-    if (id === undefined)
-      break;
-  }
-  if (handback !== undefined)
-    return handback.trim() === "" ? undefined : handback;
-  const joined = texts.join(`
-
-`).trim();
-  return working || joined === "" ? undefined : joined;
-};
-var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
-var MAX_SEARCHED_SESSIONS = 5000;
-var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
-var isFile = (path) => tryPromise2(() => stat5(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false));
-var names = (folder) => tryPromise2(() => readdir8(folder)).pipe(orElseSucceed2(() => []));
-var claudeAgentTranscript = (env, agentId) => gen2(function* () {
-  if (!SAFE_ID.test(agentId))
-    return;
-  const projects = join18(claudeConfigDirectory(env), "projects");
-  const file = `agent-${agentId}.jsonl`;
-  const folders = yield* names(projects);
-  const current = env.CLAUDE_CODE_SESSION_ID?.trim();
-  if (current !== undefined && SAFE_ID.test(current))
-    for (const folder of folders) {
-      const path = join18(projects, folder, current, "subagents", file);
-      if (yield* isFile(path))
-        return path;
-    }
-  let searched = 0;
-  for (const folder of folders) {
-    const sessions = (yield* names(join18(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
-    searched += sessions.length;
-    if (searched > MAX_SEARCHED_SESSIONS)
-      return;
-    const found = yield* forEach2(sessions, (session) => {
-      const path = join18(projects, folder, session, "subagents", file);
-      return isFile(path).pipe(map5((there) => there ? path : undefined));
-    }, { concurrency: 16 });
-    const hit = found.find((path) => path !== undefined);
-    if (hit !== undefined)
-      return hit;
-  }
-  return;
-});
-var pricer = tryPromise2(() => Promise.resolve().then(() => (init_prices(), exports_prices))).pipe(map5((prices) => prices.requestCost), orElseSucceed2(() => {
-  return;
-}));
-var measureClaudeAgent = (env, agentId) => gen2(function* () {
-  const path = yield* claudeAgentTranscript(env, agentId);
-  if (path === undefined)
-    return;
-  const size = (yield* tryPromise2(() => stat5(path))).size;
-  if (size > MAX_TRANSCRIPT_BYTES)
-    return;
-  const text = yield* tryPromise2(() => readFile6(path, "utf8"));
-  return measureClaudeTranscript(text, yield* pricer);
-}).pipe(catchCause2(() => succeed6(undefined)));
-var claudeAgentReport = (env, agentId) => gen2(function* () {
-  const path = yield* claudeAgentTranscript(env, agentId);
-  if (path === undefined)
-    return { missing: "unavailable" };
-  const size = (yield* tryPromise2(() => stat5(path))).size;
-  if (size > MAX_TRANSCRIPT_BYTES)
-    return { missing: "unavailable" };
-  const report = finalClaudeReport(yield* tryPromise2(() => readFile6(path, "utf8")));
-  return report === undefined ? { missing: "unfinished" } : { report };
-}).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
+import { join as join25 } from "node:path";
 
 init_dist();
+import { join as join24 } from "node:path";
 
 init_dist();
-import { readdir as readdir9, rm as rm10, stat as stat7 } from "node:fs/promises";
-import { join as join20 } from "node:path";
-
-var bunRuntime = () => globalThis.Bun;
-var isBun = () => bunRuntime() !== undefined;
-var script;
-var startedScript = () => script;
-var STRING_END = "(?:\\u001b\\\\|\\u009c)";
-var ANSI = new RegExp([
-  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
-  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
-  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
-  "\\u001b[ -/]*[0-~]?"
-].join("|"), "g");
-var plain = (value) => {
-  if (Array.isArray(value))
-    return value.map(plain);
-  if (typeof value !== "object" || value === null)
-    return value;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === null || prototype === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)])) : value;
-};
-var parseToml = (text) => {
-  const bun = bunRuntime();
-  return bun === undefined ? Promise.resolve().then(() => (init_dist2(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
-};
-var NUMERIC = /^\d+$/;
-var compareIdentifiers = (left, right) => {
-  const leftNumber = NUMERIC.test(left);
-  const rightNumber = NUMERIC.test(right);
-  if (leftNumber && rightNumber)
-    return Math.sign(Number(left) - Number(right));
-  if (leftNumber)
-    return -1;
-  if (rightNumber)
-    return 1;
-  return left < right ? -1 : left > right ? 1 : 0;
-};
-var matchedVersionOrder = (a, b) => {
-  const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
-  for (const at of [1, 2, 3]) {
-    const order = sign(Number(a[at]) - Number(b[at]));
-    if (order !== 0)
-      return order;
-  }
-  const first = a[4]?.split(".");
-  const second = b[4]?.split(".");
-  if (first === undefined || second === undefined)
-    return first === second ? 0 : first === undefined ? 1 : -1;
-  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
-    const order = sign(compareIdentifiers(first[at] ?? "", second[at] ?? ""));
-    if (order !== 0)
-      return order;
-  }
-  return sign(first.length - second.length);
-};
-import { mkdir as mkdir7, open as open7, readFile as readFile7, stat as stat6, unlink as unlink3, writeFile as writeNodeFile } from "node:fs/promises";
-import { dirname as dirname8 } from "node:path";
-var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content;
-var readText3 = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? readFile7(path, "utf8").then(withoutBom) : bun.file(path).text();
-};
-var readBytes = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? readFile7(path) : bun.file(path).bytes();
-};
-var notADirectory = (error, folder) => error.code === "EEXIST" ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
-  code: "ENOTDIR",
-  errno: -20,
-  syscall: "mkdir",
-  path: folder
-}) : error;
-var writeFileAt = (path, data) => {
-  const bun = bunRuntime();
-  if (bun !== undefined)
-    return bun.write(path, data, { createPath: true });
-  const folder = dirname8(path);
-  return mkdir7(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
-};
-var removeFile = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? unlink3(path) : bun.file(path).delete();
-};
-import { spawn as spawn2, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
-import { constants as constants5 } from "node:os";
-import { basename as basename5, dirname as dirname10, resolve as resolve8, win32 as win323 } from "node:path";
-import { Readable } from "node:stream";
+import { constants as constants7 } from "node:fs";
+import { posix as posix3, win32 as win327 } from "node:path";
 
 var UNQUOTABLE = /["%^!]|\p{Cc}/u;
 var BARE_SYNTAX = /[&|<>()]/;
@@ -21493,13 +21310,79 @@ var cmdExeArguments = (command, args) => {
 var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
 
 init_dist();
+import { win32 as win325 } from "node:path";
+
+import { release as release2 } from "node:os";
+
+import { homedir as homedir2 } from "node:os";
+import { join as join17 } from "node:path";
+var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
+var nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined);
+var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
+var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
+var nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback();
+var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join17(nativeUserHome(env, home), ".claude");
+var userFiles = (env) => {
+  const home = homeDirectory2(env);
+  const claudeDir = claudeConfigDirectory(env);
+  return {
+    claudeDir,
+    settings: join17(claudeDir, "settings.json"),
+    ctx7Credentials: join17(home, ".config", "context7", "credentials.json")
+  };
+};
+
+var FORM_CHOICES = CAPABILITY_FORMS;
+var DEFAULT_FORM_CHOICE = {
+  form: "normal",
+  source: "default",
+  reason: "no form was asked for"
+};
+var hasDisplay = (env, platform = process.platform) => platform === "darwin" || platform === "win32" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "");
+var inCi = (env) => {
+  const value = env["CI"]?.trim().toLowerCase();
+  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
+};
+var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
+  const remote = [
+    "SSH_CLIENT",
+    "SSH_CONNECTION",
+    "SSH_TTY",
+    "WSL_DISTRO_NAME",
+    "WSL_INTEROP",
+    "CODEX_CAAS_SESSION_ID"
+  ];
+  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
+    return "remote";
+  if (!["darwin", "linux", "win32"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "") || platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
+    return "no-display";
+  return;
+};
+var detectForm = (env, platform = process.platform) => {
+  if (inCloudSession(env))
+    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
+  if (inCi(env))
+    return { form: "headless", source: "detected", reason: "CI is set" };
+  if (!hasDisplay(env, platform))
+    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
+  return { form: "normal", source: "detected", reason: "a graphical session is available" };
+};
+var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
+
+init_dist();
 import { constants as constants4, realpathSync as realpathSync2 } from "node:fs";
-import { delimiter, dirname as dirname9, isAbsolute as isAbsolute7, join as join19, posix, win32 as win322 } from "node:path";
+import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join18, posix, win32 as win322 } from "node:path";
 import { fileURLToPath } from "node:url";
+
+var bunRuntime = () => globalThis.Bun;
+var isBun = () => bunRuntime() !== undefined;
+var script;
+var startedScript = () => script;
+
 var whichInDirectory = (fs, command, directory) => {
   const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
   for (const name of names) {
-    const candidate = join19(directory || ".", name);
+    const candidate = join18(directory || ".", name);
     try {
       fs.accessSync(candidate, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
       if (fs.statSync(candidate).isFile())
@@ -21524,8 +21407,8 @@ var pathKey = (env, insensitive = process.platform === "win32") => {
 };
 var pathWithBunBin = (env, options) => {
   const key = pathKey(env, options.insensitive);
-  const root = options.bunInstall ? options.bunInstall : join19(options.home, ".bun");
-  const bunBin = join19(root, "bin");
+  const root = options.bunInstall ? options.bunInstall : join18(options.home, ".bun");
+  const bunBin = join18(root, "bin");
   return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
 };
 var shellRunEnvironment = (env, child, path, searchPath) => {
@@ -21647,7 +21530,7 @@ var findCommand = (env, command, options, lookup = which) => {
   const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
   return fromNullishOr(options?.directory !== undefined ? isAbsolute7(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
 };
-var EMPTY_BUNFIG = join19(dirname9(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
+var EMPTY_BUNFIG = join18(dirname8(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
 
 class Shell extends Service()("holyagent/Shell") {
   static live = (env) => {
@@ -21678,6 +21561,91 @@ class Shell extends Service()("holyagent/Shell") {
   };
 }
 
+init_dist();
+import { win32 as win324 } from "node:path";
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
+var plain = (value) => {
+  if (Array.isArray(value))
+    return value.map(plain);
+  if (typeof value !== "object" || value === null)
+    return value;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null || prototype === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)])) : value;
+};
+var parseToml = (text) => {
+  const bun = bunRuntime();
+  return bun === undefined ? Promise.resolve().then(() => (init_dist2(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
+};
+var NUMERIC = /^\d+$/;
+var compareIdentifiers = (left, right) => {
+  const leftNumber = NUMERIC.test(left);
+  const rightNumber = NUMERIC.test(right);
+  if (leftNumber && rightNumber)
+    return Math.sign(Number(left) - Number(right));
+  if (leftNumber)
+    return -1;
+  if (rightNumber)
+    return 1;
+  return left < right ? -1 : left > right ? 1 : 0;
+};
+var matchedVersionOrder = (a, b) => {
+  const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
+  for (const at of [1, 2, 3]) {
+    const order = sign(Number(a[at]) - Number(b[at]));
+    if (order !== 0)
+      return order;
+  }
+  const first = a[4]?.split(".");
+  const second = b[4]?.split(".");
+  if (first === undefined || second === undefined)
+    return first === second ? 0 : first === undefined ? 1 : -1;
+  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
+    const order = sign(compareIdentifiers(first[at] ?? "", second[at] ?? ""));
+    if (order !== 0)
+      return order;
+  }
+  return sign(first.length - second.length);
+};
+import { mkdir as mkdir7, open as open7, readFile as readFile6, stat as stat5, unlink as unlink3, writeFile as writeNodeFile } from "node:fs/promises";
+import { dirname as dirname9 } from "node:path";
+var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content;
+var readText3 = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? readFile6(path, "utf8").then(withoutBom) : bun.file(path).text();
+};
+var readBytes = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? readFile6(path) : bun.file(path).bytes();
+};
+var notADirectory = (error, folder) => error.code === "EEXIST" ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
+  code: "ENOTDIR",
+  errno: -20,
+  syscall: "mkdir",
+  path: folder
+}) : error;
+var writeFileAt = (path, data) => {
+  const bun = bunRuntime();
+  if (bun !== undefined)
+    return bun.write(path, data, { createPath: true });
+  const folder = dirname9(path);
+  return mkdir7(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
+};
+var removeFile = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? unlink3(path) : bun.file(path).delete();
+};
+import { spawn as spawn2, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
+import { constants as constants5 } from "node:os";
+import { basename as basename5, dirname as dirname10, resolve as resolve8, win32 as win323 } from "node:path";
+import { Readable } from "node:stream";
 var empty4 = () => new ReadableStream({ start: (controller) => controller.close() });
 var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty4();
 var signalCode = (signal) => signal === null ? -1 : 128 + (constants5.signals[signal] ?? 0);
@@ -21773,794 +21741,6 @@ var spawnProcess = (options) => {
   };
 };
 var importBunFfi = () => bunRuntime() === undefined ? Promise.reject(new Error("bun:ffi needs Bun")) : import("bun:ffi");
-var SAFE_SESSION = /^[\w.-]{1,80}$/;
-var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-
-var SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
-var sessionOf = (env) => {
-  for (const name of SESSION_VARIABLES) {
-    const value = env[name]?.trim();
-    if (isSessionId(value))
-      return value;
-  }
-  return;
-};
-var TouchedFile = Struct({
-  intents: ArraySchema(IntentId),
-  assignments: ArraySchema(AssignmentId)
-});
-var FiredFile = Struct({ at: Number6 });
-var ChildFile = Struct({ at: Number6 });
-var CountsFile = Struct({ counts: Record(String6, Int) });
-var folder = (directory) => localFile(directory, "reminders");
-var touchedFile = (directory, sessionId) => join20(folder(directory), "touched", `${sessionId}.json`);
-var firedFile = (directory, sessionId) => join20(folder(directory), "fired", `${sessionId}.json`);
-var countsFile = (directory) => join20(folder(directory), "snoozes.json");
-var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
-var STALE_MS2 = 30 * 24 * 60 * 60 * 1000;
-var prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
-  const where = join20(folder(directory), name);
-  return io(where, () => readdir9(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat7(join20(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS2), flatMap2(() => io(file, () => rm10(join20(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
-}, { discard: true });
-var readTouched = (directory, sessionId) => readJson(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] }));
-var recordTouched = (directory, env, change) => {
-  const sessionId = sessionOf(env);
-  const intents = [
-    ...(change.intents ?? []).map(({ id }) => id),
-    ...(change.assignments ?? []).map(({ intentId }) => intentId),
-    ...change.activeIntent === undefined ? [] : [change.activeIntent]
-  ];
-  const assignments = (change.assignments ?? []).map(({ id }) => id);
-  if (sessionId === undefined || intents.length === 0 && assignments.length === 0)
-    return void_3;
-  return gen2(function* () {
-    const known = yield* readTouched(directory, sessionId).pipe(orElseSucceed2(() => ({ intents: [], assignments: [] })));
-    const next = {
-      intents: [...new Set([...known.intents, ...intents])],
-      assignments: [...new Set([...known.assignments, ...assignments])]
-    };
-    yield* ensureLocalDirectory(directory);
-    yield* commitFile(touchedFile(directory, sessionId), yield* encodeJson(TouchedFile, next));
-    yield* prune(directory, yield* currentTimeMillis2);
-  }).pipe(ignore2);
-};
-var readCounts = (directory) => readJson(CountsFile, countsFile(directory)).pipe(map5((found) => found?.counts ?? {}));
-var countStops = (directory, counts, counted, keep) => {
-  const next = Object.fromEntries(keep.map((key) => [key, (counts[key] ?? 0) + (counted.includes(key) ? 1 : 0)]));
-  return JSON.stringify(next) === JSON.stringify(counts) ? void_3 : ensureLocalDirectory(directory).pipe(andThen2(encodeJson(CountsFile, { counts: next })), flatMap2((text) => commitFile(countsFile(directory), text)));
-};
-var firedWithin = (directory, sessionId, gapMs) => readJson(FiredFile, firedFile(directory, sessionId)).pipe(zip2(currentTimeMillis2), map5(([found, now]) => found !== undefined && now - found.at < gapMs));
-var markFired = (directory, sessionId) => gen2(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(firedFile(directory, sessionId), yield* encodeJson(FiredFile, { at: yield* currentTimeMillis2 }));
-});
-var runningChildren = (directory, parent) => gen2(function* () {
-  if (!isSessionId(parent))
-    return [];
-  const where = join20(folder(directory), "children", parent);
-  const names = yield* io(where, () => readdir9(where)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-  const now = yield* currentTimeMillis2;
-  const running = [];
-  for (const name of names) {
-    const found = yield* readJson(ChildFile, join20(where, name));
-    if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
-      running.push(name.replace(/\.json$/, ""));
-  }
-  return running;
-});
-
-init_dist();
-import { join as join22, relative as relative2, sep as sep4 } from "node:path";
-
-init_dist();
-var IntentState = Literals(["Open", "Closed"]);
-var Intent = Struct({
-  id: IntentId,
-  slug: Slug,
-  objective: Text,
-  requirements: TextList,
-  revision: Revision,
-  state: IntentState,
-  closeReason: optionalKey2(Text),
-  status: optionalKey2(Text),
-  ship: optionalKey2(Ship),
-  goal: optionalKey2(Goal),
-  snooze: optionalKey2(Snooze),
-  parked: optionalKey2(Parked),
-  council: optionalKey2(ArraySchema(CouncilStep)),
-  createdAt: Timestamp
-}).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
-var IntentDraft = Struct({
-  id: IntentId,
-  objective: Text,
-  requirements: optionalKey2(TextList),
-  ship: optionalKey2(Ship),
-  ...GoalDraftFields,
-  now: Timestamp
-});
-var createIntent = (project, input) => gen2(function* () {
-  const draft = yield* decodeInput(IntentDraft, input);
-  if (project.intents.some((existing) => existing.id === draft.id))
-    return yield* new DuplicateRecord({ kind: "intent", id: draft.id });
-  const goal = yield* changeGoal(draft.id, undefined, draft, true);
-  const intent = {
-    id: draft.id,
-    slug: slugOf(draft.objective),
-    objective: draft.objective,
-    requirements: draft.requirements ?? [],
-    revision: 1,
-    state: "Open",
-    ...draft.ship === undefined ? {} : { ship: draft.ship },
-    ...goal === undefined ? {} : { goal },
-    createdAt: draft.now
-  };
-  return { intent, intents: [intent] };
-});
-var IMMUTABLE_INTENT_FIELDS = {
-  slug: "it names the Intent's folder and stays as the first objective made it",
-  revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
-  state: "an Intent opens and closes only through intent close and intent reopen",
-  closeReason: "the reason is recorded by intent close",
-  createdAt: "the creation time is a record of history",
-  snooze: "the reminder snooze changes only through intent snooze",
-  parked: "parking changes only through intent park and intent resume",
-  council: "council steps are added only through intent council",
-  goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
-  baseline: "the baseline is recorded once per revision by intent baseline"
-};
-var IntentUpdate = Struct({
-  objective: optionalKey2(Text),
-  status: optionalKey2(Text),
-  ship: optionalKey2(NullOr(Ship)),
-  requirements: optionalKey2(TextList),
-  editRequirements: optionalKey2(listEdit(Text)),
-  ...GoalUpdateFields,
-  editAssumptions: optionalKey2(listEdit(Text)),
-  ...immutableFields(IMMUTABLE_INTENT_FIELDS),
-  material: Boolean3
-});
-var updateIntent = (project, intentId, input) => gen2(function* () {
-  const update = yield* decodeInput(IntentUpdate, input);
-  yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS);
-  const current = yield* findIntent(project, intentId);
-  yield* requireOpen(current);
-  if (update.requirements !== undefined && update.editRequirements !== undefined)
-    return yield* new InvalidDraft({
-      message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
-    });
-  const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
-  const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
-  const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
-  const goal = yield* changeGoal(current.id, held, {
-    ...update,
-    assumptions: [
-      ...update.assumptions ?? [],
-      ...current.goal === undefined && edited !== undefined ? edited : []
-    ]
-  }, update.material);
-  const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
-  const { goal: _goal, ship: _ship, ...rest } = current;
-  const intent = {
-    ...rest,
-    objective: update.objective ?? current.objective,
-    ...update.status === undefined ? {} : { status: update.status },
-    ...ship === undefined ? {} : { ship },
-    requirements,
-    revision: update.material ? current.revision + 1 : current.revision,
-    ...goal === undefined ? {} : { goal }
-  };
-  return { intent, intents: [intent] };
-});
-var recordBaseline = (project, intentId, input, now) => gen2(function* () {
-  const baseline = yield* decodeInput(BaselineInput, input);
-  const at = yield* decodeInput(Timestamp, now);
-  const current = yield* findIntent(project, intentId);
-  yield* requireOpen(current);
-  const goal = current.goal;
-  if (goal === undefined || goal.criteria.length === 0)
-    return yield* new NoGoalCriteria({ intentId: current.id });
-  if (goal.baseline?.revision === current.revision)
-    return yield* new BaselineAlreadyRecorded({
-      intentId: current.id,
-      revision: current.revision
-    });
-  const intent = {
-    ...current,
-    goal: { ...goal, baseline: { ...baseline, revision: current.revision, at } }
-  };
-  return { intent, intents: [intent] };
-});
-var IntentClosing = Struct({
-  reason: Text,
-  cancel: optionalKey2(Text)
-});
-var closeIntent = (project, registry, intentId, input, now) => gen2(function* () {
-  const closing = yield* decodeInput(IntentClosing, input);
-  yield* decodeInput(Timestamp, now);
-  const current = yield* findIntent(project, intentId);
-  yield* requireOpen(current);
-  const own = project.assignments.filter((row) => row.intentId === current.id);
-  const running = own.filter((row) => row.state === "Running").map((row) => row.id);
-  const unaccepted = own.filter((row) => row.state === "Succeeded" && row.acceptance === undefined).map((row) => row.id);
-  if (closing.cancel === undefined && (running.length > 0 || unaccepted.length > 0))
-    return yield* new IntentHasOpenWork({ intentId, running, unaccepted });
-  const dropped = closing.cancel === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.cancel ?? "", now));
-  const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current;
-  const intent = { ...kept, state: "Closed", closeReason: closing.reason };
-  return {
-    intent,
-    intents: [intent],
-    assignments: dropped,
-    registry: dropped.reduce((kept, row) => row.specialist?.agentId === undefined ? kept : finishSpecialist(kept, row.specialist.agentId), registry)
-  };
-});
-var reopenIntent = (project, intentId) => gen2(function* () {
-  const { closeReason: _reason, ...current } = yield* findIntent(project, intentId);
-  if (current.state !== "Closed")
-    return yield* new InvalidTransition({ id: intentId, state: current.state, action: "reopen" });
-  const intent = { ...current, state: "Open", revision: current.revision + 1 };
-  return { intent, intents: [intent] };
-});
-
-init_dist();
-var BranchRecord = Struct({
-  id: BranchId,
-  intentId: IntentId,
-  branch: Text,
-  commit: Text,
-  committedAt: Timestamp
-});
-var PullRecord = Struct({
-  id: PullId,
-  intentId: IntentId,
-  number: Int.check(isGreaterThanOrEqualTo2(1)),
-  url: Text,
-  branch: Text,
-  base: optionalKey2(Text),
-  created: Boolean3,
-  recordedAt: Timestamp
-});
-
-init_dist();
-import { mkdir as mkdir8, readdir as readdir10, readFile as readFile8, rename as rename7, rm as rm11, rmdir as rmdir2 } from "node:fs/promises";
-import { dirname as dirname11, join as join21 } from "node:path";
-var entriesOf = (path) => io(path, () => readdir10(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
-var moveFile = (from, to) => gen2(function* () {
-  if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir8(dirname11(to), { recursive: true }));
-    yield* io(from, () => rename7(from, to));
-    return;
-  }
-  const [a, b] = yield* all2([io(from, () => readFile8(from)), io(to, () => readFile8(to))]);
-  if (!a.equals(b))
-    return yield* new CorruptRecord({
-      path: from,
-      reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
-    });
-  yield* io(from, () => rm11(from));
-});
-var moveFolder = (from, to) => gen2(function* () {
-  if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir8(dirname11(to), { recursive: true }));
-    yield* io(from, () => rename7(from, to));
-    return;
-  }
-  for (const entry of yield* entriesOf(from))
-    yield* entry.isDirectory() ? moveFolder(join21(from, entry.name), join21(to, entry.name)) : moveFile(join21(from, entry.name), join21(to, entry.name));
-  yield* io(from, () => rmdir2(from));
-});
-var readable = (read) => read.pipe(catchIf2((error) => error._tag === "CorruptRecord", () => succeed6(undefined)));
-var renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* () {
-  for (const file of yield* entriesOf(join21(folder, kind))) {
-    if (!file.isFile() || !file.name.endsWith(".json"))
-      continue;
-    const path = join21(folder, kind, file.name);
-    const record = yield* readable(readJson(schema, path));
-    if (record === undefined)
-      continue;
-    const move = moveOf(record);
-    if (path !== move.from || move.from === move.to)
-      continue;
-    yield* moveFile(move.from, move.to);
-    renamed.push(move);
-  }
-});
-var renameLegacyNames = (directory) => gen2(function* () {
-  const renamed = [];
-  const intentsFolder = join21(directory, "intents");
-  for (const entry of yield* entriesOf(intentsFolder)) {
-    if (!entry.isDirectory())
-      continue;
-    const folder = join21(intentsFolder, entry.name);
-    const intent = yield* readable(readJson(Intent, join21(folder, "intent.json")));
-    if (intent === undefined)
-      continue;
-    const current = intentFolder(directory, intent);
-    if (folder === legacyIntentFolder(directory, intent)) {
-      yield* moveFolder(folder, current);
-      renamed.push({ from: folder, to: current });
-    } else if (folder !== current)
-      continue;
-    yield* renameRecords(current, "assignments", Assignment, renamed, (record) => ({
-      from: legacyAssignmentFile(current, record),
-      to: assignmentFile(current, record)
-    }));
-    yield* renameRecords(current, "branches", BranchRecord, renamed, (record) => ({
-      from: legacyBranchFile(current, record),
-      to: branchFile(current, record)
-    }));
-    yield* renameRecords(current, "pulls", PullRecord, renamed, (record) => ({
-      from: legacyPullFile(current, record),
-      to: pullFile(current, record)
-    }));
-  }
-  return renamed;
-});
-
-var globBelow = (folder, pattern, separator = sep4) => `${toPosix(folder, separator)}/${pattern}`;
-var scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map5((paths) => paths.map((path) => toPosix(path)).toSorted()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-var requireLocation = (path, expected, legacy, old) => {
-  if (path === expected)
-    return void_3;
-  if (!old.includes(path))
-    return fail5(new CorruptRecord({ path, reason: `the record belongs in ${expected}` }));
-  legacy.seen = true;
-  return void_3;
-};
-var folderNames = (directory, intent) => ({
-  current: intentFolder(directory, intent),
-  old: legacyIntentFolder(directory, intent)
-});
-var READ_CONCURRENCY = 16;
-var loadIntents = (directory, legacy) => gen2(function* () {
-  const read = yield* forEach2(yield* scan(directory, "intents/*/intent.json"), (file) => gen2(function* () {
-    const path = join22(directory, file);
-    const intent = yield* readJson(Intent, path);
-    if (intent === undefined)
-      return [];
-    const { current, old } = folderNames(directory, intent);
-    yield* requireLocation(path, join22(current, "intent.json"), legacy, [
-      join22(old, "intent.json")
-    ]);
-    return [intent];
-  }), { concurrency: READ_CONCURRENCY });
-  return read.flat();
-});
-var loadAssignments = (directory, relatives, intents, legacy) => gen2(function* () {
-  const read = yield* forEach2(relatives, (file) => gen2(function* () {
-    const path = join22(directory, file);
-    const assignment = yield* readJson(Assignment, path);
-    if (assignment === undefined)
-      return [];
-    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
-    if (intent === undefined)
-      return yield* new CorruptRecord({
-        path,
-        reason: `Intent ${assignment.intentId} does not exist`
-      });
-    const { current, old } = folderNames(directory, intent);
-    yield* requireLocation(path, assignmentFile(current, assignment), legacy, [
-      legacyAssignmentFile(current, assignment),
-      assignmentFile(old, assignment),
-      legacyAssignmentFile(old, assignment)
-    ]);
-    return [assignment];
-  }), { concurrency: READ_CONCURRENCY });
-  return read.flat();
-});
-var loadLinks = (directory, intents, legacy) => gen2(function* () {
-  const branches = [];
-  const pulls = [];
-  for (const intent of intents) {
-    const { current, old } = folderNames(directory, intent);
-    for (const folder of [current, old]) {
-      const prefix = relative2(directory, folder);
-      for (const file of yield* scan(directory, globBelow(prefix, "branches/*.json"))) {
-        const path = join22(directory, file);
-        const record = yield* readJson(BranchRecord, path);
-        if (record === undefined)
-          continue;
-        yield* requireLocation(path, branchFile(current, record), legacy, [
-          legacyBranchFile(current, record),
-          branchFile(old, record),
-          legacyBranchFile(old, record)
-        ]);
-        if (record.intentId !== intent.id)
-          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
-        branches.push(record);
-      }
-      for (const file of yield* scan(directory, globBelow(prefix, "pulls/*.json"))) {
-        const path = join22(directory, file);
-        const record = yield* readJson(PullRecord, path);
-        if (record === undefined)
-          continue;
-        yield* requireLocation(path, pullFile(current, record), legacy, [
-          legacyPullFile(current, record),
-          pullFile(old, record),
-          legacyPullFile(old, record)
-        ]);
-        if (record.intentId !== intent.id)
-          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
-        pulls.push(record);
-      }
-    }
-  }
-  return { branches, pulls };
-});
-var loadProject = (directory, legacy = { seen: false }) => gen2(function* () {
-  const intents = yield* loadIntents(directory, legacy);
-  const assignments = yield* loadAssignments(directory, yield* scan(directory, "intents/*/assignments/*.json"), intents, legacy);
-  return { intents, assignments };
-});
-var loadOpenProject = (directory, legacy = { seen: false }) => gen2(function* () {
-  const intents = (yield* loadIntents(directory, legacy)).filter((intent) => intent.state === "Open");
-  const relatives = yield* forEach2(intents, (intent) => {
-    const { current, old } = folderNames(directory, intent);
-    return forEach2([current, old], (folder) => scan(directory, globBelow(relative2(directory, folder), "assignments/*.json"))).pipe(map5((rows) => rows.flat()));
-  });
-  const assignments = yield* loadAssignments(directory, relatives.flat(), intents, legacy);
-  return { intents, assignments };
-});
-var withWorkTrees = (project, workTrees) => ({
-  ...project,
-  assignments: project.assignments.map((row) => {
-    const workTree = workTrees[row.id];
-    return row.state === "Running" && row.specialist !== undefined && workTree !== undefined ? { ...row, specialist: { ...row.specialist, workTree } } : row;
-  })
-});
-var withoutWorkTree = (row) => {
-  if (row.specialist?.workTree === undefined)
-    return row;
-  const { workTree: _workTree, ...specialist } = row.specialist;
-  return { ...row, specialist };
-};
-var nextWorkTrees = (current, changed) => {
-  const touched = new Map(changed.map((row) => [row.id, row.state === "Running" ? row.specialist?.workTree : undefined]));
-  const kept = Object.entries(current).flatMap(([id, workTree]) => {
-    const now = touched.has(id) ? touched.get(id) : workTree;
-    return now === undefined ? [] : [[id, now]];
-  });
-  const added = [...touched].filter(([id, workTree]) => workTree !== undefined && !(id in current));
-  return Object.fromEntries([...kept, ...added]);
-};
-var readOverlaid = (directory, load = loadProject, legacy = { seen: false }) => gen2(function* () {
-  const loaded = yield* load(directory, legacy);
-  const links = yield* loadLinks(directory, loaded.intents, legacy);
-  const local = yield* readLocal(directory);
-  const overlaid = yield* overlayLaunches(withWorkTrees(loaded, local.workTrees), local.specialists, yield* pendingLaunches(directory));
-  return {
-    snapshot: {
-      ...local,
-      specialists: overlaid.registry,
-      project: overlaid.project,
-      links
-    },
-    overlaid
-  };
-});
-var migrateNames = (directory, env, resolved) => uninterruptible2(gen2(function* () {
-  const renamed = yield* renameLegacyNames(directory);
-  if (renamed.length === 0)
-    return false;
-  yield* commitState(directory, env, `chore(state): rename ${renamed.length} records without their kind`, [], resolved);
-  return true;
-}));
-var readSnapshot = (directory, load = loadProject) => gen2(function* () {
-  const legacy = { seen: false };
-  const { snapshot } = yield* readOverlaid(directory, load, legacy);
-  if (!legacy.seen)
-    return snapshot;
-  const patience = yield* deadlineIn(HOOK_WAIT_MS);
-  const migrated = yield* withStateLock(directory, migrateNames(directory, {}), patience).pipe(catchIf2((error) => error._tag === "StateLocked" || error._tag === "StateIo", () => succeed6(false)));
-  return migrated ? (yield* readOverlaid(directory, load)).snapshot : snapshot;
-});
-var retryCorrupt = {
-  schedule: spaced("25 millis"),
-  times: 3,
-  while: (error) => error._tag === "CorruptRecord"
-};
-var readState = (directory) => readSnapshot(directory).pipe(retry2(retryCorrupt));
-var readOpenState = (directory) => readSnapshot(directory, loadOpenProject).pipe(retry2(retryCorrupt));
-var persist = (directory, snapshot, change) => gen2(function* () {
-  const { project } = snapshot;
-  const intents = [...change.intents ?? [], ...project.intents];
-  const files = [];
-  for (const intent of change.intents ?? [])
-    files.push({
-      path: intentFile(directory, intent),
-      content: yield* encodeJson(Intent, intent)
-    });
-  for (const assignment of change.assignments ?? []) {
-    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
-    if (intent === undefined)
-      return yield* new StateIo({
-        path: directory,
-        cause: `Assignment ${assignment.id} names unknown Intent ${assignment.intentId}`
-      });
-    files.push({
-      path: assignmentFile(intentFolder(directory, intent), assignment),
-      content: yield* encodeJson(Assignment, withoutWorkTree(assignment))
-    });
-  }
-  for (const record of change.branches ?? []) {
-    const intent = intents.find((candidate) => candidate.id === record.intentId);
-    if (intent === undefined)
-      return yield* new StateIo({
-        path: directory,
-        cause: `Branch record ${record.id} names unknown Intent ${record.intentId}`
-      });
-    files.push({
-      path: branchFile(intentFolder(directory, intent), record),
-      content: yield* encodeJson(BranchRecord, record)
-    });
-  }
-  for (const record of change.pulls ?? []) {
-    const intent = intents.find((candidate) => candidate.id === record.intentId);
-    if (intent === undefined)
-      return yield* new StateIo({
-        path: directory,
-        cause: `Pull request record ${record.id} names unknown Intent ${record.intentId}`
-      });
-    files.push({
-      path: pullFile(intentFolder(directory, intent), record),
-      content: yield* encodeJson(PullRecord, record)
-    });
-  }
-  const workTrees = nextWorkTrees(snapshot.workTrees, change.assignments ?? []);
-  files.push(...yield* encodeLocal(directory, {
-    ...change.activeIntent === undefined ? {} : { activeIntent: change.activeIntent },
-    ...change.registry === undefined ? {} : { specialists: change.registry },
-    ...JSON.stringify(workTrees) === JSON.stringify(snapshot.workTrees) ? {} : { workTrees }
-  }));
-  for (const file of files)
-    yield* commitFile(file.path, file.content);
-});
-var MAX_LISTED = 4;
-var describe2 = (change) => {
-  const records = [
-    ...(change.intents ?? []).map((intent) => `intent ${intent.id}`),
-    ...(change.assignments ?? []).map((row) => `assignment ${row.id} ${row.state}`),
-    ...(change.branches ?? []).map((row) => `branch ${row.branch} of ${row.intentId}`),
-    ...(change.pulls ?? []).map((row) => `pull request ${row.number} of ${row.intentId}`)
-  ];
-  const shown = records.slice(0, MAX_LISTED).join(", ");
-  const more = records.length - MAX_LISTED;
-  return `chore(state): record ${records.length === 0 ? "state" : shown}${more > 0 ? ` and ${more} more` : ""}`;
-};
-var withLaunches = (change, snapshot, overlaid) => {
-  if (overlaid.recorded.length === 0)
-    return change;
-  const own = new Set((change.assignments ?? []).map((row) => row.id));
-  return {
-    ...change,
-    assignments: [
-      ...overlaid.recorded.filter((row) => !own.has(row.id)),
-      ...change.assignments ?? []
-    ],
-    registry: change.registry ?? snapshot.specialists
-  };
-};
-var updateState = (directory, transition, env = {}, patience = STATE_PATIENCE, resolved, after, authorize = void_3) => withStateLock(directory, gen2(function* () {
-  const legacy = { seen: false };
-  let read = yield* readOverlaid(directory, loadProject, legacy);
-  if (legacy.seen && (yield* migrateNames(directory, env, resolved)))
-    read = yield* readOverlaid(directory);
-  const { snapshot, overlaid } = read;
-  const result = yield* transition(snapshot);
-  const written = withLaunches(result, snapshot, overlaid);
-  yield* uninterruptible2(gen2(function* () {
-    yield* persist(directory, snapshot, written);
-    if (written.intents !== undefined || written.assignments !== undefined || written.branches !== undefined || written.pulls !== undefined)
-      yield* commitState(directory, env, describe2(written), [], resolved);
-    yield* discardLaunchNotes(directory, overlaid.seen);
-    yield* recordTouched(directory, env, result);
-    if (after !== undefined)
-      yield* after(result);
-  }));
-  return result;
-}), patience, authorize);
-
-class Unauthorized extends TaggedError2("Unauthorized") {
-  get message() {
-    return `The current host does not authorize ${this.capability}.`;
-  }
-}
-var requireCapability = (context, capability) => suspend2(() => context.authorize(capability) === true ? void_3 : fail5(new Unauthorized({ capability })));
-
-class NoActiveIntent extends TaggedError2("NoActiveIntent") {
-  get message() {
-    return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map(({ id, objective }) => `${id} (${objective})`).join("; ")}`;
-  }
-}
-var decode4 = (schema, input) => decodeInput(schema, input);
-var withState = (context, capability, ensure, use) => gen2(function* () {
-  if (context.authorize(capability) !== true)
-    return yield* new Unauthorized({ capability });
-  const readOnly = [
-    "intent.show",
-    "intent.list",
-    "hillclimb.list",
-    "hillclimb.show",
-    "assignment.show",
-    "assignment.list",
-    "assignment.reports",
-    "plan",
-    "status",
-    "reconcile",
-    "handoff"
-  ].includes(capability);
-  const canInitialize = context.authorize("state.initialize") === true;
-  if (!canInitialize && !readOnly && ensure !== "peek")
-    return yield* new Unauthorized({ capability: "state.initialize" });
-  const authorizeInitialization = requireCapability(context, capability).pipe(andThen2(requireCapability(context, "state.initialize")));
-  const state = yield* resolveState(context.cwd, context.env, canInitialize ? ensure : "peek", capability !== "handoff", undefined, authorizeInitialization, () => context.authorize(capability) === true && context.authorize("state.initialize") === true);
-  const branch = readOnly && state.resolved?.mode === "branch" ? state.resolved.branch : undefined;
-  const before = branch === undefined ? undefined : yield* migrationReadCheckpoint(state.root, context.env, branch);
-  const result = yield* use({
-    root: state.root,
-    directory: state.directory,
-    resolved: state.resolved,
-    authorize: authorizeInitialization,
-    read: readState,
-    update: (transition, after) => updateState(state.directory, (snapshot) => gen2(function* () {
-      if (context.authorize(capability) !== true)
-        return yield* new Unauthorized({ capability });
-      const result = yield* transition(snapshot);
-      yield* requireCapability(context, capability);
-      return result;
-    }), context.env, undefined, state.resolved, after, authorizeInitialization)
-  }).pipe(provideService2(WorkTree, state.root), provideService2(Session, sessionOf(context.env)));
-  if (branch !== undefined && before !== undefined) {
-    const after = yield* migrationReadCheckpoint(state.root, context.env, branch);
-    if (before.common !== after.common || before.head !== after.head)
-      return yield* new StateIo({
-        path: state.directory,
-        cause: "state changed during the read; retry"
-      });
-  }
-  return result;
-});
-var openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
-var intentInUse = (snapshot) => {
-  const open = openIntents(snapshot);
-  return open.find((item) => item.id === snapshot.activeIntent) ?? open.find((item) => item.id === snapshot.sessionIntent) ?? (open.length === 1 ? open[0] : undefined);
-};
-var resolveIntent = (snapshot) => {
-  const chosen = intentInUse(snapshot);
-  return chosen === undefined ? fail5(new NoActiveIntent({
-    open: openIntents(snapshot).map(({ id, objective }) => ({
-      id,
-      objective: oneLine(objective)
-    }))
-  })) : succeed6(chosen);
-};
-
-init_dist();
-
-var CODEX_MEMBER_PROVIDER = "openai";
-var reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : roleTask === "Worker.visual" ? "Reviewer.visual" : "Reviewer.code";
-var rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask);
-var memberLaunch = (config, member, target) => {
-  const key = rowOf(target);
-  const screens = target.role === "delegate" && target.screen === true;
-  switch (member) {
-    case "claude": {
-      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: TIER_EFFORTS.heavy } : (() => {
-        const route = routeFor(key);
-        return { model: route.model, effort: route.effort };
-      })();
-      return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
-    }
-    case "pi": {
-      const route = routeModel(config, key, { screen: screens });
-      return {
-        host: "pi",
-        provider: route.provider,
-        model: route.model,
-        effort: route.thinking,
-        profile: config.pi.profile ?? "normal"
-      };
-    }
-    case "codex": {
-      const row = screens ? screenRoute(CODEX_ROUTES[key]) : CODEX_ROUTES[key];
-      return {
-        host: "codex",
-        provider: CODEX_MEMBER_PROVIDER,
-        model: row.model,
-        effort: row.thinking,
-        profile: "normal"
-      };
-    }
-  }
-};
-var councilRows = (config, members, assignments) => members.flatMap(({ member, roles }) => roles.flatMap((role) => {
-  const row = (launch, assignment) => ({
-    member,
-    role,
-    ...assignment === undefined ? {} : { assignment },
-    provider: launch.provider,
-    model: launch.model,
-    effort: launch.effort
-  });
-  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask, screen }) => row(memberLaunch(config, member, { role, roleTask, screen }), id));
-}));
-var councilReport = (config, statuses, assignments) => ({
-  members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
-  skipped: statuses.flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }])
-});
-
-var councilFor = (context, root, assignments) => gen2(function* () {
-  const { council } = context;
-  if (council === undefined)
-    return;
-  const config = yield* loadConfig({
-    projectDirectories: [stateDirectory(root)],
-    env: context.env
-  }).pipe(orElseSucceed2(() => {
-    return;
-  }));
-  if (config === undefined || !config.council.enable)
-    return;
-  return councilReport(config, yield* council(config), assignments);
-});
-
-init_dist();
-import { join as join30 } from "node:path";
-
-init_dist();
-import { readdir as readdir11 } from "node:fs/promises";
-import { dirname as dirname13, join as join29 } from "node:path";
-
-init_dist();
-import { join as join28 } from "node:path";
-
-init_dist();
-import { constants as constants7 } from "node:fs";
-import { posix as posix3, win32 as win327 } from "node:path";
-
-init_dist();
-import { win32 as win325 } from "node:path";
-
-import { release as release2 } from "node:os";
-var FORM_CHOICES = CAPABILITY_FORMS;
-var DEFAULT_FORM_CHOICE = {
-  form: "normal",
-  source: "default",
-  reason: "no form was asked for"
-};
-var hasDisplay = (env, platform = process.platform) => platform === "darwin" || platform === "win32" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "");
-var inCi = (env) => {
-  const value = env["CI"]?.trim().toLowerCase();
-  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
-};
-var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
-  const remote = [
-    "SSH_CLIENT",
-    "SSH_CONNECTION",
-    "SSH_TTY",
-    "WSL_DISTRO_NAME",
-    "WSL_INTEROP",
-    "CODEX_CAAS_SESSION_ID"
-  ];
-  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
-    return "remote";
-  if (!["darwin", "linux", "win32"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "") || platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
-    return "no-display";
-  return;
-};
-var detectForm = (env, platform = process.platform) => {
-  if (inCloudSession(env))
-    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
-  if (inCi(env))
-    return { form: "headless", source: "detected", reason: "CI is set" };
-  if (!hasDisplay(env, platform))
-    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
-  return { form: "normal", source: "detected", reason: "a graphical session is available" };
-};
-var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
-
-init_dist();
-import { win32 as win324 } from "node:path";
 class WindowsSystemDirectory extends Service()("holyagent/setup/WindowsSystemDirectory") {
 }
 var nativeSystemDirectory = fn2("nativeWindowsSystemDirectory")(function* () {
@@ -23468,7 +22648,7 @@ class SetupFailure extends TaggedError2("SetupFailure") {
 }
 
 init_dist();
-import { basename as basename6, dirname as dirname12, join as join23 } from "node:path";
+import { basename as basename6, dirname as dirname11, join as join19 } from "node:path";
 var JsonObjectText = fromJsonString2(Record(String6, Unknown2), {
   space: 2
 });
@@ -23515,8 +22695,8 @@ var replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join23(dirname12(target), `.${basename6(target)}.${process.pid}.tmp`);
-  yield* fileOperation(dirname12(target), "write", () => fs.mkdir(dirname12(target), { recursive: true }));
+  const temporary = join19(dirname11(target), `.${basename6(target)}.${process.pid}.tmp`);
+  yield* fileOperation(dirname11(target), "write", () => fs.mkdir(dirname11(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
     catch: (cause) => cause
@@ -23573,7 +22753,7 @@ var applyDefaults = (existing, defaults) => {
 };
 
 init_dist();
-import { join as join26, resolve as resolve9 } from "node:path";
+import { join as join22, resolve as resolve9 } from "node:path";
 var version = "0.5.2";
 var package_default = {
   name: "holyagent",
@@ -23651,7 +22831,7 @@ var piPackages = (config, profile = providerProfile(config), form = "normal", de
 };
 
 init_dist();
-import { isAbsolute as isAbsolute8, join as join24 } from "node:path";
+import { isAbsolute as isAbsolute8, join as join20 } from "node:path";
 var BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
 var BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
 var BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
@@ -23681,9 +22861,9 @@ var browseDataDirectory = (env) => {
   if (home !== undefined)
     return home;
   const data = firstNonEmpty2(env["XDG_DATA_HOME"]);
-  return join24(data !== undefined && isAbsolute8(data) ? data : join24(homeDirectory2(env), ".local", "share"), "browse");
+  return join20(data !== undefined && isAbsolute8(data) ? data : join20(homeDirectory2(env), ".local", "share"), "browse");
 };
-var browsePairingFile = (env) => join24(browseDataDirectory(env), "browser-tokens.json");
+var browsePairingFile = (env) => join20(browseDataDirectory(env), "browser-tokens.json");
 var Open = Record(String6, Unknown2);
 var Pairing = StructWithRest(Struct({
   token: String6.check(isPattern2(/^[A-Za-z0-9_-]{43}$/)),
@@ -23732,7 +22912,7 @@ var BROWSE_EXTENSION_IDS = [
 var browserDirectories = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
   if (platform === "darwin") {
-    const support = join24(home, "Library", "Application Support");
+    const support = join20(home, "Library", "Application Support");
     return [
       ["Google Chrome", "Google/Chrome"],
       ["Google Chrome Beta", "Google/Chrome Beta"],
@@ -23744,22 +22924,22 @@ var browserDirectories = (env, platform = process.platform) => {
       ["Vivaldi", "Vivaldi"],
       ["Helium", "net.imput.helium"],
       ["Arc", "Arc/User Data"]
-    ].map(([name = "", folder = ""]) => ({ name, directory: join24(support, folder) }));
+    ].map(([name = "", folder = ""]) => ({ name, directory: join20(support, folder) }));
   }
   if (platform === "win32") {
-    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join24(home, "AppData", "Local");
-    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join24(home, "AppData", "Roaming");
+    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join20(home, "AppData", "Local");
+    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join20(home, "AppData", "Roaming");
     return [
-      { name: "Google Chrome", directory: join24(local, "Google", "Chrome", "User Data") },
-      { name: "Microsoft Edge", directory: join24(local, "Microsoft", "Edge", "User Data") },
-      { name: "Brave", directory: join24(local, "BraveSoftware", "Brave-Browser", "User Data") },
-      { name: "Vivaldi", directory: join24(local, "Vivaldi", "User Data") },
-      { name: "Helium", directory: join24(local, "imput", "Helium", "User Data") },
-      { name: "Opera", directory: join24(roaming, "Opera Software", "Opera Stable") }
+      { name: "Google Chrome", directory: join20(local, "Google", "Chrome", "User Data") },
+      { name: "Microsoft Edge", directory: join20(local, "Microsoft", "Edge", "User Data") },
+      { name: "Brave", directory: join20(local, "BraveSoftware", "Brave-Browser", "User Data") },
+      { name: "Vivaldi", directory: join20(local, "Vivaldi", "User Data") },
+      { name: "Helium", directory: join20(local, "imput", "Helium", "User Data") },
+      { name: "Opera", directory: join20(roaming, "Opera Software", "Opera Stable") }
     ];
   }
   const configured = firstNonEmpty2(env["XDG_CONFIG_HOME"]);
-  const config = configured !== undefined && isAbsolute8(configured) ? configured : join24(home, ".config");
+  const config = configured !== undefined && isAbsolute8(configured) ? configured : join20(home, ".config");
   return [
     ["Google Chrome", "google-chrome"],
     ["Google Chrome Beta", "google-chrome-beta"],
@@ -23770,7 +22950,7 @@ var browserDirectories = (env, platform = process.platform) => {
     ["Opera", "opera"],
     ["Vivaldi", "vivaldi"],
     ["Helium", "net.imput.helium"]
-  ].map(([name = "", folder = ""]) => ({ name, directory: join24(config, folder) }));
+  ].map(([name = "", folder = ""]) => ({ name, directory: join20(config, folder) }));
 };
 var LocalState = fromJsonString2(StructWithRest(Struct({
   profile: optionalKey2(StructWithRest(Struct({ info_cache: optionalKey2(Record(String6, Open)) }), [Open]))
@@ -23786,14 +22966,14 @@ var isDisabled = (setting) => {
   return Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === "number" && reasons !== 0;
 };
 var findBrowseProfiles = (env, platform = process.platform, includeExtensionId = false) => forEach2(browserDirectories(env, platform), ({ name, directory }) => gen2(function* () {
-  const state = yield* readOptional(join24(directory, "Local State"));
+  const state = yield* readOptional(join20(directory, "Local State"));
   const decoded = state === undefined ? undefined : decodeUnknownOption2(LocalState)(state, { onExcessProperty: "error" });
   const cached = decoded?._tag === "Some" ? decoded.value.profile?.info_cache : undefined;
   const profiles = cached === undefined ? ["Default"] : Object.keys(cached);
   const found = yield* forEach2(profiles, (profile) => gen2(function* () {
     if (profile === "." || profile === ".." || /[/\\]/.test(profile) || profile.includes("\x00"))
       return [];
-    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join24(directory, profile, file)).pipe(map5((text) => {
+    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join20(directory, profile, file)).pipe(map5((text) => {
       if (text === undefined)
         return;
       const parsed = decodeUnknownOption2(Preferences)(text, {
@@ -23904,9 +23084,9 @@ var chromiumFixFor = (env, fix, exists = existsSync3, which = onPath) => {
 
 init_dist();
 import { constants as constants8 } from "node:fs";
-import { mkdtemp as mkdtemp2, rm as rm12, writeFile as writeFile5 } from "node:fs/promises";
+import { mkdtemp as mkdtemp2, rm as rm10, writeFile as writeFile5 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
-import { join as join25, posix as posix6, win32 as win3210 } from "node:path";
+import { join as join21, posix as posix6, win32 as win3210 } from "node:path";
 
 import { posix as posix5, win32 as win329 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
@@ -24325,7 +23505,7 @@ var hasRpc = (text) => {
   return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
 };
 var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
-  try: () => mkdtemp2(join25(tmpdir2(), "holyagent-pi-probe-")),
+  try: () => mkdtemp2(join21(tmpdir2(), "holyagent-pi-probe-")),
   catch: () => fail9("could not create a disposable Pi probe profile")
 }), (directory) => gen2(function* () {
   const childEnv = isolatedEnv(env, directory, searchPath, windows);
@@ -24349,7 +23529,7 @@ var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => ac
     return yield* fail9(`${version} at ${path} does not advertise isolated RPC and extension options`);
   if (requireAgentDir && !options.has("--agent-dir"))
     return yield* fail9(`${version} at ${path} does not advertise --agent-dir required by T3 Code’s Pi profile`);
-  const extension = join25(directory, "probe.mjs");
+  const extension = join21(directory, "probe.mjs");
   yield* tryPromise2({
     try: () => writeFile5(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
     catch: () => fail9("could not stage the disposable Pi probe extension")
@@ -24358,7 +23538,7 @@ var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => ac
   if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
     return yield* fail9(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
   return version;
-}), (directory) => tryPromise2(() => rm12(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2));
+}), (directory) => tryPromise2(() => rm10(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2));
 var probePiHost = fn2("probePiHost")(function* (env, options = {}) {
   const { candidates, notes, explicit, path: searchPath } = yield* discoverLaunchers(env, options);
   const rejected = [...notes];
@@ -24453,7 +23633,7 @@ var piAgentDirectory = (env, cwd = process.cwd()) => {
   const home = nativeUserHome(env);
   const set = firstNonEmpty2(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
   if (set === undefined)
-    return join26(home, ".pi", "agent");
+    return join22(home, ".pi", "agent");
   return resolve9(cwd, normalizePiProfilePath(set, home));
 };
 var verifyPiAgentDirectory = (env, cwd) => try_2({
@@ -24480,7 +23660,7 @@ var piSettingsSources = (file) => gen2(function* () {
   }).pipe(mapError2((error) => new SetupFailure({ message: `${file} is not valid Pi settings: ${error.message}` })));
   return (settings.packages ?? []).map((entry) => typeof entry === "string" ? entry : entry.source);
 });
-var piSettingsFiles = (env, cwd) => [join26(piAgentDirectory(env, cwd), "settings.json"), join26(cwd, ".pi", "settings.json")];
+var piSettingsFiles = (env, cwd) => [join22(piAgentDirectory(env, cwd), "settings.json"), join22(cwd, ".pi", "settings.json")];
 var piPresenceFiles = (env, cwd, scope) => {
   const [globalFile, projectFile] = piSettingsFiles(env, cwd);
   return scope === "user" ? [globalFile] : [globalFile, projectFile];
@@ -24677,7 +23857,7 @@ var piChecks = (env, cwd, scope, choice = DEFAULT_FORM_CHOICE, surface = piExecu
 });
 
 init_dist();
-import { isAbsolute as isAbsolute9, join as join27, resolve as resolve10 } from "node:path";
+import { isAbsolute as isAbsolute9, join as join23, resolve as resolve10 } from "node:path";
 var GIT_ANSWERS = ["apply", "keep"];
 var COMPACTION_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
@@ -24695,7 +23875,7 @@ var RecordFile = Struct({
     packages: optionalKey2(ArraySchema(PackageSource))
   }))
 });
-var recordPath = (env) => join27(userFiles(env).claudeDir, "holyagent", "setup-records.json");
+var recordPath = (env) => join23(userFiles(env).claudeDir, "holyagent", "setup-records.json");
 var keyOf = (file) => resolve10(file);
 var load = (env) => gen2(function* () {
   const path = recordPath(env);
@@ -24915,7 +24095,7 @@ var compactionKept = fn2("compactionKept")(function* (env, file) {
   return (yield* readCompactionAnswer(env, file)) === "keep";
 });
 var compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`);
-var describe3 = ({ path, status, value, wanted, previous }) => {
+var describe2 = ({ path, status, value, wanted, previous }) => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show(value)}`;
@@ -25010,7 +24190,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
   return [
     file,
-    ...entries.map(describe3),
+    ...entries.map(describe2),
     ...retirement.line === undefined ? [] : [retirement.line],
     ...git,
     ...compactionLines,
@@ -25210,8 +24390,8 @@ var checkT3Prerequisites = (env, piUsed) => gen2(function* () {
     ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
   ];
 });
-var t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join28(nativeUserHome(env), ".t3");
-var t3SettingsFile = (env) => join28(t3Home(env), "userdata", "settings.json");
+var t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join24(nativeUserHome(env), ".t3");
+var t3SettingsFile = (env) => join24(t3Home(env), "userdata", "settings.json");
 var refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
     if (settings[key] !== undefined && settings[key] !== true)
@@ -25245,7 +24425,7 @@ var initializedT3Home = fn2("initializedT3Home")(function* (path) {
 var deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
   if (platform === "darwin") {
     const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
-    const simulator = join28(developer, "Platforms", "iPhoneSimulator.platform");
+    const simulator = join24(developer, "Platforms", "iPhoneSimulator.platform");
     if (yield* isDirectory2(simulator))
       return `Xcode (${developer})`;
   }
@@ -25465,7 +24645,7 @@ var writeVerified = fn2("t3SettingsWriteVerified")(function* (file, value, befor
     message: `${file} ${problem}; ${restored ? "its previous content was put back" : "it changed again, so it was left as it is"}. Close T3 Code and run setup again`
   });
 });
-var names2 = (paths) => paths.map((entry) => entry.path).join(", ");
+var names = (paths) => paths.map((entry) => entry.path).join(", ");
 var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
   const decided = yield* decide(env, cwd, options);
   if (decided === undefined)
@@ -25486,7 +24666,7 @@ var writeTarget = fn2("t3SettingsWriteTarget")(function* (env, { file, units: wa
   const provider = wanted.some(({ choice }) => choice === "pi") ? startupModelRefusal(before.value, []) : undefined;
   const notices = [
     ...invalid.length === 0 ? [] : [
-      `unrecognized settings: ${names2(invalid)}; review them in T3 Code Settings before retrying`
+      `unrecognized settings: ${names(invalid)}; review them in T3 Code Settings before retrying`
     ],
     ...provider === undefined ? [] : [
       `${provider}; to use Pi, review T3 Code Settings → Providers and rerun holyagent setup pi`
@@ -25504,7 +24684,7 @@ var writeTarget = fn2("t3SettingsWriteTarget")(function* (env, { file, units: wa
     ...added.length === 0 ? [] : [
       `${options.dryRun ? "would add" : "added"} ${added.map((entry) => `${entry.path} ${show(entry.value)}`).join(", ")}`
     ],
-    ...present.length === 0 ? [] : [`already set: ${names2(present)}`],
+    ...present.length === 0 ? [] : [`already set: ${names(present)}`],
     ...kept.filter((entry) => !invalidRetainedPreference(entry)).map((entry) => `kept ${entry.path} ${show(entry.value)} (HolyAgent sets ${show(entry.wanted)}; yours wins)`),
     ...own.length === 0 ? [] : [`already written: ${own.join(", ")}`],
     ...left.length === 0 ? [] : [`left out: ${left.join(", ")}`],
@@ -25554,7 +24734,7 @@ var checkChosenT3Settings = fn2("checkChosenT3Settings")(function* (env) {
   const { value } = yield* readJsonObjectSnapshot(file);
   const gone = applyDefaults(value, recorded).entries.filter(({ status }) => status === "added");
   return [
-    gone.length === 0 ? pass(label, `${file} holds the settings you chose`) : hint(`${label} ${file} lacks ${names2(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`)
+    gone.length === 0 ? pass(label, `${file} holds the settings you chose`) : hint(`${label} ${file} lacks ${names(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`)
   ];
 }, catchTag2("SetupFailure", (error) => succeed6([hint(`${label}: ${error.message}`)])));
 var previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
@@ -25647,23 +24827,1013 @@ var checkT3Settings = (env, cwd, options = {}) => gen2(function* () {
     const { keys } = wantedKeys(value, wanted, recorded);
     const missing = applyDefaults(value, keys).entries.filter((entry) => entry.status === "added");
     return [
-      missing.length === 0 ? pass(label, `${file} holds the settings HolyAgent writes`) : hint(`${label} ${file} lacks ${names2(missing)}; run \`holyagent setup\``)
+      missing.length === 0 ? pass(label, `${file} holds the settings HolyAgent writes`) : hint(`${label} ${file} lacks ${names(missing)}; run \`holyagent setup\``)
     ];
   }).pipe(catchTag2("SetupFailure", (error) => succeed6([
     options.required === true ? fail8(label, `${error.message}; fix the file, then run holyagent setup`) : hint(`${label}: ${error.message}; fix the file, then run \`holyagent setup\``)
   ])));
 });
 
+var Instance = Struct({
+  driver: String6,
+  enabled: optionalKey2(Boolean3),
+  config: optionalKey2(Struct({ enabled: optionalKey2(Boolean3) }))
+});
+var Settings = fromJsonString2(Struct({
+  providerInstances: optionalKey2(Record(String6, Unknown2))
+}));
+var Cached = fromJsonString2(Struct({
+  usageLimits: Struct({
+    checkedAt: String6,
+    windows: ArraySchema(Struct({
+      label: String6,
+      usedPercent: Finite,
+      resetsAt: optionalKey2(String6),
+      kind: optionalKey2(String6),
+      windowDurationMins: optionalKey2(Finite),
+      modelIds: optionalKey2(ArraySchema(String6)),
+      providerIds: optionalKey2(ArraySchema(String6))
+    }))
+  })
+}));
+var ON_BY_DEFAULT = [T3_DRIVERS.claude, T3_DRIVERS.codex];
+var turnedOn = (env) => readText(t3SettingsFile(env)).pipe(flatMap2((text) => decodeUnknownEffect2(Settings)(text ?? "{}")), map5(({ providerInstances = {} }) => {
+  const untouched = Object.fromEntries(ON_BY_DEFAULT.map((driver) => [driver, { driver }]));
+  return Object.entries({ ...untouched, ...providerInstances }).flatMap(([instanceId, raw]) => {
+    const instance = getOrUndefined(decodeUnknownOption2(Instance)(raw));
+    if (instance === undefined)
+      return [];
+    const { driver, enabled, config } = instance;
+    const off = enabled === false || config?.enabled === false;
+    const on = enabled ?? config?.enabled ?? ON_BY_DEFAULT.includes(driver);
+    return !off && on ? [{ instanceId, driver }] : [];
+  });
+}), orElseSucceed2(() => []));
+var t3Providers = (env) => turnedOn(env).pipe(flatMap2((providers) => forEach2(providers, (provider) => readText(join25(t3Home(env), "caches", `${provider.instanceId}.json`)).pipe(flatMap2(decodeUnknownEffect2(Cached)), map5(({ usageLimits }) => ({ ...provider, limits: usageLimits })), orElseSucceed2(() => provider)))));
+
+init_dist();
+import { readdir as readdir8, readFile as readFile7, stat as stat6 } from "node:fs/promises";
+import { join as join26 } from "node:path";
+var Tokens = optional2(NullOr(Number6));
+var Name = optional2(NullOr(String6));
+var Line = Struct({
+  type: String6,
+  uuid: optional2(String6),
+  message: optional2(Struct({
+    id: optional2(String6),
+    model: Name,
+    usage: optional2(Struct({
+      input_tokens: Tokens,
+      output_tokens: Tokens,
+      cache_read_input_tokens: Tokens,
+      cache_creation_input_tokens: Tokens,
+      cache_creation: optional2(NullOr(Struct({ ephemeral_1h_input_tokens: Tokens }))),
+      speed: Name,
+      inference_geo: Name
+    }))
+  }))
+});
+var decodeLine = decodeUnknownOption2(fromJsonString2(Line));
+var SYNTHETIC = "<synthetic>";
+var count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+var measureClaudeTranscript = (text, price) => {
+  const calls = new Map;
+  for (const line of text.split(`
+`)) {
+    if (!line.includes('"usage"'))
+      continue;
+    const decoded = decodeLine(line);
+    if (decoded._tag === "None")
+      continue;
+    const { type, uuid, message } = decoded.value;
+    if (type !== "assistant" || message?.usage === undefined || message.model === SYNTHETIC)
+      continue;
+    const key = message.id ?? uuid;
+    if (key !== undefined)
+      calls.set(key, message);
+  }
+  if (calls.size === 0)
+    return;
+  let input = 0;
+  let cacheRead = 0;
+  let cacheWrite = 0;
+  let output = 0;
+  let usd = 0;
+  let priced = 0;
+  for (const { model, usage } of calls.values()) {
+    if (usage === undefined)
+      continue;
+    const tokens = {
+      input: count(usage.input_tokens),
+      cacheRead: count(usage.cache_read_input_tokens),
+      cacheWrite: count(usage.cache_creation_input_tokens),
+      output: count(usage.output_tokens)
+    };
+    input += tokens.input;
+    cacheRead += tokens.cacheRead;
+    cacheWrite += tokens.cacheWrite;
+    output += tokens.output;
+    const cost = price === undefined || model === undefined || model === null ? undefined : price(model, { ...tokens, cacheWrite1h: count(usage.cache_creation?.ephemeral_1h_input_tokens) }, { geo: usage.inference_geo ?? undefined, speed: usage.speed ?? undefined });
+    if (cost?.status === "priced") {
+      usd += cost.usd;
+      priced += 1;
+    }
+  }
+  const unpriced = calls.size - priced;
+  return {
+    input,
+    cacheRead,
+    cacheWrite,
+    output,
+    calls: calls.size,
+    ...priced === 0 ? {} : { apiEquivalentUsd: roundUsd(usd) },
+    ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
+  };
+};
+var Block = Struct({
+  type: String6,
+  text: optional2(String6),
+  name: optional2(String6),
+  input: optional2(Unknown2)
+});
+var ContentLine = Struct({
+  type: String6,
+  isApiErrorMessage: optional2(Boolean3),
+  message: optional2(Struct({
+    id: optional2(String6),
+    content: optional2(Union2([String6, ArraySchema(Block)]))
+  }))
+});
+var decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
+var HANDBACK_TOOL = "SubagentHandback";
+var handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
+var isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text");
+var finalClaudeReport = (text) => {
+  const lines = text.split(`
+`);
+  let id;
+  let started = false;
+  const texts = [];
+  let handback;
+  let working = false;
+  for (let at = lines.length - 1;at >= 0; at--) {
+    const line = lines[at] ?? "";
+    const assistant = line.includes('"assistant"');
+    if (!assistant && (started || !line.includes('"user"')))
+      continue;
+    const decoded = decodeContent(line);
+    if (decoded._tag === "None")
+      continue;
+    if (decoded.value.type === "user") {
+      if (!started && isNewMessage(decoded.value.message?.content))
+        return;
+      continue;
+    }
+    if (decoded.value.type !== "assistant")
+      continue;
+    if (!started && decoded.value.isApiErrorMessage === true)
+      return;
+    const { message } = decoded.value;
+    const content = message?.content;
+    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
+    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use"))
+      continue;
+    if (started && (message?.id === undefined || message.id !== id))
+      break;
+    started = true;
+    id = message?.id;
+    for (const block of blocks.toReversed()) {
+      if (block.type === "text" && block.text !== undefined)
+        texts.unshift(block.text);
+      else if (block.type === "tool_use") {
+        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
+        if (given?._tag === "Some")
+          handback ??= given.value.message;
+        else
+          working = true;
+      }
+    }
+    if (id === undefined)
+      break;
+  }
+  if (handback !== undefined)
+    return handback.trim() === "" ? undefined : handback;
+  const joined = texts.join(`
+
+`).trim();
+  return working || joined === "" ? undefined : joined;
+};
+var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
+var MAX_SEARCHED_SESSIONS = 5000;
+var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+var isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false));
+var names2 = (folder) => tryPromise2(() => readdir8(folder)).pipe(orElseSucceed2(() => []));
+var claudeAgentTranscript = (env, agentId) => gen2(function* () {
+  if (!SAFE_ID.test(agentId))
+    return;
+  const projects = join26(claudeConfigDirectory(env), "projects");
+  const file = `agent-${agentId}.jsonl`;
+  const folders = yield* names2(projects);
+  const current = env.CLAUDE_CODE_SESSION_ID?.trim();
+  if (current !== undefined && SAFE_ID.test(current))
+    for (const folder of folders) {
+      const path = join26(projects, folder, current, "subagents", file);
+      if (yield* isFile(path))
+        return path;
+    }
+  let searched = 0;
+  for (const folder of folders) {
+    const sessions = (yield* names2(join26(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
+    searched += sessions.length;
+    if (searched > MAX_SEARCHED_SESSIONS)
+      return;
+    const found = yield* forEach2(sessions, (session) => {
+      const path = join26(projects, folder, session, "subagents", file);
+      return isFile(path).pipe(map5((there) => there ? path : undefined));
+    }, { concurrency: 16 });
+    const hit = found.find((path) => path !== undefined);
+    if (hit !== undefined)
+      return hit;
+  }
+  return;
+});
+var pricer = tryPromise2(() => Promise.resolve().then(() => (init_prices(), exports_prices))).pipe(map5((prices) => prices.requestCost), orElseSucceed2(() => {
+  return;
+}));
+var measureClaudeAgent = (env, agentId) => gen2(function* () {
+  const path = yield* claudeAgentTranscript(env, agentId);
+  if (path === undefined)
+    return;
+  const size = (yield* tryPromise2(() => stat6(path))).size;
+  if (size > MAX_TRANSCRIPT_BYTES)
+    return;
+  const text = yield* tryPromise2(() => readFile7(path, "utf8"));
+  return measureClaudeTranscript(text, yield* pricer);
+}).pipe(catchCause2(() => succeed6(undefined)));
+var claudeAgentReport = (env, agentId) => gen2(function* () {
+  const path = yield* claudeAgentTranscript(env, agentId);
+  if (path === undefined)
+    return { missing: "unavailable" };
+  const size = (yield* tryPromise2(() => stat6(path))).size;
+  if (size > MAX_TRANSCRIPT_BYTES)
+    return { missing: "unavailable" };
+  const report = finalClaudeReport(yield* tryPromise2(() => readFile7(path, "utf8")));
+  return report === undefined ? { missing: "unfinished" } : { report };
+}).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
+
+init_dist();
+
+init_dist();
+import { readdir as readdir9, rm as rm11, stat as stat7 } from "node:fs/promises";
+import { join as join27 } from "node:path";
+
+var SAFE_SESSION = /^[\w.-]{1,80}$/;
+var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
+
+var SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
+var sessionOf = (env) => {
+  for (const name of SESSION_VARIABLES) {
+    const value = env[name]?.trim();
+    if (isSessionId(value))
+      return value;
+  }
+  return;
+};
+var TouchedFile = Struct({
+  intents: ArraySchema(IntentId),
+  assignments: ArraySchema(AssignmentId)
+});
+var FiredFile = Struct({ at: Number6 });
+var ChildFile = Struct({ at: Number6 });
+var CountsFile = Struct({ counts: Record(String6, Int) });
+var folder = (directory) => localFile(directory, "reminders");
+var touchedFile = (directory, sessionId) => join27(folder(directory), "touched", `${sessionId}.json`);
+var firedFile = (directory, sessionId) => join27(folder(directory), "fired", `${sessionId}.json`);
+var countsFile = (directory) => join27(folder(directory), "snoozes.json");
+var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
+var STALE_MS2 = 30 * 24 * 60 * 60 * 1000;
+var prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
+  const where = join27(folder(directory), name);
+  return io(where, () => readdir9(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat7(join27(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS2), flatMap2(() => io(file, () => rm11(join27(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
+}, { discard: true });
+var readTouched = (directory, sessionId) => readJson(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] }));
+var recordTouched = (directory, env, change) => {
+  const sessionId = sessionOf(env);
+  const intents = [
+    ...(change.intents ?? []).map(({ id }) => id),
+    ...(change.assignments ?? []).map(({ intentId }) => intentId),
+    ...change.activeIntent === undefined ? [] : [change.activeIntent]
+  ];
+  const assignments = (change.assignments ?? []).map(({ id }) => id);
+  if (sessionId === undefined || intents.length === 0 && assignments.length === 0)
+    return void_3;
+  return gen2(function* () {
+    const known = yield* readTouched(directory, sessionId).pipe(orElseSucceed2(() => ({ intents: [], assignments: [] })));
+    const next = {
+      intents: [...new Set([...known.intents, ...intents])],
+      assignments: [...new Set([...known.assignments, ...assignments])]
+    };
+    yield* ensureLocalDirectory(directory);
+    yield* commitFile(touchedFile(directory, sessionId), yield* encodeJson(TouchedFile, next));
+    yield* prune(directory, yield* currentTimeMillis2);
+  }).pipe(ignore2);
+};
+var readCounts = (directory) => readJson(CountsFile, countsFile(directory)).pipe(map5((found) => found?.counts ?? {}));
+var countStops = (directory, counts, counted, keep) => {
+  const next = Object.fromEntries(keep.map((key) => [key, (counts[key] ?? 0) + (counted.includes(key) ? 1 : 0)]));
+  return JSON.stringify(next) === JSON.stringify(counts) ? void_3 : ensureLocalDirectory(directory).pipe(andThen2(encodeJson(CountsFile, { counts: next })), flatMap2((text) => commitFile(countsFile(directory), text)));
+};
+var firedWithin = (directory, sessionId, gapMs) => readJson(FiredFile, firedFile(directory, sessionId)).pipe(zip2(currentTimeMillis2), map5(([found, now]) => found !== undefined && now - found.at < gapMs));
+var markFired = (directory, sessionId) => gen2(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(firedFile(directory, sessionId), yield* encodeJson(FiredFile, { at: yield* currentTimeMillis2 }));
+});
+var runningChildren = (directory, parent) => gen2(function* () {
+  if (!isSessionId(parent))
+    return [];
+  const where = join27(folder(directory), "children", parent);
+  const names = yield* io(where, () => readdir9(where)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const now = yield* currentTimeMillis2;
+  const running = [];
+  for (const name of names) {
+    const found = yield* readJson(ChildFile, join27(where, name));
+    if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
+      running.push(name.replace(/\.json$/, ""));
+  }
+  return running;
+});
+
+init_dist();
+import { join as join29, relative as relative2, sep as sep4 } from "node:path";
+
+init_dist();
+var IntentState = Literals(["Open", "Closed"]);
+var Intent = Struct({
+  id: IntentId,
+  slug: Slug,
+  objective: Text,
+  requirements: TextList,
+  revision: Revision,
+  state: IntentState,
+  closeReason: optionalKey2(Text),
+  status: optionalKey2(Text),
+  ship: optionalKey2(Ship),
+  goal: optionalKey2(Goal),
+  snooze: optionalKey2(Snooze),
+  parked: optionalKey2(Parked),
+  council: optionalKey2(ArraySchema(CouncilStep)),
+  createdAt: Timestamp
+}).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
+var IntentDraft = Struct({
+  id: IntentId,
+  objective: Text,
+  requirements: optionalKey2(TextList),
+  ship: optionalKey2(Ship),
+  ...GoalDraftFields,
+  now: Timestamp
+});
+var createIntent = (project, input) => gen2(function* () {
+  const draft = yield* decodeInput(IntentDraft, input);
+  if (project.intents.some((existing) => existing.id === draft.id))
+    return yield* new DuplicateRecord({ kind: "intent", id: draft.id });
+  const goal = yield* changeGoal(draft.id, undefined, draft, true);
+  const intent = {
+    id: draft.id,
+    slug: slugOf(draft.objective),
+    objective: draft.objective,
+    requirements: draft.requirements ?? [],
+    revision: 1,
+    state: "Open",
+    ...draft.ship === undefined ? {} : { ship: draft.ship },
+    ...goal === undefined ? {} : { goal },
+    createdAt: draft.now
+  };
+  return { intent, intents: [intent] };
+});
+var IMMUTABLE_INTENT_FIELDS = {
+  slug: "it names the Intent's folder and stays as the first objective made it",
+  revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
+  state: "an Intent opens and closes only through intent close and intent reopen",
+  closeReason: "the reason is recorded by intent close",
+  createdAt: "the creation time is a record of history",
+  snooze: "the reminder snooze changes only through intent snooze",
+  parked: "parking changes only through intent park and intent resume",
+  council: "council steps are added only through intent council",
+  goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
+  baseline: "the baseline is recorded once per revision by intent baseline"
+};
+var IntentUpdate = Struct({
+  objective: optionalKey2(Text),
+  status: optionalKey2(Text),
+  ship: optionalKey2(NullOr(Ship)),
+  requirements: optionalKey2(TextList),
+  editRequirements: optionalKey2(listEdit(Text)),
+  ...GoalUpdateFields,
+  editAssumptions: optionalKey2(listEdit(Text)),
+  ...immutableFields(IMMUTABLE_INTENT_FIELDS),
+  material: Boolean3
+});
+var updateIntent = (project, intentId, input) => gen2(function* () {
+  const update = yield* decodeInput(IntentUpdate, input);
+  yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  if (update.requirements !== undefined && update.editRequirements !== undefined)
+    return yield* new InvalidDraft({
+      message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
+    });
+  const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
+  const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
+  const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
+  const goal = yield* changeGoal(current.id, held, {
+    ...update,
+    assumptions: [
+      ...update.assumptions ?? [],
+      ...current.goal === undefined && edited !== undefined ? edited : []
+    ]
+  }, update.material);
+  const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
+  const { goal: _goal, ship: _ship, ...rest } = current;
+  const intent = {
+    ...rest,
+    objective: update.objective ?? current.objective,
+    ...update.status === undefined ? {} : { status: update.status },
+    ...ship === undefined ? {} : { ship },
+    requirements,
+    revision: update.material ? current.revision + 1 : current.revision,
+    ...goal === undefined ? {} : { goal }
+  };
+  return { intent, intents: [intent] };
+});
+var recordBaseline = (project, intentId, input, now) => gen2(function* () {
+  const baseline = yield* decodeInput(BaselineInput, input);
+  const at = yield* decodeInput(Timestamp, now);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  const goal = current.goal;
+  if (goal === undefined || goal.criteria.length === 0)
+    return yield* new NoGoalCriteria({ intentId: current.id });
+  if (goal.baseline?.revision === current.revision)
+    return yield* new BaselineAlreadyRecorded({
+      intentId: current.id,
+      revision: current.revision
+    });
+  const intent = {
+    ...current,
+    goal: { ...goal, baseline: { ...baseline, revision: current.revision, at } }
+  };
+  return { intent, intents: [intent] };
+});
+var IntentClosing = Struct({
+  reason: Text,
+  cancel: optionalKey2(Text)
+});
+var closeIntent = (project, registry, intentId, input, now) => gen2(function* () {
+  const closing = yield* decodeInput(IntentClosing, input);
+  yield* decodeInput(Timestamp, now);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  const own = project.assignments.filter((row) => row.intentId === current.id);
+  const running = own.filter((row) => row.state === "Running").map((row) => row.id);
+  const unaccepted = own.filter((row) => row.state === "Succeeded" && row.acceptance === undefined).map((row) => row.id);
+  if (closing.cancel === undefined && (running.length > 0 || unaccepted.length > 0))
+    return yield* new IntentHasOpenWork({ intentId, running, unaccepted });
+  const dropped = closing.cancel === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.cancel ?? "", now));
+  const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current;
+  const intent = { ...kept, state: "Closed", closeReason: closing.reason };
+  return {
+    intent,
+    intents: [intent],
+    assignments: dropped,
+    registry: dropped.reduce((kept, row) => row.specialist?.agentId === undefined ? kept : finishSpecialist(kept, row.specialist.agentId), registry)
+  };
+});
+var reopenIntent = (project, intentId) => gen2(function* () {
+  const { closeReason: _reason, ...current } = yield* findIntent(project, intentId);
+  if (current.state !== "Closed")
+    return yield* new InvalidTransition({ id: intentId, state: current.state, action: "reopen" });
+  const intent = { ...current, state: "Open", revision: current.revision + 1 };
+  return { intent, intents: [intent] };
+});
+
+init_dist();
+var BranchRecord = Struct({
+  id: BranchId,
+  intentId: IntentId,
+  branch: Text,
+  commit: Text,
+  committedAt: Timestamp
+});
+var PullRecord = Struct({
+  id: PullId,
+  intentId: IntentId,
+  number: Int.check(isGreaterThanOrEqualTo2(1)),
+  url: Text,
+  branch: Text,
+  base: optionalKey2(Text),
+  created: Boolean3,
+  recordedAt: Timestamp
+});
+
+init_dist();
+import { mkdir as mkdir8, readdir as readdir10, readFile as readFile8, rename as rename7, rm as rm12, rmdir as rmdir2 } from "node:fs/promises";
+import { dirname as dirname12, join as join28 } from "node:path";
+var entriesOf = (path) => io(path, () => readdir10(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
+var moveFile = (from, to) => gen2(function* () {
+  if (!(yield* exists(to))) {
+    yield* io(to, () => mkdir8(dirname12(to), { recursive: true }));
+    yield* io(from, () => rename7(from, to));
+    return;
+  }
+  const [a, b] = yield* all2([io(from, () => readFile8(from)), io(to, () => readFile8(to))]);
+  if (!a.equals(b))
+    return yield* new CorruptRecord({
+      path: from,
+      reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
+    });
+  yield* io(from, () => rm12(from));
+});
+var moveFolder = (from, to) => gen2(function* () {
+  if (!(yield* exists(to))) {
+    yield* io(to, () => mkdir8(dirname12(to), { recursive: true }));
+    yield* io(from, () => rename7(from, to));
+    return;
+  }
+  for (const entry of yield* entriesOf(from))
+    yield* entry.isDirectory() ? moveFolder(join28(from, entry.name), join28(to, entry.name)) : moveFile(join28(from, entry.name), join28(to, entry.name));
+  yield* io(from, () => rmdir2(from));
+});
+var readable = (read) => read.pipe(catchIf2((error) => error._tag === "CorruptRecord", () => succeed6(undefined)));
+var renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* () {
+  for (const file of yield* entriesOf(join28(folder, kind))) {
+    if (!file.isFile() || !file.name.endsWith(".json"))
+      continue;
+    const path = join28(folder, kind, file.name);
+    const record = yield* readable(readJson(schema, path));
+    if (record === undefined)
+      continue;
+    const move = moveOf(record);
+    if (path !== move.from || move.from === move.to)
+      continue;
+    yield* moveFile(move.from, move.to);
+    renamed.push(move);
+  }
+});
+var renameLegacyNames = (directory) => gen2(function* () {
+  const renamed = [];
+  const intentsFolder = join28(directory, "intents");
+  for (const entry of yield* entriesOf(intentsFolder)) {
+    if (!entry.isDirectory())
+      continue;
+    const folder = join28(intentsFolder, entry.name);
+    const intent = yield* readable(readJson(Intent, join28(folder, "intent.json")));
+    if (intent === undefined)
+      continue;
+    const current = intentFolder(directory, intent);
+    if (folder === legacyIntentFolder(directory, intent)) {
+      yield* moveFolder(folder, current);
+      renamed.push({ from: folder, to: current });
+    } else if (folder !== current)
+      continue;
+    yield* renameRecords(current, "assignments", Assignment, renamed, (record) => ({
+      from: legacyAssignmentFile(current, record),
+      to: assignmentFile(current, record)
+    }));
+    yield* renameRecords(current, "branches", BranchRecord, renamed, (record) => ({
+      from: legacyBranchFile(current, record),
+      to: branchFile(current, record)
+    }));
+    yield* renameRecords(current, "pulls", PullRecord, renamed, (record) => ({
+      from: legacyPullFile(current, record),
+      to: pullFile(current, record)
+    }));
+  }
+  return renamed;
+});
+
+var globBelow = (folder, pattern, separator = sep4) => `${toPosix(folder, separator)}/${pattern}`;
+var scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map5((paths) => paths.map((path) => toPosix(path)).toSorted()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+var requireLocation = (path, expected, legacy, old) => {
+  if (path === expected)
+    return void_3;
+  if (!old.includes(path))
+    return fail5(new CorruptRecord({ path, reason: `the record belongs in ${expected}` }));
+  legacy.seen = true;
+  return void_3;
+};
+var folderNames = (directory, intent) => ({
+  current: intentFolder(directory, intent),
+  old: legacyIntentFolder(directory, intent)
+});
+var READ_CONCURRENCY = 16;
+var loadIntents = (directory, legacy) => gen2(function* () {
+  const read = yield* forEach2(yield* scan(directory, "intents/*/intent.json"), (file) => gen2(function* () {
+    const path = join29(directory, file);
+    const intent = yield* readJson(Intent, path);
+    if (intent === undefined)
+      return [];
+    const { current, old } = folderNames(directory, intent);
+    yield* requireLocation(path, join29(current, "intent.json"), legacy, [
+      join29(old, "intent.json")
+    ]);
+    return [intent];
+  }), { concurrency: READ_CONCURRENCY });
+  return read.flat();
+});
+var loadAssignments = (directory, relatives, intents, legacy) => gen2(function* () {
+  const read = yield* forEach2(relatives, (file) => gen2(function* () {
+    const path = join29(directory, file);
+    const assignment = yield* readJson(Assignment, path);
+    if (assignment === undefined)
+      return [];
+    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
+    if (intent === undefined)
+      return yield* new CorruptRecord({
+        path,
+        reason: `Intent ${assignment.intentId} does not exist`
+      });
+    const { current, old } = folderNames(directory, intent);
+    yield* requireLocation(path, assignmentFile(current, assignment), legacy, [
+      legacyAssignmentFile(current, assignment),
+      assignmentFile(old, assignment),
+      legacyAssignmentFile(old, assignment)
+    ]);
+    return [assignment];
+  }), { concurrency: READ_CONCURRENCY });
+  return read.flat();
+});
+var loadLinks = (directory, intents, legacy) => gen2(function* () {
+  const branches = [];
+  const pulls = [];
+  for (const intent of intents) {
+    const { current, old } = folderNames(directory, intent);
+    for (const folder of [current, old]) {
+      const prefix = relative2(directory, folder);
+      for (const file of yield* scan(directory, globBelow(prefix, "branches/*.json"))) {
+        const path = join29(directory, file);
+        const record = yield* readJson(BranchRecord, path);
+        if (record === undefined)
+          continue;
+        yield* requireLocation(path, branchFile(current, record), legacy, [
+          legacyBranchFile(current, record),
+          branchFile(old, record),
+          legacyBranchFile(old, record)
+        ]);
+        if (record.intentId !== intent.id)
+          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
+        branches.push(record);
+      }
+      for (const file of yield* scan(directory, globBelow(prefix, "pulls/*.json"))) {
+        const path = join29(directory, file);
+        const record = yield* readJson(PullRecord, path);
+        if (record === undefined)
+          continue;
+        yield* requireLocation(path, pullFile(current, record), legacy, [
+          legacyPullFile(current, record),
+          pullFile(old, record),
+          legacyPullFile(old, record)
+        ]);
+        if (record.intentId !== intent.id)
+          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
+        pulls.push(record);
+      }
+    }
+  }
+  return { branches, pulls };
+});
+var loadProject = (directory, legacy = { seen: false }) => gen2(function* () {
+  const intents = yield* loadIntents(directory, legacy);
+  const assignments = yield* loadAssignments(directory, yield* scan(directory, "intents/*/assignments/*.json"), intents, legacy);
+  return { intents, assignments };
+});
+var loadOpenProject = (directory, legacy = { seen: false }) => gen2(function* () {
+  const intents = (yield* loadIntents(directory, legacy)).filter((intent) => intent.state === "Open");
+  const relatives = yield* forEach2(intents, (intent) => {
+    const { current, old } = folderNames(directory, intent);
+    return forEach2([current, old], (folder) => scan(directory, globBelow(relative2(directory, folder), "assignments/*.json"))).pipe(map5((rows) => rows.flat()));
+  });
+  const assignments = yield* loadAssignments(directory, relatives.flat(), intents, legacy);
+  return { intents, assignments };
+});
+var withWorkTrees = (project, workTrees) => ({
+  ...project,
+  assignments: project.assignments.map((row) => {
+    const workTree = workTrees[row.id];
+    return row.state === "Running" && row.specialist !== undefined && workTree !== undefined ? { ...row, specialist: { ...row.specialist, workTree } } : row;
+  })
+});
+var withoutWorkTree = (row) => {
+  if (row.specialist?.workTree === undefined)
+    return row;
+  const { workTree: _workTree, ...specialist } = row.specialist;
+  return { ...row, specialist };
+};
+var nextWorkTrees = (current, changed) => {
+  const touched = new Map(changed.map((row) => [row.id, row.state === "Running" ? row.specialist?.workTree : undefined]));
+  const kept = Object.entries(current).flatMap(([id, workTree]) => {
+    const now = touched.has(id) ? touched.get(id) : workTree;
+    return now === undefined ? [] : [[id, now]];
+  });
+  const added = [...touched].filter(([id, workTree]) => workTree !== undefined && !(id in current));
+  return Object.fromEntries([...kept, ...added]);
+};
+var readOverlaid = (directory, load = loadProject, legacy = { seen: false }) => gen2(function* () {
+  const loaded = yield* load(directory, legacy);
+  const links = yield* loadLinks(directory, loaded.intents, legacy);
+  const local = yield* readLocal(directory);
+  const overlaid = yield* overlayLaunches(withWorkTrees(loaded, local.workTrees), local.specialists, yield* pendingLaunches(directory));
+  return {
+    snapshot: {
+      ...local,
+      specialists: overlaid.registry,
+      project: overlaid.project,
+      links
+    },
+    overlaid
+  };
+});
+var migrateNames = (directory, env, resolved) => uninterruptible2(gen2(function* () {
+  const renamed = yield* renameLegacyNames(directory);
+  if (renamed.length === 0)
+    return false;
+  yield* commitState(directory, env, `chore(state): rename ${renamed.length} records without their kind`, [], resolved);
+  return true;
+}));
+var readSnapshot = (directory, load = loadProject) => gen2(function* () {
+  const legacy = { seen: false };
+  const { snapshot } = yield* readOverlaid(directory, load, legacy);
+  if (!legacy.seen)
+    return snapshot;
+  const patience = yield* deadlineIn(HOOK_WAIT_MS);
+  const migrated = yield* withStateLock(directory, migrateNames(directory, {}), patience).pipe(catchIf2((error) => error._tag === "StateLocked" || error._tag === "StateIo", () => succeed6(false)));
+  return migrated ? (yield* readOverlaid(directory, load)).snapshot : snapshot;
+});
+var retryCorrupt = {
+  schedule: spaced("25 millis"),
+  times: 3,
+  while: (error) => error._tag === "CorruptRecord"
+};
+var readState = (directory) => readSnapshot(directory).pipe(retry2(retryCorrupt));
+var readOpenState = (directory) => readSnapshot(directory, loadOpenProject).pipe(retry2(retryCorrupt));
+var persist = (directory, snapshot, change) => gen2(function* () {
+  const { project } = snapshot;
+  const intents = [...change.intents ?? [], ...project.intents];
+  const files = [];
+  for (const intent of change.intents ?? [])
+    files.push({
+      path: intentFile(directory, intent),
+      content: yield* encodeJson(Intent, intent)
+    });
+  for (const assignment of change.assignments ?? []) {
+    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
+    if (intent === undefined)
+      return yield* new StateIo({
+        path: directory,
+        cause: `Assignment ${assignment.id} names unknown Intent ${assignment.intentId}`
+      });
+    files.push({
+      path: assignmentFile(intentFolder(directory, intent), assignment),
+      content: yield* encodeJson(Assignment, withoutWorkTree(assignment))
+    });
+  }
+  for (const record of change.branches ?? []) {
+    const intent = intents.find((candidate) => candidate.id === record.intentId);
+    if (intent === undefined)
+      return yield* new StateIo({
+        path: directory,
+        cause: `Branch record ${record.id} names unknown Intent ${record.intentId}`
+      });
+    files.push({
+      path: branchFile(intentFolder(directory, intent), record),
+      content: yield* encodeJson(BranchRecord, record)
+    });
+  }
+  for (const record of change.pulls ?? []) {
+    const intent = intents.find((candidate) => candidate.id === record.intentId);
+    if (intent === undefined)
+      return yield* new StateIo({
+        path: directory,
+        cause: `Pull request record ${record.id} names unknown Intent ${record.intentId}`
+      });
+    files.push({
+      path: pullFile(intentFolder(directory, intent), record),
+      content: yield* encodeJson(PullRecord, record)
+    });
+  }
+  const workTrees = nextWorkTrees(snapshot.workTrees, change.assignments ?? []);
+  files.push(...yield* encodeLocal(directory, {
+    ...change.activeIntent === undefined ? {} : { activeIntent: change.activeIntent },
+    ...change.registry === undefined ? {} : { specialists: change.registry },
+    ...JSON.stringify(workTrees) === JSON.stringify(snapshot.workTrees) ? {} : { workTrees }
+  }));
+  for (const file of files)
+    yield* commitFile(file.path, file.content);
+});
+var MAX_LISTED = 4;
+var describe3 = (change) => {
+  const records = [
+    ...(change.intents ?? []).map((intent) => `intent ${intent.id}`),
+    ...(change.assignments ?? []).map((row) => `assignment ${row.id} ${row.state}`),
+    ...(change.branches ?? []).map((row) => `branch ${row.branch} of ${row.intentId}`),
+    ...(change.pulls ?? []).map((row) => `pull request ${row.number} of ${row.intentId}`)
+  ];
+  const shown = records.slice(0, MAX_LISTED).join(", ");
+  const more = records.length - MAX_LISTED;
+  return `chore(state): record ${records.length === 0 ? "state" : shown}${more > 0 ? ` and ${more} more` : ""}`;
+};
+var withLaunches = (change, snapshot, overlaid) => {
+  if (overlaid.recorded.length === 0)
+    return change;
+  const own = new Set((change.assignments ?? []).map((row) => row.id));
+  return {
+    ...change,
+    assignments: [
+      ...overlaid.recorded.filter((row) => !own.has(row.id)),
+      ...change.assignments ?? []
+    ],
+    registry: change.registry ?? snapshot.specialists
+  };
+};
+var updateState = (directory, transition, env = {}, patience = STATE_PATIENCE, resolved, after, authorize = void_3) => withStateLock(directory, gen2(function* () {
+  const legacy = { seen: false };
+  let read = yield* readOverlaid(directory, loadProject, legacy);
+  if (legacy.seen && (yield* migrateNames(directory, env, resolved)))
+    read = yield* readOverlaid(directory);
+  const { snapshot, overlaid } = read;
+  const result = yield* transition(snapshot);
+  const written = withLaunches(result, snapshot, overlaid);
+  yield* uninterruptible2(gen2(function* () {
+    yield* persist(directory, snapshot, written);
+    if (written.intents !== undefined || written.assignments !== undefined || written.branches !== undefined || written.pulls !== undefined)
+      yield* commitState(directory, env, describe3(written), [], resolved);
+    yield* discardLaunchNotes(directory, overlaid.seen);
+    yield* recordTouched(directory, env, result);
+    if (after !== undefined)
+      yield* after(result);
+  }));
+  return result;
+}), patience, authorize);
+
+class Unauthorized extends TaggedError2("Unauthorized") {
+  get message() {
+    return `The current host does not authorize ${this.capability}.`;
+  }
+}
+var requireCapability = (context, capability) => suspend2(() => context.authorize(capability) === true ? void_3 : fail5(new Unauthorized({ capability })));
+
+class NoActiveIntent extends TaggedError2("NoActiveIntent") {
+  get message() {
+    return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map(({ id, objective }) => `${id} (${objective})`).join("; ")}`;
+  }
+}
+var decode4 = (schema, input) => decodeInput(schema, input);
+var withState = (context, capability, ensure, use) => gen2(function* () {
+  if (context.authorize(capability) !== true)
+    return yield* new Unauthorized({ capability });
+  const readOnly = [
+    "intent.show",
+    "intent.list",
+    "hillclimb.list",
+    "hillclimb.show",
+    "assignment.show",
+    "assignment.list",
+    "assignment.reports",
+    "plan",
+    "status",
+    "reconcile",
+    "handoff"
+  ].includes(capability);
+  const canInitialize = context.authorize("state.initialize") === true;
+  if (!canInitialize && !readOnly && ensure !== "peek")
+    return yield* new Unauthorized({ capability: "state.initialize" });
+  const authorizeInitialization = requireCapability(context, capability).pipe(andThen2(requireCapability(context, "state.initialize")));
+  const state = yield* resolveState(context.cwd, context.env, canInitialize ? ensure : "peek", capability !== "handoff", undefined, authorizeInitialization, () => context.authorize(capability) === true && context.authorize("state.initialize") === true);
+  const branch = readOnly && state.resolved?.mode === "branch" ? state.resolved.branch : undefined;
+  const before = branch === undefined ? undefined : yield* migrationReadCheckpoint(state.root, context.env, branch);
+  const result = yield* use({
+    root: state.root,
+    directory: state.directory,
+    resolved: state.resolved,
+    authorize: authorizeInitialization,
+    read: readState,
+    update: (transition, after) => updateState(state.directory, (snapshot) => gen2(function* () {
+      if (context.authorize(capability) !== true)
+        return yield* new Unauthorized({ capability });
+      const result = yield* transition(snapshot);
+      yield* requireCapability(context, capability);
+      return result;
+    }), context.env, undefined, state.resolved, after, authorizeInitialization)
+  }).pipe(provideService2(WorkTree, state.root), provideService2(Session, sessionOf(context.env)));
+  if (branch !== undefined && before !== undefined) {
+    const after = yield* migrationReadCheckpoint(state.root, context.env, branch);
+    if (before.common !== after.common || before.head !== after.head)
+      return yield* new StateIo({
+        path: state.directory,
+        cause: "state changed during the read; retry"
+      });
+  }
+  return result;
+});
+var openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
+var intentInUse = (snapshot) => {
+  const open = openIntents(snapshot);
+  return open.find((item) => item.id === snapshot.activeIntent) ?? open.find((item) => item.id === snapshot.sessionIntent) ?? (open.length === 1 ? open[0] : undefined);
+};
+var resolveIntent = (snapshot) => {
+  const chosen = intentInUse(snapshot);
+  return chosen === undefined ? fail5(new NoActiveIntent({
+    open: openIntents(snapshot).map(({ id, objective }) => ({
+      id,
+      objective: oneLine(objective)
+    }))
+  })) : succeed6(chosen);
+};
+
+init_dist();
+
+var CODEX_MEMBER_PROVIDER = "openai";
+var reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : roleTask === "Worker.visual" ? "Reviewer.visual" : "Reviewer.code";
+var rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask);
+var memberLaunch = (config, member, target) => {
+  const key = rowOf(target);
+  const screens = target.role === "delegate" && target.screen === true;
+  switch (member) {
+    case "claude": {
+      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: TIER_EFFORTS.heavy } : (() => {
+        const route = routeFor(key);
+        return { model: route.model, effort: route.effort };
+      })();
+      return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
+    }
+    case "pi": {
+      const route = routeModel(config, key, { screen: screens });
+      return {
+        host: "pi",
+        provider: route.provider,
+        model: route.model,
+        effort: route.thinking,
+        profile: config.pi.profile ?? "normal"
+      };
+    }
+    case "codex": {
+      const row = screens ? screenRoute(CODEX_ROUTES[key]) : CODEX_ROUTES[key];
+      return {
+        host: "codex",
+        provider: CODEX_MEMBER_PROVIDER,
+        model: row.model,
+        effort: row.thinking,
+        profile: "normal"
+      };
+    }
+  }
+};
+var councilRows = (config, members, assignments) => members.flatMap(({ member, roles }) => roles.flatMap((role) => {
+  const row = (launch, assignment) => ({
+    member,
+    role,
+    ...assignment === undefined ? {} : { assignment },
+    provider: launch.provider,
+    model: launch.model,
+    effort: launch.effort
+  });
+  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask, screen }) => row(memberLaunch(config, member, { role, roleTask, screen }), id));
+}));
+var councilReport = (config, statuses, assignments) => ({
+  members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
+  skipped: statuses.flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }])
+});
+
+var councilFor = (context, root, assignments) => gen2(function* () {
+  const { council } = context;
+  if (council === undefined)
+    return;
+  const config = yield* loadConfig({
+    projectDirectories: [stateDirectory(root)],
+    env: context.env
+  }).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  if (config === undefined || !config.council.enable)
+    return;
+  return councilReport(config, yield* council(config), assignments);
+});
+
+init_dist();
+import { join as join31 } from "node:path";
+
+init_dist();
+import { readdir as readdir11 } from "node:fs/promises";
+import { dirname as dirname13, join as join30 } from "node:path";
 var AGY_PLUGIN = "holyagent";
 var agyUserTarget = (env) => ({
   label: "Antigravity plugin",
-  folder: join29(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN)
+  folder: join30(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN)
 });
 var agyT3Targets = (env) => {
-  const root = join29(dirname13(t3SettingsFile(env)), "providers", "antigravity");
+  const root = join30(dirname13(t3SettingsFile(env)), "providers", "antigravity");
   return io(root, () => readdir11(root, { withFileTypes: true })).pipe(catchIf2(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed6([])), map5((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => ({
     label: `Antigravity plugin in T3 Code (${name.slice(0, 8)})`,
-    folder: join29(root, name, "config", "plugins", AGY_PLUGIN)
+    folder: join30(root, name, "config", "plugins", AGY_PLUGIN)
   })).toSorted((a, b) => a.folder.localeCompare(b.folder))));
 };
 
@@ -25671,7 +25841,7 @@ var CodexProfile = Struct({
   model: optionalKey2(Text),
   model_reasoning_effort: optionalKey2(Text)
 });
-var codexProfileFile = (launched, env) => join30(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join30(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`);
+var codexProfileFile = (launched, env) => join31(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join31(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`);
 var codexProfile = (launched, env) => readText(codexProfileFile(launched, env));
 var codexAgent = (route, env) => {
   const agent = launchedAgent("codex", route.baseAgent);
@@ -25692,7 +25862,7 @@ var agyAgent = (route, env) => {
   const earlier = launchedAgent("agy", route.agent);
   return gen2(function* () {
     const targets = [agyUserTarget(env), ...yield* agyT3Targets(env)];
-    const has = (name) => forEach2(targets, ({ folder }) => readText(join30(folder, "agents", `${name}.md`))).pipe(map5((texts) => texts.some((text) => text !== undefined)));
+    const has = (name) => forEach2(targets, ({ folder }) => readText(join31(folder, "agents", `${name}.md`))).pipe(map5((texts) => texts.some((text) => text !== undefined)));
     if ((yield* has(agent)) || !(yield* has(earlier)))
       return { agent };
     return {
@@ -25700,6 +25870,10 @@ var agyAgent = (route, env) => {
       note: `This Antigravity plugin still has the agents of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup agy\` and start a new conversation to get it.`
     };
   }).pipe(orElseSucceed2(() => ({ agent })));
+};
+var readyForSpecialists = (providers, route, env) => {
+  const present = (path) => readText(path).pipe(map5((text) => text !== undefined));
+  return filter2(providers, ({ driver }) => (driver === T3_DRIVERS.agy ? agyT3Targets(env).pipe(flatMap2((targets) => forEach2(targets, ({ folder }) => present(join31(folder, "agents", `${launchedAgent("agy", route.baseAgent)}.md`)))), map5((found) => found.includes(true))) : driver === T3_DRIVERS.codex ? present(codexProfileFile(launchedAgent("codex", route.baseAgent), env)) : succeed6(true)).pipe(orElseSucceed2(() => false)));
 };
 var codexRoute = (launched, env) => gen2(function* () {
   const text = yield* codexProfile(launched, env);
@@ -25756,7 +25930,7 @@ var renderJsonReport = (report) => [
 `);
 
 init_dist();
-import { basename as basename7, join as join32 } from "node:path";
+import { basename as basename7, join as join33 } from "node:path";
 
 var STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
 var stem = (word) => {
@@ -25819,7 +25993,7 @@ var matchCriterion = (key, candidates) => {
   return best.score - (second?.score ?? 0) >= MIN_MARGIN ? best.item : undefined;
 };
 
-import { join as join31 } from "node:path";
+import { join as join32 } from "node:path";
 var ROLE_METHODS = {
   "Explorer.map": { always: ["research"] },
   "Explorer.lookup": {},
@@ -25847,7 +26021,7 @@ var ROLE_METHODS = {
 };
 var methodLine = (roleTask, folder) => {
   const { always, when } = ROLE_METHODS[roleTask];
-  const path = (file) => join31(folder, `${file}.md`);
+  const path = (file) => join32(folder, `${file}.md`);
   if (always !== undefined)
     return `Method: read ${always.map(path).join(" and ")} together with your first calls.`;
   if (when !== undefined)
@@ -26214,7 +26388,7 @@ var renderPrompt = (assignment, agent, goal = [], workTree, methods, requested =
   ...assignment.roleTask.startsWith("Reviewer.") ? section2(REQUESTED, requested) : [],
   ...section2("Scope", assignment.scope),
   ...section2("Constraints", assignment.constraints),
-  ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join32(workTree.root, path))),
+  ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join33(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   CI_RULE_LINE,
   ...assignment.criteria.length === 0 ? [] : [
@@ -26349,7 +26523,7 @@ var Draft = Struct({
 var Reference2 = Struct({ id: AssignmentId });
 var WorkTreeField = { workTree: optionalKey2(String6) };
 var ProviderField = {
-  provider: optionalKey2(Literals(["claude", "codex", "agy"]))
+  provider: optionalKey2(String6)
 };
 var schemas = {
   create: Draft,
@@ -26445,6 +26619,29 @@ var update2 = (context, input) => gen2(function* () {
     return change;
   })).pipe(map5(({ assignment }) => assignment)));
 });
+var launchPlace = (context, places, role, asked) => {
+  if (asked === undefined) {
+    const best = role === undefined ? undefined : recommendedPlace(places, role, driverOf(context.host));
+    return succeed6(best === undefined ? { launchHost: context.host, reason: "no plan has room for this work" } : { launchHost: best.place.host, ...best });
+  }
+  const place = places.find(({ name }) => name === asked);
+  if (place !== undefined)
+    return succeed6({ launchHost: place.host, place, reason: "you asked for it" });
+  const hosts = Object.keys(T3_DRIVERS);
+  const host = hosts.find((name) => name === asked);
+  return host === undefined ? fail5(new InvalidDraft({
+    message: `T3 Code has no provider ${asked} for this role. Use one of: ${[...new Set([...places.map(({ name }) => name), ...hosts])].join(", ")}`
+  })) : succeed6({ launchHost: host, reason: "you asked for it" });
+};
+var rulesElsewhere = (context, launchHost, place, agent, baseAgent) => {
+  if (launchHost === "codex")
+    return `Before it, read ${codexProfileFile(agent, context.env)}: its developer_instructions are your rules here.`;
+  if (launchHost === context.host)
+    return;
+  const own = launchedAgent(context.host, baseAgent).replace(/^holyagent:/, "");
+  const file = context.host === "codex" ? codexProfileFile(own, context.env) : context.agents === undefined ? undefined : join34(context.agents, `${own}.md`);
+  return file === undefined ? undefined : `Unless a hook already gave you the rules of ${agent}, read ${file} before it: they are your rules here, and those of a HolyAgent root are not.`;
+};
 var dispatch2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.dispatch, input);
   const inThread = inT3Thread(context.host, context.env);
@@ -26452,7 +26649,6 @@ var dispatch2 = (context, input) => gen2(function* () {
     return yield* new InvalidDraft({
       message: `provider picks where T3 Code runs the specialist, and this is no T3 Code thread. Dispatch the Assignment without provider`
     });
-  const launchHost = request.provider ?? context.host;
   const generated = yield* newId("assignment");
   const at = yield* now;
   return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, read, update }) => gen2(function* () {
@@ -26472,6 +26668,10 @@ var dispatch2 = (context, input) => gen2(function* () {
     const roleTask = "id" in request ? yield* read(directory).pipe(map5(({ project }) => project.assignments.find(({ id }) => id === request.id)?.roleTask), orElseSucceed2(() => {
       return;
     })) : request.roleTask;
+    const providers = inThread && roleTask !== undefined ? yield* readyForSpecialists(yield* t3Providers(context.env), routeFor(roleTask), context.env) : [];
+    const piModels = context.signedInPiModels !== undefined && providers.some(({ driver }) => driver === driverOf("pi")) ? yield* context.signedInPiModels : [];
+    const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at));
+    const { launchHost, place, reason } = yield* launchPlace(context, places, roleTask, request.provider);
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir3()))));
     const asked = "workTree" in request ? request.workTree : undefined;
     const workTree = yield* requestedWorkTree(context, root, asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined));
@@ -26540,14 +26740,19 @@ var dispatch2 = (context, input) => gen2(function* () {
         yield* io(saved, () => rm13(saved, { force: true }));
       }
       const prompt = dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost));
+      const rules = inThread ? rulesElsewhere(context, launchHost, place, agent, role.baseAgent) : undefined;
       return {
         ...started,
         briefPath: path,
         workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
-        prompt: inThread && launchHost === "codex" ? `${prompt}
-Before it, read ${codexProfileFile(agent, context.env)}: its developer_instructions are your rules here.` : prompt,
+        prompt: rules === undefined ? prompt : `${prompt}
+${rules}`,
         agent,
-        target: inThread && launchHost !== "pi" ? yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env) : undefined,
+        target: inThread ? {
+          ...launchHost === "pi" ? {} : yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env),
+          ...place?.target
+        } : undefined,
+        ...places.length === 0 ? {} : { room: { places, chosen: place?.name ?? launchHost, reason } },
         launch: inThread || pinsAgents(context.host) || context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
         ...note === undefined ? {} : { note }
       };
@@ -27004,7 +27209,7 @@ init_dist();
 init_dist();
 var CONFIG_PATH = `${STATE_DIRECTORY}/${CONFIG_FILE}`;
 var DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
-var Settings = fromJsonString2(Struct({
+var Settings2 = fromJsonString2(Struct({
   vcs: optionalKey2(Struct({
     stateMode: optionalKey2(Unknown2),
     stateBranch: optionalKey2(Unknown2)
@@ -27174,10 +27379,10 @@ var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform
 var CTX7_MISE_UNVERIFIED = "could not verify mise's npm:ctx7 installation; make an existing ctx7 available on PATH or check mise";
 
 init_dist();
-import { join as join34 } from "node:path";
+import { join as join36 } from "node:path";
 
 init_dist();
-import { dirname as dirname14, isAbsolute as isAbsolute10, join as join33, relative as relative3, resolve as resolve12, sep as sep5 } from "node:path";
+import { dirname as dirname14, isAbsolute as isAbsolute10, join as join35, relative as relative3, resolve as resolve12, sep as sep5 } from "node:path";
 var SCOPES = ["user", "project", "local"];
 var within = (parent, child) => {
   const path = relative3(parent, child);
@@ -27199,7 +27404,7 @@ var refuseLinks = fn2("refuseProjectLinks")(function* (cwd, scope, file, action)
     return;
   const parts = relative3(cwd, file).split(sep5);
   for (let depth = 1;depth <= parts.length; depth++) {
-    const path = join33(cwd, ...parts.slice(0, depth));
+    const path = join35(cwd, ...parts.slice(0, depth));
     if (yield* isSymlink(path)) {
       return yield* new SetupFailure({
         message: `${path} is a symlink; refusing to ${action} through it in the ${scope} scope. Replace it with a real ${depth === parts.length ? "file" : "folder"} and run again`
@@ -27214,17 +27419,17 @@ var claudeFolder = fn2("claudeFolder")(function* (cwd) {
   const named = top.exitCode === 0 && line !== "" ? resolve12(line) : undefined;
   const realTop = named === undefined ? undefined : yield* real(named);
   const realCwd = yield* real(cwd);
-  const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join33(named, ".git")));
+  const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join35(named, ".git")));
   const root = trusted ? named : cwd;
   const notice = trusted ? undefined : named === undefined ? `not inside a git repository; using ${cwd}` : `git names ${named} as the top-level, which is not the current directory or an ancestor holding a .git entry; using ${cwd}`;
-  return { folder: join33(root, ".claude"), root, trusted, notice };
+  return { folder: join35(root, ".claude"), root, trusted, notice };
 });
 var fileName = (scope) => scope === "project" ? "settings.json" : "settings.local.json";
 var settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
   if (scope === "user")
     return { file: userFiles(env).settings };
   const { folder, notice } = yield* claudeFolder(cwd);
-  const file = join33(folder, fileName(scope));
+  const file = join35(folder, fileName(scope));
   for (const path of [folder, file]) {
     if (yield* isSymlink(path)) {
       return yield* new SetupFailure({
@@ -27237,7 +27442,7 @@ var settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
 var projectRoots = fn2("projectRoots")(function* (cwd) {
   const roots = [resolve12(cwd)];
   for (let folder = resolve12(cwd);; folder = dirname14(folder)) {
-    if (yield* present2(join33(folder, ".git"))) {
+    if (yield* present2(join35(folder, ".git"))) {
       if (folder !== roots[0])
         roots.push(folder);
       break;
@@ -27250,8 +27455,8 @@ var projectRoots = fn2("projectRoots")(function* (cwd) {
 var projectSettingsFiles = fn2("projectSettingsFiles")(function* (cwd) {
   const roots = yield* projectRoots(cwd);
   return roots.flatMap((root) => [
-    join33(root, ".claude", "settings.json"),
-    join33(root, ".claude", "settings.local.json")
+    join35(root, ".claude", "settings.json"),
+    join35(root, ".claude", "settings.local.json")
   ]);
 });
 var enablement = fn2("enablement")(function* (folder, file) {
@@ -27282,7 +27487,7 @@ var repositoryControl = fn2("repositoryControl")(function* (root, folder, file) 
   const own = yield* identity2(file);
   if (own !== undefined) {
     for (const entry of tracked) {
-      if ((yield* identity2(join33(root, entry))) === own)
+      if ((yield* identity2(join35(root, entry))) === own)
         return "git tracks it";
     }
   }
@@ -27294,7 +27499,7 @@ var repositoryControl = fn2("repositoryControl")(function* (root, folder, file) 
       if (component === folderName || seen.has(component))
         continue;
       seen.add(component);
-      if ((yield* identity2(join33(root, component))) === home)
+      if ((yield* identity2(join35(root, component))) === home)
         return `git tracks ${component} as ${folderName}`;
     }
   }
@@ -27307,8 +27512,8 @@ var repositoryControl = fn2("repositoryControl")(function* (root, folder, file) 
 });
 var installedScope = fn2("installedScope")(function* (cwd) {
   const { folder, root, trusted } = yield* claudeFolder(cwd);
-  const local = join33(folder, fileName("local"));
-  const project = join33(folder, fileName("project"));
+  const local = join35(folder, fileName("local"));
+  const project = join35(folder, fileName("project"));
   const notices = [];
   const found = yield* enablement(folder, local);
   if (found === "enabled") {
@@ -27355,7 +27560,7 @@ var integrationEnabled = (env, integration, options = {}) => gen2(function* () {
   if (user === false)
     return false;
   for (const root of yield* projectRoots(options.cwd ?? process.cwd())) {
-    const project = yield* writtenIn(join34(stateDirectory(root), CONFIG_FILE), integration);
+    const project = yield* writtenIn(join36(stateDirectory(root), CONFIG_FILE), integration);
     if (project.read)
       return project.value ?? user ?? true;
   }
@@ -27365,7 +27570,7 @@ var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} in
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
 init_dist();
-import { join as join35, resolve as resolve13 } from "node:path";
+import { join as join37, resolve as resolve13 } from "node:path";
 
 var justBashOn = (config) => config.pi.enable && config.pi.features.justBash;
 var justBashEnvironment = (config) => justBashOn(config) ? BILLION_CONTEXT_GUARDRAILS_OFF : {};
@@ -27499,20 +27704,20 @@ var locate2 = (env, cwd, scope, logical) => {
     const explicit = firstNonEmpty2(env["BILI_CONFIG_FILE"]);
     if (explicit !== undefined)
       return resolve13(cwd, explicit);
-    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join35(home, ".config");
-    return join35(base, "billion-context", "billion-context.json");
+    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join37(home, ".config");
+    return join37(base, "billion-context", "billion-context.json");
   }
   if (logical === PI_FFF_FILE)
-    return project ? undefined : join35(piAgentDirectory(env, cwd), "pi-fff.json");
+    return project ? undefined : join37(piAgentDirectory(env, cwd), "pi-fff.json");
   if (logical.startsWith(AGENT_PREFIX)) {
     const name = logical.slice(AGENT_PREFIX.length);
-    return project ? join35(cwd, ".pi", name) : join35(piAgentDirectory(env, cwd), name);
+    return project ? join37(cwd, ".pi", name) : join37(piAgentDirectory(env, cwd), name);
   }
   if (logical.startsWith(PI_PREFIX)) {
     const name = logical.slice(PI_PREFIX.length);
-    return project ? join35(cwd, ".pi", name) : join35(home, ".pi", name);
+    return project ? join37(cwd, ".pi", name) : join37(home, ".pi", name);
   }
-  return project || !logical.startsWith("~/") ? undefined : join35(home, logical.slice(2));
+  return project || !logical.startsWith("~/") ? undefined : join37(home, logical.slice(2));
 };
 var keyName = ({ path }) => path.join(".");
 var inPair = (leaf) => ROOT_MODEL_PAIR.includes(keyName(leaf));
@@ -27748,7 +27953,7 @@ init_dist();
 
 init_dist();
 
-import { join as join36 } from "node:path";
+import { join as join38 } from "node:path";
 var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, "");
 var bunxRootPattern = /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@([^/]+))?\/node_modules\/holyagent$/i;
 var isBunxPackageRoot = (root) => bunxRootPattern.test(portable(root));
@@ -27769,7 +27974,7 @@ var packageRunner = (root, env) => {
     return "bunx";
   if (/\/installs\/npm-holyagent\/[^/]+\/(?:lib\/)?node_modules\/holyagent$/i.test(path))
     return "mise";
-  const bun = portable(env.BUN_INSTALL ?? join36(homeDirectory2(env), ".bun"));
+  const bun = portable(env.BUN_INSTALL ?? join38(homeDirectory2(env), ".bun"));
   if (path === `${bun}/install/global/node_modules/holyagent`)
     return "bunx";
   if (isNpmExecPackageRoot(path))
@@ -27823,8 +28028,8 @@ var reportBrowserUse = fn2("reportBrowserUse")(function* (env, options, platform
 });
 
 init_dist();
-import { join as join37 } from "node:path";
-var capabilityConfigFile = (env, cwd, scope) => scope === "user" ? userConfigFile(env) : join37(stateDirectory(cwd), CONFIG_FILE);
+import { join as join39 } from "node:path";
+var capabilityConfigFile = (env, cwd, scope) => scope === "user" ? userConfigFile(env) : join39(stateDirectory(cwd), CONFIG_FILE);
 var objectAt = (parent, key, file, path) => {
   const value = parent[key];
   if (value === undefined)
@@ -27949,7 +28154,7 @@ var installCloudPlugin = fn2("installCloudPlugin")(function* (env, channel, dryR
 init_dist();
 import { lstat as lstat9, mkdir as mkdir9, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm15 } from "node:fs/promises";
 import { tmpdir as tmpdir4 } from "node:os";
-import { delimiter as delimiter2, dirname as dirname15, isAbsolute as isAbsolute11, join as join38, posix as posix8, relative as relative4, win32 as win3212 } from "node:path";
+import { delimiter as delimiter2, dirname as dirname15, isAbsolute as isAbsolute11, join as join40, posix as posix8, relative as relative4, win32 as win3212 } from "node:path";
 var fail10 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
 var docsQuestion = "React useState initial state";
@@ -28055,14 +28260,14 @@ var smokeEnvironment = (env, directory, search) => {
     ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
   };
 };
-var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join38(tmpdir4(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm15(directory, { recursive: true, force: true })).pipe(ignore2));
+var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join40(tmpdir4(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm15(directory, { recursive: true, force: true })).pipe(ignore2));
 var createManagedPrefix = async (prefix) => {
   const tools = dirname15(prefix);
   const state = dirname15(tools);
   const root = dirname15(state);
   const pathApi = process.platform === "win32" ? win3212 : posix8;
   const physical = await realpath7(root);
-  if (!isOutsideToolCheckouts(pathApi, [prefix, join38(physical, relative4(root, prefix))]))
+  if (!isOutsideToolCheckouts(pathApi, [prefix, join40(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
   for (const directory of [state, tools]) {
     await mkdir9(directory, { mode: 448 }).catch((error) => {
@@ -28175,7 +28380,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
 
 init_dist();
 import { createHash as createHash7, randomUUID as randomUUID4 } from "node:crypto";
-import { basename as basename9, dirname as dirname16, isAbsolute as isAbsolute12, join as join39, relative as relative5, resolve as resolve14 } from "node:path";
+import { basename as basename9, dirname as dirname16, isAbsolute as isAbsolute12, join as join41, relative as relative5, resolve as resolve14 } from "node:path";
 var MANAGED_NAMES = new Set([
   ...managedCapabilityPackages(),
   WEB_KIT_PACKAGE,
@@ -28204,8 +28409,8 @@ var installedPackage = fn2("installedPiPackage")(function* (path) {
   const physical = yield* realPath(root);
   if (physical === undefined || !installedLayout(physical))
     return yield* invalid;
-  const manifest = yield* readJsonObject(join39(root, "package.json"));
-  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join39(root, "extensions", "holyagent.js"))))
+  const manifest = yield* readJsonObject(join41(root, "package.json"));
+  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join41(root, "extensions", "holyagent.js"))))
     return yield* invalid;
   return { root, physical, version: String(manifest.version) };
 });
@@ -28219,7 +28424,7 @@ var piLocalSourcePath = (env, file, source) => {
   return resolve14(dirname16(file), source);
 };
 var sourcePackageRoot = (path) => basename9(path) === "holyagent.js" && basename9(dirname16(path)) === "extensions" ? dirname16(dirname16(path)) : path;
-var localHolyagentPackageAt = (path) => readJsonObject(join39(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false));
+var localHolyagentPackageAt = (path) => readJsonObject(join41(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false));
 var matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "";
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
 var registration = fn2("planPiPackageRegistration")(function* (env, path, settings, replace) {
@@ -28256,7 +28461,7 @@ var registration = fn2("planPiPackageRegistration")(function* (env, path, settin
   return listedIn === undefined ? { target, running } : { listedIn, running };
 });
 var channelReport = fn2("piReleaseChannelReport")(function* (file, source, setupVersion) {
-  const installed = yield* readJsonObject(join39(dirname16(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
+  const installed = yield* readJsonObject(join41(dirname16(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
   const manifest = getOrUndefined(installed);
   const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
   return [
@@ -29330,9 +29535,9 @@ var stateBranch2 = (context, input) => gen2(function* () {
 });
 init_dist();
 import { copyFile as copyFile2, mkdir as mkdir10, readdir as readdir12 } from "node:fs/promises";
-import { dirname as dirname17, join as join41, relative as relative6 } from "node:path";
+import { dirname as dirname17, join as join43, relative as relative6 } from "node:path";
 
-import { join as join40 } from "node:path";
+import { join as join42 } from "node:path";
 
 var NULL_LITERAL = "null";
 var DELIMITERS = {
@@ -31216,7 +31421,7 @@ var byFolder = (paths) => {
   return folders;
 };
 var convertibleFolders = (source, files) => byFolder(source === "holyclaude" ? files.filter((path) => path.startsWith("intents/")).map((path) => path.slice(8)) : files.filter((path) => !path.startsWith(".")));
-var legacyFoldersWithState = (root) => filter2(["holyclaude", "holycodex"], (source) => listFiles(join40(root, LEGACY_FOLDERS[source])).pipe(map5((files) => convertibleFolders(source, files).size > 0))).pipe(map5((sources) => sources.map((source) => LEGACY_FOLDERS[source])));
+var legacyFoldersWithState = (root) => filter2(["holyclaude", "holycodex"], (source) => listFiles(join42(root, LEGACY_FOLDERS[source])).pipe(map5((files) => convertibleFolders(source, files).size > 0))).pipe(map5((sources) => sources.map((source) => LEGACY_FOLDERS[source])));
 var isoOf = (millis) => {
   const date = new Date(millis);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
@@ -31337,13 +31542,13 @@ var holyclaudeAssignment = (legacy, roleTask, siblings) => {
 };
 var gatherHolyclaude = (root, directory) => gen2(function* () {
   const folderName = LEGACY_FOLDERS.holyclaude;
-  const legacy = join40(root, folderName);
+  const legacy = join42(root, folderName);
   const intents = convertibleFolders("holyclaude", yield* listFiles(legacy));
   if (intents.size === 0)
     return;
   const state = collector("holyclaude");
   for (const [folder, inside] of intents) {
-    const base = join40(legacy, "intents", folder);
+    const base = join42(legacy, "intents", folder);
     const shown = (relative) => `${folderName}/intents/${folder}/${relative}`;
     if (!inside.includes("intent.json")) {
       unconvertible(state, shown("").slice(0, -1), "the folder has no intent.json");
@@ -31351,7 +31556,7 @@ var gatherHolyclaude = (root, directory) => gen2(function* () {
     }
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.json$/.test(path));
     const notes = inside.filter((path) => path !== "intent.json" && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join40(base, "intent.json"));
+    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join42(base, "intent.json"));
     const intent = yield* intentRecord(directory, shown("intent.json"), "problem" in read ? read : holyclaudeIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.json"), intent.problem);
@@ -31362,10 +31567,10 @@ var gatherHolyclaude = (root, directory) => gen2(function* () {
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join40(base, path), to: join40(target, path) });
+      state.notes.push({ from: join42(base, path), to: join42(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join40(base, path));
+      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join42(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (assignment.value.intent_id !== intent.value.intent.id)
@@ -31467,13 +31672,13 @@ var holycodexAssignment = (legacy, roleTask, intent, siblings) => {
 var TRANSACTION_FILE = ".holycodex-transaction.toon";
 var gatherHolycodex = (root, directory) => gen2(function* () {
   const folderName = LEGACY_FOLDERS.holycodex;
-  const legacy = join40(root, folderName);
+  const legacy = join42(root, folderName);
   const folders = convertibleFolders("holycodex", yield* listFiles(legacy));
   if (folders.size === 0)
     return;
   const state = collector("holycodex");
   for (const [folder, inside] of folders) {
-    const base = join40(legacy, folder);
+    const base = join42(legacy, folder);
     const shown = (relative) => `${folderName}/${folder}/${relative}`;
     if (!inside.includes("intent.toon")) {
       unconvertible(state, `${folderName}/${folder}`, "the folder has no intent.toon");
@@ -31487,7 +31692,7 @@ var gatherHolycodex = (root, directory) => gen2(function* () {
       });
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.toon$/.test(path));
     const notes = inside.filter((path) => path !== "intent.toon" && path !== TRANSACTION_FILE && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && "schema_version" in raw && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join40(base, "intent.toon"));
+    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && "schema_version" in raw && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join42(base, "intent.toon"));
     const intent = yield* intentRecord(directory, shown("intent.toon"), "problem" in read ? read : holycodexIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.toon"), intent.problem);
@@ -31498,10 +31703,10 @@ var gatherHolycodex = (root, directory) => gen2(function* () {
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join40(base, path), to: join40(target, path) });
+      state.notes.push({ from: join42(base, path), to: join42(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join40(base, path));
+      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join42(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (mapId("intent", assignment.value.intent_id) !== intent.value.intent.id)
@@ -31629,7 +31834,7 @@ var mentionsOf = (root, folders) => gen2(function* () {
   const names = yield* io(root, () => readdir12(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
   const hits = [];
   for (const name of names.toSorted()) {
-    const text = yield* readText(join41(root, name));
+    const text = yield* readText(join43(root, name));
     if (text !== undefined && folders.some((folder) => text.includes(folder)))
       hits.push(name);
   }
@@ -31672,7 +31877,7 @@ var migrate = (context, input) => gen2(function* () {
   }));
 });
 init_dist();
-import { join as join42 } from "node:path";
+import { join as join44 } from "node:path";
 var setting = (raw) => raw?.trim() || undefined;
 var WorkflowSettings = Struct({
   disableWorkflows: optionalKey2(Boolean3),
@@ -31704,9 +31909,9 @@ var workflowAvailability = (options, root) => gen2(function* () {
     return false;
   const claudeDir = claudeConfigDirectory(env);
   return !(yield* forEach2([
-    join42(claudeDir, "settings.json"),
-    join42(root, ".claude", "settings.json"),
-    join42(root, ".claude", "settings.local.json")
+    join44(claudeDir, "settings.json"),
+    join44(root, ".claude", "settings.json"),
+    join44(root, ".claude", "settings.local.json")
   ], disables)).includes(true);
 });
 var executionConfig = (options, root) => gen2(function* () {
@@ -31740,7 +31945,9 @@ var makeContext = (options) => gen2(function* () {
     ...options.piModels === undefined ? {} : { piModels: options.piModels },
     ...options.council === undefined ? {} : { council: options.council },
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass },
-    ...options.methods === undefined ? {} : { methods: options.methods }
+    ...options.methods === undefined ? {} : { methods: options.methods },
+    ...options.agents === undefined ? {} : { agents: options.agents },
+    ...options.signedInPiModels === undefined ? {} : { signedInPiModels: options.signedInPiModels }
   };
 });
 var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
@@ -41034,7 +41241,7 @@ init_dist();
 var hasStateFolder = (directory) => io(directory, () => stat11(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 import { readFile as readFile10 } from "node:fs/promises";
-import { join as join43 } from "node:path";
+import { join as join45 } from "node:path";
 init_dist();
 var VERSION3 = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 var LONGEST_VERSION = 64;
@@ -41045,7 +41252,7 @@ var compareVersions = (left, right) => {
   return a === null || b === null ? 0 : matchedVersionOrder(a, b);
 };
 var PackageIdentity2 = Struct({ name: Literal2("holyagent"), version: String6 });
-var installedPackageVersion = (folder) => tryPromise2(() => readFile10(join43(folder, "package.json"), "utf8")).pipe(flatMap2(decodeUnknownEffect2(fromJsonString2(PackageIdentity2))), map5(({ version }) => isVersion(version) ? version : undefined), orElseSucceed2(() => {
+var installedPackageVersion = (folder) => tryPromise2(() => readFile10(join45(folder, "package.json"), "utf8")).pipe(flatMap2(decodeUnknownEffect2(fromJsonString2(PackageIdentity2))), map5(({ version }) => isVersion(version) ? version : undefined), orElseSucceed2(() => {
   return;
 }));
 var versionChangeNotice = (running, installed) => `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`;
@@ -41205,7 +41412,7 @@ var checkModelCatalog = (config, catalog, provider) => {
 var validateModelCatalog = (run, config) => listModelCatalog(run).pipe(flatMap2((catalog) => checkModelCatalog(config, catalog)));
 
 init_dist();
-import { basename as basename10, dirname as dirname19, isAbsolute as isAbsolute13, join as join44, relative as relative7, resolve as resolve15, sep as sep7 } from "node:path";
+import { basename as basename10, dirname as dirname19, isAbsolute as isAbsolute13, join as join46, relative as relative7, resolve as resolve15, sep as sep7 } from "node:path";
 var APPLY_PATCH_DESCRIPTION = `Edit files with a patch. Put the whole patch in \`input\`:
 
 *** Begin Patch
@@ -41438,7 +41645,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
   const locate = (path) => lexical(path).pipe(flatMap2(fs.real), flatMap2((real) => inside(path, real)));
   const locateEntry = (path) => gen2(function* () {
     const file = yield* lexical(path);
-    const entry = yield* fs.real(dirname19(file)).pipe(flatMap2((folder) => inside(path, join44(folder, basename10(file)))));
+    const entry = yield* fs.real(dirname19(file)).pipe(flatMap2((folder) => inside(path, join46(folder, basename10(file)))));
     return (yield* fs.kind(entry)) === "link" ? entry : yield* locate(path);
   });
   const planned = new Map;
@@ -42777,7 +42984,7 @@ var createBash = (pi, host) => {
 };
 
 import { chmod as chmod2, lstat as lstat10, readlink, realpath as realpath8, symlink } from "node:fs/promises";
-import { basename as basename11, dirname as dirname20, join as join45, resolve as resolve16 } from "node:path";
+import { basename as basename11, dirname as dirname20, join as join47, resolve as resolve16 } from "node:path";
 init_dist();
 import { Type } from "typebox";
 
@@ -42821,7 +43028,7 @@ var linkTarget = (path) => tryPromise2({ try: () => readlink(path), catch: fileF
 var realPath2 = (path) => suspend2(() => {
   let followed = 0;
   const resolveLinks = (current) => tryPromise2({ try: () => realpath8(current), catch: fileFailure(current) }).pipe(catch_2((error) => isMissing2(error) ? linkTarget(current).pipe(matchEffect3({
-    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname20(current)).pipe(map5((parent) => join45(parent, basename11(current)))) : fail5(failure),
+    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname20(current)).pipe(map5((parent) => join47(parent, basename11(current)))) : fail5(failure),
     onSuccess: (target) => ++followed > MAX_LINKS ? fail5(new PatchFileError({
       path,
       reason: `ELOOP: too many levels of symbolic links, resolving ${path}`
@@ -43245,7 +43452,7 @@ init_dist();
 import { Type as Type2 } from "typebox";
 
 init_dist();
-import { isAbsolute as isAbsolute15, join as join48 } from "node:path";
+import { isAbsolute as isAbsolute15, join as join50 } from "node:path";
 
 init_dist();
 
@@ -43700,7 +43907,7 @@ var skillFileState = (text, rendered) => {
 
 init_dist();
 import { lstat as lstat11, realpath as realpath9, rm as rm16, rmdir as rmdir3 } from "node:fs/promises";
-import { basename as basename12, dirname as dirname21, isAbsolute as isAbsolute14, join as join46, relative as relative8 } from "node:path";
+import { basename as basename12, dirname as dirname21, isAbsolute as isAbsolute14, join as join48, relative as relative8 } from "node:path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -43711,7 +43918,7 @@ var harnessOf = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath9(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat11(path)).pipe(as2(undefined), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
   const parent = dirname21(path);
-  return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join46(real, basename12(path))));
+  return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join48(real, basename12(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -43721,8 +43928,8 @@ var under = (base, real) => {
 };
 var staysInside = (root, path) => gen2(function* () {
   const realRoot = yield* io(root, () => realpath9(root));
-  const real = yield* realPathOf(join46(root, path));
-  return SKILL_TARGETS.some(({ folder }) => under(join46(realRoot, folder), real));
+  const real = yield* realPathOf(join48(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join48(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,
@@ -43733,7 +43940,7 @@ var skillFiles = (root, record) => forEach2(SKILL_TARGETS, ({ harness, folder })
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText(join46(root, path));
+  const text = yield* readText(join48(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
@@ -43754,7 +43961,7 @@ var materializeSkills = (root, env, record, force) => gen2(function* () {
   yield* requireWritable(before, force);
   yield* excludeGenerated(root, env, EXCLUDE_MARK2, EXCLUDE_ENTRIES);
   const text = renderSkill(record);
-  const files = yield* forEach2(before, (file) => file.status === "current" ? succeed6({ ...file, written: false }) : commitFile(join46(root, file.path), text).pipe(as2({ ...file, status: "current", written: true })));
+  const files = yield* forEach2(before, (file) => file.status === "current" ? succeed6({ ...file, written: false }) : commitFile(join48(root, file.path), text).pipe(as2({ ...file, status: "current", written: true })));
   return { files, changed: files.some((file) => file.written) };
 });
 var removeSkills = (root, record, force) => gen2(function* () {
@@ -43768,7 +43975,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
       kept.push({ path: file.path, reason: file.status });
       continue;
     }
-    const path = join46(root, file.path);
+    const path = join48(root, file.path);
     yield* io(path, () => rm16(path, { force: true }));
     yield* io(dirname21(path), () => rmdir3(dirname21(path))).pipe(ignore2);
     removed.push(file.path);
@@ -43778,7 +43985,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
 
 init_dist();
 import { rm as rm17 } from "node:fs/promises";
-import { join as join47 } from "node:path";
+import { join as join49 } from "node:path";
 var APPROVALS = "hillclimb-approvals.json";
 var Approval = Struct({
   hash: String6.check(isPattern2(/^[0-9a-f]{64}$/)),
@@ -43787,13 +43994,13 @@ var Approval = Struct({
   answer: optionalKey2(Text)
 });
 var ApprovalsFile = Struct({ approved: Record(HillclimbName, Approval) });
-var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map5((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join47(folder, APPROVALS)));
+var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map5((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join49(folder, APPROVALS)));
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap2((path) => readJson(ApprovalsFile, path)), map5((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen2(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(map5((paths) => paths.map((path) => toPosix(path))), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
   const read = yield* forEach2(files, (file) => gen2(function* () {
-    const path = join47(directory, file);
+    const path = join49(directory, file);
     const text = yield* readText(path);
     if (text === undefined)
       return [];
@@ -43817,7 +44024,7 @@ var describe4 = (change) => {
   ];
   return `chore(state): record ${names.length === 0 ? "hillclimbs" : names.slice(0, MAX_LISTED2).join(", ")}`;
 };
-var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap2((folder) => folder === undefined ? use : withFileLock(join47(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
+var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap2((folder) => folder === undefined ? use : withFileLock(join49(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
 var updateHillclimbs = (place, transition, options = {}) => {
   const { directory, env } = place;
   const patience = options.patience ?? STATE_PATIENCE;
@@ -43894,7 +44101,7 @@ var view = (file) => ({ harness: file.harness, path: file.path, status: file.sta
 var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past ${HILLCLIMB_SOFT_LIMIT}. Remove the ones no longer used with \`holyagent-cli hillclimb remove <name>\`.` : undefined;
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen2(function* () {
-  const file = isAbsolute15(path) ? path : join48(root, path);
+  const file = isAbsolute15(path) ? path : join50(root, path);
   const text = yield* readText(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
@@ -45705,9 +45912,9 @@ var createExtension = ({
         const located = yield* topOf(signal, project);
         const attempt = yield* result2(all2([
           coreServices === undefined ? loadConfig({
-            projectDirectories: [join49(located.top, STATE_DIRECTORY)],
+            projectDirectories: [join51(located.top, STATE_DIRECTORY)],
             env
-          }) : coreServices.config(project, [join49(located.top, STATE_DIRECTORY)], signal),
+          }) : coreServices.config(project, [join51(located.top, STATE_DIRECTORY)], signal),
           result2(coreServices === undefined ? resolveState(project, env, "peek", false).pipe(map5(({ directory }) => directory)) : coreServices.directory(project, located.top, located.git, signal))
         ], { concurrency: "unbounded" }));
         yield* join(userRead);

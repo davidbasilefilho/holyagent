@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { homedir } from "node:os"
+import { constants, homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -17,6 +17,10 @@ export const nodeSupported = (version = process.versions.node) => {
   const [wantMajor = 0, wantMinor = 0] = NODE_FLOOR
   return major > wantMajor || (major === wantMajor && minor >= wantMinor)
 }
+
+// The signals passed on to the bundle. Windows has none: its console tells every process itself, and
+// a signal sent from here would end the bundle before it can clean up.
+const SIGNALS = process.platform === "win32" ? [] : ["SIGINT", "SIGTERM", "SIGHUP"]
 
 // Characters that no quoting makes safe for `cmd.exe` (it expands `%`, `^` and `!` inside quotes
 // and ends a line at a control character), or that it reads as syntax in an unquoted word.
@@ -45,7 +49,8 @@ export const findBunShim = (
  * bunfig or .env: Bun on PATH (a `bun.cmd` shim included on Windows), else in its install folder.
  * With no Bun at all the bundle runs on the Node that runs this launcher, which reads no .env file
  * unless told to, with Node's notice of an experimental API it uses kept off the output; a Node
- * older than {@link NODE_FLOOR} is refused with a message instead of failing inside the bundle.
+ * older than {@link NODE_FLOOR} is refused with a message instead of failing inside the bundle. A
+ * signal that would end the launcher ends the bundle, which would otherwise run on without it.
  */
 export const launch = (surface) => {
   const agent = surface === "agent"
@@ -100,6 +105,13 @@ export const launch = (surface) => {
       return runtimeFailure(
         `Without Bun, HolyAgent needs Node ${NODE_FLOOR.join(".")} or later, and this is Node ${process.versions.node}`,
       )
+    // Before the bundle starts: a signal that came between the two would end the launcher alone.
+    let stopped
+    const stop = (signal) => {
+      stopped = signal
+      child.kill(signal)
+    }
+    for (const signal of SIGNALS) process.on(signal, stop)
     const child = spawn(attempt.program, attempt.argv, {
       stdio: agent ? [hook ? "inherit" : "ignore", "pipe", "ignore"] : "inherit",
       windowsHide: agent,
@@ -112,12 +124,14 @@ export const launch = (surface) => {
     child.stdout?.pipe(process.stdout, { end: false })
     child.once("error", (error) => {
       failed = true
+      for (const signal of SIGNALS) process.off(signal, stop)
       if (error.code === "ENOENT" && index + 1 < attempts.length) start(index + 1)
       else runtimeFailure()
     })
     child.once("close", (code) => {
       if (failed) return
-      if (code === null || (agent && !wrote)) runtimeFailure()
+      if (stopped !== undefined) process.exitCode = code ?? 128 + constants.signals[stopped]
+      else if (code === null || (agent && !wrote)) runtimeFailure()
       else process.exitCode = code
     })
   }
