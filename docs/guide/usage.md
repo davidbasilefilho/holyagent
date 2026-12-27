@@ -495,13 +495,13 @@ Consistency is the point: every session follows the same rules for records, revi
 
 If that is more than you want, [try it in one repository](#try-it-in-one-repository).
 
-### Web tools stay on, for the readers
+### Web tools stay on
 
-Only the reader agents have `WebSearch` and `WebFetch`. Everyone else delegates web work to them, which keeps those tool definitions out of the context of agents that never use them.
+The root and every specialist except the inspectors have `WebSearch` and `WebFetch`, so an agent checks a fact when it needs it. Wider research still goes to a reader.
 
-`WebFetch` usually returns what a separate model call made of the page, not the raw page ([Claude Code's tools reference](https://code.claude.com/docs/en/tools-reference) calls this "lossy by design"). So readers ask for the exact passage, command or number they need.
+`WebFetch` usually returns what a separate model call made of the page, not the raw page ([Claude Code's tools reference](https://code.claude.com/docs/en/tools-reference) calls this "lossy by design"). So agents ask for the exact passage, command or number they need.
 
-Setup never denies these tools, because a deny would reach the readers and every other agent, and turn each web question into a blocker. If you route web work through an MCP server of your own, add the deny to `permissions.deny` yourself. If an earlier setup left one, remove `WebSearch` and `WebFetch` from the list by hand and keep the key, even as `[]`. Pi has [its own web tools](../pi/extensions.md#web-tools).
+Setup never denies these tools, because a deny would reach every agent, and turn each web question into a blocker. If you route web work through an MCP server of your own, add the deny to `permissions.deny` yourself. If an earlier setup left one, remove `WebSearch` and `WebFetch` from the list by hand and keep the key, even as `[]`. Pi has [its own web tools](../pi/extensions.md#web-tools).
 
 ### The root thinks more than most specialists
 

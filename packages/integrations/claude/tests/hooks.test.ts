@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -887,6 +887,23 @@ describe("the built wrapper", () => {
       expect(result.stdout.toString()).toBe("")
     } finally {
       await rm(hostile, { recursive: true, force: true })
+    }
+  })
+
+  test("session-start puts the plugin's own holyagent-cli first on the PATH of shell commands", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "holyagent it's a path-"))
+    try {
+      const plugin = join(folder, "plugin")
+      await cp(join(wrapper, "..", ".."), plugin, { recursive: true })
+      const file = join(folder, "env.sh")
+      const env = { ...withBun(), CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_ENV_FILE: file }
+      await call("session-start", { agent_type: "holyagent" }, env)
+      const probe = '. "$1"; . "$1"; holyagent-cli help lease; echo "$PATH"'
+      const result = await $`${SH} -c ${probe} sh ${toPosix(file)}`.cwd(project).env(env).quiet()
+      expect(result.stdout.toString()).toContain("lease status")
+      expect(result.stdout.toString().split("plugin/scripts")).toHaveLength(2)
+    } finally {
+      await rm(folder, { recursive: true, force: true })
     }
   })
 

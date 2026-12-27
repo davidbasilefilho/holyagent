@@ -54,6 +54,8 @@ interface Allowed {
 const LEAF = "decodes a name, a literal or bare JSON, which has no fields to refuse"
 const HOST_FILE =
   "reads a file or stream that a host writes and extends between versions, and names only the fields it uses"
+const LEASE_FILE =
+  "reads a file of the lease folder, which sessions of different versions write and share"
 const TOOL_OUTPUT =
   "reads the output of another tool or an API, which adds fields over time, and names only the fields it uses"
 const PACKAGE_JSON =
@@ -78,6 +80,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
     reason: "reads an agent's JSON report, which keeps its extra fields on purpose",
   },
   "packages/core/src/config/load.ts": { count: 1, reason: LEAF },
+  "packages/core/src/lease/lease.ts": { count: 3, reason: LEASE_FILE },
   "packages/core/src/pi/journal.ts": { count: 1, reason: HOST_FILE },
   "packages/core/src/setup/channel.ts": { count: 1, reason: PARTIAL },
   "packages/core/src/setup/council.ts": { count: 1, reason: PARTIAL },

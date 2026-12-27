@@ -169,10 +169,12 @@ export interface GoalChange {
 /**
  * Applies a goal change to an Intent's goal (absent for an Intent without one) and returns the new
  * goal, or undefined when the Intent still has none. Ids go to new criteria in order and are never
- * reused. Any change to the criteria is material: it must be marked so, and it clears the baseline;
- * editing or removing a user criterion without `material` is refused with its own error.
- * Assumptions are appended and leave the baseline alone. The result and the refusals are the same
- * for a draft (`material` true, no goal yet) and an update.
+ * reused. Any change to the criteria is material and must be marked so. The baseline goes with what
+ * it measured: a criterion whose text or kind changes, or the removal of all of them, clears it,
+ * and a new criterion, a removed one or another target leaves it. Editing or removing a user
+ * criterion without `material` is refused with its own error. Assumptions are appended and leave
+ * the baseline alone. The result and the refusals are the same for a draft (`material` true, no
+ * goal yet) and an update.
  */
 export const changeGoal = (
   intentId: string,
@@ -259,10 +261,18 @@ export const changeGoal = (
     const repeatedText = texts.find((_, index) => keys.indexOf(keys[index] ?? "") !== index)
     if (repeatedText !== undefined)
       return yield* new InvalidDraft({ message: `Duplicate goal criterion: ${repeatedText}` })
+    const measured =
+      kept.length > 0 &&
+      kept.every((criterion) => {
+        const before = existing.find(({ id }) => id === criterion.id)
+        return criterion.text === before?.text && criterion.kind === before.kind
+      })
     return {
       criteria,
       issued,
       assumptions,
-      ...(current?.baseline === undefined || changesCriteria ? {} : { baseline: current.baseline }),
+      ...(current?.baseline === undefined || !(measured || !changesCriteria)
+        ? {}
+        : { baseline: current.baseline }),
     } satisfies Goal
   })

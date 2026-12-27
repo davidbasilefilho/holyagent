@@ -8,6 +8,7 @@ import { HILLCLIMB_COMMANDS } from "./hillclimb.ts"
 import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
 import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
+import { NOTE_COMMANDS } from "./note.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { RENDER_COMMANDS } from "./render.ts"
 import { SETTINGS_COMMANDS } from "./settings.ts"
@@ -29,6 +30,7 @@ export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...HILLCLIMB_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
+  ...NOTE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...RENDER_COMMANDS,

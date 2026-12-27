@@ -33,9 +33,9 @@ You need mise only to [develop this repository](../maintain/development.md#getti
 
 ## Web tools
 
-In Claude Code, HolyAgent searches the web with Claude Code's own `WebSearch` and `WebFetch`, so you need no extra connector or account. Only the readers (`light-reader`, `default-reader` and `heavy-reader`) have them. The root and everyone else delegate web work to a reader, which keeps those tools out of the context of agents that never use them. When a web tool is missing, denied or failing, a reader reports it as a blocker and does not guess.
+In Claude Code, HolyAgent searches the web with Claude Code's own `WebSearch` and `WebFetch`, so you need no extra connector or account. The root and every specialist have them, except the inspectors, which only look at the result on screen. The root looks up a fact itself and sends wider research to a reader. When a web tool is missing, denied or failing, a reader reports it as a blocker and does not guess.
 
-Setup never touches `permissions.deny`. A deny of `WebSearch` and `WebFetch` would reach the readers and every agent outside HolyAgent, so add one only if you send web work through an MCP server of your own. If an earlier setup left that deny, remove the two entries by hand before you use the readers, or run `holyagent setup claude --undo`, which also takes back every other key it recorded in that file.
+Setup never touches `permissions.deny`. A deny of `WebSearch` and `WebFetch` would reach all of them and every agent outside HolyAgent, so add one only if you send web work through an MCP server of your own. If an earlier setup left that deny, remove the two entries by hand or run `holyagent setup claude --undo`, which also takes back every other key it recorded in that file.
 
 Pi has [its own web tools](../pi/extensions.md#web-tools).
 

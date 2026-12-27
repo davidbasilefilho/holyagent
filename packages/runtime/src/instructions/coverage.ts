@@ -207,7 +207,7 @@ const EXISTING_COVERAGE = {
     },
     "R-GUIDE": { section: "skills/instruction-writing/SKILL.md", phrase: "prompting guidance" },
     "R-SECTIONS": {
-      carriedBy: ".claude/skills/requirements/SKILL.md",
+      carriedBy: "packages/runtime/AGENTS.md",
       phrase: "Keep each prompt section in its own file",
     },
     "R-CONTEXT": {
@@ -721,7 +721,7 @@ const EXISTING_COVERAGE = {
       phrase: "keep working until the task is done",
     },
     "R-SECTIONS": {
-      carriedBy: ".claude/skills/requirements/SKILL.md",
+      carriedBy: "packages/runtime/AGENTS.md",
       phrase: "Keep each prompt section in its own file",
     },
     "R-CONTEXT": {
@@ -1079,7 +1079,7 @@ const EXISTING_COVERAGE = {
       phrase: "keep working until the task is done",
     },
     "R-SECTIONS": {
-      carriedBy: ".claude/skills/requirements/SKILL.md",
+      carriedBy: "packages/runtime/AGENTS.md",
       phrase: "Keep each prompt section in its own file",
     },
     "R-CONTEXT": {
@@ -1747,7 +1747,7 @@ const ORCHESTRATION_COVERAGE = {
   },
   "R-FINAL-REPORT": {
     section: "root/assignments.md",
-    phrase: "Leave out a section with nothing in it",
+    phrase: "Leave out what has nothing in it",
   },
   "R-CONTINUE": {
     section: "root/recover-work.md",

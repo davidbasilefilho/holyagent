@@ -203,17 +203,22 @@ describe("updateAssignment: what the lifecycle forbids", () => {
     expect(error.message).toContain("plan a follow-up with followUpOf")
   })
 
-  test("a finished Assignment records what came back", () => {
+  test("a finished Assignment takes other words and nothing else", () => {
     for (const state of [
       succeeded(),
       succeeded({}, 1),
       assignment({ state: "Failed", result: "no" }),
       assignment({ state: "Cancelled" }),
-    ])
-      expect(refused(edit({ objective: "Changed" }, project([state])))).toMatchObject({
+    ]) {
+      expect(edited({ objective: "Changed" }, project([state]))).toEqual({
+        ...state,
+        objective: "Changed",
+      })
+      expect(refused(edit({ scope: { add: ["more"] } }, project([state])))).toMatchObject({
         _tag: "InvalidTransition",
         action: "edit",
       })
+    }
   })
 
   test("an Assignment planned against an older revision can no longer be dispatched", () => {

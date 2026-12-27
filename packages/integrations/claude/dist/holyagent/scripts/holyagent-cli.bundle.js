@@ -31,7 +31,8 @@ import {
   stateDirectory,
   hillclimbsFolder,
   hillclimbFile,
-  localFile
+  localFile,
+  userConfigFile
 } from "./chunks/5myamw4n.js";
 import {
   compareShip,
@@ -46,7 +47,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/bz668kna.js";
+} from "./chunks/79ctm2wg.js";
 import {
   Text,
   Revision,
@@ -55,6 +56,7 @@ import {
 import"./chunks/qyx90ddz.js";
 import {
   currentTimeMillis,
+  nextIntBetween,
   normalizedKey,
   CriterionKind,
   AdditionWhy,
@@ -80,6 +82,12 @@ import {
   isLiveLease,
   leaseDirectory,
   heavyWork,
+  orderLine,
+  reserveTurn,
+  cancelTurn,
+  lastDuration,
+  recordDuration,
+  diskWaitPercent,
   readMachine,
   minutesSince,
   releaseOwnLeasesSync,
@@ -88,6 +96,7 @@ import {
   withLease,
   withAnswers,
   WorkTree,
+  Session,
   requireRealDirectory,
   ensureLocalDirectory,
   STATE_PATIENCE,
@@ -104,13 +113,16 @@ import {
   commitState,
   resolveState,
   readStateMode,
+  sessionOf,
   IMMUTABLE_INTENT_FIELDS,
   branchesOf,
   pullsOf,
   readState,
+  readOpenState,
   updateState,
   decode,
   withState,
+  intentInUse,
   resolveIntent,
   memberLaunch,
   renderPrompt,
@@ -177,7 +189,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/cnfme8m2.js";
+} from "./chunks/ncxq43b2.js";
 import {
   DEFAULT_CONFIG,
   AGENT_HOSTS,
@@ -185,11 +197,11 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/6n9wvenx.js";
+} from "./chunks/qycd12jw.js";
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/pw4ppcnm.js";
+} from "./chunks/krfmzqwt.js";
 import {
   isSemver,
   readJson2,
@@ -200,7 +212,7 @@ import {
 } from "./chunks/bv492pmg.js";
 import {
   detectForm
-} from "./chunks/9kk269zj.js";
+} from "./chunks/m5yerba1.js";
 import"./chunks/w0h2pqhq.js";
 import {
   Usage
@@ -216,12 +228,12 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/qb5t6e1m.js";
-import"./chunks/2saphe87.js";
+} from "./chunks/srhxgm7n.js";
+import"./chunks/xmdzz5p1.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/y8c8gm7z.js";
+} from "./chunks/agnsmwsb.js";
 import"./chunks/hehntjev.js";
 import {
   savedRemoteProblem,
@@ -234,7 +246,7 @@ import"./chunks/2y5j8qpp.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/g3hsdq2d.js";
+} from "./chunks/62ah6epj.js";
 import {
   shellLive
 } from "./chunks/0ef6zqjc.js";
@@ -375,7 +387,7 @@ var statusFrom = (snapshot, options = {}) => {
   const waiting = (id) => live.filter((row) => row.intentId === id);
   const isRunning = (row) => row.state === "Running";
   const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
-  const active = open.find((row) => row.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+  const active = intentInUse(snapshot);
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
   return {
@@ -735,7 +747,7 @@ var usages = {
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES
@@ -746,7 +758,7 @@ var usages = {
     notes: [
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
-      "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
+      "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched. A finished one takes only other words for what it says, with --objective, --replace-scope and --replace-constraint, for a record that quotes someone or holds something private.",
       "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --council, --created-at."
     ]
   },
@@ -768,7 +780,7 @@ var usages = {
   "intent baseline": {
     usage: "intent baseline [id] --summary <text> --evidence <path-or-label> [--sha <sha>]",
     notes: [
-      "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a criteria change clears it and a new revision allows another."
+      "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since."
     ]
   },
   "assignment create": {
@@ -783,7 +795,7 @@ var usages = {
     notes: [
       "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree. Repeat --id to start several in one call.",
       '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
-      "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in.",
+      "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
       ...DRAFT_NOTES
     ]
   },
@@ -1280,7 +1292,7 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join } from "path";
 
-var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with `html_preview`, then show it with `html_render`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a draft or code stays text. What you found in each of several files or things is a comparison, however few they are.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it {{delegate}}, or for another provider's model.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with `html_preview`, then show it with `html_render`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a draft or code stays text. What you found in each of several files or things is a comparison, however few they are.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it {{delegate}}, or for another provider's model.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened as a test once the test ends, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
 
 var inT3AgyThread = (env) => Boolean(env["T3_ACP_MCP_ENDPOINT"]) && Boolean(env["T3CODE_THREAD_ID"]);
 var AGY_T3_WORDS = {
@@ -1355,6 +1367,43 @@ var AGY_SESSION_START = {
       }))
     }));
   })
+};
+
+import { mkdir, readdir, rm } from "fs/promises";
+import { dirname, join as join2 } from "path";
+var Note = Struct({
+  id: String2,
+  text: String2,
+  path: optionalKey(String2),
+  project: String2,
+  intent: optionalKey(String2),
+  at: String2
+});
+var NOTE_FILE = /^note-[a-z\d]+\.json$/;
+var notesFolder = (env) => join2(dirname(userConfigFile(env)), "notes");
+var readNotes = (env) => gen(function* () {
+  const folder = notesFolder(env);
+  const names = yield* io(folder, () => readdir(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
+  const notes = yield* forEach(names.filter((name) => NOTE_FILE.test(name)), (name) => readJson(Note, join2(folder, name)));
+  return notes.filter((note) => note !== undefined).toSorted((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+});
+var addNote = (env, note) => gen(function* () {
+  const folder = notesFolder(env);
+  const digits = yield* nextIntBetween(36 ** 5, 36 ** 6 - 1);
+  const added = {
+    ...note,
+    id: `note-${digits.toString(36)}`,
+    at: new Date(yield* currentTimeMillis).toISOString()
+  };
+  yield* io(folder, () => mkdir(folder, { recursive: true }));
+  yield* commitFile(join2(folder, `${added.id}.json`), yield* encodeJson(Note, added));
+  return added;
+});
+var removeNote = (env, id) => {
+  const path = join2(notesFolder(env), `${id}.json`);
+  if (!NOTE_FILE.test(`${id}.json`))
+    return succeed3(false);
+  return io(path, () => rm(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 };
 
 var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
@@ -1654,7 +1703,11 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "intent show": {
       const found = yield* show2(context, id === "" ? {} : { id });
-      return intentView(found, found.links, found.spend);
+      const notes = (yield* readNotes(call.env).pipe(orElseSucceed(() => []))).filter((note) => note.intent === found.id).map(({ id: note, text, path }) => ({ id: note, text, path: path ?? "" }));
+      return {
+        ...intentView(found, found.links, found.spend),
+        ...notes.length === 0 ? {} : { notesOnThisMachine: notes }
+      };
     }
     case "intent list": {
       const found = yield* list2(context, {});
@@ -2063,9 +2116,9 @@ var opinePrompt = (intent, question) => [
 ].join(`
 `);
 
-import { mkdtemp, rm } from "fs/promises";
+import { mkdtemp, rm as rm2 } from "fs/promises";
 import { tmpdir } from "os";
-import { join as join2 } from "path";
+import { join as join3 } from "path";
 class CouncilRefused extends TaggedError("CouncilRefused") {
   get message() {
     return this.reason;
@@ -2169,14 +2222,14 @@ var createWorkTree = (options) => gen(function* () {
     });
   const commit = resolved.stdout.trim();
   const path = yield* tryPromise({
-    try: () => mkdtemp(join2(tmpdir(), `holyagent-council-${label}-`)),
+    try: () => mkdtemp(join3(tmpdir(), `holyagent-council-${label}-`)),
     catch: (cause) => new CouncilRefused({
       reason: `a folder for the work tree cannot be made: ${String(cause)}`
     })
   });
   const added = yield* git(["worktree", "add", "--detach", path, commit], repo);
   if (added.exitCode !== 0) {
-    yield* tryPromise(() => rm(path, { recursive: true, force: true })).pipe(ignore);
+    yield* tryPromise(() => rm2(path, { recursive: true, force: true })).pipe(ignore);
     return yield* new CouncilRefused({
       reason: `the work tree for the delegate cannot be made: ${detail(added)}`
     });
@@ -2189,7 +2242,7 @@ var removeWorkTree = (repo, workTree) => gen(function* () {
   const removed = yield* git(["worktree", "remove", "--force", workTree.path]);
   if (removed.exitCode === 0)
     return;
-  yield* tryPromise(() => rm(workTree.path, { recursive: true, force: true })).pipe(ignore);
+  yield* tryPromise(() => rm2(workTree.path, { recursive: true, force: true })).pipe(ignore);
   yield* git(["worktree", "prune"]);
 });
 var withWorkTree = (options, use) => options.keep ? flatMap(createWorkTree(options), use) : acquireUseRelease(createWorkTree(options), use, (workTree) => removeWorkTree(options.repo, workTree));
@@ -2376,7 +2429,7 @@ var EDIT_NOTES = [
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
   "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
-var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
+var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
 var DISPATCH_NOTES = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
@@ -2624,11 +2677,11 @@ var ASSIGNMENT_COMMANDS = [
 
 import { isAbsolute } from "path";
 
-import { dirname } from "path";
+import { dirname as dirname2 } from "path";
 var PackageIdentity = Struct({ name: Literal("holyagent"), version: String2 });
 var cliVersion = (manifest) => manifest === undefined ? succeed3(version) : tryPromise(() => readJson2(manifest)).pipe(flatMap(decodeUnknownEffect(PackageIdentity)), map3(({ version: version2 }) => isSemver(version2) ? version2 : version), orElseSucceed(() => version));
 var shownVersion = (version, script) => {
-  const copy = cachePlace(dirname(dirname(script)));
+  const copy = cachePlace(dirname2(dirname2(script)));
   return copy === undefined ? version : copyName({ folder: copy.folder, version });
 };
 
@@ -2666,7 +2719,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/7etv7rqf.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/ktrb1450.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2689,7 +2742,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/fs7fa9yh.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/5wmbz832.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2709,7 +2762,7 @@ var CODEX_CLOUD_SETUP = {
   })
 };
 
-import { isAbsolute as isAbsolute3, join as join5 } from "path";
+import { isAbsolute as isAbsolute3, join as join6 } from "path";
 
 var HILLCLIMB_PREFIX = "hillclimb-";
 var HILLCLIMB_SOFT_LIMIT = 20;
@@ -3159,8 +3212,8 @@ var skillFileState = (text, rendered) => {
   return claimed !== undefined && sha256(text.replace(HASH_LINE, `  hash: "${NO_HASH}"`)) === claimed ? "outdated" : "edited";
 };
 
-import { lstat, realpath, rm as rm2, rmdir } from "fs/promises";
-import { basename, dirname as dirname2, isAbsolute as isAbsolute2, join as join3, relative } from "path";
+import { lstat, realpath, rm as rm3, rmdir } from "fs/promises";
+import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join4, relative } from "path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -3170,8 +3223,8 @@ var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName(
 var harnessOf2 = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat(path)).pipe(as(undefined), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
-  const parent = dirname2(path);
-  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join3(real, basename(path))));
+  const parent = dirname3(path);
+  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join4(real, basename(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -3181,8 +3234,8 @@ var under = (base, real) => {
 };
 var staysInside = (root, path) => gen(function* () {
   const realRoot = yield* io(root, () => realpath(root));
-  const real = yield* realPathOf(join3(root, path));
-  return SKILL_TARGETS.some(({ folder }) => under(join3(realRoot, folder), real));
+  const real = yield* realPathOf(join4(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join4(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,
@@ -3193,7 +3246,7 @@ var skillFiles = (root, record) => forEach(SKILL_TARGETS, ({ harness, folder }) 
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText(join3(root, path));
+  const text = yield* readText(join4(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
@@ -3214,7 +3267,7 @@ var materializeSkills = (root, env, record, force) => gen(function* () {
   yield* requireWritable(before, force);
   yield* excludeGenerated(root, env, EXCLUDE_MARK, EXCLUDE_ENTRIES);
   const text = renderSkill(record);
-  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join3(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
+  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join4(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
   return { files, changed: files.some((file) => file.written) };
 });
 var removeSkills = (root, record, force) => gen(function* () {
@@ -3228,16 +3281,16 @@ var removeSkills = (root, record, force) => gen(function* () {
       kept.push({ path: file.path, reason: file.status });
       continue;
     }
-    const path = join3(root, file.path);
-    yield* io(path, () => rm2(path, { force: true }));
-    yield* io(dirname2(path), () => rmdir(dirname2(path))).pipe(ignore);
+    const path = join4(root, file.path);
+    yield* io(path, () => rm3(path, { force: true }));
+    yield* io(dirname3(path), () => rmdir(dirname3(path))).pipe(ignore);
     removed.push(file.path);
   }
   return { removed, kept };
 });
 
-import { rm as rm3 } from "fs/promises";
-import { join as join4 } from "path";
+import { rm as rm4 } from "fs/promises";
+import { join as join5 } from "path";
 var APPROVALS = "hillclimb-approvals.json";
 var Approval = Struct({
   hash: String2.check(isPattern(/^[0-9a-f]{64}$/)),
@@ -3246,13 +3299,13 @@ var Approval = Struct({
   answer: optionalKey(Text)
 });
 var ApprovalsFile = Struct({ approved: Record(HillclimbName, Approval) });
-var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join4(folder, APPROVALS)));
+var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join5(folder, APPROVALS)));
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(map3((paths) => paths.map((path) => toPosix(path))), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
   const read = yield* forEach(files, (file) => gen(function* () {
-    const path = join4(directory, file);
+    const path = join5(directory, file);
     const text = yield* readText(path);
     if (text === undefined)
       return [];
@@ -3276,7 +3329,7 @@ var describe = (change) => {
   ];
   return `chore(state): record ${names.length === 0 ? "hillclimbs" : names.slice(0, MAX_LISTED).join(", ")}`;
 };
-var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join4(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
+var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join5(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
 var updateHillclimbs = (place, transition, options = {}) => {
   const { directory, env } = place;
   const patience = options.patience ?? STATE_PATIENCE;
@@ -3308,7 +3361,7 @@ var updateHillclimbs = (place, transition, options = {}) => {
       for (const file of files)
         yield* commitFile(file.path, file.content);
       for (const name of change.remove ?? [])
-        yield* io(hillclimbFile(directory, name), () => rm3(hillclimbFile(directory, name), { force: true }));
+        yield* io(hillclimbFile(directory, name), () => rm4(hillclimbFile(directory, name), { force: true }));
       if (changesApprovals) {
         if (approvalsPath === localFile(directory, APPROVALS))
           yield* ensureLocalDirectory(directory);
@@ -3353,7 +3406,7 @@ var view = (file) => ({ harness: file.harness, path: file.path, status: file.sta
 var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past ${HILLCLIMB_SOFT_LIMIT}. Remove the ones no longer used with \`holyagent-cli hillclimb remove <name>\`.` : undefined;
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen(function* () {
-  const file = isAbsolute3(path) ? path : join5(root, path);
+  const file = isAbsolute3(path) ? path : join6(root, path);
   const text = yield* readText(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
@@ -3709,7 +3762,7 @@ var INTENT_COMMANDS = [
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
-      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
+      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision, and clears the baseline when the text or kind of a criterion changes; editing or removing a user criterion is refused without it. assumptions are not material",
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, council (intent council), goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
@@ -3728,7 +3781,7 @@ var INTENT_COMMANDS = [
     summary: "Record where the goal criteria stand before the work begins, once per revision, for the Intent named, else the one in use",
     input: "{summary, evidence: path-or-label, sha?}",
     notes: [
-      "refused without goal criteria, and when a baseline is already recorded at the live revision; a criteria change clears it and a new revision allows another"
+      "refused without goal criteria, and when a baseline is already recorded at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since"
     ],
     flags: { input: "string" },
     positionals: 1,
@@ -3892,10 +3945,10 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 ];
 
 import { tmpdir as tmpdir2 } from "os";
-import { dirname as dirname3, resolve as resolve2 } from "path";
+import { dirname as dirname4, resolve as resolve2 } from "path";
 
-import { readdir, readFile as readFile3 } from "fs/promises";
-import { join as join6, win32 } from "path";
+import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
+import { join as join7, win32 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -3919,8 +3972,8 @@ var VENDORS = {
   [NVIDIA]: "NVIDIA"
 };
 var kernelCards = (folder) => gen(function* () {
-  const entries = yield* tryPromise(() => readdir(folder)).pipe(orElseSucceed(() => []));
-  const read = (entry, file) => tryPromise(() => readFile3(join6(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const entries = yield* tryPromise(() => readdir2(folder)).pipe(orElseSucceed(() => []));
+  const read = (entry, file) => tryPromise(() => readFile3(join7(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
   const figure = (text) => text === "" ? undefined : Number(text);
   const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
     const vendor = yield* read(entry, "vendor");
@@ -4069,14 +4122,36 @@ var shortened = (command) => {
   const line = command.replace(/\s+/g, " ");
   return line.length > 120 ? `${line.slice(0, 119)}\u2026` : line;
 };
-var jobRow = (job) => job === undefined ? { command: "(not described)" } : { command: job.command, folder: job.folder, minutes: minutesSince(job.since) };
+var traits = (job) => ({
+  ...job.first ? { first: true } : {},
+  ...job.measure === true ? { measuring: true } : {},
+  ...job.card === true ? { graphicsCard: true } : {},
+  ...job.minutes === undefined ? {} : {
+    expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`
+  }
+});
+var runningRow = (job) => job === undefined ? { command: "(not described)" } : {
+  command: job.command,
+  folder: job.folder,
+  minutes: minutesSince(job.since),
+  ...traits(job)
+};
+var waitingRow = (job) => ({
+  id: job.id,
+  command: job.until === undefined ? job.command : "(a turn kept while its work is prepared)",
+  folder: job.folder,
+  minutes: minutesSince(job.since),
+  ...traits(job),
+  ...job.until === undefined ? {} : { keptForMinutes: Math.ceil((job.until - Date.now()) / 60000) }
+});
 var gib = (mebibytes) => Number((mebibytes / 1024).toFixed(1));
 var leaseStatus = {
   path: ["lease", "status"],
   usage: "lease status",
   summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
-    "running and waiting list what goes through `lease run`, with the folder it runs in and the minutes since it started or began to wait; waiting is in the order of service. Other programs show only in the cores, memory and graphics cards",
+    "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
+    "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
     "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
   ],
   flags: {},
@@ -4085,13 +4160,16 @@ var leaseStatus = {
   run: (call) => gen(function* () {
     const directory = leaseDirectory(call.env, tmpdir2());
     const [work, machine, cards] = yield* all([heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))], { concurrency: "unbounded" });
+    const diskWait = diskWaitPercent();
     return {
-      running: work.running.map(jobRow),
-      waiting: work.waiting.map((job) => ({ ...jobRow(job), first: job.first })),
+      running: work.running.map(runningRow),
+      waiting: work.waiting.map(waitingRow),
+      ...work.order === undefined ? {} : { order: { said: work.order.said, minutesAgo: minutesSince(work.order.at) } },
       slots: heavySlots(machine),
       cores: machine.cores,
       ...machine.busyCores === undefined ? { loadAverage: Number(machine.loadAverage.toFixed(1)) } : { busyCores: Number(machine.busyCores.toFixed(1)) },
       freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+      ...diskWait === undefined ? {} : { diskWaitPercent: diskWait },
       ...cards === undefined ? {} : {
         graphicsCards: cards.map((card) => ({
           name: card.name,
@@ -4103,14 +4181,38 @@ var leaseStatus = {
     };
   })
 };
+var JOB_FLAGS = {
+  first: { kind: "switch" },
+  measure: { kind: "switch" },
+  card: { kind: "switch" },
+  minutes: { kind: "one" }
+};
+var minutesOf = (text, usage, most) => {
+  const minutes = text === undefined ? undefined : Number(text);
+  return minutes === undefined || minutes > 0 && minutes <= most ? succeed3(minutes) : fail3(new Usage({
+    message: `--minutes takes a number above 0 and up to ${most}, not "${text}"`,
+    hint: `Usage: holyagent-cli ${usage}`
+  }));
+};
+var splitCommand = (args) => {
+  let at = 0;
+  while (at < args.length && args[at]?.startsWith("--") === true && args[at] !== "--")
+    at += args[at] === "--minutes" ? 2 : 1;
+  return { own: args.slice(0, at), argv: args.slice(args[at] === "--" ? at + 1 : at) };
+};
+var RECORDED_FROM_MINUTES = 0.1;
+var RUN_USAGE = "lease run [--measure] [--card] [--minutes <n>] [--first] -- <command> [arguments\u2026]";
 var leaseRun = {
   path: ["lease", "run"],
-  usage: "lease run [--first] <command> [arguments\u2026]",
+  usage: RUN_USAGE,
   summary: "Run heavy work (a full test suite, a build, a job on the graphics card) under the machine's heavy-check lease and return its exit code",
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
-    "--first, before the command, goes ahead of the others in line, for work the user is using or waiting for now. Without it the command runs at a low processor priority, so the user's own programs come first",
+    "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
+    "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it",
+    "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
+    "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
@@ -4120,13 +4222,14 @@ var leaseRun = {
   raw: true,
   positionals: 0,
   run: (call) => gen(function* () {
-    const first = call.args.positionals[0] === "--first";
-    const rest = first ? call.args.positionals.slice(1) : call.args.positionals;
-    const argv = rest[0] === "--" ? rest.slice(1) : rest;
+    const { own, argv } = splitCommand(call.args.positionals);
+    const { switches, values } = yield* readFlags(own, JOB_FLAGS, RUN_USAGE);
+    const first = switches.has("first");
+    const said = yield* minutesOf(values.minutes?.[0], RUN_USAGE, Number.MAX_SAFE_INTEGER);
     if (argv.length === 0)
       return yield* new Usage({
         message: "lease run needs a command to run",
-        hint: "Usage: holyagent-cli lease run [--first] -- <command> [arguments\u2026]"
+        hint: `Usage: holyagent-cli ${RUN_USAGE}`
       });
     const waited = [];
     const onWait = (text) => sync3(() => {
@@ -4138,7 +4241,7 @@ var leaseRun = {
     });
     const run = (lease, group) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
-      const onStart = first ? undefined : giveWay;
+      const onStart = first || switches.has("measure") ? undefined : giveWay;
       return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), {
         cwd: call.cwd,
         env,
@@ -4148,16 +4251,109 @@ var leaseRun = {
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
-    const inside = held !== "" && dirname3(resolve2(held)) === resolve2(directory) && (yield* isLiveLease(held));
-    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), {
+    const inside = held !== "" && dirname4(resolve2(held)) === resolve2(directory) && (yield* isLiveLease(held));
+    const named = { command: shortened(argv.join(" ")), folder: call.cwd };
+    const last = said ?? (inside ? undefined : yield* lastDuration(directory, named));
+    const timed = (lease, group) => gen(function* () {
+      const started = Date.now();
+      const result = yield* run(lease, group);
+      const minutes = (Date.now() - started) / 60000;
+      if (result.code === 0 && minutes >= RECORDED_FROM_MINUTES)
+        yield* recordDuration(directory, named, Number(minutes.toFixed(1)));
+      return result;
+    });
+    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => timed(lease, group), {
       onWait,
       first,
-      job: { command: shortened(argv.join(" ")), folder: call.cwd }
+      job: {
+        ...named,
+        ...switches.has("measure") ? { measure: true } : {},
+        ...switches.has("card") ? { card: true } : {},
+        ...last === undefined ? {} : { minutes: last },
+        ...last === undefined || said !== undefined ? {} : { asLastTime: true }
+      }
     });
     return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals2(directory, starting);
   })
 };
-var LEASE_COMMANDS = [leaseRun, leaseStatus];
+var leaseOrder = {
+  path: ["lease", "order"],
+  usage: "lease order <id>\u2026 --said <words>",
+  summary: "Put waiting jobs at the head of the line, in this order, because the person said so",
+  notes: [
+    "the ids are those of `lease status`, and may be of any session. The jobs that are not named keep their order behind them",
+    "the order of the line is the person's to change: --said holds their words, which `lease status` shows to every session. It stops nothing that runs",
+    "for work that is not in line yet, `lease reserve --first` keeps its turn"
+  ],
+  flags: { said: "string" },
+  stateless: true,
+  positionals: 64,
+  run: (call) => gen(function* () {
+    const { said } = call.args.flags;
+    const ids = call.args.positionals;
+    if (ids.length === 0 || typeof said !== "string" || said.trim() === "")
+      return yield* new Usage({
+        message: "lease order needs the ids to serve first and what the person said",
+        hint: "Usage: holyagent-cli lease order <id>\u2026 --said <words>"
+      });
+    const directory = leaseDirectory(call.env, tmpdir2());
+    const unknown = yield* orderLine(directory, ids, said.trim());
+    if (unknown.length > 0)
+      return yield* new Usage({
+        message: `not in line: ${unknown.join(", ")}`,
+        hint: "The ids are those of `holyagent-cli lease status`; a job that runs has none."
+      });
+    return { waiting: (yield* heavyWork(directory)).waiting.map(waitingRow) };
+  })
+};
+var RESERVED_MINUTES = { usual: 10, most: 120 };
+var RESERVE_USAGE = "lease reserve [--minutes <n>] [--measure] [--card] [--first] | lease reserve --cancel";
+var leaseReserve = {
+  path: ["lease", "reserve"],
+  usage: RESERVE_USAGE,
+  summary: "Keep a turn in line for heavy work that is still being prepared in this folder",
+  notes: [
+    `the next \`lease run\` from the same folder takes the turn with its place. It ends by itself after --minutes (${RESERVED_MINUTES.usual} without it, ${RESERVED_MINUTES.most} at most), counted from now and not from when the machine gets free; reserving again moves the end and keeps the place, and --cancel gives it back`,
+    "what runs goes on. With --measure nothing heavy starts until the turn is used or ends, so give it only the time the preparation takes; --card and --first mean what they do in `lease run`"
+  ],
+  flags: {
+    minutes: "string",
+    measure: "boolean",
+    card: "boolean",
+    first: "boolean",
+    cancel: "boolean"
+  },
+  stateless: true,
+  positionals: 0,
+  run: (call) => gen(function* () {
+    const { flags } = call.args;
+    const directory = leaseDirectory(call.env, tmpdir2());
+    if (flags.cancel === true)
+      return { cancelled: yield* cancelTurn(directory, call.cwd) };
+    const minutes = (yield* minutesOf(typeof flags.minutes === "string" ? flags.minutes : undefined, RESERVE_USAGE, RESERVED_MINUTES.most)) ?? RESERVED_MINUTES.usual;
+    const id = yield* reserveTurn(directory, {
+      command: "",
+      folder: call.cwd,
+      first: flags.first === true,
+      ...flags.measure === true ? { measure: true } : {},
+      ...flags.card === true ? { card: true } : {},
+      until: Date.now() + minutes * 60000
+    });
+    const { running, waiting } = yield* heavyWork(directory);
+    return {
+      id,
+      keptForMinutes: minutes,
+      running: running.map(runningRow),
+      ahead: waiting.slice(0, waiting.findIndex((job) => job.id === id)).length
+    };
+  })
+};
+var LEASE_COMMANDS = [
+  leaseRun,
+  leaseStatus,
+  leaseReserve,
+  leaseOrder
+];
 
 var NOTES = [
   "reads .holyclaude/ and .holycodex/ at the state root, whichever exist, and writes .holyagent/ records the CLI loads. It deletes nothing: the records are written where the state mode keeps them, on the state branch in the branch mode (the legacy folders are read at the work tree root, the records written in the state worktree) and in the work tree's .holyagent/ otherwise, and removing the legacy folders is left to the root. It lists the project files that name a legacy folder (lint and format ignore lists, for example) without editing them, so the root can point them at .holyagent/",
@@ -4181,6 +4377,77 @@ var MIGRATE_COMMANDS = [
     state: (args) => booleanFlag(args, "dry-run") ? "ifPresent" : "create",
     core: true,
     run: coreCommand("migrate")
+  }
+];
+
+import { resolve as resolve3 } from "path";
+var row = ({ id, text, path, project, intent, at }) => ({
+  id,
+  text,
+  path: path ?? "",
+  project,
+  intent: intent ?? "",
+  at
+});
+var NOTE_COMMANDS = [
+  {
+    path: ["note", "add"],
+    usage: "note add <text> [--path <folder or file>]",
+    summary: "Keep a note on this machine for every session that runs here",
+    notes: [
+      "for what the records must not hold because it means something here only: a folder outside the project the work keeps files in, a program that has to stay open. It is written in the user's own .holyagent folder and never leaves it. The Intent in use is kept with it, and `intent show` prints it",
+      "with --path, name the folder or file and say in the text what needs it and until when, because another session reads the note to decide whether it may be removed"
+    ],
+    flags: { path: "string" },
+    positionals: 1,
+    state: "peek",
+    run: (call) => gen(function* () {
+      const text = call.args.positionals[0]?.trim() ?? "";
+      if (text === "")
+        return yield* new Usage({
+          message: "note add needs the text of the note",
+          hint: "Usage: holyagent-cli note add <text> [--path <folder or file>]"
+        });
+      const path = stringFlag(call.args, "path");
+      const intent = yield* readOpenState(call.directory).pipe(map3((snapshot) => intentInUse(snapshot)?.id), orElseSucceed(() => {
+        return;
+      }));
+      return row(yield* addNote(call.env, {
+        text,
+        project: call.root,
+        ...path === undefined ? {} : { path: resolve3(call.cwd, path) },
+        ...intent === undefined ? {} : { intent }
+      }));
+    })
+  },
+  {
+    path: ["note", "list"],
+    usage: "note list",
+    summary: "List the notes of this machine, of every project",
+    notes: [
+      "read it before removing files, folders or worktrees outside the project: a note says which of them other work still needs"
+    ],
+    flags: {},
+    positionals: 0,
+    stateless: true,
+    run: (call) => readNotes(call.env).pipe(map3((notes) => ({ notes: notes.map(row) })))
+  },
+  {
+    path: ["note", "remove"],
+    usage: "note remove <id>",
+    summary: "Remove a note that no longer holds",
+    flags: {},
+    positionals: 1,
+    stateless: true,
+    run: (call) => gen(function* () {
+      const id = call.args.positionals[0] ?? "";
+      if (!(yield* removeNote(call.env, id)))
+        return yield* new Usage({
+          message: `no note has the id ${id}`,
+          hint: "The ids are those of `holyagent-cli note list`."
+        });
+      return { removed: id };
+    })
   }
 ];
 
@@ -4271,11 +4538,11 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/g6snn517.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/5anwf4gk.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
-import { dirname as dirname4 } from "path";
+import { dirname as dirname5 } from "path";
 class StateSyncRefused extends TaggedError("StateSyncRefused") {
   get message() {
     return `The state branch was not synced: ${this.reason}`;
@@ -4298,7 +4565,7 @@ var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config"
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 }))));
 var stateWorktree = (tree, env, branch) => gen(function* () {
-  const worktree = dirname4(tree.directory);
+  const worktree = dirname5(tree.directory);
   const present = yield* io(worktree, () => stat2(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
   if (!present)
     return;
@@ -4309,6 +4576,7 @@ var divergence = (worktree, env, tracking) => gitOut(worktree, env, ["rev-list",
   const [ahead = "0", behind = "0"] = counts.split(/\s+/);
   return { ahead: Number(ahead), behind: Number(behind) };
 }));
+var UNSENT_GAP_MS = 30 * 60000;
 var nothingToCarry = (mode, note) => ({
   mode,
   pulled: 0,
@@ -4448,7 +4716,7 @@ var STATE_COMMANDS = [
       "a set writes your global git config for this project by default and this clone's with --scope clone; the output says how to set the project file, which is a change to the default branch through a PR",
       "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
-      "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
+      "the records go with the mode, at any time: onto branch, those of every work tree move to the state branch; away from it, they are copied into this work tree's .holyagent/ and the branch stays as it is, on the remote too. local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
     flags: { scope: "string" },
     renamedFlags: { clone: "--scope clone" },
@@ -4730,13 +4998,13 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname as dirname5 } from "path";
+import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/fb115vft.js")),
+  promise(() => import("./chunks/7tp1r220.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/0xg15gc4.js"));
+var meterModule = () => promise(() => import("./chunks/zzkftj6a.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4744,7 +5012,7 @@ var piRootOf = (call) => gen(function* () {
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise(() => fileExists2(manifest));
-  return present ? dirname5(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname6(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var USAGE_COMMANDS = [
   {
@@ -4796,6 +5064,7 @@ var AGENT_COMMANDS = [
   ...HILLCLIMB_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
+  ...NOTE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...RENDER_COMMANDS,
@@ -4817,7 +5086,7 @@ var AGENT_PROFILE = {
 
 import { constants, fstatSync } from "fs";
 import { open, stat as stat3 } from "fs/promises";
-import { resolve as resolve3 } from "path";
+import { resolve as resolve4 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
@@ -5079,7 +5348,7 @@ var projectContext = (given, host, surface) => gen(function* () {
       message: "Missing project directory",
       hint: `Give a directory after ${PI_PROJECT_FLAG}.`
     });
-  const cwd = resolve3(host.cwd, directory);
+  const cwd = resolve4(host.cwd, directory);
   const location = yield* tryPromise({
     try: () => stat3(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
@@ -5183,9 +5452,9 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   const capture = (text) => sync3(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
-  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve3(host.cwd, adapted.reportFile), adapted.fileFlag);
+  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve4(host.cwd, adapted.reportFile), adapted.fileFlag);
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
-    const path = resolve3(host.cwd, args.positionals[0] ?? "");
+    const path = resolve4(host.cwd, args.positionals[0] ?? "");
     const source = yield* tryPromise(() => stat3(path)).pipe(orElseSucceed(() => {
       return;
     }));
@@ -5195,7 +5464,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   if (report !== undefined && args.flags["report-json"] === true)
     yield* decodeJsonInputBy(report, () => Unknown, "--report-file");
   const call = yield* callFor(args, host, emit, command, surface, adapted?.input, report, adapted?.fileFlag);
-  const output = yield* command.run(call).pipe(provideService(WorkTree, call.root));
+  const output = yield* command.run(call).pipe(provideService(WorkTree, call.root), provideService(Session, sessionOf(call.env)));
   const view = profile.publicView;
   if (surface === "public" && view !== undefined && view.isSetupResult(output))
     return {

@@ -19,12 +19,12 @@ import {
   recordStartedVersion,
 } from "@holyagent/core/state/delivery.ts"
 import { io } from "@holyagent/core/state/files.ts"
-import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
 import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "@holyagent/core/state/lock.ts"
 import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
 import { readOpenState, readState, type Snapshot } from "@holyagent/core/state/store.ts"
+import { stopReminder } from "@holyagent/core/state/sync.ts"
 import { resolveState } from "@holyagent/core/state/tree.ts"
 import { MessageRefused } from "@holyagent/core/vcs/errors.ts"
 import { gitMaybe } from "@holyagent/core/vcs/git.ts"
@@ -42,6 +42,7 @@ import { recordedLaunch, safeAgentId } from "./agent-launch.ts"
 import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
 import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
+import { putOnPath } from "./plugin-root.ts"
 import { isMainThread, rootCore, rootFileReadable, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
@@ -199,7 +200,7 @@ const T3_RULES = t3Rules(CLAUDE_T3_WORDS)
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
     (payload, call) => {
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
@@ -334,6 +335,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
       // A main thread that is not the root is sent to the root file by the takeover line, and that
       // file opens with the core, so the core is added only where the file cannot be read.
       return recordStarted.pipe(
+        Effect.andThen(putOnPath(call.env).pipe(Effect.ignore)),
         Effect.andThen(rootFileReadable(call.env)),
         Effect.flatMap((readable) => start(rootCore(payload, call.env, !readable), readable)),
       )
@@ -399,21 +401,21 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "stop-reminder",
-    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
     (payload, call) => {
       const sessionId = payload.session_id
       if (!isIdleStop(payload) || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
       // Nothing here may stop the session from ending: every failure reads as nothing to say.
       return Effect.gen(function* () {
-        const { directory } = yield* resolveState(
+        const tree = yield* resolveState(
           call.cwd,
           call.env,
           "peek",
           false,
           yield* deadlineIn(HOOK_WAIT_MS),
         )
-        if (!(yield* hasStateFolder(directory))) return NOTHING
-        const text = yield* idleReminder(directory, sessionId, REMINDER_GAP_MS)
+        if (!(yield* hasStateFolder(tree.directory))) return NOTHING
+        const text = yield* stopReminder(tree, call.env, sessionId, REMINDER_GAP_MS)
         return text === undefined
           ? NOTHING
           : output({ hookEventName: "Stop", additionalContext: text })
@@ -428,7 +430,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
       "Git commit-msg hook: remove agent attribution from the message file and refuse a message that talks about the user or the agent; install it as .git/hooks/commit-msg or a commit-msg job of a hook manager",
     notes: [
       "git passes the path of the message file as the only argument, and a non-zero exit stops the commit",
-      "the phrases are the ones `vcs commit` checks; a project lists words its domain uses in vcs.allowWords of .holyagent/config.json",
+      "the phrases are the ones `vcs commit` checks; words the project uses itself go in vcs.allowWords, of .holyagent/config.json for everybody or of the user's own settings for this machine",
     ],
     flags: {},
     positionals: 1,

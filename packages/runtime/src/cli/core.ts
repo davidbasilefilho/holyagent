@@ -22,6 +22,7 @@ import { AgentKind, LaunchEffort } from "@holyagent/core/domain/route.ts"
 import { usageView } from "@holyagent/core/domain/usage.ts"
 import { detectForm } from "@holyagent/core/setup/form.ts"
 import { StateMode } from "@holyagent/core/state/mode.ts"
+import { readNotes } from "@holyagent/core/state/notes.ts"
 import { Effect, Schema } from "effect"
 
 import { memberStatuses } from "../council/eligibility.ts"
@@ -167,7 +168,14 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "intent show": {
         const found = yield* intent.show(context, id === "" ? {} : { id })
-        return intentView(found, found.links, found.spend)
+        // A note nobody can read must not hide the Intent.
+        const notes = (yield* readNotes(call.env).pipe(Effect.orElseSucceed(() => [])))
+          .filter((note) => note.intent === found.id)
+          .map(({ id: note, text, path }) => ({ id: note, text, path: path ?? "" }))
+        return {
+          ...intentView(found, found.links, found.spend),
+          ...(notes.length === 0 ? {} : { notesOnThisMachine: notes }),
+        }
       }
       case "intent list": {
         const found = yield* intent.list(context, {})

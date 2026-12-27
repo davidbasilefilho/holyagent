@@ -10880,7 +10880,7 @@ var init_errors = __esm(() => {
   };
   CriteriaChangeNotMaterial = class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
     get message() {
-      return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+      return "Changing the goal criteria is a material change: it moves the revision, and a criterion whose text or kind changes clears the baseline, so pass --material";
     }
   };
   AdditionWithoutWhy = class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
@@ -10895,7 +10895,7 @@ var init_errors = __esm(() => {
   };
   BaselineAlreadyRecorded = class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
     get message() {
-      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a new revision allows another`;
     }
   };
   NoGoalCriteria = class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
@@ -17367,7 +17367,7 @@ import {
   utimesSync,
   writeFileSync as writeFileSync5
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname23, isAbsolute as isAbsolute13, join as join45, resolve as resolve15 } from "path";
+import { delimiter as delimiter3, dirname as dirname24, isAbsolute as isAbsolute13, join as join45, resolve as resolve15 } from "path";
 var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute13(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -17587,7 +17587,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 `;
     if (existsSync12(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync9(file, "utf8") === body)
       return;
-    mkdirSync6(dirname23(file), { recursive: true });
+    mkdirSync6(dirname24(file), { recursive: true });
     writeFileSync5(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
@@ -17724,7 +17724,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), PART_LIMIT = 140, restoreRuns = (folder, rescued) => forEach2(rescued, ({ path, lines }) => try_2({
   try: () => {
     const file = join45(folder, path);
-    mkdirSync6(dirname23(file), { recursive: true });
+    mkdirSync6(dirname24(file), { recursive: true });
     const text = existsSync12(file) ? readFileSync9(file, "utf8") : "";
     const present = new Set(text.split(`
 `));
@@ -18611,7 +18611,7 @@ if (import.meta.main) await main(process.argv.slice(2), account())
 var init_launcher = () => {};
 
 import { existsSync as existsSync13, readdirSync as readdirSync9, readFileSync as readFileSync10, realpathSync as realpathSync5, statSync as statSync7 } from "fs";
-import { dirname as dirname24, isAbsolute as isAbsolute14, join as join46, relative as relative6, sep as sep6 } from "path";
+import { dirname as dirname25, isAbsolute as isAbsolute14, join as join46, relative as relative6, sep as sep6 } from "path";
 var below = (path, home) => {
   const windows = process.platform === "win32";
   const from = windows ? relative6(home.toLowerCase(), path.toLowerCase()) : relative6(home, path);
@@ -18657,13 +18657,13 @@ var below = (path, home) => {
   return runSync2(try_2(() => {
     const real = realpathSync5(script);
     const root = realpathSync5(home);
-    const folder = dirname24(real);
+    const folder = dirname25(real);
     if (!below(folder, root))
       return "outside your home";
     const own = ownerFlaw(real, privateGid);
     if (own !== undefined)
       return own;
-    for (let up = folder;up !== root && up !== dirname24(up); up = dirname24(up)) {
+    for (let up = folder;up !== root && up !== dirname25(up); up = dirname25(up)) {
       const above = found("a folder above it", ownerFlaw(up, privateGid));
       if (above !== undefined)
         return above;
@@ -18686,8 +18686,8 @@ var below = (path, home) => {
       }
       return;
     };
-    const manifest = join46(dirname24(folder), "package.json");
-    return look(folder) ?? (below(dirname24(folder), root) && existsSync13(manifest) ? found("something it loads", ownerFlaw(manifest, privateGid)) : undefined);
+    const manifest = join46(dirname25(folder), "package.json");
+    return look(folder) ?? (below(dirname25(folder), root) && existsSync13(manifest) ? found("something it loads", ownerFlaw(manifest, privateGid)) : undefined);
   }).pipe(orElseSucceed2(() => MISSING3)));
 };
 var init_trust = __esm(() => {
@@ -18714,9 +18714,9 @@ __export(exports_schedule2, {
   reconcileSchedule: () => reconcileSchedule
 });
 import { existsSync as existsSync14, readFileSync as readFileSync11, rmSync as rmSync7 } from "fs";
-import { dirname as dirname25, join as join47 } from "path";
+import { dirname as dirname26, join as join47 } from "path";
 var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launcher, minutes, cli, env) => {
-  const config = cli === undefined ? undefined : join47(dirname25(cli), "empty-bunfig.toml");
+  const config = cli === undefined ? undefined : join47(dirname26(cli), "empty-bunfig.toml");
   return {
     cmd: [
       process.execPath,
@@ -19995,8 +19995,14 @@ var WorkTree = Reference("holyagent/state/WorkTree", {
     return;
   }
 });
+var Session = Reference("holyagent/state/Session", {
+  defaultValue: () => {
+    return;
+  }
+});
 var workTreeKey = (workTree) => createHash("sha1").update(workTree).digest("hex").slice(0, 16);
 var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
+var sessionIntentFile = (directory, sessionId) => localFile(directory, `active-intent/session-${sessionId}.json`);
 var LEGACY_ACTIVE_INTENT = "active-intent.json";
 var requireRealDirectory = (folder, reason) => io(folder, () => lstat3(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
 var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
@@ -20010,10 +20016,13 @@ var readLocal = (directory) => gen2(function* () {
   const workTree = yield* WorkTree;
   const own = workTree === undefined ? undefined : yield* readJson2(ActiveIntentFile, activeIntentFile(directory, workTree));
   const active = own ?? (yield* readJson2(ActiveIntentFile, localFile(directory, LEGACY_ACTIVE_INTENT)));
+  const session = yield* Session;
+  const chosen = session === undefined ? undefined : yield* readJson2(ActiveIntentFile, sessionIntentFile(directory, session));
   const specialists = yield* readJson2(SpecialistsFile, localFile(directory, "specialists.json"));
   const workTrees = yield* readJson2(WorkTreesFile, localFile(directory, "work-trees.json"));
   return {
     ...active === undefined ? {} : { activeIntent: active.intentId },
+    ...chosen === undefined ? {} : { sessionIntent: chosen.intentId },
     specialists: specialists?.specialists ?? [],
     workTrees: workTrees?.workTrees ?? {}
   };
@@ -20027,10 +20036,11 @@ var encodeLocal = (directory, change) => gen2(function* () {
         path: directory,
         cause: "No work tree to keep the Intent in use for"
       });
-    files.push({
-      path: activeIntentFile(directory, workTree),
-      content: yield* encodeJson(ActiveIntentFile, { intentId: change.activeIntent })
-    });
+    const session = yield* Session;
+    const content = yield* encodeJson(ActiveIntentFile, { intentId: change.activeIntent });
+    files.push({ path: activeIntentFile(directory, workTree), content });
+    if (session !== undefined)
+      files.push({ path: sessionIntentFile(directory, session), content });
   }
   if (change.specialists !== undefined)
     files.push({
@@ -20043,6 +20053,132 @@ var encodeLocal = (directory, change) => gen2(function* () {
       content: yield* encodeJson(WorkTreesFile, { workTrees: change.workTrees })
     });
   return files;
+});
+
+init_dist();
+import { readdir, rm as rm3, stat as stat3 } from "fs/promises";
+import { join as join5 } from "path";
+
+init_dist();
+init_platform();
+init_errors2();
+init_files2();
+import { lstat as lstat4, mkdir as mkdir3, open as open3, rm as rm2, writeFile as writeFile2 } from "fs/promises";
+import { tmpdir, userInfo } from "os";
+import { join as join4 } from "path";
+var SAFE_SESSION = /^[\w.-]{1,80}$/;
+var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
+var markers = () => join4(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`);
+var markerOf = (sessionId) => join4(markers(), sessionId);
+var ensureMarkers = () => {
+  const folder = markers();
+  const uid = process.getuid?.();
+  return io(folder, () => mkdir3(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat4(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
+    path: folder,
+    cause: new Error("not a private directory owned by the current user")
+  })));
+};
+var create = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open3(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false)));
+var markRulesDelivered = (sessionId) => create(sessionId).pipe(asVoid2);
+var claimRulesDelivery = create;
+var startedOf = (sessionId) => markerOf(`${sessionId}.started`);
+var recordStartedVersion = (sessionId, version) => {
+  const file = startedOf(sessionId);
+  return ensureMarkers().pipe(andThen2(io(file, () => rm2(file, { force: true }).then(() => writeFile2(file, version, { flag: "wx" })))), asVoid2);
+};
+var STARTED_BYTES = 80;
+var readStartedVersion = (sessionId) => {
+  const file = startedOf(sessionId);
+  return ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, STARTED_BYTES))), map5((text) => text.trim() || undefined), orElseSucceed2(() => {
+    return;
+  }));
+};
+
+init_files2();
+init_layout();
+var SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
+var sessionOf = (env) => {
+  for (const name of SESSION_VARIABLES) {
+    const value = env[name]?.trim();
+    if (isSessionId(value))
+      return value;
+  }
+  return;
+};
+var TouchedFile = Struct({
+  intents: ArraySchema(IntentId),
+  assignments: ArraySchema(AssignmentId)
+});
+var FiredFile = Struct({ at: Number6 });
+var ChildFile = Struct({ at: Number6 });
+var CountsFile = Struct({ counts: Record(String6, Int) });
+var folder = (directory) => localFile(directory, "reminders");
+var touchedFile = (directory, sessionId) => join5(folder(directory), "touched", `${sessionId}.json`);
+var firedFile = (directory, sessionId) => join5(folder(directory), "fired", `${sessionId}.json`);
+var countsFile = (directory) => join5(folder(directory), "snoozes.json");
+var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
+var STALE_MS = 30 * 24 * 60 * 60 * 1000;
+var prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
+  const where = join5(folder(directory), name);
+  return io(where, () => readdir(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat3(join5(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS), flatMap2(() => io(file, () => rm3(join5(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
+}, { discard: true });
+var readTouched = (directory, sessionId) => readJson2(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] }));
+var recordTouched = (directory, env, change) => {
+  const sessionId = sessionOf(env);
+  const intents = [
+    ...(change.intents ?? []).map(({ id }) => id),
+    ...(change.assignments ?? []).map(({ intentId }) => intentId),
+    ...change.activeIntent === undefined ? [] : [change.activeIntent]
+  ];
+  const assignments = (change.assignments ?? []).map(({ id }) => id);
+  if (sessionId === undefined || intents.length === 0 && assignments.length === 0)
+    return void_3;
+  return gen2(function* () {
+    const known = yield* readTouched(directory, sessionId).pipe(orElseSucceed2(() => ({ intents: [], assignments: [] })));
+    const next = {
+      intents: [...new Set([...known.intents, ...intents])],
+      assignments: [...new Set([...known.assignments, ...assignments])]
+    };
+    yield* ensureLocalDirectory(directory);
+    yield* commitFile(touchedFile(directory, sessionId), yield* encodeJson(TouchedFile, next));
+    yield* prune(directory, yield* currentTimeMillis2);
+  }).pipe(ignore2);
+};
+var readCounts = (directory) => readJson2(CountsFile, countsFile(directory)).pipe(map5((found) => found?.counts ?? {}));
+var countStops = (directory, counts, counted, keep) => {
+  const next = Object.fromEntries(keep.map((key) => [key, (counts[key] ?? 0) + (counted.includes(key) ? 1 : 0)]));
+  return JSON.stringify(next) === JSON.stringify(counts) ? void_3 : ensureLocalDirectory(directory).pipe(andThen2(encodeJson(CountsFile, { counts: next })), flatMap2((text) => commitFile(countsFile(directory), text)));
+};
+var firedWithin = (directory, sessionId, gapMs) => readJson2(FiredFile, firedFile(directory, sessionId)).pipe(zip2(currentTimeMillis2), map5(([found, now]) => found !== undefined && now - found.at < gapMs));
+var markFired = (directory, sessionId) => gen2(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(firedFile(directory, sessionId), yield* encodeJson(FiredFile, { at: yield* currentTimeMillis2 }));
+});
+var childFile = (directory, parent, child) => join5(folder(directory), "children", parent, `${child}.json`);
+var recordChild = (directory, parent, child) => isSessionId(parent) && isSessionId(child) ? gen2(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(childFile(directory, parent, child), yield* encodeJson(ChildFile, { at: yield* currentTimeMillis2 }));
+  yield* prune(directory, yield* currentTimeMillis2);
+}) : void_3;
+var endChild = (directory, child) => {
+  if (!isSessionId(child))
+    return void_3;
+  const root = join5(folder(directory), "children");
+  return io(root, () => readdir(root)).pipe(flatMap2((parents) => forEach2(parents, (parent) => io(parent, () => rm3(join5(root, parent, `${child}.json`), { force: true })), { discard: true })), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3));
+};
+var runningChildren = (directory, parent) => gen2(function* () {
+  if (!isSessionId(parent))
+    return [];
+  const where = join5(folder(directory), "children", parent);
+  const names = yield* io(where, () => readdir(where)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const now = yield* currentTimeMillis2;
+  const running = [];
+  for (const name of names) {
+    const found = yield* readJson2(ChildFile, join5(where, name));
+    if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
+      running.push(name.replace(/\.json$/, ""));
+  }
+  return running;
 });
 
 init_dist();
@@ -20135,8 +20271,8 @@ init_errors2();
 init_files2();
 
 init_dist();
-import { readdir, rm as rm2 } from "fs/promises";
-import { join as join4 } from "path";
+import { readdir as readdir2, rm as rm4 } from "fs/promises";
+import { join as join6 } from "path";
 
 init_dist();
 
@@ -20245,14 +20381,14 @@ var LaunchNote = Struct({
   kind: optionalKey2(AgentKind)
 }).check(claudeLaunchCheck);
 var launchesFolder = (directory) => localFile(directory, "launches");
-var noteFile = (directory, assignmentId) => join4(launchesFolder(directory), `${assignmentId}.json`);
+var noteFile = (directory, assignmentId) => join6(launchesFolder(directory), `${assignmentId}.json`);
 var writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 }))));
 var pendingLaunches = (directory) => gen2(function* () {
   const folder = launchesFolder(directory);
-  const names = yield* io(folder, () => readdir(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const names = yield* io(folder, () => readdir2(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
   const read = [];
   for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
-    const text = yield* readText2(join4(folder, name)).pipe(orElseSucceed2(() => {
+    const text = yield* readText2(join6(folder, name)).pipe(orElseSucceed2(() => {
       return;
     }));
     if (text === undefined)
@@ -20297,7 +20433,7 @@ var overlayLaunches = (project, registry, pending) => gen2(function* () {
 });
 var discardLaunchNotes = (directory, seen) => forEach2(seen, ({ note, text }) => {
   const file = noteFile(directory, note.assignmentId);
-  return readText2(file).pipe(flatMap2((now) => now === text ? io(file, () => rm2(file, { force: true })) : void_3), ignore2);
+  return readText2(file).pipe(flatMap2((now) => now === text ? io(file, () => rm4(file, { force: true })) : void_3), ignore2);
 }, { discard: true });
 
 init_layout();
@@ -20306,7 +20442,7 @@ init_dist();
 init_errors2();
 init_files2();
 init_layout();
-import { link as link2, lstat as lstat4, mkdir as mkdir3, open as open3, rename as rename2, rm as rm3, stat as stat3 } from "fs/promises";
+import { link as link2, lstat as lstat5, mkdir as mkdir4, open as open4, rename as rename2, rm as rm5, stat as stat4 } from "fs/promises";
 import { dirname as dirname5 } from "path";
 var LockOwner = Struct({
   pid: Int,
@@ -20318,11 +20454,11 @@ var readOwner = (file) => readJson2(LockOwner, file).pipe(orElseSucceed2(() => {
   return;
 }));
 var processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH"))));
-var inTheWay = (file) => tryPromise2({ try: () => lstat4(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT"))));
+var inTheWay = (file) => tryPromise2({ try: () => lstat5(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT"))));
 var putBack = (taken, file) => io(file, () => link2(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename2(taken, file))))), ignore2);
 var breakIfStale = (file, authorize) => gen2(function* () {
   const owner = yield* readOwner(file);
-  const stale = owner ? !(yield* processAlive(owner.pid)) : (yield* currentTimeMillis2) - (yield* io(file, () => stat3(file)).pipe(map5((item) => item.mtimeMs), orElseSucceed2(() => 0))) > UNREADABLE_STALE_MS;
+  const stale = owner ? !(yield* processAlive(owner.pid)) : (yield* currentTimeMillis2) - (yield* io(file, () => stat4(file)).pipe(map5((item) => item.mtimeMs), orElseSucceed2(() => 0))) > UNREADABLE_STALE_MS;
   if (!stale)
     return;
   yield* authorize;
@@ -20333,15 +20469,15 @@ var breakIfStale = (file, authorize) => gen2(function* () {
   const claimedMeanwhile = (yield* readOwner(taken))?.token !== owner?.token;
   if (claimedMeanwhile)
     yield* putBack(taken, file);
-  yield* io(taken, () => rm3(taken, { force: true }));
+  yield* io(taken, () => rm5(taken, { force: true }));
 }).pipe(catchTag2("StateIo", () => void_3));
 var BLOCKED_CODES = ["EPERM", "EACCES", "EBUSY"];
-var create = (file, retry = true) => tryPromise2({ try: () => open3(file, "wx"), catch: (cause) => cause }).pipe(catch_2((cause) => {
+var create2 = (file, retry = true) => tryPromise2({ try: () => open4(file, "wx"), catch: (cause) => cause }).pipe(catch_2((cause) => {
   if (hasCode(cause, "EEXIST"))
     return fail5(new StateLocked({ lockFile: file }));
   if (!BLOCKED_CODES.some((code) => hasCode(cause, code)))
     return fail5(new StateIo({ path: file, cause }));
-  return inTheWay(file).pipe(flatMap2((present) => present ? fail5(new StateLocked({ lockFile: file })) : retry ? create(file, false) : fail5(new StateIo({ path: file, cause }))));
+  return inTheWay(file).pipe(flatMap2((present) => present ? fail5(new StateLocked({ lockFile: file })) : retry ? create2(file, false) : fail5(new StateIo({ path: file, cause }))));
 }));
 var claim = (file, authorize) => gen2(function* () {
   const owner = {
@@ -20351,8 +20487,8 @@ var claim = (file, authorize) => gen2(function* () {
   };
   const content = yield* encodeJson(LockOwner, owner).pipe(orDie2);
   yield* authorize;
-  const handle = yield* create(file);
-  yield* io(file, () => handle.writeFile(content)).pipe(tapError2(() => io(file, () => rm3(file, { force: true })).pipe(ignore2)), ensuring2(io(file, () => handle.close()).pipe(ignore2)));
+  const handle = yield* create2(file);
+  yield* io(file, () => handle.writeFile(content)).pipe(tapError2(() => io(file, () => rm5(file, { force: true })).pipe(ignore2)), ensuring2(io(file, () => handle.close()).pipe(ignore2)));
   return owner.token;
 });
 var HOOK_WAIT_MS = 5000;
@@ -20388,25 +20524,25 @@ var release = (file, token) => gen2(function* () {
   const owner = yield* readOwner(file);
   if (owner !== undefined) {
     if (owner.token === token)
-      yield* io(file, () => rm3(file, { force: true }));
+      yield* io(file, () => rm5(file, { force: true }));
     return;
   }
   if (yield* inTheWay(file))
     return yield* new StateIo({ path: file, cause: "lock unreadable" });
 }).pipe(retry2({ schedule: spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }), ignore2);
-var withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir3(dirname5(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token));
+var withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir4(dirname5(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token));
 var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
 
 init_dist();
-import { mkdir as mkdir4, readdir as readdir2, readFile as readFile4, rename as rename3, rm as rm4, rmdir } from "fs/promises";
-import { dirname as dirname6, join as join5 } from "path";
+import { mkdir as mkdir5, readdir as readdir3, readFile as readFile4, rename as rename3, rm as rm6, rmdir } from "fs/promises";
+import { dirname as dirname6, join as join7 } from "path";
 init_errors2();
 init_files2();
 init_layout();
-var entriesOf = (path) => io(path, () => readdir2(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
+var entriesOf = (path) => io(path, () => readdir3(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
 var moveFile = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir4(dirname6(to), { recursive: true }));
+    yield* io(to, () => mkdir5(dirname6(to), { recursive: true }));
     yield* io(from, () => rename3(from, to));
     return;
   }
@@ -20416,24 +20552,24 @@ var moveFile = (from, to) => gen2(function* () {
       path: from,
       reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
     });
-  yield* io(from, () => rm4(from));
+  yield* io(from, () => rm6(from));
 });
 var moveFolder = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir4(dirname6(to), { recursive: true }));
+    yield* io(to, () => mkdir5(dirname6(to), { recursive: true }));
     yield* io(from, () => rename3(from, to));
     return;
   }
   for (const entry of yield* entriesOf(from))
-    yield* entry.isDirectory() ? moveFolder(join5(from, entry.name), join5(to, entry.name)) : moveFile(join5(from, entry.name), join5(to, entry.name));
+    yield* entry.isDirectory() ? moveFolder(join7(from, entry.name), join7(to, entry.name)) : moveFile(join7(from, entry.name), join7(to, entry.name));
   yield* io(from, () => rmdir(from));
 });
 var readable = (read) => read.pipe(catchIf2((error) => error._tag === "CorruptRecord", () => succeed6(undefined)));
 var renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* () {
-  for (const file of yield* entriesOf(join5(folder, kind))) {
+  for (const file of yield* entriesOf(join7(folder, kind))) {
     if (!file.isFile() || !file.name.endsWith(".json"))
       continue;
-    const path = join5(folder, kind, file.name);
+    const path = join7(folder, kind, file.name);
     const record = yield* readable(readJson2(schema, path));
     if (record === undefined)
       continue;
@@ -20446,12 +20582,12 @@ var renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* ()
 });
 var renameLegacyNames = (directory) => gen2(function* () {
   const renamed = [];
-  const intentsFolder = join5(directory, "intents");
+  const intentsFolder = join7(directory, "intents");
   for (const entry of yield* entriesOf(intentsFolder)) {
     if (!entry.isDirectory())
       continue;
-    const folder = join5(intentsFolder, entry.name);
-    const intent = yield* readable(readJson2(Intent, join5(folder, "intent.json")));
+    const folder = join7(intentsFolder, entry.name);
+    const intent = yield* readable(readJson2(Intent, join7(folder, "intent.json")));
     if (intent === undefined)
       continue;
     const current = intentFolder(directory, intent);
@@ -20474,132 +20610,6 @@ var renameLegacyNames = (directory) => gen2(function* () {
     }));
   }
   return renamed;
-});
-
-init_dist();
-import { readdir as readdir3, rm as rm6, stat as stat4 } from "fs/promises";
-import { join as join7 } from "path";
-
-init_dist();
-init_platform();
-init_errors2();
-init_files2();
-import { lstat as lstat5, mkdir as mkdir5, open as open4, rm as rm5, writeFile as writeFile2 } from "fs/promises";
-import { tmpdir, userInfo } from "os";
-import { join as join6 } from "path";
-var SAFE_SESSION = /^[\w.-]{1,80}$/;
-var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-var markers = () => join6(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`);
-var markerOf = (sessionId) => join6(markers(), sessionId);
-var ensureMarkers = () => {
-  const folder = markers();
-  const uid = process.getuid?.();
-  return io(folder, () => mkdir5(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat5(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
-    path: folder,
-    cause: new Error("not a private directory owned by the current user")
-  })));
-};
-var create2 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open4(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false)));
-var markRulesDelivered = (sessionId) => create2(sessionId).pipe(asVoid2);
-var claimRulesDelivery = create2;
-var startedOf = (sessionId) => markerOf(`${sessionId}.started`);
-var recordStartedVersion = (sessionId, version) => {
-  const file = startedOf(sessionId);
-  return ensureMarkers().pipe(andThen2(io(file, () => rm5(file, { force: true }).then(() => writeFile2(file, version, { flag: "wx" })))), asVoid2);
-};
-var STARTED_BYTES = 80;
-var readStartedVersion = (sessionId) => {
-  const file = startedOf(sessionId);
-  return ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, STARTED_BYTES))), map5((text) => text.trim() || undefined), orElseSucceed2(() => {
-    return;
-  }));
-};
-
-init_files2();
-init_layout();
-var SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
-var sessionOf = (env) => {
-  for (const name of SESSION_VARIABLES) {
-    const value = env[name]?.trim();
-    if (isSessionId(value))
-      return value;
-  }
-  return;
-};
-var TouchedFile = Struct({
-  intents: ArraySchema(IntentId),
-  assignments: ArraySchema(AssignmentId)
-});
-var FiredFile = Struct({ at: Number6 });
-var ChildFile = Struct({ at: Number6 });
-var CountsFile = Struct({ counts: Record(String6, Int) });
-var folder = (directory) => localFile(directory, "reminders");
-var touchedFile = (directory, sessionId) => join7(folder(directory), "touched", `${sessionId}.json`);
-var firedFile = (directory, sessionId) => join7(folder(directory), "fired", `${sessionId}.json`);
-var countsFile = (directory) => join7(folder(directory), "snoozes.json");
-var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
-var STALE_MS = 30 * 24 * 60 * 60 * 1000;
-var prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
-  const where = join7(folder(directory), name);
-  return io(where, () => readdir3(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat4(join7(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS), flatMap2(() => io(file, () => rm6(join7(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
-}, { discard: true });
-var readTouched = (directory, sessionId) => readJson2(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] }));
-var recordTouched = (directory, env, change) => {
-  const sessionId = sessionOf(env);
-  const intents = [
-    ...(change.intents ?? []).map(({ id }) => id),
-    ...(change.assignments ?? []).map(({ intentId }) => intentId),
-    ...change.activeIntent === undefined ? [] : [change.activeIntent]
-  ];
-  const assignments = (change.assignments ?? []).map(({ id }) => id);
-  if (sessionId === undefined || intents.length === 0 && assignments.length === 0)
-    return void_3;
-  return gen2(function* () {
-    const known = yield* readTouched(directory, sessionId).pipe(orElseSucceed2(() => ({ intents: [], assignments: [] })));
-    const next = {
-      intents: [...new Set([...known.intents, ...intents])],
-      assignments: [...new Set([...known.assignments, ...assignments])]
-    };
-    yield* ensureLocalDirectory(directory);
-    yield* commitFile(touchedFile(directory, sessionId), yield* encodeJson(TouchedFile, next));
-    yield* prune(directory, yield* currentTimeMillis2);
-  }).pipe(ignore2);
-};
-var readCounts = (directory) => readJson2(CountsFile, countsFile(directory)).pipe(map5((found) => found?.counts ?? {}));
-var countStops = (directory, counts, counted, keep) => {
-  const next = Object.fromEntries(keep.map((key) => [key, (counts[key] ?? 0) + (counted.includes(key) ? 1 : 0)]));
-  return JSON.stringify(next) === JSON.stringify(counts) ? void_3 : ensureLocalDirectory(directory).pipe(andThen2(encodeJson(CountsFile, { counts: next })), flatMap2((text) => commitFile(countsFile(directory), text)));
-};
-var firedWithin = (directory, sessionId, gapMs) => readJson2(FiredFile, firedFile(directory, sessionId)).pipe(zip2(currentTimeMillis2), map5(([found, now]) => found !== undefined && now - found.at < gapMs));
-var markFired = (directory, sessionId) => gen2(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(firedFile(directory, sessionId), yield* encodeJson(FiredFile, { at: yield* currentTimeMillis2 }));
-});
-var childFile = (directory, parent, child) => join7(folder(directory), "children", parent, `${child}.json`);
-var recordChild = (directory, parent, child) => isSessionId(parent) && isSessionId(child) ? gen2(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(childFile(directory, parent, child), yield* encodeJson(ChildFile, { at: yield* currentTimeMillis2 }));
-  yield* prune(directory, yield* currentTimeMillis2);
-}) : void_3;
-var endChild = (directory, child) => {
-  if (!isSessionId(child))
-    return void_3;
-  const root = join7(folder(directory), "children");
-  return io(root, () => readdir3(root)).pipe(flatMap2((parents) => forEach2(parents, (parent) => io(parent, () => rm6(join7(root, parent, `${child}.json`), { force: true })), { discard: true })), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3));
-};
-var runningChildren = (directory, parent) => gen2(function* () {
-  if (!isSessionId(parent))
-    return [];
-  const where = join7(folder(directory), "children", parent);
-  const names = yield* io(where, () => readdir3(where)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-  const now = yield* currentTimeMillis2;
-  const running = [];
-  for (const name of names) {
-    const found = yield* readJson2(ChildFile, join7(where, name));
-    if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
-      running.push(name.replace(/\.json$/, ""));
-  }
-  return running;
 });
 
 import { readdir as readdir4 } from "fs/promises";
@@ -23538,7 +23548,7 @@ var VCS_HINTS = {
   GitHubFailed: "Check `gh auth status`, the repository's access and that the branch is pushed; the message names the call.",
   AgentIdentity: "Set the user's own identity for this repository: `git config user.name <name>` and `git config user.email <email>`, then commit again.",
   CloudAuthor: "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent-cli vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
-  MessageRefused: "Reword the message to say what changed and why; a project whose domain uses the word can list it in vcs.allowWords of .holyagent/config.json.",
+  MessageRefused: "Reword the message to say what changed and why; where the project uses the word itself, allow it on this machine with `holyagent-cli settings set vcs.allowWords <words> --scope user`, which needs the user's ok and works in a repository that is not theirs, or for everybody in vcs.allowWords of .holyagent/config.json.",
   NothingToCommit: "Check the paths; commit only after the files changed.",
   StagedOutsideScope: "Unstage them with `git restore --staged <path>` or name them in the commit.",
   RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",
@@ -23706,8 +23716,8 @@ var HINTS = {
   UnknownCriterion: "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
-  CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
-  CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
+  CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
+  CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
   NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent-cli intent update --criterion <text> --material`.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
@@ -23716,7 +23726,7 @@ var HINTS = {
   NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
-  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
+  StateModeRefused: "Nothing was moved or changed. Settle what the message names, then run the command again. A user-wide write needs an origin; without one, add --scope clone.",
   StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
   HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <what they answered>`.",
@@ -23850,11 +23860,23 @@ var HeavyJob = Struct({
   command: String6,
   folder: String6,
   since: Finite,
-  first: Boolean3
+  first: Boolean3,
+  measure: optionalKey2(Boolean3),
+  card: optionalKey2(Boolean3),
+  minutes: optionalKey2(Finite),
+  asLastTime: optionalKey2(Boolean3),
+  turn: optionalKey2(String6),
+  until: optionalKey2(Finite)
 });
-var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
-  onExcessProperty: "error"
+var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob));
+var Order = Struct({
+  ids: ArraySchema(String6),
+  said: String6,
+  at: Finite
 });
+var decodeOrder = decodeUnknownOption2(fromJsonString2(Order));
+var Took = Struct({ minutes: Finite });
+var decodeTook = decodeUnknownOption2(fromJsonString2(Took));
 
 init_process();
 
@@ -24086,7 +24108,7 @@ class NoActiveIntent extends TaggedError2("NoActiveIntent") {
 var openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
 var intentInUse = (snapshot) => {
   const open = openIntents(snapshot);
-  return open.find((item) => item.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+  return open.find((item) => item.id === snapshot.activeIntent) ?? open.find((item) => item.id === snapshot.sessionIntent) ?? (open.length === 1 ? open[0] : undefined);
 };
 var resolveIntent = (snapshot) => {
   const chosen = intentInUse(snapshot);
@@ -29731,7 +29753,7 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   if (report !== undefined && args.flags["report-json"] === true)
     yield* decodeJsonInputBy(report, () => Unknown2, "--report-file");
   const call = yield* callFor(args, host, emit, command, surface, adapted?.input, report, adapted?.fileFlag);
-  const output = yield* command.run(call).pipe(provideService2(WorkTree, call.root));
+  const output = yield* command.run(call).pipe(provideService2(WorkTree, call.root), provideService2(Session, sessionOf(call.env)));
   const view = profile.publicView;
   if (surface === "public" && view !== undefined && view.isSetupResult(output))
     return {
@@ -29896,7 +29918,7 @@ var statusFrom = (snapshot, options = {}) => {
   const waiting = (id) => live.filter((row) => row.intentId === id);
   const isRunning = (row) => row.state === "Running";
   const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
-  const active = open.find((row) => row.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+  const active = intentInUse(snapshot);
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
   return {
@@ -30140,6 +30162,13 @@ var channelNotice = (state) => state?.behind === true ? `holyagent: the installe
 
 init_shell();
 init_files2();
+init_layout();
+
+init_dist();
+init_errors2();
+init_files2();
+import { stat as stat7 } from "fs/promises";
+import { dirname as dirname22 } from "path";
 
 init_dist();
 var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
@@ -30163,12 +30192,75 @@ var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
 }));
 
 init_layout();
+class StateSyncRefused extends TaggedError2("StateSyncRefused") {
+  get message() {
+    return `The state branch was not synced: ${this.reason}`;
+  }
+}
+var REMOTE = "origin";
+var said = (ran) => `${ran.stderr}
+${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
+`).slice(-6).join(`
+`);
+var gitOut = (worktree, env, args) => git2(worktree, env, args).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(new StateIo({
+  path: worktree,
+  cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
+}))));
+var stateWorktree = (tree, env, branch) => gen2(function* () {
+  const worktree = dirname22(tree.directory);
+  const present = yield* io(worktree, () => stat7(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  if (!present)
+    return;
+  const head = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  return head.code === 0 && head.stdout.trim() === branch ? worktree : undefined;
+});
+var UNSENT_GAP_MS = 30 * 60000;
+var unsentReminder = (tree, env, sessionId) => gen2(function* () {
+  if (tree.resolved?.mode !== "branch")
+    return;
+  const { branch } = tree.resolved;
+  const told = `${sessionId}-unsent`;
+  if (yield* firedWithin(tree.directory, told, UNSENT_GAP_MS))
+    return;
+  const touched = yield* readTouched(tree.directory, sessionId);
+  if (touched.intents.length === 0 && touched.assignments.length === 0)
+    return;
+  const worktree = yield* stateWorktree(tree, env, branch);
+  if (worktree === undefined)
+    return;
+  const origin = yield* git2(worktree, env, ["config", "--get", `remote.${REMOTE}.url`]);
+  if (origin.code !== 0)
+    return;
+  const unsent = yield* gitOut(worktree, env, [
+    "log",
+    "--format=%cI",
+    "HEAD",
+    "--not",
+    `--remotes=${REMOTE}`,
+    "--",
+    STATE_DIRECTORY
+  ]);
+  if (unsent === "")
+    return;
+  yield* markFired(tree.directory, told).pipe(ignore2);
+  return `holyagent: records of this clone are on this machine only, the oldest since ${unsent.split(`
+`).at(-1)}. Run \`holyagent-cli state sync\` now. If something holds them back, check now whether it still does; hold only the record it names, and tell the user that it is not on the remote.`;
+});
+var stopReminder = (tree, env, sessionId, gapMs) => all2([
+  idleReminder(tree.directory, sessionId, gapMs),
+  unsentReminder(tree, env, sessionId).pipe(orElseSucceed2(() => {
+    return;
+  }))
+]).pipe(map5((texts) => texts.filter((text) => text !== undefined).join(`
+
+`) || undefined));
+
 init_dist();
 
 init_files2();
 init_dist();
-import { stat as stat7 } from "fs/promises";
-var hasStateFolder = (directory) => io(directory, () => stat7(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+import { stat as stat8 } from "fs/promises";
+var hasStateFolder = (directory) => io(directory, () => stat8(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 init_dist();
 var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Before the work's first commit, push, pull request or deploy, load the holyagent:state-mode skill and run `intent create`; a question or a read needs neither. Load the skill also when asked to continue earlier work: its records may be on a state branch of origin that this clone has not fetched.";
@@ -30194,7 +30286,7 @@ var sessionRecordNotice = (cwd, env, { empty, resumed }) => gen2(function* () {
   return;
 }));
 
-var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with `html_preview`, then show it with `html_render`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a draft or code stays text. What you found in each of several files or things is a comparison, however few they are.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it {{delegate}}, or for another provider's model.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with `html_preview`, then show it with `html_render`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a draft or code stays text. What you found in each of several files or things is a comparison, however few they are.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it {{delegate}}, or for another provider's model.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened as a test once the test ends, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
 
 var inT3Thread = (env) => env["CLAUDE_CODE_ENTRYPOINT"] === "t3-code" && Boolean(env["T3CODE_THREAD_ID"]);
 var CLAUDE_T3_WORDS = {
@@ -30421,8 +30513,22 @@ var Payload = Struct({
   session_crons: optionalKey2(Unknown2)
 });
 
+import { appendFile } from "fs/promises";
 init_platform();
-import { dirname as dirname22, join as join42 } from "path";
+init_files2();
+init_dist();
+var putOnPath = (env) => {
+  const { CLAUDE_PLUGIN_ROOT: root, CLAUDE_ENV_FILE: file } = env;
+  if (!root || !file)
+    return void_3;
+  const folder = `${root.replaceAll("\\", "/").replace(/^([A-Za-z]):\//, "/$1/")}/scripts`;
+  const quoted = `'${folder.replaceAll("'", "'\\''")}'`;
+  return io(file, () => appendFile(file, `case ":$PATH:" in *:${quoted}:*) ;; *) export PATH=${quoted}:"$PATH" ;; esac
+`));
+};
+
+init_platform();
+import { dirname as dirname23, join as join42 } from "path";
 init_dist();
 
 var ELAPSED_MS = 5 * 60000;
@@ -30637,7 +30743,7 @@ var versionNoticeFor = (sessionId, env) => gen2(function* () {
   const first = yield* claimRulesDelivery(`${sessionId}.update-${installed.folder}`);
   if (!first)
     return;
-  const old = yield* pluginCopy(dirname22(root), started);
+  const old = yield* pluginCopy(dirname23(root), started);
   return `holyagent: ${versionChangeNotice(copyName(old), copyName(installed))} Tell the user this in one sentence.`;
 }).pipe(orElseSucceed2(() => {
   return;
@@ -38024,7 +38130,7 @@ var isEmptyList = (value) => Array.isArray(value) && value.length === 0;
 var isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload);
 var T3_RULES = t3Rules(CLAUDE_T3_WORDS);
 var HOOK_COMMANDS = [
-  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
+  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (core, rootReadable) => gen2(function* () {
       const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
@@ -38083,7 +38189,7 @@ var HOOK_COMMANDS = [
 `)
     }))), tap2(() => core !== undefined && isSessionId(payload.session_id) ? markRulesDelivered(payload.session_id).pipe(ignore2) : void_3));
     const recordStarted = isSessionId(payload.session_id) ? recordStartedVersion(payload.session_id, cachePlace(call.env.CLAUDE_PLUGIN_ROOT)?.folder ?? BUNDLED_VERSION).pipe(ignore2) : void_3;
-    return recordStarted.pipe(andThen2(rootFileReadable(call.env)), flatMap2((readable) => start(rootCore(payload, call.env, !readable), readable)));
+    return recordStarted.pipe(andThen2(putOnPath(call.env).pipe(ignore2)), andThen2(rootFileReadable(call.env)), flatMap2((readable) => start(rootCore(payload, call.env, !readable), readable)));
   }),
   hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
   hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
@@ -38117,15 +38223,15 @@ var HOOK_COMMANDS = [
       return NOTHING;
     }).pipe(catchCause2(() => succeed6(NOTHING)));
   }, true),
-  hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read", (payload, call) => {
+  hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read", (payload, call) => {
     const sessionId = payload.session_id;
     if (!isIdleStop(payload) || !isSessionId(sessionId))
       return succeed6(NOTHING);
     return gen2(function* () {
-      const { directory } = yield* resolveState(call.cwd, call.env, "peek", false, yield* deadlineIn(HOOK_WAIT_MS));
-      if (!(yield* hasStateFolder(directory)))
+      const tree = yield* resolveState(call.cwd, call.env, "peek", false, yield* deadlineIn(HOOK_WAIT_MS));
+      if (!(yield* hasStateFolder(tree.directory)))
         return NOTHING;
-      const text = yield* idleReminder(directory, sessionId, REMINDER_GAP_MS);
+      const text = yield* stopReminder(tree, call.env, sessionId, REMINDER_GAP_MS);
       return text === undefined ? NOTHING : output2({ hookEventName: "Stop", additionalContext: text });
     }).pipe(catchCause2(() => succeed6(NOTHING)));
   }, true),
@@ -38135,7 +38241,7 @@ var HOOK_COMMANDS = [
     summary: "Git commit-msg hook: remove agent attribution from the message file and refuse a message that talks about the user or the agent; install it as .git/hooks/commit-msg or a commit-msg job of a hook manager",
     notes: [
       "git passes the path of the message file as the only argument, and a non-zero exit stops the commit",
-      "the phrases are the ones `vcs commit` checks; a project lists words its domain uses in vcs.allowWords of .holyagent/config.json"
+      "the phrases are the ones `vcs commit` checks; words the project uses itself go in vcs.allowWords, of .holyagent/config.json for everybody or of the user's own settings for this machine"
     ],
     flags: {},
     positionals: 1,

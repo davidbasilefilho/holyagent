@@ -8,14 +8,18 @@ import { Effect } from "effect"
 import {
   acquireLease,
   busyCoresBetween,
+  cancelTurn,
   type CpuTimes,
+  type HeavyJob,
   heavyWork,
   isLiveLease,
   leaseDirectory,
   liveLeases,
+  orderLine,
   readMachine,
   releaseLease,
   releaseOwnLeasesSync,
+  reserveTurn,
   STALE_MS,
   withLease,
 } from "../src/lease/lease.ts"
@@ -157,6 +161,149 @@ describe("heavy-check lease", () => {
     await Promise.all(pending)
     expect(order).toEqual(["urgent", "one", "two"])
     expect(await files()).toEqual([`waiting-${pid}-1.wait`])
+  })
+
+  /** Starts a job that ends when `finish` is called, and says in `log` when it starts and ends. */
+  const job = (
+    log: Array<string>,
+    command: string,
+    traits: Partial<Pick<HeavyJob, "measure" | "card">> = {},
+    folder = "/work/demo",
+  ) => {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const done = run(
+      withLease(
+        directory,
+        () =>
+          Effect.promise(() => {
+            log.push(`${command} starts`)
+            return promise.then(() => void log.push(`${command} ends`))
+          }),
+        { slots: () => 4, job: { command, folder, ...traits } },
+      ),
+    )
+    return {
+      finish: () => {
+        resolve()
+        return done
+      },
+    }
+  }
+  const settled = () => Bun.sleep(150)
+
+  test("a measurement runs alone: it waits for what runs, and what comes after waits for it", async () => {
+    const log: Array<string> = []
+    const build = job(log, "build")
+    await settled()
+    const measure = job(log, "measure", { measure: true })
+    await settled()
+    const tests = job(log, "tests")
+    await settled()
+    expect(log).toEqual(["build starts"])
+    await build.finish()
+    await settled()
+    expect(log).toEqual(["build starts", "build ends", "measure starts"])
+    await measure.finish()
+    await settled()
+    expect(log.slice(3)).toEqual(["measure ends", "tests starts"])
+    await tests.finish()
+  })
+
+  test("a measurement and a job that start at the same moment never run together", async () => {
+    for (let round = 0; round < 5; round += 1) {
+      const log: Array<string> = []
+      const jobs = [job(log, "measure", { measure: true }), job(log, "build")]
+      await settled()
+      expect(log).toHaveLength(1)
+      const [first, second] = log[0] === "measure starts" ? jobs : jobs.toReversed()
+      await first?.finish()
+      await second?.finish()
+    }
+  })
+
+  test("the graphics card has one job at a time, and the processor goes on beside it", async () => {
+    const log: Array<string> = []
+    const train = job(log, "train", { card: true })
+    await settled()
+    const render = job(log, "render", { card: true })
+    await settled()
+    const build = job(log, "build")
+    await settled()
+    expect(log).toEqual(["train starts", "build starts"])
+    await train.finish()
+    await settled()
+    expect(log.at(-1)).toBe("render starts")
+    await Promise.all([render.finish(), build.finish()])
+  })
+
+  test("a reserved turn holds its place for the folder that prepares the work, until its time ends", async () => {
+    const log: Array<string> = []
+    const turn = { command: "", folder: "/work/demo", first: false, measure: true }
+    await run(reserveTurn(directory, { ...turn, until: Date.now() + 60_000 }))
+    const [{ since } = { since: 0 }] = (await run(heavyWork(directory))).waiting
+    const other = job(log, "other", {}, "/work/other")
+    await settled()
+    // One that came in the same millisecond as the turn still stands behind the job that takes it.
+    const name = (await files()).find((file) => file.startsWith("waiting-")) ?? ""
+    const [pid, text = "{}"] = (await readFile(join(directory, name), "utf8")).split("\n")
+    await writeFile(
+      join(directory, name),
+      `${pid}\n${JSON.stringify({ ...(JSON.parse(text) as HeavyJob), since })}`,
+    )
+    const measure = job(log, "measure", { measure: true })
+    await settled()
+    expect(log).toEqual(["measure starts"])
+    await measure.finish()
+    await settled()
+    expect(log.at(-1)).toBe("other starts")
+    await other.finish()
+    expect(await files()).toEqual([])
+
+    await run(reserveTurn(directory, { ...turn, until: Date.now() - 1 }))
+    expect((await run(heavyWork(directory))).waiting).toEqual([])
+    await run(reserveTurn(directory, { ...turn, until: Date.now() + 60_000 }))
+    expect(await run(cancelTurn(directory, "/work/demo"))).toBe(true)
+    expect(await run(cancelTurn(directory, "/work/demo"))).toBe(false)
+  })
+
+  test("serves the line as the person ordered it, a reserved turn included, and says who decided", async () => {
+    const log: Array<string> = []
+    const held = job(log, "held", { measure: true })
+    await settled()
+    const [one, two] = [job(log, "one", { measure: true }), job(log, "two", { measure: true })]
+    await settled()
+    const third = await run(
+      reserveTurn(directory, {
+        command: "",
+        folder: "/work/third",
+        first: false,
+        measure: true,
+        until: Date.now() + 60_000,
+      }),
+    )
+    const line = (await run(heavyWork(directory))).waiting
+    const idOf = (command: string) => line.find((row) => row.command === command)?.id ?? ""
+    expect(await run(orderLine(directory, ["nobody", idOf("two")], "two goes first"))).toEqual([
+      "nobody",
+    ])
+    expect((await run(heavyWork(directory))).order).toBeUndefined()
+    expect(await run(orderLine(directory, [third, idOf("two")], "third, then two"))).toEqual([])
+    const work = await run(heavyWork(directory))
+    expect(work.waiting.map(({ id }) => id)).toEqual([third, idOf("two"), idOf("one")])
+    expect(work.order).toMatchObject({ said: "third, then two" })
+
+    const prepared = job(log, "third", { measure: true }, "/work/third")
+    await settled()
+    for (const running of [held, prepared, two, one]) {
+      await running.finish()
+      await settled()
+    }
+    expect(log.filter((line) => line.endsWith("starts"))).toEqual([
+      "held starts",
+      "third starts",
+      "two starts",
+      "one starts",
+    ])
   })
 
   test("clears the lease of a holder that died, by process id and by heartbeat", async () => {

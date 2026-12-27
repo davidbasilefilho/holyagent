@@ -136,7 +136,7 @@ holyagent-cli intent update --assumption 'no cold starts'
 
 On `intent update`, `--criterion` always adds one. `--edit-criterion 'c1=<new text>'` replaces the text. With only a marker, as above, it changes the kind, threshold or stretch and leaves the text alone. An edit that changes nothing is refused.
 
-Changing the criteria changes what the work is for, so it needs `--material`. It starts a new revision, makes open work stale and clears the baseline. Without the flag you get `CriterionLocked` when you touch a user's criterion and `CriteriaChangeNotMaterial` for any other change.
+Changing the criteria changes what the work is for, so it needs `--material`. It starts a new revision, makes open work stale and clears the baseline when the text or the kind of a criterion changes, since it no longer measures the same thing. A new criterion, a removed one or another target keeps it. Without the flag you get `CriterionLocked` when you touch a user's criterion and `CriteriaChangeNotMaterial` for any other change.
 
 Assumptions are added without `--material`, and the baseline stays.
 

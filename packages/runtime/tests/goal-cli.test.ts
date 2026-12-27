@@ -178,12 +178,12 @@ describe("intent flags on the agent surface", () => {
           { id: "c2" },
           { id: "c3" },
         ],
-        baseline: "no baseline yet",
+        baseline: { rev: 1 },
       },
     })
   })
 
-  test("baseline records once per revision and a material change clears it", async () => {
+  test("baseline records once per revision and goes only with what it measured", async () => {
     await createGoal()
     const recorded = data(
       await agent(
@@ -216,13 +216,18 @@ describe("intent flags on the agent surface", () => {
       goal: { baseline: { summary: "p95 is 480ms" } },
     })
 
-    await agent("intent", "update", "--full", "--remove-criterion=c3", "--material")
+    await agent("intent", "update", "--criterion=memory stays flat", "--material")
+    await agent("intent", "update", "--remove-criterion=c3", "--material")
+    expect(data(await agent("intent", "show"))).toMatchObject({
+      goal: { baseline: { rev: 1, summary: "p95 is 480ms" } },
+    })
+    await agent("intent", "update", "--edit-criterion=c1=p99 latency drops", "--material")
     expect(data(await agent("intent", "show"))).toMatchObject({
       goal: { baseline: "no baseline yet" },
     })
     expect(
       data(await agent("intent", "baseline", "--summary=p95 is 470ms", "--evidence=b2")),
-    ).toMatchObject({ goal: { baseline: { rev: 2 } } })
+    ).toMatchObject({ goal: { baseline: { rev: 4 } } })
   })
 
   test("status shows the criteria and the assumption count; show prints the assumptions", async () => {
@@ -312,7 +317,10 @@ describe("--serves and acceptance", () => {
     expect(only.code).toBe(3)
     expect(only.stderr).toContain('goal criterion c1 "p95 latency of /search drops"')
     expect(only.stderr).not.toContain('criterion "parses"')
-    const closed = await close(id, evidence("1: ran it", "c1: p95 460ms", "tests: passed"))
+    const closed = await close(
+      id,
+      evidence("1: ran it", "goal criterion c1: p95 460ms", "tests: passed"),
+    )
     expect(data(closed)).toMatchObject({ accepted: true })
     expect(data(await hostCli(["assignment", "show", id, "--full"]))).toMatchObject({
       acceptance: {

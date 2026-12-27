@@ -136,23 +136,22 @@ describe("the branch mode refuses state paths", () => {
 })
 
 describe("changing the mode of a clone that has records", () => {
-  test("a clone with a state branch stays in branch mode", async () => {
-    const { dir } = await recordedIn("branch")
+  const records = async (dir: string, intent: string) =>
+    toon(await holy(dir, ["intent", "show", intent]))
 
-    const result = await holy(dir, ["state", "mode", "work"])
+  test("the records go with the mode, from the state branch and back, and the branch loses nothing", async () => {
+    const { dir, intent } = await recordedIn("branch")
+    const head = await sh(dir, ["git", "rev-parse", "holyagent/state"])
 
-    expect(result.code).toBe(3)
-    expect(result.stderr).toContain("StateModeRefused")
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "branch" })
-  })
+    expect(toon(await holy(dir, ["state", "mode", "local"]))).toMatchObject({ mode: "local" })
+    expect(await records(dir, intent)).toMatchObject({ id: intent })
+    expect(await sh(dir, ["git", "status", "--porcelain"])).toBe("")
+    expect(await sh(dir, ["git", "rev-parse", "holyagent/state"])).toBe(head)
+    toon(await holy(dir, ["intent", "update", intent], { status: "written while local" }))
 
-  test("records in the work tree cannot be moved onto the state branch", async () => {
-    const { dir } = await recordedIn("work")
-
-    const result = await holy(dir, ["state", "mode", "branch"])
-
-    expect(result.code).toBe(3)
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
+    expect(toon(await holy(dir, ["state", "mode", "branch"]))).toMatchObject({ mode: "branch" })
+    expect(await records(dir, intent)).toMatchObject({ id: intent, status: "written while local" })
+    expect(await stateFolder(dir)).not.toContain("intents")
   })
 
   test("a repository that tracks .holyagent can use the work mode but not the local one", async () => {
@@ -371,17 +370,16 @@ describe("local mode and files that git tracks under .holyagent", () => {
 })
 
 describe("changing the mode across work trees and under the lock", () => {
-  test("records in another linked work tree stop a move onto the state branch", async () => {
-    const { dir } = await recordedIn("work")
+  test("the records of every work tree move onto the state branch", async () => {
+    const { dir, intent } = await recordedIn("work")
     const other = join(await scratch(), "linked")
     await sh(dir, ["git", "worktree", "add", "-q", "-b", "other", other])
+    const second = await createIntent(other)
 
-    const result = await holy(other, ["state", "mode", "branch"])
+    expect(toon(await holy(other, ["state", "mode", "branch"]))).toMatchObject({ mode: "branch" })
 
-    expect(result.code).toBe(3)
-    expect(result.stderr).toContain("StateModeRefused")
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
-    expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
+    for (const id of [intent, second])
+      expect(toon(await holy(dir, ["intent", "show", id]))).toMatchObject({ id })
   })
 
   const holdLock = async (dir: string) => {

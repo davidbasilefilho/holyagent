@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { chmod, writeFile } from "node:fs/promises"
+import { chmod, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { fromGitPath } from "@holyagent/core/domain/paths.ts"
@@ -144,6 +144,41 @@ exit $code
       note: "already in sync with the remote",
     })
     expect(await head(remote)).toBe(await head(dir))
+  })
+
+  test("a session that stops with records on this machine only is told to send them, once", async () => {
+    const dir = await firstClone(await bareRemote())
+    const session = { CLAUDE_CODE_SESSION_ID: "session-a" }
+    const none = fakeGitHub({}).layer
+    const stop = async (session_id = "session-a") =>
+      (
+        await vcs(
+          dir,
+          ["hook", "stop-reminder"],
+          none,
+          {
+            session_id,
+            hook_event_name: "Stop",
+            stop_hook_active: false,
+            background_tasks: [],
+            session_crons: [],
+          },
+          session,
+        )
+      ).stdout
+    const intent = String(
+      toon(await vcs(dir, ["intent", "create"], none, { objective: "Ship the parser" }, session))
+        .id,
+    )
+
+    expect(await stop()).toContain("holyagent-cli state sync")
+    expect(await stop()).toBe("")
+    expect(await stop("session-of-other-work")).toBe("")
+
+    toon(await sync(dir))
+    await rm(join(await stateTree(dir), ".holyagent", "local", "reminders"), { recursive: true })
+    toon(await vcs(dir, ["intent", "use", intent], none, undefined, session))
+    expect(await stop()).toBe("")
   })
 
   test("a clone that never fetched the state branch takes it from the remote", async () => {

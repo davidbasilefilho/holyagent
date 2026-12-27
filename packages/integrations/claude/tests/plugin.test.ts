@@ -222,11 +222,12 @@ describe("the build of the plugin", () => {
     ).toEqual([])
   })
 
-  test("the wrapper is the one executable", async () => {
-    const wrapper = join(PLUGIN, "scripts", "holyagent")
-    expect(await isExecutable(wrapper)).toBe(true)
+  test("the wrappers are the only executables", async () => {
+    for (const name of ["holyagent", "holyagent-cli"])
+      expect(await isExecutable(join(PLUGIN, "scripts", name))).toBe(true)
     expect(generated.filter((file) => file.executable).map((file) => file.path)).toEqual([
       "packages/integrations/claude/dist/holyagent/scripts/holyagent",
+      "packages/integrations/claude/dist/holyagent/scripts/holyagent-cli",
     ])
   })
 
@@ -677,7 +678,7 @@ describe("agents", () => {
 
   test("each capability has exactly its tools: a reader cannot edit, an inspector can neither edit nor run commands, a writer and a visual agent edit and run commands, a visual agent also inspects through the visual MCP servers, and none can spawn agents, run workflows or message", () => {
     const reading = ["Read", "Bash", "WebSearch", "WebFetch", "Skill", "Monitor", "Grep", "Glob"]
-    const writing = ["Read", "Write", "Edit", "Bash", "Skill", "Monitor", "Grep", "Glob"]
+    const writing = [...reading, "Write", "Edit"]
     // An inspector reads and searches, loads skills and the deferred MCP tools, and names the MCP
     // servers it inspects renders through, and nothing else.
     const inspecting = ["Read", "Skill", "Grep", "Glob", "ToolSearch", ...VISUAL_MCP]
@@ -753,6 +754,8 @@ describe("agents", () => {
       "Bash",
       "Grep",
       "Glob",
+      "WebSearch",
+      "WebFetch",
     ]
     const effective = BUILTIN_TOOLS.filter(
       (tool) => !deniedTools("agents/holyagent.md").includes(tool),

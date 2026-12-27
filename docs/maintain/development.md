@@ -222,7 +222,7 @@ The files in `fixtures/t3/` do the same for T3 Code driving `pi --mode rpc`, and
 
 The hooks fix and check what you commit. `bun install` sets them up in this clone with `hk install --mise`. You need no hk of your own and no global hooks, but run `mise install` first.
 
-**Before a commit**, `hk.pkl` lints and formats the staged files and stages the fixes. Your unstaged work is put aside and comes back afterwards. Then it builds, and stages exactly the generated Claude, Codex and Pi files, deletions included. When the root `package.json` is staged, it also stages the version copies and `bun.lock`. A failing step stops the commit.
+**Before a commit**, `hk.pkl` lints and formats the staged files and stages the fixes. Your unstaged work stays where it is, so a file you staged in part is staged whole when it needs a fix. Then it builds from the work tree, unstaged sources included, and stages exactly the generated Claude, Codex and Pi files, deletions included. When the root `package.json` is staged, it also stages the version copies and `bun.lock`. A failing step stops the commit.
 
 **On the message**, the `commit-msg` hook applies the same rules as `holyagent-cli vcs commit` and checks the [title](#titles).
 
@@ -243,6 +243,8 @@ The hooks fix and check what you commit. `bun install` sets them up in this clon
 
 What HolyAgent tells a model is written in two steps. First a **requirement** says what the text must achieve. Then each **model family** gets its own wording, following its vendor's guidance.
 
+Before you add one, look at what the instructions already say and why it did not work. Often the fix is in the code or in the existing text, and a new rule only makes the rest harder to follow.
+
 To change an instruction:
 
 1. Edit the requirement in `packages/runtime/src/instructions/requirements/`. Each line is `- R-ID: text`, with an id used only once. When another file is affected too, point to it with `- See: R-ID`.
@@ -253,7 +255,7 @@ To change an instruction:
 
 The requirements have the same files and paths as a family, except `root-core.ts` and `guide.md`. The tests fail on a file that exists on one side only, on a requirement a family does not cover, and on an inherited file that repeats its base.
 
-`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` and `gemini-4`. `claude-5.6` inherits from `claude-5.5` and `gemini-4` from `gpt-6.2` (`FAMILY_BASES`), so their folders have only what differs. The `write-skills` skill in `.claude/skills/write-skills/` holds the part of each guide that concerns skills.
+`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` and `gemini-4`. `claude-5.6` inherits from `claude-5.5` and `gemini-4` from `gpt-6.2` (`FAMILY_BASES`), so their folders have only what differs.
 
 A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The two markers `<!-- materiality -->` and `<!-- design-core -->` stay until the build replaces them with shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
 
@@ -261,7 +263,25 @@ A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It
 
 A model picks a skill by its description, so read that as carefully as the skill. Descriptions are in `packages/runtime/src/instructions/skill-catalog.ts`, one source for every host. A good one says what the skill does and when to choose it, and sets it apart from a neighbor it could be confused with. Keep the procedure in the skill's body.
 
-After a change, build and compare the description in the packages of each host. The tests check that the text arrives, not that a model picks the right skill.
+After a change, build and compare the description in the packages of each host. The tests check that the text arrives, not that a model picks the right skill. To see that, try the description on the smallest model that will read it: a few requests that should load the skill, and a few close ones that should not.
+
+### Write a skill
+
+A skill follows the same rules as any other instruction (the `instruction-writing` skill) and the [Agent Skills format](https://agentskills.io/specification). The tests check the length of the description and the body, and that `SKILL.md` links every reference. What they cannot check:
+
+- The body works alone for the common case. What only some cases need goes in `references/`, linked with the condition to read it.
+- A step that needs an exact command gets it. Where several routes work, the skill gives the goal and leaves the route to the model.
+- Work that always runs the same way goes in `scripts/`, with error messages that say what to do.
+- A shared skill names no model. A rule for one family goes in that family's copy.
+
+The families differ in a few things, so the same rule can need another wording in each:
+
+| Topic        | Claude                                       | GPT                                              | Kimi, MiniMax and GLM                  |
+| ------------ | -------------------------------------------- | ------------------------------------------------ | -------------------------------------- |
+| Steps        | Exact only where a mistake is costly         | The result and its limits; steps if order counts | Numbered steps, spelled out            |
+| Asking       | Name the routine steps that need no approval | Do the authorized work, so approval comes last   | Their guides say nothing               |
+| Output shape | Concise already; ask for the shape you want  | GPT-6 leans to lists, 6.2 is concise already     | Count paragraphs or bullets, not words |
+| Examples     | Three to five, in `<example>` tags           | Their guides say nothing for skills              | One, for a style hard to describe      |
 
 ## The generated plugin
 

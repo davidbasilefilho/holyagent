@@ -196,7 +196,7 @@ describe("lease run", () => {
         stdin: Effect.fail(new StdinMissing({ reason: "none" })),
       }),
     )
-    expect(help.stdout).toContain("lease run [--first] <command>")
+    expect(help.stdout).toContain("-- <command>")
     expect(help.stdout).toContain("exit code")
   })
 })
