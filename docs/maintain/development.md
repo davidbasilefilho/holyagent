@@ -587,7 +587,7 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
    Only this keeps another branch, with its own copy of the workflow, from getting the secrets.
 
 6. **Let the App push to `dev` and `next`** in Settings, Rules, Rulesets, `HolyAgent dev protection` (27644379), Bypass list. Add the App and leave it on "Always allow". `next` needs the same rules: add it to that ruleset's target branches. Change nothing on `main`.
-7. **Let only the App create the tags of the ahead-of-time builds** in Rulesets, New tag ruleset: target `holyagent-aot-*`, turn on "Restrict creations", and add the App alone to the bypass list.
+7. **Let only the App create the tags of the ahead-of-time builds** in Rulesets, New tag ruleset: target `holyagent-aot-*` and `holyagent-aot-*/**/*`, turn on "Restrict creations", and add the App alone to the bypass list.
 8. **Leave** "Allow merge commits" and "Allow rebase merging" off.
 
 #### What you trust with it

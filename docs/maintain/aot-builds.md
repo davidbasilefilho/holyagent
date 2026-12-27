@@ -73,8 +73,8 @@ A push to `dev` or `main` that changes the scripts builds, records and publishes
 
 ## Who can publish a build, and what you trust
 
-- **The workflow**, on the protected branches `dev` and `main` only. So whoever can merge there decides what is built, as they decide what the plugin's scripts are. The job that publishes runs no code of the repository.
-- **The [reconcile App](development.md#set-up-the-reconcile-app).** Only it can create the tag of a build, and only `dev` and `main` get its key. Write access to the repository, or a stolen token with it, is not enough: an id can be worked out as soon as its scripts are in a pull request, but its tag cannot be taken first. Whoever has the key can.
+- **The workflow**, on the protected branches `dev` and `main` only. So whoever can merge there, or into `next`, which `dev` follows, decides what is built, as they decide what the plugin's scripts are. The job that publishes runs no code of the repository.
+- **The [reconcile App](development.md#set-up-the-reconcile-app).** Only it can create the tag of a build, and only `dev` and `main` get its key. An id can be worked out as soon as its scripts are in a pull request, but write access to the repository cannot take its tag first. It takes the App's key or a merge into one of those branches, which leaves a pull request to see but [needs no review today](development.md#what-you-trust-with-it).
 - **GitHub**, which runs the workflow, keeps the tag rules and serves the files. Administrators of the repository can change those rules.
 
 To check a published build, make it again on the same system from the same commit:
