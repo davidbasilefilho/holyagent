@@ -1540,6 +1540,7 @@ const T3_COVERAGE = {
     carriedBy: T3_FILE,
     phrase: "Each one is a thread of its own, started with `delegate_task`",
   },
+  "R-T3-THREADS": { carriedBy: T3_FILE, phrase: "settle a thread whose work is over" },
   "R-T3-RENDERS": { carriedBy: T3_FILE, phrase: "A visual change still needs its captures" },
 } as const satisfies Record<string, Coverage>
 
