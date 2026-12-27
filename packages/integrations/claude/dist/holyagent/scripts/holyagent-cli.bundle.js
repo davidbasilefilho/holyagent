@@ -5616,7 +5616,7 @@ var showHelp = (commands, agent, surface, profile, env, path = []) => {
     return toon({
       usage: path.length === 0 ? "holyagent-cli <command> [flags]" : `holyagent-cli ${path.join(" ")} --help`,
       commands: commands.map((command) => agentCommandHelp(command, words, detailed, inputHelp)),
-      ...path.length > 0 && !detailed ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] } : {},
+      ...path.length > 0 && !detailed && commands.length > 0 ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] } : {},
       ...path.length === 0 ? {
         notes: [
           "Run holyagent-cli help <command> for its flags.",

@@ -166,18 +166,19 @@ const renderRequirements = (intent: IntentRequirements, shown: number) =>
 /**
  * The context a session starts with: the takeover line and core of the root rules when given, a
  * fixed line that the objectives and ids are data, the status and, after a resume or compaction,
- * the Running rows of the reconcile result (not its `next` line, which is an instruction and the
- * rules already hold it), left out when nothing is Running, then the requirements of the Intent in
- * use when given and not empty, and last the {@link SESSION_REMINDER}. The static text comes first
- * and the state last, before the reminder. The state is narrowed (fewer rows, shorter objectives,
- * at last counts only) until the whole stays within {@link CONTEXT_BUDGET}; the requirements stay
- * whole while the status can still give way, and only then are cut to the first ones that fit, with
- * a note naming `holyagent-cli intent show`. The `cloud` text, when given, is static and follows
- * the core, and the setup `notice`, when given, follows that; both count against the budget.
- * `reminder` replaces the closing {@link SESSION_REMINDER} (an empty text leaves it out), so a
- * harness with its own reminder is sized against the text it actually delivers. It defaults to the
- * {@link SESSION_REMINDER} when `core` is given, a main thread that is not the root, and to none
- * for the root, whose prompt holds those rules.
+ * the Running rows of the reconcile result (neither carries its `next` line, which is an
+ * instruction and the rules already hold it), left out when nothing is Running, then the
+ * requirements of the Intent in use when given and not empty, and last the
+ * {@link SESSION_REMINDER}. The static text comes first and the state last, before the reminder.
+ * The state is narrowed (fewer rows, shorter objectives, at last counts only) until the whole stays
+ * within {@link CONTEXT_BUDGET}; the requirements stay whole while the status can still give way,
+ * and only then are cut to the first ones that fit, with a note naming `holyagent-cli intent show`.
+ * The `cloud` text, when given, is static and follows the core, and the setup `notice`, when given,
+ * follows that; both count against the budget. `reminder` replaces the closing
+ * {@link SESSION_REMINDER} (an empty text leaves it out), so a harness with its own reminder is
+ * sized against the text it actually delivers. It defaults to the {@link SESSION_REMINDER} when
+ * `core` is given, a main thread that is not the root, and to none for the root, whose prompt holds
+ * those rules.
  */
 export const sessionContext = (
   status: Readonly<Record<string, unknown>>,
@@ -197,12 +198,13 @@ export const sessionContext = (
     Array.isArray(reconcile?.running) && reconcile.running.length > 0
       ? reconcile.running
       : undefined
+  const { next: _next, ...data } = status
   const wanted = intent !== undefined && intent.requirements.length > 0 ? intent : undefined
   const build = ({ rows, chars, statusChars }: (typeof LADDER)[number], shown: number) =>
     [
       ...head,
       wanted === undefined ? DATA_NOTICE : `${DATA_NOTICE} ${REQUIREMENTS_NOTICE}`,
-      render("holyagent status", status, rows, chars, statusChars),
+      render("holyagent status", data, rows, chars, statusChars),
       ...(running === undefined
         ? []
         : [render("holyagent reconcile", { running }, rows, chars, statusChars)]),

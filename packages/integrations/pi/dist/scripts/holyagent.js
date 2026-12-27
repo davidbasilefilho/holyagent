@@ -36587,11 +36587,12 @@ var CONTEXT_BUDGET = 9400, SESSION_REMINDER = `Rules the core leaves out:
     ...notice === undefined ? [] : [notice]
   ];
   const running = Array.isArray(reconcile?.running) && reconcile.running.length > 0 ? reconcile.running : undefined;
+  const { next: _next, ...data } = status;
   const wanted = intent !== undefined && intent.requirements.length > 0 ? intent : undefined;
   const build = ({ rows, chars, statusChars }, shown) => [
     ...head,
     wanted === undefined ? DATA_NOTICE : `${DATA_NOTICE} ${REQUIREMENTS_NOTICE}`,
-    render("holyagent status", status, rows, chars, statusChars),
+    render("holyagent status", data, rows, chars, statusChars),
     ...running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars, statusChars)],
     ...wanted === undefined ? [] : [renderRequirements(wanted, shown)],
     ...reminder === "" ? [] : [reminder]
@@ -44071,7 +44072,7 @@ var init_hook = __esm(() => {
         const used = new Set([inUse?.id, ...touched.intents].filter((id) => id !== undefined));
         const others = otherOpenIntents(snapshot.project, snapshot.links, used);
         const now = new Date(yield* currentTimeMillis2).toISOString();
-        const reconcile = resumed ? reconcileRows(snapshot.project.assignments, wordsFor("claude", call.env), snapshot.project.intents) : undefined;
+        const reconcile = resumed ? reconcileRows(snapshot.project.assignments, wordsFor("claude", call.env)) : undefined;
         const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined;
         const requireShip = yield* requiresShip(call.env, call.root);
         const build = (listed) => sessionContext(statusFrom(snapshot, { requireShip }), core, reconcile, requirements, cloud, [notice, listed].filter((text) => text !== undefined).join(`
@@ -64369,7 +64370,7 @@ ${plainText(output.text)}
     return toon({
       usage: path.length === 0 ? "holyagent-cli <command> [flags]" : `holyagent-cli ${path.join(" ")} --help`,
       commands: commands.map((command) => agentCommandHelp(command, words, detailed, inputHelp)),
-      ...path.length > 0 && !detailed ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] } : {},
+      ...path.length > 0 && !detailed && commands.length > 0 ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] } : {},
       ...path.length === 0 ? {
         notes: [
           "Run holyagent-cli help <command> for its flags.",

@@ -39337,11 +39337,12 @@ var sessionContext = (status, core, reconcile, intent, cloud, notice, reminder =
     ...notice === undefined ? [] : [notice]
   ];
   const running = Array.isArray(reconcile?.running) && reconcile.running.length > 0 ? reconcile.running : undefined;
+  const { next: _next, ...data } = status;
   const wanted = intent !== undefined && intent.requirements.length > 0 ? intent : undefined;
   const build = ({ rows, chars, statusChars }, shown) => [
     ...head,
     wanted === undefined ? DATA_NOTICE : `${DATA_NOTICE} ${REQUIREMENTS_NOTICE}`,
-    render("holyagent status", status, rows, chars, statusChars),
+    render("holyagent status", data, rows, chars, statusChars),
     ...running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars, statusChars)],
     ...wanted === undefined ? [] : [renderRequirements(wanted, shown)],
     ...reminder === "" ? [] : [reminder]

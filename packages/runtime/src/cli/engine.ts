@@ -206,7 +206,7 @@ const showHelp = (
           ? "holyagent-cli <command> [flags]"
           : `holyagent-cli ${path.join(" ")} --help`,
       commands: commands.map((command) => agentCommandHelp(command, words, detailed, inputHelp)),
-      ...(path.length > 0 && !detailed
+      ...(path.length > 0 && !detailed && commands.length > 0
         ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] }
         : {}),
       ...(path.length === 0
