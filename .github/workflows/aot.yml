@@ -2,15 +2,19 @@ name: Ahead-of-time build
 
 # Builds the scripts of the Claude Code plugin ahead of time, once for each system. The tag
 # `holyagent-aot-<id>` records their checksums and its release holds them, where the id names the
-# JavaScript and the Bun they come from. A plugin that carries the same id downloads them by itself.
+# JavaScript, the Bun and the options they come from. A plugin that carries the same id downloads them by itself.
 # docs/maintain/aot-builds.md has the design.
+#
+# It runs on the two branches the plugin is installed from. They are also the only ones that get the
+# key of the GitHub App, and only that App may create the tag.
 on:
   push:
-    branches: [dev, next]
+    branches: [dev, main]
     # The scripts change exactly when what is compiled can, and mise.lock names the Bun.
     paths:
       - packages/integrations/claude/dist/holyagent/scripts/**
       - packages/integrations/claude/src/program.ts
+      - packages/integrations/claude/src/aot-source.ts
       - scripts/aot.ts
       - mise.lock
       - .github/workflows/aot.yml
@@ -19,7 +23,6 @@ on:
 permissions:
   contents: read
 
-# `dev` and `next` are usually pushed at one commit: the second run waits, then finds the record.
 concurrency:
   group: aot-${{ github.sha }}
   cancel-in-progress: false
@@ -28,7 +31,7 @@ jobs:
   source:
     if: >-
       github.repository == 'davidbasilefilho/holyagent' &&
-      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
       github.ref_protected
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -101,17 +104,17 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # Holds the write permission, so it checks out and runs nothing of the repository.
+  # Holds the App's token, so it checks out and runs nothing of the repository.
   release:
     needs: [source, compile]
+    environment: reconcile
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Two commits can have the same scripts, so the runs of one id take turns here too.
     concurrency:
       group: aot-release-${{ needs.source.outputs.id }}
       cancel-in-progress: false
-    permissions:
-      contents: write
+    permissions: {}
     steps:
       - name: Download the builds
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -119,9 +122,17 @@ jobs:
           pattern: aot-*-latest
           merge-multiple: true
           path: builds
+      # The token of the workflow cannot create the tag: any branch's own workflow has one.
+      - name: Mint the GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
       - name: Record the builds and publish them
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           ID: ${{ needs.source.outputs.id }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |

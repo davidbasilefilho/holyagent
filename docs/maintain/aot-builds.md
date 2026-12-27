@@ -34,12 +34,12 @@ Pi, Codex and the npm package always use their JavaScript, on Bun and on Node.
 
 ## Where a build is
 
-The scripts carry only the id of their build: the version of Bun and a hash of the JavaScript that is compiled. `mise run build` works it out each time, so it always fits the scripts and nobody has to update it. One build holds every script, because they share most of their code.
+The scripts carry only the id of their build: the version of Bun and a hash of the JavaScript and the options it is compiled with. `mise run build` works it out each time, so it always fits the scripts and nobody has to update it. One build holds every script, because they share most of their code.
 
 | Step       | Where                                                                               | Why                                                                                                                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Built      | `.github/workflows/aot.yml`, on Linux x64, macOS arm64 and Windows x64              | Bun compiles only for the system it runs on. These are the systems the other checks run on                                                                                    |
-| Recorded   | `builds.json` in the tag `holyagent-aot-<id>`                                       | It holds the checksums. The repository lets nobody change or delete a tag named `holyagent-*`, so the first record of an id is the only one                                   |
+| Recorded   | `builds.json` in the tag `holyagent-aot-<id>`                                       | It holds the checksums. Only the reconcile App can create a tag named `holyagent-aot-*`, and nobody can change or delete one, so the first record of an id is the only one    |
 | Published  | The GitHub release of the same tag, as `<system>.aot.gz`                            | About 10 MB for each system is too much for Git, the plugin or the npm package. A file that is replaced later no longer matches the record, and is refused                    |
 | Downloaded | By `scripts/aot-fetch.js`, which `session-start` starts                             | It is a process of its own that no hook waits for. It runs once for each session, and downloads only when the build or its record on disk is missing or damaged               |
 | Stored     | `aot/` in the plugin's data folder, `~/.claude/plugins/data/<plugin>-<marketplace>` | An update replaces the plugin's folder but keeps this one                                                                                                                     |
@@ -63,17 +63,19 @@ bun "<plugin>/scripts/aot-fetch.js" "<data folder>/aot"
 
 ## How a build is published
 
-A push to `dev` or `next` that changes the scripts builds, records and publishes by itself, in about the time of a compile. There is nothing to commit. Until it is done, and when it fails, the plugin runs as JavaScript.
+A push to `dev` or `main` that changes the scripts builds, records and publishes by itself, in about the time of a compile. There is nothing to commit. Until it is done, and when it fails, the plugin runs as JavaScript.
 
-**Runs do not get in each other's way.** `dev` and `next` are usually pushed at the same commit: the second run waits for the first, finds the build and stops. When two runs do record the same id, GitHub refuses the second tag and that run uses the first record.
+**`dev` and `main` are the branches the plugin is installed from**, so a build exists for each version people run. A change that is only on `next` gets its build when it reaches one of them. A release usually has the scripts `dev` had, so the run on `main` finds the build and stops.
+
+**Runs do not get in each other's way.** When two runs do record the same id, GitHub refuses the second tag and that run uses the first record.
 
 **When a run stops halfway, rerun it.** It keeps the record that is there and uploads only the programs that are missing or damaged, after comparing its own with the record. The same JavaScript gives the same bytes on the same system, so they normally match. If they do not, the run fails and uploads nothing: rerun the `release` job of the run that made the record, whose files GitHub keeps for 90 days unless the repository sets another time. The message of the tag's commit names that run.
 
 ## Who can publish a build, and what you trust
 
-- **The workflow**, on the protected branches `dev` and `next` only. So whoever can merge there decides what is built, as they decide what the plugin's scripts are. The job that can write runs no code of the repository.
-- **Anyone who can write to the repository.** They cannot change a record, but they can create the tag of an id before the workflow does, with a program of their own. The workflow then finds a complete build and does not notice. An id can be worked out as soon as its scripts are in a pull request.
-- **GitHub**, which runs the workflow, keeps the tag rule and serves the files. Administrators of the repository can change that rule.
+- **The workflow**, on the protected branches `dev` and `main` only. So whoever can merge there decides what is built, as they decide what the plugin's scripts are. The job that publishes runs no code of the repository.
+- **The [reconcile App](development.md#set-up-the-reconcile-app).** Only it can create the tag of a build, and only `dev` and `main` get its key. Write access to the repository, or a stolen token with it, is not enough: an id can be worked out as soon as its scripts are in a pull request, but its tag cannot be taken first. Whoever has the key can.
+- **GitHub**, which runs the workflow, keeps the tag rules and serves the files. Administrators of the repository can change those rules.
 
 To check a published build, make it again on the same system from the same commit:
 

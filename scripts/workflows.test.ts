@@ -108,7 +108,6 @@ describe("the workflows", () => {
       )
     })
     expect(grants.sort()).toEqual([
-      ".github/workflows/aot.yml#release:contents",
       ".github/workflows/dev.yml#prerelease:contents",
       ".github/workflows/dev.yml#publish:id-token",
       ".github/workflows/pr.yml#reconcile:id-token",
@@ -1126,15 +1125,27 @@ describe("validation.yml", () => {
 })
 
 describe("aot.yml", () => {
-  test("publishes only from protected dev or next, in a job that runs no code of the repository", () => {
+  test("publishes only from protected dev or main as the App, in a job that runs no code of the repository", () => {
     const jobs = parse(".github/workflows/aot.yml")["jobs"] as Record<
       string,
-      { if?: string; needs?: unknown; steps: Array<{ uses?: string; run?: string }> }
+      {
+        if?: string
+        needs?: unknown
+        environment?: string
+        permissions?: unknown
+        steps: Array<{ uses?: string; run?: string; env?: Record<string, string> }>
+      }
     >
     // The other jobs wait for this one, so its condition holds for them.
     const condition = (jobs["source"]?.if ?? "").replaceAll(/\s+/g, " ")
     expect(condition).toBe(
-      "github.repository == 'davidbasilefilho/holyagent' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') && github.ref_protected",
+      "github.repository == 'davidbasilefilho/holyagent' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.ref_protected",
+    )
+    // The tag rule lets only the App create the tag, and the environment gives its key to these
+    // two branches alone.
+    expect(jobs["release"]).toMatchObject({ environment: "reconcile", permissions: {} })
+    expect(jobs["release"]?.steps.at(-1)?.env?.["GH_TOKEN"]).toBe(
+      "${{ steps.app-token.outputs.token }}",
     )
     expect(jobs["compile"]?.needs).toBe("source")
     expect(jobs["release"]?.needs).toEqual(["source", "compile"])
