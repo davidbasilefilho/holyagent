@@ -2399,23 +2399,35 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CATCHUP-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase: "Use when the user asks to catch up on, resume or check in on earlier work",
+    phrase: "Use at any sign that the user wants to know how the work stands",
   },
-  "R-CATCHUP-BATCH": {
+  "R-CATCHUP-SCOPE": {
     section: "skills/catch-up/SKILL.md",
-    phrase: "Ask which ones to close",
+    phrase: "A general one",
   },
   "R-CATCHUP-MATTERS": {
     section: "skills/catch-up/SKILL.md",
-    phrase: "from the repository and the host, not from memory of the task",
+    phrase: "from the repository and the host, not from memory of the task or its date",
   },
   "R-CATCHUP-DROP": {
     section: "skills/catch-up/SKILL.md",
-    phrase: "Close each listed pull request that is still open and that the task opened",
+    phrase: "Close it yourself when the evidence is there",
   },
   "R-CATCHUP-CONTINUE": {
     section: "skills/catch-up/SKILL.md",
-    phrase: "under these four labels",
+    phrase: "Take up what can move now, the most urgent first",
+  },
+  "R-UPDATE-TRIGGER": {
+    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
+    phrase: "Use when the user wants HolyAgent itself updated",
+  },
+  "R-UPDATE-RECORD": {
+    section: "skills/update/SKILL.md",
+    phrase: "A new session has to be able to go on from it alone",
+  },
+  "R-UPDATE-CLOSE": {
+    section: "skills/update/SKILL.md",
+    phrase: "Settle each session whose record you checked",
   },
   "R-CLOUD-CHECKOUT": {
     section: "skills/version-control/SKILL.md",
@@ -3023,10 +3035,6 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       section: "root/recover-work.md",
       phrase: "Leave the others until the requested work is done",
     },
-    "R-CATCHUP-DROP": {
-      section: "skills/catch-up/SKILL.md",
-      phrase: "ask through AskUserQuestion before you close a pull request or remove a worktree",
-    },
     "R-METHODS": {
       section: "specialist/conduct.md",
       phrase: "the files the brief names under Method",
@@ -3046,10 +3054,6 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-DESIGN-CRITIQUE": {
       section: "design-core/core.md",
       phrase: "an entry for each axis the change can affect",
-    },
-    "R-CATCHUP-CONTINUE": {
-      section: "skills/catch-up/SKILL.md",
-      phrase: "for someone who has not seen the work, under these four labels",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",

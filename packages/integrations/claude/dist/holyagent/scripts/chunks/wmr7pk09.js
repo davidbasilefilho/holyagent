@@ -13,7 +13,7 @@ import {
 import {
   launchedAgent,
   hostInstructions
-} from "./6n9wvenx.js";
+} from "./791caw8x.js";
 import {
   version
 } from "./b22h60wr.js";
@@ -84,7 +84,7 @@ class InstructionsError extends TaggedError("InstructionsError") {
 
 var SKILL_DESCRIPTIONS = {
   babysit: "Use right after a pull request is opened or updated or a pushed commit starts its checks, when it is time to merge it, and to take over a pull request someone else opened, without waiting to be asked. Brings the pull request to merge-ready, following its automated checks and reviews, with credit to its author when it is someone else's. It merges only when that is authorized, then confirms that the merge produced what was expected, such as a release or package. Not for opening the pull request, which is version-control, or for running tests while the change is still being written.",
-  "catch-up": 'Use when the user asks to catch up on, resume or check in on earlier work, a task or a pull request ("catch me up", "where did we leave off", "what happened to this"), or to go through old pull requests, issues and Intents together and list what to close. Checks whether the work still matters (its own pull request merged or closed, the problem already fixed on the default branch, someone else further along), then drops it, cleaning up only the branches, worktrees and pull requests HolyAgent recorded for its Intent, or continues it, updated against its base with a summary of what it is, where it stands, what is left and the next step. It authorizes no other destructive step, and branches stay unless the user asks to delete them.',
+  "catch-up": 'Use at any sign that the user wants to know how the work stands, settle what was left behind or go on with it, in any words ("catch me up", "I am back", "what is left?", "let us go on", "what happened to this?"), for one piece of work or for all of it. Reads the state HolyAgent keeps and compares each open Intent, pull request, patch and issue of the user with the repository, closes what already landed or was replaced, with the evidence, brings the records up to date and goes on with the rest. It authorizes no other destructive step: branches stay unless the user asks to delete them, and work of someone else, or that the user told you to stop, is left alone.',
   "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, task flow and friction, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
   "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
   hillclimb: 'Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target or a request to make something better (faster, smaller, clearer, nicer to use), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user, and when code has to be cleaned up (AI slop, redundant tests). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
@@ -94,6 +94,7 @@ var SKILL_DESCRIPTIONS = {
   orchestration: "Use before drafting or dispatching the first Assignment of a piece of work, and when planning parallel writers or a fan-out, choosing a route, agent, effort or reviewer, judging a contested finding, writing a workflow script on a host that offers one, running the first full gate of a change in a repository with no CI, or when the user states a limit that holds for the project and not only this task. Holds what an Assignment and its brief carry, the dispatch, record and close steps, the Assignment lifecycle, the order of work, review rounds, evidence arbitration, the workflow script rules, the gates without CI and how to record a project limit. Not for other direct work, which needs only the root's own rules.",
   "state-mode": "Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.",
   "tui-design": "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, task flow and friction, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
+  update: "Use when the user wants HolyAgent itself updated to a newer version, in any words, or its sessions moved to a version already installed. Writes the open work of every session that uses HolyAgent into the state, checks it, updates HolyAgent, settles or archives those sessions as each interface allows, and says which projects to open again. Not for updating a project's dependencies or other programs, for HolyAgent's settings, which are setup, or for going on with the work afterwards, which is catch-up.",
   "version-control": "Use before creating a branch or worktree, committing, pushing, opening or updating a pull request, merging, or planning a stack of pull requests: the work up to an open pull request, and the method to merge it once the merge is authorized. Holds the commit and pull request mechanics and text, the branch, worktree and stack plan, the branch-name fallback and the merge method. It authorizes nothing: merging, force-pushing and pushing to the base, default or a protected branch need the user's explicit approval, and branches stay unless the user asks to delete one. Once the pull request is open, babysit drives it through its checks and reviews to the merge.",
   "web-design": "Use when building, changing, polishing or reviewing a website or web app: page layout, composition, distribution and spacing, responsive behavior, components, forms, navigation, task flow and friction, interactivity, optimistic and reactive data, semantics and accessibility for keyboard, pointer and screen reader, including a request to improve any of these. Holds the web checklist and the named quality axes a visual iteration judges, on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
 };
@@ -184,7 +185,7 @@ var OWNED_SKILLS = [
   },
   {
     name: "catch-up",
-    when: "the user asks to catch up on, resume or check in on earlier work, a task or a pull request",
+    when: "the user wants to know how earlier work stands, settle what was left behind or go on with it, in any words",
     kinds: []
   },
   {
@@ -242,6 +243,11 @@ var OWNED_SKILLS = [
     name: "desktop-design",
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+    kinds: []
+  },
+  {
+    name: "update",
+    when: "the user wants HolyAgent itself updated, in any words",
     kinds: []
   },
   {
@@ -324,54 +330,51 @@ If the turn cannot continue, use only authorized durable monitoring actually ava
     content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/catch-up/SKILL.md; edit the source and rebuild.
 name: catch-up
-description: "Use when the user asks to catch up on, resume or check in on earlier work, a task or a pull request (\\"catch me up\\", \\"where did we leave off\\", \\"what happened to this\\"), or to go through old pull requests, issues and Intents together and list what to close. Checks whether the work still matters (its own pull request merged or closed, the problem already fixed on the default branch, someone else further along), then drops it, cleaning up only the branches, worktrees and pull requests HolyAgent recorded for its Intent, or continues it, updated against its base with a summary of what it is, where it stands, what is left and the next step. It authorizes no other destructive step, and branches stay unless the user asks to delete them."
+description: "Use at any sign that the user wants to know how the work stands, settle what was left behind or go on with it, in any words (\\"catch me up\\", \\"I am back\\", \\"what is left?\\", \\"let us go on\\", \\"what happened to this?\\"), for one piece of work or for all of it. Reads the state HolyAgent keeps and compares each open Intent, pull request, patch and issue of the user with the repository, closes what already landed or was replaced, with the evidence, brings the records up to date and goes on with the rest. It authorizes no other destructive step: branches stay unless the user asks to delete them, and work of someone else, or that the user told you to stop, is left alone."
 ---
 
 # Catch up
 
-This skill reads where earlier work stands, decides whether it still matters, and then drops it or continues it. The user's request to catch up on, resume or check in on the work is their ask for the clean-up under Drop, and for nothing beyond it: your root rules still decide every other push, merge and destructive step, and branches stay unless the user asks to delete them.
+This skill takes earlier work up again from HolyAgent's state: it finds out what became of each piece, closes what is finished, brings the records up to date and goes on with the rest. The user's request, in whatever words, is their ask for all of that and for nothing beyond it: your root rules still decide every push, merge and destructive step.
+
+Take the scope from the request. One piece of work named or meant: that one. A general one ("catch me up", "I'm back", "let's go on"): everything open in the project. A question that only asks where things stand ("what happened to this?") gets its answer first; then go on with the rest, unless the user only wanted to know or told you to stop.
+
+## Read the state
+
+Run \`holyagent-cli state sync\`, then \`holyagent-cli intent list\`, and read the status of each open Intent in scope with \`holyagent-cli intent show <id>\`, which also lists the branches and pull requests it recorded. Add the user's own open pull requests, patches and issues that no Intent holds, and join what is about the same work. Where a record lacks something the work needs, read the conversation it came from when the host lets you.
 
 ## Does it still matter?
 
-Decide from the repository and the host, not from memory of the task. \`holyagent-cli intent show\` lists the branches and pull requests this Intent recorded; start there, and fetch before reading any branch. The work has stopped mattering when any of these holds:
+Decide from the repository and the host, not from memory of the task or its date. Fetch before reading any branch. The work is finished when one of these holds:
 
 - Its own pull request is merged or closed (\`gh pr view <number> --json state,mergedAt,closedAt\`).
 - The problem is already fixed on the default branch: the commits or the behavior the task set out to produce are there, and the check that showed the problem now passes.
-- Someone else is further along: a pull request or branch of theirs (\`gh pr list --search <terms>\`) covers the same change and is open or merged.
+- Something replaced it: a later Intent, or a pull request or branch of someone else (\`gh pr list --search <terms>\`), covers the same change and is open or merged.
 
-Report what the check found in a line or two, with its evidence (the pull request state, the commit, the other pull request's link), then take the matching path. A check that settles nothing continues the work, since dropping needs evidence.
+Work that none of these settles goes on. Leave alone, and say so, what the user told you to stop or parked, what waits for their answer, and what another live session may be doing (recent activity suggests it).
 
-## Many at once
+## Close what is finished
 
-When the user asks to go through old work in general (old pull requests, issues, Intents, or all of them), list it all before changing anything:
+Close it yourself when the evidence is there, with the reason and its link on each. Ask through the host's native question tool only about what looks finished and has no evidence, all in one question.
 
-1. Collect the open pull requests, the open issues and the open Intents (\`holyagent-cli intent list\`) of the repository. Join the ones about the same work into one item.
-2. Check each item as under "Does it still matter?". An old date alone is no reason to close anything.
-3. Give the user one list with what each item is, whether you would close it or keep it, and the reason with its evidence. Put the ones to close first. Leave an item you could not settle open and say what is missing.
-4. Ask which ones to close, through the host's native question tool. Close only what the answer names, and give the reason on each: a comment on the pull request or issue, \`--reason\` on the Intent. For an item HolyAgent recorded, follow Drop with that answer as the user's words.
-5. Someone else's pull request or issue is closed only when the answer names it. Branches stay.
-
-## Drop
-
-The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests \`intent show\` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it needs the user's own request.
-
-1. Close each listed pull request that is still open and that the task opened, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). A pull request the task only took over from someone else belongs to its author: leave it open.
-2. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it.
+1. Close each pull request, patch or issue of the user's that is still open, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). Someone else's, one the task only took over included, stays open unless the user names it.
+2. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it. An unrecorded branch, stash or worktree stays.
 3. Delete a branch only when the user asked for it, local or remote. Where the work left branches that are worth removing, suggest it with the reason and the risk, as your root rules say, and remove them only on a yes.
-4. Settle the Intent with \`holyagent-cli intent close --reason "<why it was dropped, with the evidence>"\`, adding \`--cancel "<reason>"\` when Assignments are still open.
+4. Settle the Intent with \`holyagent-cli intent close <id> --reason "<why, with the evidence>"\`, adding \`--cancel "<reason>"\` when Assignments are still open.
 
-## Continue
+## Update the records
 
-The work still matters. Update the task's branch against its base the way the repository does, which is normally a merge of the base into the branch and never a rewrite of published history without the user's approval; the \`version-control\` skill holds the merge and push rules. Work in the task's own worktree, and in a cloud session never in the primary checkout. Rerun the check that proves the task, so the summary reports what the update changed.
+Correct what is out of date in the Intents that stay open, and add what they lack: the requirements, what landed, the limits, the next action. Then run \`holyagent-cli state sync\` again.
 
-Then give a summary for someone who has not seen the work, under these four labels:
+## Go on
 
-- What it is: the work, in one sentence.
-- Where it stands: the branch, the pull request and its checks and reviews, and what the update brought in.
-- What is left: the remaining steps.
-- Next step: the one to take now.
+Take up what can move now, the most urgent first (the earliest release, then the latest activity), without asking which. Update its branch against its base the way the repository does, which is normally a merge of the base into the branch and never a rewrite of published history without the user's approval; the \`version-control\` skill holds the merge and push rules. Work in the task's own worktree, and in a cloud session never in the primary checkout. Rerun the check that proves the task, then take its next step, unless that step needs the user's decision.
 
-Take that step unless it needs the user's decision first, in which case ask for it through the host's native question tool.
+Before you start, say in a line or two what you closed and what you took up. The final report is for someone who has not seen the work:
+
+- Closed: each piece and why.
+- Going on: what the work is, where it stands and its next step.
+- Waiting for you: each decision or access, and what it holds up.
 `
   },
   {
@@ -1778,6 +1781,50 @@ Capture text frames (with and without escapes) and image frames at 80\xD724 and 
 - piped output.
 
 Also capture a resize, the help view, the error view, each menu or dialog open and a few-state setting before and after one press of its key.
+`
+  },
+  {
+    path: "skills/update/SKILL.md",
+    content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/update/SKILL.md; edit the source and rebuild.
+name: update
+description: "Use when the user wants HolyAgent itself updated to a newer version, in any words, or its sessions moved to a version already installed. Writes the open work of every session that uses HolyAgent into the state, checks it, updates HolyAgent, settles or archives those sessions as each interface allows, and says which projects to open again. Not for updating a project's dependencies or other programs, for HolyAgent's settings, which are setup, or for going on with the work afterwards, which is catch-up."
+---
+
+# Update HolyAgent
+
+A session keeps the HolyAgent it started with, so an update means new sessions. This skill updates HolyAgent with no work lost on the way: it writes the open work of every session into the state, checks it, updates, and closes the sessions it wrote down. The user's request to update is their ask for these steps and for nothing beyond them. When they only want to know whether there is a new version, run \`holyagent doctor\` and answer.
+
+## Find the sessions
+
+List the sessions that use HolyAgent in every project, the stopped ones included, with what the host offers: in T3 Code \`t3_thread_list\` with \`allProjects\`, page by page; elsewhere the host's own list of sessions or agents. Where it offers none, work with this session and the open Intents, and tell the user which sessions you cannot see. Keep the ones with work open: a request not finished, code not pushed, a pull request being followed, a question waiting.
+
+## Write down each one's work
+
+The record goes to the project the session worked in: run \`holyagent-cli\` from that project's folder and follow the \`state-mode\` skill. A new session has to be able to go on from it alone, so it holds:
+
+- each request as its points, not quoted, with its limits and the decisions taken;
+- what is done, and the code that is not pushed, by branch;
+- the pull requests the session followed, because closing it ends that;
+- the next step, what waits for the user, and whether they told it to stop.
+
+Ask a session that is working to finish its current step, write its own record and end its turn. For a stopped one, read its conversation and write the record yourself, without waking it.
+
+## Check, then update
+
+1. Compare each record with the end of its conversation, and correct what is missing. Run \`holyagent-cli state sync\` in each project that keeps its state on a branch.
+2. Update with the command of each host in use: \`holyagent update\` for Pi and the global commands, \`claude plugin update holyagent@holyagent --scope <its scope>\` for Claude Code, and \`npm install -g holyagent@<channel>\` followed by \`holyagent setup agy\` or \`holyagent setup codex\` for those two. Keep the release channel the user has. A cloud session gets its version from the environment, so there a new session is the update.
+3. Confirm the new version with \`holyagent doctor\`. When the update fails, close no session, and report the failed line with its fix.
+
+## Close the sessions
+
+Settle each session whose record you checked, the way its interface allows: \`t3_thread_organize\` with \`settle\` in T3 Code, archive where that exists. That keeps the conversation and can be undone; never delete one. Where the interface has neither, name the ones the user can close.
+
+Leave open, and say why, a session whose record failed, one with a command running and one that waits for the user's answer. This session closes last, after its report.
+
+## Report
+
+Say which version is installed now, then list each project with its open work and what waits for the user, and the sessions left open. End by saying that the work goes on in a new session in each project, and that asking it to take things up again is enough, because the \`catch-up\` skill starts from the state. Ask through the host's native question tool only what one of these steps could not settle.
 `
   },
   {

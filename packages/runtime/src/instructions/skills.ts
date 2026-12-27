@@ -395,7 +395,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "catch-up",
-    when: "the user asks to catch up on, resume or check in on earlier work, a task or a pull request",
+    when: "the user wants to know how earlier work stands, settle what was left behind or go on with it, in any words",
     kinds: [],
   },
   {
@@ -453,6 +453,11 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "desktop-design",
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+    kinds: [],
+  },
+  {
+    name: "update",
+    when: "the user wants HolyAgent itself updated, in any words",
     kinds: [],
   },
   {
@@ -523,7 +528,9 @@ const foreignSkills = (name: string): RegExp => {
   const names = OWNED_SKILLS.filter((entry) => entry.name !== name && entry.standalone !== own).map(
     (entry) => entry.name,
   )
-  return new RegExp(`\\b(?:${names.join("|")})\\b`)
+  // "update" is an everyday word, so only its form as a name in code marks counts.
+  const words = names.map((other) => (other === "update" ? "`update`" : `\\b${other}\\b`))
+  return new RegExp(words.join("|"))
 }
 
 /**
