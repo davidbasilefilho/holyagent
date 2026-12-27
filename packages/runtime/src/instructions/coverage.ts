@@ -2408,7 +2408,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CATCHUP-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase: "Use when the user asks to catch up on, resume or check in on earlier work",
+    phrase: "Use when the user comes back to earlier work",
   },
   "R-CATCHUP-BATCH": {
     section: "skills/catch-up/SKILL.md",
