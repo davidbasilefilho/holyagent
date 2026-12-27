@@ -28,6 +28,7 @@ import {
   LaunchEffort
 } from "./chunks/rrgqeb93.js";
 import {
+  TRACKED_STATE_PATHSPEC,
   stateDirectory,
   hillclimbsFolder,
   hillclimbFile,
@@ -112,7 +113,9 @@ import {
   fetchRemoteBranch,
   commitState,
   resolveState,
+  requireRepository,
   readStateMode,
+  readStateBranch,
   sessionOf,
   IMMUTABLE_INTENT_FIELDS,
   branchesOf,
@@ -150,8 +153,11 @@ import {
   use,
   gitLive,
   gitMaybe,
+  repoSlug,
   IDENTITY_USAGE,
+  GitHub,
   githubLive,
+  decodeAnswer,
   commit,
   identity,
   pr,
@@ -189,7 +195,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/0pam1jme.js";
+} from "./chunks/abk25gew.js";
 import {
   DEFAULT_CONFIG,
   AGENT_HOSTS,
@@ -322,6 +328,7 @@ import {
   timeoutOrElse,
   raceFirst,
   filterOrFail,
+  match2,
   provide,
   provideService,
   acquireUseRelease,
@@ -1640,7 +1647,7 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen(function* () 
 }).pipe(provide(call.vcs)) : succeed3(undefined);
 
 var USAGES = {
-  stateMode: "state mode [branch|work|local] [--scope user|clone]",
+  stateMode: "state mode [branch|work|local] [--choose] [--scope user|clone]",
   stateBranch: "state branch [name] [--scope user|clone]",
   intentClose: "intent close --reason <text> [--cancel <reason>]",
   record: "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort low|medium|high|xhigh|max] | --failed)",
@@ -2742,7 +2749,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/yqe89cdh.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/0v6svcpy.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4541,6 +4548,211 @@ var SETUP_STATUS = {
   run: ({ env, cwd }) => promise(() => import("./chunks/5eh8mytv.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
+import { readdir as readdir3 } from "fs/promises";
+import { join as join8 } from "path";
+var RepoInfo = Struct({
+  fork: Boolean2,
+  permissions: optionalKey(Struct({ admin: optionalKey(Boolean2) }))
+});
+var NONINTERACTIVE = {
+  GIT_TERMINAL_PROMPT: "0",
+  GIT_ASKPASS: "",
+  GCM_INTERACTIVE: "never",
+  SSH_ASKPASS_REQUIRE: "never"
+};
+var LOCAL_HOSTS = new Set(["github.com", "127.0.0.1", "localhost"]);
+var classifyOrigin = (raw) => {
+  const text = raw?.trim() ?? "";
+  if (text === "")
+    return { kind: "none" };
+  if (/^file:\/\//i.test(text) || /^[a-z]:[\\/]/i.test(text) || /^[./\\]/.test(text))
+    return { kind: "local" };
+  const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?([^/:]+)(?::\d*)?(?:\/.*)?$/i.exec(text);
+  const scp = scheme === null ? /^(?:[^/@:]+@)?([^/:]+):(?!\/\/)/.exec(text) : null;
+  if (scheme === null && scp === null)
+    return { kind: "local" };
+  const host = (scheme?.[1] ?? scp?.[1] ?? "").toLowerCase();
+  const slug = LOCAL_HOSTS.has(host) ? repoSlug(text) : undefined;
+  return slug === undefined ? { kind: "remote", host } : { kind: "github", slug };
+};
+var checkOwnership = (origin) => {
+  if (origin.kind === "none")
+    return succeed3({ status: "owned", detail: "no origin remote" });
+  if (origin.kind === "local")
+    return succeed3({ status: "owned", detail: "origin is a local path" });
+  if (origin.kind === "remote")
+    return succeed3({
+      status: "unknown",
+      detail: `origin is on ${origin.host}; ownership cannot be verified automatically`
+    });
+  const { slug } = origin;
+  return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(flatMap((answer) => decodeAnswer(RepoInfo, `GET repos/${slug}`, answer)), match2({
+    onFailure: (error) => ({
+      status: "unknown",
+      detail: `could not verify ownership of ${slug} (${error.reason})`
+    }),
+    onSuccess: (repo) => {
+      if (repo.fork)
+        return { status: "unowned", detail: `${slug} is a fork` };
+      if (repo.permissions?.admin === true)
+        return { status: "owned", detail: `you administer ${slug}` };
+      if (repo.permissions?.admin === false)
+        return { status: "unowned", detail: `you do not own ${slug}` };
+      return {
+        status: "unknown",
+        detail: `could not verify ownership of ${slug} (no permissions in answer)`
+      };
+    }
+  }));
+};
+var hasRemoteStateBranch = (top, env, origin, branch) => {
+  if (origin.kind === "none")
+    return succeed3(false);
+  return gen(function* () {
+    const fetched = yield* git(top, env, [
+      "show-ref",
+      "--verify",
+      "--quiet",
+      `refs/remotes/origin/${branch}`
+    ]);
+    if (fetched.code === 0)
+      return true;
+    const remote = yield* git(top, { ...NONINTERACTIVE, ...env }, [
+      "ls-remote",
+      "--exit-code",
+      "origin",
+      `refs/heads/${branch}`
+    ]);
+    return remote.code === 0;
+  });
+};
+var isGuidance = (name, root) => {
+  const lower = name.toLowerCase();
+  return root && (lower === "agents.md" || lower === "claude.md") || lower === "contributing" || lower.startsWith("contributing.");
+};
+var scanDir = (dir, prefix, root) => tryPromise({
+  try: () => readdir3(dir, { withFileTypes: true }),
+  catch: () => {
+    return;
+  }
+}).pipe(map3((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed(() => []));
+var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join8(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
+var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
+var unsettledOptions = (branch, cloud, flag) => [
+  {
+    option: `Separate branch (${branch})`,
+    leadsTo: `Shared state worktree on ${branch}, synced with \`state sync\` from every session (cloud included); never on work branches.`,
+    command: `holyagent-cli state mode branch${flag}`
+  },
+  {
+    option: "Separate branch (other name)",
+    leadsTo: "Same as above on a branch name the user chooses.",
+    command: `holyagent-cli state branch <name>${flag} && holyagent-cli state mode branch${flag}`
+  },
+  {
+    option: "Committed with the work (work)",
+    leadsTo: "Lives in .holyagent/ and `vcs commit` stages changes with work commits.",
+    command: `holyagent-cli state mode work${flag}`
+  },
+  ...cloud ? [] : [
+    {
+      option: "Local only (local)",
+      leadsTo: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed.",
+      command: `holyagent-cli state mode local${flag}`
+    }
+  ]
+];
+var chooseStateMode = (cwd, env, explicitScope) => gen(function* () {
+  const { top } = yield* requireRepository(cwd, env);
+  const view = yield* readStateMode(top, env);
+  const { branch } = yield* readStateBranch(top, env);
+  if (view.configured)
+    return {
+      kind: "configured",
+      view,
+      signal: `already configured in ${view.source}`,
+      ...view.mode === "branch" ? { next: "Run `holyagent-cli state sync` to bring in any remote records." } : {}
+    };
+  const originRan = yield* git(top, env, ["remote", "get-url", "origin"]);
+  const origin = classifyOrigin(originRan.code === 0 ? originRan.stdout : undefined);
+  const scope = explicitScope ?? (origin.kind === "none" ? "clone" : "user");
+  const flag = flagFor(explicitScope, origin);
+  const cloud = inCloudSession(env);
+  const [ownership, trackedRan] = yield* all([
+    checkOwnership(origin),
+    git(top, env, ["ls-files", "-z", "--", ...TRACKED_STATE_PATHSPEC])
+  ]);
+  const tracked = trackedRan.code === 0 && trackedRan.stdout.length > 0;
+  if (ownership.status === "unowned") {
+    if (!tracked)
+      return { kind: "record", mode: "local", scope, signal: ownership.detail };
+    return {
+      kind: "ask",
+      view,
+      signal: `${ownership.detail} and git already tracks .holyagent/ state, so local mode is refused`,
+      ask: "This repository is not yours and git already tracks .holyagent/ state, so local mode cannot hide it. How should we proceed?",
+      recommend: "first",
+      options: [
+        {
+          option: "Work in a fork (recommended)",
+          leadsTo: "Work in your own fork where local mode applies once tracked .holyagent/ files are removed."
+        },
+        {
+          option: "Ask the repository owner",
+          leadsTo: "Wait for the owner to untrack .holyagent/ or confirm they want records committed (`holyagent-cli state mode work`)."
+        }
+      ],
+      next: "The user's words come first; otherwise ask once recommending a fork."
+    };
+  }
+  const remoteBranch = yield* hasRemoteStateBranch(top, env, origin, branch);
+  if (ownership.status === "owned") {
+    if (remoteBranch)
+      return {
+        kind: "record",
+        mode: "branch",
+        scope,
+        signal: `origin already holds refs/heads/${branch}`,
+        next: "Run `holyagent-cli state sync` to bring in its records and take up a matching open Intent."
+      };
+    if (tracked)
+      return {
+        kind: "record",
+        mode: "work",
+        scope,
+        signal: "git already tracks state under .holyagent/"
+      };
+  }
+  const guidance = remoteBranch || tracked ? [] : yield* findGuidanceFiles(top);
+  const unknown = ownership.status === "unknown";
+  const extra = remoteBranch ? `; origin holds refs/heads/${branch}` : tracked ? "; git tracks .holyagent/ state" : "";
+  const signal = unknown ? `${ownership.detail}${extra}` : guidance.length > 0 ? "no automatic signal settled the mode; check guidance files for an independent-PR rule" : "no signal settled the mode";
+  const nextParts = [
+    ...unknown ? [
+      `Confirm whether the user controls this repository; if not, run \`holyagent-cli state mode local${flag}\` (unless .holyagent/ is tracked)${remoteBranch ? `, and if they do, run \`holyagent-cli state mode branch${flag}\` then \`state sync\`` : tracked ? `, and if they do, run \`holyagent-cli state mode work${flag}\`` : ""}.`
+    ] : [],
+    "The user's words come first; otherwise ask once with no recommendation and run the command for their choice.",
+    ...cloud ? [
+      "In a claude.ai cloud session local records vanish with the container, so local is omitted."
+    ] : []
+  ];
+  return {
+    kind: "ask",
+    view,
+    signal,
+    ...guidance.length === 0 ? {} : {
+      guidanceFiles: guidance,
+      checkBeforeAsking: cloud ? "Read these if not already read; in a cloud session local records vanish, so still ask below." : `Read these if not already read; if the project asks for independent PRs from the base, run \`holyagent-cli state mode local${flag}\` with no question.`
+    },
+    ask: "Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)",
+    options: unsettledOptions(branch, cloud, flag),
+    ...origin.kind === "none" ? {} : {
+      projectFile: unknown ? "Only if the user controls this repository, ask in the same question whether to also save it in .holyagent/config.json on the default branch through a PR." : "In the same question, ask whether to also save it in .holyagent/config.json on the default branch through a PR so it holds everywhere."
+    },
+    next: nextParts.join(" ")
+  };
+});
+
 import { stat as stat2 } from "fs/promises";
 import { dirname as dirname5 } from "path";
 
@@ -4723,25 +4935,56 @@ Nothing was forced and the remote is unchanged; fix what it names or run state s
   }));
 });
 
+var runStateMode = (call) => {
+  if (!booleanFlag(call.args, "choose"))
+    return coreCommand("state mode")(call);
+  return gen(function* () {
+    if (call.args.positionals[0] !== undefined)
+      return yield* new Usage({
+        message: "Pass either a state mode or --choose, not both",
+        hint: `Usage: holyagent-cli ${USAGES.stateMode}`
+      });
+    const rawScope = stringFlag(call.args, "scope");
+    const scope = rawScope === undefined ? undefined : yield* choiceFlag(StateScope, "scope", rawScope, USAGES.stateMode);
+    const choice = yield* chooseStateMode(call.cwd, call.env, scope).pipe(provide(call.vcs));
+    if (choice.kind === "configured")
+      return present({ ...choice.view, recorded: false, signal: choice.signal, next: choice.next });
+    if (choice.kind === "record") {
+      const recorded = yield* coreCommand("state mode")({
+        ...call,
+        args: { positionals: [choice.mode], flags: { scope: choice.scope } }
+      });
+      return present({
+        ...recorded,
+        recorded: !("notPersisted" in recorded),
+        signal: choice.signal,
+        next: choice.next
+      });
+    }
+    const { kind: _kind, view, ...rest } = choice;
+    return present({ ...view, recorded: false, ...rest });
+  });
+};
 var STATE_COMMANDS = [
   {
     path: ["state", "mode"],
     usage: USAGES.stateMode,
-    summary: "Show where the project keeps Intent, Assignment and state records, or set it: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
+    summary: "Show where the project keeps Intent, Assignment and state records, set it, or choose and record it from the repository's signals with --choose: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
     notes: [
-      "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
-      "a set writes your global git config for this project by default and this clone's with --scope clone; the output says how to set the project file, which is a change to the default branch through a PR",
+      "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; bare `state mode` discovers nothing, and when none names a mode the state stays local and nothing is created",
+      "--choose inspects an unset repository in one call and records the mode when a signal settles it (unowned -> local, remote state branch -> branch, tracked .holyagent/ -> work); when the user already named a mode, run `state mode <mode>` directly. Otherwise it changes nothing, lists any CONTRIBUTING*, AGENTS.md or CLAUDE.md files to check for independent-PR wording, and returns what to ask",
+      "a set writes your global git config for this project by default and this clone's with --scope clone (a repo with no origin falls back to clone under --choose unless --scope user was passed); the output says how to set the project file, which is a change to the default branch through a PR",
       "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "the records go with the mode, at any time: onto branch, those of every work tree move to the state branch; away from it, they are copied into this work tree's .holyagent/ and the branch stays as it is, on the remote too. local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
-    flags: { scope: "string" },
+    flags: { scope: "string", choose: "boolean" },
     renamedFlags: { clone: "--scope clone" },
     stateless: true,
     positionals: 1,
     optional: true,
     core: true,
-    run: coreCommand("state mode")
+    run: runStateMode
   },
   {
     path: ["state", "branch"],

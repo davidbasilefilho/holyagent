@@ -294,3 +294,238 @@ describe("the notice about changed state settings", () => {
     expect(String(changed["notice"])).not.toContain("keep it out of this commit or pull request")
   })
 })
+
+describe("choosing the state mode", () => {
+  const repoMock = (slug: string, repo: unknown) =>
+    fakeGitHub({
+      rest: (request) =>
+        request.method === "GET" && request.path === `repos/${slug}` ? repo : undefined,
+    })
+
+  const choose = (
+    dir: string,
+    file: string,
+    github: ReturnType<typeof fakeGitHub>,
+    extraArgs: ReadonlyArray<string> = [],
+    env: Record<string, string> = {},
+  ) =>
+    vcs(dir, ["state", "mode", "--choose", ...extraArgs], github.layer, undefined, {
+      GIT_CONFIG_GLOBAL: file,
+      ...env,
+    })
+
+  const bareRemote = async (stateBranch?: string) => {
+    const remote = await scratch("holyagent-origin-")
+    await sh(remote, ["git", "init", "-q", "--bare", "-b", "main", "."])
+    const work = await initRepo(OWNER)
+    await sh(work, ["git", "remote", "add", "origin", remote])
+    await seed(work, { "a.txt": "a\n" })
+    await sh(work, ["git", "push", "-q", "-u", "origin", "main"])
+    if (stateBranch !== undefined) {
+      await sh(work, ["git", "checkout", "-q", "--orphan", stateBranch])
+      await sh(work, ["git", "rm", "-rfq", "."])
+      await put(work, { ".holyagent/intents/x/intent.json": "{}\n" })
+      await sh(work, ["git", "add", "-A"])
+      await sh(work, ["git", "commit", "-q", "-m", "state"])
+      await sh(work, ["git", "push", "-q", "origin", stateBranch])
+    }
+    const clone = await scratch("holyagent-clone-")
+    await sh(clone, ["git", "clone", "-q", "--single-branch", "--branch", "main", remote, "."])
+    await sh(clone, ["git", "config", "user.name", OWNER.name])
+    await sh(clone, ["git", "config", "user.email", OWNER.email])
+    return clone
+  }
+
+  test("refuses combining a mode with --choose", async () => {
+    const dir = await withOrigin()
+    const both = await choose(dir, await userConfig(), fakeGitHub(), ["work"])
+    expect(both.code).toBe(2)
+  })
+
+  const OWNED = { fork: false, permissions: { admin: true } }
+  const FORK = { fork: true, permissions: { admin: true } }
+  const NOT_ADMIN = { fork: false, permissions: { admin: false } }
+
+  test.each([
+    [
+      "already configured leaves mode untouched without calling GitHub",
+      async () => {
+        const dir = await withOrigin()
+        await projectFile(dir, { stateMode: "work" })
+        return { dir, gh: repoMock("Octo/Project", OWNED) }
+      },
+      {
+        mode: "work",
+        configured: true,
+        source: "project",
+        recorded: false,
+        asks: false,
+        ghCalls: 0,
+      },
+    ],
+    [
+      "fork records local even when origin holds the state branch",
+      async () => {
+        const dir = await withOrigin()
+        await sh(dir, ["git", "update-ref", "refs/remotes/origin/holyagent/state", "HEAD"])
+        return { dir, gh: repoMock("Octo/Project", FORK) }
+      },
+      { mode: "local", configured: true, source: "user", recorded: true, asks: false },
+    ],
+    [
+      "non-admin repo records local",
+      async () => ({ dir: await withOrigin(), gh: repoMock("Octo/Project", NOT_ADMIN) }),
+      { mode: "local", configured: true, source: "user", recorded: true, asks: false },
+    ],
+    [
+      "unowned repo with tracked state changes nothing and asks recommending a fork",
+      async () => {
+        const dir = await withOrigin()
+        await seed(dir, { ".holyagent/note.md": "tracked\n" })
+        return { dir, gh: repoMock("Octo/Project", NOT_ADMIN) }
+      },
+      {
+        mode: "local",
+        configured: false,
+        source: "unset",
+        recorded: false,
+        asks: true,
+        recommend: "first",
+      },
+    ],
+    [
+      "owned bare remote holding custom state branch records branch via ls-remote",
+      async () => {
+        const dir = await bareRemote("team/state")
+        await sh(dir, ["git", "config", "holyagent.stateBranch", "team/state"])
+        return { dir, gh: fakeGitHub() }
+      },
+      {
+        mode: "branch",
+        configured: true,
+        source: "user",
+        recorded: true,
+        asks: false,
+        hasNext: true,
+      },
+    ],
+    [
+      "cloud local-proxy origin is checked against GitHub and records branch when fetched",
+      async () => {
+        const dir = await initRepo(OWNER)
+        await sh(dir, ["git", "remote", "add", "origin", "http://127.0.0.1:41234/git/Octo/Project"])
+        await seed(dir, { "a.txt": "a\n" })
+        await sh(dir, ["git", "update-ref", "refs/remotes/origin/holyagent/state", "HEAD"])
+        return { dir, gh: repoMock("Octo/Project", OWNED) }
+      },
+      {
+        mode: "branch",
+        configured: true,
+        source: "user",
+        recorded: true,
+        asks: false,
+        hasNext: true,
+      },
+    ],
+    [
+      "local repo with tracked state records work in clone scope",
+      async () => {
+        const dir = await initRepo(OWNER)
+        await seed(dir, { "a.txt": "a\n", ".holyagent/note.md": "state\n" })
+        return { dir, gh: fakeGitHub() }
+      },
+      { mode: "work", configured: true, source: "clone", recorded: true, asks: false },
+    ],
+    [
+      "config.json alone does not count as tracked state and asks",
+      async () => {
+        const dir = await initRepo(OWNER)
+        await seed(dir, { "a.txt": "a\n", ".holyagent/config.json": "{}\n" })
+        return { dir, gh: fakeGitHub() }
+      },
+      {
+        mode: "local",
+        configured: false,
+        source: "unset",
+        recorded: false,
+        asks: true,
+        options: 4,
+      },
+    ],
+    [
+      "owned repo with guidance files asks and lists them",
+      async () => {
+        const dir = await withOrigin()
+        await seed(dir, { "CONTRIBUTING.md": "Independent PRs.\n", "AGENTS.md": "Rules.\n" })
+        return { dir, gh: repoMock("Octo/Project", OWNED) }
+      },
+      {
+        mode: "local",
+        configured: false,
+        source: "unset",
+        recorded: false,
+        asks: true,
+        options: 4,
+        guidanceFiles: ["AGENTS.md", "CONTRIBUTING.md"],
+      },
+    ],
+    [
+      "cloud session omits local from options",
+      async () => ({
+        dir: await withOrigin(),
+        gh: repoMock("Octo/Project", OWNED),
+        env: { CLAUDE_CODE_REMOTE: "true" },
+      }),
+      {
+        mode: "local",
+        configured: false,
+        source: "unset",
+        recorded: false,
+        asks: true,
+        options: 3,
+      },
+    ],
+    [
+      "unknown ownership changes nothing even when origin holds the state branch",
+      async () => {
+        const dir = await withOrigin()
+        await sh(dir, ["git", "update-ref", "refs/remotes/origin/holyagent/state", "HEAD"])
+        return { dir, gh: fakeGitHub() }
+      },
+      {
+        mode: "local",
+        configured: false,
+        source: "unset",
+        recorded: false,
+        asks: true,
+        options: 4,
+      },
+    ],
+  ])("%s", async (_label, setup, expected) => {
+    const file = await userConfig()
+    const {
+      dir,
+      gh,
+      env = {},
+    } = (await setup()) as {
+      dir: string
+      gh: ReturnType<typeof fakeGitHub>
+      env?: Record<string, string>
+    }
+    const result = toon(await choose(dir, file, gh, [], env))
+
+    expect(result).toMatchObject({
+      mode: expected.mode,
+      configured: expected.configured,
+      source: expected.source,
+      recorded: expected.recorded,
+    })
+    expect(result["ask"] !== undefined).toBe(expected.asks)
+    if ("ghCalls" in expected) expect(gh.calls.length).toBe(expected.ghCalls)
+    if ("recommend" in expected) expect(result["recommend"]).toBe(expected.recommend)
+    if ("hasNext" in expected) expect(result["next"]).toBeString()
+    if ("options" in expected)
+      expect((result["options"] as ReadonlyArray<unknown>).length).toBe(expected.options)
+    if ("guidanceFiles" in expected) expect(result["guidanceFiles"]).toEqual(expected.guidanceFiles)
+  })
+})
