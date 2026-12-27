@@ -13,9 +13,9 @@ Put the detail in criteria where it can be checked. <!-- H1, G11, G12: the Assig
 
 Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when:
 
-- behavior is wrong, incomplete or untested on its error paths;
+- behavior is wrong or incomplete, its error paths included;
 - existing behavior breaks;
-- a test the project expects or an unseen break needs is missing, a test is weakened, or an added test catches no failure of its own;
+- a test the project asks for or an unseen break needs is missing, a test is weakened, or an added test catches no failure of its own;
 - work goes beyond the Assignment;
 - a gate fails;
 - a stated repository rule is broken.
@@ -75,11 +75,11 @@ The tier fits how much thought the work repays:
 - `default` routes take work that needs judgment: implementation, integration, debugging, visual work, research, tracing a behavior, and the artifact, code and testing reviews.
 - `heavy` takes work that repays more thought: a design with trade-offs across components, a subtle cross-cutting bug, an open-ended target, and a review where a miss is costly. `assignment dispatch` prints it for Reviewer.security.
 
-A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
+A bug with a known reproduction goes to Worker.implementation (the fix, with the bug reproduced before and gone after); Worker.debugging takes unknown causes.
 
 ## Review
 
-- Pick the reviewer by what changed: Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
+- Pick the reviewer by where a miss would do harm: Reviewer.code for how the code behaves, Reviewer.security for what somebody could reach, read or run, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
 - A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Every review brief names the path of the diff file a writer lists as `diff-file` evidence and the range under review; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree up to HEAD for the whole base or the base up to HEAD for a branch (the code-review reference tells the reviewer how to read it), so the reviewer does not assume a small diff.
 - A reviewer judges the work against what the user asked, not only against your summary: the brief the CLI writes for a reviewer lists the Intent's requirements, so before you dispatch a review, record every point of the request there, with any later correction.
 - Set each review's depth by what a miss would cost, not the size of the diff, and name it in the review brief with what it asks, since the reviewer sees no more than the brief:
@@ -105,7 +105,7 @@ Choose proof by claim:
 - Measured performance: comparable runs with the stated baseline and workload.
 - Visual behavior: an observation or capture with viewport, interaction and visible result.
 
-For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a change whose options are unclear and whose choice would be costly to take back, such as one to a contract, the architecture or a dependency, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 
 Treat a cause as a hypothesis until the reproduction shows it and passes after the fix.
 

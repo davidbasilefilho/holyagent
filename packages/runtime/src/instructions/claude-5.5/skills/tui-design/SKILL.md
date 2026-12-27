@@ -13,10 +13,10 @@ Rules for the UI and UX of full-screen terminal apps and line-based tools, judge
 
 ### Layout follows the work
 
-- Map the job to a layout: a list or table with a detail view, one focused form, a log or stream, or a dashboard.
+- Let the job choose the layout, for example a list or table with a detail view, one focused form, a log or stream, or a dashboard.
 - The layout meets an 80×24 floor and degrades gracefully below it, with no tearing or lost input.
-- Run a clutter audit before adding a border or a panel. Borders are rare and use real box-drawing characters: heavy for the focused pane, light for the rest.
-- Alignment is checked on every text frame by display cell, along the edges that elements share: a header sits over its column, labels start at one left edge, numbers share one right edge or decimal column, and the tops of side-by-side panes match. A cell of offset is a defect unless it is deliberate and visible as such; measure on the frame, counting wide glyphs at their cell width. Symptom: a column header off its column, two rows of one kind starting at different cells.
+- Run a clutter audit before adding anything that is not content or a control, such as a border or a panel. Borders are rare and use real box-drawing characters: heavy for the focused pane, light for the rest.
+- Alignment is checked on every text frame by display cell, along every edge that elements share: for example a header sits over its column, labels start at one left edge, numbers share one right edge or decimal column, and the tops of side-by-side panes match. A cell of offset is a defect unless it is deliberate and visible as such; measure on the frame, counting wide glyphs at their cell width. Symptom: a column header off its column, two rows of one kind starting at different cells.
 
 ### Input and focus
 
@@ -29,7 +29,7 @@ Rules for the UI and UX of full-screen terminal apps and line-based tools, judge
 ### State
 
 - A slow reply never overwrites a newer one. (behavior check)
-- Selection stays on the same item when the list reloads or re-sorts. (behavior check)
+- Selection stays on the same item whenever the list changes under it, for example when it reloads or re-sorts. (behavior check)
 - Durable errors stay retrievable in a log or status view, not only in a toast that vanishes.
 - Log lines never tear through the drawn screen.
 

@@ -5,11 +5,11 @@ When the work needs representative cases, take them from real history: past fail
 
 ## Mine
 
-Start from the history's own signals: reverts, a fix that follows another change to the same files soon after, and review findings. Read the change behind each candidate before you use it, because a shared file does not prove that the fix repairs the earlier change. Drop a candidate whose failure no instruction shapes (a code bug, a flaky service) or that nothing can grade by a program, and say why in one line.
+Start where the history itself shows that something went wrong, for example a revert, a fix that follows another change to the same files soon after, or a review finding. Read the change behind each candidate before you use it, because a shared file does not prove that the fix repairs the earlier change. Drop a candidate whose failure no instruction shapes (a code bug, a flaky service) or that nothing can grade by a program, and say why in one line.
 
-Past conversations with agents are history too, and they show what commits do not. Read the ones the harness keeps on this machine for this project (Claude Code keeps them in `~/.claude/projects/`, and deletes them after 30 days unless `cleanupPeriodDays` says otherwise). Look for the places where an agent got stuck or slow: the same command failing again, a refusal or a permission prompt, a long wait, work done and then undone, a correction from the user, or a question that the files already answered. Search and count with a program instead of reading whole conversations, and start with what happens often or costs the most.
+Past conversations with agents are history too, and they show what commits do not. Read the ones the harness keeps on this machine for this project (Claude Code keeps them in `~/.claude/projects/`, and deletes them after 30 days unless `cleanupPeriodDays` says otherwise). Look for the places where the result was not what the user needed or took longer than it had to, for example the same command failing again, a refusal or a permission prompt, a long wait, work done and then undone, a correction from the user, or a question that the files already answered. Search and count with a program instead of reading whole conversations, and start with what happens often or costs the most.
 
-These conversations are private. Read another project's only when the user asks, keep the files on the machine, and write the case from the situation: no sentence, name, path or secret from a conversation goes into it.
+These conversations are private. Read another project's only when the user asks, keep the files on the machine, and write the case from the situation: nothing that would let somebody recognize the conversation goes into it, no sentence, name, path or secret above all.
 
 ## Write
 
