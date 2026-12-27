@@ -2650,8 +2650,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-VCS-SKILL-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase:
-      "Use before creating a branch or worktree, committing, pushing, opening or updating a pull request, merging, or planning a stack",
+    phrase: "Use before any step that changes a branch, a worktree, the commits or a pull request",
   },
   "R-WORKFLOW": {
     section: "skills/orchestration/references/workflow-scripts.md",
