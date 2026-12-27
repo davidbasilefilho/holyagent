@@ -5319,11 +5319,12 @@ var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var ROUTES = RoleTask.literals.map(routeFor);
 var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 
+var inT3Thread = (host, env) => Boolean(env["T3CODE_THREAD_ID"]) && (host === "claude" ? env["CLAUDE_CODE_ENTRYPOINT"] === "t3-code" : host === "agy" ? Boolean(env["T3_ACP_MCP_ENDPOINT"]) : host === "codex");
 var CHILD_THREAD = "thread:delegated-task:";
 var isT3Child = (agentId) => agentId?.startsWith(CHILD_THREAD) === true;
 var t3ChildThread = (env) => {
   const thread = env["T3CODE_THREAD_ID"];
-  return isT3Child(thread) ? thread : undefined;
+  return isT3Child(thread) && (inT3Thread("claude", env) || inT3Thread("agy", env)) ? thread : undefined;
 };
 
 var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";

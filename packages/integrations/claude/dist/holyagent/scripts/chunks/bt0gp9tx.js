@@ -38,7 +38,7 @@ var CHILD_THREAD = "thread:delegated-task:";
 var isT3Child = (agentId) => agentId?.startsWith(CHILD_THREAD) === true;
 var t3ChildThread = (env) => {
   const thread = env["T3CODE_THREAD_ID"];
-  return isT3Child(thread) ? thread : undefined;
+  return isT3Child(thread) && (inT3Thread("claude", env) || inT3Thread("agy", env)) ? thread : undefined;
 };
 var DISPATCH_LINE = /^Role: \S+ \((\S+)\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
 var dispatchedTask = (prompt) => {

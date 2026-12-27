@@ -25,10 +25,15 @@ type ChildThread = `${typeof CHILD_THREAD}${string}`
 export const isT3Child = (agentId: string | undefined): agentId is ChildThread =>
   agentId?.startsWith(CHILD_THREAD) === true
 
-/** The id of this thread when `delegate_task` opened it; undefined in any other session. */
+/**
+ * The id of this thread when `delegate_task` opened it; undefined in any other session, a `claude`
+ * or `agy` typed in the terminal of such a thread included.
+ */
 export const t3ChildThread = (env: Env): string | undefined => {
   const thread = env["T3CODE_THREAD_ID"]
-  return isT3Child(thread) ? thread : undefined
+  return isT3Child(thread) && (inT3Thread("claude", env) || inT3Thread("agy", env))
+    ? thread
+    : undefined
 }
 
 /** The Assignment a specialist's prompt came from, and the agent it was dispatched to. */

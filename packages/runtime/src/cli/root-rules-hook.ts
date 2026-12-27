@@ -152,7 +152,8 @@ export const pauseNoticeFor = (transcript: unknown): Effect.Effect<string | unde
  * {@link rootRulesReply} for a thread `delegate_task` opened. The prompt of a dispatched Assignment
  * makes it that specialist, and then each tool a specialist has no use for is denied, since T3 Code
  * starts the thread with every one. A thread opened with a request of another kind works as a root:
- * it gets the T3 Code rules with its first prompt, as only the prompt tells the two apart.
+ * it gets what a root gets at its start with its first prompt, as only the prompt tells the two
+ * apart.
  */
 const threadReply = (
   payload: typeof Payload.Type,
@@ -180,7 +181,10 @@ const threadReply = (
     const first = yield* claimRulesDelivery(`${payload.session_id}.t3`).pipe(
       Effect.orElseSucceed(() => true),
     )
-    return first ? reply("UserPromptSubmit", t3Rules(CLAUDE_T3_WORDS)) : ""
+    const rules = [rootCore(payload, env, false), t3Rules(CLAUDE_T3_WORDS)]
+    return first
+      ? reply("UserPromptSubmit", rules.filter((text) => text !== undefined).join("\n\n"))
+      : ""
   })
 
 /**

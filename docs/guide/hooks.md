@@ -8,12 +8,12 @@ You do not set them up. They come with the plugin and need only [Bun](../install
 | -------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`session-start`](#session-start)      | A session starts, resumes, is cleared or is compacted         | Tells the agent what work is open                             |
 | [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work still marked as running and unsaved records   |
-| [`agent-launch`](#agent-launch)        | After the `Agent` tool                                        | Records which agent took an Assignment                        |
+| [`agent-launch`](#agent-launch)        | After the `Agent` tool, and T3 Code's `delegate_task`         | Records which agent took an Assignment                        |
 | [`workflow`](#workflow)                | Before the `Workflow` tool                                    | Skips the permission prompt for a script it has checked       |
 | [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them, and the time   |
 | [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                | Remembers child sessions, so the stop reminder waits for them |
 
-No hook stands between a shell command and its run. They add context, record something or allow a checked workflow.
+No hook stands between a shell command and its run, except in [a T3 Code thread that works as a specialist](t3-code.md#specialists-as-threads). They add context, record something or allow a checked workflow.
 
 There is also a Git hook, [`commit-msg`](#commit-msg), that you can install yourself. `hooks/hooks.json` in the plugin has the exact registration of the six.
 
@@ -102,9 +102,9 @@ Requirements stay whole for as long as the status can still shrink. After that, 
 
 - **Pi** gets the same context at the start of a session and after a compaction, with the same limit ([pi/extensions.md](../pi/extensions.md#the-extension-entry)). It leaves out the cloud identity steps and the setup line, which are about Claude Code.
 - **Codex** has no such hook, so the root asks for the status itself ([Codex hooks](#codex-hooks)).
-- **The Antigravity CLI** has a small one of its own, `holyagent-cli hook agy-session-start`. It sends the conversation to the root's file and carries no status, so there too the root asks for it.
+- **The Antigravity CLI** has a small one of its own, `holyagent-cli hook agy-session-start`. It sends the conversation to the root's file and carries no status, so there too the root asks for it. Two more act only in [a T3 Code thread that works as a specialist](t3-code.md#specialists-as-threads).
 
-In a T3 Code thread, Claude Code and the Antigravity CLI also get [the T3 Code rules](t3-code.md).
+In a T3 Code thread, Claude Code and the Antigravity CLI also get [the T3 Code rules](t3-code.md). A thread the root opened for an Assignment gets the rules of its specialist instead, with no status. There `root-rules` refuses the tools a specialist does not use, and `stop-reminder` saves the last message as the report.
 
 ### What it writes
 

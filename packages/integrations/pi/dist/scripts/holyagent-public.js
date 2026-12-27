@@ -13088,7 +13088,7 @@ var init_directive = __esm(() => {
 
 var inT3Thread = (host, env) => Boolean(env["T3CODE_THREAD_ID"]) && (host === "claude" ? env["CLAUDE_CODE_ENTRYPOINT"] === "t3-code" : host === "agy" ? Boolean(env["T3_ACP_MCP_ENDPOINT"]) : host === "codex"), CHILD_THREAD = "thread:delegated-task:", isT3Child = (agentId) => agentId?.startsWith(CHILD_THREAD) === true, t3ChildThread = (env) => {
   const thread = env["T3CODE_THREAD_ID"];
-  return isT3Child(thread) ? thread : undefined;
+  return isT3Child(thread) && (inT3Thread("claude", env) || inT3Thread("agy", env)) ? thread : undefined;
 }, DISPATCH_LINE, dispatchedTask = (prompt) => {
   const [, agent, assignmentId] = DISPATCH_LINE.exec(prompt.split(`
 `, 1)[0] ?? "") ?? [];
@@ -54445,7 +54445,10 @@ var threadReply = (payload, env) => gen2(function* () {
   if ((yield* threadTask(env)) !== undefined || !isSessionId(payload.session_id))
     return "";
   const first = yield* claimRulesDelivery(`${payload.session_id}.t3`).pipe(orElseSucceed2(() => true));
-  return first ? reply("UserPromptSubmit", t3Rules(CLAUDE_T3_WORDS)) : "";
+  const rules = [rootCore(payload, env, false), t3Rules(CLAUDE_T3_WORDS)];
+  return first ? reply("UserPromptSubmit", rules.filter((text) => text !== undefined).join(`
+
+`)) : "";
 });
 var rootRulesReply = (payload, env) => {
   if (t3ChildThread(env) !== undefined && isMainThread(payload))
