@@ -4,16 +4,23 @@ import { dirname, resolve } from "node:path"
 import { heavySlots } from "@holyagent/core/domain/budget.ts"
 import { graphicsCards } from "@holyagent/core/lease/graphics.ts"
 import {
+  cancelTurn,
+  diskWaitPercent,
   giveWay,
   type HeavyJob,
   heavyWork,
   isLiveLease,
+  lastDuration,
   type Lease,
   leaseDirectory,
   minutesSince,
+  orderLine,
   readMachine,
+  recordDuration,
   releaseOwnLeasesSync,
+  reserveTurn,
   signalGroup,
+  type WaitingJob,
   withLease,
 } from "@holyagent/core/lease/lease.ts"
 import { spawnProcess } from "@holyagent/core/platform/index.ts"
@@ -21,6 +28,7 @@ import { definedEnv } from "@holyagent/core/setup/environment.ts"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Effect } from "effect"
 
+import { readFlags } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Command, Verbatim } from "./types.ts"
 
@@ -129,10 +137,38 @@ const shortened = (command: string) => {
   return line.length > 120 ? `${line.slice(0, 119)}…` : line
 }
 
-const jobRow = (job: HeavyJob | undefined) =>
+/** What the job says of itself beyond its command: a measurement, the graphics card, its length. */
+const traits = (job: HeavyJob) => ({
+  ...(job.first ? { first: true } : {}),
+  ...(job.measure === true ? { measuring: true } : {}),
+  ...(job.card === true ? { graphicsCard: true } : {}),
+  ...(job.minutes === undefined
+    ? {}
+    : {
+        expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`,
+      }),
+})
+
+const runningRow = (job: HeavyJob | undefined) =>
   job === undefined
     ? { command: "(not described)" }
-    : { command: job.command, folder: job.folder, minutes: minutesSince(job.since) }
+    : {
+        command: job.command,
+        folder: job.folder,
+        minutes: minutesSince(job.since),
+        ...traits(job),
+      }
+
+const waitingRow = (job: WaitingJob) => ({
+  id: job.id,
+  command: job.until === undefined ? job.command : "(a turn kept while its work is prepared)",
+  folder: job.folder,
+  minutes: minutesSince(job.since),
+  ...traits(job),
+  ...(job.until === undefined
+    ? {}
+    : { keptForMinutes: Math.ceil((job.until - Date.now()) / 60_000) }),
+})
 
 const gib = (mebibytes: number) => Number((mebibytes / 1024).toFixed(1))
 
@@ -142,7 +178,8 @@ const leaseStatus: Command = {
   summary:
     "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
-    "running and waiting list what goes through `lease run`, with the folder it runs in and the minutes since it started or began to wait; waiting is in the order of service. Other programs show only in the cores, memory and graphics cards",
+    "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
+    "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
     "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card",
   ],
   flags: {},
@@ -155,15 +192,20 @@ const leaseStatus: Command = {
         [heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))],
         { concurrency: "unbounded" },
       )
+      const diskWait = diskWaitPercent()
       return {
-        running: work.running.map(jobRow),
-        waiting: work.waiting.map((job) => ({ ...jobRow(job), first: job.first })),
+        running: work.running.map(runningRow),
+        waiting: work.waiting.map(waitingRow),
+        ...(work.order === undefined
+          ? {}
+          : { order: { said: work.order.said, minutesAgo: minutesSince(work.order.at) } }),
         slots: heavySlots(machine),
         cores: machine.cores,
         ...(machine.busyCores === undefined
           ? { loadAverage: Number(machine.loadAverage.toFixed(1)) }
           : { busyCores: Number(machine.busyCores.toFixed(1)) }),
         freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+        ...(diskWait === undefined ? {} : { diskWaitPercent: diskWait }),
         ...(cards === undefined
           ? {}
           : {
@@ -182,15 +224,56 @@ const leaseStatus: Command = {
     }),
 }
 
+/** What `lease run` and `lease reserve` say of a job, as {@link readFlags} takes it. */
+const JOB_FLAGS = {
+  first: { kind: "switch" },
+  measure: { kind: "switch" },
+  card: { kind: "switch" },
+  minutes: { kind: "one" },
+} as const
+
+/** The number of minutes a flag gives, which is more than none and at most `most`. */
+const minutesOf = (text: string | undefined, usage: string, most: number) => {
+  const minutes = text === undefined ? undefined : Number(text)
+  return minutes === undefined || (minutes > 0 && minutes <= most)
+    ? Effect.succeed(minutes)
+    : Effect.fail(
+        new Usage({
+          message: `--minutes takes a number above 0 and up to ${most}, not "${text}"`,
+          hint: `Usage: holyagent-cli ${usage}`,
+        }),
+      )
+}
+
+/**
+ * Splits the arguments of `lease run` where its own flags end and the command begins, since the
+ * command's flags are not this command's to read.
+ */
+const splitCommand = (args: ReadonlyArray<string>) => {
+  let at = 0
+  while (at < args.length && args[at]?.startsWith("--") === true && args[at] !== "--")
+    at += args[at] === "--minutes" ? 2 : 1
+  return { own: args.slice(0, at), argv: args.slice(args[at] === "--" ? at + 1 : at) }
+}
+
+/** A command shorter than this is not worth remembering for whoever waits. */
+const RECORDED_FROM_MINUTES = 0.1
+
+const RUN_USAGE =
+  "lease run [--measure] [--card] [--minutes <n>] [--first] -- <command> [arguments…]"
+
 const leaseRun: Command = {
   path: ["lease", "run"],
-  usage: "lease run [--first] <command> [arguments…]",
+  usage: RUN_USAGE,
   summary:
     "Run heavy work (a full test suite, a build, a job on the graphics card) under the machine's heavy-check lease and return its exit code",
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
-    "--first, before the command, goes ahead of the others in line, for work the user is using or waiting for now. Without it the command runs at a low processor priority, so the user's own programs come first",
+    "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
+    "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it",
+    "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
+    "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it",
@@ -201,13 +284,14 @@ const leaseRun: Command = {
   positionals: 0,
   run: (call) =>
     Effect.gen(function* () {
-      const first = call.args.positionals[0] === "--first"
-      const rest = first ? call.args.positionals.slice(1) : call.args.positionals
-      const argv = rest[0] === "--" ? rest.slice(1) : rest
+      const { own, argv } = splitCommand(call.args.positionals)
+      const { switches, values } = yield* readFlags(own, JOB_FLAGS, RUN_USAGE)
+      const first = switches.has("first")
+      const said = yield* minutesOf(values.minutes?.[0], RUN_USAGE, Number.MAX_SAFE_INTEGER)
       if (argv.length === 0)
         return yield* new Usage({
           message: "lease run needs a command to run",
-          hint: "Usage: holyagent-cli lease run [--first] -- <command> [arguments…]",
+          hint: `Usage: holyagent-cli ${RUN_USAGE}`,
         })
       const waited: Array<string> = []
       // Said at once on stderr on every surface, so a caller watching a long wait sees why it waits;
@@ -221,7 +305,7 @@ const leaseRun: Command = {
         const env = definedEnv(
           lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
         )
-        const onStart = first ? undefined : giveWay
+        const onStart = first || switches.has("measure") ? undefined : giveWay
         return call.surface === "agent"
           ? spawn(argv[0] ?? "", argv.slice(1), {
               cwd: call.cwd,
@@ -254,13 +338,30 @@ const leaseRun: Command = {
       const held = call.env[HELD_LEASE_ENV] ?? ""
       const inside =
         held !== "" && dirname(resolve(held)) === resolve(directory) && (yield* isLiveLease(held))
+      const named = { command: shortened(argv.join(" ")), folder: call.cwd }
+      const last = said ?? (inside ? undefined : yield* lastDuration(directory, named))
+      const timed = (lease: Lease, group: Group) =>
+        Effect.gen(function* () {
+          const started = Date.now()
+          const result = yield* run(lease, group)
+          const minutes = (Date.now() - started) / 60_000
+          if (result.code === 0 && minutes >= RECORDED_FROM_MINUTES)
+            yield* recordDuration(directory, named, Number(minutes.toFixed(1)))
+          return result
+        })
       const starting = (group: Group) =>
         inside
           ? run(undefined, group)
-          : withLease(directory, (lease) => run(lease, group), {
+          : withLease(directory, (lease) => timed(lease, group), {
               onWait,
               first,
-              job: { command: shortened(argv.join(" ")), folder: call.cwd },
+              job: {
+                ...named,
+                ...(switches.has("measure") ? { measure: true } : {}),
+                ...(switches.has("card") ? { card: true } : {}),
+                ...(last === undefined ? {} : { minutes: last }),
+                ...(last === undefined || said !== undefined ? {} : { asLastTime: true }),
+              },
             })
       // The agent CLI returns the command's output and has no group of its own to stop.
       return yield* call.surface === "agent"
@@ -269,5 +370,97 @@ const leaseRun: Command = {
     }),
 }
 
+const leaseOrder: Command = {
+  path: ["lease", "order"],
+  usage: "lease order <id>… --said <words>",
+  summary: "Put waiting jobs at the head of the line, in this order, because the person said so",
+  notes: [
+    "the ids are those of `lease status`, and may be of any session. The jobs that are not named keep their order behind them",
+    "the order of the line is the person's to change: --said holds their words, which `lease status` shows to every session. It stops nothing that runs",
+    "for work that is not in line yet, `lease reserve --first` keeps its turn",
+  ],
+  flags: { said: "string" },
+  stateless: true,
+  positionals: 64,
+  run: (call) =>
+    Effect.gen(function* () {
+      const { said } = call.args.flags
+      const ids = call.args.positionals
+      if (ids.length === 0 || typeof said !== "string" || said.trim() === "")
+        return yield* new Usage({
+          message: "lease order needs the ids to serve first and what the person said",
+          hint: "Usage: holyagent-cli lease order <id>… --said <words>",
+        })
+      const directory = leaseDirectory(call.env, tmpdir())
+      const unknown = yield* orderLine(directory, ids, said.trim())
+      if (unknown.length > 0)
+        return yield* new Usage({
+          message: `not in line: ${unknown.join(", ")}`,
+          hint: "The ids are those of `holyagent-cli lease status`; a job that runs has none.",
+        })
+      return { waiting: (yield* heavyWork(directory)).waiting.map(waitingRow) }
+    }),
+}
+
+/** How long a turn is kept when the caller names no time, and at most. */
+const RESERVED_MINUTES = { usual: 10, most: 120 } as const
+
+const RESERVE_USAGE =
+  "lease reserve [--minutes <n>] [--measure] [--card] [--first] | lease reserve --cancel"
+
+const leaseReserve: Command = {
+  path: ["lease", "reserve"],
+  usage: RESERVE_USAGE,
+  summary: "Keep a turn in line for heavy work that is still being prepared in this folder",
+  notes: [
+    `the next \`lease run\` from the same folder takes the turn with its place. It ends by itself after --minutes (${RESERVED_MINUTES.usual} without it, ${RESERVED_MINUTES.most} at most), counted from now and not from when the machine gets free; reserving again moves the end and keeps the place, and --cancel gives it back`,
+    "what runs goes on. With --measure nothing heavy starts until the turn is used or ends, so give it only the time the preparation takes; --card and --first mean what they do in `lease run`",
+  ],
+  flags: {
+    minutes: "string",
+    measure: "boolean",
+    card: "boolean",
+    first: "boolean",
+    cancel: "boolean",
+  },
+  stateless: true,
+  positionals: 0,
+  run: (call) =>
+    Effect.gen(function* () {
+      const { flags } = call.args
+      const directory = leaseDirectory(call.env, tmpdir())
+      if (flags.cancel === true) return { cancelled: yield* cancelTurn(directory, call.cwd) }
+      const minutes =
+        (yield* minutesOf(
+          typeof flags.minutes === "string" ? flags.minutes : undefined,
+          RESERVE_USAGE,
+          RESERVED_MINUTES.most,
+        )) ?? RESERVED_MINUTES.usual
+      const id = yield* reserveTurn(directory, {
+        command: "",
+        folder: call.cwd,
+        first: flags.first === true,
+        ...(flags.measure === true ? { measure: true } : {}),
+        ...(flags.card === true ? { card: true } : {}),
+        until: Date.now() + minutes * 60_000,
+      })
+      const { running, waiting } = yield* heavyWork(directory)
+      return {
+        id,
+        keptForMinutes: minutes,
+        running: running.map(runningRow),
+        ahead: waiting.slice(
+          0,
+          waiting.findIndex((job) => job.id === id),
+        ).length,
+      }
+    }),
+}
+
 /** The `lease` commands: the heavy-check lease that keeps one machine from running too many at once. */
-export const LEASE_COMMANDS: ReadonlyArray<Command> = [leaseRun, leaseStatus]
+export const LEASE_COMMANDS: ReadonlyArray<Command> = [
+  leaseRun,
+  leaseStatus,
+  leaseReserve,
+  leaseOrder,
+]
