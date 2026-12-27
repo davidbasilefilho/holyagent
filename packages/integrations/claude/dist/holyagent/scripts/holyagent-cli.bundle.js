@@ -177,7 +177,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/hk8nprg3.js";
+} from "./chunks/cnfme8m2.js";
 import {
   DEFAULT_CONFIG,
   AGENT_HOSTS,
@@ -185,7 +185,7 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/aq13t5yh.js";
+} from "./chunks/6n9wvenx.js";
 import {
   inCloudSession,
   providerEnv
@@ -218,6 +218,10 @@ import {
   councilConfig
 } from "./chunks/qb5t6e1m.js";
 import"./chunks/2saphe87.js";
+import {
+  oneLine,
+  AGY_MESSAGE_BYTES
+} from "./chunks/y8c8gm7z.js";
 import"./chunks/hehntjev.js";
 import {
   savedRemoteProblem,
@@ -230,10 +234,7 @@ import"./chunks/2y5j8qpp.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/5pp5zqh6.js";
-import {
-  oneLine
-} from "./chunks/hfa5fzn9.js";
+} from "./chunks/g3hsdq2d.js";
 import {
   shellLive
 } from "./chunks/0ef6zqjc.js";
@@ -1279,21 +1280,7 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join } from "path";
 
-var t3_code_default = `## In T3 Code
-
-{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.
-
-- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with \`html_preview\`, then show it with \`html_render\`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, each label beside what it names, readable on a phone without scrolling sideways. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a short list, a draft or code stays text.
-- **Questions that come while you work.** {{answerNow}}
-- **Before a question.** {{beforeQuestion}}
-- **Secrets.** Ask for a password, token or code with \`request_secret\`, never with a question or in chat.
-- **Pull requests.** Create and reword them with \`holyagent-cli vcs pr\`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make \`link_pull_request\` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.
-- **Waiting on checks.** When only checks or a review remain, finish your other work, call \`watch_pull_request\`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call \`unwatch_pull_request\` before you hand the work back. Specialists never watch.
-- **Specialists.** {{launch}} A \`delegate_task\` child gets neither the role's instructions and tools nor its Assignment record, so use it {{delegate}}, or for another provider's model.
-- **Other threads.** Name a thread by its \`link\`, exactly as T3 Code gives it, every time you mention it. Write to one with \`t3_thread_send\` and leave \`mode\` out: the default reaches a thread that is working now, and \`queue\` makes it wait for the turn to end.
-- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the \`dev-server\` skill says. \`preview_*\` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.
-- **Worktrees.** \`git worktree add\` leaves this thread on its old checkout. When the thread itself has to move, call \`t3_worktree_handoff\` last in the turn; when T3 Code already gave it a worktree, work there.
-`;
+var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with `html_preview`, then show it with `html_render`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a draft or code stays text. What you found in each of several files or things is a comparison, however few they are.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it {{delegate}}, or for another provider's model.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
 
 var inT3AgyThread = (env) => Boolean(env["T3_ACP_MCP_ENDPOINT"]) && Boolean(env["T3CODE_THREAD_ID"]);
 var AGY_T3_WORDS = {
@@ -1323,18 +1310,28 @@ var decodeConversation = decodeUnknownOption(fromJsonString(Conversation));
 var isSubagent = (payload) => exists2(decodeConversation(payload), ({ conversationId, rootConversationId }) => rootConversationId !== undefined && rootConversationId !== conversationId);
 var rootFile = (folder) => join(folder, "agents", "holyagent.md");
 var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules and is longer than one call returns: read on from the line where the first call stopped until you have the whole file, and follow it in place of this line.`;
-var agySessionContext = (env, payload = "", rootText) => {
-  if (isSubagent(payload))
-    return;
-  const folder = env["PLUGIN_ROOT"] || undefined;
-  if (!inT3AgyThread(env))
-    return folder === undefined ? undefined : takeover(folder);
-  const root = rootText === undefined ? folder === undefined ? undefined : takeover(folder) : `You are the HolyAgent root in this conversation. These are your rules.
-
-${rootText}`;
-  return [root, t3Rules(AGY_T3_WORDS)].filter((part) => part !== undefined).join(`
+var messages = (text) => text.split(/\n+(?=## )/).reduce((parts, section) => {
+  const joined = [...parts.slice(-1), section].join(`
 
 `);
+  return Buffer.byteLength(joined) > AGY_MESSAGE_BYTES ? [...parts, section] : [...parts.slice(0, -1), joined];
+}, []);
+var agySessionContext = (env, payload = "", rootText) => {
+  if (isSubagent(payload))
+    return [];
+  const folder = env["PLUGIN_ROOT"] || undefined;
+  if (!inT3AgyThread(env))
+    return folder === undefined ? [] : [takeover(folder)];
+  const t3 = t3Rules(AGY_T3_WORDS);
+  if (rootText !== undefined)
+    return messages(`You are the HolyAgent root in this conversation. These are your rules.
+
+${t3}
+
+${rootText}`);
+  return folder === undefined ? [t3] : [`${takeover(folder)}
+
+${t3}`];
 };
 var readRootText = (folder) => folder === undefined || folder === "" ? succeed3(undefined) : tryPromise(() => readFile(rootFile(folder), "utf8")).pipe(map3((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed(() => {
   return;
@@ -1352,7 +1349,11 @@ var AGY_SESSION_START = {
     const payload = yield* stdin.pipe(orElseSucceed(() => ""));
     const rootText = inT3AgyThread(env) ? yield* readRootText(env["PLUGIN_ROOT"]) : undefined;
     const context = agySessionContext(env, payload, rootText);
-    return new Bare(JSON.stringify(context === undefined ? {} : { injectSteps: [{ systemMessage: { systemMessage: context } }] }));
+    return new Bare(JSON.stringify(context.length === 0 ? {} : {
+      injectSteps: context.map((message) => ({
+        systemMessage: { systemMessage: message }
+      }))
+    }));
   })
 };
 
@@ -2665,7 +2666,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/4ymx49hj.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/7etv7rqf.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2688,7 +2689,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/gek5w9zc.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/fs7fa9yh.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4735,7 +4736,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/fb115vft.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/3s8vhtzn.js"));
+var meterModule = () => promise(() => import("./chunks/0xg15gc4.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

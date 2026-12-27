@@ -203,7 +203,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./aq13t5yh.js";
+} from "./6n9wvenx.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -295,7 +295,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./hfa5fzn9.js";
+} from "./y8c8gm7z.js";
 import {
   HARNESSES,
   harnessOf,
@@ -10759,7 +10759,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./gek5w9zc.js"));
+var setupCommands = () => promise(() => import("./fs7fa9yh.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

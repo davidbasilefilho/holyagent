@@ -10,6 +10,12 @@ export const AGY_ROOT_TEXT: string = hostInstructions("agy", "root")
 /** What one `read_file` of `agy` returns at most (46,080 bytes, seen in `agy` 1.6.4). */
 export const AGY_READ_BYTES = 46_080
 
+/**
+ * How long one message of a hook may be. `agy` 1.6.4 cuts each at about 48,900 characters and says
+ * so to nobody; several messages each arrive whole.
+ */
+export const AGY_MESSAGE_BYTES = 40_000
+
 /** The reads of the root text the takeover line asks for: the text is longer than one returns. */
 export const AGY_ROOT_READS = 2
 

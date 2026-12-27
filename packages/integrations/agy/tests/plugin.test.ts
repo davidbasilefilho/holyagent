@@ -13,6 +13,7 @@ import { AGENT_COMMANDS } from "../../../runtime/src/cli/agent-commands.ts"
 import { AGY_SESSION_START, agySessionContext } from "../../../runtime/src/cli/agy-session-hook.ts"
 import { cliHost } from "../../../runtime/src/cli/config.ts"
 import { AGY_SKILL_BYTES, agyPluginFiles, fitSkill } from "../../../runtime/src/setup/agy/assets.ts"
+import { AGY_ROOT_TEXT } from "../../../runtime/src/setup/agy/instructions.ts"
 import {
   AGY_COMMAND_RULE,
   AGY_RECEIPT,
@@ -149,7 +150,7 @@ describe("the start of an agy conversation", () => {
   const plugin = { PLUGIN_ROOT: "/home/me/.gemini/config/plugins/holyagent" }
 
   test("sends the main thread of a terminal to the root's file", () => {
-    const context = agySessionContext(plugin) ?? ""
+    const context = agySessionContext(plugin).join("")
     expect(context).toContain(`\`${join(plugin.PLUGIN_ROOT, "agents", "holyagent.md")}\``)
     expect(context).not.toContain("T3 Code")
   })
@@ -157,24 +158,35 @@ describe("the start of an agy conversation", () => {
   test("gives a specialist nothing, in a terminal or a thread", () => {
     const payload = JSON.stringify({ conversationId: "a", rootConversationId: "b", cwd: "/" })
     const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
-    expect(agySessionContext(plugin, payload)).toBeUndefined()
-    expect(agySessionContext(thread, payload, "# Root")).toBeUndefined()
+    expect(agySessionContext(plugin, payload)).toEqual([])
+    expect(agySessionContext(thread, payload, "# Root")).toEqual([])
     const main = JSON.stringify({ conversationId: "a", rootConversationId: "a" })
-    expect(agySessionContext(plugin, main)).toContain("HolyAgent is installed")
+    expect(agySessionContext(plugin, main).join("")).toContain("HolyAgent is installed")
   })
 
   test("gives a thread the root's rules themselves, or the line when the file is not there", () => {
     const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
-    const whole = agySessionContext(thread, "", "# Root") ?? ""
+    const whole = agySessionContext(thread, "", "# Root").join("")
     expect(whole).toContain("# Root")
     expect(whole).not.toContain("read_file")
-    expect(agySessionContext(thread)).toContain("your first tool call")
+    expect(agySessionContext(thread).join("")).toContain("your first tool call")
+  })
+
+  test("gives a thread every section in messages agy does not cut, the T3 Code rules first", () => {
+    const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
+    const sent = agySessionContext(thread, "", AGY_ROOT_TEXT.trim())
+    // agy 1.6.4 left 48,918 characters of a longer message.
+    expect(Math.max(...sent.map((message) => Buffer.byteLength(message)))).toBeLessThan(48_000)
+    expect(sent[0]).toContain("## In T3 Code")
+    const lines = (text: string) => text.split("\n").filter((line) => line !== "")
+    expect(lines(sent.join("\n"))).toEqual(expect.arrayContaining(lines(AGY_ROOT_TEXT)))
   })
 
   test("adds the T3 Code rules in a thread, not in a terminal T3 Code opened", () => {
     const terminal = { ...plugin, T3CODE_THREAD_ID: "t" }
-    expect(agySessionContext(terminal)).not.toContain("## In T3 Code")
-    const thread = agySessionContext({ ...terminal, T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" })
+    expect(agySessionContext(terminal).join("")).not.toContain("## In T3 Code")
+    const inThread = { ...terminal, T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
+    const thread = agySessionContext(inThread).join("")
     expect(thread).toContain("## In T3 Code")
     expect(thread).toContain("Launch them with `invoke_subagent`")
   })

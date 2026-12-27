@@ -79,7 +79,7 @@ With `agy` 1.6.4 on Linux, in temporary folders, with a scripted stand-in for th
 - one Assignment ran from `assignment dispatch`, through `invoke_subagent` and `assignment record`, to an accepted `assignment close`;
 - a specialist gets its brief with `holyagent-cli assignment brief` under `agy -p`, with the rule above;
 - `inherit` runs a specialist on the root's model, and the `Model` of a launch changes nothing;
-- in a conversation started the way T3 Code starts one, the root's rules and the T3 Code rules arrive whole, and a specialist gets neither.
+- in a conversation started the way T3 Code starts one, the root's rules and the T3 Code rules arrived whole, and a specialist got neither. They have grown since: `agy` cuts one message at about 48,900 characters, which was seen in the T3 Code app and lost the end of the rules, so the hook now sends several. Two messages were seen to arrive there from two hooks; several from one hook have not run in the app yet.
 
 With `agy` 1.6.4 on Linux, signed in to a Google account:
 
