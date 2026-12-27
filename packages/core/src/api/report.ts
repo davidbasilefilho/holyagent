@@ -183,7 +183,9 @@ export const acceptanceFrom = (
     if (texts.size === 1) for (const text of texts) name(label, text)
   // A goal criterion is named by its id, and by its text only where that names nothing else, so one
   // line never supports both a goal criterion and an Assignment criterion or label.
-  for (const { id } of goal) name(normalizedKey(id), goalKey(id))
+  for (const { id } of goal)
+    for (const alias of [id, `criterion ${id}`, `goal criterion ${id}`])
+      name(normalizedKey(alias), goalKey(id))
   for (const { id, text } of goal)
     for (const form of forms(text))
       if (!known.has(normalizedKey(form))) name(normalizedKey(form), goalKey(id))

@@ -17,7 +17,7 @@ export const STATE_COMMANDS: ReadonlyArray<Command> = [
       "a set writes your global git config for this project by default and this clone's with --scope clone; the output says how to set the project file, which is a change to the default branch through a PR",
       "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
-      "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely",
+      "the records go with the mode, at any time: onto branch, those of every work tree move to the state branch; away from it, they are copied into this work tree's .holyagent/ and the branch stays as it is, on the remote too. local is refused while git tracks .holyagent/ (use work). work and local switch freely",
     ],
     flags: { scope: "string" },
     renamedFlags: { clone: "--scope clone" },

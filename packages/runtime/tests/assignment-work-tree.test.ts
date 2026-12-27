@@ -7,7 +7,7 @@ import {
   setDefaultTimeout,
   test,
 } from "bun:test"
-import { mkdtemp, realpath, rm } from "node:fs/promises"
+import { mkdtemp, readdir, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -175,7 +175,7 @@ describe("the work tree of a dispatch", () => {
     expect(data(elsewhere)).toMatchObject({ state: "Running", workTree: `${main} (branch main)` })
   })
 
-  test("a folder that is not a work tree of the repository is refused with the ones that are", async () => {
+  test("a folder that is not the top of a work tree is refused with the ones that are", async () => {
     await createIntent()
     for (const workTree of [other, join(main, ".git"), join(linked, "src"), join(other, "gone")]) {
       const refused = await cli(["assignment", "dispatch"], writer({ workTree }))
@@ -184,13 +184,22 @@ describe("the work tree of a dispatch", () => {
       expect(refused.stderr).toContain(`Work tree ${workTree}`)
     }
     const listed = await cli(["assignment", "dispatch"], writer({ workTree: other }))
-    expect(listed.stderr).toContain(`its work trees are ${main}, ${linked}`)
+    expect(listed.stderr).toContain(`those of this repository are ${main}, ${linked}`)
     const both = await cli(
       ["assignment", "dispatch", "--work-tree", other],
       writer({ workTree: linked }),
     )
     expect(both.code).toBe(2)
     expect(both.stderr).toContain("name different work trees")
+  })
+
+  test("work in another repository belongs to the same Intent, and its state stays here", async () => {
+    await createIntent()
+    await $`git init -q -b trunk`.cwd(other).quiet()
+    const launched = data(await cli(["assignment", "dispatch"], writer({ workTree: other })))
+    expect(launched).toMatchObject({ state: "Running", workTree: `${other} (branch trunk)` })
+    expect(data(await cli(["status"]))).toMatchObject({ running: [{ id: launched["id"] }] })
+    expect(await readdir(other)).toEqual([".git"])
   })
 
   test("an absolute ownership path is refused with a hint that names the work-tree flag", async () => {
@@ -218,12 +227,12 @@ describe("the work tree of a start", () => {
     expect(data(await cli(["assignment", "start", third]))).toMatchObject({ state: "Running" })
   })
 
-  test("a start refuses a folder that is not a work tree of the repository", async () => {
+  test("a start refuses a folder that is not the top of a work tree", async () => {
     await createIntent()
     const id = String(data(await cli(["assignment", "create"], writer())).id)
     const refused = await cli(["assignment", "start", id, "--work-tree", other])
     expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("is not a work tree of this repository")
+    expect(refused.stderr).toContain("is not the top folder of a git work tree")
     expect(data(await cli(["assignment", "show", id]))).toMatchObject({
       assignments: [{ id, state: "Ready" }],
     })

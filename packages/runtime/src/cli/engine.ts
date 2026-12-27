@@ -9,7 +9,8 @@ import { mainScript } from "@holyagent/core/platform/index.ts"
 import { withAnswers } from "@holyagent/core/state/answers.ts"
 import { StateIo } from "@holyagent/core/state/errors.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
-import { WorkTree } from "@holyagent/core/state/local.ts"
+import { Session, WorkTree } from "@holyagent/core/state/local.ts"
+import { sessionOf } from "@holyagent/core/state/reminders.ts"
 import { updateState } from "@holyagent/core/state/store.ts"
 import { resolveState } from "@holyagent/core/state/tree.ts"
 import { Cause, Effect, Schema } from "effect"
@@ -564,8 +565,14 @@ const execute = (
       report,
       adapted?.fileFlag,
     )
-    // The Intent in use is kept per work tree: every read and write of the run resolves it from here.
-    const output = yield* command.run(call).pipe(Effect.provideService(WorkTree, call.root))
+    // The Intent in use is kept per work tree and per session: every read and write of the run
+    // resolves it from here.
+    const output = yield* command
+      .run(call)
+      .pipe(
+        Effect.provideService(WorkTree, call.root),
+        Effect.provideService(Session, sessionOf(call.env)),
+      )
     const view = profile.publicView
     if (surface === "public" && view !== undefined && view.isSetupResult(output))
       return {

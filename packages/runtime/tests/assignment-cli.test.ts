@@ -213,6 +213,24 @@ describe("assignment update: several edits at once", () => {
   })
 })
 
+describe("assignment update: a finished Assignment", () => {
+  test("takes other words for what it says, and nothing that changes what it records", async () => {
+    const id = await plan()
+    data(await agent("assignment", "dispatch", `--id=${id}`))
+    data(await agent("assignment", "close", id, "--outcome=stopped"))
+
+    data(await agent("assignment", "update", id, "--replace-constraint=1=add no dependency"))
+    const more = await agent("assignment", "update", id, "--add-constraint=keep the API")
+    const paths = await agent("assignment", "update", id, "--add-ownership-path=src/b.ts")
+
+    expect([more.code, paths.code]).toEqual([3, 3])
+    expect(await shown(id)).toMatchObject({
+      constraints: ["add no dependency"],
+      paths: ["src/a.ts"],
+    })
+  })
+})
+
 describe("assignment update: refused combinations", () => {
   const input = (...args: string[]) =>
     Effect.runSync(Effect.flip(adaptAgentInput(["assignment", "update"], args)))

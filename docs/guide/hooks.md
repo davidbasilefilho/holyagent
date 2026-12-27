@@ -114,7 +114,9 @@ For each session, the hook writes two small marker files outside your project. O
 
 An agent can stop while a specialist's work is still marked as running. When the main agent stops and nothing is running, this hook lists the Assignments of this session that are still Running. It asks the root to check each agent: wait for one that still works, or close the Assignment of one that is gone as `interrupted`.
 
-It never asks you anything, and it lists only Running work. Open Intents, Ready Assignments and finished ones waiting for acceptance are in the status at the next start. A reminder costs one more turn of the model. A stop with nothing Running costs none.
+In `branch` mode it also notices records that are on your machine only, because an agent forgot to send them or is holding them back. When the session used a record and the state branch has commits that no branch of `origin` has, it tells the root to run `holyagent-cli state sync`, at most every 30 minutes.
+
+It never asks you anything, and of the work it lists only what is Running. Open Intents, Ready Assignments and finished ones waiting for acceptance are in the status at the next start. A reminder costs one more turn of the model. A stop with nothing Running and nothing to send costs none.
 
 ### When it speaks
 

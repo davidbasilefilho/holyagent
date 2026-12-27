@@ -47,7 +47,7 @@ const EDIT_NOTES: ReadonlyArray<string> = [
 ]
 
 const WORK_TREE_NOTE =
-  "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own"
+  "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own"
 
 const DISPATCH_NOTES: ReadonlyArray<string> = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",

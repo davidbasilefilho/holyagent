@@ -393,11 +393,11 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const [shebang = "", ...wrapper] = (await readSource(`${SOURCES}/wrapper.sh`)).split("\n")
   const toml = await readSource(`${SOURCES}/empty-bunfig.toml`)
   return [
-    {
-      path: inPlugin("scripts/holyagent"),
+    ...["scripts/holyagent", "scripts/holyagent-cli"].map((path) => ({
+      path: inPlugin(path),
       content: [shebang, `# ${generatedNote(`${SOURCES}/wrapper.sh`)}`, ...wrapper].join("\n"),
       executable: true,
-    },
+    })),
     // A chunk finds the empty config in its own folder, as the entries do in theirs.
     ...["scripts/empty-bunfig.toml", `scripts/${CHUNK_FOLDER}/empty-bunfig.toml`].map((path) => ({
       path: inPlugin(path),

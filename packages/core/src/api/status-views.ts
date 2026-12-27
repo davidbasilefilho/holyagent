@@ -10,6 +10,7 @@ import { oneLine } from "../domain/project-data.ts"
 import { compareShip } from "../domain/ship.ts"
 import { sumUsage, usageView } from "../domain/usage.ts"
 import type { Snapshot } from "../state/store.ts"
+import { intentInUse } from "./context.ts"
 
 /** Drops absent values and empty lists, so a record prints only what it holds. */
 export const present = (record: Readonly<Record<string, unknown>>): Record<string, unknown> =>
@@ -105,9 +106,7 @@ export const statusFrom = (
   const isRunning = (row: (typeof live)[number]) => row.state === "Running"
   const isUnaccepted = (row: (typeof live)[number]) =>
     row.state === "Succeeded" && row.acceptance === undefined
-  const active =
-    open.find((row) => row.id === snapshot.activeIntent) ??
-    (open.length === 1 ? open[0] : undefined)
+  const active = intentInUse(snapshot)
   const inUse = active?.id
   // The Assignments are listed for the Intent in use only; each other open Intent gets counts, so
   // the root sees that work waits there without reading it.

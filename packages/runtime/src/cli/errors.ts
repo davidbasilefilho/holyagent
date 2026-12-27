@@ -132,9 +132,9 @@ const HINTS: Readonly<Record<string, string>> = {
   ShipRequired:
     "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
   CriterionLocked:
-    "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
+    "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   CriteriaChangeNotMaterial:
-    "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
+    "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   BaselineAlreadyRecorded:
     "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
   NoGoalCriteria:
@@ -151,7 +151,7 @@ const HINTS: Readonly<Record<string, string>> = {
   BrowserLaunchFailed:
     "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused:
-    "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
+    "Nothing was moved or changed. Settle what the message names, then run the command again. A user-wide write needs an origin; without one, add --scope clone.",
   StateConfigReadOnly:
     "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",

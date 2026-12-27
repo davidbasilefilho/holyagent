@@ -509,16 +509,54 @@ const frozen = (assignment: Assignment, why: string) =>
     action: "edit",
   })
 
+/** Whether an edit only puts other words in the objective and in items of the scope and constraints. */
+const onlyRewords = ({
+  objective: _objective,
+  scope,
+  constraints,
+  ...others
+}: AssignmentUpdate): boolean =>
+  Object.values(others).every((field) => field === undefined) &&
+  [scope, constraints].every(
+    (list) =>
+      list === undefined || ((list.add ?? []).length === 0 && (list.remove ?? []).length === 0),
+  )
+
+/**
+ * Puts other words in the text of a finished Assignment, which says what it was asked for and is
+ * otherwise kept as it ran: a record that quotes the user or holds something private can be put
+ * right without losing the rest of it.
+ */
+const reword = (current: Assignment, input: AssignmentUpdate) =>
+  Effect.gen(function* () {
+    const same = (item: string) => item
+    const edited: Assignment = {
+      ...current,
+      objective: input.objective ?? current.objective,
+      scope:
+        input.scope === undefined
+          ? current.scope
+          : yield* applyListEdit("scope", current.scope, input.scope, same),
+      constraints:
+        input.constraints === undefined
+          ? current.constraints
+          : yield* applyListEdit("constraints", current.constraints, input.constraints, same),
+    }
+    return { assignment: edited, assignments: [edited] } satisfies Change & {
+      assignment: Assignment
+    }
+  })
+
 /**
  * Edits a Ready Assignment of an open Intent, at the Intent's live revision, field by field, as a
  * whole or not at all. What it was planned with is all it can change: once dispatched, an
  * Assignment is what its agent was briefed with and what its acceptance is judged against, so a
- * Running or finished one is refused (stop it and plan a follow-up instead), and so is one planned
- * against an older revision, which can no longer be dispatched. The edited record keeps every rule
- * a new one does (see {@link requireCoherent}), an Assignment cannot depend on itself or on one
- * that depends on it, and the id, role task, Intent, revision, state and what dispatch and close
- * record never change (see {@link IMMUTABLE_ASSIGNMENT_FIELDS}). The name of its file does not
- * change.
+ * Running one is refused (stop it and plan a follow-up instead), a finished one only takes other
+ * words for its objective, scope and constraints, and one planned against an older revision, which
+ * can no longer be dispatched, is refused. The edited record keeps every rule a new one does (see
+ * {@link requireCoherent}), an Assignment cannot depend on itself or on one that depends on it, and
+ * the id, role task, Intent, revision, state and what dispatch and close record never change (see
+ * {@link IMMUTABLE_ASSIGNMENT_FIELDS}). The name of its file does not change.
  */
 export const updateAssignment = (
   project: Project,
@@ -553,11 +591,13 @@ export const updateAssignment = (
         current,
         "it is under way, and its brief and criteria are what its work is judged against; stop it with assignment close --outcome stopped and plan a follow-up with followUpOf",
       )
-    if (current.state !== "Ready")
+    if (current.state !== "Ready") {
+      if (onlyRewords(input)) return yield* reword(current, input)
       return yield* frozen(
         current,
-        "it records what was dispatched and what came back; plan a follow-up with followUpOf instead",
+        "it records what was dispatched and what came back, so only the wording of its objective, scope and constraints can be replaced; plan a follow-up with followUpOf instead",
       )
+    }
     const intent = yield* findIntent(project, current.intentId)
     yield* requireOpen(intent)
     if (intent.revision !== current.intentRevision)

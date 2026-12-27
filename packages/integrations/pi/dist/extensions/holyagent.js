@@ -17262,7 +17262,12 @@ var frozen = (assignment, why) => new InvalidTransition({
   state: `${assignment.state} (${why})`,
   action: "edit"
 });
-var onlyRewords = ({ objective: _objective, scope, constraints, ...others }) => Object.values(others).every((field) => field === undefined) && [scope, constraints].every((list) => list === undefined || (list.add ?? []).length === 0 && (list.remove ?? []).length === 0);
+var onlyRewords = ({
+  objective: _objective,
+  scope,
+  constraints,
+  ...others
+}) => Object.values(others).every((field) => field === undefined) && [scope, constraints].every((list) => list === undefined || (list.add ?? []).length === 0 && (list.remove ?? []).length === 0);
 var reword = (current, input) => gen2(function* () {
   const same = (item) => item;
   const edited = {

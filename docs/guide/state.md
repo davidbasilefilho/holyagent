@@ -44,7 +44,7 @@ Some fields belong to other commands, and an edit that names one is refused with
 
 ### When an Assignment can still change
 
-Only a Ready Assignment can be edited, under an open Intent and planned against its current revision. Once dispatched, it is the brief its agent holds and what its result is judged by. Editing a Running or finished one fails with `InvalidTransition` (exit 3); stop it and plan a follow-up with `followUpOf`.
+Only a Ready Assignment can be edited, under an open Intent and planned against its current revision. Once dispatched, it is the brief its agent holds and what its result is judged by. Editing a Running one fails with `InvalidTransition` (exit 3); stop it and plan a follow-up with `followUpOf`. In a finished one you can only change the wording, with `--objective`, `--replace-scope` and `--replace-constraint`, for example when a record quotes someone or holds something private.
 
 An edited Assignment must still be a valid one. A writer needs an ownership path or an operational one, criteria and evidence labels are unique, there is at least one criterion, everything it refers to exists in the Intent, and it cannot depend on itself, directly or in a circle. A closed Intent cannot be updated, and a change to its goal criteria counts as material.
 

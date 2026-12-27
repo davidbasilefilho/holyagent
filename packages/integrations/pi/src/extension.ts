@@ -53,10 +53,10 @@ import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
 import { homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { detectForm } from "@holyagent/core/setup/form.ts"
 import { isSessionId } from "@holyagent/core/state/delivery.ts"
-import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { STATE_DIRECTORY } from "@holyagent/core/state/layout.ts"
 import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
 import type { Snapshot } from "@holyagent/core/state/store.ts"
+import { stopReminder } from "@holyagent/core/state/sync.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 
 import type { IntentRequirements } from "../../../runtime/src/cli/sessioncontext.ts"
@@ -1204,7 +1204,7 @@ export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): vo
     if (!isSessionId(sessionId)) return undefined
     return Effect.runPromise(
       resolveState(resolve(ctx.cwd), options.env, "peek", false).pipe(
-        Effect.flatMap(({ directory }) => idleReminder(directory, sessionId, 0)),
+        Effect.flatMap((tree) => stopReminder(tree, options.env, sessionId, 0)),
         Effect.orElseSucceed((): string | undefined => undefined),
       ),
     ).then((text) => {

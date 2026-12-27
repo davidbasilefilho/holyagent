@@ -20,7 +20,7 @@ import {
   touched,
   useStateRepos,
 } from "./state-branch-fixture.ts"
-import { GIT_ENV, put, sh, toon } from "./vcs-fixtures.ts"
+import { fakeGitHub, GIT_ENV, put, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 useStateRepos()
 
@@ -79,6 +79,20 @@ describe("the state branch", () => {
       intents: Array<{ id: string; inUse: boolean }>
     }
     expect(listed.intents.every((row) => !row.inUse)).toBe(true)
+  })
+
+  test("a session keeps the Intent it chose in a worktree that made no choice", async () => {
+    const { dir } = await seeded.create()
+    const first = await createIntent(dir, "Ship the parser")
+    await createIntent(dir, "Ship the printer")
+    const idle = await linkedTree(dir, "idle")
+    const as = (session: string, where: string, argv: ReadonlyArray<string>) =>
+      vcs(where, argv, fakeGitHub().layer, undefined, { CLAUDE_CODE_SESSION_ID: session })
+
+    toon(await as("session-a", dir, ["intent", "use", first]))
+
+    expect(toon(await as("session-a", idle, ["intent", "show"])).id).toBe(first)
+    expect((await as("session-b", idle, ["intent", "show"])).code).toBe(2)
   })
 
   test("a worktree with no choice of its own uses the one shared choice an older version kept", async () => {

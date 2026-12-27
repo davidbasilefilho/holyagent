@@ -1210,7 +1210,12 @@ var frozen = (assignment, why) => new InvalidTransition({
   state: `${assignment.state} (${why})`,
   action: "edit"
 });
-var onlyRewords = ({ objective: _objective, scope, constraints, ...others }) => Object.values(others).every((field) => field === undefined) && [scope, constraints].every((list) => list === undefined || (list.add ?? []).length === 0 && (list.remove ?? []).length === 0);
+var onlyRewords = ({
+  objective: _objective,
+  scope,
+  constraints,
+  ...others
+}) => Object.values(others).every((field) => field === undefined) && [scope, constraints].every((list) => list === undefined || (list.add ?? []).length === 0 && (list.remove ?? []).length === 0);
 var reword = (current, input) => gen(function* () {
   const same = (item) => item;
   const edited = {
@@ -10932,7 +10937,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./7z744r4v.js"));
+var setupCommands = () => promise(() => import("./c5mab2hh.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -222,11 +222,12 @@ describe("the build of the plugin", () => {
     ).toEqual([])
   })
 
-  test("the wrapper is the one executable", async () => {
-    const wrapper = join(PLUGIN, "scripts", "holyagent")
-    expect(await isExecutable(wrapper)).toBe(true)
+  test("the wrappers are the only executables", async () => {
+    for (const name of ["holyagent", "holyagent-cli"])
+      expect(await isExecutable(join(PLUGIN, "scripts", name))).toBe(true)
     expect(generated.filter((file) => file.executable).map((file) => file.path)).toEqual([
       "packages/integrations/claude/dist/holyagent/scripts/holyagent",
+      "packages/integrations/claude/dist/holyagent/scripts/holyagent-cli",
     ])
   })
 

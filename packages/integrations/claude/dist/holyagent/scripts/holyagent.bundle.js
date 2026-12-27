@@ -13645,7 +13645,12 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
   id: assignment.id,
   state: `${assignment.state} (${why})`,
   action: "edit"
-}), onlyRewords = ({ objective: _objective, scope, constraints, ...others }) => Object.values(others).every((field) => field === undefined) && [scope, constraints].every((list) => list === undefined || (list.add ?? []).length === 0 && (list.remove ?? []).length === 0), reword = (current, input) => gen2(function* () {
+}), onlyRewords = ({
+  objective: _objective,
+  scope,
+  constraints,
+  ...others
+}) => Object.values(others).every((field) => field === undefined) && [scope, constraints].every((list) => list === undefined || (list.add ?? []).length === 0 && (list.remove ?? []).length === 0), reword = (current, input) => gen2(function* () {
   const same = (item) => item;
   const edited = {
     ...current,

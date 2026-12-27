@@ -55,7 +55,7 @@ import { keepAskedWorkTree, readAskedWorkTree, workTreeKey } from "../state/loca
 import { validateOperationalResources } from "../state/operational.ts"
 import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
-import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
+import { isWorkTreeTop, operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
@@ -80,7 +80,8 @@ const Draft = Schema.Struct({
 const Reference = Schema.Struct({ id: AssignmentId })
 /**
  * The work tree a dispatch or start runs for, when it is not the one the command runs in: a folder
- * (absolute, or relative to the command's folder) that is a work tree of the same repository.
+ * (absolute, or relative to the command's folder) that is the top of a work tree, of any
+ * repository.
  */
 const WorkTreeField = { workTree: Schema.optionalKey(Schema.String) } as const
 /** Strict operation inputs for the Assignment API. */
@@ -170,8 +171,8 @@ const validateResources = (
 
 /**
  * The work tree a dispatch or start is for: the one the command runs in unless `given` names
- * another, which must be a work tree of the same repository (a folder `git worktree list` shows,
- * its top folder, not a folder inside it) and still be there. The state and the Intent in use
+ * another, which must be there and be the top folder of a work tree, of this repository or of
+ * another one (a fix that this work needs in a second repository). The state and the Intent in use
  * always come from the folder the command runs in; only the work the brief and the start point to
  * moves.
  */
@@ -187,8 +188,9 @@ const requestedWorkTree = (context: Context, root: string, given: string | undef
     const listed = yield* operationalWorktrees(root, context.env)
     for (const path of listed)
       if ((yield* real(path).pipe(Effect.orElseSucceed(() => path))) === wanted) return path
+    if (yield* isWorkTreeTop(wanted, context.env)) return wanted
     return yield* refuse(
-      `is not a work tree of this repository; its work trees are ${listed.join(", ")}`,
+      `is not the top folder of a git work tree; those of this repository are ${listed.join(", ")}`,
     )
   })
 
@@ -210,8 +212,9 @@ export const create = (context: Context, input: typeof schemas.create.Encoded) =
   })
 
 /**
- * Edits a Ready Assignment field by field (see {@link updateAssignment}). Operational resources the
- * edit adds are checked against the clone's work trees as a new Assignment's are.
+ * Edits a Ready Assignment field by field, or the wording of a finished one (see
+ * {@link updateAssignment}). Operational resources the edit adds are checked against the clone's
+ * work trees as a new Assignment's are.
  */
 export const update = (context: Context, input: typeof schemas.update.Encoded) =>
   Effect.gen(function* () {
