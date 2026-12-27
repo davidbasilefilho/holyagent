@@ -196,6 +196,8 @@ const showHelp = (
   path: ReadonlyArray<string> = [],
 ): Result => {
   const words = wordsFor(agent, env)
+  // A group (even one with a single subcommand) lists summaries; a command's own help has notes.
+  const detailed = commands.length === 1 && commands[0]?.path.length === path.length
   if (surface === "agent" && profile.agent !== undefined) {
     const inputHelp = profile.agent.help
     return toon({
@@ -203,9 +205,10 @@ const showHelp = (
         path.length === 0
           ? "holyagent-cli <command> [flags]"
           : `holyagent-cli ${path.join(" ")} --help`,
-      commands: commands.map((command) =>
-        agentCommandHelp(command, words, path.length > 0, inputHelp),
-      ),
+      commands: commands.map((command) => agentCommandHelp(command, words, detailed, inputHelp)),
+      ...(path.length > 0 && !detailed
+        ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] }
+        : {}),
       ...(path.length === 0
         ? {
             notes: [
@@ -220,13 +223,16 @@ const showHelp = (
   const output =
     path.length === 0
       ? topHelp(commands, words, surface)
-      : commands
-          .map((command) =>
-            surface === "public" && profile.publicView !== undefined
-              ? profile.publicView.commandHelp(forWords(command, words))
-              : help(command, words),
-          )
-          .join("\n")
+      : [
+          ...commands.map((command) => {
+            const resolved = forWords(command, words)
+            if (!detailed) return `${resolved.usage}  ${resolved.summary}`
+            return surface === "public" && profile.publicView !== undefined
+              ? profile.publicView.commandHelp(resolved)
+              : help(command, words)
+          }),
+          ...(detailed ? [] : [`Run holyagent help ${path.join(" ")} <command> for details.`]),
+        ].join("\n")
   return { stdout: `${output}\n`, stderr: "", code: 0 }
 }
 

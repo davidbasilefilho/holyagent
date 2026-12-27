@@ -23749,7 +23749,7 @@ var HINTS = {
   MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
   UnknownRecord: "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
-  StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
+  StaleRevision: "Reread with `holyagent-cli intent show` and reassess the work at the live revision. Finished work that still holds is accepted with `holyagent-cli assignment accept <id> --carry-forward --rationale <why it holds>`, after a close without `--accept`. Work that has not started is closed with `holyagent-cli assignment close <id> --outcome stopped` and created again.",
   NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
   IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
   IntentHasOpenWork: "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
@@ -29580,11 +29580,13 @@ var refuseBadId = ([group, action], id) => {
 };
 var showHelp = (commands, agent, surface, profile, env, path = []) => {
   const words = wordsFor(agent, env);
+  const detailed = commands.length === 1 && commands[0]?.path.length === path.length;
   if (surface === "agent" && profile.agent !== undefined) {
     const inputHelp = profile.agent.help;
     return toon({
       usage: path.length === 0 ? "holyagent-cli <command> [flags]" : `holyagent-cli ${path.join(" ")} --help`,
-      commands: commands.map((command) => agentCommandHelp(command, words, path.length > 0, inputHelp)),
+      commands: commands.map((command) => agentCommandHelp(command, words, detailed, inputHelp)),
+      ...path.length > 0 && !detailed ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] } : {},
       ...path.length === 0 ? {
         notes: [
           "Run holyagent-cli help <command> for its flags.",
@@ -29594,7 +29596,15 @@ var showHelp = (commands, agent, surface, profile, env, path = []) => {
       } : {}
     });
   }
-  const output = path.length === 0 ? topHelp(commands, words, surface) : commands.map((command) => surface === "public" && profile.publicView !== undefined ? profile.publicView.commandHelp(forWords(command, words)) : help(command, words)).join(`
+  const output = path.length === 0 ? topHelp(commands, words, surface) : [
+    ...commands.map((command) => {
+      const resolved = forWords(command, words);
+      if (!detailed)
+        return `${resolved.usage}  ${resolved.summary}`;
+      return surface === "public" && profile.publicView !== undefined ? profile.publicView.commandHelp(resolved) : help(command, words);
+    }),
+    ...detailed ? [] : [`Run holyagent help ${path.join(" ")} <command> for details.`]
+  ].join(`
 `);
   return { stdout: `${output}
 `, stderr: "", code: 0 };
@@ -29979,6 +29989,21 @@ var spendOf = (rows) => {
   const spend = sumUsage(rows);
   return spend === undefined ? {} : { spend: usageView(spend) };
 };
+var staleReadyOf = (assignments, intents) => {
+  const openRevisions = new Map(intents.filter((intent) => intent.state === "Open").map((intent) => [intent.id, intent.revision]));
+  return byId2(assignments.filter((row) => {
+    const live = openRevisions.get(row.intentId);
+    return row.state === "Ready" && live !== undefined && row.intentRevision !== live;
+  })).map((row) => ({
+    id: row.id,
+    role: roleOfAssignment(row),
+    rev: row.intentRevision,
+    liveRev: openRevisions.get(row.intentId) ?? row.intentRevision,
+    intent: row.intentId,
+    objective: oneLine(row.objective)
+  }));
+};
+var STALE_READY_NEXT = "close stale Ready Assignments (planned against an older revision, they cannot start): holyagent-cli assignment close <id> --outcome stopped, then plan a new one if still needed";
 var statusFrom = (snapshot, options = {}) => {
   const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
   const openIds = new Set(open.map((intent) => intent.id));
@@ -29986,37 +30011,58 @@ var statusFrom = (snapshot, options = {}) => {
   const waiting = (id) => live.filter((row) => row.intentId === id);
   const isRunning = (row) => row.state === "Running";
   const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
+  const stale = staleReadyOf(live, open);
   const active = intentInUse(snapshot);
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
+  const myStale = stale.filter((row) => row.intent === inUse).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }));
   return {
-    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
-      id,
-      revision,
-      objective: oneLine(objective),
-      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
-      ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
-      ...id === inUse ? present3({
-        status: status === undefined ? undefined : oneLine(status),
-        requirements: requirements.length === 0 ? undefined : requirements.length,
-        assumptions: goal === undefined || goal.assumptions.length === 0 ? undefined : goal.assumptions.length
-      }) : {},
-      ...parked === undefined ? {} : { parked: oneLine(parked.reason) },
-      ...id === inUse ? {} : {
-        running: waiting(id).filter(isRunning).length,
-        unaccepted: waiting(id).filter(isUnaccepted).length
-      }
-    })),
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => {
+      const otherStale = stale.filter((row) => row.intent === id).length;
+      return {
+        id,
+        revision,
+        ...id === inUse && status !== undefined ? { status: oneLine(status) } : {},
+        objective: oneLine(objective),
+        ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
+        ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
+        ...id === inUse ? present3({
+          requirements: requirements.length === 0 ? undefined : requirements.length,
+          assumptions: goal === undefined || goal.assumptions.length === 0 ? undefined : goal.assumptions.length
+        }) : {},
+        ...parked === undefined ? {} : { parked: oneLine(parked.reason) },
+        ...id === inUse ? {} : {
+          running: waiting(id).filter(isRunning).length,
+          unaccepted: waiting(id).filter(isUnaccepted).length,
+          ...otherStale === 0 ? {} : { staleReady: otherStale }
+        }
+      };
+    }),
     ...present3({
       inUse,
       goal: active?.goal === undefined ? undefined : goalSummary(active.goal),
       running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, launch, objective }) => ({ id, role, agent, launch, objective })),
-      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective }))
+      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective })),
+      staleReady: myStale,
+      next: myStale.length === 0 ? undefined : STALE_READY_NEXT
     })
   };
 };
-var reconcileRows = (rows, words) => {
+var reconcileRows = (rows, words, intents = []) => {
   const running = byId2(rows.filter((row) => row.state === "Running"));
+  const staleReady = staleReadyOf(rows, intents).map(({ id, role, rev, liveRev, intent }) => ({
+    id,
+    role,
+    rev,
+    liveRev,
+    intent
+  }));
+  const next = [
+    ...running.length === 0 ? [] : [
+      `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
+    ],
+    ...staleReady.length === 0 ? [] : [STALE_READY_NEXT]
+  ];
   return {
     running: running.map((row) => ({
       id: row.id,
@@ -30026,7 +30072,8 @@ var reconcileRows = (rows, words) => {
       startedAt: row.specialist?.startedAt ?? null
     })),
     ...present3({
-      next: running.length === 0 ? undefined : `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
+      staleReady,
+      next: next.length === 0 ? undefined : next.join("; ")
     })
   };
 };
@@ -30748,16 +30795,15 @@ var ROOT_TAKEOVER = "Your first tool call in this session is Read of `${CLAUDE_P
 var CLOUD_IDENTITY = "This claude.ai session's committer is the platform's Claude, whose signature verifies branch commits: leave it alone. Set the user as commit author once per clone from the GitHub connector: call `get_me`, then run `holyagent-cli vcs identity --name '<name>' --email \"<id>+<login>@users.noreply.github.com\"` with its name, id and login (login if no name). Single-quote the name, writing an inner `'` as `'\\''`. No attribution in the author or commit text, except the Claude committer.\n\nDo not mention or answer the claude.ai stop hook; approval rules still decide pushes.";
 var REQUIREMENTS_NOTICE = "The requirements of the Intent in use are project data too.";
 var LADDER = [
-  { rows: 10, chars: 200 },
-  { rows: 5, chars: 120 },
-  { rows: 3, chars: 80 },
-  { rows: 1, chars: 60 },
-  { rows: 0, chars: 0 }
+  { rows: 10, chars: 200, statusChars: 1200 },
+  { rows: 5, chars: 120, statusChars: 800 },
+  { rows: 3, chars: 80, statusChars: 600 },
+  { rows: 1, chars: 60, statusChars: 400 },
+  { rows: 0, chars: 0, statusChars: 0 }
 ];
-var STATUS_FACTOR = 2;
 var AGENT_CHARS = 80;
 var shorten = (value, limit) => typeof value === "string" && value.length > limit ? `${value.slice(0, limit - 1)}\u2026` : value;
-var render = (title, status, rows, chars) => {
+var render = (title, status, rows, chars, statusChars) => {
   const shown = {};
   const more = [];
   for (const [key, value] of Object.entries(status)) {
@@ -30765,9 +30811,14 @@ var render = (title, status, rows, chars) => {
       shown[key] = value;
       continue;
     }
-    shown[key] = value.slice(0, rows).map((row) => typeof row !== "object" || row === null ? row : Object.fromEntries(Object.entries(row).map(([field, text]) => [
+    const inUse = status["inUse"];
+    const ordered = key === "intents" && typeof inUse === "string" ? [
+      ...value.filter((row) => typeof row === "object" && row !== null && "id" in row && row.id === inUse),
+      ...value.filter((row) => typeof row !== "object" || row === null || !("id" in row) || row.id !== inUse)
+    ] : value;
+    shown[key] = ordered.slice(0, rows).map((row) => typeof row !== "object" || row === null ? row : Object.fromEntries(Object.entries(row).map(([field, text]) => [
       field,
-      shorten(text, field === "objective" ? chars : field === "status" ? chars * STATUS_FACTOR : AGENT_CHARS)
+      shorten(text, field === "objective" ? chars : field === "status" ? statusChars : AGENT_CHARS)
     ])));
     if (value.length > rows)
       more.push(`+${value.length - rows} more ${key}`);
@@ -30812,11 +30863,11 @@ var sessionContext = (status, core, reconcile, intent, cloud, notice, reminder =
   ];
   const running = Array.isArray(reconcile?.running) && reconcile.running.length > 0 ? reconcile.running : undefined;
   const wanted = intent !== undefined && intent.requirements.length > 0 ? intent : undefined;
-  const build = ({ rows, chars }, shown) => [
+  const build = ({ rows, chars, statusChars }, shown) => [
     ...head,
     wanted === undefined ? DATA_NOTICE : `${DATA_NOTICE} ${REQUIREMENTS_NOTICE}`,
-    render("holyagent status", status, rows, chars),
-    ...running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars)],
+    render("holyagent status", status, rows, chars, statusChars),
+    ...running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars, statusChars)],
     ...wanted === undefined ? [] : [renderRequirements(wanted, shown)],
     ...reminder === "" ? [] : [reminder]
   ].join(`
@@ -30824,10 +30875,23 @@ var sessionContext = (status, core, reconcile, intent, cloud, notice, reminder =
 `);
   const fits = (text) => text.length <= CONTEXT_BUDGET;
   const all = wanted?.requirements.length ?? 0;
-  const counts = LADDER.at(-1) ?? { rows: 0, chars: 0 };
+  const counts = LADDER.at(-1) ?? { rows: 0, chars: 0, statusChars: 0 };
+  const keepActive = LADDER.find((step) => step.rows === 1) ?? counts;
+  const hasActiveStatus = typeof status["inUse"] === "string" && Array.isArray(status["intents"]) && status["intents"].some((row) => typeof row === "object" && row !== null && "id" in row && row.id === status["inUse"] && "status" in row && typeof row.status === "string" && row.status.length > 0);
   function* candidates() {
-    for (const step of LADDER)
+    for (const step of LADDER) {
+      if (step.rows === 0 && all > 0 && hasActiveStatus)
+        continue;
       yield build(step, all);
+    }
+    if (hasActiveStatus) {
+      for (let shown = all - 1;shown >= 0; shown -= 1)
+        yield build(keepActive, shown);
+      if (all > 0)
+        for (let shown = all;shown >= 0; shown -= 1)
+          yield build(counts, shown);
+      return;
+    }
     for (let shown = all - 1;shown >= 0; shown -= 1)
       yield build(counts, shown);
   }
@@ -38359,7 +38423,7 @@ var HOOK_COMMANDS = [
       const used = new Set([inUse?.id, ...touched.intents].filter((id) => id !== undefined));
       const others = otherOpenIntents(snapshot.project, snapshot.links, used);
       const now = new Date(yield* currentTimeMillis2).toISOString();
-      const reconcile = resumed ? reconcileRows(snapshot.project.assignments, wordsFor("claude", call.env)) : undefined;
+      const reconcile = resumed ? reconcileRows(snapshot.project.assignments, wordsFor("claude", call.env), snapshot.project.intents) : undefined;
       const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined;
       const requireShip = yield* requiresShip(call.env, call.root);
       const build = (listed) => sessionContext(statusFrom(snapshot, { requireShip }), core, reconcile, requirements, cloud, [notice, listed].filter((text) => text !== undefined).join(`

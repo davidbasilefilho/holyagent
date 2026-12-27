@@ -309,7 +309,11 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           // The current time lets the notice mark an Intent idle for seven days or more as stale.
           const now = new Date(yield* Clock.currentTimeMillis).toISOString()
           const reconcile = resumed
-            ? reconcileRows(snapshot.project.assignments, wordsFor("claude", call.env))
+            ? reconcileRows(
+                snapshot.project.assignments,
+                wordsFor("claude", call.env),
+                snapshot.project.intents,
+              )
             : undefined
           const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined
           // A config file that cannot be read must not stop the session context: nothing is marked.

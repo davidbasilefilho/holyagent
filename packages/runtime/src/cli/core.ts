@@ -4,12 +4,12 @@ import {
   makeContext,
   migrate,
   plan,
-  reconcile,
   stateBranch,
   stateMode,
   StateScope,
   status,
 } from "@holyagent/core"
+import { reconcileSnapshot } from "@holyagent/core/api/overview.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import type { CouncilReport } from "@holyagent/core/council/members.ts"
 import { AssignmentState, runnerOf } from "@holyagent/core/domain/assignment.ts"
@@ -168,6 +168,10 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "intent show": {
         const found = yield* intent.show(context, id === "" ? {} : { id })
+        if (booleanFlag(call.args, "status"))
+          return new Bare(
+            found.status === undefined ? "no status recorded" : found.status.trimEnd(),
+          )
         // A note nobody can read must not hide the Intent.
         const notes = (yield* readNotes(call.env).pipe(Effect.orElseSucceed(() => [])))
           .filter((note) => note.intent === found.id)
@@ -516,8 +520,10 @@ export const coreCommand = (name: string) => (call: Call) =>
         const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip })
         return notice === undefined ? view : { ...view, notice }
       }
-      case "reconcile":
-        return reconcileRows(yield* reconcile(context, {}), wordsFor(host, call.env))
+      case "reconcile": {
+        const project = yield* reconcileSnapshot(context, {})
+        return reconcileRows(project.assignments, wordsFor(host, call.env), project.intents)
+      }
       case "state mode": {
         const given = call.args.positionals[0]
         const scope = yield* choiceFlag(

@@ -109,6 +109,22 @@ describe("the Intent status", () => {
       intents: [{ id, status: "PR 12 open; next: merge it", requirements: 3 }],
     })
   })
+
+  test("intent show --status prints the status alone, with its line breaks", async () => {
+    const id = await create()
+    const empty = await agent("intent", "show", id, "--status")
+    expect(empty.code).toBe(0)
+    expect(empty.stdout).toBe("no status recorded\n")
+
+    const multi = "Line one: PR open\nLine two: merge after CI"
+    await agent("intent", "update", id, `--status=${multi}`)
+    const statusOnly = await agent("intent", "show", id, "--status")
+    expect(statusOnly.code).toBe(0)
+    expect(statusOnly.stdout).toBe(`${multi}\n`)
+
+    const full = (await agent("intent", "show", id)).stdout
+    expect(full.indexOf("\nstatus:")).toBeLessThan(full.indexOf("\nobjective:"))
+  })
 })
 
 describe("intent update item flags", () => {

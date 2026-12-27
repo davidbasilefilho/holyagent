@@ -124,12 +124,16 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     notes: [
       "Outcomes: success, failure, errored, interrupted, stopped. Success requires --report-file or --from-agent. --report-json reads a structured report from that file. A word that means an outcome (`accepted`, `done`, `cancelled`) is read as it and the result says so.",
       "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped, or, for a T3 Code thread, from the report that thread saved when it ended (Claude Code and agy); it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
-      "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact.",
+      "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact. --accept cannot carry work from an older revision forward: close without --accept, then run `assignment accept <id> --carry-forward --rationale <text>`.",
     ],
   },
   "assignment accept": {
     usage: "assignment accept <id> --rationale <text> [--report-file <path>] [--carry-forward]",
-    notes: ["Without --report-file, acceptance uses the stored report."],
+    notes: [
+      "Without --report-file, acceptance uses the stored report.",
+      "--carry-forward accepts, at the live revision, work that finished at an earlier one and still holds; the rationale says why.",
+      "When a later change touched the files it established, a bounded validation Assignment reassesses it first.",
+    ],
   },
 }
 

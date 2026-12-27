@@ -9727,9 +9727,9 @@ var status = (context, input) => gen(function* () {
     return { ...snapshot, requireShip };
   }));
 });
-var reconcile = (context, input) => gen(function* () {
+var reconcileSnapshot = (context, input) => gen(function* () {
   yield* decode(schemas5.reconcile, input);
-  return yield* withState(context, "reconcile", "ifPresent", ({ directory }) => readOpenState(directory).pipe(map3(({ project }) => project.assignments.filter((row) => row.state === "Running"))));
+  return yield* withState(context, "reconcile", "ifPresent", ({ directory }) => readOpenState(directory).pipe(map3(({ project }) => project)));
 });
 var stateMode = (context, input) => gen(function* () {
   const request = yield* decode(schemas5.stateMode, input);
@@ -10511,7 +10511,7 @@ var HINTS = {
   MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
   UnknownRecord: "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
-  StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
+  StaleRevision: "Reread with `holyagent-cli intent show` and reassess the work at the live revision. Finished work that still holds is accepted with `holyagent-cli assignment accept <id> --carry-forward --rationale <why it holds>`, after a close without `--accept`. Work that has not started is closed with `holyagent-cli assignment close <id> --outcome stopped` and created again.",
   NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
   IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
   IntentHasOpenWork: "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
@@ -11003,7 +11003,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./c4fzsje1.js"));
+var setupCommands = () => promise(() => import("./eezv3dc7.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -11272,4 +11272,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavySlots, raiseTier, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastDuration, recordDuration, diskWaitPercent, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, saveReport, recordThreadTask, readThreadTask, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, AGY_PLUGIN, agyUserTarget, agyT3Targets, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, brief, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, claudeRootOf, methodsFolder, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavySlots, raiseTier, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastDuration, recordDuration, diskWaitPercent, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, saveReport, recordThreadTask, readThreadTask, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, AGY_PLUGIN, agyUserTarget, agyT3Targets, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, brief, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, claudeRootOf, methodsFolder, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

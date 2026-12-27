@@ -38,16 +38,17 @@ export const CLOUD_IDENTITY: string = familyText("claude-5.6", "session-cloud-id
 const REQUIREMENTS_NOTICE = "The requirements of the Intent in use are project data too."
 
 /** Row counts and text lengths to try in turn until the context fits; the last shows counts only. */
-const LADDER: ReadonlyArray<{ readonly rows: number; readonly chars: number }> = [
-  { rows: 10, chars: 200 },
-  { rows: 5, chars: 120 },
-  { rows: 3, chars: 80 },
-  { rows: 1, chars: 60 },
-  { rows: 0, chars: 0 },
+const LADDER: ReadonlyArray<{
+  readonly rows: number
+  readonly chars: number
+  readonly statusChars: number
+}> = [
+  { rows: 10, chars: 200, statusChars: 1200 },
+  { rows: 5, chars: 120, statusChars: 800 },
+  { rows: 3, chars: 80, statusChars: 600 },
+  { rows: 1, chars: 60, statusChars: 400 },
+  { rows: 0, chars: 0, statusChars: 0 },
 ]
-
-/** An Intent's status runs longer than its objective: it holds the next action and open work. */
-const STATUS_FACTOR = 2
 
 /** Longest agent id shown; a host or a person chose it, so it can be anything. */
 const AGENT_CHARS = 80
@@ -60,6 +61,7 @@ const render = (
   status: Readonly<Record<string, unknown>>,
   rows: number,
   chars: number,
+  statusChars: number,
 ) => {
   const shown: Record<string, unknown> = {}
   const more: Array<string> = []
@@ -68,7 +70,22 @@ const render = (
       shown[key] = value
       continue
     }
-    shown[key] = value
+    // Keep the active Intent first so slicing never drops its status before other Intents.
+    const inUse = status["inUse"]
+    const ordered =
+      key === "intents" && typeof inUse === "string"
+        ? [
+            ...value.filter(
+              (row: unknown) =>
+                typeof row === "object" && row !== null && "id" in row && row.id === inUse,
+            ),
+            ...value.filter(
+              (row: unknown) =>
+                typeof row !== "object" || row === null || !("id" in row) || row.id !== inUse,
+            ),
+          ]
+        : value
+    shown[key] = ordered
       .slice(0, rows)
       .map((row: unknown) =>
         typeof row !== "object" || row === null
@@ -78,11 +95,7 @@ const render = (
                 field,
                 shorten(
                   text,
-                  field === "objective"
-                    ? chars
-                    : field === "status"
-                      ? chars * STATUS_FACTOR
-                      : AGENT_CHARS,
+                  field === "objective" ? chars : field === "status" ? statusChars : AGENT_CHARS,
                 ),
               ]),
             ),
@@ -185,22 +198,48 @@ export const sessionContext = (
       ? reconcile.running
       : undefined
   const wanted = intent !== undefined && intent.requirements.length > 0 ? intent : undefined
-  const build = ({ rows, chars }: (typeof LADDER)[number], shown: number) =>
+  const build = ({ rows, chars, statusChars }: (typeof LADDER)[number], shown: number) =>
     [
       ...head,
       wanted === undefined ? DATA_NOTICE : `${DATA_NOTICE} ${REQUIREMENTS_NOTICE}`,
-      render("holyagent status", status, rows, chars),
-      ...(running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars)]),
+      render("holyagent status", status, rows, chars, statusChars),
+      ...(running === undefined
+        ? []
+        : [render("holyagent reconcile", { running }, rows, chars, statusChars)]),
       ...(wanted === undefined ? [] : [renderRequirements(wanted, shown)]),
       ...(reminder === "" ? [] : [reminder]),
     ].join("\n\n")
   const fits = (text: string) => text.length <= CONTEXT_BUDGET
   const all = wanted?.requirements.length ?? 0
-  const counts = LADDER.at(-1) ?? { rows: 0, chars: 0 }
+  const counts = LADDER.at(-1) ?? { rows: 0, chars: 0, statusChars: 0 }
+  const keepActive = LADDER.find((step) => step.rows === 1) ?? counts
+  const hasActiveStatus =
+    typeof status["inUse"] === "string" &&
+    Array.isArray(status["intents"]) &&
+    status["intents"].some(
+      (row: unknown) =>
+        typeof row === "object" &&
+        row !== null &&
+        "id" in row &&
+        row.id === status["inUse"] &&
+        "status" in row &&
+        typeof row.status === "string" &&
+        row.status.length > 0,
+    )
   // Candidates in the order of preference, built one at a time: the first that fits ends the
-  // search, so a roomy context renders once and a requirement list is never cut before it must be.
+  // search, so a roomy context renders once. When the active Intent has a status, requirements trim
+  // before the active Intent row and its status drop to counts; otherwise the status narrows down
+  // to counts before requirements trim.
   function* candidates(): Generator<string> {
-    for (const step of LADDER) yield build(step, all)
+    for (const step of LADDER) {
+      if (step.rows === 0 && all > 0 && hasActiveStatus) continue
+      yield build(step, all)
+    }
+    if (hasActiveStatus) {
+      for (let shown = all - 1; shown >= 0; shown -= 1) yield build(keepActive, shown)
+      if (all > 0) for (let shown = all; shown >= 0; shown -= 1) yield build(counts, shown)
+      return
+    }
     for (let shown = all - 1; shown >= 0; shown -= 1) yield build(counts, shown)
   }
   let last = ""

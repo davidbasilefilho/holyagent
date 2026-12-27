@@ -570,6 +570,37 @@ describe("command line", () => {
     }
     expect((await cli(["help", "nothing"])).code).toBe(2)
   })
+
+  test("a group's help leaves the notes to each command's own help", async () => {
+    const agent = (argv: ReadonlyArray<string>) =>
+      Effect.runPromise(
+        run(
+          argv,
+          {
+            cwd: project,
+            env: { HOME: home, HOLYAGENT_HOST: "claude" },
+            stdin: Effect.fail(new StdinMissing({ reason: "unused" })),
+          },
+          "agent",
+        ),
+      )
+    const intentGroup = data(await agent(["intent", "--help"])) as {
+      commands: Array<Record<string, unknown>>
+    }
+    expect(intentGroup.commands.length).toBeGreaterThan(1)
+    for (const command of intentGroup.commands) expect(command).not.toHaveProperty("notes")
+
+    const renderGroup = data(await agent(["render", "--help"])) as {
+      commands: Array<Record<string, unknown>>
+    }
+    expect(renderGroup.commands).toHaveLength(1)
+    expect(renderGroup.commands[0]).not.toHaveProperty("notes")
+
+    const renderDetect = data(await agent(["render", "detect", "--help"])) as {
+      commands: Array<Record<string, unknown>>
+    }
+    expect(renderDetect.commands[0]).toHaveProperty("notes")
+  })
 })
 
 describe("plan", () => {
@@ -666,6 +697,44 @@ describe("status", () => {
 
     expect((await cli(["status"])).stdout).toBe("intents: []\n")
     expect((await cli(["assignment", "list", "--all"])).code).toBe(4)
+  })
+
+  test("work of an older revision shows until it is stopped or carried forward", async () => {
+    const id = await createIntent()
+    const readyId = String(
+      data(await cli(["assignment", "create"], writer({ ownershipPaths: ["src/ready.ts"] }))).id,
+    )
+    const doneId = await runToClose(writer({ ownershipPaths: ["src/done.ts"] }), "agent-2")
+    data(await cli(["intent", "update", id, "--material"], { objective: "Changed scope" }))
+
+    const status = data(await cli(["status"])) as {
+      staleReady?: Array<{ id: string; rev: number }>
+      next?: string
+    }
+    expect(status.staleReady).toMatchObject([{ id: readyId, rev: 1 }])
+
+    const reconciled = data(await cli(["reconcile"])) as {
+      staleReady?: Array<{ id: string; rev: number; liveRev: number; intent: string }>
+      next?: string
+    }
+    expect(reconciled.staleReady).toMatchObject([{ id: readyId, rev: 1, liveRev: 2, intent: id }])
+
+    const acceptRefused = await cli(["assignment", "accept", doneId, "--rationale", "still holds"])
+    expect(acceptRefused.code).toBe(3)
+
+    const accepted = await cli([
+      "assignment",
+      "accept",
+      doneId,
+      "--carry-forward",
+      "--rationale",
+      "still holds",
+    ])
+    expect(accepted.code).toBe(0)
+
+    data(await cli(["assignment", "close", readyId, "--outcome", "stopped"], "stale"))
+    expect(data(await cli(["reconcile"]))).toEqual({ running: [] })
+    expect(data(await cli(["status"]))).not.toHaveProperty("staleReady")
   })
 })
 
