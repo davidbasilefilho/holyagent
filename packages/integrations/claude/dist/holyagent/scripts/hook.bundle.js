@@ -19271,7 +19271,12 @@ var dispatchedTask = (prompt) => {
   return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
 };
 var BEFORE_TASK = /^(?:\s*(?:<user_request>|\[T3 Code: [^\n]*\]|Act as the \w+ sub-agent for this task\.)[ \t]*\n)*\s*/i;
-var t3DispatchedTask = (message) => dispatchedTask(message.replace(BEFORE_TASK, ""));
+var RECORDS_LINE = /^The records of this Assignment are in (.+): run `holyagent-cli` there\.$/m;
+var t3DispatchedTask = (message) => {
+  const task = dispatchedTask(message.replace(BEFORE_TASK, ""));
+  const folder = RECORDS_LINE.exec(message)?.[1];
+  return task === undefined || folder === undefined ? task : { ...task, folder };
+};
 var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
 var EDIT_TOOLS = /^(?:Edit|Write|NotebookEdit|write_file|edit_file)$/;
 var LAUNCH_TOOLS = /^(?:Agent|Workflow|invoke_subagent|define_subagent|run_workflow)$|(?:^|_)(?:delegate_task|create_threads|t3_thread_launch)$/;
@@ -20133,11 +20138,13 @@ var recordStartedVersion = (sessionId, version) => writeMarker(startedOf(session
 var STARTED_BYTES = 80;
 var readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES);
 var threadOf = (threadId) => markerOf(`${createHash2("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
-var THREAD_BYTES = 200;
-var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`);
+var THREAD_BYTES = 8192;
+var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), [task.agent, task.assignmentId, task.folder ?? ""].join(`
+`));
 var readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map5((text) => {
-  const [agent, assignmentId] = text?.split(" ") ?? [];
-  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
+  const [agent, assignmentId, folder] = text?.split(`
+`) ?? [];
+  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId, ...folder ? { folder } : {} };
 }));
 
 init_files2();
@@ -38536,7 +38543,7 @@ var HOOK_COMMANDS = [
   hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing", (payload, call) => {
     const report = payload.last_assistant_message;
     if (t3ChildThread(call.env) !== undefined && isMainThread(payload))
-      return threadTask(call.env).pipe(flatMap2((task) => task === undefined || typeof report !== "string" ? void_3 : saveReport(call.cwd, call.env, task.assignmentId, report)), as2(NOTHING));
+      return threadTask(call.env).pipe(flatMap2((task) => task === undefined || typeof report !== "string" ? void_3 : saveReport(task.folder ?? call.cwd, call.env, task.assignmentId, report)), as2(NOTHING));
     const sessionId = payload.session_id;
     if (!isIdleStop(payload) || !isSessionId(sessionId))
       return succeed6(NOTHING);

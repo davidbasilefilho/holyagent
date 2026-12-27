@@ -40,7 +40,14 @@ import {
   routeFor,
 } from "../domain/route.ts"
 import { recommendedPlace, type T3Place, t3Places } from "../domain/t3-room.ts"
-import { driverOf, inT3Thread, isT3Child, T3_DRIVERS, type T3Host } from "../domain/t3.ts"
+import {
+  driverOf,
+  inT3Thread,
+  isT3Child,
+  recordsLine,
+  T3_DRIVERS,
+  type T3Host,
+} from "../domain/t3.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
@@ -552,7 +559,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 ...started,
                 briefPath: path,
                 workTree: { root: workTree, ...(branch === undefined ? {} : { branch }) },
-                prompt: rules === undefined ? prompt : `${prompt}\n${rules}`,
+                prompt: [prompt, inThread ? recordsLine(root) : undefined, rules]
+                  .filter((line) => line !== undefined)
+                  .join("\n"),
                 agent,
                 target: inThread
                   ? {

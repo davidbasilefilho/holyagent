@@ -47,7 +47,13 @@ var dispatchedTask = (prompt) => {
   return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
 };
 var BEFORE_TASK = /^(?:\s*(?:<user_request>|\[T3 Code: [^\n]*\]|Act as the \w+ sub-agent for this task\.)[ \t]*\n)*\s*/i;
-var t3DispatchedTask = (message) => dispatchedTask(message.replace(BEFORE_TASK, ""));
+var RECORDS_LINE = /^The records of this Assignment are in (.+): run `holyagent-cli` there\.$/m;
+var recordsLine = (folder) => `The records of this Assignment are in ${folder}: run \`holyagent-cli\` there.`;
+var t3DispatchedTask = (message) => {
+  const task = dispatchedTask(message.replace(BEFORE_TASK, ""));
+  const folder = RECORDS_LINE.exec(message)?.[1];
+  return task === undefined || folder === undefined ? task : { ...task, folder };
+};
 var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
 var driverOf = (host) => host === "pi" ? "pi" : T3_DRIVERS[host];
 var T3_MODELS = {
@@ -2201,4 +2207,4 @@ var hostInstructions = (host, name) => {
   return text;
 };
 
-export { DEFAULT_CONFIG, PI_WORKFLOW_AGENT_PREFIX, directiveFor, inT3Thread, isT3Child, t3ChildThread, t3DispatchedTask, T3_DRIVERS, driverOf, T3_MODELS, t3Target, specialistDenial, AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, wordsFor, pinsAgents, launchedAgent, pathProblem, WHOLE_TREE, ownershipProblem, OwnershipPath, OwnershipPathInput, pathsOverlap, firstOverlap, toPosix, fromGitPath, hostInstructions };
+export { DEFAULT_CONFIG, PI_WORKFLOW_AGENT_PREFIX, directiveFor, inT3Thread, isT3Child, t3ChildThread, recordsLine, t3DispatchedTask, T3_DRIVERS, driverOf, T3_MODELS, t3Target, specialistDenial, AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, wordsFor, pinsAgents, launchedAgent, pathProblem, WHOLE_TREE, ownershipProblem, OwnershipPath, OwnershipPathInput, pathsOverlap, firstOverlap, toPosix, fromGitPath, hostInstructions };

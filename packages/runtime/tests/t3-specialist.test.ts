@@ -182,7 +182,8 @@ test("an Assignment dispatched to another provider runs as its specialist on agy
     { type: "PLANNER_RESPONSE", content: REPORT },
   ]
   await Bun.write(transcriptPath, steps.map((step) => JSON.stringify(step)).join("\n"))
-  await agy("agy-stop", { transcriptPath })
+  // The thread starts in its own project, which need not be the one of the Assignment.
+  await agy("agy-stop", { transcriptPath, cwd: tmpdir() })
   await cli("assignment", "close", id, "--outcome=success", "--accept=It is there", "--from-agent")
   expect(await cli("assignment", "show", id, "--full")).toContain("src/a.ts line 1")
 }, 60_000)

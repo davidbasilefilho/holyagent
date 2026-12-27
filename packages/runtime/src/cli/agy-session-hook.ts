@@ -215,6 +215,7 @@ export const AGY_STOP: Command = agyHook(
       const task = yield* threadTask(env)
       if (task === undefined || cwd === undefined || transcriptPath === undefined) return
       const report = lastMessage(yield* Effect.tryPromise(() => readFile(transcriptPath, "utf8")))
-      if (report !== undefined) yield* saveReport(cwd, env, task.assignmentId, report)
+      if (report !== undefined)
+        yield* saveReport(task.folder ?? cwd, env, task.assignmentId, report)
     }).pipe(Effect.ignore, Effect.as({})),
 )

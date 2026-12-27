@@ -16643,6 +16643,7 @@ var dispatchedTask = (prompt) => {
 `, 1)[0] ?? "") ?? [];
   return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
 };
+var recordsLine = (folder) => `The records of this Assignment are in ${folder}: run \`holyagent-cli\` there.`;
 var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
 var driverOf = (host) => host === "pi" ? "pi" : T3_DRIVERS[host];
 var T3_MODELS = {
@@ -26745,8 +26746,8 @@ var dispatch2 = (context, input) => gen2(function* () {
         ...started,
         briefPath: path,
         workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
-        prompt: rules === undefined ? prompt : `${prompt}
-${rules}`,
+        prompt: [prompt, inThread ? recordsLine(root) : undefined, rules].filter((line) => line !== undefined).join(`
+`),
         agent,
         target: inThread ? {
           ...launchHost === "pi" ? {} : yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env),

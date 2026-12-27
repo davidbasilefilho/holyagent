@@ -33,7 +33,7 @@ A `claude` or `agy` you type in T3 Code's own terminal is not a thread. It has n
 
 ## Specialists as threads
 
-When the root hands out a piece of work, `holyagent-cli assignment dispatch` prints the call that opens a thread for it, with the model and effort of the specialist. It also chooses the provider, [by what is left of your plans](#which-provider-a-specialist-uses), unless you name one.
+When the root hands out a piece of work, `holyagent-cli assignment dispatch` prints the call that opens a thread for it, with the model and effort of the specialist. It also chooses the provider, [by what is left of your plans](#which-provider-a-specialist-uses), unless you name one. The first message also names the project that holds the record of the work, so a thread that starts in another folder still finds it and its report is saved there.
 
 T3 Code starts every thread the same way, so HolyAgent makes this one the specialist:
 

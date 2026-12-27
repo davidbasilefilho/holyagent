@@ -41,6 +41,8 @@ export interface DispatchedTask {
   readonly assignmentId: string
   /** The agent as its host names it: `holyagent:default-writer`, `holyagent-default-writer`. */
   readonly agent: string
+  /** The project that holds the Assignment, when the prompt names it ({@link recordsLine}). */
+  readonly folder?: string
 }
 
 const DISPATCH_LINE = /^Role: \S+ \((\S+)\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/
@@ -62,9 +64,21 @@ export const dispatchedTask = (prompt: string): DispatchedTask | undefined => {
 const BEFORE_TASK =
   /^(?:\s*(?:<user_request>|\[T3 Code: [^\n]*\]|Act as the \w+ sub-agent for this task\.)[ \t]*\n)*\s*/i
 
+const RECORDS_LINE = /^The records of this Assignment are in (.+): run `holyagent-cli` there\.$/m
+
+/**
+ * The line of a T3 Code prompt that names the project whose records hold the Assignment. The thread
+ * starts in the folder of the thread that opened it, which may be of another project.
+ */
+export const recordsLine = (folder: string): string =>
+  `The records of this Assignment are in ${folder}: run \`holyagent-cli\` there.`
+
 /** {@link dispatchedTask} for a message as a T3 Code child receives it. */
-export const t3DispatchedTask = (message: string): DispatchedTask | undefined =>
-  dispatchedTask(message.replace(BEFORE_TASK, ""))
+export const t3DispatchedTask = (message: string): DispatchedTask | undefined => {
+  const task = dispatchedTask(message.replace(BEFORE_TASK, ""))
+  const folder = RECORDS_LINE.exec(message)?.[1]
+  return task === undefined || folder === undefined ? task : { ...task, folder }
+}
 
 /** The `target` of a `delegate_task` call; what it leaves out comes from the calling thread. */
 export interface T3Target {

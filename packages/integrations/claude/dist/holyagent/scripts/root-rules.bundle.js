@@ -8163,7 +8163,12 @@ var dispatchedTask = (prompt) => {
   return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
 };
 var BEFORE_TASK = /^(?:\s*(?:<user_request>|\[T3 Code: [^\n]*\]|Act as the \w+ sub-agent for this task\.)[ \t]*\n)*\s*/i;
-var t3DispatchedTask = (message) => dispatchedTask(message.replace(BEFORE_TASK, ""));
+var RECORDS_LINE = /^The records of this Assignment are in (.+): run `holyagent-cli` there\.$/m;
+var t3DispatchedTask = (message) => {
+  const task = dispatchedTask(message.replace(BEFORE_TASK, ""));
+  const folder = RECORDS_LINE.exec(message)?.[1];
+  return task === undefined || folder === undefined ? task : { ...task, folder };
+};
 var EDIT_TOOLS = /^(?:Edit|Write|NotebookEdit|write_file|edit_file)$/;
 var LAUNCH_TOOLS = /^(?:Agent|Workflow|invoke_subagent|define_subagent|run_workflow)$|(?:^|_)(?:delegate_task|create_threads|t3_thread_launch)$/;
 var QUESTION_TOOLS = /^(?:AskUserQuestion|ask_question)$/;
@@ -8564,11 +8569,13 @@ var startedOf = (sessionId) => markerOf(`${sessionId}.started`);
 var STARTED_BYTES = 80;
 var readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES);
 var threadOf = (threadId) => markerOf(`${createHash("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
-var THREAD_BYTES = 200;
-var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`);
+var THREAD_BYTES = 8192;
+var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), [task.agent, task.assignmentId, task.folder ?? ""].join(`
+`));
 var readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map4((text) => {
-  const [agent, assignmentId] = text?.split(" ") ?? [];
-  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
+  const [agent, assignmentId, folder] = text?.split(`
+`) ?? [];
+  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId, ...folder ? { folder } : {} };
 }));
 
 var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
