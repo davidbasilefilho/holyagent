@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdtemp, realpath, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -39,10 +39,17 @@ const threads = async () => {
   const cli = (...argv: ReadonlyArray<string>) => call("agent", root, argv)
   await cli("intent", "create", "--objective", "Find everything")
   const dispatch = async (...more: ReadonlyArray<string>) => {
-    const draft = ["--role-task", "Explorer.lookup", "--objective", "Find it"]
+    const role = more.includes("--role-task") ? [] : ["--role-task", "Explorer.lookup"]
+    const draft = [...role, "--objective", "Find it"]
     const criterion = ["--criterion", "blocking:behavior:It is found"]
     const printed = await cli("assignment", "dispatch", ...draft, ...criterion, ...more)
-    return decode(printed) as { id: string; target: object; prompt: string }
+    return decode(printed) as {
+      id: string
+      target: object
+      prompt: string
+      provider?: string
+      providers?: ReadonlyArray<{ name: string; left: string }>
+    }
   }
   return {
     cli,
@@ -164,3 +171,74 @@ test("an Assignment dispatched to another provider runs as its specialist on agy
   await cli("assignment", "close", id, "--outcome=success", "--accept=It is there", "--from-agent")
   expect(await cli("assignment", "show", id, "--full")).toContain("src/a.ts line 1")
 }, 60_000)
+
+/** T3 Code's cache of one provider, with the percentage used of its weekly plan. */
+const cached = async (driver: string, used: number, more: object = {}) => {
+  const hour = 3_600_000
+  const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+  const weekly = { id: "w", kind: "weekly", label: "Weekly", usedPercent: used }
+  await mkdir(join(folder, ".t3/caches"), { recursive: true })
+  await Bun.write(
+    join(folder, ".t3/caches", `${driver}.json`),
+    JSON.stringify({
+      instanceId: driver,
+      driver,
+      enabled: true,
+      installed: true,
+      status: "ready",
+      auth: { status: "authenticated", email: "someone@example.com" },
+      models: [{ slug: "zai/glm-5.4" }, { slug: "zai/glm-5.3-flash" }],
+      usageLimits: {
+        checkedAt: at(-60_000),
+        windows: [
+          { ...weekly, resetsAt: at(48 * hour) },
+          // A limit of other models, and one that has started again since.
+          { ...weekly, label: "Fable", usedPercent: 100, resetsAt: at(hour) },
+          { ...weekly, label: "Session", usedPercent: 100, resetsAt: at(-1000) },
+        ],
+      },
+      ...more,
+    }),
+  )
+}
+
+test("a dispatch goes to a provider that is on, by what its role needs and what is left there", async () => {
+  const { dispatch } = await threads()
+  const left = ({ providers = [] }: Awaited<ReturnType<typeof dispatch>>) =>
+    Object.fromEntries(providers.map((row) => [row.name, row.left]))
+  await cached("claudeAgent", 70)
+  await cached("antigravity", 40)
+  await cached("pi", 20)
+  await cached("codex", 0, { enabled: false })
+
+  // `agy` is offered once HolyAgent is set up in the folder T3 Code runs it on.
+  expect(left(await dispatch())).toEqual({ claude: "30%", "pi/zai": "80%" })
+  const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
+  for (const agent of ["light-reader", "default-reader"])
+    await Bun.write(join(folder, agents, `holyagent-${agent}.md`), "rules")
+
+  const small = await dispatch()
+  expect(left(small)).toEqual({ claude: "30%", agy: "60%", "pi/zai": "80%" })
+  expect(JSON.stringify(small)).not.toContain("example.com")
+  expect(small).toMatchObject({
+    provider: "pi/zai",
+    target: { driverKind: "pi", model: "zai/glm-5.3-flash" },
+  })
+  expect(small.prompt).toContain("/plugin/agents/light-reader.md")
+
+  const judged = ["--role-task", "Reviewer.code"]
+  expect((await dispatch(...judged)).provider).toBe("claude")
+  await cached("claudeAgent", 85)
+  expect((await dispatch(...judged)).provider).toBe("pi/zai")
+  // What the user names wins.
+  const asked = await dispatch(...judged, "--provider", "claude")
+  expect(asked).toMatchObject({ provider: "claude", target: { model: "claude-opus-5-6" } })
+
+  await cached("pi", 20, { usageLimits: { checkedAt: "2026-01-01T00:00:00.000Z", windows: [] } })
+  await cached("antigravity", 40, { usageLimits: "moved" })
+  expect(left(await dispatch())).toEqual({
+    claude: "15%",
+    agy: "unknown",
+    "pi/zai": "unknown",
+  })
+})

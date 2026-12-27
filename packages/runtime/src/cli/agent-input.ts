@@ -109,12 +109,12 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     ],
   },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <claude|codex|agy>]`,
+    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <name>]`,
     notes: [
       "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
       '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
-      "--provider <claude|codex|agy> runs the specialist on another provider's model, in a T3 Code thread only, where each specialist is a thread of its own; without it the specialist runs on the provider of this thread.",
+      "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch chooses: small work goes to the plan with the most left, work that needs judgment to the provider that does it best with room for it, and `why` says which. `providers` has what is left of each one that is on in T3 Code and when it resets; unknown means T3 Code has no recent reading.",
       ...DRAFT_NOTES,
     ],
   },

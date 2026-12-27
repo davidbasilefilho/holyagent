@@ -52,7 +52,7 @@ const WORK_TREE_NOTE =
 const DISPATCH_NOTES: ReadonlyArray<string> = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
-  "provider: claude, codex or agy, in a T3 Code thread only: the specialist then runs on that provider's model, in a thread of its own as every specialist does there; absent, on the provider of this thread",
+  "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and what is left of each plan",
   COUNCIL_OUTPUT_NOTE,
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
 ]
@@ -161,7 +161,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary:
       "Start an Assignment, or several in one call, and print the agent, model and effort to launch each with, and its prompt. A new draft is created and started in one step",
-    input: `{id, workTree?: path, provider?: claude|codex|agy} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
+    input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [

@@ -1,6 +1,6 @@
 import { readFile, realpath, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { basename, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 
 import { Clock, Data, Effect, Schema } from "effect"
 
@@ -16,7 +16,7 @@ import {
 } from "../domain/assignment.ts"
 import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts"
 import { InvalidDraft } from "../domain/errors.ts"
-import { launchedAgent, pinsAgents, wordsFor } from "../domain/host.ts"
+import { type AgentHost, launchedAgent, pinsAgents, wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
 import { agentTypeName, launchedModel, launchProfile } from "../domain/launch.ts"
 import {
@@ -36,9 +36,11 @@ import {
   isAgentFor,
   isWriter,
   LaunchEffort,
+  type RoleTask,
   routeFor,
 } from "../domain/route.ts"
-import { inT3Thread, isT3Child, type T3Host } from "../domain/t3.ts"
+import { recommendedPlace, type T3Place, t3Places } from "../domain/t3-room.ts"
+import { inT3Thread, isT3Child, T3_DRIVERS, type T3Host } from "../domain/t3.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
@@ -57,11 +59,19 @@ import { keepAskedWorkTree, readAskedWorkTree, workTreeKey } from "../state/loca
 import { validateOperationalResources } from "../state/operational.ts"
 import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
+import { t3Providers } from "../state/t3-providers.ts"
 import { isWorkTreeTop, operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { councilFor } from "./council.ts"
-import { agyAgent, codexAgent, codexProfileFile, hostRoute, t3TargetFor } from "./host-route.ts"
+import {
+  agyAgent,
+  codexAgent,
+  codexProfileFile,
+  hostRoute,
+  readyForSpecialists,
+  t3TargetFor,
+} from "./host-route.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
 import {
   acceptanceFrom,
@@ -86,11 +96,11 @@ const Reference = Schema.Struct({ id: AssignmentId })
  */
 const WorkTreeField = { workTree: Schema.optionalKey(Schema.String) } as const
 /**
- * Where a dispatch in a T3 Code thread launches the specialist, when it is not this thread's own
- * host.
+ * Where a dispatch in a T3 Code thread launches the specialist, when the choice by role and room is
+ * not wanted: a name of {@link t3Places}.
  */
 const ProviderField = {
-  provider: Schema.optionalKey(Schema.Literals(["claude", "codex", "agy"])),
+  provider: Schema.optionalKey(Schema.String),
 } as const
 /** Strict operation inputs for the Assignment API. */
 export const schemas = {
@@ -151,7 +161,7 @@ const servedGoal = (project: Project, assignment: Assignment) =>
   })
 const complete = (
   snapshot: Snapshot,
-  input: typeof Draft.Type & { readonly workTree?: string; readonly provider?: T3Host },
+  input: typeof Draft.Type & { readonly workTree?: string; readonly provider?: string },
 ) =>
   Effect.gen(function* () {
     // The work tree and the provider are no fields of the record: they only say where the dispatch
@@ -244,6 +254,68 @@ export const update = (context: Context, input: typeof schemas.update.Encoded) =
   })
 
 /**
+ * Where a dispatch launches its specialist: the place the input names, else the one its role and
+ * the room of each plan recommend, else the session's own provider. A name T3 Code's cache does not
+ * hold still works for the integrations HolyAgent has there.
+ */
+const launchPlace = (
+  context: Context,
+  places: ReadonlyArray<T3Place>,
+  role: RoleTask | undefined,
+  asked: string | undefined,
+): Effect.Effect<
+  { readonly launchHost: AgentHost; readonly place?: T3Place; readonly reason: string },
+  InvalidDraft
+> => {
+  if (asked === undefined) {
+    const best = role === undefined ? undefined : recommendedPlace(places, role)
+    return Effect.succeed(
+      best === undefined
+        ? { launchHost: context.host, reason: "no plan has room for this work" }
+        : { launchHost: best.place.host, ...best },
+    )
+  }
+  const place = places.find(({ name }) => name === asked)
+  if (place !== undefined)
+    return Effect.succeed({ launchHost: place.host, place, reason: "you asked for it" })
+  const hosts = Object.keys(T3_DRIVERS) as ReadonlyArray<T3Host>
+  const host = hosts.find((name) => name === asked)
+  return host === undefined
+    ? Effect.fail(
+        new InvalidDraft({
+          message: `T3 Code has no provider ${asked} for this role. Use one of: ${[...new Set([...places.map(({ name }) => name), ...hosts])].join(", ")}`,
+        }),
+      )
+    : Effect.succeed({ launchHost: host, reason: "you asked for it" })
+}
+
+/**
+ * The line that sends a specialist to its rules where no hook may give them: Codex runs none, and
+ * another provider may have no HolyAgent. Undefined on the session's own provider, whose hooks do.
+ */
+const rulesElsewhere = (
+  context: Context,
+  launchHost: AgentHost,
+  place: T3Place | undefined,
+  agent: string,
+  baseAgent: string,
+): string | undefined => {
+  if (launchHost === "codex")
+    return `Before it, read ${codexProfileFile(agent, context.env)}: its developer_instructions are your rules here.`
+  if (launchHost === context.host) return undefined
+  const own = launchedAgent(context.host, baseAgent).replace(/^holyagent:/, "")
+  const file =
+    context.host === "codex"
+      ? codexProfileFile(own, context.env)
+      : context.agents === undefined
+        ? undefined
+        : join(context.agents, `${own}.md`)
+  return file === undefined
+    ? undefined
+    : `Unless a hook already gave you the rules of ${agent}, read ${file} before it: they are your rules here, and those of a HolyAgent root are not.`
+}
+
+/**
  * Starts an Assignment and writes the brief before committing its Running state. The brief and the
  * start name the work tree the command runs in, or `workTree` when the input gives one (see
  * {@link requestedWorkTree}), which a later dispatch of the same Assignment keeps; the state, the
@@ -258,7 +330,6 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
       return yield* new InvalidDraft({
         message: `provider picks where T3 Code runs the specialist, and this is no T3 Code thread. Dispatch the Assignment without provider`,
       })
-    const launchHost = request.provider ?? context.host
     const generated = yield* newId("assignment")
     const at = yield* now
     return yield* withState(
@@ -314,6 +385,24 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   Effect.orElseSucceed(() => undefined),
                 )
               : request.roleTask
+          const places =
+            inThread && roleTask !== undefined
+              ? t3Places(
+                  yield* readyForSpecialists(
+                    yield* t3Providers(context.env),
+                    routeFor(roleTask),
+                    context.env,
+                  ),
+                  roleTask,
+                  new Date(at),
+                )
+              : []
+          const { launchHost, place, reason } = yield* launchPlace(
+            context,
+            places,
+            roleTask,
+            request.provider,
+          )
           const budget =
             pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ??
             (roleTask !== undefined && !isWriter(roleTask)
@@ -452,20 +541,30 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 yield* io(saved, () => rm(saved, { force: true }))
               }
               const prompt = dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost))
+              const rules = inThread
+                ? rulesElsewhere(context, launchHost, place, agent, role.baseAgent)
+                : undefined
               return {
                 ...started,
                 briefPath: path,
                 workTree: { root: workTree, ...(branch === undefined ? {} : { branch }) },
-                // Codex runs no HolyAgent hook, so its thread reads the role's rules by itself.
-                prompt:
-                  inThread && launchHost === "codex"
-                    ? `${prompt}\nBefore it, read ${codexProfileFile(agent, context.env)}: its developer_instructions are your rules here.`
-                    : prompt,
+                prompt: rules === undefined ? prompt : `${prompt}\n${rules}`,
                 agent,
-                target:
-                  inThread && launchHost !== "pi"
-                    ? yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env)
-                    : undefined,
+                target: inThread
+                  ? {
+                      ...(launchHost === "pi"
+                        ? {}
+                        : yield* t3TargetFor(
+                            launchHost,
+                            context.host,
+                            agent,
+                            role.tier,
+                            context.env,
+                          )),
+                      ...place?.target,
+                    }
+                  : undefined,
+                ...(places.length === 0 ? {} : { room: { places, chosen: place?.name, reason } }),
                 launch:
                   inThread ||
                   pinsAgents(context.host) ||

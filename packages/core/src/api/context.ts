@@ -79,6 +79,11 @@ export interface Context {
    * brief names none.
    */
   readonly methods?: string
+  /**
+   * The folder of the host's agent files, which a specialist that runs on another provider's model
+   * is sent to for its rules.
+   */
+  readonly agents?: string
 }
 
 /** A host did not establish authority for an operation. */

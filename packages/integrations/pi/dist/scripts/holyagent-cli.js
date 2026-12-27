@@ -14379,6 +14379,187 @@ var init_portable_text = __esm(() => {
   AFTER = String.raw`(?![\w-]|\.[\w-])`;
 });
 
+var APPLY_PATCH_TOOL = "apply_patch";
+
+var PROVIDERS, primaryProvider = (config) => config.pi.providers === undefined ? config.pi.provider : orchestrationOrder(config.pi.providers)[0] ?? config.pi.provider, providerProfile = (config) => PROVIDERS[config.pi.routes.root.provider ?? primaryProvider(config)], routeModel = (config, key, options = {}) => {
+  const row = config.pi.routes[key];
+  return resolvedRoute(key, row.provider ?? primaryProvider(config), row, options.screen === true);
+}, enabledProviderRoute = (key, provider, override, screen, profile) => {
+  const baseline = profileRoute(provider, key, profile);
+  return resolvedRoute(key, provider, { model: override?.model ?? baseline.model, thinking: override?.thinking ?? baseline.thinking }, screen);
+}, resolvedRoute = (key, provider, row, screen) => {
+  const profile = PROVIDERS[provider];
+  const { model, thinking } = screen && profile.screenRoute !== undefined ? profile.screenRoute(row) : row;
+  return {
+    key,
+    provider: profile.id,
+    model,
+    thinking,
+    spec: `${profile.id}/${model}:${thinking}`
+  };
+}, ROOT_MODEL_PAIR, rootModelSettings = (config) => {
+  const configured = routeModel(config, "root");
+  const enabled = enabledPiProviders(config);
+  const [fallback] = enabled;
+  if (fallback === undefined)
+    return;
+  const {
+    provider,
+    model: id,
+    thinking
+  } = enabled.some((candidate) => PROVIDERS[candidate].id === configured.provider) ? configured : resolvedRoute("root", fallback, defaultRootRoute(fallback), false);
+  const prefix = `${provider}/`;
+  const model = id.startsWith(prefix) && id.length > prefix.length ? id.slice(prefix.length) : id;
+  return { defaultProvider: provider, defaultModel: model, defaultThinkingLevel: thinking };
+}, ROOT_MODEL_KEYS, subagentModel = ({ provider, model }) => `${provider}/${model}`, enabledPiProviders = (config) => config.pi.providers === undefined ? [
+  ...new Set([
+    config.pi.provider,
+    ...Object.values(config.pi.routes).flatMap(({ provider }) => provider === undefined ? [] : [provider])
+  ])
+] : orchestrationOrder(config.pi.providers), providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS[provider].env))), WEB_KIT_TOOLS, webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
+  source: "pi-web-kit",
+  tools: [...PROVIDERS["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
+};
+var init_provider = __esm(() => {
+  init_pi_packages2();
+  init_schema();
+  init_routes();
+  init_domains();
+  init_routes2();
+  init_routes4();
+  init_routes3();
+  PROVIDERS = {
+    "kimi-coding-global": {
+      id: "kimi-coding",
+      package: "pi-provider-kimi-code",
+      family: "kimi-k3.1",
+      writeTools: [],
+      env: { KIMI_CODE_REGION: "global" },
+      loginFix: "Run /login kimi-coding in Pi, or set KIMI_API_KEY",
+      webTools: ["moonshot_search", "moonshot_fetch"],
+      toolsFile: "~/.pi/providers/kimi-coding/config.json"
+    },
+    "openai-codex": {
+      id: CODEX_PROVIDER_ID,
+      family: "gpt-6",
+      writeTools: [APPLY_PATCH_TOOL],
+      env: {},
+      loginFix: "Run /login openai-codex in Pi and sign in with the ChatGPT account that has Codex",
+      webTools: [],
+      screenRoute
+    },
+    minimax: {
+      id: MINIMAX_PROVIDER_ID,
+      family: "minimax-m4",
+      writeTools: [],
+      env: {},
+      loginFix: "Run /login minimax in Pi, or set MINIMAX_API_KEY to the Token Plan key (sk-cp-...)",
+      webTools: []
+    },
+    zai: {
+      id: ZAI_PROVIDER_ID,
+      family: "glm-5.4",
+      writeTools: [],
+      env: {},
+      loginFix: "Run /login zai in Pi, or set ZAI_API_KEY to the Coding Plan key",
+      webTools: []
+    },
+    "opencode-go": {
+      id: OPENCODE_GO_PROVIDER_ID,
+      family: "kimi-k3.1",
+      writeTools: [],
+      env: {},
+      loginFix: "Run /login opencode-go in Pi, or set OPENCODE_API_KEY",
+      webTools: []
+    }
+  };
+  ROOT_MODEL_PAIR = ["defaultProvider", "defaultModel"];
+  ROOT_MODEL_KEYS = [...ROOT_MODEL_PAIR, "defaultThinkingLevel"];
+  WEB_KIT_TOOLS = ["web_search", "web_fetch"];
+});
+
+var FRESH_MS, NEAR = 20, SPENT = 5, PERIOD, counts = (window, model) => {
+  const slug = model?.toLowerCase() ?? "";
+  if (window.modelIds !== undefined)
+    return window.modelIds.includes(model ?? "");
+  if (window.providerIds !== undefined)
+    return window.providerIds.includes(slug.split("/", 1)[0] ?? "");
+  const named = (window.label.toLowerCase().match(/[a-z]+/g) ?? []).filter((word) => !PERIOD.test(word));
+  return named.length === 0 || named.some((word) => slug.includes(word));
+}, roomOf = ({ limits }, model, now) => {
+  const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt);
+  const current = limits === undefined || !(age < FRESH_MS) ? [] : limits.windows.filter((window) => counts(window, model)).filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime()).map(({ label, usedPercent, resetsAt }) => ({
+    label,
+    left: Math.max(0, Math.round(100 - usedPercent)),
+    ...resetsAt === undefined ? {} : { resetsAt }
+  }));
+  if (current.length === 0)
+    return { limits: [], use: "any" };
+  const left = Math.min(...current.map((window) => window.left));
+  return { left, limits: current, use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none" };
+}, hostOf = (driver) => Object.keys(T3_DRIVERS).find((host) => T3_DRIVERS[host] === driver), rankOf = (role, key) => {
+  const order = ["claude", ...DOMAIN_ORDER[ROLE_DOMAIN[role]].map(({ provider }) => provider)];
+  const place = order.indexOf(key);
+  return place === -1 ? order.length : place;
+}, t3Places = (providers, role, now) => {
+  const tier = routeFor(role).tier;
+  return providers.flatMap((provider) => {
+    const { driver, instanceId } = provider;
+    const several = providers.filter((other) => other.driver === driver).length > 1;
+    const account = several ? { providerInstanceId: instanceId } : {};
+    const known = hostOf(driver);
+    const name = instanceId === driver ? known ?? driver : instanceId;
+    if (driver === "pi")
+      return Object.keys(PROVIDERS).flatMap((id) => {
+        const route = PROVIDER_ROUTES[id][role];
+        const model = `${PROVIDERS[id].id}/${route.model}`;
+        return provider.models.includes(model) ? [
+          {
+            name: `${name}/${PROVIDERS[id].id}`,
+            host: "pi",
+            driver,
+            target: {
+              driverKind: driver,
+              ...account,
+              model,
+              options: { thinking: route.thinking }
+            },
+            rank: rankOf(role, id),
+            ...roomOf(provider, model, now)
+          }
+        ] : [];
+      });
+    const model = known === "claude" || known === "agy" ? T3_MODELS[known][tier] : undefined;
+    return [
+      {
+        name,
+        host: known ?? "pi",
+        driver,
+        target: known === undefined ? { driverKind: driver, ...account } : account,
+        rank: rankOf(role, known === "codex" ? "openai-codex" : known ?? ""),
+        ...roomOf(provider, model, now)
+      }
+    ];
+  });
+}, recommendedPlace = (places, role) => {
+  const light = routeFor(role).tier === "light";
+  const room = ({ left }) => left ?? NEAR - 1;
+  const [place] = places.filter(({ use }) => use === "any" || light && use === "small").toSorted((a, b) => (light ? 0 : a.rank - b.rank) || room(b) - room(a) || a.rank - b.rank);
+  return place === undefined ? undefined : {
+    place,
+    reason: light ? "small work goes where the most is left" : "this work goes to who does it best among those with room"
+  };
+};
+var init_t3_room = __esm(() => {
+  init_schema();
+  init_domains();
+  init_provider();
+  init_route();
+  init_t3();
+  FRESH_MS = 60 * 60 * 1000;
+  PERIOD = /^(?:session|hours?|hourly|days?|daily|weeks?|weekly|months?|monthly|plan|usage|limit|quota|h|d)$/;
+});
+
 import { createHash } from "crypto";
 import { readdirSync as readdirSync2, readFileSync, unlinkSync, watch } from "fs";
 import {
@@ -17116,105 +17297,6 @@ var init_worktree = __esm(() => {
   init_tree();
 });
 
-var APPLY_PATCH_TOOL = "apply_patch";
-
-var PROVIDERS, primaryProvider = (config) => config.pi.providers === undefined ? config.pi.provider : orchestrationOrder(config.pi.providers)[0] ?? config.pi.provider, providerProfile = (config) => PROVIDERS[config.pi.routes.root.provider ?? primaryProvider(config)], routeModel = (config, key, options = {}) => {
-  const row = config.pi.routes[key];
-  return resolvedRoute(key, row.provider ?? primaryProvider(config), row, options.screen === true);
-}, enabledProviderRoute = (key, provider, override, screen, profile) => {
-  const baseline = profileRoute(provider, key, profile);
-  return resolvedRoute(key, provider, { model: override?.model ?? baseline.model, thinking: override?.thinking ?? baseline.thinking }, screen);
-}, resolvedRoute = (key, provider, row, screen) => {
-  const profile = PROVIDERS[provider];
-  const { model, thinking } = screen && profile.screenRoute !== undefined ? profile.screenRoute(row) : row;
-  return {
-    key,
-    provider: profile.id,
-    model,
-    thinking,
-    spec: `${profile.id}/${model}:${thinking}`
-  };
-}, ROOT_MODEL_PAIR, rootModelSettings = (config) => {
-  const configured = routeModel(config, "root");
-  const enabled = enabledPiProviders(config);
-  const [fallback] = enabled;
-  if (fallback === undefined)
-    return;
-  const {
-    provider,
-    model: id,
-    thinking
-  } = enabled.some((candidate) => PROVIDERS[candidate].id === configured.provider) ? configured : resolvedRoute("root", fallback, defaultRootRoute(fallback), false);
-  const prefix = `${provider}/`;
-  const model = id.startsWith(prefix) && id.length > prefix.length ? id.slice(prefix.length) : id;
-  return { defaultProvider: provider, defaultModel: model, defaultThinkingLevel: thinking };
-}, ROOT_MODEL_KEYS, subagentModel = ({ provider, model }) => `${provider}/${model}`, enabledPiProviders = (config) => config.pi.providers === undefined ? [
-  ...new Set([
-    config.pi.provider,
-    ...Object.values(config.pi.routes).flatMap(({ provider }) => provider === undefined ? [] : [provider])
-  ])
-] : orchestrationOrder(config.pi.providers), providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS[provider].env))), WEB_KIT_TOOLS, webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
-  source: "pi-web-kit",
-  tools: [...PROVIDERS["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
-};
-var init_provider = __esm(() => {
-  init_pi_packages2();
-  init_schema();
-  init_routes();
-  init_domains();
-  init_routes2();
-  init_routes4();
-  init_routes3();
-  PROVIDERS = {
-    "kimi-coding-global": {
-      id: "kimi-coding",
-      package: "pi-provider-kimi-code",
-      family: "kimi-k3.1",
-      writeTools: [],
-      env: { KIMI_CODE_REGION: "global" },
-      loginFix: "Run /login kimi-coding in Pi, or set KIMI_API_KEY",
-      webTools: ["moonshot_search", "moonshot_fetch"],
-      toolsFile: "~/.pi/providers/kimi-coding/config.json"
-    },
-    "openai-codex": {
-      id: CODEX_PROVIDER_ID,
-      family: "gpt-6",
-      writeTools: [APPLY_PATCH_TOOL],
-      env: {},
-      loginFix: "Run /login openai-codex in Pi and sign in with the ChatGPT account that has Codex",
-      webTools: [],
-      screenRoute
-    },
-    minimax: {
-      id: MINIMAX_PROVIDER_ID,
-      family: "minimax-m4",
-      writeTools: [],
-      env: {},
-      loginFix: "Run /login minimax in Pi, or set MINIMAX_API_KEY to the Token Plan key (sk-cp-...)",
-      webTools: []
-    },
-    zai: {
-      id: ZAI_PROVIDER_ID,
-      family: "glm-5.4",
-      writeTools: [],
-      env: {},
-      loginFix: "Run /login zai in Pi, or set ZAI_API_KEY to the Coding Plan key",
-      webTools: []
-    },
-    "opencode-go": {
-      id: OPENCODE_GO_PROVIDER_ID,
-      family: "kimi-k3.1",
-      writeTools: [],
-      env: {},
-      loginFix: "Run /login opencode-go in Pi, or set OPENCODE_API_KEY",
-      webTools: []
-    }
-  };
-  ROOT_MODEL_PAIR = ["defaultProvider", "defaultModel"];
-  ROOT_MODEL_KEYS = [...ROOT_MODEL_PAIR, "defaultThinkingLevel"];
-  WEB_KIT_TOOLS = ["web_search", "web_fetch"];
-});
-
 var serviceKey = (route) => `${route.model.toLowerCase()}@${route.thinking}`, reorderByReset = (routes, resetOf) => {
   const placed = [...routes];
   const notes = [];
@@ -17740,6 +17822,26 @@ var init_quota = __esm(() => {
   ]);
 });
 
+var UNQUOTABLE, BARE_SYNTAX, cmdExeArguments = (command, args) => {
+  for (const word of [command, ...args]) {
+    if (UNQUOTABLE.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
+      };
+    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
+      };
+  }
+  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
+}, isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
+var init_cmd = __esm(() => {
+  UNQUOTABLE = /["%^!]|\p{Cc}/u;
+  BARE_SYNTAX = /[&|<>()]/;
+});
+
 import { homedir as homedir2 } from "os";
 import { join as join16 } from "path";
 var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== ""), nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined), definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0]))), homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback(), nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback(), claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join16(nativeUserHome(env, home), ".claude"), userFiles = (env) => {
@@ -17753,1549 +17855,225 @@ var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined &
 };
 var init_environment2 = () => {};
 
-// packages/core/src/routing/data/aa-components.csv
-var aa_components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
-Claude Code,Fable 5.2,low,FrontierCode-AA 2.0,30.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.309115151515152"
-Claude Code,Fable 5.2,low,Terminal-Bench 4.1 (AA run),53.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.53030303030303"
-Claude Code,Fable 5.2,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Claude Code,Fable 5.2,medium,FrontierCode-AA 2.0,35.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.358199747474747"
-Claude Code,Fable 5.2,medium,Terminal-Bench 4.1 (AA run),59.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.595959595959596"
-Claude Code,Fable 5.2,medium,SWE-Atlas-QnA-AA,63.71,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.637096774193548"
-Claude Code,Fable 5.2,high,FrontierCode-AA 2.0,48.74,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.487377525252525"
-Claude Code,Fable 5.2,high,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414141"
-Claude Code,Fable 5.2,high,SWE-Atlas-QnA-AA,61.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.618279569892473"
-Claude Code,Fable 5.2,xhigh,FrontierCode-AA 2.0,49.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.491775252525253"
-Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414142"
-Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA-AA,62.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.620967741935484"
-Claude Code,Fable 5.2,max,FrontierCode-AA 2.0,43.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.436034595959596"
-Claude Code,Fable 5.2,max,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
-Claude Code,Fable 5.2,max,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
-Claude Code,Opus 5.6,low,FrontierCode-AA 2.0,53.89,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.538904040404041"
-Claude Code,Opus 5.6,low,Terminal-Bench 4.1 (AA run),58.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.585858585858586"
-Claude Code,Opus 5.6,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Claude Code,Opus 5.6,medium,FrontierCode-AA 2.0,52.96,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.529593686868687"
-Claude Code,Opus 5.6,medium,Terminal-Bench 4.1 (AA run),62.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.626262626262626"
-Claude Code,Opus 5.6,medium,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Claude Code,Opus 5.6,high,FrontierCode-AA 2.0,53.7,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.537012121212121"
-Claude Code,Opus 5.6,high,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Opus 5.6,high,SWE-Atlas-QnA-AA,57.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.577956989247312"
-Claude Code,Opus 5.6,xhigh,FrontierCode-AA 2.0,54.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.545064646464647"
-Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1 (AA run),66.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.666666666666667"
-Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA-AA,58.06,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.580645161290323"
-Claude Code,Opus 5.6,max,FrontierCode-AA 2.0,53.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.531780808080808"
-Claude Code,Opus 5.6,max,Terminal-Bench 4.1 (AA run),68.69,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.686868686868687"
-Claude Code,Opus 5.6,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
-Claude Code,Sonnet 5.6,low,FrontierCode-AA 2.0,43.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.430386363636364"
-Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA-AA,48.39,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.483870967741935"
-Claude Code,Sonnet 5.6,medium,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.427684343434344"
-Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1 (AA run),56.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.565656565656566"
-Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
-Claude Code,Sonnet 5.6,high,FrontierCode-AA 2.0,51.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.511234343434343"
-Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
-Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA-AA,51.61,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.516129032258065"
-Claude Code,Sonnet 5.6,xhigh,FrontierCode-AA 2.0,51.21,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.512122222222222"
-Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
-Claude Code,Sonnet 5.6,max,FrontierCode-AA 2.0,49.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.498782575757576"
-Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1 (AA run),67.68,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.676767676767677"
-Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA-AA,54.3,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.543010752688172"
-Claude Code,Opus 5.5,medium,FrontierCode-AA 2.0,25.99,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.259930808080808"
-Claude Code,Opus 5.5,medium,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Claude Code,Opus 5.5,medium,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
-Claude Code,Opus 5.5,max,FrontierCode-AA 2.0,43.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.439692171717172"
-Claude Code,Opus 5.5,max,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Opus 5.5,max,SWE-Atlas-QnA-AA,65.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.658602150537634"
-Claude Code,Sonnet 5.5,medium,FrontierCode-AA 2.0,12.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.121510858585859"
-Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1 (AA run),33.84,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.338383838383838"
-Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
-Claude Code,Sonnet 5.5,max,FrontierCode-AA 2.0,39.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.390906060606061"
-Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
-Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA-AA,64.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.64247311827957"
-Claude Code,Haiku 5.5,max,FrontierCode-AA 2.0,23.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.230839646464646"
-Claude Code,Haiku 5.5,max,Terminal-Bench 4.1 (AA run),31.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.318181818181818"
-Claude Code,Haiku 5.5,max,SWE-Atlas-QnA-AA,33.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.338709677419355"
-Codex,GPT-6.3 Astra,low,FrontierCode-AA 2.0,26.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.263566414141414"
-Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
-Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA-AA,32.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.327956989247312"
-Codex,GPT-6.3 Astra,medium,FrontierCode-AA 2.0,39.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.399661111111111"
-Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
-Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA-AA,46.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.467741935483871"
-Codex,GPT-6.3 Astra,high,FrontierCode-AA 2.0,43.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.43833005050505"
-Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
-Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA-AA,49.73,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.497311827956989"
-Codex,GPT-6.3 Astra,xhigh,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.42772398989899"
-Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
-Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA-AA,52.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.524193548387097"
-Codex,GPT-6.3 Astra,max,FrontierCode-AA 2.0,44.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.445936363636364"
-Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1 (AA run),66.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.661616161616162"
-Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
-Codex,GPT-6.2 Astra,low,FrontierCode-AA 2.0,26.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.26505202020202"
-Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
-Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
-Codex,GPT-6.2 Astra,medium,FrontierCode-AA 2.0,39.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.39870101010101"
-Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
-Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
-Codex,GPT-6.2 Astra,high,FrontierCode-AA 2.0,42.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.421626767676768"
-Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1 (AA run),60.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.601010101010101"
-Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Codex,GPT-6.2 Astra,xhigh,FrontierCode-AA 2.0,43.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.434790909090909"
-Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1 (AA run),62.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.621212121212121"
-Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
-Codex,GPT-6.2 Astra,max,FrontierCode-AA 2.0,41.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.416667929292929"
-Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1 (AA run),63.64,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.636363636363636"
-Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
-Codex,GPT-6.2 Sol,low,FrontierCode-AA 2.0,28.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.280977777777778"
-Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
-Codex,GPT-6.2 Sol,medium,FrontierCode-AA 2.0,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.362911868686869"
-Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1 (AA run),49.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.494949494949495"
-Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA-AA,50.27,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.502688172043011"
-Codex,GPT-6.2 Sol,high,FrontierCode-AA 2.0,38.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.382927272727273"
-Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
-Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA-AA,50.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.505376344086022"
-Codex,GPT-6.2 Sol,xhigh,FrontierCode-AA 2.0,40.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.404363888888889"
-Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1 (AA run),57.58,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.575757575757576"
-Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
-Codex,GPT-6.2 Sol,max,FrontierCode-AA 2.0,41.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.415340656565656"
-Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
-Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA-AA,46.24,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.462365591397849"
-Codex,GPT-6.1 Sol,max,FrontierCode-AA 2.0,42.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.424930303030303"
-Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Codex,GPT-6.1 Terra,max,FrontierCode-AA 2.0,41.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.414071717171717"
-Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1 (AA run),50.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.505050505050505"
-Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA-AA,54.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.540322580645161"
-Bob Shell,GPT-6 Luna,max,FrontierCode-AA 2.0,18.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181126262626263"
-Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
-Claude Code,GPT-6 Luna,max,FrontierCode-AA 2.0,22.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.221381818181818"
-Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),10.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.101010101010101"
-Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.344086021505376"
-Codex,GPT-6 Luna,max,FrontierCode-AA 2.0,24.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.240889898989899"
-Codex,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.151515151515152"
-Codex,GPT-6 Luna,max,SWE-Atlas-QnA-AA,38.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.384408602150538"
-Devin CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,20.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.206652272727273"
-Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),13.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.131313131313131"
-Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,20.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.201612903225806"
-DSH,GPT-6 Luna,max,FrontierCode-AA 2.0,22.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223715151515152"
-DSH,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-DSH,GPT-6 Luna,max,SWE-Atlas-QnA-AA,32.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.32258064516129"
-GitHub Copilot,GPT-6 Luna,max,FrontierCode-AA 2.0,20.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207732828282828"
-GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA-AA,31.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.314516129032258"
-Grok Build,GPT-6 Luna,max,FrontierCode-AA 2.0,20.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207983080808081"
-Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),16.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.166666666666667"
-Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.368279569892473"
-Kimi Code CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223116161616162"
-Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.146464646464646"
-Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,24.19,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.241935483870968"
-mini-swe-agent,GPT-6 Luna,max,FrontierCode-AA 2.0,23.92,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.239237121212121"
-mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.141414141414141"
-mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA-AA,37.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.370967741935484"
-Mistral Vibe,GPT-6 Luna,max,FrontierCode-AA 2.0,17.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.177573232323232"
-Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.156565656565657"
-Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA-AA,30.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.306451612903226"
-Muse Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174692424242424"
-Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
-Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,39.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.395161290322581"
-OpenCode,GPT-6 Luna,max,FrontierCode-AA 2.0,22.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223837373737374"
-OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
-OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,33.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.336021505376344"
-Pi,GPT-6 Luna,max,FrontierCode-AA 2.0,19.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.192450252525252"
-Pi,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
-Pi,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
-Qwen Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175227272727273"
-Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.62,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.116161616161616"
-Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.223118279569892"
-ZCode,GPT-6 Luna,max,FrontierCode-AA 2.0,21.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.210755555555556"
-ZCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
-ZCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
-OpenCode,GLM-5.3,max,FrontierCode-AA 2.0,21.35,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.213464898989899"
-OpenCode,GLM-5.3,max,Terminal-Bench 4.1 (AA run),40.4,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.404040404040404"
-OpenCode,GLM-5.3,max,SWE-Atlas-QnA-AA,58.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.586021505376344"
-Bob Shell,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.16467601010101"
-Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.373737373737374"
-Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
-Claude Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.187724747474747"
-Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),42.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.424242424242424"
-Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
-Codex,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151243686868687"
-Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),21.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.217171717171717"
-Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,46.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.46505376344086"
-Devin CLI,GLM-5.3-Flash,unstated,FrontierCode-AA 2.0,18.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181528787878788"
-Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1 (AA run),36.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.363636363636364"
-Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-DSH,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.180170454545455"
-DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),36.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.368686868686869"
-DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-GitHub Copilot,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151510606060606"
-GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),35.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.358585858585859"
-GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Grok Build,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.5,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.165013636363636"
-Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),33.33,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.333333333333333"
-Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.564516129032258"
-Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.185734090909091"
-Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.378787878787879"
-Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.559139784946237"
-mini-swe-agent,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.160293181818182"
-mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
-Mistral Vibe,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.81,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.188101767676768"
-Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),34.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.343434343434343"
-Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Muse Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174658080808081"
-Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),28.79,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.287878787878788"
-Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,51.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.510752688172043"
-OpenCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,19.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.19305303030303"
-OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.553763440860215"
-Pi,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.154502777777778"
-Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),26.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.267676767676768"
-Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,47.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.473118279569893"
-Qwen Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.85,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.168516919191919"
-Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),32.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.328282828282828"
-Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-ZCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175106565656566"
-ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),38.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.383838383838384"
-ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode-AA 2.0,17.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.17022904040404"
-Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1 (AA run),42.93,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.429292929292929"
-Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode-AA 2.0,22.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.220219444444444"
-Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
-Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
-`;
-var init_aa_components = () => {};
-
-// packages/core/src/routing/data/components.csv
-var components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
-Claude Code,Fable 5.2,low,FrontierCode 2.0,35.26,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""low""].main.new_score=0.3526 (table ""All reasoning levels"", row ""Fable 5.2 low"", Score column); pass rate 0.3864; harness from payload.harness"
-Claude Code,Fable 5.2,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,medium,FrontierCode 2.0,38.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""medium""].main.new_score=0.3878 (table ""All reasoning levels"", row ""Fable 5.2 medium"", Score column); pass rate 0.4242; harness from payload.harness"
-Claude Code,Fable 5.2,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,high,FrontierCode 2.0,46.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""high""].main.new_score=0.4624 (table ""All reasoning levels"", row ""Fable 5.2 high"", Score column); pass rate 0.5045; harness from payload.harness"
-Claude Code,Fable 5.2,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,xhigh,FrontierCode 2.0,50.18,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""xhigh""].main.new_score=0.5018 (table ""All reasoning levels"", row ""Fable 5.2 xhigh"", Score column); pass rate 0.547; harness from payload.harness"
-Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,max,FrontierCode 2.0,48.23,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""max""].main.new_score=0.4823 (table ""All reasoning levels"", row ""Fable 5.2 max"", Score column); pass rate 0.5273; harness from payload.harness"
-Claude Code,Fable 5.2,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a8c62ada-1715-4553-bd4b-87cbf2527290, rank 3, ""Fable 5.2"" / Claude Code / max: metrics.accuracy=65.76 \xB12.85 (n_trials 330)"
-Claude Code,Fable 5.2,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),83.87,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 1, ""Claude Fable 5.2 (Claude Code) max"": score=83.87 \xB16.56"
-Claude Code,Opus 5.6,low,FrontierCode 2.0,56.21,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""low""].main.new_score=0.5621 (table ""All reasoning levels"", row ""Opus 5.6 low"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,medium,FrontierCode 2.0,55.99,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""medium""].main.new_score=0.5599 (table ""All reasoning levels"", row ""Opus 5.6 medium"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,high,FrontierCode 2.0,55.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""high""].main.new_score=0.5574 (table ""All reasoning levels"", row ""Opus 5.6 high"", Score column); pass rate 0.6091; harness from payload.harness"
-Claude Code,Opus 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,xhigh,FrontierCode 2.0,57.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""xhigh""].main.new_score=0.576 (table ""All reasoning levels"", row ""Opus 5.6 xhigh"", Score column); pass rate 0.6227; harness from payload.harness"
-Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,max,FrontierCode 2.0,56.04,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""max""].main.new_score=0.5604 (table ""All reasoning levels"", row ""Opus 5.6 max"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,low,FrontierCode 2.0,42.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""low""].main.new_score=0.4212 (table ""All reasoning levels"", row ""Sonnet 5.6 low"", Score column); pass rate 0.4621; harness from payload.harness"
-Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,medium,FrontierCode 2.0,46.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""medium""].main.new_score=0.466 (table ""All reasoning levels"", row ""Sonnet 5.6 medium"", Score column); pass rate 0.5076; harness from payload.harness"
-Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,high,FrontierCode 2.0,49.49,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""high""].main.new_score=0.4949 (table ""All reasoning levels"", row ""Sonnet 5.6 high"", Score column); pass rate 0.5379; harness from payload.harness"
-Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,xhigh,FrontierCode 2.0,52.06,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""xhigh""].main.new_score=0.5206 (table ""All reasoning levels"", row ""Sonnet 5.6 xhigh"", Score column); pass rate 0.5652; harness from payload.harness"
-Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,max,FrontierCode 2.0,52.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""max""].main.new_score=0.5201 (table ""All reasoning levels"", row ""Sonnet 5.6 max"", Score column); pass rate 0.5659; harness from payload.harness"
-Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.5,low,FrontierCode 2.0,14.85,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""low""].main.new_score=0.1485 (table ""All reasoning levels"", row ""Opus 5.5 low"", Score column); pass rate 0.1652; harness from payload.harness"
-Claude Code,Opus 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,medium,FrontierCode 2.0,31.43,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""medium""].main.new_score=0.3143 (table ""All reasoning levels"", row ""Opus 5.5 medium"", Score column); pass rate 0.3455; harness from payload.harness"
-Claude Code,Opus 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,high,FrontierCode 2.0,36.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""high""].main.new_score=0.3627 (table ""All reasoning levels"", row ""Opus 5.5 high"", Score column); pass rate 0.3985; harness from payload.harness"
-Claude Code,Opus 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,xhigh,FrontierCode 2.0,44.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""xhigh""].main.new_score=0.4472 (table ""All reasoning levels"", row ""Opus 5.5 xhigh"", Score column); pass rate 0.4879; harness from payload.harness"
-Claude Code,Opus 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,max,FrontierCode 2.0,47.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""max""].main.new_score=0.4734 (table ""All reasoning levels"", row ""Opus 5.5 max"", Score column); pass rate 0.5182; harness from payload.harness"
-Claude Code,Opus 5.5,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 24f711aa-b0cc-4f09-8627-b5f70a27b73b, rank 3, ""Opus 5.5"" / Claude Code / max: metrics.accuracy=65.76 \xB13.11 (n_trials 330)"
-Claude Code,Opus 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),77.42,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 5, ""Claude Opus 5.5 (Claude Code) max"": score=77.42 \xB17.46"
-Claude Code,Sonnet 5.5,low,FrontierCode 2.0,9.66,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""low""].main.new_score=0.0966 (table ""All reasoning levels"", row ""Sonnet 5.5 low"", Score column); pass rate 0.1091; harness from payload.harness"
-Claude Code,Sonnet 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,medium,FrontierCode 2.0,14.96,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""medium""].main.new_score=0.1496 (table ""All reasoning levels"", row ""Sonnet 5.5 medium"", Score column); pass rate 0.1667; harness from payload.harness"
-Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,high,FrontierCode 2.0,22.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""high""].main.new_score=0.2295 (table ""All reasoning levels"", row ""Sonnet 5.5 high"", Score column); pass rate 0.2545; harness from payload.harness"
-Claude Code,Sonnet 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,xhigh,FrontierCode 2.0,36.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""xhigh""].main.new_score=0.365 (table ""All reasoning levels"", row ""Sonnet 5.5 xhigh"", Score column); pass rate 0.4; harness from payload.harness"
-Claude Code,Sonnet 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,max,FrontierCode 2.0,42.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""max""].main.new_score=0.4224 (table ""All reasoning levels"", row ""Sonnet 5.5 max"", Score column); pass rate 0.4636; harness from payload.harness"
-Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1,63.94,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id cf669033-4634-484b-ba50-b6b09963231e, rank 6, ""Sonnet 5.5"" / Claude Code / max: metrics.accuracy=63.94 \xB13 (n_trials 330)"
-Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),74.19,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 8, ""Claude Sonnet 5.5 (Claude Code) max"": score=74.19 \xB17.81"
-Claude Code,Haiku 5.5,low,FrontierCode 2.0,10.59,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""low""].main.new_score=0.1059 (table ""All reasoning levels"", row ""Haiku 5.5 low"", Score column); pass rate 0.1182; harness from payload.harness"
-Claude Code,Haiku 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,medium,FrontierCode 2.0,14.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""medium""].main.new_score=0.1405 (table ""All reasoning levels"", row ""Haiku 5.5 medium"", Score column); pass rate 0.1576; harness from payload.harness"
-Claude Code,Haiku 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,high,FrontierCode 2.0,19.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""high""].main.new_score=0.1927 (table ""All reasoning levels"", row ""Haiku 5.5 high"", Score column); pass rate 0.2152; harness from payload.harness"
-Claude Code,Haiku 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,xhigh,FrontierCode 2.0,22.92,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""xhigh""].main.new_score=0.2292 (table ""All reasoning levels"", row ""Haiku 5.5 xhigh"", Score column); pass rate 0.2545; harness from payload.harness"
-Claude Code,Haiku 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,max,FrontierCode 2.0,28.93,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""max""].main.new_score=0.2893 (table ""All reasoning levels"", row ""Haiku 5.5 max"", Score column); pass rate 0.3186; harness from payload.harness"
-Claude Code,Haiku 5.5,max,Terminal-Bench 4.1,40,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 968da0aa-608d-4cc2-87f3-d33607641b27, rank 38, ""Haiku 5.5"" / Claude Code / max: metrics.accuracy=40 \xB13.61 (n_trials 330)"
-Claude Code,Haiku 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),62.1,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 22, ""Claude Haiku 5.5 (Claude Code) max"": score=62.1 \xB18.66"
-Codex,GPT-6.3 Astra,low,FrontierCode 2.0,18.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""low""].main.new_score=0.1829 (table ""All reasoning levels"", row ""GPT-6.3 Astra low"", Score column); pass rate 0.2064; harness from payload.harness"
-Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,medium,FrontierCode 2.0,35.3,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""medium""].main.new_score=0.353 (table ""All reasoning levels"", row ""GPT-6.3 Astra medium"", Score column); pass rate 0.3905; harness from payload.harness"
-Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,high,FrontierCode 2.0,39.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""high""].main.new_score=0.3934 (table ""All reasoning levels"", row ""GPT-6.3 Astra high"", Score column); pass rate 0.4345; harness from payload.harness"
-Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,xhigh,FrontierCode 2.0,43.9,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""xhigh""].main.new_score=0.439 (table ""All reasoning levels"", row ""GPT-6.3 Astra xhigh"", Score column); pass rate 0.4799; harness from payload.harness"
-Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,max,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""max""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.3 Astra max"", Score column); pass rate 0.4838; harness from payload.harness"
-Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1,68.18,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 4dea6dbd-2b7a-4805-844d-819d0b86187e, rank 2, ""GPT-6.3 Astra"" / Codex / max: metrics.accuracy=68.18 \xB12.1 (n_trials 330)"
-Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.2 Astra,low,FrontierCode 2.0,38.07,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""low""].main.new_score=0.3807 (table ""All reasoning levels"", row ""GPT-6.2 Astra low"", Score column); pass rate 0.4217; harness from payload.harness"
-Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,medium,FrontierCode 2.0,42.2,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""medium""].main.new_score=0.422 (table ""All reasoning levels"", row ""GPT-6.2 Astra medium"", Score column); pass rate 0.4647; harness from payload.harness"
-Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,high,FrontierCode 2.0,43.56,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""high""].main.new_score=0.4356 (table ""All reasoning levels"", row ""GPT-6.2 Astra high"", Score column); pass rate 0.4773; harness from payload.harness"
-Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,xhigh,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""xhigh""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.2 Astra xhigh"", Score column); pass rate 0.4849; harness from payload.harness"
-Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,max,FrontierCode 2.0,44.19,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""max""].main.new_score=0.4419 (table ""All reasoning levels"", row ""GPT-6.2 Astra max"", Score column); pass rate 0.4823; harness from payload.harness"
-Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1,62.12,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 2ee86a5a-01da-47d9-8d54-4e2a6829915a, rank 7, ""GPT-6.2 Astra"" / Codex / max: metrics.accuracy=62.12 \xB12.3 (n_trials 330)"
-Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),67.74,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 18, ""GPT 6.2 Astra (Codex) max"": score=67.74 \xB18.34"
-Codex,GPT-6.2 Sol,low,FrontierCode 2.0,33.14,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""low""].main.new_score=0.3314 (table ""All reasoning levels"", row ""GPT-6.2 Sol low"", Score column); pass rate 0.3662; harness from payload.harness"
-Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,medium,FrontierCode 2.0,38.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""medium""].main.new_score=0.3829 (table ""All reasoning levels"", row ""GPT-6.2 Sol medium"", Score column); pass rate 0.4217; harness from payload.harness"
-Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,high,FrontierCode 2.0,39.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""high""].main.new_score=0.3972 (table ""All reasoning levels"", row ""GPT-6.2 Sol high"", Score column); pass rate 0.4394; harness from payload.harness"
-Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,xhigh,FrontierCode 2.0,39.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""xhigh""].main.new_score=0.3978 (table ""All reasoning levels"", row ""GPT-6.2 Sol xhigh"", Score column); pass rate 0.4394; harness from payload.harness"
-Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,max,FrontierCode 2.0,43.76,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""max""].main.new_score=0.4376 (table ""All reasoning levels"", row ""GPT-6.2 Sol max"", Score column); pass rate 0.4823; harness from payload.harness"
-Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1,61.52,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id ecdbb97b-0d45-46b9-846c-59abf8d902a5, rank 8, ""GPT-6.2 Sol"" / Codex / max: metrics.accuracy=61.52 \xB12.75 (n_trials 330)"
-Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),61.29,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 25, ""GPT 6.2 Sol (Codex) max"": score=61.29 \xB18.69"
-Codex,GPT-6.1 Sol,low,FrontierCode 2.0,25.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""low""].main.new_score=0.2574 (table ""All reasoning levels"", row ""GPT-6.1 Sol low"", Score column); pass rate 0.2848; harness from payload.harness"
-Codex,GPT-6.1 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,medium,FrontierCode 2.0,30.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""medium""].main.new_score=0.3027 (table ""All reasoning levels"", row ""GPT-6.1 Sol medium"", Score column); pass rate 0.3303; harness from payload.harness"
-Codex,GPT-6.1 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,high,FrontierCode 2.0,35.09,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""high""].main.new_score=0.3509 (table ""All reasoning levels"", row ""GPT-6.1 Sol high"", Score column); pass rate 0.3833; harness from payload.harness"
-Codex,GPT-6.1 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,xhigh,FrontierCode 2.0,33.03,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""xhigh""].main.new_score=0.3303 (table ""All reasoning levels"", row ""GPT-6.1 Sol xhigh"", Score column); pass rate 0.3606; harness from payload.harness"
-Codex,GPT-6.1 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,max,FrontierCode 2.0,39.65,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""max""].main.new_score=0.3965 (table ""All reasoning levels"", row ""GPT-6.1 Sol max"", Score column); pass rate 0.4303; harness from payload.harness"
-Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1,60.91,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id bc484c38-72d1-4b66-b85f-f7353d0d374c, rank 10, ""GPT-6.1 Sol"" / Codex / max: metrics.accuracy=60.91 \xB12.97 (n_trials 330)"
-Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.97,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 14, ""GPT 6.1 Sol (Codex) max"": score=70.97 \xB18.1"
-Codex,GPT-6.1 Terra,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1,53.33,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 6e108bc6-c946-4ff1-a8ac-edb3f9c68f2e, rank 24, ""GPT-6.1 Terra"" / Codex / max: metrics.accuracy=53.33 \xB13.09 (n_trials 330)"
-Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),54.03,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 26, ""GPT 6.1 Terra (Codex) max"": score=54.03 \xB18.89"
-Bob Shell,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,low,FrontierCode 2.0,4.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""low""].main.new_score=0.0405 (table ""All reasoning levels"", row ""GPT-6 Luna low"", Score column); pass rate 0.0455; harness from payload.harness"
-Codex,GPT-6 Luna,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,medium,FrontierCode 2.0,16.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""medium""].main.new_score=0.1612 (table ""All reasoning levels"", row ""GPT-6 Luna medium"", Score column); pass rate 0.1788; harness from payload.harness"
-Codex,GPT-6 Luna,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,high,FrontierCode 2.0,16.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""high""].main.new_score=0.165 (table ""All reasoning levels"", row ""GPT-6 Luna high"", Score column); pass rate 0.1848; harness from payload.harness"
-Codex,GPT-6 Luna,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,xhigh,FrontierCode 2.0,18.44,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""xhigh""].main.new_score=0.1844 (table ""All reasoning levels"", row ""GPT-6 Luna xhigh"", Score column); pass rate 0.2045; harness from payload.harness"
-Codex,GPT-6 Luna,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,max,FrontierCode 2.0,22.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""max""].main.new_score=0.2274 (table ""All reasoning levels"", row ""GPT-6 Luna max"", Score column); pass rate 0.2515; harness from payload.harness"
-Codex,GPT-6 Luna,max,Terminal-Bench 4.1,15.15,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id d717d657-6675-44a3-bda8-13e0bae434d2, rank 60, ""GPT-6 Luna"" / Codex / max: metrics.accuracy=15.15 \xB12.66 (n_trials 330)"
-Codex,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),50.81,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 27, ""GPT 6 Luna (Codex) max"": score=50.81 \xB18.92"
-Devin CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-DSH,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-DSH,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-DSH,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-GitHub Copilot,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Grok Build,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Kimi Code CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-mini-swe-agent,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Mistral Vibe,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Muse Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-OpenCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Pi,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Pi,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Pi,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Qwen Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-ZCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-ZCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-ZCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3,max,Terminal-Bench 4.1,41.21,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 85e1c69d-5eb1-4db5-b47c-0460fc9b316a, rank 37, ""GLM-5.3"" / Claude Code / max: metrics.accuracy=41.21 \xB13.28 (n_trials 330)"
-Claude Code,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,low,FrontierCode 2.0,14.36,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""low""].main.new_score=0.1436 (table ""All reasoning levels"", row ""GLM 5.3 low"", Score column); pass rate 0.1616; harness from payload.harness"
-Devin CLI,GLM-5.3,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,high,FrontierCode 2.0,18.02,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""high""].main.new_score=0.1802 (table ""All reasoning levels"", row ""GLM 5.3 high"", Score column); pass rate 0.202; harness from payload.harness"
-Devin CLI,GLM-5.3,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,max,FrontierCode 2.0,20.15,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""max""].main.new_score=0.2015 (table ""All reasoning levels"", row ""GLM 5.3 max"", Score column); pass rate 0.2273; harness from payload.harness"
-Devin CLI,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-mini-swe-agent,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-mini-swe-agent,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-mini-swe-agent,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 16, ""GLM 5.3 (mini-swe-agent) max"": score=70.16 \xB18.17"
-OpenCode,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-OpenCode,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-OpenCode,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Bob Shell,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,36.97,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id dbda4021-812a-4b7a-b8be-2b21710e5f0f, rank 43, ""GLM-5.3-Flash"" / Claude Code / max: metrics.accuracy=36.97 \xB13.64 (n_trials 330)"
-Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,GLM-5.3-Flash,none,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3-Flash,none,Terminal-Bench 4.1,35.45,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a03924be-99f2-4fc6-bda3-a4c449d12e36, rank 44, ""GLM-5.3-Flash"" / Claude Code / none: metrics.accuracy=35.45 \xB13.56 (n_trials 330)"
-Claude Code,GLM-5.3-Flash,none,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Codex,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,low,FrontierCode 2.0,8.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""low""].main.new_score=0.0801 (table ""All reasoning levels"", row ""GLM 5.3 Flash low"", Score column); pass rate 0.0909; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,high,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""high""].main.new_score=0.1286 (table ""All reasoning levels"", row ""GLM 5.3 Flash high"", Score column); pass rate 0.1465; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,max,FrontierCode 2.0,14.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""max""].main.new_score=0.1495 (table ""All reasoning levels"", row ""GLM 5.3 Flash max"", Score column); pass rate 0.1673; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,unstated,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-DSH,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-GitHub Copilot,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Grok Build,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-mini-swe-agent,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),66.94,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 19, ""GLM 5.3 Flash (mini-swe-agent) max"": score=66.94 \xB18.4"
-Mistral Vibe,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Muse Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-OpenCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Pi,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Qwen Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-ZCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,Kimi K3.1 Pro,max,Terminal-Bench 4.1,59.7,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 15509703-7b48-4d53-be5d-4974ee61ad14, rank 14, ""Kimi K3.1 Pro"" / Claude Code / max: metrics.accuracy=59.7 \xB14.18 (n_trials 330)"
-Claude Code,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,low,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""low""].main.new_score=0.1286 (table ""All reasoning levels"", row ""Kimi K3.1 Pro low"", Score column); pass rate 0.1414; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,17.51,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""high""].main.new_score=0.1751 (table ""All reasoning levels"", row ""Kimi K3.1 Pro high"", Score column); pass rate 0.1944; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,19.89,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""max""].main.new_score=0.1989 (table ""All reasoning levels"", row ""Kimi K3.1 Pro max"", Score column); pass rate 0.2197; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 15, ""Kimi K3.1 Pro (Kimi Code CLI) max"": score=70.16 \xB18.17"
-none found,MiniMax M4,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-`;
-var init_components = () => {};
-
-// packages/core/src/routing/data/cost.csv
-var cost_default = `model,effort,subscription_cost_usd,source_url,retrieved
-Fable 5.2,low,0.0760177,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,medium,0.0937319,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,high,0.223639,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,xhigh,0.371137,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,max,0.663203,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Opus 5.6,low,0.012593,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,medium,0.0141574,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,high,0.0191837,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,xhigh,0.0303408,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,max,0.100854,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,low,0.00660548,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,medium,0.00880005,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,high,0.0169188,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,xhigh,0.0335988,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,max,0.0936603,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Opus 5.5,low,0.0101598,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,medium,0.0254075,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,high,0.036358,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,xhigh,0.0645552,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,max,0.10665,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,low,0.00746325,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,medium,0.0111784,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,high,0.0235106,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,xhigh,0.0589502,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,max,0.145465,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,low,0.00197456,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,medium,0.00495257,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,high,0.00895561,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,xhigh,0.0142277,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,max,0.0244179,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,low,0.00778082,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,medium,0.0229892,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,high,0.0456417,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,xhigh,0.0642494,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,max,0.153907,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,persistent,missing,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,low,0.0373842,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,medium,0.0913955,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,high,0.117169,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,xhigh,0.142435,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,max,0.22587,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,low,0.00982668,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,medium,0.0211445,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,high,0.0289432,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,xhigh,0.0327062,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,max,0.0509864,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,low,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,medium,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,high,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,xhigh,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,max,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,low,0.00349424,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,medium,0.00909235,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,high,0.0139315,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,xhigh,0.0204994,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,max,0.0483197,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,none,0.0120266,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6 Luna,low,0.000357324,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,medium,0.00387097,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,high,0.0078298,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,xhigh,0.0118287,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,max,0.0199263,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,none,0.0118465,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GLM-5.3,low,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,medium,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,high,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,xhigh,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,max,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,low,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,medium,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,high,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,xhigh,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,max,0.134677,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,low,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,medium,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,high,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,xhigh,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,max,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-MiniMax M4,low,0.995236,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,medium,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,high,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,xhigh,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,max,1.27133,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-`;
-var init_cost = () => {};
-
-// packages/core/src/routing/data/index.csv
-var data_default = `harness,model,effort,computed_index,aa_published,components_missing
-Claude Code,Fable 5.2,low,none,47.96,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Fable 5.2,medium,none,53.04,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Fable 5.2,high,none,58.24,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Fable 5.2,xhigh,none,58.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Fable 5.2,max,65.95,55.74,
-Claude Code,Opus 5.6,low,none,57.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,medium,none,57.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,high,none,58.71,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,xhigh,none,59.75,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,max,none,59.8,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,low,none,48.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,medium,none,50.23,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,high,none,53.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,xhigh,none,57.17,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,max,none,57.29,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,medium,none,46.84,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,max,63.51,58.16,
-Claude Code,Sonnet 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.5,medium,none,29.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.5,max,60.12,56.33,
-Claude Code,Haiku 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Haiku 5.5,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Haiku 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Haiku 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Haiku 5.5,max,43.68,29.59,
-Codex,GPT-6.3 Astra,low,none,34.36,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.3 Astra,medium,none,49.96,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.3 Astra,high,none,53.58,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.3 Astra,xhigh,none,53.62,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.3 Astra,max,none,55.29,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,low,none,35.58,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,medium,none,49.06,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,high,none,52.28,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,xhigh,none,53.12,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,max,58.02,53.47,
-Codex,GPT-6.2 Sol,low,none,37.16,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Sol,medium,none,45.35,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Sol,high,none,47.46,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Sol,xhigh,none,49.79,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Sol,max,55.52,48.62,
-Codex,GPT-6.1 Sol,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Sol,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Sol,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Sol,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Sol,max,57.18,52.16,
-Codex,GPT-6.1 Terra,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Terra,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Terra,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Terra,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Terra,max,none,48.65,FrontierCode 2.0
-Bob Shell,GPT-6 Luna,max,none,21.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,GPT-6 Luna,max,none,22.22,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,max,29.57,25.89,
-Devin CLI,GPT-6 Luna,max,none,17.99,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-DSH,GPT-6 Luna,max,none,21.91,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-GitHub Copilot,GPT-6 Luna,max,none,21.11,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Grok Build,GPT-6 Luna,max,none,24.76,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Kimi Code CLI,GPT-6 Luna,max,none,20.38,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-mini-swe-agent,GPT-6 Luna,max,none,25.05,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Mistral Vibe,GPT-6 Luna,max,none,21.35,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Muse Code,GPT-6 Luna,max,none,23.2,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-OpenCode,GPT-6 Luna,max,none,22.87,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Pi,GPT-6 Luna,max,none,21.21,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Qwen Code,GPT-6 Luna,max,none,17.15,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-ZCode,GPT-6 Luna,max,none,21.1,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,GLM-5.3,max,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-mini-swe-agent,GLM-5.3,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1
-OpenCode,GLM-5.3,max,none,40.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Bob Shell,GLM-5.3-Flash,max,none,37.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,GLM-5.3-Flash,max,none,38.95,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,GLM-5.3-Flash,none,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GLM-5.3-Flash,max,none,27.78,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3-Flash,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3-Flash,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3-Flash,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3-Flash,unstated,none,36.36,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-DSH,GLM-5.3-Flash,max,none,37.38,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-GitHub Copilot,GLM-5.3-Flash,max,none,35.19,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Grok Build,GLM-5.3-Flash,max,none,35.43,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Kimi Code CLI,GLM-5.3-Flash,max,none,37.46,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-mini-swe-agent,GLM-5.3-Flash,max,none,37.89,FrontierCode 2.0; Terminal-Bench 4.1
-Mistral Vibe,GLM-5.3-Flash,max,none,36.8,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Muse Code,GLM-5.3-Flash,max,none,32.44,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-OpenCode,GLM-5.3-Flash,max,none,38.53,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Pi,GLM-5.3-Flash,max,none,29.84,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Qwen Code,GLM-5.3-Flash,max,none,34.75,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-ZCode,GLM-5.3-Flash,max,none,36.82,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Kimi K3.1 Pro,max,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,Kimi K3.1 Pro,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,Kimi K3.1 Pro,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,Kimi K3.1 Pro,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Kimi Code CLI,Kimi K3.1 Pro,high,none,39.07,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Kimi Code CLI,Kimi K3.1 Pro,max,none,48.64,FrontierCode 2.0; Terminal-Bench 4.1
-none found,MiniMax M4,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-none found,MiniMax M4,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-none found,MiniMax M4,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-none found,MiniMax M4,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-none found,MiniMax M4,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-`;
-var init_data = () => {};
-
-// packages/core/src/routing/data/joined.csv
-var joined_default = `harness,model,effort,index,cost,points_per_dollar
-Claude Code,Fable 5.2,low,none,0.0760177,none
-Claude Code,Fable 5.2,medium,none,0.0937319,none
-Claude Code,Fable 5.2,high,none,0.223639,none
-Claude Code,Fable 5.2,xhigh,none,0.371137,none
-Claude Code,Fable 5.2,max,65.95,0.663203,99
-Claude Code,Opus 5.6,low,none,0.012593,none
-Claude Code,Opus 5.6,medium,none,0.0141574,none
-Claude Code,Opus 5.6,high,none,0.0191837,none
-Claude Code,Opus 5.6,xhigh,none,0.0303408,none
-Claude Code,Opus 5.6,max,none,0.100854,none
-Claude Code,Sonnet 5.6,low,none,0.00660548,none
-Claude Code,Sonnet 5.6,medium,none,0.00880005,none
-Claude Code,Sonnet 5.6,high,none,0.0169188,none
-Claude Code,Sonnet 5.6,xhigh,none,0.0335988,none
-Claude Code,Sonnet 5.6,max,none,0.0936603,none
-Claude Code,Opus 5.5,low,none,0.0101598,none
-Claude Code,Opus 5.5,medium,none,0.0254075,none
-Claude Code,Opus 5.5,high,none,0.036358,none
-Claude Code,Opus 5.5,xhigh,none,0.0645552,none
-Claude Code,Opus 5.5,max,63.51,0.10665,595
-Claude Code,Sonnet 5.5,low,none,0.00746325,none
-Claude Code,Sonnet 5.5,medium,none,0.0111784,none
-Claude Code,Sonnet 5.5,high,none,0.0235106,none
-Claude Code,Sonnet 5.5,xhigh,none,0.0589502,none
-Claude Code,Sonnet 5.5,max,60.12,0.145465,413
-Claude Code,Haiku 5.5,low,none,0.00197456,none
-Claude Code,Haiku 5.5,medium,none,0.00495257,none
-Claude Code,Haiku 5.5,high,none,0.00895561,none
-Claude Code,Haiku 5.5,xhigh,none,0.0142277,none
-Claude Code,Haiku 5.5,max,43.68,0.0244179,1789
-Codex,GPT-6.3 Astra,low,none,0.00778082,none
-Codex,GPT-6.3 Astra,medium,none,0.0229892,none
-Codex,GPT-6.3 Astra,high,none,0.0456417,none
-Codex,GPT-6.3 Astra,xhigh,none,0.0642494,none
-Codex,GPT-6.3 Astra,max,none,0.153907,none
-Codex,GPT-6.2 Astra,low,none,0.0373842,none
-Codex,GPT-6.2 Astra,medium,none,0.0913955,none
-Codex,GPT-6.2 Astra,high,none,0.117169,none
-Codex,GPT-6.2 Astra,xhigh,none,0.142435,none
-Codex,GPT-6.2 Astra,max,58.02,0.22587,257
-Codex,GPT-6.2 Sol,low,none,0.00982668,none
-Codex,GPT-6.2 Sol,medium,none,0.0211445,none
-Codex,GPT-6.2 Sol,high,none,0.0289432,none
-Codex,GPT-6.2 Sol,xhigh,none,0.0327062,none
-Codex,GPT-6.2 Sol,max,55.52,0.0509864,1089
-Codex,GPT-6.1 Sol,low,none,missing,none
-Codex,GPT-6.1 Sol,medium,none,missing,none
-Codex,GPT-6.1 Sol,high,none,missing,none
-Codex,GPT-6.1 Sol,xhigh,none,missing,none
-Codex,GPT-6.1 Sol,max,57.18,missing,none
-Codex,GPT-6.1 Terra,low,none,0.00349424,none
-Codex,GPT-6.1 Terra,medium,none,0.00909235,none
-Codex,GPT-6.1 Terra,high,none,0.0139315,none
-Codex,GPT-6.1 Terra,xhigh,none,0.0204994,none
-Codex,GPT-6.1 Terra,max,none,0.0483197,none
-Bob Shell,GPT-6 Luna,max,none,0.0199263,none
-Claude Code,GPT-6 Luna,max,none,0.0199263,none
-Codex,GPT-6 Luna,low,none,0.000357324,none
-Codex,GPT-6 Luna,medium,none,0.00387097,none
-Codex,GPT-6 Luna,high,none,0.0078298,none
-Codex,GPT-6 Luna,xhigh,none,0.0118287,none
-Codex,GPT-6 Luna,max,29.57,0.0199263,1484
-Devin CLI,GPT-6 Luna,max,none,0.0199263,none
-DSH,GPT-6 Luna,max,none,0.0199263,none
-GitHub Copilot,GPT-6 Luna,max,none,0.0199263,none
-Grok Build,GPT-6 Luna,max,none,0.0199263,none
-Kimi Code CLI,GPT-6 Luna,max,none,0.0199263,none
-mini-swe-agent,GPT-6 Luna,max,none,0.0199263,none
-Mistral Vibe,GPT-6 Luna,max,none,0.0199263,none
-Muse Code,GPT-6 Luna,max,none,0.0199263,none
-OpenCode,GPT-6 Luna,max,none,0.0199263,none
-Pi,GPT-6 Luna,max,none,0.0199263,none
-Qwen Code,GPT-6 Luna,max,none,0.0199263,none
-ZCode,GPT-6 Luna,max,none,0.0199263,none
-Claude Code,GLM-5.3,max,none,missing,none
-Devin CLI,GLM-5.3,low,none,missing,none
-Devin CLI,GLM-5.3,high,none,missing,none
-Devin CLI,GLM-5.3,max,none,missing,none
-mini-swe-agent,GLM-5.3,max,none,missing,none
-OpenCode,GLM-5.3,max,none,missing,none
-Bob Shell,GLM-5.3-Flash,max,none,0.134677,none
-Claude Code,GLM-5.3-Flash,max,none,0.134677,none
-Claude Code,GLM-5.3-Flash,none,none,missing,none
-Codex,GLM-5.3-Flash,max,none,0.134677,none
-Devin CLI,GLM-5.3-Flash,low,none,missing,none
-Devin CLI,GLM-5.3-Flash,high,none,missing,none
-Devin CLI,GLM-5.3-Flash,max,none,0.134677,none
-Devin CLI,GLM-5.3-Flash,unstated,none,missing,none
-DSH,GLM-5.3-Flash,max,none,0.134677,none
-GitHub Copilot,GLM-5.3-Flash,max,none,0.134677,none
-Grok Build,GLM-5.3-Flash,max,none,0.134677,none
-Kimi Code CLI,GLM-5.3-Flash,max,none,0.134677,none
-mini-swe-agent,GLM-5.3-Flash,max,none,0.134677,none
-Mistral Vibe,GLM-5.3-Flash,max,none,0.134677,none
-Muse Code,GLM-5.3-Flash,max,none,0.134677,none
-OpenCode,GLM-5.3-Flash,max,none,0.134677,none
-Pi,GLM-5.3-Flash,max,none,0.134677,none
-Qwen Code,GLM-5.3-Flash,max,none,0.134677,none
-ZCode,GLM-5.3-Flash,max,none,0.134677,none
-Claude Code,Kimi K3.1 Pro,max,none,missing,none
-Devin CLI,Kimi K3.1 Pro,low,none,missing,none
-Devin CLI,Kimi K3.1 Pro,high,none,missing,none
-Devin CLI,Kimi K3.1 Pro,max,none,missing,none
-Kimi Code CLI,Kimi K3.1 Pro,high,none,missing,none
-Kimi Code CLI,Kimi K3.1 Pro,max,none,missing,none
-none found,MiniMax M4,low,none,0.995236,none
-none found,MiniMax M4,medium,none,missing,none
-none found,MiniMax M4,high,none,missing,none
-none found,MiniMax M4,xhigh,none,missing,none
-none found,MiniMax M4,max,none,1.27133,none
-`;
-var init_joined = () => {};
-
-var BENCHMARKS, AA_BENCHMARKS, MISSING = "missing", NONE = "none", NumberCell, valueOr = (absent) => Union2([absent, NumberCell]), ComponentRow, AaComponentRow, IndexRow, CostRow, JoinedRow, parseCsv = (text) => {
-  const rows = [];
-  let row = [];
-  let field = "";
-  let quoted = false;
-  for (let at = 0;at < text.length; at++) {
-    const char = text[at];
-    if (quoted) {
-      if (char !== '"')
-        field += char;
-      else if (text[at + 1] === '"') {
-        field += '"';
-        at++;
-      } else
-        quoted = false;
-    } else if (char === '"')
-      quoted = true;
-    else if (char === ",") {
-      row.push(field);
-      field = "";
-    } else if (char === `
-`) {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else if (char !== "\r")
-      field += char;
-  }
-  if (quoted)
-    throw new Error("CSV ends inside a quoted field");
-  if (field !== "" || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-  const [header, ...body] = rows;
-  if (header === undefined)
-    return [];
-  return body.map((fields, line) => {
-    if (fields.length !== header.length)
-      throw new Error(`CSV row ${line + 2} has ${fields.length} fields, the header ${header.length}`);
-    return Object.fromEntries(header.map((name, at) => [name, fields[at] ?? ""]));
-  });
-}, decode3 = (schema, text) => decodeUnknownSync(ArraySchema(schema), { onExcessProperty: "error" })(parseCsv(text)), decodeComponentRows = (text) => decode3(ComponentRow, text).map((row) => ({
-  harness: row.harness,
-  model: row.model,
-  effort: row.effort,
-  benchmark: row.benchmark,
-  score: row.score,
-  sourceUrl: row.source_url,
-  retrieved: row.retrieved,
-  note: row.note
-})), COMPONENT_ROWS, AA_COMPONENT_ROWS, INDEX_ROWS, COST_ROWS, JOINED_ROWS, key = (...parts) => parts.join("|"), componentIndex, indexIndex, costIndex;
-var init_primary_data = __esm(() => {
-  init_dist();
-  init_aa_components();
-  init_components();
-  init_cost();
-  init_data();
-  init_joined();
-  BENCHMARKS = {
-    frontierCode: "FrontierCode 2.0",
-    terminalBench: "Terminal-Bench 4.1",
-    sweAtlasQna: "SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)"
-  };
-  AA_BENCHMARKS = {
-    frontierCode: "FrontierCode-AA 2.0",
-    terminalBench: "Terminal-Bench 4.1 (AA run)",
-    sweAtlasQna: "SWE-Atlas-QnA-AA"
-  };
-  NumberCell = NonEmptyString.pipe(decodeTo2(Finite, numberFromString));
-  ComponentRow = Struct({
-    harness: String6,
-    model: String6,
-    effort: String6,
-    benchmark: Literals(Object.values(BENCHMARKS)),
-    score: valueOr(Literal2(MISSING)),
-    source_url: String6,
-    retrieved: String6,
-    note: String6
-  });
-  AaComponentRow = Struct({
-    harness: String6,
-    model: String6,
-    effort: String6,
-    benchmark: Literals(Object.values(AA_BENCHMARKS)),
-    score: NumberCell,
-    source_url: String6,
-    retrieved: String6,
-    note: String6
-  });
-  IndexRow = Struct({
-    harness: String6,
-    model: String6,
-    effort: String6,
-    computed_index: valueOr(Literal2(NONE)),
-    aa_published: valueOr(Literal2("not published")),
-    components_missing: String6
-  });
-  CostRow = Struct({
-    model: String6,
-    effort: String6,
-    subscription_cost_usd: valueOr(Literal2(MISSING)),
-    source_url: String6,
-    retrieved: String6
-  });
-  JoinedRow = Struct({
-    harness: String6,
-    model: String6,
-    effort: String6,
-    index: valueOr(Literal2(NONE)),
-    cost: valueOr(Literal2(MISSING)),
-    points_per_dollar: valueOr(Literal2(NONE))
-  });
-  COMPONENT_ROWS = decodeComponentRows(components_default);
-  AA_COMPONENT_ROWS = decode3(AaComponentRow, aa_components_default).map((row) => ({
-    harness: row.harness,
-    model: row.model,
-    effort: row.effort,
-    benchmark: row.benchmark,
-    score: row.score,
-    sourceUrl: row.source_url,
-    retrieved: row.retrieved,
-    note: row.note
-  }));
-  INDEX_ROWS = decode3(IndexRow, data_default).map((row) => ({
-    harness: row.harness,
-    model: row.model,
-    effort: row.effort,
-    computed: row.computed_index,
-    aaPublished: row.aa_published,
-    missing: row.components_missing
-  }));
-  COST_ROWS = decode3(CostRow, cost_default).map((row) => ({
-    model: row.model,
-    effort: row.effort,
-    usd: row.subscription_cost_usd,
-    sourceUrl: row.source_url,
-    retrieved: row.retrieved
-  }));
-  JOINED_ROWS = decode3(JoinedRow, joined_default).map((row) => ({
-    harness: row.harness,
-    model: row.model,
-    effort: row.effort,
-    index: row.index,
-    cost: row.cost,
-    pointsPerDollar: row.points_per_dollar
-  }));
-  componentIndex = new Map(COMPONENT_ROWS.map((row) => [key(row.harness, row.model, row.effort, row.benchmark), row]));
-  indexIndex = new Map(INDEX_ROWS.map((row) => [key(row.harness, row.model, row.effort), row]));
-  costIndex = new Map(COST_ROWS.map((row) => [key(row.model, row.effort), row]));
-});
-
-// packages/core/src/pricing/data/api-prices.csv
-var api_prices_default = `provider,model,tier,above_prompt_tokens,input,cache_write_5m,cache_write_1h,cache_write_30m,cache_write_12h,cache_read,output,fast_input,fast_output,us_multiplier,web_search_per_1k,source_url,retrieved,note
-anthropic,claude-fable-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-fable-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.1""; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.1""; Data residency pricing; Web search tool"
-anthropic,claude-fable-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5""; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5""; Data residency pricing; Web search tool"
-anthropic,claude-opus-5-6,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.6""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-5-5,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.5""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-5,standard,none,5,6.25,10,missing,missing,0.5,25,10,50,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-8,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.8""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-7,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.7""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-6,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.6""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-5,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.5""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-1,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.1""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5-6,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.6""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5-5,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5,standard,none,2,2.5,4,missing,missing,0.2,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4-6,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.6""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4-5,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-5-5,standard,none,0.1,0.125,0.2,missing,missing,0.01,0.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts up to 100,000 tokens)""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-5-5,long,100000,0.5,0.625,1,missing,missing,0.05,2.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts over 100,000 tokens)""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-4-5,standard,none,1,1.25,2,missing,missing,0.1,5,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 4.5""; Data residency pricing; Web search tool"
-openai,gpt-6.3-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; short context; Web search tool"
-openai,gpt-6.3-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; long context; Web search tool"
-openai,gpt-6.2-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; short context; Web search tool"
-openai,gpt-6.2-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; long context; Web search tool"
-openai,gpt-6.1-terra,standard,none,1,missing,missing,1.25,2.5,0.05,5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; short context; Web search tool"
-openai,gpt-6.1-terra,long,272000,2,missing,missing,2.5,5,0.1,7.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; long context; Web search tool"
-openai,gpt-6-luna,standard,none,0.1,missing,missing,0.125,0.25,0.01,0.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; short context; Web search tool"
-openai,gpt-6-luna,long,272000,0.2,missing,missing,0.25,0.5,0.02,0.75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; long context; Web search tool"
-openai,gpt-6.2-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; short context; Web search tool"
-openai,gpt-6.2-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; long context; Web search tool"
-openai,gpt-6-astra,standard,none,10,missing,missing,12.5,25,1,50,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; short context; Web search tool"
-openai,gpt-6-astra,long,272000,20,missing,missing,25,50,2,75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; long context; Web search tool"
-openai,gpt-6.1-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; short context; Web search tool"
-openai,gpt-6.1-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; long context; Web search tool"
-openai,gpt-6-sol,standard,none,2,missing,missing,2.5,5,0.2,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; short context; Web search tool"
-openai,gpt-6-sol,long,272000,4,missing,missing,5,10,0.4,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; long context; Web search tool"
-openai,gpt-5.6-sol,standard,none,5,missing,missing,6.25,12.5,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; short context; Web search tool"
-openai,gpt-5.6-sol,long,272000,10,missing,missing,12.5,25,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; long context; Web search tool"
-openai,gpt-5.6-terra,standard,none,2,missing,missing,2.5,5,0.2,12,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; short context; Web search tool"
-openai,gpt-5.6-terra,long,272000,4,missing,missing,5,10,0.4,18,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; long context; Web search tool"
-openai,gpt-5.6-luna,standard,none,0.2,missing,missing,0.25,0.5,0.02,1.2,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; short context; Web search tool"
-openai,gpt-5.6-luna,long,272000,0.4,missing,missing,0.5,1,0.04,1.8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; long context; Web search tool"
-openai,gpt-5.5,standard,none,5,missing,missing,missing,missing,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; short context; Web search tool"
-openai,gpt-5.5,long,272000,10,missing,missing,missing,missing,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; long context; Web search tool"
-openai,gpt-5.5-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; short context; Web search tool"
-openai,gpt-5.5-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4,standard,none,2.5,missing,missing,missing,missing,0.25,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; short context; Web search tool"
-openai,gpt-5.4,long,272000,5,missing,missing,missing,missing,0.5,22.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; short context; Web search tool"
-openai,gpt-5.4-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4-mini,standard,none,0.75,missing,missing,missing,missing,0.075,4.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-mini""; standard tier; Web search tool"
-openai,gpt-5.4-nano,standard,none,0.2,missing,missing,missing,missing,0.02,1.25,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-nano""; standard tier; Web search tool"
-openai,gpt-5.2,standard,none,1.75,missing,missing,missing,missing,0.175,14,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2""; standard tier; Web search tool"
-openai,gpt-5.2-pro,standard,none,21,missing,missing,missing,missing,missing,168,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2-pro""; standard tier; Web search tool"
-openai,gpt-5.1,standard,none,1.25,missing,missing,missing,missing,0.125,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.1""; standard tier; Web search tool"
-openai,gpt-4.1,standard,none,2,missing,missing,missing,missing,0.5,8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1""; standard tier; Web search tool"
-openai,gpt-4.1-mini,standard,none,0.4,missing,missing,missing,missing,0.1,1.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1-mini""; standard tier; Web search tool"
-openai,gpt-4o,standard,none,2.5,missing,missing,missing,missing,1.25,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o""; standard tier; Web search tool"
-openai,gpt-4o-mini,standard,none,0.15,missing,missing,missing,missing,0.075,0.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o-mini""; standard tier; Web search tool"
-zai,glm-5.4,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.4""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flash,standard,none,0.15,missing,missing,missing,missing,0.03,0.5,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-Flash""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flashx,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-FlashX""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flashx-legal,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.3-FlashX-Legal""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.2,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.2""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.1,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.1""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5,standard,none,1,missing,missing,missing,missing,0.2,3.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-4.7,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.7""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-4.6,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.6""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-minimax,minimax-m4,standard,none,0.8,missing,missing,missing,missing,0.05,3.1,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4"""
-minimax,minimax-m4-highspeed,standard,none,1.6,missing,missing,missing,missing,0.1,6.2,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4-Highspeed"""
-minimax,minimax-m3.1-flash,standard,none,0.15,missing,missing,missing,missing,0.015,0.6,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M3.1-Flash"""
-`;
-var init_api_prices = () => {};
-
-var exports_prices = {};
-__export(exports_prices, {
-  PRICE_PAGES: () => PRICE_PAGES,
-  PRICE_ROWS: () => PRICE_ROWS,
-  PROVIDERS: () => PROVIDERS2,
-  canonicalModel: () => canonicalModel,
-  decodePriceRows: () => decodePriceRows,
-  encodePriceRows: () => encodePriceRows,
-  isPrimarySource: () => isPrimarySource,
-  pricesOf: () => pricesOf,
-  requestCost: () => requestCost
-});
-var PROVIDERS2, PRICE_PAGES, isPrimarySource = (provider, url) => PRICE_PAGES[provider] === url, MISSING2 = "missing", NONE2 = "none", DATE, NumberCell2, valueOr2 = (absent) => Union2([absent, NumberCell2]), PriceCell, PriceRowSchema, PriceTable, canonicalModel = (id) => {
-  const base = id.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
-  return base.slice(base.lastIndexOf("/") + 1).replace(/-\d{8}$/, "");
-}, decodePriceRows = (text) => gen2(function* () {
-  const records = yield* try_2({
-    try: () => parseCsv(text),
-    catch: (cause) => new SchemaError(new InvalidValue({
-      message: cause instanceof Error ? cause.message : String(cause)
-    }))
-  });
-  const decoded = yield* decodeUnknownEffect2(PriceTable, { onExcessProperty: "error" })(records);
-  const rows = decoded.map((row) => ({
-    provider: row.provider,
-    model: row.model,
-    tier: row.tier,
-    abovePromptTokens: row.above_prompt_tokens === NONE2 ? null : row.above_prompt_tokens,
-    input: row.input,
-    cacheWrite5m: row.cache_write_5m,
-    cacheWrite1h: row.cache_write_1h,
-    cacheWrite30m: row.cache_write_30m,
-    cacheWrite12h: row.cache_write_12h,
-    cacheRead: row.cache_read,
-    output: row.output,
-    fastInput: row.fast_input,
-    fastOutput: row.fast_output,
-    usMultiplier: row.us_multiplier,
-    webSearchPer1k: row.web_search_per_1k,
-    sourceUrl: row.source_url,
-    retrieved: row.retrieved,
-    note: row.note
-  }));
-  return rows;
-}), HEADER, csvCell = (value) => {
-  const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}, encodePriceRows = (rows) => `${[
-  HEADER.join(","),
-  ...rows.map((row) => [
-    row.provider,
-    row.model,
-    row.tier,
-    row.abovePromptTokens ?? NONE2,
-    row.input,
-    row.cacheWrite5m,
-    row.cacheWrite1h,
-    row.cacheWrite30m,
-    row.cacheWrite12h,
-    row.cacheRead,
-    row.output,
-    row.fastInput,
-    row.fastOutput,
-    row.usMultiplier,
-    row.webSearchPer1k,
-    row.sourceUrl,
-    row.retrieved,
-    row.note
-  ].map(csvCell).join(","))
-].join(`
-`)}
-`, PRICE_ROWS, pricesOf = (model, rows = PRICE_ROWS) => {
-  const id = canonicalModel(model);
-  const standard = rows.find((row) => row.model === id && row.tier === "standard");
-  if (standard === undefined)
-    return;
-  return {
-    standard,
-    long: rows.find((row) => row.model === id && row.provider === standard.provider && row.tier === "long")
-  };
-}, PER_TOKENS = 1e6, unpriced = (reason) => ({ status: "unpriced", reason }), requestCost = (model, usage, options = {}, rows = PRICE_ROWS) => {
-  const counts = [
-    usage.input,
-    usage.cacheRead,
-    usage.cacheWrite,
-    usage.cacheWrite1h ?? 0,
-    usage.output,
-    usage.webSearches ?? 0
+import { release as release2 } from "os";
+var FORM_CHOICES, DEFAULT_FORM_CHOICE, hasDisplay = (env, platform = process.platform) => platform === "darwin" || platform === "win32" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== ""), inCi = (env) => {
+  const value = env["CI"]?.trim().toLowerCase();
+  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
+}, localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
+  const remote = [
+    "SSH_CLIENT",
+    "SSH_CONNECTION",
+    "SSH_TTY",
+    "WSL_DISTRO_NAME",
+    "WSL_INTEROP",
+    "CODEX_CAAS_SESSION_ID"
   ];
-  if (!counts.every((count) => Number.isInteger(count) && count >= 0))
-    return unpriced("the usage holds a negative or non-integer count");
-  const prices = pricesOf(model, rows);
-  if (prices === undefined)
-    return unpriced(`no price row for ${model}`);
-  const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
-  const threshold = prices.long?.abovePromptTokens ?? null;
-  const row = prices.long !== undefined && threshold !== null && prompt > threshold ? prices.long : prices.standard;
-  let input = row.input;
-  let output = row.output;
-  let cacheRead = row.cacheRead;
-  let cacheWrite5m = row.cacheWrite5m;
-  let cacheWrite1h = row.cacheWrite1h;
-  if (options.speed === "fast") {
-    const { fastInput, fastOutput, input: base } = row;
-    if (row.tier === "long" || typeof fastInput !== "number" || typeof fastOutput !== "number" || typeof base !== "number")
-      return unpriced(`no fast-mode price for ${model}`);
-    const scale = (price) => typeof price === "number" ? price * fastInput / base : price;
-    input = fastInput;
-    output = fastOutput;
-    cacheRead = scale(row.cacheRead);
-    cacheWrite5m = scale(row.cacheWrite5m);
-    cacheWrite1h = scale(row.cacheWrite1h);
-  }
-  if (options.geo === "us") {
-    if (row.usMultiplier === MISSING2)
-      return unpriced(`no inference_geo price for ${model}`);
-    const factor = row.usMultiplier === NONE2 ? 1 : row.usMultiplier;
-    const apply = (price) => typeof price === "number" ? price * factor : price;
-    input = apply(input);
-    output = apply(output);
-    cacheRead = apply(cacheRead);
-    cacheWrite5m = apply(cacheWrite5m);
-    cacheWrite1h = apply(cacheWrite1h);
-  }
-  const writes1h = Math.min(usage.cacheWrite1h ?? 0, usage.cacheWrite);
-  const parts = [
-    { name: "input", count: usage.input, price: input, per: PER_TOKENS },
-    { name: "cacheRead", count: usage.cacheRead, price: cacheRead, per: PER_TOKENS },
-    {
-      name: "cacheWrite5m",
-      count: usage.cacheWrite - writes1h,
-      price: cacheWrite5m,
-      per: PER_TOKENS
-    },
-    { name: "cacheWrite1h", count: writes1h, price: cacheWrite1h, per: PER_TOKENS },
-    { name: "output", count: usage.output, price: output, per: PER_TOKENS },
-    { name: "webSearches", count: usage.webSearches ?? 0, price: row.webSearchPer1k, per: 1000 }
-  ];
-  let usd = 0;
-  const missing = [];
-  let priced = 0;
-  for (const { name, count, price, per } of parts) {
-    if (count === 0)
-      continue;
-    if (typeof price === "number") {
-      usd += count * price / per;
-      priced++;
-    } else
-      missing.push(name);
-  }
-  if (missing.length === 0)
-    return { status: "priced", usd };
-  if (priced === 0)
-    return unpriced(`no price for ${missing.join(", ")} of ${model}`);
-  return { status: "partial", usd, unpriced: missing };
-};
-var init_prices = __esm(() => {
-  init_dist();
-  init_primary_data();
-  init_api_prices();
-  PROVIDERS2 = ["anthropic", "openai", "zai", "minimax"];
-  PRICE_PAGES = {
-    anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
-    openai: "https://developers.openai.com/api/docs/pricing",
-    zai: "https://docs.z.ai/guides/overview/pricing",
-    minimax: "https://platform.minimax.io/docs/pricing/overview"
-  };
-  DATE = /^\d{4}-\d{2}-\d{2}$/;
-  NumberCell2 = NonEmptyString.pipe(decodeTo2(Finite.check(isGreaterThanOrEqualTo2(0)), numberFromString));
-  PriceCell = valueOr2(Literal2(MISSING2));
-  PriceRowSchema = Struct({
-    provider: Literals(PROVIDERS2),
-    model: NonEmptyString,
-    tier: Literals(["standard", "long"]),
-    above_prompt_tokens: valueOr2(Literal2(NONE2)),
-    input: PriceCell,
-    cache_write_5m: PriceCell,
-    cache_write_1h: PriceCell,
-    cache_write_30m: PriceCell,
-    cache_write_12h: PriceCell,
-    cache_read: PriceCell,
-    output: PriceCell,
-    fast_input: PriceCell,
-    fast_output: PriceCell,
-    us_multiplier: Union2([Literals([NONE2, MISSING2]), NumberCell2]),
-    web_search_per_1k: PriceCell,
-    source_url: NonEmptyString,
-    retrieved: String6,
-    note: String6
-  }).check(makeFilter2((row) => {
-    const name = `${row.provider} ${row.model} ${row.tier}`;
-    if (!isPrimarySource(row.provider, row.source_url))
-      return `${name}: source_url ${row.source_url} is not ${row.provider}'s own pricing page (${PRICE_PAGES[row.provider]})`;
-    if (!DATE.test(row.retrieved))
-      return `${name}: retrieved "${row.retrieved}" is not a YYYY-MM-DD date`;
-    if (row.model !== canonicalModel(row.model))
-      return `${name}: the model id is not in canonical form`;
-    if (row.tier === "long" !== (row.above_prompt_tokens !== NONE2))
-      return `${name}: only a long-tier row has above_prompt_tokens`;
-    return;
-  }));
-  PriceTable = ArraySchema(PriceRowSchema).check(makeFilter2((rows) => {
-    const seen = new Set;
-    for (const row of rows) {
-      const name = `${row.provider} ${row.model} ${row.tier}`;
-      if (seen.has(name))
-        return `${name}: the row appears twice`;
-      seen.add(name);
-    }
-    for (const row of rows)
-      if (row.tier === "long" && !seen.has(`${row.provider} ${row.model} standard`))
-        return `${row.provider} ${row.model}: a long tier without a standard row`;
-    return;
-  }));
-  HEADER = [
-    "provider",
-    "model",
-    "tier",
-    "above_prompt_tokens",
-    "input",
-    "cache_write_5m",
-    "cache_write_1h",
-    "cache_write_30m",
-    "cache_write_12h",
-    "cache_read",
-    "output",
-    "fast_input",
-    "fast_output",
-    "us_multiplier",
-    "web_search_per_1k",
-    "source_url",
-    "retrieved",
-    "note"
-  ];
-  PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
-});
-
-import { readdir as readdir8, readFile as readFile6, stat as stat5 } from "fs/promises";
-import { join as join17 } from "path";
-var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0, measureClaudeTranscript = (text, price) => {
-  const calls = new Map;
-  for (const line of text.split(`
-`)) {
-    if (!line.includes('"usage"'))
-      continue;
-    const decoded = decodeLine(line);
-    if (decoded._tag === "None")
-      continue;
-    const { type, uuid, message } = decoded.value;
-    if (type !== "assistant" || message?.usage === undefined || message.model === SYNTHETIC)
-      continue;
-    const key = message.id ?? uuid;
-    if (key !== undefined)
-      calls.set(key, message);
-  }
-  if (calls.size === 0)
-    return;
-  let input = 0;
-  let cacheRead = 0;
-  let cacheWrite = 0;
-  let output = 0;
-  let usd = 0;
-  let priced = 0;
-  for (const { model, usage } of calls.values()) {
-    if (usage === undefined)
-      continue;
-    const tokens = {
-      input: count(usage.input_tokens),
-      cacheRead: count(usage.cache_read_input_tokens),
-      cacheWrite: count(usage.cache_creation_input_tokens),
-      output: count(usage.output_tokens)
-    };
-    input += tokens.input;
-    cacheRead += tokens.cacheRead;
-    cacheWrite += tokens.cacheWrite;
-    output += tokens.output;
-    const cost = price === undefined || model === undefined || model === null ? undefined : price(model, { ...tokens, cacheWrite1h: count(usage.cache_creation?.ephemeral_1h_input_tokens) }, { geo: usage.inference_geo ?? undefined, speed: usage.speed ?? undefined });
-    if (cost?.status === "priced") {
-      usd += cost.usd;
-      priced += 1;
-    }
-  }
-  const unpriced = calls.size - priced;
-  return {
-    input,
-    cacheRead,
-    cacheWrite,
-    output,
-    calls: calls.size,
-    ...priced === 0 ? {} : { apiEquivalentUsd: roundUsd(usd) },
-    ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
-  };
-}, Block, ContentLine, decodeContent, HANDBACK_TOOL = "SubagentHandback", handbackMessage, isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text"), finalClaudeReport = (text) => {
-  const lines = text.split(`
-`);
-  let id;
-  let started = false;
-  const texts = [];
-  let handback;
-  let working = false;
-  for (let at = lines.length - 1;at >= 0; at--) {
-    const line = lines[at] ?? "";
-    const assistant = line.includes('"assistant"');
-    if (!assistant && (started || !line.includes('"user"')))
-      continue;
-    const decoded = decodeContent(line);
-    if (decoded._tag === "None")
-      continue;
-    if (decoded.value.type === "user") {
-      if (!started && isNewMessage(decoded.value.message?.content))
-        return;
-      continue;
-    }
-    if (decoded.value.type !== "assistant")
-      continue;
-    if (!started && decoded.value.isApiErrorMessage === true)
-      return;
-    const { message } = decoded.value;
-    const content = message?.content;
-    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
-    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use"))
-      continue;
-    if (started && (message?.id === undefined || message.id !== id))
-      break;
-    started = true;
-    id = message?.id;
-    for (const block of blocks.toReversed()) {
-      if (block.type === "text" && block.text !== undefined)
-        texts.unshift(block.text);
-      else if (block.type === "tool_use") {
-        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
-        if (given?._tag === "Some")
-          handback ??= given.value.message;
-        else
-          working = true;
-      }
-    }
-    if (id === undefined)
-      break;
-  }
-  if (handback !== undefined)
-    return handback.trim() === "" ? undefined : handback;
-  const joined = texts.join(`
-
-`).trim();
-  return working || joined === "" ? undefined : joined;
-}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat5(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names = (folder) => tryPromise2(() => readdir8(folder)).pipe(orElseSucceed2(() => [])), claudeAgentTranscript = (env, agentId) => gen2(function* () {
-  if (!SAFE_ID.test(agentId))
-    return;
-  const projects = join17(claudeConfigDirectory(env), "projects");
-  const file = `agent-${agentId}.jsonl`;
-  const folders = yield* names(projects);
-  const current = env.CLAUDE_CODE_SESSION_ID?.trim();
-  if (current !== undefined && SAFE_ID.test(current))
-    for (const folder of folders) {
-      const path = join17(projects, folder, current, "subagents", file);
-      if (yield* isFile(path))
-        return path;
-    }
-  let searched = 0;
-  for (const folder of folders) {
-    const sessions = (yield* names(join17(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
-    searched += sessions.length;
-    if (searched > MAX_SEARCHED_SESSIONS)
-      return;
-    const found = yield* forEach2(sessions, (session) => {
-      const path = join17(projects, folder, session, "subagents", file);
-      return isFile(path).pipe(map5((there) => there ? path : undefined));
-    }, { concurrency: 16 });
-    const hit = found.find((path) => path !== undefined);
-    if (hit !== undefined)
-      return hit;
-  }
+  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
+    return "remote";
+  if (!["darwin", "linux", "win32"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "") || platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
+    return "no-display";
   return;
-}), pricer, measureClaudeAgent = (env, agentId) => gen2(function* () {
-  const path = yield* claudeAgentTranscript(env, agentId);
-  if (path === undefined)
-    return;
-  const size = (yield* tryPromise2(() => stat5(path))).size;
-  if (size > MAX_TRANSCRIPT_BYTES)
-    return;
-  const text = yield* tryPromise2(() => readFile6(path, "utf8"));
-  return measureClaudeTranscript(text, yield* pricer);
-}).pipe(catchCause2(() => succeed6(undefined))), claudeAgentReport = (env, agentId) => gen2(function* () {
-  const path = yield* claudeAgentTranscript(env, agentId);
-  if (path === undefined)
-    return { missing: "unavailable" };
-  const size = (yield* tryPromise2(() => stat5(path))).size;
-  if (size > MAX_TRANSCRIPT_BYTES)
-    return { missing: "unavailable" };
-  const report = finalClaudeReport(yield* tryPromise2(() => readFile6(path, "utf8")));
-  return report === undefined ? { missing: "unfinished" } : { report };
-}).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
-var init_claude_agent = __esm(() => {
-  init_dist();
-  init_usage();
+}, detectForm = (env, platform = process.platform) => {
+  if (inCloudSession(env))
+    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
+  if (inCi(env))
+    return { form: "headless", source: "detected", reason: "CI is set" };
+  if (!hasDisplay(env, platform))
+    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
+  return { form: "normal", source: "detected", reason: "a graphical session is available" };
+}, chooseForm = (env, flag, platform = process.platform) => flag === undefined ? detectForm(env, platform) : { form: flag, source: "flag", reason: `--form ${flag}` }, describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
+var init_form = __esm(() => {
+  init_capabilities();
+  init_identity();
   init_environment2();
-  Tokens = optional2(NullOr(Number6));
-  Name = optional2(NullOr(String6));
-  Line = Struct({
-    type: String6,
-    uuid: optional2(String6),
-    message: optional2(Struct({
-      id: optional2(String6),
-      model: Name,
-      usage: optional2(Struct({
-        input_tokens: Tokens,
-        output_tokens: Tokens,
-        cache_read_input_tokens: Tokens,
-        cache_creation_input_tokens: Tokens,
-        cache_creation: optional2(NullOr(Struct({ ephemeral_1h_input_tokens: Tokens }))),
-        speed: Name,
-        inference_geo: Name
-      }))
-    }))
-  });
-  decodeLine = decodeUnknownOption2(fromJsonString2(Line));
-  Block = Struct({
-    type: String6,
-    text: optional2(String6),
-    name: optional2(String6),
-    input: optional2(Unknown2)
-  });
-  ContentLine = Struct({
-    type: String6,
-    isApiErrorMessage: optional2(Boolean3),
-    message: optional2(Struct({
-      id: optional2(String6),
-      content: optional2(Union2([String6, ArraySchema(Block)]))
-    }))
-  });
-  decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
-  handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
-  MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
-  SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
-  pricer = tryPromise2(() => Promise.resolve().then(() => (init_prices(), exports_prices))).pipe(map5((prices) => prices.requestCost), orElseSucceed2(() => {
-    return;
-  }));
+  FORM_CHOICES = CAPABILITY_FORMS;
+  DEFAULT_FORM_CHOICE = {
+    form: "normal",
+    source: "default",
+    reason: "no form was asked for"
+  };
 });
 
 var bunRuntime = () => globalThis.Bun, isBun = () => bunRuntime() !== undefined, script, startedScript = () => script;
+
+import { constants as constants4, realpathSync as realpathSync2 } from "fs";
+import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join17, posix, win32 as win322 } from "path";
+import { fileURLToPath } from "url";
+var whichInDirectory = (fs, command, directory) => {
+  const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
+  for (const name of names) {
+    const candidate = join17(directory || ".", name);
+    try {
+      fs.accessSync(candidate, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
+      if (fs.statSync(candidate).isFile())
+        return candidate;
+    } catch {}
+  }
+  return null;
+}, whichWith = (fs, command, options) => {
+  for (const directory of options.PATH.split(delimiter)) {
+    const found = whichInDirectory(fs, command, directory);
+    if (found !== null)
+      return found;
+  }
+  return null;
+}, which = (command, options) => whichWith(nodeFileSystem, command, options), pathKey = (env, insensitive = process.platform === "win32") => {
+  if (!insensitive || env.PATH !== undefined)
+    return "PATH";
+  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+}, pathWithBunBin = (env, options) => {
+  const key = pathKey(env, options.insensitive);
+  const root = options.bunInstall ? options.bunInstall : join17(options.home, ".bun");
+  const bunBin = join17(root, "bin");
+  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
+}, shellRunEnvironment = (env, child, path, searchPath) => {
+  const merged = { ...env, ...child };
+  const omit = searchPath !== undefined && process.platform === "win32" ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH")) : undefined;
+  return { ...definedEnv2(merged, omit), [path.key]: searchPath ?? path.value };
+}, comparableToolPath = (api, path) => {
+  if (api !== win322)
+    return path;
+  if (/^\\\\\?\\[a-z]:\\/i.test(path))
+    return win322.normalize(path.slice(4));
+  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
+    return win322.normalize(`\\\\${path.slice(8)}`);
+  return win322.normalize(path);
+}, isInside = (api, parent, path) => {
+  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
+  return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+}, checkoutAncestors = (api, cwd, fs) => {
+  const roots = [];
+  for (let dir = cwd;; dir = api.dirname(dir)) {
+    try {
+      const path = api.join(dir, ".git");
+      const marker = fs.lstatSync(path);
+      if (marker.isDirectory()) {
+        const head = fs.lstatSync(api.join(path, "HEAD"));
+        if (head.isFile() || head.isSymbolicLink())
+          roots.push(dir);
+      } else if (marker.isFile() && marker.size > 0 || marker.isSymbolicLink()) {
+        roots.push(dir);
+      }
+    } catch (error) {
+      if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
+        throw error;
+    }
+    if (api.dirname(dir) === dir)
+      return roots;
+  }
+}, isOutsideToolCheckouts = (api, paths) => {
+  try {
+    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
+  } catch {
+    return false;
+  }
+}, toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
+  if (!api.isAbsolute(cwd))
+    return;
+  try {
+    const lexical = comparableToolPath(api, cwd);
+    const physical = comparableToolPath(api, fs.realpathSync(cwd));
+    const roots = new Set([lexical, physical]);
+    if (options.home !== undefined) {
+      const home = comparableToolPath(api, options.home);
+      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home));
+      for (const root of roots) {
+        if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
+          roots.delete(root);
+      }
+    }
+    if (options.includeCheckout) {
+      for (const root of [
+        ...checkoutAncestors(api, lexical, fs),
+        ...checkoutAncestors(api, physical, fs)
+      ]) {
+        roots.add(root);
+        roots.add(comparableToolPath(api, fs.realpathSync(root)));
+      }
+    }
+    return [...roots];
+  } catch {
+    return;
+  }
+}, strictWhich = (command, path, strict, lookup = which) => {
+  const windows = (strict.platform ?? process.platform) === "win32";
+  const api = windows ? win322 : posix;
+  if (!api.isAbsolute(strict.cwd))
+    return null;
+  const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  if (excluded === undefined)
+    return null;
+  const excludedPath = (candidate) => excluded.some((root) => isInside(api, root, candidate));
+  const trusted = path.split(windows ? ";" : ":").filter((entry) => api.isAbsolute(entry) && !excludedPath(entry));
+  if (trusted.length === 0)
+    return null;
+  const acceptable = (found) => {
+    if (found === null || !api.isAbsolute(found) || excludedPath(found))
+      return false;
+    if (windows && !found.toLowerCase().endsWith(".exe"))
+      return false;
+    if (strict.which === undefined) {
+      try {
+        const physical = realpathSync2(found);
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+          return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (strict.which !== undefined) {
+    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") });
+    return acceptable(found) ? found : null;
+  }
+  for (const directory of trusted) {
+    const found = lookup(command, { PATH: directory });
+    if (acceptable(found))
+      return found;
+  }
+  return null;
+}, findCommand = (env, command, options, lookup = which) => {
+  const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
+  const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
+  return fromNullishOr(options?.directory !== undefined ? isAbsolute7(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
+}, EMPTY_BUNFIG, Shell;
+var init_shell = __esm(() => {
+  init_dist();
+  init_cmd();
+  init_filesystem();
+  init_process();
+  init_environment2();
+  EMPTY_BUNFIG = join17(dirname8(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
+  Shell = class Shell extends Service()("holyagent/Shell") {
+    static live = (env) => {
+      const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
+      return succeed5(Shell, Shell.of({
+        which: (command, options) => sync2(() => findCommand(env, command, options)),
+        run: (command, args, options) => {
+          const runEnv = options.replaceEnv === true ? definedEnv2(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
+          const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
+          const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
+          if (batch !== undefined && !batch.ok)
+            return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
+          return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
+            cwd: options.cwd,
+            env: runEnv,
+            stdin: options.input,
+            ...options.replaceEnv === true ? { singleProcess: true } : {},
+            ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
+          }).pipe(map5((result) => ({
+            exitCode: result.code,
+            stdout: new TextDecoder().decode(result.stdout),
+            stderr: result.stderr,
+            ...result.signal === undefined ? {} : { signal: result.signal },
+            ...result.truncated === true ? { truncated: true } : {}
+          })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
+        }
+      }));
+    };
+  };
+});
 
 function getLineColFromPtr(string, ptr) {
   let lines = string.slice(0, ptr).split(/\r?\n/);
@@ -20298,7 +19076,7 @@ var init_dist2 = __esm(() => {
 import { createHash as createHash7 } from "crypto";
 import { globSync } from "fs";
 import * as nodeModule from "module";
-import { isAbsolute as isAbsolute7, join as join18, matchesGlob } from "path";
+import { isAbsolute as isAbsolute8, join as join18, matchesGlob } from "path";
 import { crc32 as nodeCrc32 } from "zlib";
 var sha256Hex = (data) => {
   const bun = bunRuntime();
@@ -20330,7 +19108,7 @@ var sha256Hex = (data) => {
   return bun === undefined ? nodeGlobMatch(pattern, text) : new bun.Glob(pattern).match(text);
 }, nodeGlobPaths = (pattern, cwd) => {
   const base = pattern.endsWith("/**") ? join18(cwd, pattern.slice(0, -3)) : cwd;
-  return globSync(pattern, { cwd }).map((path) => isAbsolute7(path) ? path : join18(cwd, path)).filter((path) => path !== base && path !== cwd);
+  return globSync(pattern, { cwd }).map((path) => isAbsolute8(path) ? path : join18(cwd, path)).filter((path) => path !== base && path !== cwd);
 }, globPaths = (pattern, cwd) => {
   const bun = bunRuntime();
   if (bun === undefined)
@@ -20386,7 +19164,7 @@ var sha256Hex = (data) => {
   const bun = bunRuntime();
   return bun === undefined ? nodeModule.createRequire(join18(folder, "noop.js")).resolve(specifier) : bun.resolveSync(specifier, folder);
 };
-var init_data2 = __esm(() => {
+var init_data = __esm(() => {
   ANSI = new RegExp([
     `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
     `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
@@ -20398,15 +19176,15 @@ var init_data2 = __esm(() => {
 });
 
 import { statSync as statSync2 } from "fs";
-import { mkdir as mkdir7, open as open7, readFile as readFile7, stat as stat6, unlink as unlink3, writeFile as writeNodeFile } from "fs/promises";
-import { dirname as dirname8 } from "path";
+import { mkdir as mkdir7, open as open7, readFile as readFile6, stat as stat5, unlink as unlink3, writeFile as writeNodeFile } from "fs/promises";
+import { dirname as dirname9 } from "path";
 import { text } from "stream/consumers";
 var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content, readText3 = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? readFile7(path, "utf8").then(withoutBom) : bun.file(path).text();
+  return bun === undefined ? readFile6(path, "utf8").then(withoutBom) : bun.file(path).text();
 }, readJson2 = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? readFile7(path, "utf8").then((content) => JSON.parse(withoutBom(content))) : bun.file(path).json();
+  return bun === undefined ? readFile6(path, "utf8").then((content) => JSON.parse(withoutBom(content))) : bun.file(path).json();
 }, readByteRange = (path, start, end) => {
   const bun = bunRuntime();
   if (bun !== undefined)
@@ -20417,7 +19195,7 @@ var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : 
   }).then((bytes) => handle.close().then(() => bytes), (error) => handle.close().then(() => Promise.reject(error))));
 }, readTextPrefix = (path, bytes) => readByteRange(path, 0, bytes).then((range) => new TextDecoder().decode(range)), fileExists2 = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? stat6(path).then((stats) => stats.isFile(), () => false) : bun.file(path).exists();
+  return bun === undefined ? stat5(path).then((stats) => stats.isFile(), () => false) : bun.file(path).exists();
 }, fileSize = (path) => {
   const bun = bunRuntime();
   if (bun !== undefined)
@@ -20429,7 +19207,7 @@ var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : 
   }
 }, fileStat = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? stat6(path) : bun.file(path).stat();
+  return bun === undefined ? stat5(path) : bun.file(path).stat();
 }, notADirectory = (error, folder) => error.code === "EEXIST" ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
   code: "ENOTDIR",
   errno: -20,
@@ -20439,212 +19217,13 @@ var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : 
   const bun = bunRuntime();
   if (bun !== undefined)
     return bun.write(path, data, { createPath: true });
-  const folder = dirname8(path);
+  const folder = dirname9(path);
   return mkdir7(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
 }, readStdin = () => {
   const bun = bunRuntime();
   return bun === undefined ? text(process.stdin) : bun.stdin.text();
 };
 var init_files2 = () => {};
-
-var UNQUOTABLE, BARE_SYNTAX, cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-}, isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
-var init_cmd = __esm(() => {
-  UNQUOTABLE = /["%^!]|\p{Cc}/u;
-  BARE_SYNTAX = /[&|<>()]/;
-});
-
-import { constants as constants4, realpathSync as realpathSync2 } from "fs";
-import { delimiter, dirname as dirname9, isAbsolute as isAbsolute8, join as join19, posix, win32 as win322 } from "path";
-import { fileURLToPath } from "url";
-var whichInDirectory = (fs, command, directory) => {
-  const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
-  for (const name of names) {
-    const candidate = join19(directory || ".", name);
-    try {
-      fs.accessSync(candidate, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
-      if (fs.statSync(candidate).isFile())
-        return candidate;
-    } catch {}
-  }
-  return null;
-}, whichWith = (fs, command, options) => {
-  for (const directory of options.PATH.split(delimiter)) {
-    const found = whichInDirectory(fs, command, directory);
-    if (found !== null)
-      return found;
-  }
-  return null;
-}, which = (command, options) => whichWith(nodeFileSystem, command, options), pathKey = (env, insensitive = process.platform === "win32") => {
-  if (!insensitive || env.PATH !== undefined)
-    return "PATH";
-  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-}, pathWithBunBin = (env, options) => {
-  const key = pathKey(env, options.insensitive);
-  const root = options.bunInstall ? options.bunInstall : join19(options.home, ".bun");
-  const bunBin = join19(root, "bin");
-  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
-}, shellRunEnvironment = (env, child, path, searchPath) => {
-  const merged = { ...env, ...child };
-  const omit = searchPath !== undefined && process.platform === "win32" ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH")) : undefined;
-  return { ...definedEnv2(merged, omit), [path.key]: searchPath ?? path.value };
-}, comparableToolPath = (api, path) => {
-  if (api !== win322)
-    return path;
-  if (/^\\\\\?\\[a-z]:\\/i.test(path))
-    return win322.normalize(path.slice(4));
-  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
-    return win322.normalize(`\\\\${path.slice(8)}`);
-  return win322.normalize(path);
-}, isInside = (api, parent, path) => {
-  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
-  return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
-}, checkoutAncestors = (api, cwd, fs) => {
-  const roots = [];
-  for (let dir = cwd;; dir = api.dirname(dir)) {
-    try {
-      const path = api.join(dir, ".git");
-      const marker = fs.lstatSync(path);
-      if (marker.isDirectory()) {
-        const head = fs.lstatSync(api.join(path, "HEAD"));
-        if (head.isFile() || head.isSymbolicLink())
-          roots.push(dir);
-      } else if (marker.isFile() && marker.size > 0 || marker.isSymbolicLink()) {
-        roots.push(dir);
-      }
-    } catch (error) {
-      if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
-        throw error;
-    }
-    if (api.dirname(dir) === dir)
-      return roots;
-  }
-}, isOutsideToolCheckouts = (api, paths) => {
-  try {
-    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
-  } catch {
-    return false;
-  }
-}, toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
-  if (!api.isAbsolute(cwd))
-    return;
-  try {
-    const lexical = comparableToolPath(api, cwd);
-    const physical = comparableToolPath(api, fs.realpathSync(cwd));
-    const roots = new Set([lexical, physical]);
-    if (options.home !== undefined) {
-      const home = comparableToolPath(api, options.home);
-      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home));
-      for (const root of roots) {
-        if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
-          roots.delete(root);
-      }
-    }
-    if (options.includeCheckout) {
-      for (const root of [
-        ...checkoutAncestors(api, lexical, fs),
-        ...checkoutAncestors(api, physical, fs)
-      ]) {
-        roots.add(root);
-        roots.add(comparableToolPath(api, fs.realpathSync(root)));
-      }
-    }
-    return [...roots];
-  } catch {
-    return;
-  }
-}, strictWhich = (command, path, strict, lookup = which) => {
-  const windows = (strict.platform ?? process.platform) === "win32";
-  const api = windows ? win322 : posix;
-  if (!api.isAbsolute(strict.cwd))
-    return null;
-  const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
-  if (excluded === undefined)
-    return null;
-  const excludedPath = (candidate) => excluded.some((root) => isInside(api, root, candidate));
-  const trusted = path.split(windows ? ";" : ":").filter((entry) => api.isAbsolute(entry) && !excludedPath(entry));
-  if (trusted.length === 0)
-    return null;
-  const acceptable = (found) => {
-    if (found === null || !api.isAbsolute(found) || excludedPath(found))
-      return false;
-    if (windows && !found.toLowerCase().endsWith(".exe"))
-      return false;
-    if (strict.which === undefined) {
-      try {
-        const physical = realpathSync2(found);
-        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
-          return false;
-      } catch {
-        return false;
-      }
-    }
-    return true;
-  };
-  if (strict.which !== undefined) {
-    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") });
-    return acceptable(found) ? found : null;
-  }
-  for (const directory of trusted) {
-    const found = lookup(command, { PATH: directory });
-    if (acceptable(found))
-      return found;
-  }
-  return null;
-}, findCommand = (env, command, options, lookup = which) => {
-  const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
-  const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
-  return fromNullishOr(options?.directory !== undefined ? isAbsolute8(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
-}, EMPTY_BUNFIG, Shell;
-var init_shell = __esm(() => {
-  init_dist();
-  init_cmd();
-  init_filesystem();
-  init_process();
-  init_environment2();
-  EMPTY_BUNFIG = join19(dirname9(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
-  Shell = class Shell extends Service()("holyagent/Shell") {
-    static live = (env) => {
-      const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
-      return succeed5(Shell, Shell.of({
-        which: (command, options) => sync2(() => findCommand(env, command, options)),
-        run: (command, args, options) => {
-          const runEnv = options.replaceEnv === true ? definedEnv2(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
-          const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
-          const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
-          if (batch !== undefined && !batch.ok)
-            return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
-          return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
-            cwd: options.cwd,
-            env: runEnv,
-            stdin: options.input,
-            ...options.replaceEnv === true ? { singleProcess: true } : {},
-            ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
-          }).pipe(map5((result) => ({
-            exitCode: result.code,
-            stdout: new TextDecoder().decode(result.stdout),
-            stderr: result.stderr,
-            ...result.signal === undefined ? {} : { signal: result.signal },
-            ...result.truncated === true ? { truncated: true } : {}
-          })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
-        }
-      }));
-    };
-  };
-});
 
 import { spawn as spawn2, spawnSync } from "child_process";
 import { once } from "events";
@@ -20812,847 +19391,9 @@ var init_process2 = __esm(() => {
 });
 
 var init_platform = __esm(() => {
-  init_data2();
+  init_data();
   init_files2();
   init_process2();
-});
-
-import { createHash as createHash8 } from "crypto";
-import { lstat as lstat9, mkdir as mkdir8, open as open8, rm as rm10, writeFile as writeFile5 } from "fs/promises";
-import { tmpdir as tmpdir2, userInfo } from "os";
-import { join as join20 } from "path";
-var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id), markers = () => join20(tmpdir2(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`), markerOf = (sessionId) => join20(markers(), sessionId), ensureMarkers = () => {
-  const folder = markers();
-  const uid = process.getuid?.();
-  return io(folder, () => mkdir8(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat9(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
-    path: folder,
-    cause: new Error("not a private directory owned by the current user")
-  })));
-}, create2 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open8(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false))), markRulesDelivered = (sessionId) => create2(sessionId).pipe(asVoid2), claimRulesDelivery, writeMarker = (file, text) => ensureMarkers().pipe(andThen2(io(file, () => rm10(file, { force: true }).then(() => writeFile5(file, text, { flag: "wx" })))), asVoid2), readMarker = (file, bytes) => ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, bytes))), map5((text) => text.trim() || undefined), orElseSucceed2(() => {
-  return;
-})), startedOf = (sessionId) => markerOf(`${sessionId}.started`), recordStartedVersion = (sessionId, version) => writeMarker(startedOf(sessionId), version), STARTED_BYTES = 80, readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES), threadOf = (threadId) => markerOf(`${createHash8("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`), THREAD_BYTES = 200, recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`), readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map5((text) => {
-  const [agent, assignmentId] = text?.split(" ") ?? [];
-  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
-}));
-var init_delivery = __esm(() => {
-  init_dist();
-  init_platform();
-  init_errors();
-  init_files();
-  SAFE_SESSION = /^[\w.-]{1,80}$/;
-  claimRulesDelivery = create2;
-});
-
-import { readdir as readdir9, rm as rm11, stat as stat7 } from "fs/promises";
-import { join as join21 } from "path";
-var SESSION_VARIABLES, sessionOf = (env) => {
-  for (const name of SESSION_VARIABLES) {
-    const value = env[name]?.trim();
-    if (isSessionId(value))
-      return value;
-  }
-  return;
-}, TouchedFile, FiredFile, ChildFile, CountsFile, folder = (directory) => localFile(directory, "reminders"), touchedFile = (directory, sessionId) => join21(folder(directory), "touched", `${sessionId}.json`), firedFile = (directory, sessionId) => join21(folder(directory), "fired", `${sessionId}.json`), countsFile = (directory) => join21(folder(directory), "snoozes.json"), CHILD_WINDOW_MS, STALE_MS2, prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
-  const where = join21(folder(directory), name);
-  return io(where, () => readdir9(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat7(join21(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS2), flatMap2(() => io(file, () => rm11(join21(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
-}, { discard: true }), readTouched = (directory, sessionId) => readJson(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] })), recordTouched = (directory, env, change) => {
-  const sessionId = sessionOf(env);
-  const intents = [
-    ...(change.intents ?? []).map(({ id }) => id),
-    ...(change.assignments ?? []).map(({ intentId }) => intentId),
-    ...change.activeIntent === undefined ? [] : [change.activeIntent]
-  ];
-  const assignments = (change.assignments ?? []).map(({ id }) => id);
-  if (sessionId === undefined || intents.length === 0 && assignments.length === 0)
-    return void_3;
-  return gen2(function* () {
-    const known = yield* readTouched(directory, sessionId).pipe(orElseSucceed2(() => ({ intents: [], assignments: [] })));
-    const next = {
-      intents: [...new Set([...known.intents, ...intents])],
-      assignments: [...new Set([...known.assignments, ...assignments])]
-    };
-    yield* ensureLocalDirectory(directory);
-    yield* commitFile(touchedFile(directory, sessionId), yield* encodeJson(TouchedFile, next));
-    yield* prune(directory, yield* currentTimeMillis2);
-  }).pipe(ignore2);
-}, readCounts = (directory) => readJson(CountsFile, countsFile(directory)).pipe(map5((found) => found?.counts ?? {})), countStops = (directory, counts, counted, keep) => {
-  const next = Object.fromEntries(keep.map((key) => [key, (counts[key] ?? 0) + (counted.includes(key) ? 1 : 0)]));
-  return JSON.stringify(next) === JSON.stringify(counts) ? void_3 : ensureLocalDirectory(directory).pipe(andThen2(encodeJson(CountsFile, { counts: next })), flatMap2((text) => commitFile(countsFile(directory), text)));
-}, firedWithin = (directory, sessionId, gapMs) => readJson(FiredFile, firedFile(directory, sessionId)).pipe(zip2(currentTimeMillis2), map5(([found, now]) => found !== undefined && now - found.at < gapMs)), markFired = (directory, sessionId) => gen2(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(firedFile(directory, sessionId), yield* encodeJson(FiredFile, { at: yield* currentTimeMillis2 }));
-}), childFile = (directory, parent, child) => join21(folder(directory), "children", parent, `${child}.json`), recordChild = (directory, parent, child) => isSessionId(parent) && isSessionId(child) ? gen2(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(childFile(directory, parent, child), yield* encodeJson(ChildFile, { at: yield* currentTimeMillis2 }));
-  yield* prune(directory, yield* currentTimeMillis2);
-}) : void_3, endChild = (directory, child) => {
-  if (!isSessionId(child))
-    return void_3;
-  const root = join21(folder(directory), "children");
-  return io(root, () => readdir9(root)).pipe(flatMap2((parents) => forEach2(parents, (parent) => io(parent, () => rm11(join21(root, parent, `${child}.json`), { force: true })), { discard: true })), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3));
-}, runningChildren = (directory, parent) => gen2(function* () {
-  if (!isSessionId(parent))
-    return [];
-  const where = join21(folder(directory), "children", parent);
-  const names = yield* io(where, () => readdir9(where)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-  const now = yield* currentTimeMillis2;
-  const running = [];
-  for (const name of names) {
-    const found = yield* readJson(ChildFile, join21(where, name));
-    if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
-      running.push(name.replace(/\.json$/, ""));
-  }
-  return running;
-});
-var init_reminders = __esm(() => {
-  init_dist();
-  init_ids();
-  init_delivery();
-  init_files();
-  init_layout();
-  init_local();
-  SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
-  TouchedFile = Struct({
-    intents: ArraySchema(IntentId),
-    assignments: ArraySchema(AssignmentId)
-  });
-  FiredFile = Struct({ at: Number6 });
-  ChildFile = Struct({ at: Number6 });
-  CountsFile = Struct({ counts: Record(String6, Int) });
-  CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
-  STALE_MS2 = 30 * 24 * 60 * 60 * 1000;
-});
-
-var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(function* () {
-  const draft = yield* decodeInput(IntentDraft, input);
-  if (project.intents.some((existing) => existing.id === draft.id))
-    return yield* new DuplicateRecord({ kind: "intent", id: draft.id });
-  const goal = yield* changeGoal(draft.id, undefined, draft, true);
-  const intent = {
-    id: draft.id,
-    slug: slugOf(draft.objective),
-    objective: draft.objective,
-    requirements: draft.requirements ?? [],
-    revision: 1,
-    state: "Open",
-    ...draft.ship === undefined ? {} : { ship: draft.ship },
-    ...goal === undefined ? {} : { goal },
-    createdAt: draft.now
-  };
-  return { intent, intents: [intent] };
-}), IMMUTABLE_INTENT_FIELDS, IntentUpdate, updateIntent = (project, intentId, input) => gen2(function* () {
-  const update = yield* decodeInput(IntentUpdate, input);
-  yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS);
-  const current = yield* findIntent(project, intentId);
-  yield* requireOpen(current);
-  if (update.requirements !== undefined && update.editRequirements !== undefined)
-    return yield* new InvalidDraft({
-      message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
-    });
-  const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
-  const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
-  const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
-  const goal = yield* changeGoal(current.id, held, {
-    ...update,
-    assumptions: [
-      ...update.assumptions ?? [],
-      ...current.goal === undefined && edited !== undefined ? edited : []
-    ]
-  }, update.material);
-  const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
-  const { goal: _goal, ship: _ship, ...rest } = current;
-  const intent = {
-    ...rest,
-    objective: update.objective ?? current.objective,
-    ...update.status === undefined ? {} : { status: update.status },
-    ...ship === undefined ? {} : { ship },
-    requirements,
-    revision: update.material ? current.revision + 1 : current.revision,
-    ...goal === undefined ? {} : { goal }
-  };
-  return { intent, intents: [intent] };
-}), recordBaseline = (project, intentId, input, now) => gen2(function* () {
-  const baseline = yield* decodeInput(BaselineInput, input);
-  const at = yield* decodeInput(Timestamp, now);
-  const current = yield* findIntent(project, intentId);
-  yield* requireOpen(current);
-  const goal = current.goal;
-  if (goal === undefined || goal.criteria.length === 0)
-    return yield* new NoGoalCriteria({ intentId: current.id });
-  if (goal.baseline?.revision === current.revision)
-    return yield* new BaselineAlreadyRecorded({
-      intentId: current.id,
-      revision: current.revision
-    });
-  const intent = {
-    ...current,
-    goal: { ...goal, baseline: { ...baseline, revision: current.revision, at } }
-  };
-  return { intent, intents: [intent] };
-}), IntentClosing, closeIntent = (project, registry, intentId, input, now) => gen2(function* () {
-  const closing = yield* decodeInput(IntentClosing, input);
-  yield* decodeInput(Timestamp, now);
-  const current = yield* findIntent(project, intentId);
-  yield* requireOpen(current);
-  const own = project.assignments.filter((row) => row.intentId === current.id);
-  const running = own.filter((row) => row.state === "Running").map((row) => row.id);
-  const unaccepted = own.filter((row) => row.state === "Succeeded" && row.acceptance === undefined).map((row) => row.id);
-  if (closing.cancel === undefined && (running.length > 0 || unaccepted.length > 0))
-    return yield* new IntentHasOpenWork({ intentId, running, unaccepted });
-  const dropped = closing.cancel === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.cancel ?? "", now));
-  const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current;
-  const intent = { ...kept, state: "Closed", closeReason: closing.reason };
-  return {
-    intent,
-    intents: [intent],
-    assignments: dropped,
-    registry: dropped.reduce((kept, row) => row.specialist?.agentId === undefined ? kept : finishSpecialist(kept, row.specialist.agentId), registry)
-  };
-}), reopenIntent = (project, intentId) => gen2(function* () {
-  const { closeReason: _reason, ...current } = yield* findIntent(project, intentId);
-  if (current.state !== "Closed")
-    return yield* new InvalidTransition({ id: intentId, state: current.state, action: "reopen" });
-  const intent = { ...current, state: "Open", revision: current.revision + 1 };
-  return { intent, intents: [intent] };
-});
-var init_intent = __esm(() => {
-  init_dist();
-  init_assignment();
-  init_council();
-  init_errors3();
-  init_goal();
-  init_ids();
-  init_input();
-  init_list_edit();
-  init_primitives();
-  init_project();
-  init_reminder();
-  init_ship();
-  init_slug();
-  init_specialists();
-  IntentState = Literals(["Open", "Closed"]);
-  Intent = Struct({
-    id: IntentId,
-    slug: Slug,
-    objective: Text,
-    requirements: TextList,
-    revision: Revision,
-    state: IntentState,
-    closeReason: optionalKey2(Text),
-    status: optionalKey2(Text),
-    ship: optionalKey2(Ship),
-    goal: optionalKey2(Goal),
-    snooze: optionalKey2(Snooze),
-    parked: optionalKey2(Parked),
-    council: optionalKey2(ArraySchema(CouncilStep)),
-    createdAt: Timestamp
-  }).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
-  IntentDraft = Struct({
-    id: IntentId,
-    objective: Text,
-    requirements: optionalKey2(TextList),
-    ship: optionalKey2(Ship),
-    ...GoalDraftFields,
-    now: Timestamp
-  });
-  IMMUTABLE_INTENT_FIELDS = {
-    slug: "it names the Intent's folder and stays as the first objective made it",
-    revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
-    state: "an Intent opens and closes only through intent close and intent reopen",
-    closeReason: "the reason is recorded by intent close",
-    createdAt: "the creation time is a record of history",
-    snooze: "the reminder snooze changes only through intent snooze",
-    parked: "parking changes only through intent park and intent resume",
-    council: "council steps are added only through intent council",
-    goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
-    baseline: "the baseline is recorded once per revision by intent baseline"
-  };
-  IntentUpdate = Struct({
-    objective: optionalKey2(Text),
-    status: optionalKey2(Text),
-    ship: optionalKey2(NullOr(Ship)),
-    requirements: optionalKey2(TextList),
-    editRequirements: optionalKey2(listEdit(Text)),
-    ...GoalUpdateFields,
-    editAssumptions: optionalKey2(listEdit(Text)),
-    ...immutableFields(IMMUTABLE_INTENT_FIELDS),
-    material: Boolean3
-  });
-  IntentClosing = Struct({
-    reason: Text,
-    cancel: optionalKey2(Text)
-  });
-});
-
-var BranchRecord, PullRecord, linkBranch = (project, input) => gen2(function* () {
-  const record = yield* decodeInput(BranchRecord, input);
-  yield* findIntent(project, record.intentId);
-  return { branches: [record], record };
-}), linkPull = (project, input) => gen2(function* () {
-  const record = yield* decodeInput(PullRecord, input);
-  yield* findIntent(project, record.intentId);
-  return { pulls: [record], record };
-}), branchesOf = (links, intentId) => [
-  ...new Set(links.branches.filter((record) => record.intentId === intentId).toSorted((a, b) => a.id < b.id ? -1 : 1).map((record) => record.branch))
-], pullsOf = (links, intentId) => {
-  const latest = new Map;
-  for (const record of links.pulls.filter((candidate) => candidate.intentId === intentId).toSorted((a, b) => a.id < b.id ? -1 : 1)) {
-    const base = record.base ?? latest.get(record.number)?.base;
-    latest.set(record.number, base === undefined ? record : { ...record, base });
-  }
-  return [...latest.values()].toSorted((a, b) => a.number - b.number);
-};
-var init_links = __esm(() => {
-  init_dist();
-  init_ids();
-  init_input();
-  init_primitives();
-  init_project();
-  BranchRecord = Struct({
-    id: BranchId,
-    intentId: IntentId,
-    branch: Text,
-    commit: Text,
-    committedAt: Timestamp
-  });
-  PullRecord = Struct({
-    id: PullId,
-    intentId: IntentId,
-    number: Int.check(isGreaterThanOrEqualTo2(1)),
-    url: Text,
-    branch: Text,
-    base: optionalKey2(Text),
-    created: Boolean3,
-    recordedAt: Timestamp
-  });
-});
-
-import { mkdir as mkdir9, readdir as readdir10, readFile as readFile8, rename as rename7, rm as rm12, rmdir as rmdir2 } from "fs/promises";
-import { dirname as dirname11, join as join22 } from "path";
-var entriesOf = (path) => io(path, () => readdir10(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([]))), moveFile = (from, to) => gen2(function* () {
-  if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir9(dirname11(to), { recursive: true }));
-    yield* io(from, () => rename7(from, to));
-    return;
-  }
-  const [a, b] = yield* all2([io(from, () => readFile8(from)), io(to, () => readFile8(to))]);
-  if (!a.equals(b))
-    return yield* new CorruptRecord({
-      path: from,
-      reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
-    });
-  yield* io(from, () => rm12(from));
-}), moveFolder = (from, to) => gen2(function* () {
-  if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir9(dirname11(to), { recursive: true }));
-    yield* io(from, () => rename7(from, to));
-    return;
-  }
-  for (const entry of yield* entriesOf(from))
-    yield* entry.isDirectory() ? moveFolder(join22(from, entry.name), join22(to, entry.name)) : moveFile(join22(from, entry.name), join22(to, entry.name));
-  yield* io(from, () => rmdir2(from));
-}), readable = (read) => read.pipe(catchIf2((error) => error._tag === "CorruptRecord", () => succeed6(undefined))), renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* () {
-  for (const file of yield* entriesOf(join22(folder, kind))) {
-    if (!file.isFile() || !file.name.endsWith(".json"))
-      continue;
-    const path = join22(folder, kind, file.name);
-    const record = yield* readable(readJson(schema, path));
-    if (record === undefined)
-      continue;
-    const move = moveOf(record);
-    if (path !== move.from || move.from === move.to)
-      continue;
-    yield* moveFile(move.from, move.to);
-    renamed.push(move);
-  }
-}), renameLegacyNames = (directory) => gen2(function* () {
-  const renamed = [];
-  const intentsFolder = join22(directory, "intents");
-  for (const entry of yield* entriesOf(intentsFolder)) {
-    if (!entry.isDirectory())
-      continue;
-    const folder = join22(intentsFolder, entry.name);
-    const intent = yield* readable(readJson(Intent, join22(folder, "intent.json")));
-    if (intent === undefined)
-      continue;
-    const current = intentFolder(directory, intent);
-    if (folder === legacyIntentFolder(directory, intent)) {
-      yield* moveFolder(folder, current);
-      renamed.push({ from: folder, to: current });
-    } else if (folder !== current)
-      continue;
-    yield* renameRecords(current, "assignments", Assignment, renamed, (record) => ({
-      from: legacyAssignmentFile(current, record),
-      to: assignmentFile(current, record)
-    }));
-    yield* renameRecords(current, "branches", BranchRecord, renamed, (record) => ({
-      from: legacyBranchFile(current, record),
-      to: branchFile(current, record)
-    }));
-    yield* renameRecords(current, "pulls", PullRecord, renamed, (record) => ({
-      from: legacyPullFile(current, record),
-      to: pullFile(current, record)
-    }));
-  }
-  return renamed;
-});
-var init_migration_names = __esm(() => {
-  init_dist();
-  init_assignment();
-  init_intent();
-  init_links();
-  init_errors();
-  init_files();
-  init_layout();
-});
-
-import { join as join23, relative as relative2, sep as sep4 } from "path";
-var globBelow = (folder, pattern, separator = sep4) => `${toPosix(folder, separator)}/${pattern}`, scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map5((paths) => paths.map((path) => toPosix(path)).toSorted()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([]))), requireLocation = (path, expected, legacy, old) => {
-  if (path === expected)
-    return void_3;
-  if (!old.includes(path))
-    return fail5(new CorruptRecord({ path, reason: `the record belongs in ${expected}` }));
-  legacy.seen = true;
-  return void_3;
-}, folderNames = (directory, intent) => ({
-  current: intentFolder(directory, intent),
-  old: legacyIntentFolder(directory, intent)
-}), READ_CONCURRENCY = 16, loadIntents = (directory, legacy) => gen2(function* () {
-  const read = yield* forEach2(yield* scan(directory, "intents/*/intent.json"), (file) => gen2(function* () {
-    const path = join23(directory, file);
-    const intent = yield* readJson(Intent, path);
-    if (intent === undefined)
-      return [];
-    const { current, old } = folderNames(directory, intent);
-    yield* requireLocation(path, join23(current, "intent.json"), legacy, [
-      join23(old, "intent.json")
-    ]);
-    return [intent];
-  }), { concurrency: READ_CONCURRENCY });
-  return read.flat();
-}), loadAssignments = (directory, relatives, intents, legacy) => gen2(function* () {
-  const read = yield* forEach2(relatives, (file) => gen2(function* () {
-    const path = join23(directory, file);
-    const assignment = yield* readJson(Assignment, path);
-    if (assignment === undefined)
-      return [];
-    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
-    if (intent === undefined)
-      return yield* new CorruptRecord({
-        path,
-        reason: `Intent ${assignment.intentId} does not exist`
-      });
-    const { current, old } = folderNames(directory, intent);
-    yield* requireLocation(path, assignmentFile(current, assignment), legacy, [
-      legacyAssignmentFile(current, assignment),
-      assignmentFile(old, assignment),
-      legacyAssignmentFile(old, assignment)
-    ]);
-    return [assignment];
-  }), { concurrency: READ_CONCURRENCY });
-  return read.flat();
-}), loadLinks = (directory, intents, legacy) => gen2(function* () {
-  const branches = [];
-  const pulls = [];
-  for (const intent of intents) {
-    const { current, old } = folderNames(directory, intent);
-    for (const folder of [current, old]) {
-      const prefix = relative2(directory, folder);
-      for (const file of yield* scan(directory, globBelow(prefix, "branches/*.json"))) {
-        const path = join23(directory, file);
-        const record = yield* readJson(BranchRecord, path);
-        if (record === undefined)
-          continue;
-        yield* requireLocation(path, branchFile(current, record), legacy, [
-          legacyBranchFile(current, record),
-          branchFile(old, record),
-          legacyBranchFile(old, record)
-        ]);
-        if (record.intentId !== intent.id)
-          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
-        branches.push(record);
-      }
-      for (const file of yield* scan(directory, globBelow(prefix, "pulls/*.json"))) {
-        const path = join23(directory, file);
-        const record = yield* readJson(PullRecord, path);
-        if (record === undefined)
-          continue;
-        yield* requireLocation(path, pullFile(current, record), legacy, [
-          legacyPullFile(current, record),
-          pullFile(old, record),
-          legacyPullFile(old, record)
-        ]);
-        if (record.intentId !== intent.id)
-          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
-        pulls.push(record);
-      }
-    }
-  }
-  return { branches, pulls };
-}), loadProject = (directory, legacy = { seen: false }) => gen2(function* () {
-  const intents = yield* loadIntents(directory, legacy);
-  const assignments = yield* loadAssignments(directory, yield* scan(directory, "intents/*/assignments/*.json"), intents, legacy);
-  return { intents, assignments };
-}), loadOpenProject = (directory, legacy = { seen: false }) => gen2(function* () {
-  const intents = (yield* loadIntents(directory, legacy)).filter((intent) => intent.state === "Open");
-  const relatives = yield* forEach2(intents, (intent) => {
-    const { current, old } = folderNames(directory, intent);
-    return forEach2([current, old], (folder) => scan(directory, globBelow(relative2(directory, folder), "assignments/*.json"))).pipe(map5((rows) => rows.flat()));
-  });
-  const assignments = yield* loadAssignments(directory, relatives.flat(), intents, legacy);
-  return { intents, assignments };
-}), withWorkTrees = (project, workTrees) => ({
-  ...project,
-  assignments: project.assignments.map((row) => {
-    const workTree = workTrees[row.id];
-    return row.state === "Running" && row.specialist !== undefined && workTree !== undefined ? { ...row, specialist: { ...row.specialist, workTree } } : row;
-  })
-}), withoutWorkTree = (row) => {
-  if (row.specialist?.workTree === undefined)
-    return row;
-  const { workTree: _workTree, ...specialist } = row.specialist;
-  return { ...row, specialist };
-}, nextWorkTrees = (current, changed) => {
-  const touched = new Map(changed.map((row) => [row.id, row.state === "Running" ? row.specialist?.workTree : undefined]));
-  const kept = Object.entries(current).flatMap(([id, workTree]) => {
-    const now = touched.has(id) ? touched.get(id) : workTree;
-    return now === undefined ? [] : [[id, now]];
-  });
-  const added = [...touched].filter(([id, workTree]) => workTree !== undefined && !(id in current));
-  return Object.fromEntries([...kept, ...added]);
-}, readOverlaid = (directory, load = loadProject, legacy = { seen: false }) => gen2(function* () {
-  const loaded = yield* load(directory, legacy);
-  const links = yield* loadLinks(directory, loaded.intents, legacy);
-  const local = yield* readLocal(directory);
-  const overlaid = yield* overlayLaunches(withWorkTrees(loaded, local.workTrees), local.specialists, yield* pendingLaunches(directory));
-  return {
-    snapshot: {
-      ...local,
-      specialists: overlaid.registry,
-      project: overlaid.project,
-      links
-    },
-    overlaid
-  };
-}), migrateNames = (directory, env, resolved) => uninterruptible2(gen2(function* () {
-  const renamed = yield* renameLegacyNames(directory);
-  if (renamed.length === 0)
-    return false;
-  yield* commitState(directory, env, `chore(state): rename ${renamed.length} records without their kind`, [], resolved);
-  return true;
-})), readSnapshot = (directory, load = loadProject) => gen2(function* () {
-  const legacy = { seen: false };
-  const { snapshot } = yield* readOverlaid(directory, load, legacy);
-  if (!legacy.seen)
-    return snapshot;
-  const patience = yield* deadlineIn(HOOK_WAIT_MS);
-  const migrated = yield* withStateLock(directory, migrateNames(directory, {}), patience).pipe(catchIf2((error) => error._tag === "StateLocked" || error._tag === "StateIo", () => succeed6(false)));
-  return migrated ? (yield* readOverlaid(directory, load)).snapshot : snapshot;
-}), retryCorrupt, readState = (directory) => readSnapshot(directory).pipe(retry2(retryCorrupt)), readOpenState = (directory) => readSnapshot(directory, loadOpenProject).pipe(retry2(retryCorrupt)), persist = (directory, snapshot, change) => gen2(function* () {
-  const { project } = snapshot;
-  const intents = [...change.intents ?? [], ...project.intents];
-  const files = [];
-  for (const intent of change.intents ?? [])
-    files.push({
-      path: intentFile(directory, intent),
-      content: yield* encodeJson(Intent, intent)
-    });
-  for (const assignment of change.assignments ?? []) {
-    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
-    if (intent === undefined)
-      return yield* new StateIo({
-        path: directory,
-        cause: `Assignment ${assignment.id} names unknown Intent ${assignment.intentId}`
-      });
-    files.push({
-      path: assignmentFile(intentFolder(directory, intent), assignment),
-      content: yield* encodeJson(Assignment, withoutWorkTree(assignment))
-    });
-  }
-  for (const record of change.branches ?? []) {
-    const intent = intents.find((candidate) => candidate.id === record.intentId);
-    if (intent === undefined)
-      return yield* new StateIo({
-        path: directory,
-        cause: `Branch record ${record.id} names unknown Intent ${record.intentId}`
-      });
-    files.push({
-      path: branchFile(intentFolder(directory, intent), record),
-      content: yield* encodeJson(BranchRecord, record)
-    });
-  }
-  for (const record of change.pulls ?? []) {
-    const intent = intents.find((candidate) => candidate.id === record.intentId);
-    if (intent === undefined)
-      return yield* new StateIo({
-        path: directory,
-        cause: `Pull request record ${record.id} names unknown Intent ${record.intentId}`
-      });
-    files.push({
-      path: pullFile(intentFolder(directory, intent), record),
-      content: yield* encodeJson(PullRecord, record)
-    });
-  }
-  const workTrees = nextWorkTrees(snapshot.workTrees, change.assignments ?? []);
-  files.push(...yield* encodeLocal(directory, {
-    ...change.activeIntent === undefined ? {} : { activeIntent: change.activeIntent },
-    ...change.registry === undefined ? {} : { specialists: change.registry },
-    ...JSON.stringify(workTrees) === JSON.stringify(snapshot.workTrees) ? {} : { workTrees }
-  }));
-  for (const file of files)
-    yield* commitFile(file.path, file.content);
-}), MAX_LISTED = 4, describe2 = (change) => {
-  const records = [
-    ...(change.intents ?? []).map((intent) => `intent ${intent.id}`),
-    ...(change.assignments ?? []).map((row) => `assignment ${row.id} ${row.state}`),
-    ...(change.branches ?? []).map((row) => `branch ${row.branch} of ${row.intentId}`),
-    ...(change.pulls ?? []).map((row) => `pull request ${row.number} of ${row.intentId}`)
-  ];
-  const shown = records.slice(0, MAX_LISTED).join(", ");
-  const more = records.length - MAX_LISTED;
-  return `chore(state): record ${records.length === 0 ? "state" : shown}${more > 0 ? ` and ${more} more` : ""}`;
-}, withLaunches = (change, snapshot, overlaid) => {
-  if (overlaid.recorded.length === 0)
-    return change;
-  const own = new Set((change.assignments ?? []).map((row) => row.id));
-  return {
-    ...change,
-    assignments: [
-      ...overlaid.recorded.filter((row) => !own.has(row.id)),
-      ...change.assignments ?? []
-    ],
-    registry: change.registry ?? snapshot.specialists
-  };
-}, updateState = (directory, transition, env = {}, patience = STATE_PATIENCE, resolved, after, authorize = void_3) => withStateLock(directory, gen2(function* () {
-  const legacy = { seen: false };
-  let read = yield* readOverlaid(directory, loadProject, legacy);
-  if (legacy.seen && (yield* migrateNames(directory, env, resolved)))
-    read = yield* readOverlaid(directory);
-  const { snapshot, overlaid } = read;
-  const result = yield* transition(snapshot);
-  const written = withLaunches(result, snapshot, overlaid);
-  yield* uninterruptible2(gen2(function* () {
-    yield* persist(directory, snapshot, written);
-    if (written.intents !== undefined || written.assignments !== undefined || written.branches !== undefined || written.pulls !== undefined)
-      yield* commitState(directory, env, describe2(written), [], resolved);
-    yield* discardLaunchNotes(directory, overlaid.seen);
-    yield* recordTouched(directory, env, result);
-    if (after !== undefined)
-      yield* after(result);
-  }));
-  return result;
-}), patience, authorize);
-var init_store = __esm(() => {
-  init_dist();
-  init_assignment();
-  init_intent();
-  init_links();
-  init_paths();
-  init_errors();
-  init_files();
-  init_launches();
-  init_layout();
-  init_local();
-  init_lock();
-  init_migration_names();
-  init_reminders();
-  init_scan();
-  init_tree();
-  retryCorrupt = {
-    schedule: spaced("25 millis"),
-    times: 3,
-    while: (error) => error._tag === "CorruptRecord"
-  };
-});
-
-var Unauthorized, requireCapability = (context, capability) => suspend2(() => context.authorize(capability) === true ? void_3 : fail5(new Unauthorized({ capability }))), NoActiveIntent, decode4 = (schema, input) => decodeInput(schema, input), withState = (context, capability, ensure, use) => gen2(function* () {
-  if (context.authorize(capability) !== true)
-    return yield* new Unauthorized({ capability });
-  const readOnly = [
-    "intent.show",
-    "intent.list",
-    "hillclimb.list",
-    "hillclimb.show",
-    "assignment.show",
-    "assignment.list",
-    "assignment.reports",
-    "plan",
-    "status",
-    "reconcile",
-    "handoff"
-  ].includes(capability);
-  const canInitialize = context.authorize("state.initialize") === true;
-  if (!canInitialize && !readOnly && ensure !== "peek")
-    return yield* new Unauthorized({ capability: "state.initialize" });
-  const authorizeInitialization = requireCapability(context, capability).pipe(andThen2(requireCapability(context, "state.initialize")));
-  const state = yield* resolveState(context.cwd, context.env, canInitialize ? ensure : "peek", capability !== "handoff", undefined, authorizeInitialization, () => context.authorize(capability) === true && context.authorize("state.initialize") === true);
-  const branch = readOnly && state.resolved?.mode === "branch" ? state.resolved.branch : undefined;
-  const before = branch === undefined ? undefined : yield* migrationReadCheckpoint(state.root, context.env, branch);
-  const result = yield* use({
-    root: state.root,
-    directory: state.directory,
-    resolved: state.resolved,
-    authorize: authorizeInitialization,
-    read: readState,
-    update: (transition, after) => updateState(state.directory, (snapshot) => gen2(function* () {
-      if (context.authorize(capability) !== true)
-        return yield* new Unauthorized({ capability });
-      const result = yield* transition(snapshot);
-      yield* requireCapability(context, capability);
-      return result;
-    }), context.env, undefined, state.resolved, after, authorizeInitialization)
-  }).pipe(provideService2(WorkTree, state.root), provideService2(Session, sessionOf(context.env)));
-  if (branch !== undefined && before !== undefined) {
-    const after = yield* migrationReadCheckpoint(state.root, context.env, branch);
-    if (before.common !== after.common || before.head !== after.head)
-      return yield* new StateIo({
-        path: state.directory,
-        cause: "state changed during the read; retry"
-      });
-  }
-  return result;
-}), openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id)), intentInUse = (snapshot) => {
-  const open = openIntents(snapshot);
-  return open.find((item) => item.id === snapshot.activeIntent) ?? open.find((item) => item.id === snapshot.sessionIntent) ?? (open.length === 1 ? open[0] : undefined);
-}, resolveIntent = (snapshot) => {
-  const chosen = intentInUse(snapshot);
-  return chosen === undefined ? fail5(new NoActiveIntent({
-    open: openIntents(snapshot).map(({ id, objective }) => ({
-      id,
-      objective: oneLine(objective)
-    }))
-  })) : succeed6(chosen);
-};
-var init_context = __esm(() => {
-  init_dist();
-  init_input();
-  init_errors();
-  init_local();
-  init_reminders();
-  init_store();
-  init_tree();
-  Unauthorized = class Unauthorized extends TaggedError2("Unauthorized") {
-    get message() {
-      return `The current host does not authorize ${this.capability}.`;
-    }
-  };
-  NoActiveIntent = class NoActiveIntent extends TaggedError2("NoActiveIntent") {
-    get message() {
-      return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map(({ id, objective }) => `${id} (${objective})`).join("; ")}`;
-    }
-  };
-});
-
-var CODEX_MEMBER_PROVIDER = "openai", reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : roleTask === "Worker.visual" ? "Reviewer.visual" : "Reviewer.code", rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask), memberLaunch = (config, member, target) => {
-  const key = rowOf(target);
-  const screens = target.role === "delegate" && target.screen === true;
-  switch (member) {
-    case "claude": {
-      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: TIER_EFFORTS.heavy } : (() => {
-        const route = routeFor(key);
-        return { model: route.model, effort: route.effort };
-      })();
-      return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
-    }
-    case "pi": {
-      const route = routeModel(config, key, { screen: screens });
-      return {
-        host: "pi",
-        provider: route.provider,
-        model: route.model,
-        effort: route.thinking,
-        profile: config.pi.profile ?? "normal"
-      };
-    }
-    case "codex": {
-      const row = screens ? screenRoute(CODEX_ROUTES[key]) : CODEX_ROUTES[key];
-      return {
-        host: "codex",
-        provider: CODEX_MEMBER_PROVIDER,
-        model: row.model,
-        effort: row.thinking,
-        profile: "normal"
-      };
-    }
-  }
-}, councilRows = (config, members, assignments) => members.flatMap(({ member, roles }) => roles.flatMap((role) => {
-  const row = (launch, assignment) => ({
-    member,
-    role,
-    ...assignment === undefined ? {} : { assignment },
-    provider: launch.provider,
-    model: launch.model,
-    effort: launch.effort
-  });
-  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask, screen }) => row(memberLaunch(config, member, { role, roleTask, screen }), id));
-})), councilReport = (config, statuses, assignments) => ({
-  members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
-  skipped: statuses.flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }])
-});
-var init_members = __esm(() => {
-  init_route();
-  init_routes();
-  init_provider();
-});
-
-var councilFor = (context, root, assignments) => gen2(function* () {
-  const { council } = context;
-  if (council === undefined)
-    return;
-  const config = yield* loadConfig({
-    projectDirectories: [stateDirectory(root)],
-    env: context.env
-  }).pipe(orElseSucceed2(() => {
-    return;
-  }));
-  if (config === undefined || !config.council.enable)
-    return;
-  return councilReport(config, yield* council(config), assignments);
-});
-var init_council2 = __esm(() => {
-  init_dist();
-  init_load();
-  init_members();
-  init_layout();
-});
-
-import { release as release2 } from "os";
-var FORM_CHOICES, DEFAULT_FORM_CHOICE, hasDisplay = (env, platform = process.platform) => platform === "darwin" || platform === "win32" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== ""), inCi = (env) => {
-  const value = env["CI"]?.trim().toLowerCase();
-  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
-}, localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
-  const remote = [
-    "SSH_CLIENT",
-    "SSH_CONNECTION",
-    "SSH_TTY",
-    "WSL_DISTRO_NAME",
-    "WSL_INTEROP",
-    "CODEX_CAAS_SESSION_ID"
-  ];
-  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
-    return "remote";
-  if (!["darwin", "linux", "win32"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "") || platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
-    return "no-display";
-  return;
-}, detectForm = (env, platform = process.platform) => {
-  if (inCloudSession(env))
-    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
-  if (inCi(env))
-    return { form: "headless", source: "detected", reason: "CI is set" };
-  if (!hasDisplay(env, platform))
-    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
-  return { form: "normal", source: "detected", reason: "a graphical session is available" };
-}, chooseForm = (env, flag, platform = process.platform) => flag === undefined ? detectForm(env, platform) : { form: flag, source: "flag", reason: `--form ${flag}` }, describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
-var init_form = __esm(() => {
-  init_capabilities();
-  init_identity();
-  init_environment2();
-  FORM_CHOICES = CAPABILITY_FORMS;
-  DEFAULT_FORM_CHOICE = {
-    form: "normal",
-    source: "default",
-    reason: "no form was asked for"
-  };
 });
 
 import { win32 as win324 } from "path";
@@ -22566,7 +20307,7 @@ var init_errors4 = __esm(() => {
   };
 });
 
-import { basename as basename6, dirname as dirname12, join as join24 } from "path";
+import { basename as basename6, dirname as dirname11, join as join19 } from "path";
 var JsonObjectText, strict2, empty5, fileOperation = (path, what, run) => tryPromise2({
   try: run,
   catch: (cause) => new SetupFailure({
@@ -22598,8 +20339,8 @@ var JsonObjectText, strict2, empty5, fileOperation = (path, what, run) => tryPro
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join24(dirname12(target), `.${basename6(target)}.${process.pid}.tmp`);
-  yield* fileOperation(dirname12(target), "write", () => fs.mkdir(dirname12(target), { recursive: true }));
+  const temporary = join19(dirname11(target), `.${basename6(target)}.${process.pid}.tmp`);
+  yield* fileOperation(dirname11(target), "write", () => fs.mkdir(dirname11(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
     catch: (cause) => cause
@@ -22745,7 +20486,7 @@ var init_packages = __esm(() => {
   init_pi_packages2();
 });
 
-import { isAbsolute as isAbsolute9, join as join25 } from "path";
+import { isAbsolute as isAbsolute9, join as join20 } from "path";
 var BROWSE_RANGE, BROWSE_SPECIFIER, browseVersionAccepted = (version) => inRange(version, BROWSE_RANGE), BROWSE_COMMAND, browseRunnerCommand = (runner, operation) => {
   const spec = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
   switch (runner) {
@@ -22766,8 +20507,8 @@ var BROWSE_RANGE, BROWSE_SPECIFIER, browseVersionAccepted = (version) => inRange
   if (home !== undefined)
     return home;
   const data = firstNonEmpty2(env["XDG_DATA_HOME"]);
-  return join25(data !== undefined && isAbsolute9(data) ? data : join25(homeDirectory2(env), ".local", "share"), "browse");
-}, browsePairingFile = (env) => join25(browseDataDirectory(env), "browser-tokens.json"), Open, Pairing, PairingFile, validPairingTimes = ({
+  return join20(data !== undefined && isAbsolute9(data) ? data : join20(homeDirectory2(env), ".local", "share"), "browse");
+}, browsePairingFile = (env) => join20(browseDataDirectory(env), "browser-tokens.json"), Open, Pairing, PairingFile, validPairingTimes = ({
   pairedAt,
   lastSeen
 }) => {
@@ -22798,7 +20539,7 @@ var BROWSE_RANGE, BROWSE_SPECIFIER, browseVersionAccepted = (version) => inRange
 }), seen2 = (browser) => browser.lastSeen === undefined ? "not connected yet" : `last seen ${new Date(browser.lastSeen).toISOString()}`, describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`, BROWSE_EXTENSION_IDS, browserDirectories = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
   if (platform === "darwin") {
-    const support = join25(home, "Library", "Application Support");
+    const support = join20(home, "Library", "Application Support");
     return [
       ["Google Chrome", "Google/Chrome"],
       ["Google Chrome Beta", "Google/Chrome Beta"],
@@ -22810,22 +20551,22 @@ var BROWSE_RANGE, BROWSE_SPECIFIER, browseVersionAccepted = (version) => inRange
       ["Vivaldi", "Vivaldi"],
       ["Helium", "net.imput.helium"],
       ["Arc", "Arc/User Data"]
-    ].map(([name = "", folder = ""]) => ({ name, directory: join25(support, folder) }));
+    ].map(([name = "", folder = ""]) => ({ name, directory: join20(support, folder) }));
   }
   if (platform === "win32") {
-    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join25(home, "AppData", "Local");
-    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join25(home, "AppData", "Roaming");
+    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join20(home, "AppData", "Local");
+    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join20(home, "AppData", "Roaming");
     return [
-      { name: "Google Chrome", directory: join25(local, "Google", "Chrome", "User Data") },
-      { name: "Microsoft Edge", directory: join25(local, "Microsoft", "Edge", "User Data") },
-      { name: "Brave", directory: join25(local, "BraveSoftware", "Brave-Browser", "User Data") },
-      { name: "Vivaldi", directory: join25(local, "Vivaldi", "User Data") },
-      { name: "Helium", directory: join25(local, "imput", "Helium", "User Data") },
-      { name: "Opera", directory: join25(roaming, "Opera Software", "Opera Stable") }
+      { name: "Google Chrome", directory: join20(local, "Google", "Chrome", "User Data") },
+      { name: "Microsoft Edge", directory: join20(local, "Microsoft", "Edge", "User Data") },
+      { name: "Brave", directory: join20(local, "BraveSoftware", "Brave-Browser", "User Data") },
+      { name: "Vivaldi", directory: join20(local, "Vivaldi", "User Data") },
+      { name: "Helium", directory: join20(local, "imput", "Helium", "User Data") },
+      { name: "Opera", directory: join20(roaming, "Opera Software", "Opera Stable") }
     ];
   }
   const configured = firstNonEmpty2(env["XDG_CONFIG_HOME"]);
-  const config = configured !== undefined && isAbsolute9(configured) ? configured : join25(home, ".config");
+  const config = configured !== undefined && isAbsolute9(configured) ? configured : join20(home, ".config");
   return [
     ["Google Chrome", "google-chrome"],
     ["Google Chrome Beta", "google-chrome-beta"],
@@ -22836,21 +20577,21 @@ var BROWSE_RANGE, BROWSE_SPECIFIER, browseVersionAccepted = (version) => inRange
     ["Opera", "opera"],
     ["Vivaldi", "vivaldi"],
     ["Helium", "net.imput.helium"]
-  ].map(([name = "", folder = ""]) => ({ name, directory: join25(config, folder) }));
+  ].map(([name = "", folder = ""]) => ({ name, directory: join20(config, folder) }));
 }, LocalState, Preferences, readOptional = (file) => readJsonText(file).pipe(orElseSucceed2(() => {
   return;
 })), isDisabled = (setting) => {
   const reasons = setting["disable_reasons"];
   return Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === "number" && reasons !== 0;
 }, findBrowseProfiles = (env, platform = process.platform, includeExtensionId = false) => forEach2(browserDirectories(env, platform), ({ name, directory }) => gen2(function* () {
-  const state = yield* readOptional(join25(directory, "Local State"));
+  const state = yield* readOptional(join20(directory, "Local State"));
   const decoded = state === undefined ? undefined : decodeUnknownOption2(LocalState)(state, { onExcessProperty: "error" });
   const cached = decoded?._tag === "Some" ? decoded.value.profile?.info_cache : undefined;
   const profiles = cached === undefined ? ["Default"] : Object.keys(cached);
   const found = yield* forEach2(profiles, (profile) => gen2(function* () {
     if (profile === "." || profile === ".." || /[/\\]/.test(profile) || profile.includes("\x00"))
       return [];
-    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join25(directory, profile, file)).pipe(map5((text) => {
+    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join20(directory, profile, file)).pipe(map5((text) => {
       if (text === undefined)
         return;
       const parsed = decodeUnknownOption2(Preferences)(text, {
@@ -23000,9 +20741,9 @@ var normalizePiProfilePath = (input, home, platform = process.platform) => {
 var init_pi_profile = () => {};
 
 import { constants as constants8 } from "fs";
-import { mkdtemp as mkdtemp2, rm as rm13, writeFile as writeFile6 } from "fs/promises";
-import { tmpdir as tmpdir3 } from "os";
-import { join as join26, posix as posix6, win32 as win3210 } from "path";
+import { mkdtemp as mkdtemp2, rm as rm10, writeFile as writeFile5 } from "fs/promises";
+import { tmpdir as tmpdir2 } from "os";
+import { join as join21, posix as posix6, win32 as win3210 } from "path";
 var PROBE_COMMAND = "holyagent-compatibility-probe", PROBE_APIS, PROBE_EXTENSION, RPC_INPUT = `{"id":"ha-state","type":"get_state"}
 {"id":"ha-commands","type":"get_commands"}
 `, SAFE_FLAGS, VERSION, TIMEOUT_MS = 7000, MAX_AUTOMATIC_PROBES = 6, fail9 = (message) => new SetupFailure({ message }), PiProbeTransport, commandFor = (executable, args, env) => {
@@ -23116,7 +20857,7 @@ var PROBE_COMMAND = "holyagent-compatibility-probe", PROBE_APIS, PROBE_EXTENSION
   const commands = replies.find(({ id, command }) => id === "ha-commands" && command === "get_commands")?.data;
   return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
 }, probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
-  try: () => mkdtemp2(join26(tmpdir3(), "holyagent-pi-probe-")),
+  try: () => mkdtemp2(join21(tmpdir2(), "holyagent-pi-probe-")),
   catch: () => fail9("could not create a disposable Pi probe profile")
 }), (directory) => gen2(function* () {
   const childEnv = isolatedEnv(env, directory, searchPath, windows);
@@ -23140,16 +20881,16 @@ var PROBE_COMMAND = "holyagent-compatibility-probe", PROBE_APIS, PROBE_EXTENSION
     return yield* fail9(`${version} at ${path} does not advertise isolated RPC and extension options`);
   if (requireAgentDir && !options.has("--agent-dir"))
     return yield* fail9(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
-  const extension = join26(directory, "probe.mjs");
+  const extension = join21(directory, "probe.mjs");
   yield* tryPromise2({
-    try: () => writeFile6(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
+    try: () => writeFile5(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
     catch: () => fail9("could not stage the disposable Pi probe extension")
   });
   const rpc = yield* invoke(["--mode", "rpc", ...SAFE_FLAGS, "--extension", extension], RPC_INPUT);
   if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
     return yield* fail9(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
   return version;
-}), (directory) => tryPromise2(() => rm13(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2)), probePiHost;
+}), (directory) => tryPromise2(() => rm10(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2)), probePiHost;
 var init_pi_host = __esm(() => {
   init_dist();
   init_cmd();
@@ -23451,7 +21192,7 @@ export default function (pi) {
   });
 });
 
-import { join as join27, resolve as resolve9 } from "path";
+import { join as join22, resolve as resolve9 } from "path";
 var PI_MINIMUM_NODE = "22.19.0", PI_INSTALL = "npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest", PI_LATEST = "npm view @earendil-works/pi-coding-agent dist-tags.latest --registry=https://registry.npmjs.org", NODE_FIX, PI_HOST_GUIDANCE, PACKAGE_COMMAND, packageFix = (scope) => scope === "user" ? `install it with \`${PACKAGE_COMMAND}\`` : `install it with \`${PACKAGE_COMMAND}\` (add -l for this project only)`, VERSION2, releaseIn = (text) => {
   const [, major, minor, patch] = VERSION2.exec(text) ?? [];
   return major === undefined || minor === undefined || patch === undefined ? undefined : [Number(major), Number(minor), Number(patch)];
@@ -23495,7 +21236,7 @@ ${result.stderr}`;
   const home = nativeUserHome(env);
   const set = firstNonEmpty2(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
   if (set === undefined)
-    return join27(home, ".pi", "agent");
+    return join22(home, ".pi", "agent");
   return resolve9(cwd, normalizePiProfilePath(set, home));
 }, verifyPiAgentDirectory = (env, cwd) => try_2({
   try: () => {
@@ -23519,7 +21260,7 @@ ${result.stderr}`;
     onExcessProperty: "error"
   }).pipe(mapError2((error) => new SetupFailure({ message: `${file} is not valid Pi settings: ${error.message}` })));
   return (settings.packages ?? []).map((entry) => typeof entry === "string" ? entry : entry.source);
-}), piSettingsFiles = (env, cwd) => [join27(piAgentDirectory(env, cwd), "settings.json"), join27(cwd, ".pi", "settings.json")], piPresenceFiles = (env, cwd, scope) => {
+}), piSettingsFiles = (env, cwd) => [join22(piAgentDirectory(env, cwd), "settings.json"), join22(cwd, ".pi", "settings.json")], piPresenceFiles = (env, cwd, scope) => {
   const [globalFile, projectFile] = piSettingsFiles(env, cwd);
   return scope === "user" ? [globalFile] : [globalFile, projectFile];
 }, parseNpmSource = (source) => {
@@ -23730,8 +21471,8 @@ var init_pi_check = __esm(() => {
   GIT_LEAD = /^(?:git:|[a-z][a-z0-9+.-]*:\/\/)(?:[^/@]*@)?|^[^/@:\s]+@[^/@:\s]+:/i;
 });
 
-import { isAbsolute as isAbsolute10, join as join28, resolve as resolve10 } from "path";
-var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute10(source)), PackageSource, RecordFile, recordPath = (env) => join28(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf2 = (file) => resolve10(file), load = (env) => gen2(function* () {
+import { isAbsolute as isAbsolute10, join as join23, resolve as resolve10 } from "path";
+var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute10(source)), PackageSource, RecordFile, recordPath = (env) => join23(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf2 = (file) => resolve10(file), load = (env) => gen2(function* () {
   const path = recordPath(env);
   const raw = yield* readJsonObject(path);
   if (Object.keys(raw).length === 0)
@@ -23919,7 +21660,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
     },
     { path: ["enabledPlugins", PLUGIN_ID], value: true }
   ]
-], compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), describe3 = ({ path, status, value, wanted, previous }) => {
+], compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), describe2 = ({ path, status, value, wanted, previous }) => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show(value)}`;
@@ -24109,7 +21850,7 @@ var init_settings3 = __esm(() => {
     const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
     return [
       file,
-      ...entries.map(describe3),
+      ...entries.map(describe2),
       ...retirement.line === undefined ? [] : [retirement.line],
       ...git,
       ...compactionLines,
@@ -24184,7 +21925,7 @@ var init_settings3 = __esm(() => {
   });
 });
 
-import { join as join29 } from "path";
+import { join as join24 } from "path";
 var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, T3_SETTING_GROUPS, PI_KEYS, label = "t3 settings", needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static")), ModelChoice, validModelChoice = (value) => {
   if (value === null)
     return true;
@@ -24214,7 +21955,7 @@ var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, T3_SETT
     ...(yield* isDirectory2(home)) ? [] : [`t3: open T3 Code once to initialize ${home}, then run holyagent setup pi`],
     ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
   ];
-}), t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join29(nativeUserHome(env), ".t3"), t3SettingsFile = (env) => join29(t3Home(env), "userdata", "settings.json"), refusedDeviceSettings = (settings) => {
+}), t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join24(nativeUserHome(env), ".t3"), t3SettingsFile = (env) => join24(t3Home(env), "userdata", "settings.json"), refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
     if (settings[key] !== undefined && settings[key] !== true)
       return `T3 Code's ${key} setting is not enabled; kept it unchanged`;
@@ -24377,7 +22118,7 @@ var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, T3_SETT
       keys.push(...outcome.keys);
   }
   return { keys, left, own };
-}, decide, writeVerified, names2 = (paths) => paths.map((entry) => entry.path).join(", "), installT3Settings, writeTarget, groupLines, installChosenT3Settings, chosenRecord = (env) => readRecorded(env, t3SettingsFile(env)).pipe(map5((recorded) => recorded.filter(({ path }) => !PI_KEYS.includes(path[0])))), describeT3Settings = (env) => [
+}, decide, writeVerified, names = (paths) => paths.map((entry) => entry.path).join(", "), installT3Settings, writeTarget, groupLines, installChosenT3Settings, chosenRecord = (env) => readRecorded(env, t3SettingsFile(env)).pipe(map5((recorded) => recorded.filter(({ path }) => !PI_KEYS.includes(path[0])))), describeT3Settings = (env) => [
   `${label} ${t3SettingsFile(env)}: choose any of these with --settings <name>,<name>, or --settings none; nothing written`,
   ...groupLines
 ], offerT3Settings, checkChosenT3Settings, previewT3Settings, undoT3Settings = (env, options) => undoRecorded(env, options, []), undoChosenT3Settings = (env, options) => undoRecorded(env, options, PI_KEYS), undoRecorded, checkT3Settings = (env, cwd, options = {}) => gen2(function* () {
@@ -24404,7 +22145,7 @@ var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, T3_SETT
     const { keys } = wantedKeys(value, wanted, recorded);
     const missing = applyDefaults(value, keys).entries.filter((entry) => entry.status === "added");
     return [
-      missing.length === 0 ? pass(label, `${file} holds the settings HolyAgent writes`) : hint(`${label} ${file} lacks ${names2(missing)}; run \`holyagent setup\``)
+      missing.length === 0 ? pass(label, `${file} holds the settings HolyAgent writes`) : hint(`${label} ${file} lacks ${names(missing)}; run \`holyagent setup\``)
     ];
   }).pipe(catchTag2("SetupFailure", (error) => succeed6([
     options.required === true ? fail8(label, `${error.message}; fix the file, then run holyagent setup`) : hint(`${label}: ${error.message}; fix the file, then run \`holyagent setup\``)
@@ -24475,7 +22216,7 @@ var init_t3_settings = __esm(() => {
   deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
     if (platform === "darwin") {
       const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
-      const simulator = join29(developer, "Platforms", "iPhoneSimulator.platform");
+      const simulator = join24(developer, "Platforms", "iPhoneSimulator.platform");
       if (yield* isDirectory2(simulator))
         return `Xcode (${developer})`;
     }
@@ -24554,7 +22295,7 @@ var init_t3_settings = __esm(() => {
     const provider = wanted.some(({ choice }) => choice === "pi") ? startupModelRefusal(before.value, []) : undefined;
     const notices = [
       ...invalid.length === 0 ? [] : [
-        `unrecognized settings: ${names2(invalid)}; review them in T3 Code Settings before retrying`
+        `unrecognized settings: ${names(invalid)}; review them in T3 Code Settings before retrying`
       ],
       ...provider === undefined ? [] : [
         `${provider}; to use Pi, review T3 Code Settings \u2192 Providers and rerun holyagent setup pi`
@@ -24572,7 +22313,7 @@ var init_t3_settings = __esm(() => {
       ...added.length === 0 ? [] : [
         `${options.dryRun ? "would add" : "added"} ${added.map((entry) => `${entry.path} ${show(entry.value)}`).join(", ")}`
       ],
-      ...present.length === 0 ? [] : [`already set: ${names2(present)}`],
+      ...present.length === 0 ? [] : [`already set: ${names(present)}`],
       ...kept.filter((entry) => !invalidRetainedPreference(entry)).map((entry) => `kept ${entry.path} ${show(entry.value)} (HolyAgent sets ${show(entry.wanted)}; yours wins)`),
       ...own.length === 0 ? [] : [`already written: ${own.join(", ")}`],
       ...left.length === 0 ? [] : [`left out: ${left.join(", ")}`],
@@ -24621,7 +22362,7 @@ var init_t3_settings = __esm(() => {
     const { value } = yield* readJsonObjectSnapshot(file);
     const gone = applyDefaults(value, recorded).entries.filter(({ status }) => status === "added");
     return [
-      gone.length === 0 ? pass(label, `${file} holds the settings you chose`) : hint(`${label} ${file} lacks ${names2(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`)
+      gone.length === 0 ? pass(label, `${file} holds the settings you chose`) : hint(`${label} ${file} lacks ${names(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`)
     ];
   }, catchTag2("SetupFailure", (error) => succeed6([hint(`${label}: ${error.message}`)])));
   previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
@@ -24691,16 +22432,2400 @@ var init_t3_settings = __esm(() => {
   });
 });
 
-import { readdir as readdir11 } from "fs/promises";
-import { dirname as dirname13, join as join30 } from "path";
+import { readdir as readdir8 } from "fs/promises";
+import { join as join25 } from "path";
+var Window, CachedProvider, Limits, t3Providers = (env) => {
+  const folder = join25(t3Home(env), "caches");
+  return io(folder, () => readdir8(folder)).pipe(orElseSucceed2(() => []), flatMap2((names) => forEach2(names.filter((name) => name.endsWith(".json")).toSorted(), (name) => readText(join25(folder, name)).pipe(flatMap2(decodeUnknownEffect2(CachedProvider)), orElseSucceed2(() => {
+    return;
+  })))), map5((found) => found.flatMap((provider) => {
+    if (provider === undefined || !provider.enabled || !provider.installed || !["ready", "warning"].includes(provider.status))
+      return [];
+    const limits = getOrUndefined(decodeUnknownOption2(Limits)(provider.usageLimits));
+    return [
+      {
+        instanceId: provider.instanceId,
+        driver: provider.driver,
+        models: provider.models.map(({ slug }) => slug),
+        ...limits === undefined ? {} : { limits }
+      }
+    ];
+  })));
+};
+var init_t3_providers = __esm(() => {
+  init_dist();
+  init_t3_settings();
+  init_files();
+  Window = Struct({
+    label: String6,
+    usedPercent: Finite,
+    resetsAt: optionalKey2(String6),
+    modelIds: optionalKey2(ArraySchema(String6)),
+    providerIds: optionalKey2(ArraySchema(String6))
+  });
+  CachedProvider = fromJsonString2(Struct({
+    instanceId: String6,
+    driver: String6,
+    enabled: Boolean3,
+    installed: Boolean3,
+    status: String6,
+    models: ArraySchema(Struct({ slug: String6 })),
+    usageLimits: optionalKey2(Unknown2)
+  }));
+  Limits = Struct({ checkedAt: String6, windows: ArraySchema(Window) });
+});
+
+// packages/core/src/routing/data/aa-components.csv
+var aa_components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
+Claude Code,Fable 5.2,low,FrontierCode-AA 2.0,30.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.309115151515152"
+Claude Code,Fable 5.2,low,Terminal-Bench 4.1 (AA run),53.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.53030303030303"
+Claude Code,Fable 5.2,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Claude Code,Fable 5.2,medium,FrontierCode-AA 2.0,35.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.358199747474747"
+Claude Code,Fable 5.2,medium,Terminal-Bench 4.1 (AA run),59.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.595959595959596"
+Claude Code,Fable 5.2,medium,SWE-Atlas-QnA-AA,63.71,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.637096774193548"
+Claude Code,Fable 5.2,high,FrontierCode-AA 2.0,48.74,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.487377525252525"
+Claude Code,Fable 5.2,high,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414141"
+Claude Code,Fable 5.2,high,SWE-Atlas-QnA-AA,61.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.618279569892473"
+Claude Code,Fable 5.2,xhigh,FrontierCode-AA 2.0,49.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.491775252525253"
+Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414142"
+Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA-AA,62.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.620967741935484"
+Claude Code,Fable 5.2,max,FrontierCode-AA 2.0,43.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.436034595959596"
+Claude Code,Fable 5.2,max,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
+Claude Code,Fable 5.2,max,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
+Claude Code,Opus 5.6,low,FrontierCode-AA 2.0,53.89,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.538904040404041"
+Claude Code,Opus 5.6,low,Terminal-Bench 4.1 (AA run),58.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.585858585858586"
+Claude Code,Opus 5.6,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Claude Code,Opus 5.6,medium,FrontierCode-AA 2.0,52.96,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.529593686868687"
+Claude Code,Opus 5.6,medium,Terminal-Bench 4.1 (AA run),62.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.626262626262626"
+Claude Code,Opus 5.6,medium,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Claude Code,Opus 5.6,high,FrontierCode-AA 2.0,53.7,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.537012121212121"
+Claude Code,Opus 5.6,high,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Opus 5.6,high,SWE-Atlas-QnA-AA,57.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.577956989247312"
+Claude Code,Opus 5.6,xhigh,FrontierCode-AA 2.0,54.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.545064646464647"
+Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1 (AA run),66.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.666666666666667"
+Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA-AA,58.06,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.580645161290323"
+Claude Code,Opus 5.6,max,FrontierCode-AA 2.0,53.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.531780808080808"
+Claude Code,Opus 5.6,max,Terminal-Bench 4.1 (AA run),68.69,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.686868686868687"
+Claude Code,Opus 5.6,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
+Claude Code,Sonnet 5.6,low,FrontierCode-AA 2.0,43.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.430386363636364"
+Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA-AA,48.39,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.483870967741935"
+Claude Code,Sonnet 5.6,medium,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.427684343434344"
+Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1 (AA run),56.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.565656565656566"
+Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
+Claude Code,Sonnet 5.6,high,FrontierCode-AA 2.0,51.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.511234343434343"
+Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
+Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA-AA,51.61,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.516129032258065"
+Claude Code,Sonnet 5.6,xhigh,FrontierCode-AA 2.0,51.21,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.512122222222222"
+Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
+Claude Code,Sonnet 5.6,max,FrontierCode-AA 2.0,49.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.498782575757576"
+Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1 (AA run),67.68,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.676767676767677"
+Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA-AA,54.3,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.543010752688172"
+Claude Code,Opus 5.5,medium,FrontierCode-AA 2.0,25.99,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.259930808080808"
+Claude Code,Opus 5.5,medium,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Claude Code,Opus 5.5,medium,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
+Claude Code,Opus 5.5,max,FrontierCode-AA 2.0,43.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.439692171717172"
+Claude Code,Opus 5.5,max,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Opus 5.5,max,SWE-Atlas-QnA-AA,65.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.658602150537634"
+Claude Code,Sonnet 5.5,medium,FrontierCode-AA 2.0,12.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.121510858585859"
+Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1 (AA run),33.84,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.338383838383838"
+Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
+Claude Code,Sonnet 5.5,max,FrontierCode-AA 2.0,39.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.390906060606061"
+Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
+Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA-AA,64.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.64247311827957"
+Claude Code,Haiku 5.5,max,FrontierCode-AA 2.0,23.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.230839646464646"
+Claude Code,Haiku 5.5,max,Terminal-Bench 4.1 (AA run),31.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.318181818181818"
+Claude Code,Haiku 5.5,max,SWE-Atlas-QnA-AA,33.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.338709677419355"
+Codex,GPT-6.3 Astra,low,FrontierCode-AA 2.0,26.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.263566414141414"
+Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
+Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA-AA,32.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.327956989247312"
+Codex,GPT-6.3 Astra,medium,FrontierCode-AA 2.0,39.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.399661111111111"
+Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
+Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA-AA,46.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.467741935483871"
+Codex,GPT-6.3 Astra,high,FrontierCode-AA 2.0,43.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.43833005050505"
+Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
+Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA-AA,49.73,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.497311827956989"
+Codex,GPT-6.3 Astra,xhigh,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.42772398989899"
+Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
+Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA-AA,52.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.524193548387097"
+Codex,GPT-6.3 Astra,max,FrontierCode-AA 2.0,44.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.445936363636364"
+Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1 (AA run),66.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.661616161616162"
+Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
+Codex,GPT-6.2 Astra,low,FrontierCode-AA 2.0,26.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.26505202020202"
+Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
+Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
+Codex,GPT-6.2 Astra,medium,FrontierCode-AA 2.0,39.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.39870101010101"
+Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
+Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
+Codex,GPT-6.2 Astra,high,FrontierCode-AA 2.0,42.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.421626767676768"
+Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1 (AA run),60.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.601010101010101"
+Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Codex,GPT-6.2 Astra,xhigh,FrontierCode-AA 2.0,43.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.434790909090909"
+Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1 (AA run),62.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.621212121212121"
+Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
+Codex,GPT-6.2 Astra,max,FrontierCode-AA 2.0,41.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.416667929292929"
+Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1 (AA run),63.64,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.636363636363636"
+Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
+Codex,GPT-6.2 Sol,low,FrontierCode-AA 2.0,28.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.280977777777778"
+Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
+Codex,GPT-6.2 Sol,medium,FrontierCode-AA 2.0,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.362911868686869"
+Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1 (AA run),49.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.494949494949495"
+Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA-AA,50.27,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.502688172043011"
+Codex,GPT-6.2 Sol,high,FrontierCode-AA 2.0,38.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.382927272727273"
+Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
+Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA-AA,50.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.505376344086022"
+Codex,GPT-6.2 Sol,xhigh,FrontierCode-AA 2.0,40.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.404363888888889"
+Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1 (AA run),57.58,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.575757575757576"
+Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
+Codex,GPT-6.2 Sol,max,FrontierCode-AA 2.0,41.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.415340656565656"
+Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
+Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA-AA,46.24,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.462365591397849"
+Codex,GPT-6.1 Sol,max,FrontierCode-AA 2.0,42.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.424930303030303"
+Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Codex,GPT-6.1 Terra,max,FrontierCode-AA 2.0,41.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.414071717171717"
+Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1 (AA run),50.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.505050505050505"
+Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA-AA,54.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.540322580645161"
+Bob Shell,GPT-6 Luna,max,FrontierCode-AA 2.0,18.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181126262626263"
+Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
+Claude Code,GPT-6 Luna,max,FrontierCode-AA 2.0,22.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.221381818181818"
+Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),10.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.101010101010101"
+Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.344086021505376"
+Codex,GPT-6 Luna,max,FrontierCode-AA 2.0,24.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.240889898989899"
+Codex,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.151515151515152"
+Codex,GPT-6 Luna,max,SWE-Atlas-QnA-AA,38.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.384408602150538"
+Devin CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,20.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.206652272727273"
+Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),13.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.131313131313131"
+Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,20.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.201612903225806"
+DSH,GPT-6 Luna,max,FrontierCode-AA 2.0,22.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223715151515152"
+DSH,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+DSH,GPT-6 Luna,max,SWE-Atlas-QnA-AA,32.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.32258064516129"
+GitHub Copilot,GPT-6 Luna,max,FrontierCode-AA 2.0,20.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207732828282828"
+GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA-AA,31.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.314516129032258"
+Grok Build,GPT-6 Luna,max,FrontierCode-AA 2.0,20.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207983080808081"
+Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),16.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.166666666666667"
+Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.368279569892473"
+Kimi Code CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223116161616162"
+Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.146464646464646"
+Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,24.19,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.241935483870968"
+mini-swe-agent,GPT-6 Luna,max,FrontierCode-AA 2.0,23.92,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.239237121212121"
+mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.141414141414141"
+mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA-AA,37.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.370967741935484"
+Mistral Vibe,GPT-6 Luna,max,FrontierCode-AA 2.0,17.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.177573232323232"
+Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.156565656565657"
+Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA-AA,30.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.306451612903226"
+Muse Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174692424242424"
+Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
+Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,39.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.395161290322581"
+OpenCode,GPT-6 Luna,max,FrontierCode-AA 2.0,22.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223837373737374"
+OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
+OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,33.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.336021505376344"
+Pi,GPT-6 Luna,max,FrontierCode-AA 2.0,19.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.192450252525252"
+Pi,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
+Pi,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
+Qwen Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175227272727273"
+Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.62,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.116161616161616"
+Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.223118279569892"
+ZCode,GPT-6 Luna,max,FrontierCode-AA 2.0,21.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.210755555555556"
+ZCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
+ZCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
+OpenCode,GLM-5.3,max,FrontierCode-AA 2.0,21.35,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.213464898989899"
+OpenCode,GLM-5.3,max,Terminal-Bench 4.1 (AA run),40.4,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.404040404040404"
+OpenCode,GLM-5.3,max,SWE-Atlas-QnA-AA,58.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.586021505376344"
+Bob Shell,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.16467601010101"
+Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.373737373737374"
+Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
+Claude Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.187724747474747"
+Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),42.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.424242424242424"
+Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
+Codex,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151243686868687"
+Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),21.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.217171717171717"
+Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,46.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.46505376344086"
+Devin CLI,GLM-5.3-Flash,unstated,FrontierCode-AA 2.0,18.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181528787878788"
+Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1 (AA run),36.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.363636363636364"
+Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+DSH,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.180170454545455"
+DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),36.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.368686868686869"
+DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+GitHub Copilot,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151510606060606"
+GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),35.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.358585858585859"
+GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Grok Build,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.5,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.165013636363636"
+Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),33.33,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.333333333333333"
+Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.564516129032258"
+Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.185734090909091"
+Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.378787878787879"
+Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.559139784946237"
+mini-swe-agent,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.160293181818182"
+mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
+Mistral Vibe,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.81,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.188101767676768"
+Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),34.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.343434343434343"
+Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Muse Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174658080808081"
+Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),28.79,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.287878787878788"
+Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,51.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.510752688172043"
+OpenCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,19.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.19305303030303"
+OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.553763440860215"
+Pi,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.154502777777778"
+Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),26.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.267676767676768"
+Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,47.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.473118279569893"
+Qwen Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.85,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.168516919191919"
+Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),32.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.328282828282828"
+Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+ZCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175106565656566"
+ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),38.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.383838383838384"
+ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode-AA 2.0,17.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.17022904040404"
+Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1 (AA run),42.93,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.429292929292929"
+Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode-AA 2.0,22.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.220219444444444"
+Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
+Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
+`;
+var init_aa_components = () => {};
+
+// packages/core/src/routing/data/components.csv
+var components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
+Claude Code,Fable 5.2,low,FrontierCode 2.0,35.26,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""low""].main.new_score=0.3526 (table ""All reasoning levels"", row ""Fable 5.2 low"", Score column); pass rate 0.3864; harness from payload.harness"
+Claude Code,Fable 5.2,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,medium,FrontierCode 2.0,38.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""medium""].main.new_score=0.3878 (table ""All reasoning levels"", row ""Fable 5.2 medium"", Score column); pass rate 0.4242; harness from payload.harness"
+Claude Code,Fable 5.2,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,high,FrontierCode 2.0,46.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""high""].main.new_score=0.4624 (table ""All reasoning levels"", row ""Fable 5.2 high"", Score column); pass rate 0.5045; harness from payload.harness"
+Claude Code,Fable 5.2,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,xhigh,FrontierCode 2.0,50.18,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""xhigh""].main.new_score=0.5018 (table ""All reasoning levels"", row ""Fable 5.2 xhigh"", Score column); pass rate 0.547; harness from payload.harness"
+Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,max,FrontierCode 2.0,48.23,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""max""].main.new_score=0.4823 (table ""All reasoning levels"", row ""Fable 5.2 max"", Score column); pass rate 0.5273; harness from payload.harness"
+Claude Code,Fable 5.2,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a8c62ada-1715-4553-bd4b-87cbf2527290, rank 3, ""Fable 5.2"" / Claude Code / max: metrics.accuracy=65.76 \xB12.85 (n_trials 330)"
+Claude Code,Fable 5.2,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),83.87,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 1, ""Claude Fable 5.2 (Claude Code) max"": score=83.87 \xB16.56"
+Claude Code,Opus 5.6,low,FrontierCode 2.0,56.21,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""low""].main.new_score=0.5621 (table ""All reasoning levels"", row ""Opus 5.6 low"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,medium,FrontierCode 2.0,55.99,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""medium""].main.new_score=0.5599 (table ""All reasoning levels"", row ""Opus 5.6 medium"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,high,FrontierCode 2.0,55.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""high""].main.new_score=0.5574 (table ""All reasoning levels"", row ""Opus 5.6 high"", Score column); pass rate 0.6091; harness from payload.harness"
+Claude Code,Opus 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,xhigh,FrontierCode 2.0,57.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""xhigh""].main.new_score=0.576 (table ""All reasoning levels"", row ""Opus 5.6 xhigh"", Score column); pass rate 0.6227; harness from payload.harness"
+Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,max,FrontierCode 2.0,56.04,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""max""].main.new_score=0.5604 (table ""All reasoning levels"", row ""Opus 5.6 max"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,low,FrontierCode 2.0,42.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""low""].main.new_score=0.4212 (table ""All reasoning levels"", row ""Sonnet 5.6 low"", Score column); pass rate 0.4621; harness from payload.harness"
+Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,medium,FrontierCode 2.0,46.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""medium""].main.new_score=0.466 (table ""All reasoning levels"", row ""Sonnet 5.6 medium"", Score column); pass rate 0.5076; harness from payload.harness"
+Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,high,FrontierCode 2.0,49.49,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""high""].main.new_score=0.4949 (table ""All reasoning levels"", row ""Sonnet 5.6 high"", Score column); pass rate 0.5379; harness from payload.harness"
+Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,xhigh,FrontierCode 2.0,52.06,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""xhigh""].main.new_score=0.5206 (table ""All reasoning levels"", row ""Sonnet 5.6 xhigh"", Score column); pass rate 0.5652; harness from payload.harness"
+Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,max,FrontierCode 2.0,52.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""max""].main.new_score=0.5201 (table ""All reasoning levels"", row ""Sonnet 5.6 max"", Score column); pass rate 0.5659; harness from payload.harness"
+Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.5,low,FrontierCode 2.0,14.85,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""low""].main.new_score=0.1485 (table ""All reasoning levels"", row ""Opus 5.5 low"", Score column); pass rate 0.1652; harness from payload.harness"
+Claude Code,Opus 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,medium,FrontierCode 2.0,31.43,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""medium""].main.new_score=0.3143 (table ""All reasoning levels"", row ""Opus 5.5 medium"", Score column); pass rate 0.3455; harness from payload.harness"
+Claude Code,Opus 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,high,FrontierCode 2.0,36.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""high""].main.new_score=0.3627 (table ""All reasoning levels"", row ""Opus 5.5 high"", Score column); pass rate 0.3985; harness from payload.harness"
+Claude Code,Opus 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,xhigh,FrontierCode 2.0,44.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""xhigh""].main.new_score=0.4472 (table ""All reasoning levels"", row ""Opus 5.5 xhigh"", Score column); pass rate 0.4879; harness from payload.harness"
+Claude Code,Opus 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,max,FrontierCode 2.0,47.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""max""].main.new_score=0.4734 (table ""All reasoning levels"", row ""Opus 5.5 max"", Score column); pass rate 0.5182; harness from payload.harness"
+Claude Code,Opus 5.5,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 24f711aa-b0cc-4f09-8627-b5f70a27b73b, rank 3, ""Opus 5.5"" / Claude Code / max: metrics.accuracy=65.76 \xB13.11 (n_trials 330)"
+Claude Code,Opus 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),77.42,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 5, ""Claude Opus 5.5 (Claude Code) max"": score=77.42 \xB17.46"
+Claude Code,Sonnet 5.5,low,FrontierCode 2.0,9.66,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""low""].main.new_score=0.0966 (table ""All reasoning levels"", row ""Sonnet 5.5 low"", Score column); pass rate 0.1091; harness from payload.harness"
+Claude Code,Sonnet 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,medium,FrontierCode 2.0,14.96,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""medium""].main.new_score=0.1496 (table ""All reasoning levels"", row ""Sonnet 5.5 medium"", Score column); pass rate 0.1667; harness from payload.harness"
+Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,high,FrontierCode 2.0,22.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""high""].main.new_score=0.2295 (table ""All reasoning levels"", row ""Sonnet 5.5 high"", Score column); pass rate 0.2545; harness from payload.harness"
+Claude Code,Sonnet 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,xhigh,FrontierCode 2.0,36.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""xhigh""].main.new_score=0.365 (table ""All reasoning levels"", row ""Sonnet 5.5 xhigh"", Score column); pass rate 0.4; harness from payload.harness"
+Claude Code,Sonnet 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,max,FrontierCode 2.0,42.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""max""].main.new_score=0.4224 (table ""All reasoning levels"", row ""Sonnet 5.5 max"", Score column); pass rate 0.4636; harness from payload.harness"
+Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1,63.94,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id cf669033-4634-484b-ba50-b6b09963231e, rank 6, ""Sonnet 5.5"" / Claude Code / max: metrics.accuracy=63.94 \xB13 (n_trials 330)"
+Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),74.19,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 8, ""Claude Sonnet 5.5 (Claude Code) max"": score=74.19 \xB17.81"
+Claude Code,Haiku 5.5,low,FrontierCode 2.0,10.59,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""low""].main.new_score=0.1059 (table ""All reasoning levels"", row ""Haiku 5.5 low"", Score column); pass rate 0.1182; harness from payload.harness"
+Claude Code,Haiku 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,medium,FrontierCode 2.0,14.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""medium""].main.new_score=0.1405 (table ""All reasoning levels"", row ""Haiku 5.5 medium"", Score column); pass rate 0.1576; harness from payload.harness"
+Claude Code,Haiku 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,high,FrontierCode 2.0,19.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""high""].main.new_score=0.1927 (table ""All reasoning levels"", row ""Haiku 5.5 high"", Score column); pass rate 0.2152; harness from payload.harness"
+Claude Code,Haiku 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,xhigh,FrontierCode 2.0,22.92,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""xhigh""].main.new_score=0.2292 (table ""All reasoning levels"", row ""Haiku 5.5 xhigh"", Score column); pass rate 0.2545; harness from payload.harness"
+Claude Code,Haiku 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,max,FrontierCode 2.0,28.93,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""max""].main.new_score=0.2893 (table ""All reasoning levels"", row ""Haiku 5.5 max"", Score column); pass rate 0.3186; harness from payload.harness"
+Claude Code,Haiku 5.5,max,Terminal-Bench 4.1,40,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 968da0aa-608d-4cc2-87f3-d33607641b27, rank 38, ""Haiku 5.5"" / Claude Code / max: metrics.accuracy=40 \xB13.61 (n_trials 330)"
+Claude Code,Haiku 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),62.1,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 22, ""Claude Haiku 5.5 (Claude Code) max"": score=62.1 \xB18.66"
+Codex,GPT-6.3 Astra,low,FrontierCode 2.0,18.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""low""].main.new_score=0.1829 (table ""All reasoning levels"", row ""GPT-6.3 Astra low"", Score column); pass rate 0.2064; harness from payload.harness"
+Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,medium,FrontierCode 2.0,35.3,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""medium""].main.new_score=0.353 (table ""All reasoning levels"", row ""GPT-6.3 Astra medium"", Score column); pass rate 0.3905; harness from payload.harness"
+Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,high,FrontierCode 2.0,39.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""high""].main.new_score=0.3934 (table ""All reasoning levels"", row ""GPT-6.3 Astra high"", Score column); pass rate 0.4345; harness from payload.harness"
+Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,xhigh,FrontierCode 2.0,43.9,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""xhigh""].main.new_score=0.439 (table ""All reasoning levels"", row ""GPT-6.3 Astra xhigh"", Score column); pass rate 0.4799; harness from payload.harness"
+Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,max,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""max""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.3 Astra max"", Score column); pass rate 0.4838; harness from payload.harness"
+Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1,68.18,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 4dea6dbd-2b7a-4805-844d-819d0b86187e, rank 2, ""GPT-6.3 Astra"" / Codex / max: metrics.accuracy=68.18 \xB12.1 (n_trials 330)"
+Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.2 Astra,low,FrontierCode 2.0,38.07,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""low""].main.new_score=0.3807 (table ""All reasoning levels"", row ""GPT-6.2 Astra low"", Score column); pass rate 0.4217; harness from payload.harness"
+Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,medium,FrontierCode 2.0,42.2,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""medium""].main.new_score=0.422 (table ""All reasoning levels"", row ""GPT-6.2 Astra medium"", Score column); pass rate 0.4647; harness from payload.harness"
+Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,high,FrontierCode 2.0,43.56,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""high""].main.new_score=0.4356 (table ""All reasoning levels"", row ""GPT-6.2 Astra high"", Score column); pass rate 0.4773; harness from payload.harness"
+Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,xhigh,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""xhigh""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.2 Astra xhigh"", Score column); pass rate 0.4849; harness from payload.harness"
+Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,max,FrontierCode 2.0,44.19,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""max""].main.new_score=0.4419 (table ""All reasoning levels"", row ""GPT-6.2 Astra max"", Score column); pass rate 0.4823; harness from payload.harness"
+Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1,62.12,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 2ee86a5a-01da-47d9-8d54-4e2a6829915a, rank 7, ""GPT-6.2 Astra"" / Codex / max: metrics.accuracy=62.12 \xB12.3 (n_trials 330)"
+Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),67.74,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 18, ""GPT 6.2 Astra (Codex) max"": score=67.74 \xB18.34"
+Codex,GPT-6.2 Sol,low,FrontierCode 2.0,33.14,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""low""].main.new_score=0.3314 (table ""All reasoning levels"", row ""GPT-6.2 Sol low"", Score column); pass rate 0.3662; harness from payload.harness"
+Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,medium,FrontierCode 2.0,38.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""medium""].main.new_score=0.3829 (table ""All reasoning levels"", row ""GPT-6.2 Sol medium"", Score column); pass rate 0.4217; harness from payload.harness"
+Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,high,FrontierCode 2.0,39.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""high""].main.new_score=0.3972 (table ""All reasoning levels"", row ""GPT-6.2 Sol high"", Score column); pass rate 0.4394; harness from payload.harness"
+Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,xhigh,FrontierCode 2.0,39.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""xhigh""].main.new_score=0.3978 (table ""All reasoning levels"", row ""GPT-6.2 Sol xhigh"", Score column); pass rate 0.4394; harness from payload.harness"
+Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,max,FrontierCode 2.0,43.76,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""max""].main.new_score=0.4376 (table ""All reasoning levels"", row ""GPT-6.2 Sol max"", Score column); pass rate 0.4823; harness from payload.harness"
+Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1,61.52,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id ecdbb97b-0d45-46b9-846c-59abf8d902a5, rank 8, ""GPT-6.2 Sol"" / Codex / max: metrics.accuracy=61.52 \xB12.75 (n_trials 330)"
+Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),61.29,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 25, ""GPT 6.2 Sol (Codex) max"": score=61.29 \xB18.69"
+Codex,GPT-6.1 Sol,low,FrontierCode 2.0,25.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""low""].main.new_score=0.2574 (table ""All reasoning levels"", row ""GPT-6.1 Sol low"", Score column); pass rate 0.2848; harness from payload.harness"
+Codex,GPT-6.1 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,medium,FrontierCode 2.0,30.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""medium""].main.new_score=0.3027 (table ""All reasoning levels"", row ""GPT-6.1 Sol medium"", Score column); pass rate 0.3303; harness from payload.harness"
+Codex,GPT-6.1 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,high,FrontierCode 2.0,35.09,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""high""].main.new_score=0.3509 (table ""All reasoning levels"", row ""GPT-6.1 Sol high"", Score column); pass rate 0.3833; harness from payload.harness"
+Codex,GPT-6.1 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,xhigh,FrontierCode 2.0,33.03,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""xhigh""].main.new_score=0.3303 (table ""All reasoning levels"", row ""GPT-6.1 Sol xhigh"", Score column); pass rate 0.3606; harness from payload.harness"
+Codex,GPT-6.1 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,max,FrontierCode 2.0,39.65,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""max""].main.new_score=0.3965 (table ""All reasoning levels"", row ""GPT-6.1 Sol max"", Score column); pass rate 0.4303; harness from payload.harness"
+Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1,60.91,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id bc484c38-72d1-4b66-b85f-f7353d0d374c, rank 10, ""GPT-6.1 Sol"" / Codex / max: metrics.accuracy=60.91 \xB12.97 (n_trials 330)"
+Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.97,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 14, ""GPT 6.1 Sol (Codex) max"": score=70.97 \xB18.1"
+Codex,GPT-6.1 Terra,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1,53.33,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 6e108bc6-c946-4ff1-a8ac-edb3f9c68f2e, rank 24, ""GPT-6.1 Terra"" / Codex / max: metrics.accuracy=53.33 \xB13.09 (n_trials 330)"
+Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),54.03,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 26, ""GPT 6.1 Terra (Codex) max"": score=54.03 \xB18.89"
+Bob Shell,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,low,FrontierCode 2.0,4.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""low""].main.new_score=0.0405 (table ""All reasoning levels"", row ""GPT-6 Luna low"", Score column); pass rate 0.0455; harness from payload.harness"
+Codex,GPT-6 Luna,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,medium,FrontierCode 2.0,16.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""medium""].main.new_score=0.1612 (table ""All reasoning levels"", row ""GPT-6 Luna medium"", Score column); pass rate 0.1788; harness from payload.harness"
+Codex,GPT-6 Luna,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,high,FrontierCode 2.0,16.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""high""].main.new_score=0.165 (table ""All reasoning levels"", row ""GPT-6 Luna high"", Score column); pass rate 0.1848; harness from payload.harness"
+Codex,GPT-6 Luna,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,xhigh,FrontierCode 2.0,18.44,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""xhigh""].main.new_score=0.1844 (table ""All reasoning levels"", row ""GPT-6 Luna xhigh"", Score column); pass rate 0.2045; harness from payload.harness"
+Codex,GPT-6 Luna,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,max,FrontierCode 2.0,22.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""max""].main.new_score=0.2274 (table ""All reasoning levels"", row ""GPT-6 Luna max"", Score column); pass rate 0.2515; harness from payload.harness"
+Codex,GPT-6 Luna,max,Terminal-Bench 4.1,15.15,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id d717d657-6675-44a3-bda8-13e0bae434d2, rank 60, ""GPT-6 Luna"" / Codex / max: metrics.accuracy=15.15 \xB12.66 (n_trials 330)"
+Codex,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),50.81,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 27, ""GPT 6 Luna (Codex) max"": score=50.81 \xB18.92"
+Devin CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+DSH,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+DSH,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+DSH,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+GitHub Copilot,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Grok Build,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Kimi Code CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+mini-swe-agent,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Mistral Vibe,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Muse Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+OpenCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Pi,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Pi,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Pi,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Qwen Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+ZCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+ZCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+ZCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3,max,Terminal-Bench 4.1,41.21,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 85e1c69d-5eb1-4db5-b47c-0460fc9b316a, rank 37, ""GLM-5.3"" / Claude Code / max: metrics.accuracy=41.21 \xB13.28 (n_trials 330)"
+Claude Code,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,low,FrontierCode 2.0,14.36,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""low""].main.new_score=0.1436 (table ""All reasoning levels"", row ""GLM 5.3 low"", Score column); pass rate 0.1616; harness from payload.harness"
+Devin CLI,GLM-5.3,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,high,FrontierCode 2.0,18.02,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""high""].main.new_score=0.1802 (table ""All reasoning levels"", row ""GLM 5.3 high"", Score column); pass rate 0.202; harness from payload.harness"
+Devin CLI,GLM-5.3,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,max,FrontierCode 2.0,20.15,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""max""].main.new_score=0.2015 (table ""All reasoning levels"", row ""GLM 5.3 max"", Score column); pass rate 0.2273; harness from payload.harness"
+Devin CLI,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+mini-swe-agent,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+mini-swe-agent,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+mini-swe-agent,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 16, ""GLM 5.3 (mini-swe-agent) max"": score=70.16 \xB18.17"
+OpenCode,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+OpenCode,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+OpenCode,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Bob Shell,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,36.97,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id dbda4021-812a-4b7a-b8be-2b21710e5f0f, rank 43, ""GLM-5.3-Flash"" / Claude Code / max: metrics.accuracy=36.97 \xB13.64 (n_trials 330)"
+Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,GLM-5.3-Flash,none,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3-Flash,none,Terminal-Bench 4.1,35.45,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a03924be-99f2-4fc6-bda3-a4c449d12e36, rank 44, ""GLM-5.3-Flash"" / Claude Code / none: metrics.accuracy=35.45 \xB13.56 (n_trials 330)"
+Claude Code,GLM-5.3-Flash,none,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Codex,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,low,FrontierCode 2.0,8.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""low""].main.new_score=0.0801 (table ""All reasoning levels"", row ""GLM 5.3 Flash low"", Score column); pass rate 0.0909; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,high,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""high""].main.new_score=0.1286 (table ""All reasoning levels"", row ""GLM 5.3 Flash high"", Score column); pass rate 0.1465; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,max,FrontierCode 2.0,14.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""max""].main.new_score=0.1495 (table ""All reasoning levels"", row ""GLM 5.3 Flash max"", Score column); pass rate 0.1673; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,unstated,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+DSH,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+GitHub Copilot,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Grok Build,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+mini-swe-agent,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),66.94,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 19, ""GLM 5.3 Flash (mini-swe-agent) max"": score=66.94 \xB18.4"
+Mistral Vibe,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Muse Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+OpenCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Pi,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Qwen Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+ZCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,Kimi K3.1 Pro,max,Terminal-Bench 4.1,59.7,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 15509703-7b48-4d53-be5d-4974ee61ad14, rank 14, ""Kimi K3.1 Pro"" / Claude Code / max: metrics.accuracy=59.7 \xB14.18 (n_trials 330)"
+Claude Code,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,low,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""low""].main.new_score=0.1286 (table ""All reasoning levels"", row ""Kimi K3.1 Pro low"", Score column); pass rate 0.1414; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,17.51,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""high""].main.new_score=0.1751 (table ""All reasoning levels"", row ""Kimi K3.1 Pro high"", Score column); pass rate 0.1944; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,19.89,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""max""].main.new_score=0.1989 (table ""All reasoning levels"", row ""Kimi K3.1 Pro max"", Score column); pass rate 0.2197; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 15, ""Kimi K3.1 Pro (Kimi Code CLI) max"": score=70.16 \xB18.17"
+none found,MiniMax M4,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+`;
+var init_components = () => {};
+
+// packages/core/src/routing/data/cost.csv
+var cost_default = `model,effort,subscription_cost_usd,source_url,retrieved
+Fable 5.2,low,0.0760177,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,medium,0.0937319,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,high,0.223639,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,xhigh,0.371137,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,max,0.663203,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Opus 5.6,low,0.012593,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,medium,0.0141574,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,high,0.0191837,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,xhigh,0.0303408,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,max,0.100854,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,low,0.00660548,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,medium,0.00880005,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,high,0.0169188,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,xhigh,0.0335988,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,max,0.0936603,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Opus 5.5,low,0.0101598,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,medium,0.0254075,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,high,0.036358,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,xhigh,0.0645552,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,max,0.10665,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,low,0.00746325,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,medium,0.0111784,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,high,0.0235106,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,xhigh,0.0589502,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,max,0.145465,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,low,0.00197456,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,medium,0.00495257,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,high,0.00895561,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,xhigh,0.0142277,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,max,0.0244179,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,low,0.00778082,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,medium,0.0229892,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,high,0.0456417,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,xhigh,0.0642494,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,max,0.153907,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,persistent,missing,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,low,0.0373842,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,medium,0.0913955,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,high,0.117169,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,xhigh,0.142435,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,max,0.22587,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,low,0.00982668,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,medium,0.0211445,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,high,0.0289432,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,xhigh,0.0327062,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,max,0.0509864,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,low,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,medium,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,high,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,xhigh,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,max,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,low,0.00349424,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,medium,0.00909235,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,high,0.0139315,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,xhigh,0.0204994,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,max,0.0483197,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,none,0.0120266,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6 Luna,low,0.000357324,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,medium,0.00387097,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,high,0.0078298,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,xhigh,0.0118287,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,max,0.0199263,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,none,0.0118465,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GLM-5.3,low,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,medium,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,high,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,xhigh,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,max,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,low,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,medium,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,high,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,xhigh,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,max,0.134677,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,low,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,medium,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,high,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,xhigh,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,max,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+MiniMax M4,low,0.995236,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,medium,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,high,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,xhigh,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,max,1.27133,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+`;
+var init_cost = () => {};
+
+// packages/core/src/routing/data/index.csv
+var data_default = `harness,model,effort,computed_index,aa_published,components_missing
+Claude Code,Fable 5.2,low,none,47.96,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Fable 5.2,medium,none,53.04,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Fable 5.2,high,none,58.24,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Fable 5.2,xhigh,none,58.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Fable 5.2,max,65.95,55.74,
+Claude Code,Opus 5.6,low,none,57.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,medium,none,57.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,high,none,58.71,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,xhigh,none,59.75,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,max,none,59.8,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,low,none,48.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,medium,none,50.23,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,high,none,53.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,xhigh,none,57.17,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,max,none,57.29,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,medium,none,46.84,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,max,63.51,58.16,
+Claude Code,Sonnet 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.5,medium,none,29.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.5,max,60.12,56.33,
+Claude Code,Haiku 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Haiku 5.5,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Haiku 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Haiku 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Haiku 5.5,max,43.68,29.59,
+Codex,GPT-6.3 Astra,low,none,34.36,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.3 Astra,medium,none,49.96,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.3 Astra,high,none,53.58,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.3 Astra,xhigh,none,53.62,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.3 Astra,max,none,55.29,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,low,none,35.58,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,medium,none,49.06,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,high,none,52.28,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,xhigh,none,53.12,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,max,58.02,53.47,
+Codex,GPT-6.2 Sol,low,none,37.16,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Sol,medium,none,45.35,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Sol,high,none,47.46,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Sol,xhigh,none,49.79,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Sol,max,55.52,48.62,
+Codex,GPT-6.1 Sol,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Sol,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Sol,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Sol,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Sol,max,57.18,52.16,
+Codex,GPT-6.1 Terra,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Terra,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Terra,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Terra,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Terra,max,none,48.65,FrontierCode 2.0
+Bob Shell,GPT-6 Luna,max,none,21.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,GPT-6 Luna,max,none,22.22,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,max,29.57,25.89,
+Devin CLI,GPT-6 Luna,max,none,17.99,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+DSH,GPT-6 Luna,max,none,21.91,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+GitHub Copilot,GPT-6 Luna,max,none,21.11,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Grok Build,GPT-6 Luna,max,none,24.76,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Kimi Code CLI,GPT-6 Luna,max,none,20.38,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+mini-swe-agent,GPT-6 Luna,max,none,25.05,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Mistral Vibe,GPT-6 Luna,max,none,21.35,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Muse Code,GPT-6 Luna,max,none,23.2,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+OpenCode,GPT-6 Luna,max,none,22.87,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Pi,GPT-6 Luna,max,none,21.21,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Qwen Code,GPT-6 Luna,max,none,17.15,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+ZCode,GPT-6 Luna,max,none,21.1,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,GLM-5.3,max,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+mini-swe-agent,GLM-5.3,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1
+OpenCode,GLM-5.3,max,none,40.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Bob Shell,GLM-5.3-Flash,max,none,37.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,GLM-5.3-Flash,max,none,38.95,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,GLM-5.3-Flash,none,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GLM-5.3-Flash,max,none,27.78,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3-Flash,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3-Flash,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3-Flash,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3-Flash,unstated,none,36.36,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+DSH,GLM-5.3-Flash,max,none,37.38,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+GitHub Copilot,GLM-5.3-Flash,max,none,35.19,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Grok Build,GLM-5.3-Flash,max,none,35.43,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Kimi Code CLI,GLM-5.3-Flash,max,none,37.46,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+mini-swe-agent,GLM-5.3-Flash,max,none,37.89,FrontierCode 2.0; Terminal-Bench 4.1
+Mistral Vibe,GLM-5.3-Flash,max,none,36.8,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Muse Code,GLM-5.3-Flash,max,none,32.44,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+OpenCode,GLM-5.3-Flash,max,none,38.53,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Pi,GLM-5.3-Flash,max,none,29.84,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Qwen Code,GLM-5.3-Flash,max,none,34.75,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+ZCode,GLM-5.3-Flash,max,none,36.82,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Kimi K3.1 Pro,max,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,Kimi K3.1 Pro,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,Kimi K3.1 Pro,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,Kimi K3.1 Pro,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Kimi Code CLI,Kimi K3.1 Pro,high,none,39.07,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Kimi Code CLI,Kimi K3.1 Pro,max,none,48.64,FrontierCode 2.0; Terminal-Bench 4.1
+none found,MiniMax M4,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,MiniMax M4,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,MiniMax M4,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,MiniMax M4,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,MiniMax M4,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+`;
+var init_data2 = () => {};
+
+// packages/core/src/routing/data/joined.csv
+var joined_default = `harness,model,effort,index,cost,points_per_dollar
+Claude Code,Fable 5.2,low,none,0.0760177,none
+Claude Code,Fable 5.2,medium,none,0.0937319,none
+Claude Code,Fable 5.2,high,none,0.223639,none
+Claude Code,Fable 5.2,xhigh,none,0.371137,none
+Claude Code,Fable 5.2,max,65.95,0.663203,99
+Claude Code,Opus 5.6,low,none,0.012593,none
+Claude Code,Opus 5.6,medium,none,0.0141574,none
+Claude Code,Opus 5.6,high,none,0.0191837,none
+Claude Code,Opus 5.6,xhigh,none,0.0303408,none
+Claude Code,Opus 5.6,max,none,0.100854,none
+Claude Code,Sonnet 5.6,low,none,0.00660548,none
+Claude Code,Sonnet 5.6,medium,none,0.00880005,none
+Claude Code,Sonnet 5.6,high,none,0.0169188,none
+Claude Code,Sonnet 5.6,xhigh,none,0.0335988,none
+Claude Code,Sonnet 5.6,max,none,0.0936603,none
+Claude Code,Opus 5.5,low,none,0.0101598,none
+Claude Code,Opus 5.5,medium,none,0.0254075,none
+Claude Code,Opus 5.5,high,none,0.036358,none
+Claude Code,Opus 5.5,xhigh,none,0.0645552,none
+Claude Code,Opus 5.5,max,63.51,0.10665,595
+Claude Code,Sonnet 5.5,low,none,0.00746325,none
+Claude Code,Sonnet 5.5,medium,none,0.0111784,none
+Claude Code,Sonnet 5.5,high,none,0.0235106,none
+Claude Code,Sonnet 5.5,xhigh,none,0.0589502,none
+Claude Code,Sonnet 5.5,max,60.12,0.145465,413
+Claude Code,Haiku 5.5,low,none,0.00197456,none
+Claude Code,Haiku 5.5,medium,none,0.00495257,none
+Claude Code,Haiku 5.5,high,none,0.00895561,none
+Claude Code,Haiku 5.5,xhigh,none,0.0142277,none
+Claude Code,Haiku 5.5,max,43.68,0.0244179,1789
+Codex,GPT-6.3 Astra,low,none,0.00778082,none
+Codex,GPT-6.3 Astra,medium,none,0.0229892,none
+Codex,GPT-6.3 Astra,high,none,0.0456417,none
+Codex,GPT-6.3 Astra,xhigh,none,0.0642494,none
+Codex,GPT-6.3 Astra,max,none,0.153907,none
+Codex,GPT-6.2 Astra,low,none,0.0373842,none
+Codex,GPT-6.2 Astra,medium,none,0.0913955,none
+Codex,GPT-6.2 Astra,high,none,0.117169,none
+Codex,GPT-6.2 Astra,xhigh,none,0.142435,none
+Codex,GPT-6.2 Astra,max,58.02,0.22587,257
+Codex,GPT-6.2 Sol,low,none,0.00982668,none
+Codex,GPT-6.2 Sol,medium,none,0.0211445,none
+Codex,GPT-6.2 Sol,high,none,0.0289432,none
+Codex,GPT-6.2 Sol,xhigh,none,0.0327062,none
+Codex,GPT-6.2 Sol,max,55.52,0.0509864,1089
+Codex,GPT-6.1 Sol,low,none,missing,none
+Codex,GPT-6.1 Sol,medium,none,missing,none
+Codex,GPT-6.1 Sol,high,none,missing,none
+Codex,GPT-6.1 Sol,xhigh,none,missing,none
+Codex,GPT-6.1 Sol,max,57.18,missing,none
+Codex,GPT-6.1 Terra,low,none,0.00349424,none
+Codex,GPT-6.1 Terra,medium,none,0.00909235,none
+Codex,GPT-6.1 Terra,high,none,0.0139315,none
+Codex,GPT-6.1 Terra,xhigh,none,0.0204994,none
+Codex,GPT-6.1 Terra,max,none,0.0483197,none
+Bob Shell,GPT-6 Luna,max,none,0.0199263,none
+Claude Code,GPT-6 Luna,max,none,0.0199263,none
+Codex,GPT-6 Luna,low,none,0.000357324,none
+Codex,GPT-6 Luna,medium,none,0.00387097,none
+Codex,GPT-6 Luna,high,none,0.0078298,none
+Codex,GPT-6 Luna,xhigh,none,0.0118287,none
+Codex,GPT-6 Luna,max,29.57,0.0199263,1484
+Devin CLI,GPT-6 Luna,max,none,0.0199263,none
+DSH,GPT-6 Luna,max,none,0.0199263,none
+GitHub Copilot,GPT-6 Luna,max,none,0.0199263,none
+Grok Build,GPT-6 Luna,max,none,0.0199263,none
+Kimi Code CLI,GPT-6 Luna,max,none,0.0199263,none
+mini-swe-agent,GPT-6 Luna,max,none,0.0199263,none
+Mistral Vibe,GPT-6 Luna,max,none,0.0199263,none
+Muse Code,GPT-6 Luna,max,none,0.0199263,none
+OpenCode,GPT-6 Luna,max,none,0.0199263,none
+Pi,GPT-6 Luna,max,none,0.0199263,none
+Qwen Code,GPT-6 Luna,max,none,0.0199263,none
+ZCode,GPT-6 Luna,max,none,0.0199263,none
+Claude Code,GLM-5.3,max,none,missing,none
+Devin CLI,GLM-5.3,low,none,missing,none
+Devin CLI,GLM-5.3,high,none,missing,none
+Devin CLI,GLM-5.3,max,none,missing,none
+mini-swe-agent,GLM-5.3,max,none,missing,none
+OpenCode,GLM-5.3,max,none,missing,none
+Bob Shell,GLM-5.3-Flash,max,none,0.134677,none
+Claude Code,GLM-5.3-Flash,max,none,0.134677,none
+Claude Code,GLM-5.3-Flash,none,none,missing,none
+Codex,GLM-5.3-Flash,max,none,0.134677,none
+Devin CLI,GLM-5.3-Flash,low,none,missing,none
+Devin CLI,GLM-5.3-Flash,high,none,missing,none
+Devin CLI,GLM-5.3-Flash,max,none,0.134677,none
+Devin CLI,GLM-5.3-Flash,unstated,none,missing,none
+DSH,GLM-5.3-Flash,max,none,0.134677,none
+GitHub Copilot,GLM-5.3-Flash,max,none,0.134677,none
+Grok Build,GLM-5.3-Flash,max,none,0.134677,none
+Kimi Code CLI,GLM-5.3-Flash,max,none,0.134677,none
+mini-swe-agent,GLM-5.3-Flash,max,none,0.134677,none
+Mistral Vibe,GLM-5.3-Flash,max,none,0.134677,none
+Muse Code,GLM-5.3-Flash,max,none,0.134677,none
+OpenCode,GLM-5.3-Flash,max,none,0.134677,none
+Pi,GLM-5.3-Flash,max,none,0.134677,none
+Qwen Code,GLM-5.3-Flash,max,none,0.134677,none
+ZCode,GLM-5.3-Flash,max,none,0.134677,none
+Claude Code,Kimi K3.1 Pro,max,none,missing,none
+Devin CLI,Kimi K3.1 Pro,low,none,missing,none
+Devin CLI,Kimi K3.1 Pro,high,none,missing,none
+Devin CLI,Kimi K3.1 Pro,max,none,missing,none
+Kimi Code CLI,Kimi K3.1 Pro,high,none,missing,none
+Kimi Code CLI,Kimi K3.1 Pro,max,none,missing,none
+none found,MiniMax M4,low,none,0.995236,none
+none found,MiniMax M4,medium,none,missing,none
+none found,MiniMax M4,high,none,missing,none
+none found,MiniMax M4,xhigh,none,missing,none
+none found,MiniMax M4,max,none,1.27133,none
+`;
+var init_joined = () => {};
+
+var BENCHMARKS, AA_BENCHMARKS, MISSING = "missing", NONE = "none", NumberCell, valueOr = (absent) => Union2([absent, NumberCell]), ComponentRow, AaComponentRow, IndexRow, CostRow, JoinedRow, parseCsv = (text) => {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let at = 0;at < text.length; at++) {
+    const char = text[at];
+    if (quoted) {
+      if (char !== '"')
+        field += char;
+      else if (text[at + 1] === '"') {
+        field += '"';
+        at++;
+      } else
+        quoted = false;
+    } else if (char === '"')
+      quoted = true;
+    else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === `
+`) {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else if (char !== "\r")
+      field += char;
+  }
+  if (quoted)
+    throw new Error("CSV ends inside a quoted field");
+  if (field !== "" || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  const [header, ...body] = rows;
+  if (header === undefined)
+    return [];
+  return body.map((fields, line) => {
+    if (fields.length !== header.length)
+      throw new Error(`CSV row ${line + 2} has ${fields.length} fields, the header ${header.length}`);
+    return Object.fromEntries(header.map((name, at) => [name, fields[at] ?? ""]));
+  });
+}, decode3 = (schema, text) => decodeUnknownSync(ArraySchema(schema), { onExcessProperty: "error" })(parseCsv(text)), decodeComponentRows = (text) => decode3(ComponentRow, text).map((row) => ({
+  harness: row.harness,
+  model: row.model,
+  effort: row.effort,
+  benchmark: row.benchmark,
+  score: row.score,
+  sourceUrl: row.source_url,
+  retrieved: row.retrieved,
+  note: row.note
+})), COMPONENT_ROWS, AA_COMPONENT_ROWS, INDEX_ROWS, COST_ROWS, JOINED_ROWS, key = (...parts) => parts.join("|"), componentIndex, indexIndex, costIndex;
+var init_primary_data = __esm(() => {
+  init_dist();
+  init_aa_components();
+  init_components();
+  init_cost();
+  init_data2();
+  init_joined();
+  BENCHMARKS = {
+    frontierCode: "FrontierCode 2.0",
+    terminalBench: "Terminal-Bench 4.1",
+    sweAtlasQna: "SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)"
+  };
+  AA_BENCHMARKS = {
+    frontierCode: "FrontierCode-AA 2.0",
+    terminalBench: "Terminal-Bench 4.1 (AA run)",
+    sweAtlasQna: "SWE-Atlas-QnA-AA"
+  };
+  NumberCell = NonEmptyString.pipe(decodeTo2(Finite, numberFromString));
+  ComponentRow = Struct({
+    harness: String6,
+    model: String6,
+    effort: String6,
+    benchmark: Literals(Object.values(BENCHMARKS)),
+    score: valueOr(Literal2(MISSING)),
+    source_url: String6,
+    retrieved: String6,
+    note: String6
+  });
+  AaComponentRow = Struct({
+    harness: String6,
+    model: String6,
+    effort: String6,
+    benchmark: Literals(Object.values(AA_BENCHMARKS)),
+    score: NumberCell,
+    source_url: String6,
+    retrieved: String6,
+    note: String6
+  });
+  IndexRow = Struct({
+    harness: String6,
+    model: String6,
+    effort: String6,
+    computed_index: valueOr(Literal2(NONE)),
+    aa_published: valueOr(Literal2("not published")),
+    components_missing: String6
+  });
+  CostRow = Struct({
+    model: String6,
+    effort: String6,
+    subscription_cost_usd: valueOr(Literal2(MISSING)),
+    source_url: String6,
+    retrieved: String6
+  });
+  JoinedRow = Struct({
+    harness: String6,
+    model: String6,
+    effort: String6,
+    index: valueOr(Literal2(NONE)),
+    cost: valueOr(Literal2(MISSING)),
+    points_per_dollar: valueOr(Literal2(NONE))
+  });
+  COMPONENT_ROWS = decodeComponentRows(components_default);
+  AA_COMPONENT_ROWS = decode3(AaComponentRow, aa_components_default).map((row) => ({
+    harness: row.harness,
+    model: row.model,
+    effort: row.effort,
+    benchmark: row.benchmark,
+    score: row.score,
+    sourceUrl: row.source_url,
+    retrieved: row.retrieved,
+    note: row.note
+  }));
+  INDEX_ROWS = decode3(IndexRow, data_default).map((row) => ({
+    harness: row.harness,
+    model: row.model,
+    effort: row.effort,
+    computed: row.computed_index,
+    aaPublished: row.aa_published,
+    missing: row.components_missing
+  }));
+  COST_ROWS = decode3(CostRow, cost_default).map((row) => ({
+    model: row.model,
+    effort: row.effort,
+    usd: row.subscription_cost_usd,
+    sourceUrl: row.source_url,
+    retrieved: row.retrieved
+  }));
+  JOINED_ROWS = decode3(JoinedRow, joined_default).map((row) => ({
+    harness: row.harness,
+    model: row.model,
+    effort: row.effort,
+    index: row.index,
+    cost: row.cost,
+    pointsPerDollar: row.points_per_dollar
+  }));
+  componentIndex = new Map(COMPONENT_ROWS.map((row) => [key(row.harness, row.model, row.effort, row.benchmark), row]));
+  indexIndex = new Map(INDEX_ROWS.map((row) => [key(row.harness, row.model, row.effort), row]));
+  costIndex = new Map(COST_ROWS.map((row) => [key(row.model, row.effort), row]));
+});
+
+// packages/core/src/pricing/data/api-prices.csv
+var api_prices_default = `provider,model,tier,above_prompt_tokens,input,cache_write_5m,cache_write_1h,cache_write_30m,cache_write_12h,cache_read,output,fast_input,fast_output,us_multiplier,web_search_per_1k,source_url,retrieved,note
+anthropic,claude-fable-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-fable-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.1""; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.1""; Data residency pricing; Web search tool"
+anthropic,claude-fable-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5""; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5""; Data residency pricing; Web search tool"
+anthropic,claude-opus-5-6,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.6""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-5-5,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.5""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-5,standard,none,5,6.25,10,missing,missing,0.5,25,10,50,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-8,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.8""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-7,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.7""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-6,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.6""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-5,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.5""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-1,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.1""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5-6,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.6""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5-5,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5,standard,none,2,2.5,4,missing,missing,0.2,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4-6,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.6""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4-5,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-5-5,standard,none,0.1,0.125,0.2,missing,missing,0.01,0.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts up to 100,000 tokens)""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-5-5,long,100000,0.5,0.625,1,missing,missing,0.05,2.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts over 100,000 tokens)""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-4-5,standard,none,1,1.25,2,missing,missing,0.1,5,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 4.5""; Data residency pricing; Web search tool"
+openai,gpt-6.3-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; short context; Web search tool"
+openai,gpt-6.3-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; long context; Web search tool"
+openai,gpt-6.2-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; short context; Web search tool"
+openai,gpt-6.2-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; long context; Web search tool"
+openai,gpt-6.1-terra,standard,none,1,missing,missing,1.25,2.5,0.05,5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; short context; Web search tool"
+openai,gpt-6.1-terra,long,272000,2,missing,missing,2.5,5,0.1,7.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; long context; Web search tool"
+openai,gpt-6-luna,standard,none,0.1,missing,missing,0.125,0.25,0.01,0.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; short context; Web search tool"
+openai,gpt-6-luna,long,272000,0.2,missing,missing,0.25,0.5,0.02,0.75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; long context; Web search tool"
+openai,gpt-6.2-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; short context; Web search tool"
+openai,gpt-6.2-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; long context; Web search tool"
+openai,gpt-6-astra,standard,none,10,missing,missing,12.5,25,1,50,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; short context; Web search tool"
+openai,gpt-6-astra,long,272000,20,missing,missing,25,50,2,75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; long context; Web search tool"
+openai,gpt-6.1-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; short context; Web search tool"
+openai,gpt-6.1-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; long context; Web search tool"
+openai,gpt-6-sol,standard,none,2,missing,missing,2.5,5,0.2,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; short context; Web search tool"
+openai,gpt-6-sol,long,272000,4,missing,missing,5,10,0.4,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; long context; Web search tool"
+openai,gpt-5.6-sol,standard,none,5,missing,missing,6.25,12.5,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; short context; Web search tool"
+openai,gpt-5.6-sol,long,272000,10,missing,missing,12.5,25,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; long context; Web search tool"
+openai,gpt-5.6-terra,standard,none,2,missing,missing,2.5,5,0.2,12,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; short context; Web search tool"
+openai,gpt-5.6-terra,long,272000,4,missing,missing,5,10,0.4,18,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; long context; Web search tool"
+openai,gpt-5.6-luna,standard,none,0.2,missing,missing,0.25,0.5,0.02,1.2,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; short context; Web search tool"
+openai,gpt-5.6-luna,long,272000,0.4,missing,missing,0.5,1,0.04,1.8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; long context; Web search tool"
+openai,gpt-5.5,standard,none,5,missing,missing,missing,missing,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; short context; Web search tool"
+openai,gpt-5.5,long,272000,10,missing,missing,missing,missing,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; long context; Web search tool"
+openai,gpt-5.5-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; short context; Web search tool"
+openai,gpt-5.5-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4,standard,none,2.5,missing,missing,missing,missing,0.25,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; short context; Web search tool"
+openai,gpt-5.4,long,272000,5,missing,missing,missing,missing,0.5,22.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; short context; Web search tool"
+openai,gpt-5.4-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4-mini,standard,none,0.75,missing,missing,missing,missing,0.075,4.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-mini""; standard tier; Web search tool"
+openai,gpt-5.4-nano,standard,none,0.2,missing,missing,missing,missing,0.02,1.25,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-nano""; standard tier; Web search tool"
+openai,gpt-5.2,standard,none,1.75,missing,missing,missing,missing,0.175,14,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2""; standard tier; Web search tool"
+openai,gpt-5.2-pro,standard,none,21,missing,missing,missing,missing,missing,168,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2-pro""; standard tier; Web search tool"
+openai,gpt-5.1,standard,none,1.25,missing,missing,missing,missing,0.125,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.1""; standard tier; Web search tool"
+openai,gpt-4.1,standard,none,2,missing,missing,missing,missing,0.5,8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1""; standard tier; Web search tool"
+openai,gpt-4.1-mini,standard,none,0.4,missing,missing,missing,missing,0.1,1.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1-mini""; standard tier; Web search tool"
+openai,gpt-4o,standard,none,2.5,missing,missing,missing,missing,1.25,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o""; standard tier; Web search tool"
+openai,gpt-4o-mini,standard,none,0.15,missing,missing,missing,missing,0.075,0.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o-mini""; standard tier; Web search tool"
+zai,glm-5.4,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.4""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flash,standard,none,0.15,missing,missing,missing,missing,0.03,0.5,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-Flash""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flashx,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-FlashX""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flashx-legal,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.3-FlashX-Legal""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.2,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.2""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.1,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.1""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5,standard,none,1,missing,missing,missing,missing,0.2,3.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-4.7,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.7""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-4.6,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.6""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+minimax,minimax-m4,standard,none,0.8,missing,missing,missing,missing,0.05,3.1,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4"""
+minimax,minimax-m4-highspeed,standard,none,1.6,missing,missing,missing,missing,0.1,6.2,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4-Highspeed"""
+minimax,minimax-m3.1-flash,standard,none,0.15,missing,missing,missing,missing,0.015,0.6,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M3.1-Flash"""
+`;
+var init_api_prices = () => {};
+
+var exports_prices = {};
+__export(exports_prices, {
+  PRICE_PAGES: () => PRICE_PAGES,
+  PRICE_ROWS: () => PRICE_ROWS,
+  PROVIDERS: () => PROVIDERS2,
+  canonicalModel: () => canonicalModel,
+  decodePriceRows: () => decodePriceRows,
+  encodePriceRows: () => encodePriceRows,
+  isPrimarySource: () => isPrimarySource,
+  pricesOf: () => pricesOf,
+  requestCost: () => requestCost
+});
+var PROVIDERS2, PRICE_PAGES, isPrimarySource = (provider, url) => PRICE_PAGES[provider] === url, MISSING2 = "missing", NONE2 = "none", DATE, NumberCell2, valueOr2 = (absent) => Union2([absent, NumberCell2]), PriceCell, PriceRowSchema, PriceTable, canonicalModel = (id) => {
+  const base = id.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
+  return base.slice(base.lastIndexOf("/") + 1).replace(/-\d{8}$/, "");
+}, decodePriceRows = (text) => gen2(function* () {
+  const records = yield* try_2({
+    try: () => parseCsv(text),
+    catch: (cause) => new SchemaError(new InvalidValue({
+      message: cause instanceof Error ? cause.message : String(cause)
+    }))
+  });
+  const decoded = yield* decodeUnknownEffect2(PriceTable, { onExcessProperty: "error" })(records);
+  const rows = decoded.map((row) => ({
+    provider: row.provider,
+    model: row.model,
+    tier: row.tier,
+    abovePromptTokens: row.above_prompt_tokens === NONE2 ? null : row.above_prompt_tokens,
+    input: row.input,
+    cacheWrite5m: row.cache_write_5m,
+    cacheWrite1h: row.cache_write_1h,
+    cacheWrite30m: row.cache_write_30m,
+    cacheWrite12h: row.cache_write_12h,
+    cacheRead: row.cache_read,
+    output: row.output,
+    fastInput: row.fast_input,
+    fastOutput: row.fast_output,
+    usMultiplier: row.us_multiplier,
+    webSearchPer1k: row.web_search_per_1k,
+    sourceUrl: row.source_url,
+    retrieved: row.retrieved,
+    note: row.note
+  }));
+  return rows;
+}), HEADER, csvCell = (value) => {
+  const text = String(value);
+  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}, encodePriceRows = (rows) => `${[
+  HEADER.join(","),
+  ...rows.map((row) => [
+    row.provider,
+    row.model,
+    row.tier,
+    row.abovePromptTokens ?? NONE2,
+    row.input,
+    row.cacheWrite5m,
+    row.cacheWrite1h,
+    row.cacheWrite30m,
+    row.cacheWrite12h,
+    row.cacheRead,
+    row.output,
+    row.fastInput,
+    row.fastOutput,
+    row.usMultiplier,
+    row.webSearchPer1k,
+    row.sourceUrl,
+    row.retrieved,
+    row.note
+  ].map(csvCell).join(","))
+].join(`
+`)}
+`, PRICE_ROWS, pricesOf = (model, rows = PRICE_ROWS) => {
+  const id = canonicalModel(model);
+  const standard = rows.find((row) => row.model === id && row.tier === "standard");
+  if (standard === undefined)
+    return;
+  return {
+    standard,
+    long: rows.find((row) => row.model === id && row.provider === standard.provider && row.tier === "long")
+  };
+}, PER_TOKENS = 1e6, unpriced = (reason) => ({ status: "unpriced", reason }), requestCost = (model, usage, options = {}, rows = PRICE_ROWS) => {
+  const counts = [
+    usage.input,
+    usage.cacheRead,
+    usage.cacheWrite,
+    usage.cacheWrite1h ?? 0,
+    usage.output,
+    usage.webSearches ?? 0
+  ];
+  if (!counts.every((count) => Number.isInteger(count) && count >= 0))
+    return unpriced("the usage holds a negative or non-integer count");
+  const prices = pricesOf(model, rows);
+  if (prices === undefined)
+    return unpriced(`no price row for ${model}`);
+  const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
+  const threshold = prices.long?.abovePromptTokens ?? null;
+  const row = prices.long !== undefined && threshold !== null && prompt > threshold ? prices.long : prices.standard;
+  let input = row.input;
+  let output = row.output;
+  let cacheRead = row.cacheRead;
+  let cacheWrite5m = row.cacheWrite5m;
+  let cacheWrite1h = row.cacheWrite1h;
+  if (options.speed === "fast") {
+    const { fastInput, fastOutput, input: base } = row;
+    if (row.tier === "long" || typeof fastInput !== "number" || typeof fastOutput !== "number" || typeof base !== "number")
+      return unpriced(`no fast-mode price for ${model}`);
+    const scale = (price) => typeof price === "number" ? price * fastInput / base : price;
+    input = fastInput;
+    output = fastOutput;
+    cacheRead = scale(row.cacheRead);
+    cacheWrite5m = scale(row.cacheWrite5m);
+    cacheWrite1h = scale(row.cacheWrite1h);
+  }
+  if (options.geo === "us") {
+    if (row.usMultiplier === MISSING2)
+      return unpriced(`no inference_geo price for ${model}`);
+    const factor = row.usMultiplier === NONE2 ? 1 : row.usMultiplier;
+    const apply = (price) => typeof price === "number" ? price * factor : price;
+    input = apply(input);
+    output = apply(output);
+    cacheRead = apply(cacheRead);
+    cacheWrite5m = apply(cacheWrite5m);
+    cacheWrite1h = apply(cacheWrite1h);
+  }
+  const writes1h = Math.min(usage.cacheWrite1h ?? 0, usage.cacheWrite);
+  const parts = [
+    { name: "input", count: usage.input, price: input, per: PER_TOKENS },
+    { name: "cacheRead", count: usage.cacheRead, price: cacheRead, per: PER_TOKENS },
+    {
+      name: "cacheWrite5m",
+      count: usage.cacheWrite - writes1h,
+      price: cacheWrite5m,
+      per: PER_TOKENS
+    },
+    { name: "cacheWrite1h", count: writes1h, price: cacheWrite1h, per: PER_TOKENS },
+    { name: "output", count: usage.output, price: output, per: PER_TOKENS },
+    { name: "webSearches", count: usage.webSearches ?? 0, price: row.webSearchPer1k, per: 1000 }
+  ];
+  let usd = 0;
+  const missing = [];
+  let priced = 0;
+  for (const { name, count, price, per } of parts) {
+    if (count === 0)
+      continue;
+    if (typeof price === "number") {
+      usd += count * price / per;
+      priced++;
+    } else
+      missing.push(name);
+  }
+  if (missing.length === 0)
+    return { status: "priced", usd };
+  if (priced === 0)
+    return unpriced(`no price for ${missing.join(", ")} of ${model}`);
+  return { status: "partial", usd, unpriced: missing };
+};
+var init_prices = __esm(() => {
+  init_dist();
+  init_primary_data();
+  init_api_prices();
+  PROVIDERS2 = ["anthropic", "openai", "zai", "minimax"];
+  PRICE_PAGES = {
+    anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
+    openai: "https://developers.openai.com/api/docs/pricing",
+    zai: "https://docs.z.ai/guides/overview/pricing",
+    minimax: "https://platform.minimax.io/docs/pricing/overview"
+  };
+  DATE = /^\d{4}-\d{2}-\d{2}$/;
+  NumberCell2 = NonEmptyString.pipe(decodeTo2(Finite.check(isGreaterThanOrEqualTo2(0)), numberFromString));
+  PriceCell = valueOr2(Literal2(MISSING2));
+  PriceRowSchema = Struct({
+    provider: Literals(PROVIDERS2),
+    model: NonEmptyString,
+    tier: Literals(["standard", "long"]),
+    above_prompt_tokens: valueOr2(Literal2(NONE2)),
+    input: PriceCell,
+    cache_write_5m: PriceCell,
+    cache_write_1h: PriceCell,
+    cache_write_30m: PriceCell,
+    cache_write_12h: PriceCell,
+    cache_read: PriceCell,
+    output: PriceCell,
+    fast_input: PriceCell,
+    fast_output: PriceCell,
+    us_multiplier: Union2([Literals([NONE2, MISSING2]), NumberCell2]),
+    web_search_per_1k: PriceCell,
+    source_url: NonEmptyString,
+    retrieved: String6,
+    note: String6
+  }).check(makeFilter2((row) => {
+    const name = `${row.provider} ${row.model} ${row.tier}`;
+    if (!isPrimarySource(row.provider, row.source_url))
+      return `${name}: source_url ${row.source_url} is not ${row.provider}'s own pricing page (${PRICE_PAGES[row.provider]})`;
+    if (!DATE.test(row.retrieved))
+      return `${name}: retrieved "${row.retrieved}" is not a YYYY-MM-DD date`;
+    if (row.model !== canonicalModel(row.model))
+      return `${name}: the model id is not in canonical form`;
+    if (row.tier === "long" !== (row.above_prompt_tokens !== NONE2))
+      return `${name}: only a long-tier row has above_prompt_tokens`;
+    return;
+  }));
+  PriceTable = ArraySchema(PriceRowSchema).check(makeFilter2((rows) => {
+    const seen = new Set;
+    for (const row of rows) {
+      const name = `${row.provider} ${row.model} ${row.tier}`;
+      if (seen.has(name))
+        return `${name}: the row appears twice`;
+      seen.add(name);
+    }
+    for (const row of rows)
+      if (row.tier === "long" && !seen.has(`${row.provider} ${row.model} standard`))
+        return `${row.provider} ${row.model}: a long tier without a standard row`;
+    return;
+  }));
+  HEADER = [
+    "provider",
+    "model",
+    "tier",
+    "above_prompt_tokens",
+    "input",
+    "cache_write_5m",
+    "cache_write_1h",
+    "cache_write_30m",
+    "cache_write_12h",
+    "cache_read",
+    "output",
+    "fast_input",
+    "fast_output",
+    "us_multiplier",
+    "web_search_per_1k",
+    "source_url",
+    "retrieved",
+    "note"
+  ];
+  PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
+});
+
+import { readdir as readdir9, readFile as readFile7, stat as stat6 } from "fs/promises";
+import { join as join26 } from "path";
+var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0, measureClaudeTranscript = (text, price) => {
+  const calls = new Map;
+  for (const line of text.split(`
+`)) {
+    if (!line.includes('"usage"'))
+      continue;
+    const decoded = decodeLine(line);
+    if (decoded._tag === "None")
+      continue;
+    const { type, uuid, message } = decoded.value;
+    if (type !== "assistant" || message?.usage === undefined || message.model === SYNTHETIC)
+      continue;
+    const key = message.id ?? uuid;
+    if (key !== undefined)
+      calls.set(key, message);
+  }
+  if (calls.size === 0)
+    return;
+  let input = 0;
+  let cacheRead = 0;
+  let cacheWrite = 0;
+  let output = 0;
+  let usd = 0;
+  let priced = 0;
+  for (const { model, usage } of calls.values()) {
+    if (usage === undefined)
+      continue;
+    const tokens = {
+      input: count(usage.input_tokens),
+      cacheRead: count(usage.cache_read_input_tokens),
+      cacheWrite: count(usage.cache_creation_input_tokens),
+      output: count(usage.output_tokens)
+    };
+    input += tokens.input;
+    cacheRead += tokens.cacheRead;
+    cacheWrite += tokens.cacheWrite;
+    output += tokens.output;
+    const cost = price === undefined || model === undefined || model === null ? undefined : price(model, { ...tokens, cacheWrite1h: count(usage.cache_creation?.ephemeral_1h_input_tokens) }, { geo: usage.inference_geo ?? undefined, speed: usage.speed ?? undefined });
+    if (cost?.status === "priced") {
+      usd += cost.usd;
+      priced += 1;
+    }
+  }
+  const unpriced = calls.size - priced;
+  return {
+    input,
+    cacheRead,
+    cacheWrite,
+    output,
+    calls: calls.size,
+    ...priced === 0 ? {} : { apiEquivalentUsd: roundUsd(usd) },
+    ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
+  };
+}, Block, ContentLine, decodeContent, HANDBACK_TOOL = "SubagentHandback", handbackMessage, isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text"), finalClaudeReport = (text) => {
+  const lines = text.split(`
+`);
+  let id;
+  let started = false;
+  const texts = [];
+  let handback;
+  let working = false;
+  for (let at = lines.length - 1;at >= 0; at--) {
+    const line = lines[at] ?? "";
+    const assistant = line.includes('"assistant"');
+    if (!assistant && (started || !line.includes('"user"')))
+      continue;
+    const decoded = decodeContent(line);
+    if (decoded._tag === "None")
+      continue;
+    if (decoded.value.type === "user") {
+      if (!started && isNewMessage(decoded.value.message?.content))
+        return;
+      continue;
+    }
+    if (decoded.value.type !== "assistant")
+      continue;
+    if (!started && decoded.value.isApiErrorMessage === true)
+      return;
+    const { message } = decoded.value;
+    const content = message?.content;
+    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
+    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use"))
+      continue;
+    if (started && (message?.id === undefined || message.id !== id))
+      break;
+    started = true;
+    id = message?.id;
+    for (const block of blocks.toReversed()) {
+      if (block.type === "text" && block.text !== undefined)
+        texts.unshift(block.text);
+      else if (block.type === "tool_use") {
+        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
+        if (given?._tag === "Some")
+          handback ??= given.value.message;
+        else
+          working = true;
+      }
+    }
+    if (id === undefined)
+      break;
+  }
+  if (handback !== undefined)
+    return handback.trim() === "" ? undefined : handback;
+  const joined = texts.join(`
+
+`).trim();
+  return working || joined === "" ? undefined : joined;
+}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(orElseSucceed2(() => [])), claudeAgentTranscript = (env, agentId) => gen2(function* () {
+  if (!SAFE_ID.test(agentId))
+    return;
+  const projects = join26(claudeConfigDirectory(env), "projects");
+  const file = `agent-${agentId}.jsonl`;
+  const folders = yield* names2(projects);
+  const current = env.CLAUDE_CODE_SESSION_ID?.trim();
+  if (current !== undefined && SAFE_ID.test(current))
+    for (const folder of folders) {
+      const path = join26(projects, folder, current, "subagents", file);
+      if (yield* isFile(path))
+        return path;
+    }
+  let searched = 0;
+  for (const folder of folders) {
+    const sessions = (yield* names2(join26(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
+    searched += sessions.length;
+    if (searched > MAX_SEARCHED_SESSIONS)
+      return;
+    const found = yield* forEach2(sessions, (session) => {
+      const path = join26(projects, folder, session, "subagents", file);
+      return isFile(path).pipe(map5((there) => there ? path : undefined));
+    }, { concurrency: 16 });
+    const hit = found.find((path) => path !== undefined);
+    if (hit !== undefined)
+      return hit;
+  }
+  return;
+}), pricer, measureClaudeAgent = (env, agentId) => gen2(function* () {
+  const path = yield* claudeAgentTranscript(env, agentId);
+  if (path === undefined)
+    return;
+  const size = (yield* tryPromise2(() => stat6(path))).size;
+  if (size > MAX_TRANSCRIPT_BYTES)
+    return;
+  const text = yield* tryPromise2(() => readFile7(path, "utf8"));
+  return measureClaudeTranscript(text, yield* pricer);
+}).pipe(catchCause2(() => succeed6(undefined))), claudeAgentReport = (env, agentId) => gen2(function* () {
+  const path = yield* claudeAgentTranscript(env, agentId);
+  if (path === undefined)
+    return { missing: "unavailable" };
+  const size = (yield* tryPromise2(() => stat6(path))).size;
+  if (size > MAX_TRANSCRIPT_BYTES)
+    return { missing: "unavailable" };
+  const report = finalClaudeReport(yield* tryPromise2(() => readFile7(path, "utf8")));
+  return report === undefined ? { missing: "unfinished" } : { report };
+}).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
+var init_claude_agent = __esm(() => {
+  init_dist();
+  init_usage();
+  init_environment2();
+  Tokens = optional2(NullOr(Number6));
+  Name = optional2(NullOr(String6));
+  Line = Struct({
+    type: String6,
+    uuid: optional2(String6),
+    message: optional2(Struct({
+      id: optional2(String6),
+      model: Name,
+      usage: optional2(Struct({
+        input_tokens: Tokens,
+        output_tokens: Tokens,
+        cache_read_input_tokens: Tokens,
+        cache_creation_input_tokens: Tokens,
+        cache_creation: optional2(NullOr(Struct({ ephemeral_1h_input_tokens: Tokens }))),
+        speed: Name,
+        inference_geo: Name
+      }))
+    }))
+  });
+  decodeLine = decodeUnknownOption2(fromJsonString2(Line));
+  Block = Struct({
+    type: String6,
+    text: optional2(String6),
+    name: optional2(String6),
+    input: optional2(Unknown2)
+  });
+  ContentLine = Struct({
+    type: String6,
+    isApiErrorMessage: optional2(Boolean3),
+    message: optional2(Struct({
+      id: optional2(String6),
+      content: optional2(Union2([String6, ArraySchema(Block)]))
+    }))
+  });
+  decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
+  handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
+  MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
+  SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+  pricer = tryPromise2(() => Promise.resolve().then(() => (init_prices(), exports_prices))).pipe(map5((prices) => prices.requestCost), orElseSucceed2(() => {
+    return;
+  }));
+});
+
+import { createHash as createHash8 } from "crypto";
+import { lstat as lstat9, mkdir as mkdir8, open as open8, rm as rm11, writeFile as writeFile6 } from "fs/promises";
+import { tmpdir as tmpdir3, userInfo } from "os";
+import { join as join27 } from "path";
+var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id), markers = () => join27(tmpdir3(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`), markerOf = (sessionId) => join27(markers(), sessionId), ensureMarkers = () => {
+  const folder = markers();
+  const uid = process.getuid?.();
+  return io(folder, () => mkdir8(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat9(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
+    path: folder,
+    cause: new Error("not a private directory owned by the current user")
+  })));
+}, create2 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open8(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false))), markRulesDelivered = (sessionId) => create2(sessionId).pipe(asVoid2), claimRulesDelivery, writeMarker = (file, text) => ensureMarkers().pipe(andThen2(io(file, () => rm11(file, { force: true }).then(() => writeFile6(file, text, { flag: "wx" })))), asVoid2), readMarker = (file, bytes) => ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, bytes))), map5((text) => text.trim() || undefined), orElseSucceed2(() => {
+  return;
+})), startedOf = (sessionId) => markerOf(`${sessionId}.started`), recordStartedVersion = (sessionId, version) => writeMarker(startedOf(sessionId), version), STARTED_BYTES = 80, readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES), threadOf = (threadId) => markerOf(`${createHash8("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`), THREAD_BYTES = 200, recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`), readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map5((text) => {
+  const [agent, assignmentId] = text?.split(" ") ?? [];
+  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
+}));
+var init_delivery = __esm(() => {
+  init_dist();
+  init_platform();
+  init_errors();
+  init_files();
+  SAFE_SESSION = /^[\w.-]{1,80}$/;
+  claimRulesDelivery = create2;
+});
+
+import { readdir as readdir10, rm as rm12, stat as stat7 } from "fs/promises";
+import { join as join28 } from "path";
+var SESSION_VARIABLES, sessionOf = (env) => {
+  for (const name of SESSION_VARIABLES) {
+    const value = env[name]?.trim();
+    if (isSessionId(value))
+      return value;
+  }
+  return;
+}, TouchedFile, FiredFile, ChildFile, CountsFile, folder = (directory) => localFile(directory, "reminders"), touchedFile = (directory, sessionId) => join28(folder(directory), "touched", `${sessionId}.json`), firedFile = (directory, sessionId) => join28(folder(directory), "fired", `${sessionId}.json`), countsFile = (directory) => join28(folder(directory), "snoozes.json"), CHILD_WINDOW_MS, STALE_MS2, prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
+  const where = join28(folder(directory), name);
+  return io(where, () => readdir10(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat7(join28(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS2), flatMap2(() => io(file, () => rm12(join28(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
+}, { discard: true }), readTouched = (directory, sessionId) => readJson(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] })), recordTouched = (directory, env, change) => {
+  const sessionId = sessionOf(env);
+  const intents = [
+    ...(change.intents ?? []).map(({ id }) => id),
+    ...(change.assignments ?? []).map(({ intentId }) => intentId),
+    ...change.activeIntent === undefined ? [] : [change.activeIntent]
+  ];
+  const assignments = (change.assignments ?? []).map(({ id }) => id);
+  if (sessionId === undefined || intents.length === 0 && assignments.length === 0)
+    return void_3;
+  return gen2(function* () {
+    const known = yield* readTouched(directory, sessionId).pipe(orElseSucceed2(() => ({ intents: [], assignments: [] })));
+    const next = {
+      intents: [...new Set([...known.intents, ...intents])],
+      assignments: [...new Set([...known.assignments, ...assignments])]
+    };
+    yield* ensureLocalDirectory(directory);
+    yield* commitFile(touchedFile(directory, sessionId), yield* encodeJson(TouchedFile, next));
+    yield* prune(directory, yield* currentTimeMillis2);
+  }).pipe(ignore2);
+}, readCounts = (directory) => readJson(CountsFile, countsFile(directory)).pipe(map5((found) => found?.counts ?? {})), countStops = (directory, counts, counted, keep) => {
+  const next = Object.fromEntries(keep.map((key) => [key, (counts[key] ?? 0) + (counted.includes(key) ? 1 : 0)]));
+  return JSON.stringify(next) === JSON.stringify(counts) ? void_3 : ensureLocalDirectory(directory).pipe(andThen2(encodeJson(CountsFile, { counts: next })), flatMap2((text) => commitFile(countsFile(directory), text)));
+}, firedWithin = (directory, sessionId, gapMs) => readJson(FiredFile, firedFile(directory, sessionId)).pipe(zip2(currentTimeMillis2), map5(([found, now]) => found !== undefined && now - found.at < gapMs)), markFired = (directory, sessionId) => gen2(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(firedFile(directory, sessionId), yield* encodeJson(FiredFile, { at: yield* currentTimeMillis2 }));
+}), childFile = (directory, parent, child) => join28(folder(directory), "children", parent, `${child}.json`), recordChild = (directory, parent, child) => isSessionId(parent) && isSessionId(child) ? gen2(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(childFile(directory, parent, child), yield* encodeJson(ChildFile, { at: yield* currentTimeMillis2 }));
+  yield* prune(directory, yield* currentTimeMillis2);
+}) : void_3, endChild = (directory, child) => {
+  if (!isSessionId(child))
+    return void_3;
+  const root = join28(folder(directory), "children");
+  return io(root, () => readdir10(root)).pipe(flatMap2((parents) => forEach2(parents, (parent) => io(parent, () => rm12(join28(root, parent, `${child}.json`), { force: true })), { discard: true })), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3));
+}, runningChildren = (directory, parent) => gen2(function* () {
+  if (!isSessionId(parent))
+    return [];
+  const where = join28(folder(directory), "children", parent);
+  const names = yield* io(where, () => readdir10(where)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const now = yield* currentTimeMillis2;
+  const running = [];
+  for (const name of names) {
+    const found = yield* readJson(ChildFile, join28(where, name));
+    if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
+      running.push(name.replace(/\.json$/, ""));
+  }
+  return running;
+});
+var init_reminders = __esm(() => {
+  init_dist();
+  init_ids();
+  init_delivery();
+  init_files();
+  init_layout();
+  init_local();
+  SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
+  TouchedFile = Struct({
+    intents: ArraySchema(IntentId),
+    assignments: ArraySchema(AssignmentId)
+  });
+  FiredFile = Struct({ at: Number6 });
+  ChildFile = Struct({ at: Number6 });
+  CountsFile = Struct({ counts: Record(String6, Int) });
+  CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
+  STALE_MS2 = 30 * 24 * 60 * 60 * 1000;
+});
+
+var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(function* () {
+  const draft = yield* decodeInput(IntentDraft, input);
+  if (project.intents.some((existing) => existing.id === draft.id))
+    return yield* new DuplicateRecord({ kind: "intent", id: draft.id });
+  const goal = yield* changeGoal(draft.id, undefined, draft, true);
+  const intent = {
+    id: draft.id,
+    slug: slugOf(draft.objective),
+    objective: draft.objective,
+    requirements: draft.requirements ?? [],
+    revision: 1,
+    state: "Open",
+    ...draft.ship === undefined ? {} : { ship: draft.ship },
+    ...goal === undefined ? {} : { goal },
+    createdAt: draft.now
+  };
+  return { intent, intents: [intent] };
+}), IMMUTABLE_INTENT_FIELDS, IntentUpdate, updateIntent = (project, intentId, input) => gen2(function* () {
+  const update = yield* decodeInput(IntentUpdate, input);
+  yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  if (update.requirements !== undefined && update.editRequirements !== undefined)
+    return yield* new InvalidDraft({
+      message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
+    });
+  const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
+  const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
+  const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
+  const goal = yield* changeGoal(current.id, held, {
+    ...update,
+    assumptions: [
+      ...update.assumptions ?? [],
+      ...current.goal === undefined && edited !== undefined ? edited : []
+    ]
+  }, update.material);
+  const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
+  const { goal: _goal, ship: _ship, ...rest } = current;
+  const intent = {
+    ...rest,
+    objective: update.objective ?? current.objective,
+    ...update.status === undefined ? {} : { status: update.status },
+    ...ship === undefined ? {} : { ship },
+    requirements,
+    revision: update.material ? current.revision + 1 : current.revision,
+    ...goal === undefined ? {} : { goal }
+  };
+  return { intent, intents: [intent] };
+}), recordBaseline = (project, intentId, input, now) => gen2(function* () {
+  const baseline = yield* decodeInput(BaselineInput, input);
+  const at = yield* decodeInput(Timestamp, now);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  const goal = current.goal;
+  if (goal === undefined || goal.criteria.length === 0)
+    return yield* new NoGoalCriteria({ intentId: current.id });
+  if (goal.baseline?.revision === current.revision)
+    return yield* new BaselineAlreadyRecorded({
+      intentId: current.id,
+      revision: current.revision
+    });
+  const intent = {
+    ...current,
+    goal: { ...goal, baseline: { ...baseline, revision: current.revision, at } }
+  };
+  return { intent, intents: [intent] };
+}), IntentClosing, closeIntent = (project, registry, intentId, input, now) => gen2(function* () {
+  const closing = yield* decodeInput(IntentClosing, input);
+  yield* decodeInput(Timestamp, now);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  const own = project.assignments.filter((row) => row.intentId === current.id);
+  const running = own.filter((row) => row.state === "Running").map((row) => row.id);
+  const unaccepted = own.filter((row) => row.state === "Succeeded" && row.acceptance === undefined).map((row) => row.id);
+  if (closing.cancel === undefined && (running.length > 0 || unaccepted.length > 0))
+    return yield* new IntentHasOpenWork({ intentId, running, unaccepted });
+  const dropped = closing.cancel === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.cancel ?? "", now));
+  const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current;
+  const intent = { ...kept, state: "Closed", closeReason: closing.reason };
+  return {
+    intent,
+    intents: [intent],
+    assignments: dropped,
+    registry: dropped.reduce((kept, row) => row.specialist?.agentId === undefined ? kept : finishSpecialist(kept, row.specialist.agentId), registry)
+  };
+}), reopenIntent = (project, intentId) => gen2(function* () {
+  const { closeReason: _reason, ...current } = yield* findIntent(project, intentId);
+  if (current.state !== "Closed")
+    return yield* new InvalidTransition({ id: intentId, state: current.state, action: "reopen" });
+  const intent = { ...current, state: "Open", revision: current.revision + 1 };
+  return { intent, intents: [intent] };
+});
+var init_intent = __esm(() => {
+  init_dist();
+  init_assignment();
+  init_council();
+  init_errors3();
+  init_goal();
+  init_ids();
+  init_input();
+  init_list_edit();
+  init_primitives();
+  init_project();
+  init_reminder();
+  init_ship();
+  init_slug();
+  init_specialists();
+  IntentState = Literals(["Open", "Closed"]);
+  Intent = Struct({
+    id: IntentId,
+    slug: Slug,
+    objective: Text,
+    requirements: TextList,
+    revision: Revision,
+    state: IntentState,
+    closeReason: optionalKey2(Text),
+    status: optionalKey2(Text),
+    ship: optionalKey2(Ship),
+    goal: optionalKey2(Goal),
+    snooze: optionalKey2(Snooze),
+    parked: optionalKey2(Parked),
+    council: optionalKey2(ArraySchema(CouncilStep)),
+    createdAt: Timestamp
+  }).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
+  IntentDraft = Struct({
+    id: IntentId,
+    objective: Text,
+    requirements: optionalKey2(TextList),
+    ship: optionalKey2(Ship),
+    ...GoalDraftFields,
+    now: Timestamp
+  });
+  IMMUTABLE_INTENT_FIELDS = {
+    slug: "it names the Intent's folder and stays as the first objective made it",
+    revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
+    state: "an Intent opens and closes only through intent close and intent reopen",
+    closeReason: "the reason is recorded by intent close",
+    createdAt: "the creation time is a record of history",
+    snooze: "the reminder snooze changes only through intent snooze",
+    parked: "parking changes only through intent park and intent resume",
+    council: "council steps are added only through intent council",
+    goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
+    baseline: "the baseline is recorded once per revision by intent baseline"
+  };
+  IntentUpdate = Struct({
+    objective: optionalKey2(Text),
+    status: optionalKey2(Text),
+    ship: optionalKey2(NullOr(Ship)),
+    requirements: optionalKey2(TextList),
+    editRequirements: optionalKey2(listEdit(Text)),
+    ...GoalUpdateFields,
+    editAssumptions: optionalKey2(listEdit(Text)),
+    ...immutableFields(IMMUTABLE_INTENT_FIELDS),
+    material: Boolean3
+  });
+  IntentClosing = Struct({
+    reason: Text,
+    cancel: optionalKey2(Text)
+  });
+});
+
+var BranchRecord, PullRecord, linkBranch = (project, input) => gen2(function* () {
+  const record = yield* decodeInput(BranchRecord, input);
+  yield* findIntent(project, record.intentId);
+  return { branches: [record], record };
+}), linkPull = (project, input) => gen2(function* () {
+  const record = yield* decodeInput(PullRecord, input);
+  yield* findIntent(project, record.intentId);
+  return { pulls: [record], record };
+}), branchesOf = (links, intentId) => [
+  ...new Set(links.branches.filter((record) => record.intentId === intentId).toSorted((a, b) => a.id < b.id ? -1 : 1).map((record) => record.branch))
+], pullsOf = (links, intentId) => {
+  const latest = new Map;
+  for (const record of links.pulls.filter((candidate) => candidate.intentId === intentId).toSorted((a, b) => a.id < b.id ? -1 : 1)) {
+    const base = record.base ?? latest.get(record.number)?.base;
+    latest.set(record.number, base === undefined ? record : { ...record, base });
+  }
+  return [...latest.values()].toSorted((a, b) => a.number - b.number);
+};
+var init_links = __esm(() => {
+  init_dist();
+  init_ids();
+  init_input();
+  init_primitives();
+  init_project();
+  BranchRecord = Struct({
+    id: BranchId,
+    intentId: IntentId,
+    branch: Text,
+    commit: Text,
+    committedAt: Timestamp
+  });
+  PullRecord = Struct({
+    id: PullId,
+    intentId: IntentId,
+    number: Int.check(isGreaterThanOrEqualTo2(1)),
+    url: Text,
+    branch: Text,
+    base: optionalKey2(Text),
+    created: Boolean3,
+    recordedAt: Timestamp
+  });
+});
+
+import { mkdir as mkdir9, readdir as readdir11, readFile as readFile8, rename as rename7, rm as rm13, rmdir as rmdir2 } from "fs/promises";
+import { dirname as dirname12, join as join29 } from "path";
+var entriesOf = (path) => io(path, () => readdir11(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([]))), moveFile = (from, to) => gen2(function* () {
+  if (!(yield* exists(to))) {
+    yield* io(to, () => mkdir9(dirname12(to), { recursive: true }));
+    yield* io(from, () => rename7(from, to));
+    return;
+  }
+  const [a, b] = yield* all2([io(from, () => readFile8(from)), io(to, () => readFile8(to))]);
+  if (!a.equals(b))
+    return yield* new CorruptRecord({
+      path: from,
+      reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
+    });
+  yield* io(from, () => rm13(from));
+}), moveFolder = (from, to) => gen2(function* () {
+  if (!(yield* exists(to))) {
+    yield* io(to, () => mkdir9(dirname12(to), { recursive: true }));
+    yield* io(from, () => rename7(from, to));
+    return;
+  }
+  for (const entry of yield* entriesOf(from))
+    yield* entry.isDirectory() ? moveFolder(join29(from, entry.name), join29(to, entry.name)) : moveFile(join29(from, entry.name), join29(to, entry.name));
+  yield* io(from, () => rmdir2(from));
+}), readable = (read) => read.pipe(catchIf2((error) => error._tag === "CorruptRecord", () => succeed6(undefined))), renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* () {
+  for (const file of yield* entriesOf(join29(folder, kind))) {
+    if (!file.isFile() || !file.name.endsWith(".json"))
+      continue;
+    const path = join29(folder, kind, file.name);
+    const record = yield* readable(readJson(schema, path));
+    if (record === undefined)
+      continue;
+    const move = moveOf(record);
+    if (path !== move.from || move.from === move.to)
+      continue;
+    yield* moveFile(move.from, move.to);
+    renamed.push(move);
+  }
+}), renameLegacyNames = (directory) => gen2(function* () {
+  const renamed = [];
+  const intentsFolder = join29(directory, "intents");
+  for (const entry of yield* entriesOf(intentsFolder)) {
+    if (!entry.isDirectory())
+      continue;
+    const folder = join29(intentsFolder, entry.name);
+    const intent = yield* readable(readJson(Intent, join29(folder, "intent.json")));
+    if (intent === undefined)
+      continue;
+    const current = intentFolder(directory, intent);
+    if (folder === legacyIntentFolder(directory, intent)) {
+      yield* moveFolder(folder, current);
+      renamed.push({ from: folder, to: current });
+    } else if (folder !== current)
+      continue;
+    yield* renameRecords(current, "assignments", Assignment, renamed, (record) => ({
+      from: legacyAssignmentFile(current, record),
+      to: assignmentFile(current, record)
+    }));
+    yield* renameRecords(current, "branches", BranchRecord, renamed, (record) => ({
+      from: legacyBranchFile(current, record),
+      to: branchFile(current, record)
+    }));
+    yield* renameRecords(current, "pulls", PullRecord, renamed, (record) => ({
+      from: legacyPullFile(current, record),
+      to: pullFile(current, record)
+    }));
+  }
+  return renamed;
+});
+var init_migration_names = __esm(() => {
+  init_dist();
+  init_assignment();
+  init_intent();
+  init_links();
+  init_errors();
+  init_files();
+  init_layout();
+});
+
+import { join as join30, relative as relative2, sep as sep4 } from "path";
+var globBelow = (folder, pattern, separator = sep4) => `${toPosix(folder, separator)}/${pattern}`, scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map5((paths) => paths.map((path) => toPosix(path)).toSorted()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([]))), requireLocation = (path, expected, legacy, old) => {
+  if (path === expected)
+    return void_3;
+  if (!old.includes(path))
+    return fail5(new CorruptRecord({ path, reason: `the record belongs in ${expected}` }));
+  legacy.seen = true;
+  return void_3;
+}, folderNames = (directory, intent) => ({
+  current: intentFolder(directory, intent),
+  old: legacyIntentFolder(directory, intent)
+}), READ_CONCURRENCY = 16, loadIntents = (directory, legacy) => gen2(function* () {
+  const read = yield* forEach2(yield* scan(directory, "intents/*/intent.json"), (file) => gen2(function* () {
+    const path = join30(directory, file);
+    const intent = yield* readJson(Intent, path);
+    if (intent === undefined)
+      return [];
+    const { current, old } = folderNames(directory, intent);
+    yield* requireLocation(path, join30(current, "intent.json"), legacy, [
+      join30(old, "intent.json")
+    ]);
+    return [intent];
+  }), { concurrency: READ_CONCURRENCY });
+  return read.flat();
+}), loadAssignments = (directory, relatives, intents, legacy) => gen2(function* () {
+  const read = yield* forEach2(relatives, (file) => gen2(function* () {
+    const path = join30(directory, file);
+    const assignment = yield* readJson(Assignment, path);
+    if (assignment === undefined)
+      return [];
+    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
+    if (intent === undefined)
+      return yield* new CorruptRecord({
+        path,
+        reason: `Intent ${assignment.intentId} does not exist`
+      });
+    const { current, old } = folderNames(directory, intent);
+    yield* requireLocation(path, assignmentFile(current, assignment), legacy, [
+      legacyAssignmentFile(current, assignment),
+      assignmentFile(old, assignment),
+      legacyAssignmentFile(old, assignment)
+    ]);
+    return [assignment];
+  }), { concurrency: READ_CONCURRENCY });
+  return read.flat();
+}), loadLinks = (directory, intents, legacy) => gen2(function* () {
+  const branches = [];
+  const pulls = [];
+  for (const intent of intents) {
+    const { current, old } = folderNames(directory, intent);
+    for (const folder of [current, old]) {
+      const prefix = relative2(directory, folder);
+      for (const file of yield* scan(directory, globBelow(prefix, "branches/*.json"))) {
+        const path = join30(directory, file);
+        const record = yield* readJson(BranchRecord, path);
+        if (record === undefined)
+          continue;
+        yield* requireLocation(path, branchFile(current, record), legacy, [
+          legacyBranchFile(current, record),
+          branchFile(old, record),
+          legacyBranchFile(old, record)
+        ]);
+        if (record.intentId !== intent.id)
+          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
+        branches.push(record);
+      }
+      for (const file of yield* scan(directory, globBelow(prefix, "pulls/*.json"))) {
+        const path = join30(directory, file);
+        const record = yield* readJson(PullRecord, path);
+        if (record === undefined)
+          continue;
+        yield* requireLocation(path, pullFile(current, record), legacy, [
+          legacyPullFile(current, record),
+          pullFile(old, record),
+          legacyPullFile(old, record)
+        ]);
+        if (record.intentId !== intent.id)
+          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
+        pulls.push(record);
+      }
+    }
+  }
+  return { branches, pulls };
+}), loadProject = (directory, legacy = { seen: false }) => gen2(function* () {
+  const intents = yield* loadIntents(directory, legacy);
+  const assignments = yield* loadAssignments(directory, yield* scan(directory, "intents/*/assignments/*.json"), intents, legacy);
+  return { intents, assignments };
+}), loadOpenProject = (directory, legacy = { seen: false }) => gen2(function* () {
+  const intents = (yield* loadIntents(directory, legacy)).filter((intent) => intent.state === "Open");
+  const relatives = yield* forEach2(intents, (intent) => {
+    const { current, old } = folderNames(directory, intent);
+    return forEach2([current, old], (folder) => scan(directory, globBelow(relative2(directory, folder), "assignments/*.json"))).pipe(map5((rows) => rows.flat()));
+  });
+  const assignments = yield* loadAssignments(directory, relatives.flat(), intents, legacy);
+  return { intents, assignments };
+}), withWorkTrees = (project, workTrees) => ({
+  ...project,
+  assignments: project.assignments.map((row) => {
+    const workTree = workTrees[row.id];
+    return row.state === "Running" && row.specialist !== undefined && workTree !== undefined ? { ...row, specialist: { ...row.specialist, workTree } } : row;
+  })
+}), withoutWorkTree = (row) => {
+  if (row.specialist?.workTree === undefined)
+    return row;
+  const { workTree: _workTree, ...specialist } = row.specialist;
+  return { ...row, specialist };
+}, nextWorkTrees = (current, changed) => {
+  const touched = new Map(changed.map((row) => [row.id, row.state === "Running" ? row.specialist?.workTree : undefined]));
+  const kept = Object.entries(current).flatMap(([id, workTree]) => {
+    const now = touched.has(id) ? touched.get(id) : workTree;
+    return now === undefined ? [] : [[id, now]];
+  });
+  const added = [...touched].filter(([id, workTree]) => workTree !== undefined && !(id in current));
+  return Object.fromEntries([...kept, ...added]);
+}, readOverlaid = (directory, load = loadProject, legacy = { seen: false }) => gen2(function* () {
+  const loaded = yield* load(directory, legacy);
+  const links = yield* loadLinks(directory, loaded.intents, legacy);
+  const local = yield* readLocal(directory);
+  const overlaid = yield* overlayLaunches(withWorkTrees(loaded, local.workTrees), local.specialists, yield* pendingLaunches(directory));
+  return {
+    snapshot: {
+      ...local,
+      specialists: overlaid.registry,
+      project: overlaid.project,
+      links
+    },
+    overlaid
+  };
+}), migrateNames = (directory, env, resolved) => uninterruptible2(gen2(function* () {
+  const renamed = yield* renameLegacyNames(directory);
+  if (renamed.length === 0)
+    return false;
+  yield* commitState(directory, env, `chore(state): rename ${renamed.length} records without their kind`, [], resolved);
+  return true;
+})), readSnapshot = (directory, load = loadProject) => gen2(function* () {
+  const legacy = { seen: false };
+  const { snapshot } = yield* readOverlaid(directory, load, legacy);
+  if (!legacy.seen)
+    return snapshot;
+  const patience = yield* deadlineIn(HOOK_WAIT_MS);
+  const migrated = yield* withStateLock(directory, migrateNames(directory, {}), patience).pipe(catchIf2((error) => error._tag === "StateLocked" || error._tag === "StateIo", () => succeed6(false)));
+  return migrated ? (yield* readOverlaid(directory, load)).snapshot : snapshot;
+}), retryCorrupt, readState = (directory) => readSnapshot(directory).pipe(retry2(retryCorrupt)), readOpenState = (directory) => readSnapshot(directory, loadOpenProject).pipe(retry2(retryCorrupt)), persist = (directory, snapshot, change) => gen2(function* () {
+  const { project } = snapshot;
+  const intents = [...change.intents ?? [], ...project.intents];
+  const files = [];
+  for (const intent of change.intents ?? [])
+    files.push({
+      path: intentFile(directory, intent),
+      content: yield* encodeJson(Intent, intent)
+    });
+  for (const assignment of change.assignments ?? []) {
+    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
+    if (intent === undefined)
+      return yield* new StateIo({
+        path: directory,
+        cause: `Assignment ${assignment.id} names unknown Intent ${assignment.intentId}`
+      });
+    files.push({
+      path: assignmentFile(intentFolder(directory, intent), assignment),
+      content: yield* encodeJson(Assignment, withoutWorkTree(assignment))
+    });
+  }
+  for (const record of change.branches ?? []) {
+    const intent = intents.find((candidate) => candidate.id === record.intentId);
+    if (intent === undefined)
+      return yield* new StateIo({
+        path: directory,
+        cause: `Branch record ${record.id} names unknown Intent ${record.intentId}`
+      });
+    files.push({
+      path: branchFile(intentFolder(directory, intent), record),
+      content: yield* encodeJson(BranchRecord, record)
+    });
+  }
+  for (const record of change.pulls ?? []) {
+    const intent = intents.find((candidate) => candidate.id === record.intentId);
+    if (intent === undefined)
+      return yield* new StateIo({
+        path: directory,
+        cause: `Pull request record ${record.id} names unknown Intent ${record.intentId}`
+      });
+    files.push({
+      path: pullFile(intentFolder(directory, intent), record),
+      content: yield* encodeJson(PullRecord, record)
+    });
+  }
+  const workTrees = nextWorkTrees(snapshot.workTrees, change.assignments ?? []);
+  files.push(...yield* encodeLocal(directory, {
+    ...change.activeIntent === undefined ? {} : { activeIntent: change.activeIntent },
+    ...change.registry === undefined ? {} : { specialists: change.registry },
+    ...JSON.stringify(workTrees) === JSON.stringify(snapshot.workTrees) ? {} : { workTrees }
+  }));
+  for (const file of files)
+    yield* commitFile(file.path, file.content);
+}), MAX_LISTED = 4, describe3 = (change) => {
+  const records = [
+    ...(change.intents ?? []).map((intent) => `intent ${intent.id}`),
+    ...(change.assignments ?? []).map((row) => `assignment ${row.id} ${row.state}`),
+    ...(change.branches ?? []).map((row) => `branch ${row.branch} of ${row.intentId}`),
+    ...(change.pulls ?? []).map((row) => `pull request ${row.number} of ${row.intentId}`)
+  ];
+  const shown = records.slice(0, MAX_LISTED).join(", ");
+  const more = records.length - MAX_LISTED;
+  return `chore(state): record ${records.length === 0 ? "state" : shown}${more > 0 ? ` and ${more} more` : ""}`;
+}, withLaunches = (change, snapshot, overlaid) => {
+  if (overlaid.recorded.length === 0)
+    return change;
+  const own = new Set((change.assignments ?? []).map((row) => row.id));
+  return {
+    ...change,
+    assignments: [
+      ...overlaid.recorded.filter((row) => !own.has(row.id)),
+      ...change.assignments ?? []
+    ],
+    registry: change.registry ?? snapshot.specialists
+  };
+}, updateState = (directory, transition, env = {}, patience = STATE_PATIENCE, resolved, after, authorize = void_3) => withStateLock(directory, gen2(function* () {
+  const legacy = { seen: false };
+  let read = yield* readOverlaid(directory, loadProject, legacy);
+  if (legacy.seen && (yield* migrateNames(directory, env, resolved)))
+    read = yield* readOverlaid(directory);
+  const { snapshot, overlaid } = read;
+  const result = yield* transition(snapshot);
+  const written = withLaunches(result, snapshot, overlaid);
+  yield* uninterruptible2(gen2(function* () {
+    yield* persist(directory, snapshot, written);
+    if (written.intents !== undefined || written.assignments !== undefined || written.branches !== undefined || written.pulls !== undefined)
+      yield* commitState(directory, env, describe3(written), [], resolved);
+    yield* discardLaunchNotes(directory, overlaid.seen);
+    yield* recordTouched(directory, env, result);
+    if (after !== undefined)
+      yield* after(result);
+  }));
+  return result;
+}), patience, authorize);
+var init_store = __esm(() => {
+  init_dist();
+  init_assignment();
+  init_intent();
+  init_links();
+  init_paths();
+  init_errors();
+  init_files();
+  init_launches();
+  init_layout();
+  init_local();
+  init_lock();
+  init_migration_names();
+  init_reminders();
+  init_scan();
+  init_tree();
+  retryCorrupt = {
+    schedule: spaced("25 millis"),
+    times: 3,
+    while: (error) => error._tag === "CorruptRecord"
+  };
+});
+
+var Unauthorized, requireCapability = (context, capability) => suspend2(() => context.authorize(capability) === true ? void_3 : fail5(new Unauthorized({ capability }))), NoActiveIntent, decode4 = (schema, input) => decodeInput(schema, input), withState = (context, capability, ensure, use) => gen2(function* () {
+  if (context.authorize(capability) !== true)
+    return yield* new Unauthorized({ capability });
+  const readOnly = [
+    "intent.show",
+    "intent.list",
+    "hillclimb.list",
+    "hillclimb.show",
+    "assignment.show",
+    "assignment.list",
+    "assignment.reports",
+    "plan",
+    "status",
+    "reconcile",
+    "handoff"
+  ].includes(capability);
+  const canInitialize = context.authorize("state.initialize") === true;
+  if (!canInitialize && !readOnly && ensure !== "peek")
+    return yield* new Unauthorized({ capability: "state.initialize" });
+  const authorizeInitialization = requireCapability(context, capability).pipe(andThen2(requireCapability(context, "state.initialize")));
+  const state = yield* resolveState(context.cwd, context.env, canInitialize ? ensure : "peek", capability !== "handoff", undefined, authorizeInitialization, () => context.authorize(capability) === true && context.authorize("state.initialize") === true);
+  const branch = readOnly && state.resolved?.mode === "branch" ? state.resolved.branch : undefined;
+  const before = branch === undefined ? undefined : yield* migrationReadCheckpoint(state.root, context.env, branch);
+  const result = yield* use({
+    root: state.root,
+    directory: state.directory,
+    resolved: state.resolved,
+    authorize: authorizeInitialization,
+    read: readState,
+    update: (transition, after) => updateState(state.directory, (snapshot) => gen2(function* () {
+      if (context.authorize(capability) !== true)
+        return yield* new Unauthorized({ capability });
+      const result = yield* transition(snapshot);
+      yield* requireCapability(context, capability);
+      return result;
+    }), context.env, undefined, state.resolved, after, authorizeInitialization)
+  }).pipe(provideService2(WorkTree, state.root), provideService2(Session, sessionOf(context.env)));
+  if (branch !== undefined && before !== undefined) {
+    const after = yield* migrationReadCheckpoint(state.root, context.env, branch);
+    if (before.common !== after.common || before.head !== after.head)
+      return yield* new StateIo({
+        path: state.directory,
+        cause: "state changed during the read; retry"
+      });
+  }
+  return result;
+}), openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id)), intentInUse = (snapshot) => {
+  const open = openIntents(snapshot);
+  return open.find((item) => item.id === snapshot.activeIntent) ?? open.find((item) => item.id === snapshot.sessionIntent) ?? (open.length === 1 ? open[0] : undefined);
+}, resolveIntent = (snapshot) => {
+  const chosen = intentInUse(snapshot);
+  return chosen === undefined ? fail5(new NoActiveIntent({
+    open: openIntents(snapshot).map(({ id, objective }) => ({
+      id,
+      objective: oneLine(objective)
+    }))
+  })) : succeed6(chosen);
+};
+var init_context = __esm(() => {
+  init_dist();
+  init_input();
+  init_errors();
+  init_local();
+  init_reminders();
+  init_store();
+  init_tree();
+  Unauthorized = class Unauthorized extends TaggedError2("Unauthorized") {
+    get message() {
+      return `The current host does not authorize ${this.capability}.`;
+    }
+  };
+  NoActiveIntent = class NoActiveIntent extends TaggedError2("NoActiveIntent") {
+    get message() {
+      return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map(({ id, objective }) => `${id} (${objective})`).join("; ")}`;
+    }
+  };
+});
+
+var CODEX_MEMBER_PROVIDER = "openai", reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : roleTask === "Worker.visual" ? "Reviewer.visual" : "Reviewer.code", rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask), memberLaunch = (config, member, target) => {
+  const key = rowOf(target);
+  const screens = target.role === "delegate" && target.screen === true;
+  switch (member) {
+    case "claude": {
+      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: TIER_EFFORTS.heavy } : (() => {
+        const route = routeFor(key);
+        return { model: route.model, effort: route.effort };
+      })();
+      return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
+    }
+    case "pi": {
+      const route = routeModel(config, key, { screen: screens });
+      return {
+        host: "pi",
+        provider: route.provider,
+        model: route.model,
+        effort: route.thinking,
+        profile: config.pi.profile ?? "normal"
+      };
+    }
+    case "codex": {
+      const row = screens ? screenRoute(CODEX_ROUTES[key]) : CODEX_ROUTES[key];
+      return {
+        host: "codex",
+        provider: CODEX_MEMBER_PROVIDER,
+        model: row.model,
+        effort: row.thinking,
+        profile: "normal"
+      };
+    }
+  }
+}, councilRows = (config, members, assignments) => members.flatMap(({ member, roles }) => roles.flatMap((role) => {
+  const row = (launch, assignment) => ({
+    member,
+    role,
+    ...assignment === undefined ? {} : { assignment },
+    provider: launch.provider,
+    model: launch.model,
+    effort: launch.effort
+  });
+  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask, screen }) => row(memberLaunch(config, member, { role, roleTask, screen }), id));
+})), councilReport = (config, statuses, assignments) => ({
+  members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
+  skipped: statuses.flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }])
+});
+var init_members = __esm(() => {
+  init_route();
+  init_routes();
+  init_provider();
+});
+
+var councilFor = (context, root, assignments) => gen2(function* () {
+  const { council } = context;
+  if (council === undefined)
+    return;
+  const config = yield* loadConfig({
+    projectDirectories: [stateDirectory(root)],
+    env: context.env
+  }).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  if (config === undefined || !config.council.enable)
+    return;
+  return councilReport(config, yield* council(config), assignments);
+});
+var init_council2 = __esm(() => {
+  init_dist();
+  init_load();
+  init_members();
+  init_layout();
+});
+
+import { readdir as readdir12 } from "fs/promises";
+import { dirname as dirname13, join as join31 } from "path";
 var AGY_PLUGIN = "holyagent", agyUserTarget = (env) => ({
   label: "Antigravity plugin",
-  folder: join30(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN)
+  folder: join31(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN)
 }), agyT3Targets = (env) => {
-  const root = join30(dirname13(t3SettingsFile(env)), "providers", "antigravity");
-  return io(root, () => readdir11(root, { withFileTypes: true })).pipe(catchIf2(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed6([])), map5((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => ({
+  const root = join31(dirname13(t3SettingsFile(env)), "providers", "antigravity");
+  return io(root, () => readdir12(root, { withFileTypes: true })).pipe(catchIf2(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed6([])), map5((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => ({
     label: `Antigravity plugin in T3 Code (${name.slice(0, 8)})`,
-    folder: join30(root, name, "config", "plugins", AGY_PLUGIN)
+    folder: join31(root, name, "config", "plugins", AGY_PLUGIN)
   })).toSorted((a, b) => a.folder.localeCompare(b.folder))));
 };
 var init_agy_folders = __esm(() => {
@@ -24710,8 +24835,8 @@ var init_agy_folders = __esm(() => {
   init_t3_settings();
 });
 
-import { join as join31 } from "path";
-var CodexProfile, codexProfileFile = (launched, env) => join31(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join31(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`), codexProfile = (launched, env) => readText(codexProfileFile(launched, env)), codexAgent = (route, env) => {
+import { join as join32 } from "path";
+var CodexProfile, codexProfileFile = (launched, env) => join32(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join32(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`), codexProfile = (launched, env) => readText(codexProfileFile(launched, env)), codexAgent = (route, env) => {
   const agent = launchedAgent("codex", route.baseAgent);
   const earlier = launchedAgent("codex", route.agent);
   return gen2(function* () {
@@ -24729,7 +24854,7 @@ var CodexProfile, codexProfileFile = (launched, env) => join31(firstNonEmpty2(na
   const earlier = launchedAgent("agy", route.agent);
   return gen2(function* () {
     const targets = [agyUserTarget(env), ...yield* agyT3Targets(env)];
-    const has = (name) => forEach2(targets, ({ folder }) => readText(join31(folder, "agents", `${name}.md`))).pipe(map5((texts) => texts.some((text) => text !== undefined)));
+    const has = (name) => forEach2(targets, ({ folder }) => readText(join32(folder, "agents", `${name}.md`))).pipe(map5((texts) => texts.some((text) => text !== undefined)));
     if ((yield* has(agent)) || !(yield* has(earlier)))
       return { agent };
     return {
@@ -24737,6 +24862,9 @@ var CodexProfile, codexProfileFile = (launched, env) => join31(firstNonEmpty2(na
       note: `This Antigravity plugin still has the agents of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup agy\` and start a new conversation to get it.`
     };
   }).pipe(orElseSucceed2(() => ({ agent })));
+}, readyForSpecialists = (providers, route, env) => {
+  const present = (path) => readText(path).pipe(map5((text) => text !== undefined));
+  return filter2(providers, ({ driver }) => (driver === T3_DRIVERS.agy ? agyT3Targets(env).pipe(flatMap2((targets) => forEach2(targets, ({ folder }) => present(join32(folder, "agents", `${launchedAgent("agy", route.baseAgent)}.md`)))), map5((found) => found.includes(true))) : driver === T3_DRIVERS.codex ? present(codexProfileFile(launchedAgent("codex", route.baseAgent), env)) : succeed6(true)).pipe(orElseSucceed2(() => false)));
 }, codexRoute = (launched, env) => gen2(function* () {
   const text = yield* codexProfile(launched, env);
   if (text === undefined)
@@ -24860,10 +24988,10 @@ var init_criterion_match = __esm(() => {
   STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
 });
 
-import { join as join32 } from "path";
+import { join as join33 } from "path";
 var ROLE_METHODS, methodLine = (roleTask, folder) => {
   const { always, when } = ROLE_METHODS[roleTask];
-  const path = (file) => join32(folder, `${file}.md`);
+  const path = (file) => join33(folder, `${file}.md`);
   if (always !== undefined)
     return `Method: read ${always.map(path).join(" and ")} together with your first calls.`;
   if (when !== undefined)
@@ -25049,7 +25177,7 @@ var init_journal = __esm(() => {
   };
 });
 
-import { basename as basename7, join as join33 } from "path";
+import { basename as basename7, join as join34 } from "path";
 var EVIDENCE_HEADING2, indentOf = (line) => line.length - line.trimStart().length, LIST_MARKER, evidenceEntries = (report) => {
   const lines = report.split(/\r?\n/);
   const heading = lines.findLastIndex((line) => EVIDENCE_HEADING2.test(line));
@@ -25234,7 +25362,7 @@ var EVIDENCE_HEADING2, indentOf = (line) => line.length - line.trimStart().lengt
   ...assignment.roleTask.startsWith("Reviewer.") ? section2(REQUESTED, requested) : [],
   ...section2("Scope", assignment.scope),
   ...section2("Constraints", assignment.constraints),
-  ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join33(workTree.root, path))),
+  ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join34(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   CI_RULE_LINE,
   ...assignment.criteria.length === 0 ? [] : [
@@ -25375,7 +25503,7 @@ var init_report = __esm(() => {
 
 import { readFile as readFile9, realpath as realpath6, rm as rm14, stat as stat8 } from "fs/promises";
 import { tmpdir as tmpdir4 } from "os";
-import { basename as basename8, resolve as resolve11 } from "path";
+import { basename as basename8, join as join35, resolve as resolve11 } from "path";
 var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now, servedGoal = (project, assignment) => gen2(function* () {
   const intent = yield* findIntent(project, assignment.intentId);
   return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
@@ -25420,14 +25548,34 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
       yield* validateResources(context, root, change.assignment);
     return change;
   })).pipe(map5(({ assignment }) => assignment)));
-}), dispatch2 = (context, input) => gen2(function* () {
+}), launchPlace = (context, places, role, asked) => {
+  if (asked === undefined) {
+    const best = role === undefined ? undefined : recommendedPlace(places, role);
+    return succeed6(best === undefined ? { launchHost: context.host, reason: "no plan has room for this work" } : { launchHost: best.place.host, ...best });
+  }
+  const place = places.find(({ name }) => name === asked);
+  if (place !== undefined)
+    return succeed6({ launchHost: place.host, place, reason: "you asked for it" });
+  const hosts = Object.keys(T3_DRIVERS);
+  const host = hosts.find((name) => name === asked);
+  return host === undefined ? fail5(new InvalidDraft({
+    message: `T3 Code has no provider ${asked} for this role. Use one of: ${[...new Set([...places.map(({ name }) => name), ...hosts])].join(", ")}`
+  })) : succeed6({ launchHost: host, reason: "you asked for it" });
+}, rulesElsewhere = (context, launchHost, place, agent, baseAgent) => {
+  if (launchHost === "codex")
+    return `Before it, read ${codexProfileFile(agent, context.env)}: its developer_instructions are your rules here.`;
+  if (launchHost === context.host)
+    return;
+  const own = launchedAgent(context.host, baseAgent).replace(/^holyagent:/, "");
+  const file = context.host === "codex" ? codexProfileFile(own, context.env) : context.agents === undefined ? undefined : join35(context.agents, `${own}.md`);
+  return file === undefined ? undefined : `Unless a hook already gave you the rules of ${agent}, read ${file} before it: they are your rules here, and those of a HolyAgent root are not.`;
+}, dispatch2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.dispatch, input);
   const inThread = inT3Thread(context.host, context.env);
   if (request.provider !== undefined && !inThread)
     return yield* new InvalidDraft({
       message: `provider picks where T3 Code runs the specialist, and this is no T3 Code thread. Dispatch the Assignment without provider`
     });
-  const launchHost = request.provider ?? context.host;
   const generated = yield* newId("assignment");
   const at = yield* now;
   return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, read, update }) => gen2(function* () {
@@ -25447,6 +25595,8 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
     const roleTask = "id" in request ? yield* read(directory).pipe(map5(({ project }) => project.assignments.find(({ id }) => id === request.id)?.roleTask), orElseSucceed2(() => {
       return;
     })) : request.roleTask;
+    const places = inThread && roleTask !== undefined ? t3Places(yield* readyForSpecialists(yield* t3Providers(context.env), routeFor(roleTask), context.env), roleTask, new Date(at)) : [];
+    const { launchHost, place, reason } = yield* launchPlace(context, places, roleTask, request.provider);
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir4()))));
     const asked = "workTree" in request ? request.workTree : undefined;
     const workTree = yield* requestedWorkTree(context, root, asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined));
@@ -25515,14 +25665,19 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
         yield* io(saved, () => rm14(saved, { force: true }));
       }
       const prompt = dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost));
+      const rules = inThread ? rulesElsewhere(context, launchHost, place, agent, role.baseAgent) : undefined;
       return {
         ...started,
         briefPath: path,
         workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
-        prompt: inThread && launchHost === "codex" ? `${prompt}
-Before it, read ${codexProfileFile(agent, context.env)}: its developer_instructions are your rules here.` : prompt,
+        prompt: rules === undefined ? prompt : `${prompt}
+${rules}`,
         agent,
-        target: inThread && launchHost !== "pi" ? yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env) : undefined,
+        target: inThread ? {
+          ...launchHost === "pi" ? {} : yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env),
+          ...place?.target
+        } : undefined,
+        ...places.length === 0 ? {} : { room: { places, chosen: place?.name, reason } },
         launch: inThread || pinsAgents(context.host) || context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
         ...note === undefined ? {} : { note }
       };
@@ -25747,6 +25902,7 @@ var init_assignment2 = __esm(() => {
   init_project();
   init_role();
   init_route();
+  init_t3_room();
   init_t3();
   init_lease();
   init_worktree();
@@ -25761,6 +25917,7 @@ var init_assignment2 = __esm(() => {
   init_local();
   init_operational();
   init_quota();
+  init_t3_providers();
   init_tree();
   init_claude_agent();
   init_context();
@@ -25776,7 +25933,7 @@ var init_assignment2 = __esm(() => {
   Reference2 = Struct({ id: AssignmentId });
   WorkTreeField = { workTree: optionalKey2(String6) };
   ProviderField = {
-    provider: optionalKey2(Literals(["claude", "codex", "agy"]))
+    provider: optionalKey2(String6)
   };
   schemas = {
     create: Draft,
@@ -26426,7 +26583,7 @@ var init_record2 = __esm(() => {
 });
 
 import { constants as constants9 } from "fs";
-import { join as join34, relative as relative3, sep as sep6 } from "path";
+import { join as join36, relative as relative3, sep as sep6 } from "path";
 var Created, MAX_BODY_BYTES, hasGitSegment = (path) => path.split(/[\\/]/).some((segment) => segment.toLowerCase() === ".git"), readBodyFile = (root, file) => {
   const refuse = (why) => new Usage({
     message: `--body-file ${file} ${why}`,
@@ -26439,7 +26596,7 @@ var Created, MAX_BODY_BYTES, hasGitSegment = (path) => path.split(/[\\/]/).some(
       return yield* refuse(`is not a project path (${problem})`);
     if (hasGitSegment(file))
       return yield* refuse("is inside .git");
-    const path = join34(root, toPosix(file));
+    const path = join36(root, toPosix(file));
     const resolve = io(path, () => fs.realpath(path));
     const real = yield* resolve.pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => fail5(refuse("does not exist"))));
     const base = yield* io(root, () => fs.realpath(root));
@@ -26717,7 +26874,7 @@ var init_context7 = __esm(() => {
   });
 });
 
-import { dirname as dirname14, isAbsolute as isAbsolute11, join as join35, relative as relative4, resolve as resolve12, sep as sep7 } from "path";
+import { dirname as dirname14, isAbsolute as isAbsolute11, join as join37, relative as relative4, resolve as resolve12, sep as sep7 } from "path";
 var SCOPES, within = (parent, child) => {
   const path = relative4(parent, child);
   return path === "" || path !== ".." && !path.startsWith(`..${sep7}`) && !isAbsolute11(path);
@@ -26752,7 +26909,7 @@ var init_scope = __esm(() => {
       return;
     const parts = relative4(cwd, file).split(sep7);
     for (let depth = 1;depth <= parts.length; depth++) {
-      const path = join35(cwd, ...parts.slice(0, depth));
+      const path = join37(cwd, ...parts.slice(0, depth));
       if (yield* isSymlink(path)) {
         return yield* new SetupFailure({
           message: `${path} is a symlink; refusing to ${action} through it in the ${scope} scope. Replace it with a real ${depth === parts.length ? "file" : "folder"} and run again`
@@ -26767,16 +26924,16 @@ var init_scope = __esm(() => {
     const named = top.exitCode === 0 && line !== "" ? resolve12(line) : undefined;
     const realTop = named === undefined ? undefined : yield* real(named);
     const realCwd = yield* real(cwd);
-    const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join35(named, ".git")));
+    const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join37(named, ".git")));
     const root = trusted ? named : cwd;
     const notice = trusted ? undefined : named === undefined ? `not inside a git repository; using ${cwd}` : `git names ${named} as the top-level, which is not the current directory or an ancestor holding a .git entry; using ${cwd}`;
-    return { folder: join35(root, ".claude"), root, trusted, notice };
+    return { folder: join37(root, ".claude"), root, trusted, notice };
   });
   settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
     if (scope === "user")
       return { file: userFiles(env).settings };
     const { folder, notice } = yield* claudeFolder(cwd);
-    const file = join35(folder, fileName(scope));
+    const file = join37(folder, fileName(scope));
     for (const path of [folder, file]) {
       if (yield* isSymlink(path)) {
         return yield* new SetupFailure({
@@ -26789,7 +26946,7 @@ var init_scope = __esm(() => {
   projectRoots = fn2("projectRoots")(function* (cwd) {
     const roots = [resolve12(cwd)];
     for (let folder = resolve12(cwd);; folder = dirname14(folder)) {
-      if (yield* present2(join35(folder, ".git"))) {
+      if (yield* present2(join37(folder, ".git"))) {
         if (folder !== roots[0])
           roots.push(folder);
         break;
@@ -26802,8 +26959,8 @@ var init_scope = __esm(() => {
   projectSettingsFiles = fn2("projectSettingsFiles")(function* (cwd) {
     const roots = yield* projectRoots(cwd);
     return roots.flatMap((root) => [
-      join35(root, ".claude", "settings.json"),
-      join35(root, ".claude", "settings.local.json")
+      join37(root, ".claude", "settings.json"),
+      join37(root, ".claude", "settings.local.json")
     ]);
   });
   enablement = fn2("enablement")(function* (folder, file) {
@@ -26834,7 +26991,7 @@ var init_scope = __esm(() => {
     const own = yield* identity3(file);
     if (own !== undefined) {
       for (const entry of tracked) {
-        if ((yield* identity3(join35(root, entry))) === own)
+        if ((yield* identity3(join37(root, entry))) === own)
           return "git tracks it";
       }
     }
@@ -26846,7 +27003,7 @@ var init_scope = __esm(() => {
         if (component === folderName || seen.has(component))
           continue;
         seen.add(component);
-        if ((yield* identity3(join35(root, component))) === home)
+        if ((yield* identity3(join37(root, component))) === home)
           return `git tracks ${component} as ${folderName}`;
       }
     }
@@ -26859,8 +27016,8 @@ var init_scope = __esm(() => {
   });
   installedScope = fn2("installedScope")(function* (cwd) {
     const { folder, root, trusted } = yield* claudeFolder(cwd);
-    const local = join35(folder, fileName("local"));
-    const project = join35(folder, fileName("project"));
+    const local = join37(folder, fileName("local"));
+    const project = join37(folder, fileName("project"));
     const notices = [];
     const found = yield* enablement(folder, local);
     if (found === "enabled") {
@@ -26884,7 +27041,7 @@ var init_scope = __esm(() => {
   });
 });
 
-import { join as join36 } from "path";
+import { join as join38 } from "path";
 var INTEGRATION_LABELS, integrationSwitch = (integration) => `${integration}.enable`, switchOf = (path) => INTEGRATIONS.find((integration) => integrationSwitch(integration) === path), Switch, SwitchesFile, writtenIn = (path, integration) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.readFile(path, "utf8"))), flatMap2((text) => decodeUnknownEffect2(SwitchesFile)(text).pipe(map5((file) => file[integration]?.enable), orElseSucceed2(() => {
   return;
 }), map5((value) => ({ read: true, value })))), orElseSucceed2(() => ({ read: false, value: undefined }))), integrationEnabled = (env, integration, options = {}) => gen2(function* () {
@@ -26894,7 +27051,7 @@ var INTEGRATION_LABELS, integrationSwitch = (integration) => `${integration}.ena
   if (user === false)
     return false;
   for (const root of yield* projectRoots(options.cwd ?? process.cwd())) {
-    const project = yield* writtenIn(join36(stateDirectory(root), CONFIG_FILE), integration);
+    const project = yield* writtenIn(join38(stateDirectory(root), CONFIG_FILE), integration);
     if (project.read)
       return project.value ?? user ?? true;
   }
@@ -26947,7 +27104,7 @@ var init_tools = __esm(() => {
   INSPECTING = new Set(["visual", "inspector"]);
 });
 
-import { join as join37, resolve as resolve13 } from "path";
+import { join as join39, resolve as resolve13 } from "path";
 var PACKAGE_DEFAULTS, valueAt3 = (node, path) => path.reduce((current, key) => isJsonObject(current) ? current[key] : undefined, node), leaves2 = (content, prefix = []) => Object.entries(content).flatMap(([key, child]) => isJsonObject(child) ? leaves2(child, [...prefix, key]) : [{ path: [...prefix, key], value: child }]), KNOWN_FILES, AGENT_PREFIX = "~/.pi/agent/", PI_PREFIX = "~/.pi/", KIMI_SETTINGS, kimiRegionDefault = (env, scope, config) => scope === "user" && config.pi.enable && config.pi.providers?.includes("kimi-coding-global") === true && firstNonEmpty2(env["KIMI_CODE_REGION"], env["KIMI_CODE_BASE_URL"], env["KIMI_BASE_URL"], env["KIMI_CODE_OAUTH_HOST"], env["KIMI_OAUTH_HOST"]) === undefined, locate2 = (env, cwd, scope, logical) => {
   const project = scope !== "user";
   const home = homeDirectory2(env);
@@ -26957,20 +27114,20 @@ var PACKAGE_DEFAULTS, valueAt3 = (node, path) => path.reduce((current, key) => i
     const explicit = firstNonEmpty2(env["BILI_CONFIG_FILE"]);
     if (explicit !== undefined)
       return resolve13(cwd, explicit);
-    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join37(home, ".config");
-    return join37(base, "billion-context", "billion-context.json");
+    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join39(home, ".config");
+    return join39(base, "billion-context", "billion-context.json");
   }
   if (logical === PI_FFF_FILE)
-    return project ? undefined : join37(piAgentDirectory(env, cwd), "pi-fff.json");
+    return project ? undefined : join39(piAgentDirectory(env, cwd), "pi-fff.json");
   if (logical.startsWith(AGENT_PREFIX)) {
     const name = logical.slice(AGENT_PREFIX.length);
-    return project ? join37(cwd, ".pi", name) : join37(piAgentDirectory(env, cwd), name);
+    return project ? join39(cwd, ".pi", name) : join39(piAgentDirectory(env, cwd), name);
   }
   if (logical.startsWith(PI_PREFIX)) {
     const name = logical.slice(PI_PREFIX.length);
-    return project ? join37(cwd, ".pi", name) : join37(home, ".pi", name);
+    return project ? join39(cwd, ".pi", name) : join39(home, ".pi", name);
   }
-  return project || !logical.startsWith("~/") ? undefined : join37(home, logical.slice(2));
+  return project || !logical.startsWith("~/") ? undefined : join39(home, logical.slice(2));
 }, keyName = ({ path }) => path.join("."), inPair = (leaf) => ROOT_MODEL_PAIR.includes(keyName(leaf)), planFor = (env, cwd, scope, config, form) => {
   const byFile = new Map;
   for (const patch of toolSettings(config, undefined, form)) {
@@ -27234,7 +27391,7 @@ var init_pi_settings = __esm(() => {
   });
 });
 
-import { join as join38 } from "path";
+import { join as join40 } from "path";
 var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, ""), bunxRootPattern, isBunxPackageRoot = (root) => bunxRootPattern.test(portable(root)), bunxReleaseChannel = (env, roots) => {
   if (env.npm_command !== "exec" || !/(?:^|\/)bunx?(?:\.exe)?$/i.test(portable(env.npm_execpath ?? "")))
     return;
@@ -27250,7 +27407,7 @@ var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, ""), bunxR
     return "bunx";
   if (/\/installs\/npm-holyagent\/[^/]+\/(?:lib\/)?node_modules\/holyagent$/i.test(path))
     return "mise";
-  const bun = portable(env.BUN_INSTALL ?? join38(homeDirectory2(env), ".bun"));
+  const bun = portable(env.BUN_INSTALL ?? join40(homeDirectory2(env), ".bun"));
   if (path === `${bun}/install/global/node_modules/holyagent`)
     return "bunx";
   if (isNpmExecPackageRoot(path))
@@ -27317,8 +27474,8 @@ var init_browser_use = __esm(() => {
   });
 });
 
-import { join as join39 } from "path";
-var capabilityConfigFile = (env, cwd, scope) => scope === "user" ? userConfigFile(env) : join39(stateDirectory(cwd), CONFIG_FILE), objectAt = (parent, key, file, path) => {
+import { join as join41 } from "path";
+var capabilityConfigFile = (env, cwd, scope) => scope === "user" ? userConfigFile(env) : join41(stateDirectory(cwd), CONFIG_FILE), objectAt = (parent, key, file, path) => {
   const value = parent[key];
   if (value === undefined)
     return succeed6({});
@@ -27460,7 +27617,7 @@ var init_cloud_plugin = __esm(() => {
 
 import { lstat as lstat10, mkdir as mkdir10, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm16 } from "fs/promises";
 import { tmpdir as tmpdir5 } from "os";
-import { delimiter as delimiter2, dirname as dirname15, isAbsolute as isAbsolute12, join as join40, posix as posix8, relative as relative5, win32 as win3212 } from "path";
+import { delimiter as delimiter2, dirname as dirname15, isAbsolute as isAbsolute12, join as join42, posix as posix8, relative as relative5, win32 as win3212 } from "path";
 var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactjs/react.dev", docsQuestion = "React useState initial state", props, Library, Libraries, InfoSnippet, Code, CodeSnippet, Docs, Context7ProbeTransport, outputLimit2, output = (stream) => tryPromise2(async () => {
   const reader = stream.getReader();
   const chunks = [];
@@ -27542,13 +27699,13 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
     NO_COLOR: "1",
     ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
   };
-}, inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join40(tmpdir5(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm16(directory, { recursive: true, force: true })).pipe(ignore2)), createManagedPrefix = async (prefix) => {
+}, inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join42(tmpdir5(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm16(directory, { recursive: true, force: true })).pipe(ignore2)), createManagedPrefix = async (prefix) => {
   const tools = dirname15(prefix);
   const state = dirname15(tools);
   const root = dirname15(state);
   const pathApi = process.platform === "win32" ? win3212 : posix8;
   const physical = await realpath7(root);
-  if (!isOutsideToolCheckouts(pathApi, [prefix, join40(physical, relative5(root, prefix))]))
+  if (!isOutsideToolCheckouts(pathApi, [prefix, join42(physical, relative5(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
   for (const directory of [state, tools]) {
     await mkdir10(directory, { mode: 448 }).catch((error) => {
@@ -27683,7 +27840,7 @@ var init_ctx7_anonymous = __esm(() => {
 });
 
 import { createHash as createHash10, randomUUID as randomUUID4 } from "crypto";
-import { basename as basename9, dirname as dirname16, isAbsolute as isAbsolute13, join as join41, relative as relative6, resolve as resolve14 } from "path";
+import { basename as basename9, dirname as dirname16, isAbsolute as isAbsolute13, join as join43, relative as relative6, resolve as resolve14 } from "path";
 var MANAGED_NAMES, staleManagedNames = (listed, wanted, managed = MANAGED_NAMES) => {
   const wantedNames = new Set(wanted.map((source) => parseNpmSource(source)?.name));
   return [
@@ -27702,7 +27859,7 @@ var MANAGED_NAMES, staleManagedNames = (listed, wanted, managed = MANAGED_NAMES)
   if (source === "~" || /^~[/\\]/.test(source))
     return resolve14(homeDirectory2(env), source.slice(2));
   return resolve14(dirname16(file), source);
-}, sourcePackageRoot = (path) => basename9(path) === "holyagent.js" && basename9(dirname16(path)) === "extensions" ? dirname16(dirname16(path)) : path, localHolyagentPackageAt = (path) => readJsonObject(join41(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false)), matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative6(target.physical, physical) === "", exactHolyagentPin, registration, channelReport, entrySource = (entry) => isJsonObject(entry) ? entry.source : entry, PiRegistrationReview, registrationEntry = (settings, source) => {
+}, sourcePackageRoot = (path) => basename9(path) === "holyagent.js" && basename9(dirname16(path)) === "extensions" ? dirname16(dirname16(path)) : path, localHolyagentPackageAt = (path) => readJsonObject(join43(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false)), matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative6(target.physical, physical) === "", exactHolyagentPin, registration, channelReport, entrySource = (entry) => isJsonObject(entry) ? entry.source : entry, PiRegistrationReview, registrationEntry = (settings, source) => {
   if (!Array.isArray(settings.packages))
     return;
   const matching = settings.packages.filter((entry) => entrySource(entry) === source);
@@ -27749,8 +27906,8 @@ var init_pi_install = __esm(() => {
     const physical = yield* realPath(root);
     if (physical === undefined || !installedLayout(physical))
       return yield* invalid;
-    const manifest = yield* readJsonObject(join41(root, "package.json"));
-    if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join41(root, "extensions", "holyagent.js"))))
+    const manifest = yield* readJsonObject(join43(root, "package.json"));
+    if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join43(root, "extensions", "holyagent.js"))))
       return yield* invalid;
     return { root, physical, version: String(manifest.version) };
   });
@@ -27789,7 +27946,7 @@ var init_pi_install = __esm(() => {
     return listedIn === undefined ? { target, running } : { listedIn, running };
   });
   channelReport = fn2("piReleaseChannelReport")(function* (file, source, setupVersion) {
-    const installed = yield* readJsonObject(join41(dirname16(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
+    const installed = yield* readJsonObject(join43(dirname16(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
     const manifest = getOrUndefined(installed);
     const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
     return [
@@ -30656,7 +30813,7 @@ var init_dist3 = __esm(() => {
   NUMERIC_LIKE_PATTERN = /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i;
 });
 
-import { join as join42 } from "path";
+import { join as join44 } from "path";
 var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " ").trim(), strings, optionalStrings, HolyclaudeIntent, HolyclaudeAssignment, CodexIntentState, codexIntentFields, HolycodexIntent, _compatibility, legacyIntentFields, HolycodexIntentV0, CodexInvocation, HolycodexAssignment, parseText = (format, text) => try_2({
   try: () => format === "json" ? JSON.parse(text) : decode5(text, { strict: true }),
   catch: (cause) => `not valid ${format === "json" ? "JSON" : "TOON"}: ${String(cause)}`
@@ -30670,7 +30827,7 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
     folders.set(folder, [...folders.get(folder) ?? [], path.slice(slash + 1)]);
   }
   return folders;
-}, convertibleFolders = (source, files) => byFolder(source === "holyclaude" ? files.filter((path) => path.startsWith("intents/")).map((path) => path.slice(8)) : files.filter((path) => !path.startsWith("."))), legacyFoldersWithState = (root) => filter2(["holyclaude", "holycodex"], (source) => listFiles(join42(root, LEGACY_FOLDERS[source])).pipe(map5((files) => convertibleFolders(source, files).size > 0))).pipe(map5((sources) => sources.map((source) => LEGACY_FOLDERS[source]))), isoOf = (millis) => {
+}, convertibleFolders = (source, files) => byFolder(source === "holyclaude" ? files.filter((path) => path.startsWith("intents/")).map((path) => path.slice(8)) : files.filter((path) => !path.startsWith("."))), legacyFoldersWithState = (root) => filter2(["holyclaude", "holycodex"], (source) => listFiles(join44(root, LEGACY_FOLDERS[source])).pipe(map5((files) => convertibleFolders(source, files).size > 0))).pipe(map5((sources) => sources.map((source) => LEGACY_FOLDERS[source]))), isoOf = (millis) => {
   const date = new Date(millis);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }, EPOCH, idTime = (id) => {
@@ -30775,13 +30932,13 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
   return { value: assignment };
 }, gatherHolyclaude = (root, directory) => gen2(function* () {
   const folderName = LEGACY_FOLDERS.holyclaude;
-  const legacy = join42(root, folderName);
+  const legacy = join44(root, folderName);
   const intents = convertibleFolders("holyclaude", yield* listFiles(legacy));
   if (intents.size === 0)
     return;
   const state = collector("holyclaude");
   for (const [folder, inside] of intents) {
-    const base = join42(legacy, "intents", folder);
+    const base = join44(legacy, "intents", folder);
     const shown = (relative) => `${folderName}/intents/${folder}/${relative}`;
     if (!inside.includes("intent.json")) {
       unconvertible(state, shown("").slice(0, -1), "the folder has no intent.json");
@@ -30789,7 +30946,7 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
     }
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.json$/.test(path));
     const notes = inside.filter((path) => path !== "intent.json" && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join42(base, "intent.json"));
+    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join44(base, "intent.json"));
     const intent = yield* intentRecord(directory, shown("intent.json"), "problem" in read ? read : holyclaudeIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.json"), intent.problem);
@@ -30800,10 +30957,10 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join42(base, path), to: join42(target, path) });
+      state.notes.push({ from: join44(base, path), to: join44(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join42(base, path));
+      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join44(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (assignment.value.intent_id !== intent.value.intent.id)
@@ -30893,13 +31050,13 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
   return { value: assignment };
 }, TRANSACTION_FILE = ".holycodex-transaction.toon", gatherHolycodex = (root, directory) => gen2(function* () {
   const folderName = LEGACY_FOLDERS.holycodex;
-  const legacy = join42(root, folderName);
+  const legacy = join44(root, folderName);
   const folders = convertibleFolders("holycodex", yield* listFiles(legacy));
   if (folders.size === 0)
     return;
   const state = collector("holycodex");
   for (const [folder, inside] of folders) {
-    const base = join42(legacy, folder);
+    const base = join44(legacy, folder);
     const shown = (relative) => `${folderName}/${folder}/${relative}`;
     if (!inside.includes("intent.toon")) {
       unconvertible(state, `${folderName}/${folder}`, "the folder has no intent.toon");
@@ -30913,7 +31070,7 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
       });
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.toon$/.test(path));
     const notes = inside.filter((path) => path !== "intent.toon" && path !== TRANSACTION_FILE && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && "schema_version" in raw && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join42(base, "intent.toon"));
+    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && "schema_version" in raw && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join44(base, "intent.toon"));
     const intent = yield* intentRecord(directory, shown("intent.toon"), "problem" in read ? read : holycodexIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.toon"), intent.problem);
@@ -30924,10 +31081,10 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join42(base, path), to: join42(target, path) });
+      state.notes.push({ from: join44(base, path), to: join44(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join42(base, path));
+      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join44(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (mapId("intent", assignment.value.intent_id) !== intent.value.intent.id)
@@ -31127,8 +31284,8 @@ var init_legacy = __esm(() => {
   };
 });
 
-import { copyFile as copyFile2, mkdir as mkdir11, readdir as readdir12 } from "fs/promises";
-import { dirname as dirname17, join as join43, relative as relative7 } from "path";
+import { copyFile as copyFile2, mkdir as mkdir11, readdir as readdir13 } from "fs/promises";
+import { dirname as dirname17, join as join45, relative as relative7 } from "path";
 var NothingToMigrate, MigrationRefused, MigrationUnverified, countsOf = (gathered) => ({
   intents: gathered.records.filter((record) => record.kind === "intent").length,
   assignments: gathered.records.filter((record) => record.kind === "assignment").length,
@@ -31188,10 +31345,10 @@ var NothingToMigrate, MigrationRefused, MigrationUnverified, countsOf = (gathere
   if (output.code === 0 || output.code === 1)
     return new TextDecoder().decode(output.stdout).split(`
 `).filter((line) => line !== "").toSorted();
-  const names = yield* io(root, () => readdir12(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
+  const names = yield* io(root, () => readdir13(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
   const hits = [];
   for (const name of names.toSorted()) {
-    const text = yield* readText(join43(root, name));
+    const text = yield* readText(join45(root, name));
     if (text !== undefined && folders.some((folder) => text.includes(folder)))
       hits.push(name);
   }
@@ -31262,7 +31419,7 @@ var init_migrate = __esm(() => {
   schema = Struct({ dryRun: optionalKey2(Boolean3) });
 });
 
-import { join as join44 } from "path";
+import { join as join46 } from "path";
 var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (path) => readText(path).pipe(flatMap2((text) => text === undefined ? succeed6(false) : decodeUnknownEffect2(fromJsonString2(WorkflowSettings))(text).pipe(map5((value) => value.disableWorkflows === true || value.enableWorkflows === false))), orElseSucceed2(() => false)), screenForm = (env) => {
   const ci = setting(env.CI)?.toLowerCase();
   const inCi = ci !== undefined && !["0", "false", "no", "off"].includes(ci);
@@ -31287,9 +31444,9 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
     return false;
   const claudeDir = claudeConfigDirectory(env);
   return !(yield* forEach2([
-    join44(claudeDir, "settings.json"),
-    join44(root, ".claude", "settings.json"),
-    join44(root, ".claude", "settings.local.json")
+    join46(claudeDir, "settings.json"),
+    join46(root, ".claude", "settings.json"),
+    join46(root, ".claude", "settings.local.json")
   ], disables)).includes(true);
 }), executionConfig = (options, root) => gen2(function* () {
   const { env, host } = options;
@@ -31321,7 +31478,8 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
     ...options.piModels === undefined ? {} : { piModels: options.piModels },
     ...options.council === undefined ? {} : { council: options.council },
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass },
-    ...options.methods === undefined ? {} : { methods: options.methods }
+    ...options.methods === undefined ? {} : { methods: options.methods },
+    ...options.agents === undefined ? {} : { agents: options.agents }
   };
 });
 var init_construct = __esm(() => {
@@ -31847,13 +32005,13 @@ var init_eligibility = __esm(() => {
 });
 
 import { appendFile } from "fs/promises";
-import { dirname as dirname19, join as join46 } from "path";
+import { dirname as dirname19, join as join48 } from "path";
 var claudeRootOf = (call) => gen2(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
   const root = dirname19(dirname19(mainScript()));
-  const present = yield* promise2(() => fileExists2(join46(root, "agents", "holyagent.md")));
+  const present = yield* promise2(() => fileExists2(join48(root, "agents", "holyagent.md")));
   return present ? root : undefined;
 }), putOnPath = (env) => {
   const { CLAUDE_PLUGIN_ROOT: root, CLAUDE_ENV_FILE: file } = env;
@@ -31867,8 +32025,8 @@ var claudeRootOf = (call) => gen2(function* () {
   const root = yield* claudeRootOf(call);
   if (root === undefined)
     return;
-  const folder = join46(root, "skills", "methods", "references");
-  const present = yield* promise2(() => fileExists2(join46(folder, "reviewing.md")));
+  const folder = join48(root, "skills", "methods", "references");
+  const present = yield* promise2(() => fileExists2(join48(folder, "reviewing.md")));
   return present ? folder : undefined;
 });
 var init_plugin_root = __esm(() => {
@@ -31929,7 +32087,7 @@ class Streamed {
 
 import { mkdir as mkdir13, mkdtemp as mkdtemp5, rm as rm19 } from "fs/promises";
 import { tmpdir as tmpdir7 } from "os";
-import { join as join48 } from "path";
+import { join as join51 } from "path";
 var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS = 3000, FOLDERS, chromiumArguments = (profile, sandbox) => [
   "--headless=new",
   "--remote-debugging-port=0",
@@ -31970,9 +32128,9 @@ var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS 
     return yield* failed3(`no Chromium was found; ${options.chromiumFix}`);
   const base = yield* acquireRelease2(host.temporaryDirectory("holyagent-browser-"), (path) => host.removeDirectory(path));
   const folders = {
-    profile: join48(base, FOLDERS.profile),
-    config: join48(base, FOLDERS.config),
-    harness: join48(base, FOLDERS.harness)
+    profile: join51(base, FOLDERS.profile),
+    config: join51(base, FOLDERS.config),
+    harness: join51(base, FOLDERS.harness)
   };
   for (const folder of Object.values(folders))
     yield* host.makeDirectory(folder);
@@ -32082,12 +32240,12 @@ var init_browser_launch = __esm(() => {
       },
       catch: (cause) => failed3(`cannot start ${spec.command}: ${reason(cause)}`)
     }),
-    devToolsPort: (profile) => tryPromise2(() => readText3(join48(profile, "DevToolsActivePort"))).pipe(map5(parseDevToolsActivePort), orElseSucceed2(() => {
+    devToolsPort: (profile) => tryPromise2(() => readText3(join51(profile, "DevToolsActivePort"))).pipe(map5(parseDevToolsActivePort), orElseSucceed2(() => {
       return;
     })),
     answers: (url) => tryPromise2(() => fetch(url, { signal: AbortSignal.timeout(1000) })).pipe(map5((response) => response.ok), orElseSucceed2(() => false)),
     temporaryDirectory: (prefix) => tryPromise2({
-      try: () => mkdtemp5(join48(tmpdir7(), prefix)),
+      try: () => mkdtemp5(join51(tmpdir7(), prefix)),
       catch: (cause) => failed3(`cannot create a temporary directory: ${reason(cause)}`)
     }),
     makeDirectory: (path) => tryPromise2({
@@ -32175,7 +32333,7 @@ var init_check = __esm(() => {
 });
 
 import { existsSync as existsSync4, readdirSync as readdirSync4, readFileSync as readFileSync3, statSync as statSync4 } from "fs";
-import { basename as basename12, dirname as dirname21, join as join52 } from "path";
+import { basename as basename12, dirname as dirname21, join as join55 } from "path";
 var PLUGIN_VERSION_FILE = "scripts/version.txt", REPLACED_FILE = ".orphaned_at", FOLDER, isCopyFolder = (text) => FOLDER.test(text), cachePlace = (root) => {
   if (root === undefined || root === "")
     return;
@@ -32189,18 +32347,18 @@ var PLUGIN_VERSION_FILE = "scripts/version.txt", REPLACED_FILE = ".orphaned_at",
     plugin: basename12(plugin),
     folder
   } : undefined;
-}, versionIn = (text) => releaseCore(text) === undefined ? undefined : text, pluginVersion = (root) => try_2(() => readFileSync3(join52(root, PLUGIN_VERSION_FILE), "utf8").trim()).pipe(map5(versionIn), orElseSucceed2(() => {
+}, versionIn = (text) => releaseCore(text) === undefined ? undefined : text, pluginVersion = (root) => try_2(() => readFileSync3(join55(root, PLUGIN_VERSION_FILE), "utf8").trim()).pipe(map5(versionIn), orElseSucceed2(() => {
   return;
-})), pluginCopy = (parent, folder) => pluginVersion(join52(parent, folder)).pipe(map5((said) => said ?? versionIn(folder)), map5((version) => version === undefined ? { folder } : { folder, version })), copyName = ({ folder, version }) => version === undefined || version === folder ? folder : `${version} (${folder})`, installedCopy = (root) => {
+})), pluginCopy = (parent, folder) => pluginVersion(join55(parent, folder)).pipe(map5((said) => said ?? versionIn(folder)), map5((version) => version === undefined ? { folder } : { folder, version })), copyName = ({ folder, version }) => version === undefined || version === folder ? folder : `${version} (${folder})`, installedCopy = (root) => {
   const place = cachePlace(root);
   if (root === undefined || place === undefined)
     return succeed6(undefined);
   const parent = dirname21(root);
-  const replaced = (folder) => existsSync4(join52(parent, folder, REPLACED_FILE));
+  const replaced = (folder) => existsSync4(join55(parent, folder, REPLACED_FILE));
   return try_2(() => {
     if (!replaced(place.folder))
       return place.folder;
-    return readdirSync4(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory() && isCopyFolder(entry.name) && !replaced(entry.name)).map(({ name }) => ({ name, at: statSync4(join52(parent, name)).mtimeMs })).toSorted((a, b) => b.at - a.at)[0]?.name;
+    return readdirSync4(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory() && isCopyFolder(entry.name) && !replaced(entry.name)).map(({ name }) => ({ name, at: statSync4(join55(parent, name)).mtimeMs })).toSorted((a, b) => b.at - a.at)[0]?.name;
   }).pipe(flatMap2((folder) => folder === undefined ? succeed6(undefined) : pluginCopy(parent, folder)), orElseSucceed2(() => {
     return;
   }));
@@ -32212,8 +32370,8 @@ var init_plugin_copy = __esm(() => {
 });
 
 import { readFileSync as readFileSync4 } from "fs";
-import { dirname as dirname22, join as join53 } from "path";
-var MAX_LINES = 3, MAX_LINE = 200, CloudRun, decodeRun, cloudRunFile = (env) => join53(dirname22(userConfigFile(env)), "cloud-setup.json"), tidy = (line) => {
+import { dirname as dirname22, join as join56 } from "path";
+var MAX_LINES = 3, MAX_LINE = 200, CloudRun, decodeRun, cloudRunFile = (env) => join56(dirname22(userConfigFile(env)), "cloud-setup.json"), tidy = (line) => {
   const flat = line.replace(/\p{Cc}+/gu, " ").replace(/\s+/g, " ").trim();
   return flat.length > MAX_LINE ? `${flat.slice(0, MAX_LINE - 1)}\u2026` : flat;
 }, recordCloudRun = (env, version, lines) => savedChannel(env).pipe(flatMap2((channel) => {
@@ -32283,7 +32441,7 @@ var init_cloud_run = __esm(() => {
 });
 
 import { existsSync as existsSync5, readFileSync as readFileSync5 } from "fs";
-import { join as join54, sep as sep8 } from "path";
+import { join as join57, sep as sep8 } from "path";
 var HOLYAGENT = "holyagent", REMOTE_WAIT = "10 seconds", Install, Installed2, Marketplaces, Marketplace, read2 = (file, schema) => try_2(() => readFileSync5(file, "utf8")).pipe(map5((text) => getOrUndefined(decodeUnknownOption2(schema)(text))), orElseSucceed2(() => {
   return;
 })), installOf = (installs, root, cwd) => installs.find(({ installPath }) => installPath === root) ?? installs.find(({ scope }) => scope === "user") ?? installs.find(({ projectPath }) => projectPath !== undefined && (cwd === projectPath || cwd.startsWith(`${projectPath}${sep8}`))), listed = (stdout) => {
@@ -32293,16 +32451,16 @@ var HOLYAGENT = "holyagent", REMOTE_WAIT = "10 seconds", Install, Installed2, Ma
   return at((name) => name.startsWith("refs/heads/")) ?? at((name) => name.endsWith("^{}")) ?? at((name) => name.startsWith("refs/tags/") || name === "HEAD");
 }, pluginChannel = (env, options) => gen2(function* () {
   const place = cachePlace(options.root);
-  const plugins = place?.plugins ?? firstNonEmpty2(env.CLAUDE_CODE_PLUGIN_CACHE_DIR) ?? join54(claudeConfigDirectory(env), "plugins");
+  const plugins = place?.plugins ?? firstNonEmpty2(env.CLAUDE_CODE_PLUGIN_CACHE_DIR) ?? join57(claudeConfigDirectory(env), "plugins");
   const marketplace = place?.marketplace ?? HOLYAGENT;
   const plugin = place?.plugin ?? HOLYAGENT;
-  const records = yield* read2(join54(plugins, "installed_plugins.json"), Installed2);
+  const records = yield* read2(join57(plugins, "installed_plugins.json"), Installed2);
   const installs = getOrUndefined(decodeUnknownOption2(ArraySchema(Install))(records?.plugins[`${plugin}@${marketplace}`]));
   const install = installOf(installs ?? [], options.root, options.cwd);
-  const known = yield* read2(join54(plugins, "known_marketplaces.json"), Marketplaces);
+  const known = yield* read2(join57(plugins, "known_marketplaces.json"), Marketplaces);
   const entry = getOrUndefined(decodeUnknownOption2(Marketplace)(known?.[marketplace]));
   const name = entry?.source.repo ?? entry?.source.url;
-  if (install?.gitCommitSha === undefined || entry === undefined || name === undefined || !existsSync5(join54(entry.installLocation, ".git")))
+  if (install?.gitCommitSha === undefined || entry === undefined || name === undefined || !existsSync5(join57(entry.installLocation, ".git")))
     return;
   const { ref } = entry.source;
   const shell = yield* Shell;
@@ -32356,19 +32514,19 @@ var init_plugin_channel = __esm(() => {
   });
 });
 
-import { isAbsolute as isAbsolute16, join as join55 } from "path";
+import { isAbsolute as isAbsolute16, join as join58 } from "path";
 var pluginData = (env, script) => {
   const given = env.CLAUDE_PLUGIN_DATA?.trim();
   if (given !== undefined && given !== "" && isAbsolute16(given))
     return given;
   const cached = /^(?<claude>.*)[\\/]plugins[\\/]cache[\\/](?<marketplace>[^\\/]+)[\\/](?<plugin>[^\\/]+)[\\/][^\\/]+[\\/]scripts[\\/][^\\/]+$/.exec(script)?.groups;
-  return cached?.claude === undefined ? undefined : join55(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
+  return cached?.claude === undefined ? undefined : join58(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
 };
 var init_plugin_data = () => {};
 
 import { existsSync as existsSync6, lstatSync as lstatSync2, readdirSync as readdirSync5 } from "fs";
 import { homedir as homedir3 } from "os";
-import { dirname as dirname24, isAbsolute as isAbsolute17, join as join56, resolve as resolve16 } from "path";
+import { dirname as dirname24, isAbsolute as isAbsolute17, join as join59, resolve as resolve16 } from "path";
 var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry", set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
@@ -32379,7 +32537,7 @@ var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", LOCA
   const project = set(env.CLAUDE_PROJECT_DIR);
   for (const start of [cwd, ...project !== undefined && isAbsolute17(project) ? [project] : []]) {
     for (let directory = resolve16(start);; directory = dirname24(directory)) {
-      const folder = join56(directory, LOCAL_TELEMETRY_FOLDER);
+      const folder = join59(directory, LOCAL_TELEMETRY_FOLDER);
       if (isFolder(folder))
         return folder;
       if (dirname24(directory) === directory)
@@ -32388,25 +32546,25 @@ var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", LOCA
   }
   return;
 }, hooksData = (claude) => {
-  const plugins = join56(claude, "plugins", "data");
-  const rank = (folder) => existsSync6(join56(folder, ".git")) || existsSync6(join56(folder, "push.json")) ? 2 : existsSync6(join56(folder, "machine.json")) ? 1 : 0;
-  const found = runSync2(try_2(() => readdirSync5(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name.startsWith("holyagent-")).toSorted().map((name) => join56(plugins, name)).map((data) => ({ data, rank: rank(join56(data, "telemetry")) })).filter((candidate) => candidate.rank > 0).toSorted((a, b) => b.rank - a.rank)[0])));
+  const plugins = join59(claude, "plugins", "data");
+  const rank = (folder) => existsSync6(join59(folder, ".git")) || existsSync6(join59(folder, "push.json")) ? 2 : existsSync6(join59(folder, "machine.json")) ? 1 : 0;
+  const found = runSync2(try_2(() => readdirSync5(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name.startsWith("holyagent-")).toSorted().map((name) => join59(plugins, name)).map((data) => ({ data, rank: rank(join59(data, "telemetry")) })).filter((candidate) => candidate.rank > 0).toSorted((a, b) => b.rank - a.rank)[0])));
   return found?.data;
 }, claudeData = (env, script, search = true) => {
   const installed = pluginData(env, script);
   if (installed !== undefined)
     return installed;
-  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join56(set(env.HOME) ?? homedir3(), ".claude");
-  return (search ? hooksData(claude) : undefined) ?? join56(claude, "plugins", "data", DEFAULT_CLAUDE_DATA);
+  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join59(set(env.HOME) ?? homedir3(), ".claude");
+  return (search ? hooksData(claude) : undefined) ?? join59(claude, "plugins", "data", DEFAULT_CLAUDE_DATA);
 }, telemetryFolder = (harness, env, script) => {
   if (harness === "claude")
-    return join56(claudeData(env, script), "telemetry");
+    return join59(claudeData(env, script), "telemetry");
   return otherFolder(harness, env);
-}, claudeDefaultFolder = (env) => join56(claudeData(env, "", false), "telemetry"), otherFolder = (harness, env) => {
+}, claudeDefaultFolder = (env) => join59(claudeData(env, "", false), "telemetry"), otherFolder = (harness, env) => {
   const home = set(env.HOME) ?? homedir3();
   const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR);
-  const folder = given !== undefined ? resolve16(given) : harness === "codex" ? join56(home, ".codex") : join56(home, ".pi", "agent");
-  return join56(folder, "holyagent", "telemetry");
+  const folder = given !== undefined ? resolve16(given) : harness === "codex" ? join59(home, ".codex") : join59(home, ".pi", "agent");
+  return join59(folder, "holyagent", "telemetry");
 };
 var init_folder = __esm(() => {
   init_integrations();
@@ -32527,13 +32685,13 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { homedir as homedir4 } from "os";
-import { dirname as dirname25, join as join57 } from "path";
-var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join57(dirname25(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync7(file, "utf8")).pipe(map5((text) => {
+import { dirname as dirname25, join as join60 } from "path";
+var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join60(dirname25(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync7(file, "utf8")).pipe(map5((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
 }), orElseSucceed2(() => {
   return;
-})), readMachineId = (folder, shared) => (shared === undefined ? succeed6(undefined) : readIdFile(shared)).pipe(flatMap2((common) => common === undefined ? readIdFile(join57(folder, MACHINE_FILE)) : succeed6(common))), newId2 = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12), place2 = (file, id, replace = false) => {
+})), readMachineId = (folder, shared) => (shared === undefined ? succeed6(undefined) : readIdFile(shared)).pipe(flatMap2((common) => common === undefined ? readIdFile(join60(folder, MACHINE_FILE)) : succeed6(common))), newId2 = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12), place2 = (file, id, replace = false) => {
   const temporary = `${file}.${process.pid}.${newId2()}`;
   const body = JSON.stringify({ id, createdAt: new Date().toISOString() });
   const put = try_2({
@@ -32555,14 +32713,14 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
     catch: (cause) => new MachineFailed({ detail: String(cause) })
   }).pipe(andThen2(replace ? overwrite : put), map5(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed6(known) : existsSync7(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync2(temporary, { force: true })).pipe(ignore2)));
 }, moveRuns = (folder, from, to) => try_2(() => {
-  const source = join57(folder, EVENTS_FOLDER, from);
+  const source = join60(folder, EVENTS_FOLDER, from);
   if (!existsSync7(source))
     return [];
-  mkdirSync2(join57(folder, EVENTS_FOLDER, to), { recursive: true });
+  mkdirSync2(join60(folder, EVENTS_FOLDER, to), { recursive: true });
   return readdirSync6(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
-}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join57(folder, EVENTS_FOLDER, from))).pipe(ignore2))), moveRun = (folder, from, to, name) => {
-  const file = join57(folder, EVENTS_FOLDER, from, name);
-  const into = join57(folder, EVENTS_FOLDER, to, name);
+}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join60(folder, EVENTS_FOLDER, from))).pipe(ignore2))), moveRun = (folder, from, to, name) => {
+  const file = join60(folder, EVENTS_FOLDER, from, name);
+  const into = join60(folder, EVENTS_FOLDER, to, name);
   if (name === MACHINE_META_FILE)
     return try_2(() => rmSync2(file, { force: true }));
   if (!name.endsWith(".jsonl"))
@@ -32571,7 +32729,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
     return try_2(() => renameSync2(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_3;
-  const claim = join57(folder, `.joining-${process.pid}-${newId2()}`);
+  const claim = join60(folder, `.joining-${process.pid}-${newId2()}`);
   return try_2(() => renameSync2(file, claim)).pipe(andThen2(try_2(() => {
     const text = readFileSync7(claim, "utf8");
     appendFileSync(into, text.endsWith(`
@@ -32579,7 +32737,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
 `);
   }).pipe(tapError2(() => try_2(() => renameSync2(claim, file)).pipe(ignore2)))), andThen2(try_2(() => rmSync2(claim, { force: true })).pipe(ignore2)));
 }, ensureMachineId = (folder, shared, preferred) => gen2(function* () {
-  const local = join57(folder, MACHINE_FILE);
+  const local = join60(folder, MACHINE_FILE);
   const own = yield* readIdFile(local);
   const alone = () => own === undefined ? place2(local, newId2()) : succeed6(own);
   if (shared === undefined)
@@ -32599,16 +32757,16 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   }
   return stands;
 }), claudeMachineId = (env) => harnessOf2(env) === "claude" ? succeed6(undefined) : gen2(function* () {
-  const plugins = join57(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join57(firstNonEmpty(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
-  const named = try_2(() => readdirSync6(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join57(plugins, name, "telemetry"))));
+  const plugins = join60(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join60(firstNonEmpty(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
+  const named = try_2(() => readdirSync6(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join60(plugins, name, "telemetry"))));
   const folders = [claudeDefaultFolder(env), ...yield* named];
   const found = [];
   for (const candidate of folders) {
-    const id = yield* readIdFile(join57(candidate, MACHINE_FILE));
+    const id = yield* readIdFile(join60(candidate, MACHINE_FILE));
     if (id !== undefined)
       found.push({
         id,
-        used: existsSync7(join57(candidate, ".git")) || existsSync7(join57(candidate, EVENTS_FOLDER))
+        used: existsSync7(join60(candidate, ".git")) || existsSync7(join60(candidate, EVENTS_FOLDER))
       });
   }
   return (found.find(({ used }) => used) ?? found[0])?.id;
@@ -32683,10 +32841,10 @@ var init_remote = __esm(() => {
 });
 
 import { readFileSync as readFileSync8, rmSync as rmSync3 } from "fs";
-import { dirname as dirname26, join as join58 } from "path";
+import { dirname as dirname26, join as join61 } from "path";
 var SHARED_REMOTE_FILE = "remote.json", SharedRemoteFailed, SharedRemote, decodeFile2, sharedRemoteFile = (env) => {
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : join58(dirname26(machine), SHARED_REMOTE_FILE);
+  return machine === undefined ? undefined : join61(dirname26(machine), SHARED_REMOTE_FILE);
 }, readSharedRemote = (env) => {
   const file = sharedRemoteFile(env);
   if (file === undefined)
@@ -32710,7 +32868,7 @@ var SHARED_REMOTE_FILE = "remote.json", SharedRemoteFailed, SharedRemote, decode
     try: () => rmSync3(file, { force: true }),
     catch: (cause) => new SharedRemoteFailed({ detail: String(cause) })
   });
-}, hasOrigin = (folder) => try_2(() => readFileSync8(join58(folder, ".git", "config"), "utf8")).pipe(map5((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false)), hasRemote = (folder, env) => hasOrigin(folder).pipe(flatMap2((has) => has ? succeed6(true) : readSharedRemote(env).pipe(map5((url) => url !== undefined)))), adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed6(undefined) : hasOrigin(folder).pipe(map5((has) => has ? undefined : url))));
+}, hasOrigin = (folder) => try_2(() => readFileSync8(join61(folder, ".git", "config"), "utf8")).pipe(map5((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false)), hasRemote = (folder, env) => hasOrigin(folder).pipe(flatMap2((has) => has ? succeed6(true) : readSharedRemote(env).pipe(map5((url) => url !== undefined)))), adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed6(undefined) : hasOrigin(folder).pipe(map5((has) => has ? undefined : url))));
 var init_shared_remote = __esm(() => {
   init_atomic_file();
   init_dist();
@@ -32746,7 +32904,7 @@ var init_decided = __esm(() => {
 });
 
 import { existsSync as existsSync8 } from "fs";
-import { dirname as dirname27, isAbsolute as isAbsolute18, join as join59 } from "path";
+import { dirname as dirname27, isAbsolute as isAbsolute18, join as join62 } from "path";
 var userTelemetryFolder = (env) => {
   const given = holyagentHome(env);
   if (given !== undefined && !isAbsolute18(given))
@@ -32757,7 +32915,7 @@ var userTelemetryFolder = (env) => {
   if (env["CLAUDE_CODE_REMOTE"] === "true")
     return true;
   const folder = userTelemetryFolder(env);
-  return folder !== undefined && existsSync8(join59(folder, CLOUD_FILE));
+  return folder !== undefined && existsSync8(join62(folder, CLOUD_FILE));
 };
 var init_cloud = __esm(() => {
   init_user_file();
@@ -32887,7 +33045,7 @@ import {
   realpathSync as realpathSync4
 } from "fs";
 import { userInfo as userInfo2 } from "os";
-import { join as join60, resolve as resolve17 } from "path";
+import { join as join63, resolve as resolve17 } from "path";
 var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json", NOTICE_FILE = "schedule-failed", LAUNCHER_REFUSED = "launcher refused: ", Cron, NEEDS_BUN = "the background sync needs Bun with Bun.cron to schedule its job: install Bun, or run `bun upgrade`, then run setup again", FOREIGN_HOME = "this run's home is not the account's own (HOLYAGENT_HOME is set, or HOME is not the account's home), and the operating system starts a job as the account with its own home, so no job is scheduled", passwdEntry = (uid) => {
   const command = process.platform === "darwin" ? ["/usr/bin/id", "-P"] : ["/usr/bin/getent", "passwd", String(uid)];
   const done = spawnProcessSync(command, { env: {} });
@@ -32934,7 +33092,7 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
     return;
   yield* narrowed(folder, "folder");
   const names = yield* try_2(() => readdirSync7(folder)).pipe(orElseSucceed2(() => []));
-  yield* forEach2(names, (name) => narrowed(join60(folder, name), "file"), {
+  yield* forEach2(names, (name) => narrowed(join63(folder, name), "file"), {
     discard: true
   });
 }), MAX_LINE2 = 200, boundedLine = (text, home) => {
@@ -32952,13 +33110,13 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
   if (!(yield* ownsHome(env)))
     return { refused: FOREIGN_HOME };
   return { cron: liveCron };
-}), bunRuns = (bun) => typeof bun === "string" && existsSync9(bun), registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync9(join60(folder, SCHEDULE_FILE), "utf8"))).pipe(map5((saved) => {
+}), bunRuns = (bun) => typeof bun === "string" && existsSync9(bun), registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync9(join63(folder, SCHEDULE_FILE), "utf8"))).pipe(map5((saved) => {
   const minutes = typeof saved === "object" && saved !== null && "minutes" in saved ? saved.minutes : undefined;
   const bun = typeof saved === "object" && saved !== null && "bun" in saved && saved.bun;
   return typeof minutes === "number" && bunRuns(bun) ? minutes : undefined;
 }), orElseSucceed2(() => {
   return;
-})), registrationFailure = (folder) => try_2(() => boundedLine(readFileSync9(join60(folder, NOTICE_FILE), "utf8"))).pipe(map5((line) => line === "" ? undefined : line), orElseSucceed2(() => {
+})), registrationFailure = (folder) => try_2(() => boundedLine(readFileSync9(join63(folder, NOTICE_FILE), "utf8"))).pipe(map5((line) => line === "" ? undefined : line), orElseSucceed2(() => {
   return;
 }));
 var init_job = __esm(() => {
@@ -32981,7 +33139,7 @@ import {
   statSync as statSync5,
   writeFileSync as writeFileSync3
 } from "fs";
-import { basename as basename13, dirname as dirname28, join as join61 } from "path";
+import { basename as basename13, dirname as dirname28, join as join64 } from "path";
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off", OFF_FILE = "off", SYNCED_FILE = "synced", SENT_FILE = "sent", CLOUD_COOLDOWN_MS, SYNC_TRIGGER = "hook session-start", STOP_HOOK = "hook stop-reminder", HOOK_PREFIX = "hook ", SYNC_COMMAND = "telemetry sync", SCHEDULED_COMMAND = "telemetry scheduled", REGISTER_COMMAND = "telemetry register", REGISTERING_FILE = "registering", startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename13(dirname28(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND, commandName2 = (argv, commands) => {
   const words = argv[0] === "--project" ? argv.slice(2) : argv;
   const [first] = words;
@@ -33007,14 +33165,14 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   }
   writeFileSync3(marker, "", { flag: "wx", mode: 384 });
   return true;
-}).pipe(orElseSucceed2(() => false)), syncSoon = (folder, context, script) => claimStart(join61(folder, SYNCED_FILE), CLOUD_COOLDOWN_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => spawnProcess({
+}).pipe(orElseSucceed2(() => false)), syncSoon = (folder, context, script) => claimStart(join64(folder, SYNCED_FILE), CLOUD_COOLDOWN_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => spawnProcess({
   cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
   env: { ...context.env, HOLYAGENT_HOST: context.harness },
   stdin: "ignore",
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join61(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2), recordRun = (context) => {
+}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join64(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2), recordRun = (context) => {
   if (optedOut(context.env) || context.command === SCHEDULED_COMMAND || context.command === REGISTER_COMMAND)
     return void_3;
   const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env);
@@ -33022,10 +33180,10 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     return ensureMachineId(local).pipe(flatMap2((machine) => write2(context, local, machine)), ignore2);
   const script = context.script ?? mainScript();
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync10(join61(folder, OFF_FILE)))
+  if (existsSync10(join64(folder, OFF_FILE)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append2(context, folder, script, autosync) : void_3));
-}, ADOPT_COMMAND = "telemetry remote", ADOPTING_FILE = "adopting", ADOPT_RETRY_MS, adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap2((url) => url === undefined ? void_3 : claimStart(join61(folder, ADOPTING_FILE), ADOPT_RETRY_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => spawnProcess({
+}, ADOPT_COMMAND = "telemetry remote", ADOPTING_FILE = "adopting", ADOPT_RETRY_MS, adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap2((url) => url === undefined ? void_3 : claimStart(join64(folder, ADOPTING_FILE), ADOPT_RETRY_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => spawnProcess({
   cmd: [
     process.execPath,
     ...process.execArgv,
@@ -33039,7 +33197,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join61(folder, ADOPTING_FILE), { force: true })).pipe(ignore2))) : void_3))), ignore2), registerSoon = (context, script) => gen2(function* () {
+}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join64(folder, ADOPTING_FILE), { force: true })).pipe(ignore2))) : void_3))), ignore2), registerSoon = (context, script) => gen2(function* () {
   const user = userTelemetryFolder(context.env);
   if (user === undefined || inCloud(context.env) || !(yield* telemetryAutosyncAny(context.env)))
     return;
@@ -33048,7 +33206,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     return;
   if ("refused" in (yield* cronFor(context.env)))
     return;
-  const marker = join61(user, REGISTERING_FILE);
+  const marker = join64(user, REGISTERING_FILE);
   yield* secureFolder(user);
   if (!(yield* claimStart(marker, minutes * 60 * 1000)))
     return;
@@ -33073,8 +33231,8 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     machine,
     ...context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }
   };
-  const directory = join61(folder, EVENTS_FOLDER, machine);
-  const file = join61(directory, `${day(at)}.jsonl`);
+  const directory = join64(folder, EVENTS_FOLDER, machine);
+  const file = join64(directory, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
@@ -33083,8 +33241,8 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   })), as2({ directory, line: line.trimEnd() }));
 }, append2 = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => write2(context, folder, machine)), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_3), ignore2), Sent, decodeLine3, TAIL_BYTES2, hasUnsent = (folder, directory, own) => gen2(function* () {
   let ownSeen = false;
-  const sent = yield* try_2(() => statSync5(join61(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
-  const files = yield* try_2(() => readdirSync8(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join61(directory, name))).pipe(orElseSucceed2(() => []));
+  const sent = yield* try_2(() => statSync5(join64(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
+  const files = yield* try_2(() => readdirSync8(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join64(directory, name))).pipe(orElseSucceed2(() => []));
   for (const file of files) {
     const size = yield* try_2(() => {
       const { mtimeMs, size } = statSync5(file);
@@ -33319,13 +33477,13 @@ __export(exports_detect, {
   LAUNCH_SECONDS: () => LAUNCH_SECONDS,
   detectRender: () => detectRender
 });
-import { readdir as readdir15, stat as stat13 } from "fs/promises";
+import { readdir as readdir16, stat as stat13 } from "fs/promises";
 import { constants as constants11 } from "os";
-import { join as join65 } from "path";
-var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, PLAYWRIGHT_EXECUTABLES, SYSTEM_PATHS, isFile2 = (path) => tryPromise2(() => stat13(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names3 = (folder) => tryPromise2(() => readdir15(folder)).pipe(orElseSucceed2(() => [])), platformOf = (platform) => platform === "darwin" || platform === "win32" ? platform : "linux", playwrightFolders = (env, platform) => {
+import { join as join68 } from "path";
+var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, PLAYWRIGHT_EXECUTABLES, SYSTEM_PATHS, isFile2 = (path) => tryPromise2(() => stat13(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names3 = (folder) => tryPromise2(() => readdir16(folder)).pipe(orElseSucceed2(() => [])), platformOf = (platform) => platform === "darwin" || platform === "win32" ? platform : "linux", playwrightFolders = (env, platform) => {
   const home = homeDirectory2(env);
   const named = env.PLAYWRIGHT_BROWSERS_PATH?.trim();
-  const fallback = platform === "win32" ? join65(env.LOCALAPPDATA ?? join65(home, "AppData", "Local"), "ms-playwright") : platform === "darwin" ? join65(home, "Library", "Caches", "ms-playwright") : join65(home, ".cache", "ms-playwright");
+  const fallback = platform === "win32" ? join68(env.LOCALAPPDATA ?? join68(home, "AppData", "Local"), "ms-playwright") : platform === "darwin" ? join68(home, "Library", "Caches", "ms-playwright") : join68(home, ".cache", "ms-playwright");
   return [
     ...named === undefined || named === "" || named === "0" ? [] : [{ source: "PLAYWRIGHT_BROWSERS_PATH", folder: named }],
     { source: "Playwright's default browser cache", folder: fallback }
@@ -33338,7 +33496,7 @@ var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, P
     const revisions = entries.filter((name) => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length))).toSorted((a, b) => Number(b.slice(prefix.length)) - Number(a.slice(prefix.length)));
     for (const revision of revisions)
       for (const relative of PLAYWRIGHT_EXECUTABLES[platform][kind]) {
-        const path = join65(folder, revision, relative);
+        const path = join68(folder, revision, relative);
         if (yield* isFile2(path)) {
           found.push(path);
           break;
@@ -33530,7 +33688,7 @@ __export(exports_settings, {
   settingsView: () => settingsView,
   unsetSetting: () => unsetSetting
 });
-import { join as join66 } from "path";
+import { join as join69 } from "path";
 var integrationOf = (name) => INTEGRATIONS.find((integration) => integration === name?.trim()), SETTING_GROUPS, HIDDEN, OPAQUE, typeOf = (ast) => {
   switch (ast._tag) {
     case "Boolean":
@@ -33731,7 +33889,7 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
       return Object.fromEntries(Object.entries(node).map(([name, value]) => [name, name === head ? next : value]));
   }
   return Object.fromEntries(Object.entries(node).filter(([name]) => name !== head));
-}, WRITE_ATTEMPTS = 3, fileOf2 = (layers, root, scope) => scope === "user" ? layers.userPath : layers.projectPath ?? join66(stateDirectory(root), CONFIG_FILE), apply = (sources, scope, key, change, value) => gen2(function* () {
+}, WRITE_ATTEMPTS = 3, fileOf2 = (layers, root, scope) => scope === "user" ? layers.userPath : layers.projectPath ?? join69(stateDirectory(root), CONFIG_FILE), apply = (sources, scope, key, change, value) => gen2(function* () {
   const { root } = sources;
   if (scope === "project" && root === undefined)
     return yield* new Usage({
@@ -33915,15 +34073,15 @@ __export(exports_marker, {
   writeMarker: () => writeMarker2
 });
 import { existsSync as existsSync11, mkdirSync as mkdirSync5, rmSync as rmSync5, writeFileSync as writeFileSync4 } from "fs";
-import { join as join67 } from "path";
-var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync11(join67(folder, OFF_FILE2)), writeMarker2 = (folder) => try_2({
+import { join as join70 } from "path";
+var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync11(join70(folder, OFF_FILE2)), writeMarker2 = (folder) => try_2({
   try: () => {
     mkdirSync5(folder, { recursive: true });
-    writeFileSync4(join67(folder, OFF_FILE2), "");
+    writeFileSync4(join70(folder, OFF_FILE2), "");
   },
   catch: (cause) => new MarkerFailed({ detail: String(cause) })
 }), clearMarker = (folder) => try_2({
-  try: () => rmSync5(join67(folder, OFF_FILE2), { force: true }),
+  try: () => rmSync5(join70(folder, OFF_FILE2), { force: true }),
   catch: (cause) => new MarkerFailed({ detail: String(cause) })
 });
 var init_marker = __esm(() => {
@@ -36356,7 +36514,7 @@ Read the relevant HolyAgent skill's file from your skill list when your Assignme
       "Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill and the platform design skill: `dev-server` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.",
       "## In T3 Code",
       "Follow this section only in a T3 Code thread, where your instructions include T3 Code's own and your tools include its `link_pull_request` and `html_render`. Anywhere else, skip it. The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.",
-      "- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** Answer one you can answer as soon as you read it, in full in a message before your next call, and go on. When it needs a check, say so the same way and answer once you have it.\n- **Before a question.** Put what the question depends on (a draft, a plan, a finding) in full in the same message, above the question, or send it before you call `request_user_input`.\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call. Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. A specialist runs on this thread's provider unless you dispatch it with `--provider`; the user's word on which to use comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n",
+      "- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** Answer one you can answer as soon as you read it, in full in a message before your next call, and go on. When it needs a check, say so the same way and answer once you have it.\n- **Before a question.** Put what the question depends on (a draft, a plan, a finding) in full in the same message, above the question, or send it before you call `request_user_input`.\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call. Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and what is left of each plan the user has, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n",
       "You are the holyagent light-reader specialist. Your brief names the role and the focus of the Assignment. Inspect and report without editing project files; build output, caches and temporary files from checks are fine.",
       "You are a HolyAgent specialist. The root sends one bounded Assignment and reads one report from you. The Assignment and the user's instructions lead; this text gives the shared conduct and the `methods` skill the method of your role. Work to the result, the constraints and the done criteria the Assignment states, carry the work through to a checked result and report once.",
       "Respond tersely.",
@@ -39726,12 +39884,12 @@ var init_assets2 = __esm(() => {
 });
 
 import { lstat as lstat12, rm as rm22, rmdir as rmdir4 } from "fs/promises";
-import { dirname as dirname32, join as join68 } from "path";
-var AGY_RECEIPT = ".holyagent-setup.json", Receipt, AGY_COMMAND_RULE = "command(holyagent-cli)", missing3 = (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), optional3 = (path, read) => io(path, read).pipe(map5((value) => value), catchIf2(missing3, () => succeed6(undefined))), read3 = (target, path) => optional3(join68(target.folder, path), () => readText3(join68(target.folder, path))), receiptOf = (target) => read3(target, AGY_RECEIPT).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(Receipt), {
+import { dirname as dirname32, join as join71 } from "path";
+var AGY_RECEIPT = ".holyagent-setup.json", Receipt, AGY_COMMAND_RULE = "command(holyagent-cli)", missing3 = (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), optional3 = (path, read) => io(path, read).pipe(map5((value) => value), catchIf2(missing3, () => succeed6(undefined))), read3 = (target, path) => optional3(join71(target.folder, path), () => readText3(join71(target.folder, path))), receiptOf = (target) => read3(target, AGY_RECEIPT).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(Receipt), {
   onExcessProperty: "error"
 })(text).pipe(map5(({ files }) => files), mapError2(() => new SetupFailure({
-  message: `${join68(target.folder, AGY_RECEIPT)} is not a record setup can read; nothing was changed`
-}))))), staysBelow = (path) => path !== "" && !path.startsWith("/") && !/[\\:]/.test(path) && !path.split("/").includes(".."), planOf, remove2, keptLines = (target, paths) => paths.map((path) => hint(`${target.label}: kept ${join68(target.folder, path)}, changed since setup wrote it`)), install, setupAgy, undoAgy, checkAgy;
+  message: `${join71(target.folder, AGY_RECEIPT)} is not a record setup can read; nothing was changed`
+}))))), staysBelow = (path) => path !== "" && !path.startsWith("/") && !/[\\:]/.test(path) && !path.split("/").includes(".."), planOf, remove2, keptLines = (target, paths) => paths.map((path) => hint(`${target.label}: kept ${join71(target.folder, path)}, changed since setup wrote it`)), install, setupAgy, undoAgy, checkAgy;
 var init_setup2 = __esm(() => {
   init_platform();
   init_agy_folders();
@@ -39789,9 +39947,9 @@ var init_setup2 = __esm(() => {
     return { write, drop, kept, record, installed: recorded !== undefined };
   });
   remove2 = fn2("removeAgyFile")(function* (target, path) {
-    yield* io(path, () => rm22(join68(target.folder, path), { force: true }));
+    yield* io(path, () => rm22(join71(target.folder, path), { force: true }));
     for (let folder = dirname32(path);folder !== "."; folder = dirname32(folder)) {
-      const emptied = yield* tryPromise2(() => rmdir4(join68(target.folder, folder))).pipe(as2(true), orElseSucceed2(() => false));
+      const emptied = yield* tryPromise2(() => rmdir4(join71(target.folder, folder))).pipe(as2(true), orElseSucceed2(() => false));
       if (!emptied)
         break;
     }
@@ -39803,9 +39961,9 @@ var init_setup2 = __esm(() => {
     if (changes === 0)
       return [present(`${target.label}: ${target.folder}`), ...kept];
     if (!dryRun) {
-      yield* forEach2(plan.write, ({ path, content }) => io(join68(target.folder, path), () => writeFileAt(join68(target.folder, path), content)), { concurrency: 8 });
+      yield* forEach2(plan.write, ({ path, content }) => io(join71(target.folder, path), () => writeFileAt(join71(target.folder, path), content)), { concurrency: 8 });
       yield* forEach2(plan.drop, (path) => remove2(target, path));
-      const receipt = join68(target.folder, AGY_RECEIPT);
+      const receipt = join71(target.folder, AGY_RECEIPT);
       yield* io(receipt, () => writeFileAt(receipt, `${JSON.stringify({ version: 1, files: plan.record }, null, 2)}
 `));
     }
@@ -39825,7 +39983,7 @@ var init_setup2 = __esm(() => {
     }
     if (options.t3Code && profiles.length === 0)
       lines.push(hint("Antigravity plugin in T3 Code: no Antigravity folder yet; use the Antigravity provider in T3 Code once, then run setup again"));
-    const settings = join68(nativeUserHome(env), ".gemini", "antigravity-cli", "settings.json");
+    const settings = join71(nativeUserHome(env), ".gemini", "antigravity-cli", "settings.json");
     const text = yield* optional3(settings, () => readText3(settings));
     if (text === undefined || !text.includes(AGY_COMMAND_RULE))
       lines.push(hint(`Antigravity permissions: agy asks before each holyagent-cli command, which needs files its sandbox hides. To allow them, add "${AGY_COMMAND_RULE}" to permissions.allow in ${settings}; setup leaves your permissions to you`));
@@ -39839,7 +39997,7 @@ var init_setup2 = __esm(() => {
       const plan = yield* planOf(target, []);
       if (!dryRun) {
         yield* forEach2(plan.drop, (path) => remove2(target, path));
-        yield* io(target.folder, () => rm22(join68(target.folder, AGY_RECEIPT), { force: true }));
+        yield* io(target.folder, () => rm22(join71(target.folder, AGY_RECEIPT), { force: true }));
         yield* tryPromise2(() => rmdir4(target.folder)).pipe(andThen2(tryPromise2(() => rmdir4(dirname32(target.folder)))), ignore2);
       }
       lines.push(skipped(`${target.label}: ${dryRun ? "would remove" : "removed"} ${plan.drop.length} files from ${target.folder}${dryRun ? " (dry run, nothing written)" : ""}`), ...keptLines(target, plan.kept));
@@ -41552,13 +41710,13 @@ var FORMAT_CHARACTERS, plain3 = (text) => Array.from(stripAnsi(text).replaceAll(
   return code > 31 && (code < 127 || code > 159) && code !== 8232 && code !== 8233;
 }).join("");
 var init_text = __esm(() => {
-  init_data2();
+  init_data();
   FORMAT_CHARACTERS = /\p{Cf}/gu;
 });
 
-import { lstat as lstat13, mkdir as mkdir14, mkdtemp as mkdtemp6, readdir as readdir16, rename as rename8, rm as rm23, stat as stat14, writeFile as writeFile7 } from "fs/promises";
+import { lstat as lstat13, mkdir as mkdir14, mkdtemp as mkdtemp6, readdir as readdir17, rename as rename8, rm as rm23, stat as stat14, writeFile as writeFile7 } from "fs/promises";
 import { userInfo as userInfo3 } from "os";
-import { basename as basename14, dirname as dirname33, join as join69, posix as posix12, win32 as win3218 } from "path";
+import { basename as basename14, dirname as dirname33, join as join72, posix as posix12, win32 as win3218 } from "path";
 import { pathToFileURL } from "url";
 var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs on Node", pathModule = (platform) => platform === "win32" ? win3218 : posix12, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
@@ -41590,8 +41748,8 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
     ["bun.lock", lock]
   ])
     yield* tryPromise2({
-      try: () => writeFileAt(join69(directory, file), text),
-      catch: (cause) => unavailable3(`cannot write ${join69(directory, file)}`, cause)
+      try: () => writeFileAt(join72(directory, file), text),
+      catch: (cause) => unavailable3(`cannot write ${join72(directory, file)}`, cause)
     });
   const shell = yield* Shell;
   const result = yield* shell.run("bun", [
@@ -41608,9 +41766,9 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
 }), importFile = (path) => tryPromise2({
   try: () => import(pathToFileURL(path).href),
   catch: (cause) => unavailable3(`cannot import ${path}`, cause)
-}), installedVersion = (directory, name) => tryPromise2(() => readJson2(join69(directory, "node_modules", name, "package.json"))).pipe(map5((manifest) => typeof manifest === "object" && manifest !== null && "version" in manifest ? manifest.version : undefined), orElseSucceed2(() => {
+}), installedVersion = (directory, name) => tryPromise2(() => readJson2(join72(directory, "node_modules", name, "package.json"))).pipe(map5((manifest) => typeof manifest === "object" && manifest !== null && "version" in manifest ? manifest.version : undefined), orElseSucceed2(() => {
   return;
-})), hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map5((found) => found === version))).pipe(map5((all) => all.every(Boolean))), installed = (directory, packages, lock) => tryPromise2(() => readText3(join69(directory, INSTALLED_MARKER))).pipe(orElseSucceed2(() => {
+})), hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map5((found) => found === version))).pipe(map5((all) => all.every(Boolean))), installed = (directory, packages, lock) => tryPromise2(() => readText3(join72(directory, INSTALLED_MARKER))).pipe(orElseSucceed2(() => {
   return;
 }), flatMap2((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed6(false))), isSetupTuiModule = (value) => typeof value === "object" && value !== null && "runSetupTui" in value && typeof value.runSetupTui === "function", importPackagedTui = (bundle) => gen2(function* () {
   if (!isBun())
@@ -41621,7 +41779,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   });
   yield* importFile(preload);
   return yield* importFile(bundle);
-}), loadPackagedSetupTui = (bundle = join69(import.meta.dirname, TUI_BUNDLE)) => gen2(function* () {
+}), loadPackagedSetupTui = (bundle = join72(import.meta.dirname, TUI_BUNDLE)) => gen2(function* () {
   const loaded = yield* importPackagedTui(bundle);
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${bundle} does not export runSetupTui` });
@@ -41668,28 +41826,28 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   return yield* new TuiUnavailable({ reason: `cannot move the install into ${directory}` });
 }), STALE_AFTER_MS, newestChange = (path) => gen2(function* () {
   const modified = (entry) => tryPromise2(() => lstat13(entry)).pipe(map5((found) => found.mtimeMs), orElseSucceed2(() => 0));
-  const children = (folder) => tryPromise2(() => readdir16(folder)).pipe(map5((names) => names.map((name) => join69(folder, name))), orElseSucceed2(() => []));
-  const inside = [...yield* children(path), ...yield* children(join69(path, "node_modules"))];
+  const children = (folder) => tryPromise2(() => readdir17(folder)).pipe(map5((names) => names.map((name) => join72(folder, name))), orElseSucceed2(() => []));
+  const inside = [...yield* children(path), ...yield* children(join72(path, "node_modules"))];
   const times = yield* forEach2([path, ...inside], modified, { concurrency: 16 });
   return Math.max(...times);
 }), sweepStale = (directory, uid) => gen2(function* () {
   const parent = dirname33(directory);
   const prefix = `.${basename14(directory)}-`;
   const cutoff = Date.now() - STALE_AFTER_MS;
-  const names = yield* tryPromise2(() => readdir16(parent));
+  const names = yield* tryPromise2(() => readdir17(parent));
   yield* forEach2(names.filter((name) => name.startsWith(prefix)), (name) => gen2(function* () {
-    const path = join69(parent, name);
+    const path = join72(parent, name);
     const found = yield* tryPromise2(() => lstat13(path));
     if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
       yield* remove3(path);
   }).pipe(ignore2));
-}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp6(join69(dirname33(directory), `.${basename14(directory)}-`))))), (temporary) => gen2(function* () {
+}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp6(join72(dirname33(directory), `.${basename14(directory)}-`))))), (temporary) => gen2(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
       reason: `the install finished but ${directory} does not hold the expected package versions`
     });
-  yield* writeFresh(join69(temporary, INSTALLED_MARKER), markerText(packages, lock));
+  yield* writeFresh(join72(temporary, INSTALLED_MARKER), markerText(packages, lock));
   yield* promote(temporary, directory, packages, lock);
 }), remove3), loadSetupTui = (env, options = {}) => gen2(function* () {
   if (!isBun())
@@ -41697,7 +41855,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   const packages = options.packages ?? TUI_PACKAGES;
   const lock = options.lock ?? TUI_LOCK;
   const directory = options.directory ?? tuiDirectory(env, packages, process.platform, lock);
-  const source = options.bundle ?? join69(import.meta.dirname, TUI_BUNDLE);
+  const source = options.bundle ?? join72(import.meta.dirname, TUI_BUNDLE);
   const install = options.install ?? bunInstall;
   const importModule = options.importModule ?? importFile;
   const uid = options.uid ?? process.getuid?.();
@@ -41716,9 +41874,9 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
 `);
     yield* installAtomically(directory, packages, lock, install, uid);
   }
-  const target = join69(directory, TUI_BUNDLE);
+  const target = join72(directory, TUI_BUNDLE);
   yield* writeFresh(target, text);
-  yield* importModule(join69(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
+  yield* importModule(join72(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
   const loaded = yield* importModule(target);
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${target} does not export runSetupTui` });
@@ -41739,8 +41897,8 @@ var init_load2 = __esm(() => {
   STALE_AFTER_MS = 60 * 60 * 1000;
 });
 
-import { dirname as dirname34, join as join70 } from "path";
-var NAME2 = "OpenCode Browse", PACKAGE, Receipt2, receiptFile = (env) => join70(dirname34(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME2}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
+import { dirname as dirname34, join as join73 } from "path";
+var NAME2 = "OpenCode Browse", PACKAGE, Receipt2, receiptFile = (env) => join73(dirname34(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME2}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
   present(`${NAME2}: ${plan.state}`),
   ...(plan.profiles?.length ?? 0) === 0 ? [] : [
     present(`${NAME2}: detected profiles ${plan.profiles?.map(browseProfileLabel).join("; ") ?? ""}`)
@@ -41955,7 +42113,7 @@ var init_browse_setup = __esm(() => {
   })));
 });
 
-import { dirname as dirname35, join as join71 } from "path";
+import { dirname as dirname35, join as join74 } from "path";
 var Selection, readBrowserPreference, writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap2((written) => written ? void_3 : fail5(new SetupFailure({ message: "Browser selection changed since it was read" }))));
 var init_browser_preferences = __esm(() => {
   init_load();
@@ -41966,7 +42124,7 @@ var init_browser_preferences = __esm(() => {
     browsers: ArraySchema(String6.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
   });
   readBrowserPreference = fn2("readBrowserPreference")(function* (env) {
-    const file = join71(dirname35(userConfigFile(env)), "browse-selection.json");
+    const file = join74(dirname35(userConfigFile(env)), "browse-selection.json");
     const { value, text } = yield* readJsonObjectSnapshot(file);
     if (text === undefined)
       return { file, text, browsers: undefined };
@@ -42224,7 +42382,7 @@ var init_browse_handoff = __esm(() => {
 });
 
 import { mkdtemp as mkdtemp7 } from "fs/promises";
-import { isAbsolute as isAbsolute20, join as join72 } from "path";
+import { isAbsolute as isAbsolute20, join as join75 } from "path";
 var CODEX_STARTUP_MARKETPLACE = "holyagent/marketplace", catalogName = "root-only-models.json", verifiedCatalog = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068", Catalog, legacyDirectCodexStartupConfig, auditableCodexQuestionConfig = `[features]
 default_mode_request_user_input = true
 `, codexStartupConfig = (rootOnlyCatalogPath) => rootOnlyCatalogPath === undefined ? "" : [
@@ -42293,13 +42451,13 @@ var init_startup = __esm(() => {
     return [
       {
         path: "config.toml",
-        content: codexStartupConfig(catalog === undefined ? undefined : join72(target, catalogName))
+        content: codexStartupConfig(catalog === undefined ? undefined : join75(target, catalogName))
       },
       ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
       { path: "AGENTS.md", content: CODEX_ROOT_TEXT },
       ...codexRoleFiles(),
       ...codexMarketplaceFiles(version).map(({ path, content }) => ({
-        path: join72(CODEX_STARTUP_MARKETPLACE, path),
+        path: join75(CODEX_STARTUP_MARKETPLACE, path),
         content
       }))
     ];
@@ -42310,12 +42468,12 @@ var init_startup = __esm(() => {
     if (catalogFile !== undefined)
       yield* readRootOnlyCatalog(catalogFile);
     const target = yield* tryPromise2({
-      try: () => mkdtemp7(join72(parent, "holyagent-codex-")),
+      try: () => mkdtemp7(join75(parent, "holyagent-codex-")),
       catch: (cause) => new StartupStageError({ detail: String(cause) })
     });
     const files = yield* codexStartupFiles(target, catalogFile);
     yield* forEach2(files, ({ path, content }) => tryPromise2({
-      try: () => writeFileAt(join72(target, path), content),
+      try: () => writeFileAt(join75(target, path), content),
       catch: (cause) => new StartupStageError({ detail: `${path}: ${String(cause)}` })
     }));
     return target;
@@ -42331,7 +42489,7 @@ import {
   mkdir as mkdir15,
   mkdtemp as mkdtemp8,
   open as open10,
-  readdir as readdir17,
+  readdir as readdir18,
   readFile as readFile12,
   realpath as realpath10,
   rename as rename9,
@@ -42344,7 +42502,7 @@ import {
   basename as basename15,
   dirname as dirname36,
   isAbsolute as isAbsolute21,
-  join as join73,
+  join as join76,
   posix as posix13,
   relative as relative9,
   resolve as resolve20,
@@ -42361,7 +42519,7 @@ var Receipt3, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   const windows = process.platform === "win32";
   const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
   return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`;
-}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && semverOrder(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve20(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join73(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read4, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml2 = (content) => tryPromise2({
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && semverOrder(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve20(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join76(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read4, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml2 = (content) => tryPromise2({
   try: () => parseToml(content).then(record4),
   catch: () => fail12("Invalid Codex config.toml; left it unchanged")
 }), same3 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
@@ -42485,13 +42643,13 @@ var init_setup3 = __esm(() => {
       enabled: Boolean3
     }))
   });
-  receiptFile2 = join73("holyagent", "setup-v1.json");
-  delegationLock = join73("holyagent", ".delegation-migration.lock");
+  receiptFile2 = join76("holyagent", "setup-v1.json");
+  delegationLock = join76("holyagent", ".delegation-migration.lock");
   legacySkillDigests = new Map(Object.entries({
     "skills/holyagent-workflow/SKILL.md": "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
     "skills/hillclimb-iteration/SKILL.md": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
     "skills/instruction-writing/SKILL.md": "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304"
-  }).map(([path, hash]) => [join73(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
+  }).map(([path, hash]) => [join76(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
   retiredSkillDigests = {
     "asking-questions": [
       "978338ed36a83a077aa28283ad4b2f289c483d88a53de7d1aca3056b09d1529f",
@@ -42531,7 +42689,7 @@ var init_setup3 = __esm(() => {
       suffix.unshift(basename15(ancestor));
       ancestor = dirname36(ancestor);
     }
-    return join73(yield* io3(ancestor, () => realpath10(ancestor)), ...suffix);
+    return join76(yield* io3(ancestor, () => realpath10(ancestor)), ...suffix);
   });
   inside3 = fn2("codexSetupPath")(function* (home, relativePath) {
     let path = home;
@@ -42542,7 +42700,7 @@ var init_setup3 = __esm(() => {
     if (pieces.some((piece) => piece === "" || piece === "." || piece === ".."))
       return yield* fail12(`Invalid relative profile path: ${relativePath}`);
     for (const [i, piece] of pieces.entries()) {
-      path = join73(path, piece);
+      path = join76(path, piece);
       const entry = yield* statOptional(path);
       if (entry !== undefined && (entry.isSymbolicLink() || i < pieces.length - 1 && !entry.isDirectory()))
         return yield* fail12(`Not a real profile path: ${path}`);
@@ -42571,17 +42729,17 @@ var init_setup3 = __esm(() => {
         continue;
       if (stat === undefined || !stat.isDirectory())
         return yield* fail12(`Missing or invalid Codex plugin directory: ${absolute}`);
-      const names = yield* io3(absolute, () => readdir17(absolute));
+      const names = yield* io3(absolute, () => readdir18(absolute));
       for (const name of names) {
-        const file = join73(directory, name);
+        const file = join76(directory, name);
         if (!allowed.has(file) && !directories.has(file))
-          return yield* fail12(`Kept unowned entry in Codex plugin: ${join73(home, file)}`);
+          return yield* fail12(`Kept unowned entry in Codex plugin: ${join76(home, file)}`);
       }
     }
     if (complete) {
       for (const { path, content } of expected)
         if ((yield* read4(home, path)) !== content)
-          return yield* fail12(`Kept modified Codex plugin cache: ${join73(home, path)}`);
+          return yield* fail12(`Kept modified Codex plugin cache: ${join76(home, path)}`);
     }
   });
   sameResolvedMarketplace = fn2("sameResolvedCodexMarketplace")(function* (left, right) {
@@ -42621,7 +42779,7 @@ var init_setup3 = __esm(() => {
   });
   priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market) {
     const oldHome = dirname36(dirname36(market));
-    const expected = join73(oldHome, CODEX_STARTUP_MARKETPLACE);
+    const expected = join76(oldHome, CODEX_STARTUP_MARKETPLACE);
     if (!sameCodexMarketplacePath(expected, market))
       return;
     const prior = yield* resolvedLocalPath(yield* inside3(oldHome, CODEX_STARTUP_MARKETPLACE));
@@ -42631,16 +42789,16 @@ var init_setup3 = __esm(() => {
     if (snapshot === undefined)
       return;
     const receipt = yield* settledReceipt(oldHome, yield* receiptFor(snapshot));
-    const pluginRoot = join73(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
-    const priorHillclimb = join73(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
+    const pluginRoot = join76(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+    const priorHillclimb = join76(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
     const legacySkill = { path: priorHillclimb, content: "" };
     const retiredWorkflow = {
-      path: join73(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
+      path: join76(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
       content: ""
     };
     const layoutsOf = (files) => {
       const current = files.map(({ path, content }) => ({
-        path: join73(CODEX_STARTUP_MARKETPLACE, path),
+        path: join76(CODEX_STARTUP_MARKETPLACE, path),
         content
       }));
       const core = current.slice(0, 2);
@@ -42650,7 +42808,7 @@ var init_setup3 = __esm(() => {
         retiredWorkflow,
         legacySkill
       ];
-      const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join73(pluginRoot, "skills", name, "SKILL.md")));
+      const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join76(pluginRoot, "skills", name, "SKILL.md")));
       const previousWay = [
         ...core,
         ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
@@ -43047,7 +43205,7 @@ var init_setup3 = __esm(() => {
     }).pipe(ensuring2(io3(next, () => rm24(next, { force: true })).pipe(ignore2)));
   });
   checkNativeCodex = fn2("validateNativeCodexCapabilities")(function* (run, managedCloud = false) {
-    return yield* acquireUseRelease2(io3(tmpdir9(), () => mkdtemp8(join73(tmpdir9(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
+    return yield* acquireUseRelease2(io3(tmpdir9(), () => mkdtemp8(join76(tmpdir9(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
       const release = codexVersion.exec(yield* run(["--version"], probe))?.[1];
       if (release === undefined)
         return yield* fail12("`codex --version` did not identify the native CLI.");
@@ -43085,7 +43243,7 @@ var init_setup3 = __esm(() => {
     }).pipe(flatMap2((result) => result.exitCode === 0 ? succeed6(result.stdout) : fail5(fail12(`codex ${args.join(" ")} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(0, 600)}`))));
     const desired = yield* codexStartupFiles(home, options.catalog, version);
     const legacy = codexMarketplaceFiles().map(({ path, content }) => ({
-      path: join73(CODEX_STARTUP_MARKETPLACE, path),
+      path: join76(CODEX_STARTUP_MARKETPLACE, path),
       content
     }));
     const config = desired.find(({ path }) => path === "config.toml")?.content;
@@ -43113,7 +43271,7 @@ var init_setup3 = __esm(() => {
           ],
           managedConflicts: [
             {
-              file: join73(home, "config.toml"),
+              file: join76(home, "config.toml"),
               detail: `The requested root-only policy differs at: ${rootOnlyDifferences(settings, rootOnlyPolicy).join(", ")}. No settings can be replaced here.`,
               delegation: "preserve-required"
             }
@@ -43121,7 +43279,7 @@ var init_setup3 = __esm(() => {
         };
       }
     }
-    const market = join73(home, CODEX_STARTUP_MARKETPLACE);
+    const market = join76(home, CODEX_STARTUP_MARKETPLACE);
     const registration = record4(settings.marketplaces)[CODEX_MARKETPLACE];
     const registered = record4(registration);
     if (registration !== undefined && Object.keys(registered).length === 0)
@@ -43188,7 +43346,7 @@ var init_setup3 = __esm(() => {
       }
       const conflict = edited && previousDigest !== undefined && /^[a-f0-9]{64}$/.test(previousDigest) && ownedInstruction(asset, before);
       if (edited && !(conflict && (options.dryRun ? options.managedInstructions === "review" : options.managedInstructions === "replace" && options.expectedPlan !== undefined)))
-        return yield* fail12(`Kept modified or unowned Codex setup file: ${join73(home, asset.path)}`);
+        return yield* fail12(`Kept modified or unowned Codex setup file: ${join76(home, asset.path)}`);
       return {
         ...asset,
         before,
@@ -43198,11 +43356,11 @@ var init_setup3 = __esm(() => {
         rootAction: undefined
       };
     }));
-    const sourceRoot = join73(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+    const sourceRoot = join76(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
     const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot));
     const retired = [];
     for (const [name, shippedDigests] of Object.entries(retiredSkillDigests)) {
-      const path = join73(sourceRoot, "skills", name, "SKILL.md");
+      const path = join76(sourceRoot, "skills", name, "SKILL.md");
       const content = yield* read4(home, path);
       if (content === undefined)
         continue;
@@ -43239,9 +43397,9 @@ var init_setup3 = __esm(() => {
         next
       ]))
     ]);
-    const cache = join73("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
+    const cache = join76("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
     const expectedCache = pluginAssets.map(({ path, content }) => ({
-      path: join73(cache, path.slice(sourceRoot.length + 1)),
+      path: join76(cache, path.slice(sourceRoot.length + 1)),
       content
     }));
     const cached = yield* statOptional(yield* inside3(home, cache));
@@ -43303,19 +43461,19 @@ var init_setup3 = __esm(() => {
     ];
     const managedConflicts = [
       ...assets.filter(({ conflict, rootConflict }) => conflict && rootConflict !== true).map(({ path }) => ({
-        file: join73(home, path),
+        file: join76(home, path),
         detail: "Edited since setup. Replace with the bundled instructions and save a copy of the current file."
       })),
       ...options.managedInstructions === "review" && options.force !== true && assets.some(({ rootConflict }) => rootConflict === true) ? [
         {
-          file: join73(home, "AGENTS.md"),
+          file: join76(home, "AGENTS.md"),
           detail: "Existing root instructions. Keep the user text by default, or review an explicit replacement with a recovery backup.",
           rootInstructions: true
         }
       ] : [],
       ...options.managedInstructions === "review" && options.force !== true && rootOnlyPolicy === undefined && restrictions.length > 0 ? [
         {
-          file: join73(home, "config.toml"),
+          file: join76(home, "config.toml"),
           detail: repairable === undefined ? `Current policy: ${restrictions.join(", ")}. Setup keeps these settings. No verified managed repair is available.` : `Legacy HolyAgent policy: ${restrictions.join(", ")}. Keep it or explicitly review removing only the two managed keys.`,
           delegation: repairable === undefined ? "preserved" : "repairable"
         }
@@ -43339,7 +43497,7 @@ var init_setup3 = __esm(() => {
     const writeReceipt = (text) => store(home, receiptFile2, currentReceipt, text).pipe(tap2(() => sync2(() => {
       currentReceipt = text;
     })), uninterruptible2);
-    const backupRoot = join73("holyagent", "setup-backups", randomUUID5());
+    const backupRoot = join76("holyagent", "setup-backups", randomUUID5());
     const verifyActiveMarketplace = fn2("verifyActiveCodexMarketplace")(function* () {
       const liveConfig = yield* read4(home, "config.toml");
       if (liveConfig === undefined)
@@ -43370,20 +43528,20 @@ var init_setup3 = __esm(() => {
         label: "Codex profile files",
         run: gen2(function* () {
           if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read4(home, "config.toml")) !== beforeConfig || (yield* read4(home, "AGENTS.override.md")) !== beforeOverride || (yield* read4(home, receiptFile2)) !== beforeReceipt || !same3(yield* marketplaceLink(registered, market), link))
-            return yield* fail12(`Profile changed during setup: ${join73(home, "config.toml")}`);
+            return yield* fail12(`Profile changed during setup: ${join76(home, "config.toml")}`);
           if (options.expectedPlan !== undefined) {
             for (const { path, before } of [
               ...assets,
               ...replaced.map(({ path, content }) => ({ path, before: content }))
             ])
               if ((yield* read4(home, path)) !== before)
-                return yield* fail12(`Profile changed during setup: ${join73(home, path)}. Review it again.`);
+                return yield* fail12(`Profile changed during setup: ${join76(home, path)}. Review it again.`);
           }
           if (retired.length > 0)
             yield* checkPluginTree(home, sourceRoot, beforePlugin, false);
           for (const asset of retired) {
             const legacyPath = yield* inside3(home, asset.path);
-            const backupRelative = join73(backupRoot, asset.path);
+            const backupRelative = join76(backupRoot, asset.path);
             const backup = yield* inside3(home, backupRelative);
             yield* io3(backup, () => mkdir15(dirname36(backup), { recursive: true, mode: 448 }));
             if ((yield* read4(home, asset.path)) !== asset.content)
@@ -43415,7 +43573,7 @@ var init_setup3 = __esm(() => {
           }
           for (const asset of assets) {
             if (asset.path === "AGENTS.md" && asset.before !== undefined && asset.before !== asset.content) {
-              const backup = asset.conflict ? yield* inside3(home, join73(backupRoot, asset.path)) : undefined;
+              const backup = asset.conflict ? yield* inside3(home, join76(backupRoot, asset.path)) : undefined;
               if (backup !== undefined)
                 yield* io3(backup, () => mkdir15(dirname36(backup), { recursive: true, mode: 448 }));
               yield* replaceProfileText(home, asset.before, asset.content, "AGENTS.md", backup);
@@ -43431,9 +43589,9 @@ var init_setup3 = __esm(() => {
               yield* replace;
               continue;
             }
-            const backup = join73(backupRoot, asset.path);
+            const backup = join76(backupRoot, asset.path);
             yield* store(home, backup, undefined, asset.before);
-            const backupFile = join73(home, backup);
+            const backupFile = join76(home, backup);
             backups.push(backupFile);
             yield* replace.pipe(uninterruptible2, onError2(() => gen2(function* () {
               if ((yield* read4(home, asset.path)) !== asset.before)
@@ -43552,7 +43710,7 @@ var init_setup3 = __esm(() => {
     if ((yield* read4(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${during}: ${path}`);
     yield* io3(path, () => rm24(path));
-    const own = join73(home, "holyagent");
+    const own = join76(home, "holyagent");
     for (let parent = dirname36(path);withinFolder(own, parent); parent = dirname36(parent)) {
       const emptied = yield* tryPromise2(() => rmdir5(parent)).pipe(as2(true), orElseSucceed2(() => false));
       if (!emptied)
@@ -43578,7 +43736,7 @@ var init_setup3 = __esm(() => {
     };
     const text = yield* read4(home, receiptFile2);
     if (text === undefined) {
-      lines.push(`~ Codex: no setup receipt in ${join73(home, receiptFile2)}, so nothing is recorded as written by setup and nothing was removed`);
+      lines.push(`~ Codex: no setup receipt in ${join76(home, receiptFile2)}, so nothing is recorded as written by setup and nothing was removed`);
       notes();
       return { ok: true, lines };
     }
@@ -43713,7 +43871,7 @@ var browserSubject = (detail, mark) => {
 };
 
 import { lstat as lstat15, mkdir as mkdir16, mkdtemp as mkdtemp9, writeFile as writeFile9 } from "fs/promises";
-import { dirname as dirname37, join as join74, resolve as resolve21 } from "path";
+import { dirname as dirname37, join as join77, resolve as resolve21 } from "path";
 
 class SetupResult {
   title;
@@ -43773,9 +43931,9 @@ var init_result_file = __esm(() => {
       try: () => mkdir16(directory, { mode: 448, recursive: true }).then(() => lstat15(directory)).then((metadata) => {
         if (!metadata.isDirectory())
           throw new Error("report folder is not a directory");
-        return mkdtemp9(join74(directory, "run-"));
+        return mkdtemp9(join77(directory, "run-"));
       }).then((run) => {
-        const file = join74(run, "report.txt");
+        const file = join77(run, "report.txt");
         const contents = [title, "", ...report.lines.map(plain3), ""].join(`
 `);
         return writeFile9(file, contents, { flag: "wx", mode: 384 }).then(() => file);
@@ -45236,7 +45394,7 @@ if (import.meta.main) await main(process.argv.slice(2), account())
 var init_launcher = () => {};
 
 import { existsSync as existsSync12, readdirSync as readdirSync9, readFileSync as readFileSync10, realpathSync as realpathSync5, statSync as statSync6 } from "fs";
-import { dirname as dirname38, isAbsolute as isAbsolute22, join as join75, relative as relative10, sep as sep10 } from "path";
+import { dirname as dirname38, isAbsolute as isAbsolute22, join as join78, relative as relative10, sep as sep10 } from "path";
 var below = (path, home) => {
   const windows = process.platform === "win32";
   const from = windows ? relative10(home.toLowerCase(), path.toLowerCase()) : relative10(home, path);
@@ -45299,7 +45457,7 @@ var below = (path, home) => {
         seen += 1;
         if (seen > LOADED)
           return "holds too many files to check";
-        const path = join75(dir, entry.name);
+        const path = join78(dir, entry.name);
         if (entry.isSymbolicLink())
           return "something it loads is a link";
         const bad = found("something it loads", ownerFlaw(path, privateGid));
@@ -45311,7 +45469,7 @@ var below = (path, home) => {
       }
       return;
     };
-    const manifest = join75(dirname38(folder), "package.json");
+    const manifest = join78(dirname38(folder), "package.json");
     return look(folder) ?? (below(dirname38(folder), root) && existsSync12(manifest) ? found("something it loads", ownerFlaw(manifest, privateGid)) : undefined);
   }).pipe(orElseSucceed2(() => MISSING3)));
 };
@@ -45339,9 +45497,9 @@ __export(exports_schedule2, {
   reconcileSchedule: () => reconcileSchedule
 });
 import { existsSync as existsSync13, readFileSync as readFileSync11, rmSync as rmSync6 } from "fs";
-import { dirname as dirname39, join as join76 } from "path";
+import { dirname as dirname39, join as join79 } from "path";
 var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launcher, minutes, cli, env) => {
-  const config = cli === undefined ? undefined : join76(dirname39(cli), "empty-bunfig.toml");
+  const config = cli === undefined ? undefined : join79(dirname39(cli), "empty-bunfig.toml");
   return {
     cmd: [
       process.execPath,
@@ -45354,12 +45512,12 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
     ],
     cwd: homeDirectory2(env)
   };
-}, liveLoop, Registered, decodeRegistered, readRegistered = (folder) => try_2(() => readFileSync11(join76(folder, SCHEDULE_FILE), "utf8")).pipe(map5((text) => {
+}, liveLoop, Registered, decodeRegistered, readRegistered = (folder) => try_2(() => readFileSync11(join79(folder, SCHEDULE_FILE), "utf8")).pipe(map5((text) => {
   const decoded = decodeRegistered(text);
   return isSome2(decoded) ? decoded.value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron && bunRuns(left.bun), launcherText = (folder) => try_2(() => readFileSync11(join76(folder, LAUNCHER_FILE), "utf8")).pipe(orElseSucceed2(() => {
+})), sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron && bunRuns(left.bun), launcherText = (folder) => try_2(() => readFileSync11(join79(folder, LAUNCHER_FILE), "utf8")).pipe(orElseSucceed2(() => {
   return;
 })), launcherHeader = (by) => `// HolyAgent ${by} launcher
 `, LAUNCHER_TEXT, HEADER2, launcherState = (folder) => map5(launcherText(folder), (text) => {
@@ -45367,7 +45525,7 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
     return "current";
   const by = text === undefined ? undefined : HEADER2.exec(text)?.[1];
   return by !== undefined && semverOrder(by, version) > 0 ? "newer" : "stale";
-}), put = (folder, name, text) => secureFolder(folder).pipe(andThen2(writeFileAtomic(join76(folder, name), text, OWNER_ONLY)), mapError2((error) => new ScheduleFailed({ detail: error.message }))), writeLauncher = (folder) => launcherState(folder).pipe(flatMap2((state) => state === "stale" ? put(folder, LAUNCHER_FILE, LAUNCHER_TEXT) : void_3), as2(join76(folder, LAUNCHER_FILE))), failed5 = (env, detail) => ({ kind: "failed", detail: boundedLine(detail, homeDirectory2(env)) }), loopRefusal = (runsOnBun) => runsOnBun ? undefined : "the cloud sync loop runs its launcher with Bun, and this CLI runs on Node: install Bun, then run setup again", cloudLoop = (env, folder, options, wanted) => gen2(function* () {
+}), put = (folder, name, text) => secureFolder(folder).pipe(andThen2(writeFileAtomic(join79(folder, name), text, OWNER_ONLY)), mapError2((error) => new ScheduleFailed({ detail: error.message }))), writeLauncher = (folder) => launcherState(folder).pipe(flatMap2((state) => state === "stale" ? put(folder, LAUNCHER_FILE, LAUNCHER_TEXT) : void_3), as2(join79(folder, LAUNCHER_FILE))), failed5 = (env, detail) => ({ kind: "failed", detail: boundedLine(detail, homeDirectory2(env)) }), loopRefusal = (runsOnBun) => runsOnBun ? undefined : "the cloud sync loop runs its launcher with Bun, and this CLI runs on Node: install Bun, then run setup again", cloudLoop = (env, folder, options, wanted) => gen2(function* () {
   if (!wanted || !options.bootstrap)
     return { kind: "idle" };
   const dryRun = options.dryRun === true;
@@ -45400,9 +45558,9 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
   else
     yield* removal.pipe(ignore2);
   yield* try_2(() => {
-    rmSync6(join76(folder, SCHEDULE_FILE), { force: true });
-    rmSync6(join76(folder, LAUNCHER_FILE), { force: true });
-    rmSync6(join76(folder, NOTICE_FILE), { force: true });
+    rmSync6(join79(folder, SCHEDULE_FILE), { force: true });
+    rmSync6(join79(folder, LAUNCHER_FILE), { force: true });
+    rmSync6(join79(folder, NOTICE_FILE), { force: true });
   }).pipe(ignore2);
   return recorded ? { kind: "removed" } : { kind: "idle" };
 }), saveRegistered = (folder, registered) => put(folder, SCHEDULE_FILE, JSON.stringify(registered)), reconcile2 = (env, options) => gen2(function* () {
@@ -45471,7 +45629,7 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
   yield* noticeFor(folder, env, outcome);
 }), noticeFor = (folder, env, outcome) => outcome.kind === "failed" ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory2(env))}
 `).pipe(ignore2) : try_2(() => {
-  const file = join76(folder, NOTICE_FILE);
+  const file = join79(folder, NOTICE_FILE);
   if (!readFileSync11(file, "utf8").startsWith(LAUNCHER_REFUSED))
     rmSync6(file, { force: true });
 }).pipe(ignore2), reconcileSchedule = (env, options) => reconcile2(env, options).pipe(tap2((outcome) => options.dryRun === true ? void_3 : keepNotice(env, outcome))), describeSchedule = (env) => gen2(function* () {
@@ -45593,7 +45751,7 @@ import {
   utimesSync,
   writeFileSync as writeFileSync5
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname40, isAbsolute as isAbsolute23, join as join77, resolve as resolve22 } from "path";
+import { delimiter as delimiter3, dirname as dirname40, isAbsolute as isAbsolute23, join as join80, resolve as resolve22 } from "path";
 var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute23(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -45625,16 +45783,16 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
   try: () => {
-    const info = join77(folder, ".git", "info");
+    const info = join80(folder, ".git", "info");
     mkdirSync6(info, { recursive: true });
     for (const [name, body] of Object.entries(INFO_FILES)) {
-      const file = join77(info, name);
+      const file = join80(info, name);
       if (!existsSync14(file) || readFileSync12(file, "utf8") !== body)
         writeFileSync5(file, body);
     }
   },
   catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) })
-}), ensureRepository = (folder, env) => (existsSync14(join77(folder, ".git", "HEAD")) && existsSync14(join77(folder, ".git", "config")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitConfigWrite(folder, env, ["init", "-q"])), flatMap2((result) => result.code === 0 ? void_3 : fail5(new TelemetryFailed({
+}), ensureRepository = (folder, env) => (existsSync14(join80(folder, ".git", "HEAD")) && existsSync14(join80(folder, ".git", "config")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitConfigWrite(folder, env, ["init", "-q"])), flatMap2((result) => result.code === 0 ? void_3 : fail5(new TelemetryFailed({
   step: "init",
   detail: result.stderr || `exit ${result.code}`
 }))))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf2(env)), setRemote = (folder, env, url) => gen2(function* () {
@@ -45649,7 +45807,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
         detail: set.stderr || `exit ${set.code}`
       });
   }
-  rmSync7(join77(folder, SYNCED_FILE), { force: true });
+  rmSync7(join80(folder, SYNCED_FILE), { force: true });
 }), adoptRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
   if ((yield* git4(folder, env, ["remote", "get-url", "origin"])).code === 0)
@@ -45663,13 +45821,13 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       detail: added.stderr || `exit ${added.code}`
     });
   }
-  rmSync7(join77(folder, SYNCED_FILE), { force: true });
+  rmSync7(join80(folder, SYNCED_FILE), { force: true });
   return true;
 }), adoptRemoteInBackground = (folder, env, url) => adoptRemote(folder, env, url).pipe(catch_2((error) => saveOutcome(folder, {
   at: new Date().toISOString(),
   error: `the remote chosen at setup could not be set: ${error.message}`
 }).pipe(as2(false)))), clearRemote = (folder, env) => gen2(function* () {
-  if (!existsSync14(join77(folder, ".git")))
+  if (!existsSync14(join80(folder, ".git")))
     return false;
   if ((yield* git4(folder, env, ["remote", "get-url", "origin"])).code !== 0)
     return false;
@@ -45680,7 +45838,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       detail: removed.stderr || `exit ${removed.code}`
     });
   return true;
-}), configuredRemotes = (folder, env) => existsSync14(join77(folder, ".git")) ? git4(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map5((result) => result.code === 0 ? result.stdout.split(`
+}), configuredRemotes = (folder, env) => existsSync14(join80(folder, ".git")) ? git4(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map5((result) => result.code === 0 ? result.stdout.split(`
 `) : []), map5((urls) => urls.filter((url) => url !== ""))) : succeed6([]), scrub = (url) => url.replace(/\/\/[^/]*@/, "//"), urlsOf = (folder, env) => gen2(function* () {
   const lines = (text) => text.split(`
 `).filter((line) => line !== "");
@@ -45698,21 +45856,21 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     ],
     shown: [...new Set([...lines(fetching.stdout), ...lines(pushing.stdout)])]
   };
-}), remoteOf = (folder, env) => existsSync14(join77(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
-  const events = join77(folder, EVENTS_FOLDER);
+}), remoteOf = (folder, env) => existsSync14(join80(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
+  const events = join80(folder, EVENTS_FOLDER);
   if (!existsSync14(events))
     return { files: [], warnings: [] };
   const entries = readdirSync10(events, { withFileTypes: true });
   const flat = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({
     machine: LEGACY_MACHINE,
     name: entry.name,
-    path: join77(events, entry.name)
+    path: join80(events, entry.name)
   }));
   const machines = entries.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
-  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync10(join77(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
+  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync10(join80(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
     machine: entry.name,
     name: file.name,
-    path: join77(events, entry.name, file.name)
+    path: join80(events, entry.name, file.name)
   })));
   const sorted = [...flat, ...owned].toSorted((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name));
   const kept = sorted.slice(0, MAX_RUN_FILES);
@@ -45727,13 +45885,13 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       ...small.warnings
     ]
   };
-}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome2, readOutcome2 = (folder) => try_2(() => readFileSync12(join77(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
+}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome2, readOutcome2 = (folder) => try_2(() => readFileSync12(join80(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
   const decoded = decodeOutcome2(text);
   return decoded._tag === "Some" ? decoded.value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync5(join77(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), markSent = (folder, startedAt) => {
-  const file = join77(folder, SENT_FILE);
+})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync5(join80(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), markSent = (folder, startedAt) => {
+  const file = join80(folder, SENT_FILE);
   const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`;
   return try_2(() => {
     writeFileSync5(temporary, "", { flag: "wx", mode: 384 });
@@ -45760,7 +45918,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const last = yield* try_2(() => JSON.parse(newest)).pipe(orElseSucceed2(() => {
     return;
   }));
-  const repository = existsSync14(join77(folder, ".git"));
+  const repository = existsSync14(join80(folder, ".git"));
   const dirty = repository ? (yield* git4(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
   const problem = yield* telemetryConfigProblem(env);
   return {
@@ -45779,20 +45937,20 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     warnings: [...problem === undefined ? [] : [problem], ...warnings]
   };
 }), DAY_FILE, ADOPTED_FILE = "holyagent-adopted", adoptFlatFiles = (folder, env, machine) => gen2(function* () {
-  const done = join77(folder, ".git", ADOPTED_FILE);
+  const done = join80(folder, ".git", ADOPTED_FILE);
   if (existsSync14(done))
     return;
-  const fetched = existsSync14(join77(folder, ".git", "FETCH_HEAD"));
+  const fetched = existsSync14(join80(folder, ".git", "FETCH_HEAD"));
   yield* try_2({
     try: () => {
-      const events = join77(folder, EVENTS_FOLDER);
-      const own = join77(events, machine);
-      if (!fetched && !existsSync14(join77(own, MACHINE_META_FILE)))
+      const events = join80(folder, EVENTS_FOLDER);
+      const own = join80(events, machine);
+      if (!fetched && !existsSync14(join80(own, MACHINE_META_FILE)))
         for (const entry of readdirSync10(events, { withFileTypes: true })) {
           if (!entry.isFile() || !DAY_FILE.test(entry.name))
             continue;
-          const source = join77(events, entry.name);
-          const target = join77(own, entry.name);
+          const source = join80(events, entry.name);
+          const target = join80(own, entry.name);
           if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES)
             continue;
           mkdirSync6(own, { recursive: true });
@@ -45808,7 +45966,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   });
 }), writeMeta = (folder, machine, name) => try_2({
   try: () => {
-    const file = join77(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
+    const file = join80(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
     const body = `${JSON.stringify({ id: machine, name })}
 `;
     if (existsSync14(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync12(file, "utf8") === body)
@@ -45865,7 +46023,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     const theirs = yield* blobAt(folder, env, path, `:3:${path}`);
     yield* try_2({
       try: () => {
-        const file = join77(folder, path);
+        const file = join80(folder, path);
         const appended = existsSync14(file) ? withoutMarkers(readFileSync12(file, "utf8")) : "";
         writeFileSync5(file, unionOfLines(ours, theirs, appended));
       },
@@ -45922,7 +46080,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   }
   const rescued = [];
   for (const path of new Set([...candidates, ...conflicted])) {
-    const file = join77(folder, path);
+    const file = join80(folder, path);
     if (!existsSync14(file) || sizeOf(file) > MAX_FILE_BYTES)
       continue;
     const known = new Set;
@@ -45949,7 +46107,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   return rescued;
 }), PART_LIMIT = 140, restoreRuns = (folder, rescued) => forEach2(rescued, ({ path, lines }) => try_2({
   try: () => {
-    const file = join77(folder, path);
+    const file = join80(folder, path);
     mkdirSync6(dirname40(file), { recursive: true });
     const text = existsSync14(file) ? readFileSync12(file, "utf8") : "";
     const present = new Set(text.split(`
@@ -46030,16 +46188,16 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     for (const entry of readdirSync10(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (deep)
-          visit(join77(dir, entry.name), true);
+          visit(join80(dir, entry.name), true);
       } else if (entry.name.endsWith(".lock"))
-        found.push(join77(dir, entry.name));
+        found.push(join80(dir, entry.name));
     }
   };
   visit(gitDir, false);
-  visit(join77(gitDir, "refs"), true);
+  visit(join80(gitDir, "refs"), true);
   return found;
 }, clearStaleLocks = (folder) => gen2(function* () {
-  const locks = yield* try_2(() => lockFilesIn(join77(folder, ".git"))).pipe(orElseSucceed2(() => []));
+  const locks = yield* try_2(() => lockFilesIn(join80(folder, ".git"))).pipe(orElseSucceed2(() => []));
   for (const lock of locks)
     yield* try_2(() => {
       if (Date.now() - statSync7(lock).mtimeMs > STALE_LOCK_MS)
@@ -46058,7 +46216,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   let dropped = 0;
   for (const entry of listed.split("\x00")) {
     const path = entry.replace(/^.{1,2} /, "");
-    const file = join77(folder, path);
+    const file = join80(folder, path);
     if (!RUN_PATH.test(path) || !existsSync14(file) || sizeOf(file) > MAX_FILE_BYTES)
       continue;
     dropped += yield* try_2({
@@ -46798,7 +46956,7 @@ __export(exports_setup2, {
   turnOffReport: () => turnOffReport,
   turnOnReport: () => turnOnReport
 });
-import { join as join78 } from "path";
+import { join as join81 } from "path";
 var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) => ({
   cwd,
   env,
@@ -46810,7 +46968,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
   return new Verbatim(`${lines.join(`
 `)}
 `, "", report.ok || cloud !== undefined ? 0 : 1);
-}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--history-days <days>] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => readJson2(join78(installedPackageRoot, "package.json"))).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => isSemver(version) ? version : undefined), orElseSucceed2(() => {
+}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--history-days <days>] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => readJson2(join81(installedPackageRoot, "package.json"))).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => isSemver(version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -47758,7 +47916,7 @@ var init_setup4 = __esm(() => {
   ];
 });
 
-import { join as join79 } from "path";
+import { join as join82 } from "path";
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.", SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.", ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing", SET_USAGE = "settings set <key> <value> [--scope user|project] [--dry-run] --user-answer <the user's words>", UNSET_USAGE = "settings unset <key> [--scope user|project] --user-answer <the user's words>", program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent", approval = (call, usage) => userApproval(call, usage, !booleanFlag(call.args, "dry-run")), INTEGRATION_HINT = "Choose claude, pi, codex or agy.", integrationOf2 = (call) => gen2(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings();
   const given = stringFlag(call.args, "integration");
@@ -47777,7 +47935,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
     return result;
   return {
     ...result,
-    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join79(folder, OFF_FILE2) } } : row)
+    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join82(folder, OFF_FILE2) } } : row)
   };
 }, clearMarkers = (call, key) => {
   const [first] = key.segments;
@@ -48680,22 +48838,22 @@ __export(exports_load, {
   loadRecords: () => loadRecords
 });
 import { existsSync as existsSync15 } from "fs";
-import { readdir as readdir19 } from "fs/promises";
-import { basename as basename16, join as join81 } from "path";
+import { readdir as readdir20 } from "fs/promises";
+import { basename as basename16, join as join84 } from "path";
 var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", detail: String(cause) }), entries3 = (folder) => tryPromise2({
-  try: () => readdir19(folder, { withFileTypes: true }),
+  try: () => readdir20(folder, { withFileTypes: true }),
   catch: unreadable
 }), text2 = (file) => tryPromise2({ try: () => readText3(file), catch: unreadable }), loadRecords = (folder, self) => gen2(function* () {
-  const events = join81(folder, EVENTS_FOLDER);
+  const events = join84(folder, EVENTS_FOLDER);
   if (!existsSync15(events))
     return { records: [], skipped: 0, warnings: [], machines: [] };
   const top = yield* entries3(events);
   const days = top.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"));
   const machineFolders = top.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
   const folders = machineFolders.slice(0, MAX_MACHINES);
-  const owned = yield* forEach2(folders, ({ name }) => entries3(join81(events, name)).pipe(map5((files) => files.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({ machine: name, file: join81(events, name, entry.name) })))));
+  const owned = yield* forEach2(folders, ({ name }) => entries3(join84(events, name)).pipe(map5((files) => files.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({ machine: name, file: join84(events, name, entry.name) })))));
   const listed = [
-    ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join81(events, name) })),
+    ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join84(events, name) })),
     ...owned.flat()
   ].toSorted((a, b) => a.file.localeCompare(b.file));
   const kept = listed.slice(0, MAX_RUN_FILES);
@@ -48714,7 +48872,7 @@ var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", deta
     return { records: records.map((record) => ({ ...record, machine })), skipped };
   })));
   const present = [...new Set(decoded.flatMap(({ records }) => records.map((r) => r.machine)))];
-  const machines = yield* forEach2(present.toSorted(), (id) => id === LEGACY_MACHINE ? succeed6({ id, name: LEGACY_MACHINE }) : self !== undefined && id === self.id ? succeed6(self) : sizeOf(join81(events, id, MACHINE_META_FILE)) > MAX_META_BYTES ? succeed6({ id, name: id }) : text2(join81(events, id, MACHINE_META_FILE)).pipe(map5((body) => {
+  const machines = yield* forEach2(present.toSorted(), (id) => id === LEGACY_MACHINE ? succeed6({ id, name: LEGACY_MACHINE }) : self !== undefined && id === self.id ? succeed6(self) : sizeOf(join84(events, id, MACHINE_META_FILE)) > MAX_META_BYTES ? succeed6({ id, name: id }) : text2(join84(events, id, MACHINE_META_FILE)).pipe(map5((body) => {
     const meta = decodeMeta(body);
     const name = meta._tag === "Some" ? meta.value.name : id;
     return { id, name: isMachineName(name) ? name : id };
@@ -48987,10 +49145,10 @@ __export(exports_load2, {
   sessionFolders: () => sessionFolders
 });
 import { existsSync as existsSync17, statSync as statSync8 } from "fs";
-import { join as join82 } from "path";
+import { join as join85 } from "path";
 var sessionFolders = (env) => ({
-  claude: join82(claudeConfigDirectory(env), "projects"),
-  pi: join82(piAgentDirectory(env), "sessions")
+  claude: join85(claudeConfigDirectory(env), "projects"),
+  pi: join85(piAgentDirectory(env), "sessions")
 }), MAX_SESSION_BYTES, files = (folder) => existsSync17(folder) ? try_2(() => globPaths("**/*.jsonl", folder)).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync8(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText4 = (file, maxBytes) => gen2(function* () {
   const stat = yield* tryPromise2(() => fileStat(file));
   if (!stat.isFile() || stat.size > maxBytes)
@@ -50819,7 +50977,7 @@ __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
 import { lstat as lstat16, realpath as realpath11, stat as stat16, writeFile as writeFile10 } from "fs/promises";
-import { basename as basename17, dirname as dirname42, extname, isAbsolute as isAbsolute24, join as join84, relative as relative11, resolve as resolve23, sep as sep12 } from "path";
+import { basename as basename17, dirname as dirname42, extname, isAbsolute as isAbsolute24, join as join87, relative as relative11, resolve as resolve23, sep as sep12 } from "path";
 var failed6 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -50890,7 +51048,7 @@ var init_cloud2 = __esm(() => {
         catch: (cause) => cause
       }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(failed6(failure))));
       if (canonical !== undefined)
-        return join84(canonical, ...missing);
+        return join87(canonical, ...missing);
       if (yield* existsAt(ancestor, failure))
         return yield* failed6(failure);
       const parent = dirname42(ancestor);
@@ -50918,12 +51076,12 @@ var init_cloud2 = __esm(() => {
       return yield* failed6("The output parent must be a directory.");
     if (process.platform === "win32" && directory.startsWith("\\\\"))
       return yield* failed6("Choose a local directory for the plugin ZIP.");
-    const target = join84(directory, basename17(requested));
+    const target = join87(directory, basename17(requested));
     const configuredHome = firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME"));
     const homes = new Set([
-      join84(homeDirectory2(env), ".codex"),
-      join84(nativeUserHome(env), ".codex"),
-      resolve23(env["HOLYAGENT_HOME"] || join84(homeDirectory2(env), ".holyagent"), "codex"),
+      join87(homeDirectory2(env), ".codex"),
+      join87(nativeUserHome(env), ".codex"),
+      resolve23(env["HOLYAGENT_HOME"] || join87(homeDirectory2(env), ".holyagent"), "codex"),
       ...configuredHome === undefined ? [] : [resolve23(cwd, configuredHome)]
     ]);
     for (const home of homes) {
@@ -51429,6 +51587,7 @@ var recordedLaunch = (launch) => {
 init_args();
 
 init_src();
+import { join as join49 } from "path";
 init_assignment();
 init_directive();
 init_errors3();
@@ -51442,8 +51601,8 @@ init_mode();
 init_dist();
 init_user_file();
 init_files();
-import { mkdir as mkdir12, readdir as readdir13, rm as rm17 } from "fs/promises";
-import { dirname as dirname18, join as join45 } from "path";
+import { mkdir as mkdir12, readdir as readdir14, rm as rm17 } from "fs/promises";
+import { dirname as dirname18, join as join47 } from "path";
 var Note = Struct({
   id: String6,
   text: String6,
@@ -51453,11 +51612,11 @@ var Note = Struct({
   at: String6
 });
 var NOTE_FILE = /^note-[a-z\d]+\.json$/;
-var notesFolder = (env) => join45(dirname18(userConfigFile(env)), "notes");
+var notesFolder = (env) => join47(dirname18(userConfigFile(env)), "notes");
 var readNotes = (env) => gen2(function* () {
   const folder = notesFolder(env);
-  const names = yield* io(folder, () => readdir13(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-  const notes = yield* forEach2(names.filter((name) => NOTE_FILE.test(name)), (name) => readJson(Note, join45(folder, name)));
+  const names = yield* io(folder, () => readdir14(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const notes = yield* forEach2(names.filter((name) => NOTE_FILE.test(name)), (name) => readJson(Note, join47(folder, name)));
   return notes.filter((note) => note !== undefined).toSorted((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
 });
 var addNote = (env, note) => gen2(function* () {
@@ -51469,11 +51628,11 @@ var addNote = (env, note) => gen2(function* () {
     at: new Date(yield* currentTimeMillis2).toISOString()
   };
   yield* io(folder, () => mkdir12(folder, { recursive: true }));
-  yield* commitFile(join45(folder, `${added.id}.json`), yield* encodeJson(Note, added));
+  yield* commitFile(join47(folder, `${added.id}.json`), yield* encodeJson(Note, added));
   return added;
 });
 var removeNote = (env, id) => {
-  const path = join45(notesFolder(env), `${id}.json`);
+  const path = join47(notesFolder(env), `${id}.json`);
   if (!NOTE_FILE.test(`${id}.json`))
     return succeed6(false);
   return io(path, () => rm17(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
@@ -51817,6 +51976,16 @@ var workTreeOf = (call, fromInput) => {
   })) : succeed6(fromFlag ?? fromInput);
 };
 var councilOutput = (report) => report === undefined ? {} : { council: report.members, councilSkipped: report.skipped };
+var roomOutput = (room) => ({
+  provider: room?.chosen,
+  why: room?.reason,
+  providers: room?.places.map(({ name, left, limits, use: use2 }) => ({
+    name,
+    left: left === undefined ? "unknown" : `${left}%`,
+    takes: { any: "any work", small: "small work only", none: "nothing until it resets" }[use2],
+    limits: limits.map((limit) => `${limit.label} ${limit.left}% left${limit.resetsAt === undefined ? "" : `, resets ${limit.resetsAt.slice(0, 16)}Z`}`).join("; ")
+  }))
+});
 var coreCommand = (name) => (call) => gen2(function* () {
   const needsHost = [
     "assignment dispatch",
@@ -51831,6 +52000,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
     "Reviewer.security": firstPassPrompt("Reviewer.security") ?? ""
   };
   const methods = host === "claude" && name === "assignment dispatch" ? yield* methodsFolder(call) : undefined;
+  const root = name === "assignment dispatch" ? yield* claudeRootOf(call) : undefined;
   const context = ["assignment dispatch", "plan"].includes(name) ? yield* makeContext({
     cwd: call.cwd,
     env: call.env,
@@ -51838,6 +52008,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
     authorize: () => true,
     firstPass,
     ...methods === undefined ? {} : { methods },
+    ...root === undefined ? {} : { agents: join49(root, "agents") },
     ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {},
     council: (config) => memberStatuses({ config, env: call.env, root: host }).pipe(provide4(shellLive(call.env)))
   }) : {
@@ -51930,6 +52101,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
           tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
           agent: started.agent,
           target: started.target,
+          ...roomOutput(started.room),
           model: "model" in started.launch ? started.launch.model : undefined,
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
@@ -52290,7 +52462,7 @@ init_shell2();
 init_eligibility();
 import { mkdtemp as mkdtemp4, rm as rm18 } from "fs/promises";
 import { tmpdir as tmpdir6 } from "os";
-import { join as join47 } from "path";
+import { join as join50 } from "path";
 
 class CouncilRefused extends TaggedError2("CouncilRefused") {
   get message() {
@@ -52395,7 +52567,7 @@ var createWorkTree = (options) => gen2(function* () {
     });
   const commit = resolved.stdout.trim();
   const path = yield* tryPromise2({
-    try: () => mkdtemp4(join47(tmpdir6(), `holyagent-council-${label}-`)),
+    try: () => mkdtemp4(join50(tmpdir6(), `holyagent-council-${label}-`)),
     catch: (cause) => new CouncilRefused({
       reason: `a folder for the work tree cannot be made: ${String(cause)}`
     })
@@ -52621,7 +52793,7 @@ var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's wo
 var DISPATCH_NOTES = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
-  "provider: claude, codex or agy, in a T3 Code thread only: the specialist then runs on that provider's model, in a thread of its own as every specialist does there; absent, on the provider of this thread",
+  "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and what is left of each plan",
   COUNCIL_OUTPUT_NOTE,
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
@@ -52692,7 +52864,7 @@ var ASSIGNMENT_COMMANDS = [
     path: ["assignment", "dispatch"],
     usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary: "Start an Assignment, or several in one call, and print the agent, model and effort to launch each with, and its prompt. A new draft is created and started in one step",
-    input: `{id, workTree?: path, provider?: claude|codex|agy} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
+    input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [
@@ -52891,7 +53063,7 @@ var BROWSER_SERVER_COMMANDS = [
 
 init_dist();
 init_errors3();
-import { isAbsolute as isAbsolute15, join as join51 } from "path";
+import { isAbsolute as isAbsolute15, join as join54 } from "path";
 
 init_dist();
 init_errors3();
@@ -53355,7 +53527,7 @@ init_files();
 
 init_dist();
 import { lstat as lstat11, realpath as realpath8, rm as rm20, rmdir as rmdir3 } from "fs/promises";
-import { basename as basename10, dirname as dirname20, isAbsolute as isAbsolute14, join as join49, relative as relative8 } from "path";
+import { basename as basename10, dirname as dirname20, isAbsolute as isAbsolute14, join as join52, relative as relative8 } from "path";
 init_errors();
 init_files();
 init_tree();
@@ -53369,7 +53541,7 @@ var harnessOf = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath8(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat11(path)).pipe(as2(undefined), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
   const parent = dirname20(path);
-  return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join49(real, basename10(path))));
+  return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join52(real, basename10(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -53379,8 +53551,8 @@ var under = (base, real) => {
 };
 var staysInside = (root, path) => gen2(function* () {
   const realRoot = yield* io(root, () => realpath8(root));
-  const real = yield* realPathOf(join49(root, path));
-  return SKILL_TARGETS.some(({ folder }) => under(join49(realRoot, folder), real));
+  const real = yield* realPathOf(join52(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join52(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,
@@ -53391,7 +53563,7 @@ var skillFiles = (root, record) => forEach2(SKILL_TARGETS, ({ harness, folder })
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText(join49(root, path));
+  const text = yield* readText(join52(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
@@ -53412,7 +53584,7 @@ var materializeSkills = (root, env, record, force) => gen2(function* () {
   yield* requireWritable(before, force);
   yield* excludeGenerated(root, env, EXCLUDE_MARK2, EXCLUDE_ENTRIES);
   const text = renderSkill(record);
-  const files = yield* forEach2(before, (file) => file.status === "current" ? succeed6({ ...file, written: false }) : commitFile(join49(root, file.path), text).pipe(as2({ ...file, status: "current", written: true })));
+  const files = yield* forEach2(before, (file) => file.status === "current" ? succeed6({ ...file, written: false }) : commitFile(join52(root, file.path), text).pipe(as2({ ...file, status: "current", written: true })));
   return { files, changed: files.some((file) => file.written) };
 });
 var removeSkills = (root, record, force) => gen2(function* () {
@@ -53426,7 +53598,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
       kept.push({ path: file.path, reason: file.status });
       continue;
     }
-    const path = join49(root, file.path);
+    const path = join52(root, file.path);
     yield* io(path, () => rm20(path, { force: true }));
     yield* io(dirname20(path), () => rmdir3(dirname20(path))).pipe(ignore2);
     removed.push(file.path);
@@ -53436,7 +53608,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
 
 init_dist();
 import { rm as rm21 } from "fs/promises";
-import { join as join50 } from "path";
+import { join as join53 } from "path";
 init_paths();
 init_primitives();
 init_errors();
@@ -53454,13 +53626,13 @@ var Approval = Struct({
   answer: optionalKey2(Text)
 });
 var ApprovalsFile = Struct({ approved: Record(HillclimbName, Approval) });
-var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map5((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join50(folder, APPROVALS)));
+var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map5((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join53(folder, APPROVALS)));
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap2((path) => readJson(ApprovalsFile, path)), map5((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen2(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(map5((paths) => paths.map((path) => toPosix(path))), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
   const read = yield* forEach2(files, (file) => gen2(function* () {
-    const path = join50(directory, file);
+    const path = join53(directory, file);
     const text = yield* readText(path);
     if (text === undefined)
       return [];
@@ -53484,7 +53656,7 @@ var describe4 = (change) => {
   ];
   return `chore(state): record ${names.length === 0 ? "hillclimbs" : names.slice(0, MAX_LISTED2).join(", ")}`;
 };
-var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap2((folder) => folder === undefined ? use : withFileLock(join50(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
+var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap2((folder) => folder === undefined ? use : withFileLock(join53(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
 var updateHillclimbs = (place, transition, options = {}) => {
   const { directory, env } = place;
   const patience = options.patience ?? STATE_PATIENCE;
@@ -53563,7 +53735,7 @@ var view = (file) => ({ harness: file.harness, path: file.path, status: file.sta
 var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past ${HILLCLIMB_SOFT_LIMIT}. Remove the ones no longer used with \`holyagent-cli hillclimb remove <name>\`.` : undefined;
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen2(function* () {
-  const file = isAbsolute15(path) ? path : join51(root, path);
+  const file = isAbsolute15(path) ? path : join54(root, path);
   const text = yield* readText(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
@@ -54183,7 +54355,7 @@ init_message();
 init_settings4();
 init_dist();
 
-var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. A specialist runs on this thread's provider unless you dispatch it with `--provider`; the user's word on which to use comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and what is left of each plan the user has, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
 
 var CLAUDE_T3_WORDS = {
   scope: "This session is a T3 Code thread.",
@@ -54312,7 +54484,7 @@ init_plugin_copy();
 init_delivery();
 init_identity();
 init_dist();
-import { dirname as dirname29, join as join63 } from "path";
+import { dirname as dirname29, join as join66 } from "path";
 
 var ELAPSED_MS = 5 * 60000;
 var MINUTE = 60000;
@@ -54346,7 +54518,7 @@ init_sessioncontext();
 init_t3();
 init_delivery();
 init_dist();
-import { join as join62 } from "path";
+import { join as join65 } from "path";
 var threadTask = (env) => {
   const thread = t3ChildThread(env);
   return thread === undefined ? succeed6(undefined) : readThreadTask(thread);
@@ -54356,7 +54528,7 @@ var takeThreadTask = (env, message) => {
   const task = message === undefined ? undefined : t3DispatchedTask(message);
   return thread === undefined || task === undefined ? succeed6(undefined) : recordThreadTask(thread, task).pipe(ignore2, as2(task));
 };
-var agentFile = (folder, { agent }) => join62(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
+var agentFile = (folder, { agent }) => join65(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
 var CONDUCT = "The root and the user both read your last message, which is your report. The user can also write here: do what they ask, and say in the report what it changed.";
 var claudeSpecialistLead = (task, folder) => `holyagent: another thread, the root, opened this one to work as its specialist ${task.agent} on ${task.assignmentId}, so here you are that specialist and not the root. The rules of the holyagent root in your instructions are for the thread that opened this one: leave its planning, delegating, version control and records to it. Yours are in \`${agentFile(folder, task)}\` (\`\${CLAUDE_PLUGIN_ROOT}\` in it is \`${folder}\`): read that file whole and the brief, both in your first message. ${CONDUCT}`;
 var agySpecialistLead = (task) => `Another conversation, the HolyAgent root, opened this one to work as its specialist ${task.agent} on ${task.assignmentId}. These are your rules. ${CONDUCT}`;
@@ -54372,7 +54544,7 @@ var rootFileReadable = (env) => {
   const root = env.CLAUDE_PLUGIN_ROOT;
   if (root === undefined || root === "")
     return succeed6(false);
-  const file = join63(root, "agents", "holyagent.md");
+  const file = join66(root, "agents", "holyagent.md");
   return tryPromise2(() => fileExists2(file)).pipe(orElseSucceed2(() => false));
 };
 var rootCore = (payload, env, withCore = true) => ROOT_AGENTS.has(payload.agent_type) ? undefined : [ROOT_TAKEOVER, ...withCore ? [ROOT_CORE] : []].join(`
@@ -62216,8 +62388,8 @@ import { dirname as dirname31, resolve as resolve18 } from "path";
 
 init_dist();
 init_process();
-import { readdir as readdir14, readFile as readFile11 } from "fs/promises";
-import { join as join64, win32 as win3214 } from "path";
+import { readdir as readdir15, readFile as readFile11 } from "fs/promises";
+import { join as join67, win32 as win3214 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -62241,8 +62413,8 @@ var VENDORS = {
   [NVIDIA]: "NVIDIA"
 };
 var kernelCards = (folder) => gen2(function* () {
-  const entries = yield* tryPromise2(() => readdir14(folder)).pipe(orElseSucceed2(() => []));
-  const read = (entry, file) => tryPromise2(() => readFile11(join64(folder, entry, "device", file), "utf8")).pipe(map5((text) => text.trim()), orElseSucceed2(() => ""));
+  const entries = yield* tryPromise2(() => readdir15(folder)).pipe(orElseSucceed2(() => []));
+  const read = (entry, file) => tryPromise2(() => readFile11(join67(folder, entry, "device", file), "utf8")).pipe(map5((text) => text.trim()), orElseSucceed2(() => ""));
   const figure = (text) => text === "" ? undefined : Number(text);
   const found = yield* forEach2(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen2(function* () {
     const vendor = yield* read(entry, "vendor");
@@ -62841,8 +63013,8 @@ init_github();
 init_identity();
 init_layout();
 init_tree();
-import { readdir as readdir18 } from "fs/promises";
-import { join as join80 } from "path";
+import { readdir as readdir19 } from "fs/promises";
+import { join as join83 } from "path";
 var RepoInfo = Struct({
   fork: Boolean3,
   permissions: optionalKey2(Struct({ admin: optionalKey2(Boolean3) }))
@@ -62924,12 +63096,12 @@ var isGuidance = (name, root) => {
   return root && (lower === "agents.md" || lower === "claude.md") || lower === "contributing" || lower.startsWith("contributing.");
 };
 var scanDir = (dir, prefix, root) => tryPromise2({
-  try: () => readdir18(dir, { withFileTypes: true }),
+  try: () => readdir19(dir, { withFileTypes: true }),
   catch: () => {
     return;
   }
 }).pipe(map5((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed2(() => []));
-var findGuidanceFiles = (top) => all2([scanDir(top, "", true), scanDir(join80(top, ".github"), ".github/", false)]).pipe(map5(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
+var findGuidanceFiles = (top) => all2([scanDir(top, "", true), scanDir(join83(top, ".github"), ".github/", false)]).pipe(map5(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
 var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
 var unsettledOptions = (branch, cloud, flag) => [
   {
@@ -63612,12 +63784,12 @@ var usages = {
     ]
   },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <claude|codex|agy>]`,
+    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <name>]`,
     notes: [
       "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
       '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
-      "--provider <claude|codex|agy> runs the specialist on another provider's model, in a T3 Code thread only, where each specialist is a thread of its own; without it the specialist runs on the provider of this thread.",
+      "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch chooses: small work goes to the plan with the most left, work that needs judgment to the provider that does it best with room for it, and `why` says which. `providers` has what is left of each one that is on in T3 Code and when it resets; unknown means T3 Code has no recent reading.",
       ...DRAFT_NOTES2
     ]
   },
@@ -64120,7 +64292,7 @@ init_t3();
 init_artifacts();
 init_dist();
 import { readFile as readFile13 } from "fs/promises";
-import { join as join83 } from "path";
+import { join as join86 } from "path";
 init_instructions3();
 var AgyPayload = Struct({
   conversationId: optionalKey2(String6),
@@ -64135,7 +64307,7 @@ var AgyPayload = Struct({
 });
 var readPayload = stdin.pipe(flatMap2(decodeUnknownEffect2(fromJsonString2(AgyPayload))), orElseSucceed2(() => ({})));
 var isSubagent = ({ conversationId, rootConversationId }) => rootConversationId !== undefined && rootConversationId !== conversationId;
-var rootFile = (folder) => join83(folder, "agents", "holyagent.md");
+var rootFile = (folder) => join86(folder, "agents", "holyagent.md");
 var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules and is longer than one call returns: read on from the line where the first call stopped until you have the whole file, and follow it in place of this line.`;
 var messages = (text) => text.split(/\n+(?=## )/).reduce((parts, section) => {
   const joined = [...parts.slice(-1), section].join(`
@@ -64982,7 +65154,7 @@ init_dist();
 init_package();
 init_shell2();
 init_args();
-import { isAbsolute as isAbsolute26, join as join85, relative as relative12 } from "path";
+import { isAbsolute as isAbsolute26, join as join88, relative as relative12 } from "path";
 var RELEASE3 = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
 var VERSION_RESPONSE = fromJsonString2(RELEASE3);
 var REGISTRY = "https://registry.npmjs.org/";
@@ -65029,7 +65201,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     if (root.exitCode !== 0)
       return failure3("Could not verify npm's global installation path.", root);
     const location = root.stdout.trim();
-    if (!isAbsolute26(location) || relative12(registeredRoot, join85(location, "holyagent")) !== "")
+    if (!isAbsolute26(location) || relative12(registeredRoot, join88(location, "holyagent")) !== "")
       return failure3("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
   }
   const selected = yield* shell.run("npm", ["view", `holyagent@${target ?? "latest"}`, "version", "--json", "--registry", REGISTRY], { cwd });
@@ -65067,7 +65239,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     source
   ], { cwd });
   if (registeredRoot !== undefined) {
-    const manifest = yield* readJsonObject(join85(registeredRoot, "package.json")).pipe(option2);
+    const manifest = yield* readJsonObject(join88(registeredRoot, "package.json")).pipe(option2);
     if (npm.exitCode !== 0 || isNone2(manifest) || manifest.value.name !== "holyagent" || manifest.value.version !== version2)
       return failure3(`Could not verify HolyAgent ${version2} at the registered npm path. Reinstall that release in the same npm global prefix and check holyagent --version.`, npm);
   } else if (npm.exitCode !== 0)

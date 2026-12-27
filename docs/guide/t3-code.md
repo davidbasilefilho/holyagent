@@ -33,7 +33,7 @@ A `claude` or `agy` you type in T3 Code's own terminal is not a thread. It has n
 
 ## Specialists as threads
 
-When the root hands out a piece of work, `holyagent-cli assignment dispatch` prints the call that opens a thread for it, with the model and effort of the specialist. Say which provider you want, and the root adds `--provider claude`, `codex` or `agy`. Otherwise the specialist runs on the provider of the thread that starts it.
+When the root hands out a piece of work, `holyagent-cli assignment dispatch` prints the call that opens a thread for it, with the model and effort of the specialist. It also chooses the provider, [by what is left of your plans](#which-provider-a-specialist-uses), unless you name one.
 
 T3 Code starts every thread the same way, so HolyAgent makes this one the specialist:
 
@@ -46,6 +46,30 @@ T3 Code starts every thread the same way, so HolyAgent makes this one the specia
 You can write to it while it works. It does what you ask and says so in its report. A thread the root opens for another request of yours, with no Assignment, works as a root.
 
 In Claude Code the root's text stays in the thread's instructions, because T3 Code gives no way to start one thread with others. The hook sets it aside instead. `assignment show` has no token figures for these threads.
+
+## Which provider a specialist uses
+
+Any provider that is on in T3 Code can take a specialist: Claude, Codex, Antigravity, a GLM plan in Pi and the others. Each dispatch looks at what is left of each plan and chooses:
+
+- **Small work** (a lookup, a check, a mechanical edit) goes to the plan with the most left.
+- **Work that needs judgment** (code, debugging, reviews, visual work) goes to the provider that does that kind of work best and still has room. The order is the one of [the routing on Pi](../pi/providers.md), after Claude, and a provider with no evidence comes last.
+- **A provider with less than 20% left** gets small work only, and with less than 5%, none. When none has room, the specialist runs on the provider of the thread that starts it.
+
+What you say comes first. Ask for a provider and the root dispatches with `--provider claude`, `codex`, `agy` or another name from the list, such as `pi/zai`. A provider that is off in T3 Code is never chosen, nor is `agy` or Codex before HolyAgent is [set up there](#set-it-up).
+
+The dispatch prints the choice, its reason, and a line for each provider with what is left and when it resets:
+
+```yaml
+provider: claude
+why: small work goes where the most is left
+providers[2]{name,left,takes,limits}:
+  agy,58%,any work,"Session 58% left, resets 2026-12-27T23:35Z; Weekly 64% left, resets 2026-12-31T21:27Z"
+  claude,64%,any work,"Session 80% left, resets 2026-12-28T03:00Z; Weekly 64% left, resets 2027-01-02T14:00Z"
+```
+
+The figures are the ones T3 Code shows you, read from `caches` in its folder (`~/.t3`, or `T3CODE_HOME`). HolyAgent reads only whether a provider is on, its models and its limits, never the account. A reading that is missing or over an hour old counts as `unknown`, which comes after a plan with known room.
+
+Claude Code, `agy` and Codex have HolyAgent's own integration. A specialist on another provider is sent to its rules by its first message, and no hook refuses a tool there. The root copies its report from the thread.
 
 ## Set it up
 
