@@ -34,6 +34,8 @@ const Cached = Schema.fromJsonString(
           label: Schema.String,
           usedPercent: Schema.Finite,
           resetsAt: Schema.optionalKey(Schema.String),
+          kind: Schema.optionalKey(Schema.String),
+          windowDurationMins: Schema.optionalKey(Schema.Finite),
           modelIds: Schema.optionalKey(Schema.Array(Schema.String)),
           providerIds: Schema.optionalKey(Schema.Array(Schema.String)),
         }),

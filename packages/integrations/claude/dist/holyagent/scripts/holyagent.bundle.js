@@ -14478,7 +14478,22 @@ var init_provider = __esm(() => {
   WEB_KIT_TOOLS = ["web_search", "web_fetch"];
 });
 
-var FRESH_MS, NEAR = 20, SPENT = 5, PERIOD, counts = (window, model) => {
+var FRESH_MS, HOUR_MS, DAY_MS2, NEAR = 20, SPENT = 5, AHEAD = -10, PERIOD, periodMs = ({ windowDurationMins, kind, label }) => {
+  if (windowDurationMins !== undefined && windowDurationMins > 0)
+    return windowDurationMins * 60000;
+  const text = `${kind ?? ""} ${label}`.toLowerCase();
+  if (/\b(?:session|5h)\b/.test(text))
+    return 5 * HOUR_MS;
+  if (/\b(?:week|weekly)\b/.test(text))
+    return 7 * DAY_MS2;
+  if (/\b(?:day|daily)\b/.test(text))
+    return DAY_MS2;
+  if (/\b(?:month|monthly)\b/.test(text))
+    return 30 * DAY_MS2;
+  if (/\b(?:hour|hourly)\b/.test(text))
+    return HOUR_MS;
+  return;
+}, counts = (window, model) => {
   const slug = model?.toLowerCase() ?? "";
   if (window.modelIds !== undefined)
     return window.modelIds.includes(model ?? "");
@@ -14488,15 +14503,32 @@ var FRESH_MS, NEAR = 20, SPENT = 5, PERIOD, counts = (window, model) => {
   return named.length === 0 || named.some((word) => slug.includes(word));
 }, roomOf = ({ limits }, model, now) => {
   const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt);
-  const current = limits === undefined || !(age < FRESH_MS) ? [] : limits.windows.filter((window) => counts(window, model)).filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime()).map(({ label, usedPercent, resetsAt }) => ({
-    label,
-    left: Math.max(0, Math.round(100 - usedPercent)),
-    ...resetsAt === undefined ? {} : { resetsAt }
-  }));
-  if (current.length === 0)
+  const measured = limits === undefined || !(age < FRESH_MS) ? [] : limits.windows.filter((window) => counts(window, model)).filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime()).map((window) => {
+    const { label, usedPercent, resetsAt } = window;
+    const duration = periodMs(window);
+    const timeLeft = resetsAt === undefined ? undefined : Date.parse(resetsAt) - now.getTime();
+    const goneRaw = timeLeft === undefined || duration === undefined ? undefined : Math.min(100, Math.max(0, (1 - timeLeft / duration) * 100));
+    const usedRaw = Math.min(100, Math.max(0, usedPercent));
+    const paceRaw = goneRaw === undefined ? undefined : goneRaw - usedRaw;
+    return {
+      label,
+      left: Math.round(Math.max(0, 100 - usedPercent)) || 0,
+      ...goneRaw === undefined ? {} : { gone: Math.round(goneRaw) || 0 },
+      ...resetsAt === undefined ? {} : { resetsAt },
+      paceRaw
+    };
+  });
+  if (measured.length === 0)
     return { limits: [], use: "any" };
-  const left = Math.min(...current.map((window) => window.left));
-  return { left, limits: current, use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none" };
+  const left = Math.min(...measured.map((window) => window.left));
+  const paces = measured.flatMap(({ paceRaw }) => paceRaw === undefined ? [] : [paceRaw]);
+  const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0;
+  return {
+    left,
+    ...pace === undefined ? {} : { pace },
+    limits: measured.map(({ paceRaw: _paceRaw, ...limit }) => limit),
+    use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none"
+  };
 }, hostOf = (driver) => Object.keys(T3_DRIVERS).find((host) => T3_DRIVERS[host] === driver), rankOf = (role, key) => {
   const order = ["claude", ...DOMAIN_ORDER[ROLE_DOMAIN[role]].map(({ provider }) => provider)];
   const place = order.indexOf(key);
@@ -14543,13 +14575,21 @@ var FRESH_MS, NEAR = 20, SPENT = 5, PERIOD, counts = (window, model) => {
   });
 }, recommendedPlace = (places, role, own) => {
   const light = routeFor(role).tier === "light";
-  const room = ({ left }) => left ?? NEAR - 1;
+  const paceScore = ({ left, pace }) => pace ?? (left === undefined ? 0 : left - 50);
+  const ahead = (place) => place.left !== undefined && paceScore(place) < AHEAD;
   const unsure = ({ left, driver }) => Number(left === undefined && driver !== own);
-  const [place] = places.filter(({ use }) => use === "any" || light && use === "small").toSorted((a, b) => (light ? 0 : unsure(a) - unsure(b) || a.rank - b.rank) || room(b) - room(a) || a.rank - b.rank);
-  return place === undefined ? undefined : {
-    place,
-    reason: light ? "small work goes where the most is left" : "this work goes to who does it best among those with room"
+  const bucket = ({ left, use, driver }) => {
+    if (left === undefined)
+      return driver === own ? 1 : 2;
+    return use === "any" ? 0 : 1;
   };
+  const candidates = places.filter(({ use }) => use === "any" || light && use === "small");
+  const [place] = candidates.toSorted((a, b) => light ? bucket(a) - bucket(b) || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0) || a.rank - b.rank : unsure(a) - unsure(b) || Number(ahead(a)) - Number(ahead(b)) || (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) || a.rank - b.rank || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0));
+  if (place === undefined)
+    return;
+  const skippedBetter = !light && candidates.some((other) => unsure(other) === 0 && other.rank < place.rank);
+  const reason = light ? place.pace === undefined ? "small work goes to the plan with the most left" : "small work goes to the plan with the most room for its pace" : skippedBetter ? ahead(place) ? "every plan with room is ahead of its pace, so this goes to the one least ahead" : "the better-ranked plan is ahead of its pace, so this goes to the next one with room" : "this work goes to who does it best among those with room";
+  return { place, reason };
 };
 var init_t3_room = __esm(() => {
   init_schema();
@@ -14558,6 +14598,8 @@ var init_t3_room = __esm(() => {
   init_route();
   init_t3();
   FRESH_MS = 60 * 60 * 1000;
+  HOUR_MS = 60 * 60 * 1000;
+  DAY_MS2 = 24 * HOUR_MS;
   PERIOD = /^(?:session|hours?|hourly|days?|daily|weeks?|weekly|months?|monthly|plan|usage|limit|quota|h|d)$/;
 });
 
@@ -22466,6 +22508,8 @@ var init_t3_providers = __esm(() => {
         label: String6,
         usedPercent: Finite,
         resetsAt: optionalKey2(String6),
+        kind: optionalKey2(String6),
+        windowDurationMins: optionalKey2(Finite),
         modelIds: optionalKey2(ArraySchema(String6)),
         providerIds: optionalKey2(ArraySchema(String6))
       }))
@@ -36516,7 +36560,7 @@ Read the relevant HolyAgent skill's file from your skill list when your Assignme
       "Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill and the platform design skill: `dev-server` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.",
       "## In T3 Code",
       "Follow this section only in a T3 Code thread, where your instructions include T3 Code's own and your tools include its `link_pull_request` and `html_render`. Anywhere else, skip it. The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.",
-      "- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** Answer one you can answer as soon as you read it, in full in a message before your next call, and go on. When it needs a check, say so the same way and answer once you have it.\n- **Before a question.** Put what the question depends on (a draft, a plan, a finding) in full in the same message, above the question, or send it before you call `request_user_input`.\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call. Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and what is left of each plan the user has, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n",
+      "- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** Answer one you can answer as soon as you read it, in full in a message before your next call, and go on. When it needs a check, say so the same way and answer once you have it.\n- **Before a question.** Put what the question depends on (a draft, a plan, a finding) in full in the same message, above the question, or send it before you call `request_user_input`.\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call. Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n",
       "You are the holyagent light-reader specialist. Your brief names the role and the focus of the Assignment. Inspect and report without editing project files; build output, caches and temporary files from checks are fine.",
       "You are a HolyAgent specialist. The root sends one bounded Assignment and reads one report from you. The Assignment and the user's instructions lead; this text gives the shared conduct and the `methods` skill the method of your role. Work to the result, the constraints and the done criteria the Assignment states, carry the work through to a checked result and report once.",
       "Respond tersely.",
@@ -51972,14 +52016,22 @@ var workTreeOf = (call, fromInput) => {
   })) : succeed6(fromFlag ?? fromInput);
 };
 var councilOutput = (report) => report === undefined ? {} : { council: report.members, councilSkipped: report.skipped };
+var formatPace = (pace) => {
+  if (pace === undefined)
+    return "unknown";
+  if (pace === 0)
+    return "on pace";
+  return pace > 0 ? `${pace}% spare` : `${-pace}% ahead`;
+};
 var roomOutput = (room) => ({
   provider: room?.chosen,
   why: room?.reason,
-  providers: room?.places.map(({ name, left, limits, use: use2 }) => ({
+  providers: room?.places.map(({ name, left, pace, limits, use: use2 }) => ({
     name,
     left: left === undefined ? "unknown" : `${left}%`,
+    pace: formatPace(pace),
     takes: { any: "any work", small: "small work only", none: "nothing until it resets" }[use2],
-    limits: limits.map((limit) => `${limit.label} ${limit.left}% left${limit.resetsAt === undefined ? "" : `, resets ${limit.resetsAt.slice(0, 16)}Z`}`).join("; ")
+    limits: limits.map((limit) => `${limit.label} ${limit.left}% left${limit.gone === undefined ? "" : ` (${limit.gone}% gone)`}${limit.resetsAt === undefined ? "" : `, resets ${limit.resetsAt.slice(0, 16)}Z`}`).join("; ")
   }))
 });
 var coreCommand = (name) => (call) => gen2(function* () {
@@ -52790,7 +52842,7 @@ var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's wo
 var DISPATCH_NOTES = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
-  "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and what is left of each plan",
+  "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and each plan's use against its reset",
   COUNCIL_OUTPUT_NOTE,
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
@@ -54352,7 +54404,7 @@ init_message();
 init_settings4();
 init_dist();
 
-var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and what is left of each plan the user has, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
 
 var CLAUDE_T3_WORDS = {
   scope: "This session is a T3 Code thread.",
@@ -63786,7 +63838,7 @@ var usages = {
       "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
       '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
-      "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch chooses: small work goes to the plan with the most left, work that needs judgment to the provider that does it best with room for it, and `why` says which. `providers` has what is left of each one that is on in T3 Code and when it resets; unknown means T3 Code has no recent reading.",
+      "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch weighs each plan's use against how much of its period has passed (keeping the 20% and 5% floors so work does not hit a limit before reset): small work goes to the plan with the most room for its pace, work that needs judgment to who does it best unless it is more than 10 points ahead of pace and another plan has room, and `why` says which. `providers` has what is left, its pace and when each limit resets; unknown means T3 Code has no recent reading (or no period or reset for pace).",
       ...DRAFT_NOTES2
     ]
   },

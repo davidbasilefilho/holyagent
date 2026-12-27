@@ -211,7 +211,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./50gpefmy.js";
+} from "./573k58xy.js";
 import {
   PROVIDERS2,
   providerProfile,
@@ -305,7 +305,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./0dj3bpj1.js";
+} from "./7p4p2gb9.js";
 import {
   HARNESSES,
   harnessOf,
@@ -1748,9 +1748,28 @@ var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Arra
 var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, root));
 
 var FRESH_MS = 60 * 60 * 1000;
+var HOUR_MS = 60 * 60 * 1000;
+var DAY_MS2 = 24 * HOUR_MS;
 var NEAR = 20;
 var SPENT = 5;
+var AHEAD = -10;
 var PERIOD = /^(?:session|hours?|hourly|days?|daily|weeks?|weekly|months?|monthly|plan|usage|limit|quota|h|d)$/;
+var periodMs = ({ windowDurationMins, kind, label }) => {
+  if (windowDurationMins !== undefined && windowDurationMins > 0)
+    return windowDurationMins * 60000;
+  const text = `${kind ?? ""} ${label}`.toLowerCase();
+  if (/\b(?:session|5h)\b/.test(text))
+    return 5 * HOUR_MS;
+  if (/\b(?:week|weekly)\b/.test(text))
+    return 7 * DAY_MS2;
+  if (/\b(?:day|daily)\b/.test(text))
+    return DAY_MS2;
+  if (/\b(?:month|monthly)\b/.test(text))
+    return 30 * DAY_MS2;
+  if (/\b(?:hour|hourly)\b/.test(text))
+    return HOUR_MS;
+  return;
+};
 var counts = (window, model) => {
   const slug = model?.toLowerCase() ?? "";
   if (window.modelIds !== undefined)
@@ -1762,15 +1781,32 @@ var counts = (window, model) => {
 };
 var roomOf = ({ limits }, model, now) => {
   const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt);
-  const current = limits === undefined || !(age < FRESH_MS) ? [] : limits.windows.filter((window) => counts(window, model)).filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime()).map(({ label, usedPercent, resetsAt }) => ({
-    label,
-    left: Math.max(0, Math.round(100 - usedPercent)),
-    ...resetsAt === undefined ? {} : { resetsAt }
-  }));
-  if (current.length === 0)
+  const measured = limits === undefined || !(age < FRESH_MS) ? [] : limits.windows.filter((window) => counts(window, model)).filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime()).map((window) => {
+    const { label, usedPercent, resetsAt } = window;
+    const duration = periodMs(window);
+    const timeLeft = resetsAt === undefined ? undefined : Date.parse(resetsAt) - now.getTime();
+    const goneRaw = timeLeft === undefined || duration === undefined ? undefined : Math.min(100, Math.max(0, (1 - timeLeft / duration) * 100));
+    const usedRaw = Math.min(100, Math.max(0, usedPercent));
+    const paceRaw = goneRaw === undefined ? undefined : goneRaw - usedRaw;
+    return {
+      label,
+      left: Math.round(Math.max(0, 100 - usedPercent)) || 0,
+      ...goneRaw === undefined ? {} : { gone: Math.round(goneRaw) || 0 },
+      ...resetsAt === undefined ? {} : { resetsAt },
+      paceRaw
+    };
+  });
+  if (measured.length === 0)
     return { limits: [], use: "any" };
-  const left = Math.min(...current.map((window) => window.left));
-  return { left, limits: current, use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none" };
+  const left = Math.min(...measured.map((window) => window.left));
+  const paces = measured.flatMap(({ paceRaw }) => paceRaw === undefined ? [] : [paceRaw]);
+  const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0;
+  return {
+    left,
+    ...pace === undefined ? {} : { pace },
+    limits: measured.map(({ paceRaw: _paceRaw, ...limit }) => limit),
+    use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none"
+  };
 };
 var hostOf = (driver) => Object.keys(T3_DRIVERS).find((host) => T3_DRIVERS[host] === driver);
 var rankOf = (role, key) => {
@@ -1821,13 +1857,21 @@ var t3Places = (providers, role, piModels, now) => {
 };
 var recommendedPlace = (places, role, own) => {
   const light = routeFor(role).tier === "light";
-  const room = ({ left }) => left ?? NEAR - 1;
+  const paceScore = ({ left, pace }) => pace ?? (left === undefined ? 0 : left - 50);
+  const ahead = (place) => place.left !== undefined && paceScore(place) < AHEAD;
   const unsure = ({ left, driver }) => Number(left === undefined && driver !== own);
-  const [place] = places.filter(({ use }) => use === "any" || light && use === "small").toSorted((a, b) => (light ? 0 : unsure(a) - unsure(b) || a.rank - b.rank) || room(b) - room(a) || a.rank - b.rank);
-  return place === undefined ? undefined : {
-    place,
-    reason: light ? "small work goes where the most is left" : "this work goes to who does it best among those with room"
+  const bucket = ({ left, use, driver }) => {
+    if (left === undefined)
+      return driver === own ? 1 : 2;
+    return use === "any" ? 0 : 1;
   };
+  const candidates = places.filter(({ use }) => use === "any" || light && use === "small");
+  const [place] = candidates.toSorted((a, b) => light ? bucket(a) - bucket(b) || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0) || a.rank - b.rank : unsure(a) - unsure(b) || Number(ahead(a)) - Number(ahead(b)) || (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) || a.rank - b.rank || paceScore(b) - paceScore(a) || (b.left ?? 0) - (a.left ?? 0));
+  if (place === undefined)
+    return;
+  const skippedBetter = !light && candidates.some((other) => unsure(other) === 0 && other.rank < place.rank);
+  const reason = light ? place.pace === undefined ? "small work goes to the plan with the most left" : "small work goes to the plan with the most room for its pace" : skippedBetter ? ahead(place) ? "every plan with room is ahead of its pace, so this goes to the one least ahead" : "the better-ranked plan is ahead of its pace, so this goes to the next one with room" : "this work goes to who does it best among those with room";
+  return { place, reason };
 };
 
 import { createHash } from "crypto";
@@ -5131,6 +5175,8 @@ var Cached = fromJsonString(Struct({
       label: String2,
       usedPercent: Finite,
       resetsAt: optionalKey(String2),
+      kind: optionalKey(String2),
+      windowDurationMins: optionalKey(Finite),
       modelIds: optionalKey(ArraySchema(String2)),
       providerIds: optionalKey(ArraySchema(String2))
     }))
@@ -11165,7 +11211,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./545kdgfn.js"));
+var setupCommands = () => promise(() => import("./3c8zk97g.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

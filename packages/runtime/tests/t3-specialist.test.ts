@@ -56,7 +56,14 @@ const threads = async () => {
       target: object
       prompt: string
       provider?: string
-      providers?: ReadonlyArray<{ name: string; left: string }>
+      why?: string
+      providers?: ReadonlyArray<{
+        name: string
+        left: string
+        pace?: string
+        takes?: string
+        limits?: string
+      }>
     }
   }
   return {
@@ -180,27 +187,40 @@ test("an Assignment dispatched to another provider runs as its specialist on agy
   expect(await cli("assignment", "show", id, "--full")).toContain("src/a.ts line 1")
 }, 60_000)
 
-/** T3 Code's cache of one provider, with the percentage used of its weekly plan. */
-const cached = async (driver: string, used: number, more: object = {}) => {
-  const hour = 3_600_000
-  const at = (ms: number) => new Date(Date.now() + ms).toISOString()
-  const weekly = { id: "w", kind: "weekly", label: "Weekly", usedPercent: used }
+/** T3 Code's cache of one provider with the given windows. */
+const cachedWindows = async (
+  driver: string,
+  windows: ReadonlyArray<Record<string, unknown>>,
+  more: object = {},
+) => {
   await mkdir(join(folder, ".t3/caches"), { recursive: true })
   await Bun.write(
     join(folder, ".t3/caches", `${driver}.json`),
     JSON.stringify({
       auth: { status: "authenticated", email: "someone@example.com" },
       usageLimits: {
-        checkedAt: at(-60_000),
-        windows: [
-          { ...weekly, resetsAt: at(48 * hour) },
-          // A limit of other models, and one that has started again since.
-          { ...weekly, label: "Fable", usedPercent: 100, resetsAt: at(hour) },
-          { ...weekly, label: "Session", usedPercent: 100, resetsAt: at(-1000) },
-        ],
+        checkedAt: new Date(Date.now() - 60_000).toISOString(),
+        windows,
       },
       ...more,
     }),
+  )
+}
+
+/** T3 Code's cache of one provider, with the percentage used of its weekly plan. */
+const cached = (driver: string, used: number, more: object = {}) => {
+  const hour = 3_600_000
+  const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+  const weekly = { id: "w", kind: "weekly", label: "Weekly", usedPercent: used }
+  return cachedWindows(
+    driver,
+    [
+      { ...weekly, resetsAt: at(48 * hour) },
+      // A limit of other models, and one that has started again since.
+      { ...weekly, label: "Fable", usedPercent: 100, resetsAt: at(hour) },
+      { ...weekly, label: "Session", usedPercent: 100, resetsAt: at(-1000) },
+    ],
+    more,
   )
 }
 
@@ -266,3 +286,145 @@ posix(
     })
   },
 )
+
+test("dispatch weighs use against reset for small and judged work", async () => {
+  const { dispatch } = await threads()
+  const min = 60_000
+  const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+  const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
+  for (const agent of ["light-reader", "default-reader"])
+    await Bun.write(join(folder, agents, `holyagent-${agent}.md`), "rules")
+  await turned({ antigravity: true, codex: false })
+
+  // Claude has more left (64% vs 60%), but is 16 points ahead of its weekly pace while
+  // Antigravity is 8 points behind pace and its session limit resets within half an hour.
+  const weekMins = 7 * 24 * 60
+  const sessionMins = 5 * 60
+  await cachedWindows("claudeAgent", [
+    {
+      id: "seven_day",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 36,
+      resetsAt: at(0.8 * weekMins * min),
+    },
+  ])
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-5h",
+      kind: "session",
+      label: "Session",
+      windowDurationMins: sessionMins,
+      usedPercent: 40,
+      resetsAt: at(25 * min),
+    },
+    {
+      id: "gemini-weekly",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 36,
+      resetsAt: at(0.56 * weekMins * min),
+    },
+    // An unstarted window without resetsAt must not hide the known pace.
+    {
+      id: "3p-5h",
+      kind: "session",
+      label: "Claude and GPT session",
+      windowDurationMins: sessionMins,
+      usedPercent: 0,
+    },
+  ])
+
+  const small = await dispatch()
+  expect(small.provider).toBe("agy")
+  expect(small.providers?.find((row) => row.name === "claude")?.pace).toBe("16% ahead")
+  expect(small.providers?.find((row) => row.name === "agy")?.pace).toBe("8% spare")
+
+  const judged = ["--role-task", "Reviewer.code"]
+  expect((await dispatch(...judged)).provider).toBe("agy")
+  // An explicit choice still wins.
+  expect((await dispatch(...judged, "--provider", "claude")).provider).toBe("claude")
+
+  // Both plans running out early: judged work goes to the one least ahead of pace.
+  await cachedWindows("claudeAgent", [
+    {
+      id: "seven_day",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 55,
+      resetsAt: at(0.8 * weekMins * min),
+    },
+  ])
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-weekly",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 40,
+      resetsAt: at(0.8 * weekMins * min),
+    },
+  ])
+  expect((await dispatch(...judged)).provider).toBe("agy")
+
+  // A nearly spent limit resetting in minutes still guards against hitting it before reset.
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-5h",
+      kind: "session",
+      label: "Session",
+      windowDurationMins: sessionMins,
+      usedPercent: 97,
+      resetsAt: at(10 * min),
+    },
+    {
+      id: "gemini-weekly",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 10,
+      resetsAt: at(0.5 * weekMins * min),
+    },
+  ])
+  const blocked = await dispatch()
+  expect(blocked.provider).toBe("claude")
+  expect(blocked.providers?.find((row) => row.name === "agy")?.takes).toBe(
+    "nothing until it resets",
+  )
+
+  // A limit under 20% left resetting soon takes small work only, so it stays off judged work.
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-5h",
+      kind: "session",
+      label: "Session",
+      windowDurationMins: sessionMins,
+      usedPercent: 90,
+      resetsAt: at(10 * min),
+    },
+    {
+      id: "gemini-weekly",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 10,
+      resetsAt: at(0.5 * weekMins * min),
+    },
+  ])
+  const near = await dispatch(...judged)
+  expect(near.provider).toBe("claude")
+  expect(near.providers?.find((row) => row.name === "agy")?.takes).toBe("small work only")
+  expect((await dispatch()).provider).toBe("claude")
+
+  // When period and reset are unknown, pace prints as unknown and left still guides the choice.
+  await cachedWindows("claudeAgent", [{ label: "Plan", usedPercent: 65 }])
+  await cachedWindows("antigravity", [{ label: "Plan", usedPercent: 20 }])
+  const unknown = await dispatch()
+  expect(unknown.provider).toBe("agy")
+  expect(unknown.providers?.find((row) => row.name === "claude")?.pace).toBe("unknown")
+  expect(unknown.providers?.find((row) => row.name === "agy")?.pace).toBe("unknown")
+  expect((await dispatch(...judged)).provider).toBe("agy")
+})

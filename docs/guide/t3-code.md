@@ -49,25 +49,25 @@ In Claude Code the root's text stays in the thread's instructions, because T3 Co
 
 ## Which provider a specialist uses
 
-Any provider that is on in T3 Code can take a specialist: Claude, Codex, Antigravity, a GLM plan in Pi and the others. Each dispatch looks at what is left of each plan and chooses:
+Any provider that is on in T3 Code can take a specialist: Claude, Codex, Antigravity, a GLM plan in Pi and the others. Each dispatch weighs what each plan has used against how much of its period has passed (`pace = % gone - % used`):
 
-- **Small work** (a lookup, a check, a mechanical edit) goes to the plan with the most left.
-- **Work that needs judgment** (code, debugging, reviews, visual work) goes to the provider that does that kind of work best and still has room. The order is the one of [the routing on Pi](../pi/providers.md), after Claude, and a provider with no evidence comes last.
-- **A provider with less than 20% left** gets small work only, and with less than 5%, none. When none has room, the specialist runs on the provider of the thread that starts it.
+- **Small work** (a lookup, a check, a mechanical edit) goes to the plan with the most room for its pace, preferring plans with at least 20% left so work sent before a reset does not hit a limit.
+- **Work that needs judgment** (code, debugging, reviews, visual work) goes to the provider that does that kind of work best among those with room, except that a plan more than 10 percentage points ahead of its pace gives way to one within pace (or the one least ahead when all are). The order is the one of [the routing on Pi](../pi/providers.md), after Claude, and a provider with no evidence comes last.
+- **A provider with less than 20% left** on any active limit gets small work only, and with less than 5%, none until it resets, even if the reset is minutes away. When none has room, the specialist runs on the provider of the thread that starts it.
 
 What you say comes first. Ask for a provider and the root dispatches with `--provider claude`, `codex`, `agy` or another name from the list, such as `pi/zai`. A provider that is off in T3 Code is never chosen, nor is `agy` or Codex before HolyAgent is [set up there](#set-it-up).
 
-The dispatch prints the choice, its reason, and a line for each provider with what is left and when it resets:
+The dispatch prints the choice, its reason, and a line for each provider with what is left, its worst pace and when each limit resets:
 
 ```yaml
-provider: claude
-why: small work goes where the most is left
-providers[2]{name,left,takes,limits}:
-  agy,58%,any work,"Session 58% left, resets 2026-12-27T23:35Z; Weekly 64% left, resets 2026-12-31T21:27Z"
-  claude,64%,any work,"Session 80% left, resets 2026-12-28T03:00Z; Weekly 64% left, resets 2027-01-02T14:00Z"
+provider: agy
+why: small work goes to the plan with the most room for its pace
+providers[2]{name,left,pace,takes,limits}:
+  agy,59%,8% spare,any work,"Session 59% left (94% gone), resets 2026-12-27T23:35Z; Weekly 64% left (44% gone), resets 2026-12-31T21:27Z"
+  claude,63%,17% ahead,any work,"Session 70% left (25% gone), resets 2026-12-28T03:00Z; Weekly 63% left (20% gone), resets 2027-01-02T14:00Z"
 ```
 
-The figures are the ones T3 Code shows you, read from `caches` in its folder (`~/.t3`, or `T3CODE_HOME`). HolyAgent reads only the limits there, never the account. Whether a provider is on comes from T3 Code's settings, and the plans Pi can use from Pi itself. A provider you turned off for one project only is still listed, because a thread is not told which project it is in.
+The figures are the ones T3 Code shows you, read from `caches` in its folder (`~/.t3`, or `T3CODE_HOME`). HolyAgent reads only the limits there, never the account. The period length comes from T3 Code's `windowDurationMins` when present, or else from the limit's kind or label (5 hours for session, 7 days for weekly). When a limit's period or reset is unknown, its pace prints as `unknown` and comparisons assume half the period has passed. Whether a provider is on comes from T3 Code's settings, and the plans Pi can use from Pi itself. A provider you turned off for one project only is still listed, because a thread is not told which project it is in.
 
 A reading that is missing or over an hour old counts as `unknown`. A plan with known room comes before it, except that work that needs judgment stays on the provider of the thread when that one does it best.
 

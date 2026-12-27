@@ -10,6 +10,10 @@ export interface T3Window {
   readonly label: string
   readonly usedPercent: number
   readonly resetsAt?: string
+  /** The kind of limit window (`session`, `weekly`), when T3 Code reports it. */
+  readonly kind?: string
+  /** The length of the window in minutes, when T3 Code reports it. */
+  readonly windowDurationMins?: number
   /** The models the limit is for; absent when it is for all of them. */
   readonly modelIds?: ReadonlyArray<string>
   /** The same by provider, for an agent that runs several (Pi). */
@@ -38,9 +42,16 @@ export interface T3Place {
   readonly target: T3Target
   /** The percentage left of its tightest limit; absent when that is not known. */
   readonly left?: number
+  /**
+   * The worst pace across limits with a known period and reset, as percentage points of the period
+   * gone minus percentage used (positive is spare room, negative is ahead of pace).
+   */
+  readonly pace?: number
   readonly limits: ReadonlyArray<{
     readonly label: string
     readonly left: number
+    /** Percentage of the limit's period already elapsed; absent when period or reset is unknown. */
+    readonly gone?: number
     readonly resetsAt?: string
   }>
   readonly use: Use
@@ -50,14 +61,31 @@ export interface T3Place {
 
 /** T3 Code reads a plan again within minutes while it is used, so an older reading says nothing. */
 const FRESH_MS = 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 /** Under this much left a provider gets small pieces only, and under the second none. */
 const NEAR = 20
 const SPENT = 5
 
+/** Under this pace (percent gone minus percent used), a plan is running out early. */
+const AHEAD = -10
+
 /** The words of a label that names a period, not the models the limit is for. */
 const PERIOD =
   /^(?:session|hours?|hourly|days?|daily|weeks?|weekly|months?|monthly|plan|usage|limit|quota|h|d)$/
+
+/** How long a limit's period lasts, from T3 Code's duration field or else its kind or label. */
+const periodMs = ({ windowDurationMins, kind, label }: T3Window): number | undefined => {
+  if (windowDurationMins !== undefined && windowDurationMins > 0) return windowDurationMins * 60_000
+  const text = `${kind ?? ""} ${label}`.toLowerCase()
+  if (/\b(?:session|5h)\b/.test(text)) return 5 * HOUR_MS
+  if (/\b(?:week|weekly)\b/.test(text)) return 7 * DAY_MS
+  if (/\b(?:day|daily)\b/.test(text)) return DAY_MS
+  if (/\b(?:month|monthly)\b/.test(text)) return 30 * DAY_MS
+  if (/\b(?:hour|hourly)\b/.test(text)) return HOUR_MS
+  return undefined
+}
 
 /**
  * Whether a limit counts for `model`: by the ids it lists, else by its label, since some providers
@@ -74,28 +102,49 @@ const counts = (window: T3Window, model: string | undefined): boolean => {
   return named.length === 0 || named.some((word) => slug.includes(word))
 }
 
-/** What is left for `model` in a provider's plan; `left` is absent when the reading is old. */
+/** What is left and how fast it is used for `model`; `left` is absent when the reading is old. */
 const roomOf = (
   { limits }: T3Provider,
   model: string | undefined,
   now: Date,
-): Pick<T3Place, "left" | "limits" | "use"> => {
+): Pick<T3Place, "left" | "pace" | "limits" | "use"> => {
   const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt)
-  const current =
+  const measured =
     limits === undefined || !(age < FRESH_MS)
       ? []
       : limits.windows
           .filter((window) => counts(window, model))
           // A limit that has started again since the reading says nothing about what is used now.
           .filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime())
-          .map(({ label, usedPercent, resetsAt }) => ({
-            label,
-            left: Math.max(0, Math.round(100 - usedPercent)),
-            ...(resetsAt === undefined ? {} : { resetsAt }),
-          }))
-  if (current.length === 0) return { limits: [], use: "any" }
-  const left = Math.min(...current.map((window) => window.left))
-  return { left, limits: current, use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none" }
+          .map((window) => {
+            const { label, usedPercent, resetsAt } = window
+            const duration = periodMs(window)
+            const timeLeft =
+              resetsAt === undefined ? undefined : Date.parse(resetsAt) - now.getTime()
+            const goneRaw =
+              timeLeft === undefined || duration === undefined
+                ? undefined
+                : Math.min(100, Math.max(0, (1 - timeLeft / duration) * 100))
+            const usedRaw = Math.min(100, Math.max(0, usedPercent))
+            const paceRaw = goneRaw === undefined ? undefined : goneRaw - usedRaw
+            return {
+              label,
+              left: Math.round(Math.max(0, 100 - usedPercent)) || 0,
+              ...(goneRaw === undefined ? {} : { gone: Math.round(goneRaw) || 0 }),
+              ...(resetsAt === undefined ? {} : { resetsAt }),
+              paceRaw,
+            }
+          })
+  if (measured.length === 0) return { limits: [], use: "any" }
+  const left = Math.min(...measured.map((window) => window.left))
+  const paces = measured.flatMap(({ paceRaw }) => (paceRaw === undefined ? [] : [paceRaw]))
+  const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0
+  return {
+    left,
+    ...(pace === undefined ? {} : { pace }),
+    limits: measured.map(({ paceRaw: _paceRaw, ...limit }) => limit),
+    use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none",
+  }
 }
 
 /** The host whose integration runs on each driver; another driver has none. */
@@ -171,10 +220,14 @@ export const t3Places = (
 }
 
 /**
- * The place to run a specialist of `role`, with the reason; undefined when none has room. Light
- * work goes where the most is left, and work that needs judgment to who does it best with room for
- * it. An unknown room comes after a known one and before a provider that is near its limit, because
- * T3 Code may not be signed in there; `own`, the driver of the session, is known to be.
+ * The place to run a specialist of `role`, with the reason; undefined when none has room. Each plan
+ * is judged by what is used against how much of its period has passed, keeping the 20% and 5%
+ * floors so work sent before a reset does not hit a nearly spent limit. Small work goes where pace
+ * leaves the most room; work that needs judgment keeps the order of who does it best, except that a
+ * plan more than 10 points ahead of its pace gives way to one with room (or the one least ahead
+ * when all are). When period or reset is unknown, pace falls back to assuming half the period has
+ * passed. An unknown reading comes after a known one and before a provider that is near its limit,
+ * because T3 Code may not be signed in there; `own`, the driver of the session, is known to be.
  */
 export const recommendedPlace = (
   places: ReadonlyArray<T3Place>,
@@ -182,22 +235,39 @@ export const recommendedPlace = (
   own: string,
 ): { readonly place: T3Place; readonly reason: string } | undefined => {
   const light = routeFor(role).tier === "light"
-  const room = ({ left }: T3Place) => left ?? NEAR - 1
+  const paceScore = ({ left, pace }: T3Place): number =>
+    pace ?? (left === undefined ? 0 : left - 50)
+  const ahead = (place: T3Place): boolean => place.left !== undefined && paceScore(place) < AHEAD
   const unsure = ({ left, driver }: T3Place) => Number(left === undefined && driver !== own)
-  const [place] = places
-    .filter(({ use }) => use === "any" || (light && use === "small"))
-    .toSorted(
-      (a, b) =>
-        (light ? 0 : unsure(a) - unsure(b) || a.rank - b.rank) ||
-        room(b) - room(a) ||
-        a.rank - b.rank,
-    )
-  return place === undefined
-    ? undefined
-    : {
-        place,
-        reason: light
-          ? "small work goes where the most is left"
-          : "this work goes to who does it best among those with room",
-      }
+  const bucket = ({ left, use, driver }: T3Place): number => {
+    if (left === undefined) return driver === own ? 1 : 2
+    return use === "any" ? 0 : 1
+  }
+  const candidates = places.filter(({ use }) => use === "any" || (light && use === "small"))
+  const [place] = candidates.toSorted((a, b) =>
+    light
+      ? bucket(a) - bucket(b) ||
+        paceScore(b) - paceScore(a) ||
+        (b.left ?? 0) - (a.left ?? 0) ||
+        a.rank - b.rank
+      : unsure(a) - unsure(b) ||
+        Number(ahead(a)) - Number(ahead(b)) ||
+        (ahead(a) && ahead(b) ? paceScore(b) - paceScore(a) : 0) ||
+        a.rank - b.rank ||
+        paceScore(b) - paceScore(a) ||
+        (b.left ?? 0) - (a.left ?? 0),
+  )
+  if (place === undefined) return undefined
+  const skippedBetter =
+    !light && candidates.some((other) => unsure(other) === 0 && other.rank < place.rank)
+  const reason = light
+    ? place.pace === undefined
+      ? "small work goes to the plan with the most left"
+      : "small work goes to the plan with the most room for its pace"
+    : skippedBetter
+      ? ahead(place)
+        ? "every plan with room is ahead of its pace, so this goes to the one least ahead"
+        : "the better-ranked plan is ahead of its pace, so this goes to the next one with room"
+      : "this work goes to who does it best among those with room"
+  return { place, reason }
 }

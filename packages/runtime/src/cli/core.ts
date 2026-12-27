@@ -116,6 +116,13 @@ const workTreeOf = (call: Call, fromInput: string | undefined) => {
 const councilOutput = (report: CouncilReport | undefined) =>
   report === undefined ? {} : { council: report.members, councilSkipped: report.skipped }
 
+/** How a plan's tightest limit compares with even pace across its period. */
+const formatPace = (pace: number | undefined): string => {
+  if (pace === undefined) return "unknown"
+  if (pace === 0) return "on pace"
+  return pace > 0 ? `${pace}% spare` : `${-pace}% ahead`
+}
+
 /** The provider a T3 Code dispatch chose, why, and what is left on each one that is on. */
 const roomOutput = (
   room:
@@ -128,14 +135,15 @@ const roomOutput = (
 ) => ({
   provider: room?.chosen,
   why: room?.reason,
-  providers: room?.places.map(({ name, left, limits, use }) => ({
+  providers: room?.places.map(({ name, left, pace, limits, use }) => ({
     name,
     left: left === undefined ? "unknown" : `${left}%`,
+    pace: formatPace(pace),
     takes: { any: "any work", small: "small work only", none: "nothing until it resets" }[use],
     limits: limits
       .map(
         (limit) =>
-          `${limit.label} ${limit.left}% left${limit.resetsAt === undefined ? "" : `, resets ${limit.resetsAt.slice(0, 16)}Z`}`,
+          `${limit.label} ${limit.left}% left${limit.gone === undefined ? "" : ` (${limit.gone}% gone)`}${limit.resetsAt === undefined ? "" : `, resets ${limit.resetsAt.slice(0, 16)}Z`}`,
       )
       .join("; "),
   })),
