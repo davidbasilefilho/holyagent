@@ -7,7 +7,7 @@ You do not set them up. They come with the plugin and need only [Bun](../install
 | Hook                                   | When it runs                                                  | What it does                                                  |
 | -------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`session-start`](#session-start)      | A session starts, resumes, is cleared or is compacted         | Tells the agent what work is open                             |
-| [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work that is still marked as running               |
+| [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work still marked as running and unsaved records   |
 | [`agent-launch`](#agent-launch)        | After the `Agent` tool                                        | Records which agent took an Assignment                        |
 | [`workflow`](#workflow)                | Before the `Workflow` tool                                    | Skips the permission prompt for a script it has checked       |
 | [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them, and the time   |
@@ -116,7 +116,9 @@ An agent can stop while a specialist's work is still marked as running. When the
 
 In `branch` mode it also notices records that are on your machine only, because an agent forgot to send them or is holding them back. When the session used a record and the state branch has commits that no branch of `origin` has, it tells the root to run `holyagent-cli state sync`, at most every 30 minutes.
 
-It never asks you anything, and of the work it lists only what is Running. Open Intents, Ready Assignments and finished ones waiting for acceptance are in the status at the next start. A reminder costs one more turn of the model. A stop with nothing Running and nothing to send costs none.
+It also counts the messages you sent after the session last changed its Intent. A request sent in the middle of the work can be carried out and then lost when the conversation ends, so the hook asks the root to record what a later session needs from them, at most every 30 minutes. It reads the times in the conversation's own file and copies no text. This part works in Claude Code only.
+
+It never asks you anything, and of the work it lists only what is Running. Open Intents, Ready Assignments and finished ones waiting for acceptance are in the status at the next start. A reminder costs one more turn of the model. A stop with nothing Running, nothing to record and nothing to send costs none.
 
 ### When it speaks
 

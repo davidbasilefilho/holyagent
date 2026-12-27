@@ -22,6 +22,7 @@ import {
   resolveState,
   type StateTree,
 } from "./tree.ts"
+import { unrecordedReminder } from "./unrecorded.ts"
 
 /** The state branch cannot be carried to or from its remote as it is; nothing was forced or lost. */
 export class StateSyncRefused extends Data.TaggedError("StateSyncRefused")<{
@@ -186,13 +187,23 @@ const unsentReminder = (tree: StateTree, env: Environment, sessionId: string) =>
 
 /**
  * What a session that stops with nothing running is told, or undefined when there is nothing to
- * say: its Running Assignments (see {@link idleReminder}, which `gapMs` is for) and the records that
- * are on this machine only (see {@link unsentReminder}). A failure never keeps a session from
+ * say: its Running Assignments (see {@link idleReminder}, which `gapMs` is for), the messages its
+ * records do not have yet (see {@link unrecordedReminder}, which reads `transcript`) and the records
+ * that are on this machine only (see {@link unsentReminder}). A failure never keeps a session from
  * stopping.
  */
-export const stopReminder = (tree: StateTree, env: Environment, sessionId: string, gapMs: number) =>
+export const stopReminder = (
+  tree: StateTree,
+  env: Environment,
+  sessionId: string,
+  gapMs: number,
+  transcript?: string,
+) =>
   Effect.all([
     idleReminder(tree.directory, sessionId, gapMs),
+    unrecordedReminder(tree.directory, sessionId, transcript).pipe(
+      Effect.orElseSucceed(() => undefined),
+    ),
     unsentReminder(tree, env, sessionId).pipe(Effect.orElseSucceed(() => undefined)),
   ]).pipe(
     Effect.map((texts) => texts.filter((text) => text !== undefined).join("\n\n") || undefined),
