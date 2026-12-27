@@ -2,6 +2,7 @@ import { tmpdir } from "node:os"
 import { dirname, resolve } from "node:path"
 
 import { heavySlots } from "@holyagent/core/domain/budget.ts"
+import { withCeiling } from "@holyagent/core/lease/ceiling.ts"
 import { graphicsCards } from "@holyagent/core/lease/graphics.ts"
 import {
   cancelTurn,
@@ -275,6 +276,7 @@ const leaseRun: Command = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
+    "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it",
   ],
@@ -305,9 +307,11 @@ const leaseRun: Command = {
         const env = definedEnv(
           lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
         )
+        // Inside another lease the outer command's ceiling already holds.
+        const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env })
         const onStart = first || switches.has("measure") ? undefined : giveWay
         return call.surface === "agent"
-          ? spawn(argv[0] ?? "", argv.slice(1), {
+          ? spawn(command[0] ?? "", command.slice(1), {
               cwd: call.cwd,
               env,
               ...(onStart === undefined ? {} : { onStart }),
@@ -326,7 +330,7 @@ const leaseRun: Command = {
                 ),
               ),
             )
-          : inherited(argv, { cwd: call.cwd, env, onStart }, group).pipe(
+          : inherited(command, { cwd: call.cwd, env, onStart }, group).pipe(
               Effect.map((code) => new Verbatim("", "", code)),
             )
       }
