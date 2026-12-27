@@ -41,6 +41,8 @@ export interface DispatchedTask {
   readonly assignmentId: string
   /** The agent as its host names it: `holyagent:default-writer`, `holyagent-default-writer`. */
   readonly agent: string
+  /** The project that holds the Assignment, when the prompt names it ({@link recordsLine}). */
+  readonly folder?: string
 }
 
 const DISPATCH_LINE = /^Role: \S+ \((\S+)\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/
@@ -62,25 +64,42 @@ export const dispatchedTask = (prompt: string): DispatchedTask | undefined => {
 const BEFORE_TASK =
   /^(?:\s*(?:<user_request>|\[T3 Code: [^\n]*\]|Act as the \w+ sub-agent for this task\.)[ \t]*\n)*\s*/i
 
+const RECORDS_LINE = /^The records of this Assignment are in (.+): run `holyagent-cli` there\.$/m
+
+/**
+ * The line of a T3 Code prompt that names the project whose records hold the Assignment. The thread
+ * starts in the folder of the thread that opened it, which may be of another project.
+ */
+export const recordsLine = (folder: string): string =>
+  `The records of this Assignment are in ${folder}: run \`holyagent-cli\` there.`
+
 /** {@link dispatchedTask} for a message as a T3 Code child receives it. */
-export const t3DispatchedTask = (message: string): DispatchedTask | undefined =>
-  dispatchedTask(message.replace(BEFORE_TASK, ""))
+export const t3DispatchedTask = (message: string): DispatchedTask | undefined => {
+  const task = dispatchedTask(message.replace(BEFORE_TASK, ""))
+  const folder = RECORDS_LINE.exec(message)?.[1]
+  return task === undefined || folder === undefined ? task : { ...task, folder }
+}
 
 /** The `target` of a `delegate_task` call; what it leaves out comes from the calling thread. */
 export interface T3Target {
   readonly driverKind?: string
+  /** The account, where a driver has several. */
+  readonly providerInstanceId?: string
   readonly model?: string
   readonly options?: Readonly<Record<string, string>>
 }
 
-/** What T3 Code calls each agent it runs. */
-const T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" } as const
+/** What T3 Code calls each agent HolyAgent has an integration for there. */
+export const T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" } as const
 
-/** An agent T3 Code can run a specialist on. */
+/** An agent T3 Code runs whose specialists HolyAgent gives a model by tier. */
 export type T3Host = keyof typeof T3_DRIVERS
 
+/** What T3 Code calls the agent of a HolyAgent host. */
+export const driverOf = (host: AgentHost): string => (host === "pi" ? "pi" : T3_DRIVERS[host])
+
 /** The model of each tier as T3 Code's catalog names it. */
-const T3_MODELS: Readonly<Record<"claude" | "agy", Readonly<Record<Tier, string>>>> = {
+export const T3_MODELS: Readonly<Record<"claude" | "agy", Readonly<Record<Tier, string>>>> = {
   claude: {
     light: "claude-sonnet-5-6",
     default: "claude-opus-5-6",

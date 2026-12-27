@@ -1,15 +1,17 @@
+import { join } from "node:path"
+
 import {
   assignment,
   intent,
   makeContext,
   migrate,
   plan,
-  reconcile,
   stateBranch,
   stateMode,
   StateScope,
   status,
 } from "@holyagent/core"
+import { reconcileSnapshot } from "@holyagent/core/api/overview.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import type { CouncilReport } from "@holyagent/core/council/members.ts"
 import { AssignmentState, runnerOf } from "@holyagent/core/domain/assignment.ts"
@@ -19,6 +21,7 @@ import type { AgentHost } from "@holyagent/core/domain/host.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { problemsOf } from "@holyagent/core/domain/input.ts"
 import { AgentKind, LaunchEffort } from "@holyagent/core/domain/route.ts"
+import type { T3Place } from "@holyagent/core/domain/t3-room.ts"
 import { usageView } from "@holyagent/core/domain/usage.ts"
 import { detectForm } from "@holyagent/core/setup/form.ts"
 import { StateMode } from "@holyagent/core/state/mode.ts"
@@ -27,13 +30,13 @@ import { Effect, Schema } from "effect"
 
 import { memberStatuses } from "../council/eligibility.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
-import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
+import { cliPiModelCatalog, signedInPiModels } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { shellLive } from "../setup/shell.ts"
 import { booleanFlag, choiceFlag, requiredFlag, stringFlag } from "./args.ts"
 import { agentHostOf } from "./config.ts"
 import { describeFailure, Usage } from "./errors.ts"
-import { methodsFolder } from "./plugin-root.ts"
+import { claudeRootOf, methodsFolder } from "./plugin-root.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { OUTCOMES, readOutcome } from "./synonyms.ts"
 import { Bare, type Call, WithTrailer } from "./types.ts"
@@ -113,6 +116,39 @@ const workTreeOf = (call: Call, fromInput: string | undefined) => {
 const councilOutput = (report: CouncilReport | undefined) =>
   report === undefined ? {} : { council: report.members, councilSkipped: report.skipped }
 
+/** How a plan's tightest limit compares with even pace across its period. */
+const formatPace = (pace: number | undefined): string => {
+  if (pace === undefined) return "unknown"
+  if (pace === 0) return "on pace"
+  return pace > 0 ? `${pace}% spare` : `${-pace}% ahead`
+}
+
+/** The provider a T3 Code dispatch chose, why, and what is left on each one that is on. */
+const roomOutput = (
+  room:
+    | {
+        readonly places: ReadonlyArray<T3Place>
+        readonly chosen: string
+        readonly reason: string
+      }
+    | undefined,
+) => ({
+  provider: room?.chosen,
+  why: room?.reason,
+  providers: room?.places.map(({ name, left, pace, limits, use }) => ({
+    name,
+    left: left === undefined ? "unknown" : `${left}%`,
+    pace: formatPace(pace),
+    takes: { any: "any work", small: "small work only", none: "nothing until it resets" }[use],
+    limits: limits
+      .map(
+        (limit) =>
+          `${limit.label} ${limit.left}% left${limit.gone === undefined ? "" : ` (${limit.gone}% gone)`}${limit.resetsAt === undefined ? "" : `, resets ${limit.resetsAt.slice(0, 16)}Z`}`,
+      )
+      .join("; "),
+  })),
+})
+
 /** Adapts parsed CLI values to shared core operations and renders the existing views. */
 export const coreCommand = (name: string) => (call: Call) =>
   Effect.gen(function* () {
@@ -132,6 +168,7 @@ export const coreCommand = (name: string) => (call: Call) =>
     }
     const methods =
       host === "claude" && name === "assignment dispatch" ? yield* methodsFolder(call) : undefined
+    const root = name === "assignment dispatch" ? yield* claudeRootOf(call) : undefined
     const context = ["assignment dispatch", "plan"].includes(name)
       ? yield* makeContext({
           cwd: call.cwd,
@@ -140,6 +177,10 @@ export const coreCommand = (name: string) => (call: Call) =>
           authorize: () => true,
           firstPass,
           ...(methods === undefined ? {} : { methods }),
+          ...(root === undefined ? {} : { agents: join(root, "agents") }),
+          ...(name === "assignment dispatch"
+            ? { signedInPiModels: signedInPiModels(call.cwd, call.env) }
+            : {}),
           ...(host === "pi" && name === "assignment dispatch"
             ? { piModels: cliPiModelCatalog(call.cwd, call.env) }
             : {}),
@@ -168,6 +209,10 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "intent show": {
         const found = yield* intent.show(context, id === "" ? {} : { id })
+        if (booleanFlag(call.args, "status"))
+          return new Bare(
+            found.status === undefined ? "no status recorded" : found.status.trimEnd(),
+          )
         // A note nobody can read must not hide the Intent.
         const notes = (yield* readNotes(call.env).pipe(Effect.orElseSucceed(() => [])))
           .filter((note) => note.intent === found.id)
@@ -252,6 +297,7 @@ export const coreCommand = (name: string) => (call: Call) =>
               tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
               agent: started.agent,
               target: started.target,
+              ...roomOutput(started.room),
               model: "model" in started.launch ? started.launch.model : undefined,
               effort: "effort" in started.launch ? started.launch.effort : undefined,
               workTree,
@@ -516,8 +562,10 @@ export const coreCommand = (name: string) => (call: Call) =>
         const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip })
         return notice === undefined ? view : { ...view, notice }
       }
-      case "reconcile":
-        return reconcileRows(yield* reconcile(context, {}), wordsFor(host, call.env))
+      case "reconcile": {
+        const project = yield* reconcileSnapshot(context, {})
+        return reconcileRows(project.assignments, wordsFor(host, call.env), project.intents)
+      }
       case "state mode": {
         const given = call.args.positionals[0]
         const scope = yield* choiceFlag(

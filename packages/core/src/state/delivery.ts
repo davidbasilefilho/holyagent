@@ -142,18 +142,20 @@ export const readStartedVersion = (sessionId: string): Effect.Effect<string | un
 const threadOf = (threadId: string) =>
   markerOf(`${createHash("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`)
 
-/** The longest record {@link readThreadTask} reads: an agent's name and an Assignment's id. */
-const THREAD_BYTES = 200
+/** The longest record {@link readThreadTask} reads: an agent's name, an id and a folder. */
+const THREAD_BYTES = 8192
 
 /** Records the Assignment a T3 Code thread was opened for, so its later events know the thread. */
 export const recordThreadTask = (threadId: string, task: DispatchedTask) =>
-  writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`)
+  writeMarker(threadOf(threadId), [task.agent, task.assignmentId, task.folder ?? ""].join("\n"))
 
 /** The Assignment {@link recordThreadTask} stored for a T3 Code thread; undefined with none. */
 export const readThreadTask = (threadId: string): Effect.Effect<DispatchedTask | undefined> =>
   readMarker(threadOf(threadId), THREAD_BYTES).pipe(
     Effect.map((text) => {
-      const [agent, assignmentId] = text?.split(" ") ?? []
-      return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId }
+      const [agent, assignmentId, folder] = text?.split("\n") ?? []
+      return agent === undefined || assignmentId === undefined
+        ? undefined
+        : { agent, assignmentId, ...(folder ? { folder } : {}) }
     }),
   )

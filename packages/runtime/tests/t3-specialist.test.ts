@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdtemp, realpath, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -14,7 +14,10 @@ import { cliBundle } from "./run-cli.ts"
 const agent = await cliBundle("agent")
 
 let folder: string
-afterEach(() => rm(folder, { recursive: true, force: true, maxRetries: 5 }))
+afterEach(async () => {
+  for (const path of [folder, `${folder}-bin`])
+    await rm(path, { recursive: true, force: true, maxRetries: 5 })
+})
 
 const REPORT = "result: read it\nevidence:\nIt is found: src/a.ts line 1"
 
@@ -23,7 +26,12 @@ const threads = async () => {
   folder = await realpath(await mkdtemp(join(tmpdir(), "holyagent-t3-specialist-")))
   const child = `thread:delegated-task:command%3Amcp%3A${crypto.randomUUID()}%3Adelegate-task`
   const plugin = { CLAUDE_PLUGIN_ROOT: "/plugin", PLUGIN_ROOT: join(folder, "plugin") }
-  const base = { HOME: folder, HOLYAGENT_TELEMETRY: "off", ...plugin }
+  const base = {
+    HOME: folder,
+    PATH: `${folder}-bin:${process.env["PATH"]}`,
+    HOLYAGENT_TELEMETRY: "off",
+    ...plugin,
+  }
   const root = { ...base, CLAUDE_CODE_ENTRYPOINT: "t3-code", T3CODE_THREAD_ID: "thread:root" }
   const call = async (
     surface: "agent" | "host",
@@ -39,10 +47,24 @@ const threads = async () => {
   const cli = (...argv: ReadonlyArray<string>) => call("agent", root, argv)
   await cli("intent", "create", "--objective", "Find everything")
   const dispatch = async (...more: ReadonlyArray<string>) => {
-    const draft = ["--role-task", "Explorer.lookup", "--objective", "Find it"]
+    const role = more.includes("--role-task") ? [] : ["--role-task", "Explorer.lookup"]
+    const draft = [...role, "--objective", "Find it"]
     const criterion = ["--criterion", "blocking:behavior:It is found"]
     const printed = await cli("assignment", "dispatch", ...draft, ...criterion, ...more)
-    return decode(printed) as { id: string; target: object; prompt: string }
+    return decode(printed) as {
+      id: string
+      target: object
+      prompt: string
+      provider?: string
+      why?: string
+      providers?: ReadonlyArray<{
+        name: string
+        left: string
+        pace?: string
+        takes?: string
+        limits?: string
+      }>
+    }
   }
   return {
     cli,
@@ -160,7 +182,264 @@ test("an Assignment dispatched to another provider runs as its specialist on agy
     { type: "PLANNER_RESPONSE", content: REPORT },
   ]
   await Bun.write(transcriptPath, steps.map((step) => JSON.stringify(step)).join("\n"))
-  await agy("agy-stop", { transcriptPath })
+  // The thread starts in its own project, which need not be the one of the Assignment.
+  await agy("agy-stop", { transcriptPath, cwd: tmpdir() })
   await cli("assignment", "close", id, "--outcome=success", "--accept=It is there", "--from-agent")
   expect(await cli("assignment", "show", id, "--full")).toContain("src/a.ts line 1")
 }, 60_000)
+
+/** T3 Code's cache of one provider with the given windows. */
+const cachedWindows = async (
+  driver: string,
+  windows: ReadonlyArray<Record<string, unknown>>,
+  more: object = {},
+) => {
+  await mkdir(join(folder, ".t3/caches"), { recursive: true })
+  await Bun.write(
+    join(folder, ".t3/caches", `${driver}.json`),
+    JSON.stringify({
+      auth: { status: "authenticated", email: "someone@example.com" },
+      usageLimits: {
+        checkedAt: new Date(Date.now() - 60_000).toISOString(),
+        windows,
+      },
+      ...more,
+    }),
+  )
+}
+
+/** T3 Code's cache of one provider, with the percentage used of its weekly plan. */
+const cached = (driver: string, used: number, more: object = {}) => {
+  const hour = 3_600_000
+  const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+  const weekly = { id: "w", kind: "weekly", label: "Weekly", usedPercent: used }
+  return cachedWindows(
+    driver,
+    [
+      { ...weekly, resetsAt: at(48 * hour) },
+      // A limit of other models, and one that has started again since.
+      { ...weekly, label: "Fable", usedPercent: 100, resetsAt: at(hour) },
+      { ...weekly, label: "Session", usedPercent: 100, resetsAt: at(-1000) },
+    ],
+    more,
+  )
+}
+
+/** The switches in T3 Code's settings; it has Claude and Codex on when they say nothing. */
+const turned = (providers: Readonly<Record<string, boolean>>) => {
+  const instances = Object.entries(providers).map(([driver, enabled]) => [
+    driver,
+    { driver, enabled },
+  ])
+  return Bun.write(
+    join(folder, ".t3/userdata/settings.json"),
+    JSON.stringify({ providerInstances: Object.fromEntries(instances) }),
+  )
+}
+
+// The `pi` that lists its models here is a shell script.
+const posix = test.skipIf(process.platform === "win32")
+posix(
+  "a dispatch goes to a provider that is on, by what its role needs and what is left",
+  async () => {
+    const { dispatch } = await threads()
+    const listed = "provider model\nzai glm-5.4\nzai glm-5.3-flash"
+    await mkdir(`${folder}-bin`)
+    await writeFile(`${folder}-bin/pi`, `#!/bin/sh\nprintf '${listed}\n'\n`, { mode: 0o755 })
+    const left = ({ providers = [] }: Awaited<ReturnType<typeof dispatch>>) =>
+      Object.fromEntries(providers.map((row) => [row.name, row.left]))
+    await cached("claudeAgent", 70)
+    await cached("antigravity", 40)
+    await cached("pi", 20)
+    await cached("codex", 0)
+    await cached("cursor", 0)
+    await turned({ antigravity: true, pi: true, codex: false })
+
+    // `agy` is offered once HolyAgent is set up in the folder T3 Code runs it on.
+    expect(left(await dispatch())).toEqual({ claude: "30%", "pi/zai": "80%" })
+    const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
+    for (const agent of ["light-reader", "default-reader"])
+      await Bun.write(join(folder, agents, `holyagent-${agent}.md`), "rules")
+
+    const small = await dispatch()
+    expect(left(small)).toEqual({ claude: "30%", agy: "60%", "pi/zai": "80%" })
+    expect(JSON.stringify(small)).not.toContain("example.com")
+    expect(small).toMatchObject({
+      provider: "pi/zai",
+      target: { driverKind: "pi", model: "zai/glm-5.3-flash" },
+    })
+    expect(small.prompt).toContain("/plugin/agents/light-reader.md")
+
+    const judged = ["--role-task", "Reviewer.code"]
+    expect((await dispatch(...judged)).provider).toBe("claude")
+    await cached("claudeAgent", 85)
+    expect((await dispatch(...judged)).provider).toBe("pi/zai")
+    // What the user names wins.
+    const asked = await dispatch(...judged, "--provider", "claude")
+    expect(asked).toMatchObject({ provider: "claude", target: { model: "claude-opus-5-6" } })
+
+    await cached("pi", 20, { usageLimits: { checkedAt: "2026-01-01T00:00:00.000Z", windows: [] } })
+    await cached("antigravity", 40, { usageLimits: "moved" })
+    expect(left(await dispatch())).toEqual({
+      claude: "15%",
+      agy: "unknown",
+      "pi/zai": "unknown",
+    })
+  },
+)
+
+test("dispatch weighs use against reset for small and judged work", async () => {
+  const { dispatch } = await threads()
+  const min = 60_000
+  const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+  const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
+  for (const agent of ["light-reader", "default-reader"])
+    await Bun.write(join(folder, agents, `holyagent-${agent}.md`), "rules")
+  await turned({ antigravity: true, codex: false })
+
+  // Claude has more left (64% vs 60%), but is 16 points ahead of its weekly pace while
+  // Antigravity is 8 points behind pace and its session limit resets within half an hour.
+  const weekMins = 7 * 24 * 60
+  const sessionMins = 5 * 60
+  await cachedWindows("claudeAgent", [
+    {
+      id: "seven_day",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 36,
+      resetsAt: at(0.8 * weekMins * min),
+    },
+  ])
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-5h",
+      kind: "session",
+      label: "Session",
+      windowDurationMins: sessionMins,
+      usedPercent: 40,
+      resetsAt: at(25 * min),
+    },
+    {
+      id: "gemini-weekly",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 36,
+      resetsAt: at(0.56 * weekMins * min),
+    },
+    // An unstarted window without resetsAt must not hide the known pace.
+    {
+      id: "3p-5h",
+      kind: "session",
+      label: "Claude and GPT session",
+      windowDurationMins: sessionMins,
+      usedPercent: 0,
+    },
+  ])
+
+  const small = await dispatch()
+  expect(small.provider).toBe("agy")
+  expect(small.providers?.find((row) => row.name === "claude")?.pace).toBe("16% ahead")
+  expect(small.providers?.find((row) => row.name === "agy")?.pace).toBe("8% spare")
+
+  const judged = ["--role-task", "Reviewer.code"]
+  expect((await dispatch(...judged)).provider).toBe("agy")
+  // An explicit choice still wins.
+  expect((await dispatch(...judged, "--provider", "claude")).provider).toBe("claude")
+
+  // Both plans running out early: judged work goes to the one least ahead of pace.
+  await cachedWindows("claudeAgent", [
+    {
+      id: "seven_day",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 55,
+      resetsAt: at(0.8 * weekMins * min),
+    },
+  ])
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-weekly",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 40,
+      resetsAt: at(0.8 * weekMins * min),
+    },
+  ])
+  expect((await dispatch(...judged)).provider).toBe("agy")
+
+  // The limit of hours counts before the weekly one: it would stop the work half done.
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-5h",
+      kind: "session",
+      label: "Session",
+      windowDurationMins: sessionMins,
+      usedPercent: 40,
+      resetsAt: at(0.8 * sessionMins * min),
+    },
+  ])
+  expect((await dispatch()).provider).toBe("claude")
+  expect((await dispatch(...judged)).provider).toBe("claude")
+
+  // A nearly spent limit resetting in minutes still guards against hitting it before reset.
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-5h",
+      kind: "session",
+      label: "Session",
+      windowDurationMins: sessionMins,
+      usedPercent: 97,
+      resetsAt: at(10 * min),
+    },
+    {
+      id: "gemini-weekly",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 10,
+      resetsAt: at(0.5 * weekMins * min),
+    },
+  ])
+  const blocked = await dispatch()
+  expect(blocked.provider).toBe("claude")
+  expect(blocked.providers?.find((row) => row.name === "agy")?.takes).toBe(
+    "nothing until it resets",
+  )
+
+  // A limit under 20% left resetting soon takes small work only, so it stays off judged work.
+  await cachedWindows("antigravity", [
+    {
+      id: "gemini-5h",
+      kind: "session",
+      label: "Session",
+      windowDurationMins: sessionMins,
+      usedPercent: 90,
+      resetsAt: at(10 * min),
+    },
+    {
+      id: "gemini-weekly",
+      kind: "weekly",
+      label: "Weekly",
+      windowDurationMins: weekMins,
+      usedPercent: 10,
+      resetsAt: at(0.5 * weekMins * min),
+    },
+  ])
+  const near = await dispatch(...judged)
+  expect(near.provider).toBe("claude")
+  expect(near.providers?.find((row) => row.name === "agy")?.takes).toBe("small work only")
+  expect((await dispatch()).provider).toBe("claude")
+
+  // When period and reset are unknown, pace prints as unknown and left still guides the choice.
+  await cachedWindows("claudeAgent", [{ label: "Plan", usedPercent: 65 }])
+  await cachedWindows("antigravity", [{ label: "Plan", usedPercent: 20 }])
+  const unknown = await dispatch()
+  expect(unknown.provider).toBe("agy")
+  expect(unknown.providers?.find((row) => row.name === "claude")?.pace).toBe("unknown")
+  expect(unknown.providers?.find((row) => row.name === "agy")?.pace).toBe("unknown")
+  expect((await dispatch(...judged)).provider).toBe("agy")
+})

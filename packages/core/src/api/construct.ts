@@ -23,6 +23,8 @@ export interface ContextOptions {
   readonly authorize: (capability: Capability) => boolean
   readonly firstPass?: Readonly<Partial<Record<RoleTask, string>>>
   readonly methods?: Context["methods"]
+  readonly agents?: Context["agents"]
+  readonly signedInPiModels?: Context["signedInPiModels"]
   /** Current workflow-tool exposure when the host can establish it. */
   readonly workflowsAvailable?: boolean
   readonly piModels?: Context["piModels"]
@@ -140,5 +142,9 @@ export const makeContext = (options: ContextOptions) =>
       ...(options.council === undefined ? {} : { council: options.council }),
       ...(options.firstPass === undefined ? {} : { firstPass: options.firstPass }),
       ...(options.methods === undefined ? {} : { methods: options.methods }),
+      ...(options.agents === undefined ? {} : { agents: options.agents }),
+      ...(options.signedInPiModels === undefined
+        ? {}
+        : { signedInPiModels: options.signedInPiModels }),
     } satisfies Context
   })

@@ -134,6 +134,15 @@ export const reconcile = (context: Context, input: typeof schemas.reconcile.Enco
     )
   })
 
+/** Reads the open Intents and Assignments once for reconciliation views that also list stale work. */
+export const reconcileSnapshot = (context: Context, input: typeof schemas.reconcile.Encoded) =>
+  Effect.gen(function* () {
+    yield* decode(schemas.reconcile, input)
+    return yield* withState(context, "reconcile", "ifPresent", ({ directory }) =>
+      readOpenState(directory).pipe(Effect.map(({ project }) => project)),
+    )
+  })
+
 /** Reads a handoff snapshot only when the recorded state is known to be complete. */
 export const handoff = (context: Context, input: typeof schemas.handoff.Encoded) =>
   Effect.gen(function* () {
