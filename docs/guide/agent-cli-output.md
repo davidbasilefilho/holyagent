@@ -190,13 +190,16 @@ On `intent update` the lists are `requirement` and `assumption`. On `assignment 
 
 An Assignment can be edited while it is Ready, its `--objective` and `--role` included. Once it is Running or finished, or when it was planned for an older revision of the Intent, `assignment update` exits 3. Some fields never change, such as `--id`, `--slug`, `--state`, `--role-task` and `--acceptance`. Passing one exits 2 with the reason. [state.md](state.md#editing-records) has the full rules.
 
-### Share the state with other machines
+### Choose and sync the state mode
 
 ```sh
+holyagent-cli state mode --choose
 holyagent-cli state sync
 ```
 
-This fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
+Bare `holyagent-cli state mode` reads the current mode and its `source` without changing anything, and `state mode <branch|work|local>` records one (`--scope clone` for this clone only). `--choose` runs the ordered checks on an unset repository in one call: it records `local` for a repository the account owner does not control (unless git already tracks state under `.holyagent/`), `branch` when `origin` already holds the state branch, and `work` when git tracks `.holyagent/` files other than `config.json`. When no signal settles it, ownership cannot be verified, or `local` is refused because state is tracked, it changes nothing and prints what to ask and what each option leads to — listing any `CONTRIBUTING*`, `AGENTS.md` or `CLAUDE.md` files for the agent to check for an independent-PR rule first. If the user already named a mode, run `state mode <mode>` directly.
+
+`holyagent-cli state sync` fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
 
 It never forces. A rejected push, histories that conflict or a missing `origin` exits 3 with the cause. A network failure exits 4. In `work` and `local` mode there is nothing to carry, so it says so and exits 0.
 

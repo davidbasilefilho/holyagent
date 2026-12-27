@@ -375,3 +375,266 @@ describe("the notice about changed state settings", () => {
     expect(String(changed["notice"])).not.toContain("keep it out of this commit or pull request")
   })
 })
+
+describe("choosing the state mode", () => {
+  const githubMock = (repo: unknown, viewer: unknown = { login: "octo" }) =>
+    fakeGitHub({
+      rest: (request) => {
+        if (request.method === "GET" && request.path === "repos/Octo/Project") return repo
+        if (request.method === "GET" && request.path === "user") return viewer
+        return undefined
+      },
+    })
+
+  const choose = (
+    dir: string,
+    file: string,
+    github: ReturnType<typeof fakeGitHub>,
+    extraArgs: ReadonlyArray<string> = [],
+    env: Record<string, string> = {},
+  ) =>
+    vcs(dir, ["state", "mode", "--choose", ...extraArgs], github.layer, undefined, {
+      GIT_CONFIG_GLOBAL: file,
+      ...env,
+    })
+
+  const bareRemote = async (stateBranch?: string) => {
+    const remote = await scratch("holyagent-origin-")
+    await sh(remote, ["git", "init", "-q", "--bare", "-b", "main", "."])
+    const work = await initRepo(OWNER)
+    await sh(work, ["git", "remote", "add", "origin", remote])
+    await seed(work, { "a.txt": "a\n" })
+    await sh(work, ["git", "push", "-q", "-u", "origin", "main"])
+    if (stateBranch !== undefined) {
+      await sh(work, ["git", "checkout", "-q", "--orphan", stateBranch])
+      await sh(work, ["git", "rm", "-rfq", "."])
+      await put(work, { ".holyagent/intents/x/intent.json": "{}\n" })
+      await sh(work, ["git", "add", "-A"])
+      await sh(work, ["git", "commit", "-q", "-m", "state"])
+      await sh(work, ["git", "push", "-q", "origin", stateBranch])
+    }
+    const clone = await scratch("holyagent-clone-")
+    await sh(clone, ["git", "clone", "-q", "--single-branch", "--branch", "main", remote, "."])
+    await sh(clone, ["git", "config", "user.name", OWNER.name])
+    await sh(clone, ["git", "config", "user.email", OWNER.email])
+    return clone
+  }
+
+  test("refuses combining an explicit mode with --choose, and leaves an already configured project alone", async () => {
+    const dir = await withOrigin()
+    const file = await userConfig()
+    const gh = githubMock({
+      fork: false,
+      owner: { login: "octo", type: "User" },
+      permissions: { push: true },
+    })
+
+    const both = await choose(dir, file, gh, ["work"])
+    expect(both.code).toBe(2)
+    expect(both.stderr).toContain("not both")
+
+    await projectFile(dir, { stateMode: "work" })
+    const already = toon(await choose(dir, file, gh))
+    expect(already).toMatchObject({
+      decision: "configured",
+      mode: "work",
+      configured: true,
+      source: "project",
+      recorded: false,
+    })
+    expect(gh.calls).toEqual([])
+  })
+
+  test.each([
+    [
+      "a fork",
+      {
+        fork: true,
+        owner: { login: "octo", type: "User" },
+        permissions: { admin: true, push: true },
+      },
+      "is a fork",
+    ],
+    [
+      "no push access",
+      { fork: false, owner: { login: "other", type: "User" }, permissions: { push: false } },
+      "no push access",
+    ],
+    [
+      "another user owner",
+      { fork: false, owner: { login: "other", type: "User" }, permissions: { push: true } },
+      "belongs to other",
+    ],
+    [
+      "an organization without admin access",
+      {
+        fork: false,
+        owner: { login: "acme", type: "Organization" },
+        permissions: { admin: false, push: true },
+      },
+      "belongs to acme",
+    ],
+  ])(
+    "records local for an unowned repository (%s), even when origin holds a state branch",
+    async (_label, repo, expectedSignal) => {
+      const dir = await withOrigin()
+      const file = await userConfig()
+      await sh(dir, ["git", "update-ref", "refs/remotes/origin/holyagent/state", "HEAD"])
+      const gh = githubMock(repo)
+
+      const result = toon(await choose(dir, file, gh))
+      expect(result).toMatchObject({
+        decision: "recorded",
+        mode: "local",
+        configured: true,
+        source: "user",
+        recorded: true,
+      })
+      expect(String(result["signal"])).toContain(expectedSignal)
+      expect(result["projectFile"]).toBeUndefined()
+      expect(await globalValue(dir, file, `holyagent.${ENTRY}.stateMode`)).toBe("local")
+    },
+  )
+
+  test("changes nothing and asks when an unowned repository already tracks state under .holyagent/", async () => {
+    const dir = await withOrigin()
+    const file = await userConfig()
+    await seed(dir, { ".holyagent/note.md": "tracked\n" })
+    const gh = githubMock({
+      fork: false,
+      owner: { login: "other", type: "User" },
+      permissions: { push: false },
+    })
+
+    const result = toon(await choose(dir, file, gh))
+    expect(result).toMatchObject({
+      decision: "ask",
+      mode: "local",
+      configured: false,
+      source: "unset",
+      recorded: false,
+    })
+    expect(String(result["signal"])).toContain("local mode is refused")
+    const question = result["question"] as { recommend: string; options: Array<{ option: string }> }
+    expect(question.recommend).toBe("first")
+    expect(question.options[0]?.option).toContain("fork")
+    expect(
+      await sh(dir, ["git", "config", "--global", "--get", `holyagent.${ENTRY}.stateMode`], {
+        GIT_CONFIG_GLOBAL: file,
+      }).catch(() => ""),
+    ).toBe("")
+  })
+
+  test("records branch when an owned repository's origin holds the state branch (via ls-remote and fetched ref, including custom branch)", async () => {
+    const file = await userConfig()
+    const gh = fakeGitHub()
+
+    // Single-branch clone of a bare remote with a custom state branch: discovered via git ls-remote.
+    const clone = await bareRemote("team/state")
+    await sh(clone, ["git", "config", "holyagent.stateBranch", "team/state"])
+    const remoteResult = toon(await choose(clone, file, gh))
+    expect(remoteResult).toMatchObject({
+      decision: "recorded",
+      mode: "branch",
+      branch: "team/state",
+      configured: true,
+      source: "user",
+      recorded: true,
+    })
+    expect(String(remoteResult["signal"])).toContain("git ls-remote")
+    expect(String(remoteResult["next"])).toContain("holyagent-cli state sync")
+
+    // Organization repository where the account has admin access and origin/holyagent/state is fetched.
+    const dir = await withOrigin()
+    await sh(dir, ["git", "update-ref", "refs/remotes/origin/holyagent/state", "HEAD"])
+    const orgGh = githubMock({
+      fork: false,
+      owner: { login: "acme", type: "Organization" },
+      permissions: { admin: true, push: true },
+    })
+    const orgResult = toon(await choose(dir, file, orgGh))
+    expect(orgResult).toMatchObject({
+      decision: "recorded",
+      mode: "branch",
+      branch: "holyagent/state",
+      configured: true,
+      recorded: true,
+    })
+  })
+
+  test("records work for an owned repository tracking state files, falling back to clone scope without origin, and ignores config.json alone", async () => {
+    const file = await userConfig()
+    const gh = fakeGitHub()
+
+    // Local-only repository with tracked state falls back to clone scope automatically.
+    const localRepo = await initRepo(OWNER)
+    await seed(localRepo, { "a.txt": "a\n", ".holyagent/note.md": "state\n" })
+    const worked = toon(await choose(localRepo, file, gh))
+    expect(worked).toMatchObject({
+      decision: "recorded",
+      mode: "work",
+      configured: true,
+      source: "clone",
+      recorded: true,
+    })
+    expect((await sh(localRepo, ["git", "config", "--local", "holyagent.stateMode"])).trim()).toBe(
+      "work",
+    )
+
+    // Tracking only .holyagent/config.json does not settle work mode.
+    const configOnly = await initRepo(OWNER)
+    await seed(configOnly, { "a.txt": "a\n", ".holyagent/config.json": "{}\n" })
+    const ask = toon(await choose(configOnly, file, gh))
+    expect(ask).toMatchObject({ decision: "ask", configured: false, recorded: false })
+  })
+
+  test("asks with guidance files for independent PRs, omits local in a cloud session, and leaves ownership-unknown repos unchanged", async () => {
+    const file = await userConfig()
+    const ownedGh = githubMock({
+      fork: false,
+      owner: { login: "octo", type: "User" },
+      permissions: { admin: true, push: true },
+    })
+
+    // Owned repo with guidance files and no automatic signal.
+    const withDocs = await withOrigin()
+    await seed(withDocs, { "CONTRIBUTING.md": "Send independent PRs.\n", "AGENTS.md": "Rules.\n" })
+    const guided = toon(await choose(withDocs, file, ownedGh))
+    expect(guided).toMatchObject({
+      decision: "ask",
+      configured: false,
+      recorded: false,
+      guidanceFiles: ["AGENTS.md", "CONTRIBUTING.md"],
+    })
+    expect(String(guided["checkBeforeAsking"])).toContain("independent pull requests")
+    const guidedQ = guided["question"] as {
+      recommend: string
+      options: Array<{ option: string }>
+      projectFile?: string
+    }
+    expect(guidedQ.recommend).toBe("none")
+    expect(guidedQ.options.some((item) => item.option.includes("local"))).toBe(true)
+    expect(guidedQ.projectFile).toContain(".holyagent/config.json")
+
+    // Owned repo without guidance files in a claude.ai cloud session omits local.
+    const plain = await withOrigin()
+    const cloud = toon(await choose(plain, file, ownedGh, [], { CLAUDE_CODE_REMOTE: "true" }))
+    expect(cloud["guidanceFiles"]).toBeUndefined()
+    expect(cloud["checkBeforeAsking"]).toBeUndefined()
+    const cloudQ = cloud["question"] as { options: Array<{ option: string }> }
+    expect(cloudQ.options.some((item) => item.option.includes("local"))).toBe(false)
+
+    // Unknown ownership (gh unavailable) changes nothing even when origin holds the state branch.
+    const unknown = await withOrigin()
+    await sh(unknown, ["git", "update-ref", "refs/remotes/origin/holyagent/state", "HEAD"])
+    const brokenGh = fakeGitHub()
+    const unknownResult = toon(await choose(unknown, file, brokenGh))
+    expect(unknownResult).toMatchObject({
+      decision: "ask",
+      configured: false,
+      recorded: false,
+    })
+    expect(String(unknownResult["signal"])).toContain("could not verify ownership")
+    expect(String(unknownResult["signal"])).toContain("refs/heads/holyagent/state")
+  })
+})
