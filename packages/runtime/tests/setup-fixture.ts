@@ -13,7 +13,7 @@ const PI_PACKAGE = "@earendil-works/pi-coding-agent"
 
 /** The version of the installed Pi host, read from its `package.json`. */
 const installedPiVersion = async (): Promise<string> => {
-  const entry = Bun.resolveSync(PI_PACKAGE, import.meta.dir)
+  const entry = Bun.resolveSync(PI_PACKAGE, join(import.meta.dir, "../../integrations/pi"))
   let directory = dirname(entry)
   while (!(await Bun.file(join(directory, "package.json")).exists())) {
     const parent = dirname(directory)
