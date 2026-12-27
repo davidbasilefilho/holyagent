@@ -19,7 +19,7 @@ When the user asks, in any words, to be asked for what needs their ok, wait for 
 - Put independent decisions in one question call where the tool takes several. Ask alone, and first, a decision whose answer can change or remove a later question.
 - Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
 - Incorporate free-form answers and preserve settled intent and authorization; ask again only for a material remainder. When the user gives no answer at all, take the recommended default and record it when an Intent is in use, but park a decision the rules reserve for them (pushing to the platform-assigned branch, approvals). A clarifying answer does not count as no answer.
-- Use as given the facts and answers the user already gave that reach you through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), and say in the final report what you applied and where it came from. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
+- Use as given the facts and answers the user already gave, whatever agent or record passes them on, and say in the final report what you applied and where it came from. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
 - Record each decision with `intent update --material` when an Intent is in use, folding it and its reason into the requirements (a reading of a goal criterion follows the hillclimb skill's rule for the objective), then reassess the Assignments planned on the old revision.
 
 ### Approvals

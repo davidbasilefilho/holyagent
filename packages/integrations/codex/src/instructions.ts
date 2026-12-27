@@ -107,7 +107,7 @@ const wait = "`wait_agent`"
  * plain-text question with no multiple-choice list, so the rule covers both.
  */
 const QUESTION =
-  'Put every question for the user (a clarification, confirmation, approval, choice, missing fact, offer or a closing "want me to ...?") through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.'
+  "Put every question for the user (a closing offer included) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
 
 /** What a Codex root does with its final message, which may end on that one plain-text question. */
 const FINAL_QUESTION =
@@ -218,7 +218,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "- A harness demand for visible output after an empty reply: answer with a neutral line that names neither the hook nor what it said.\n",
       "",
     ),
-    replace("holyagent reminders and session-start status,", "holyagent reminders,"),
+    replace(" session-start status,", ""),
     replace(" workflow diagnostics,", ""),
   ],
   "skills.md": [
