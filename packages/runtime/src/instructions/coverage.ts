@@ -2348,7 +2348,7 @@ const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {
     section: "root/assignments.md",
-    phrase: "carries them verbatim in its constraints",
+    phrase: "carries them as the Intent words them in its constraints",
   },
   "R-LIMIT-RECORD": {
     section: "skills/orchestration/SKILL.md",
@@ -2415,7 +2415,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CATCHUP-CONTINUE": {
     section: "skills/catch-up/SKILL.md",
-    phrase: "takes in within 15 seconds",
+    phrase: "under these four labels",
   },
   "R-CLOUD-CHECKOUT": {
     section: "skills/version-control/SKILL.md",

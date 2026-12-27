@@ -1,3 +1,4 @@
+import { CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
 import { CODEX_CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
 
 import { SETTINGS_PERMISSION } from "./settings.ts"
@@ -155,7 +156,12 @@ export const publicCommandHelp = (command: Command): string => {
       switchText(name, target) ?? "",
     ]),
     ...(extraSetup
-      ? [["--<capability> true|false", "Change a named Pi capability."] as const]
+      ? [
+          [
+            "--<capability> true|false",
+            `Turn one Pi capability on or off: ${CAPABILITIES.map(({ name }) => name).join(", ")}.`,
+          ] as const,
+        ]
       : []),
   ]
   // The description column starts two spaces after the longest label, and never before column 32.

@@ -28,24 +28,24 @@ const SHIP_VALUES = "<version>|future|whenever"
 
 const nowIso = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms).toISOString()))
 
-const SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>"
+const SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <what the user answered>"
 const COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]"
 const ASSIGNMENT_SNOOZE_USAGE =
-  "assignment snooze <id> --stops <n> --user-answer <the user's words>"
-const PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>"
+  "assignment snooze <id> --stops <n> --user-answer <what the user answered>"
+const PARK_USAGE = "intent park [id] --reason <text> --user-answer <what the user answered>"
 
 /**
- * The user's own words that approved a snooze or a park. The command refuses without them, so the
- * root cannot silence the reminder on its own: it has to ask the user and quote the answer.
+ * What the user answered to approve a snooze or a park. The command refuses without it, so the root
+ * cannot silence the reminder on its own: it has to ask the user and say what they answered. The
+ * record travels with the state, so the answer is told and not quoted.
  */
 const userAnswer = (args: Parsed, usage: string) => {
   const answer = userAnswerFlag(args)
   return answer === undefined
     ? Effect.fail(
         new Usage({
-          message:
-            "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
-          hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`,
+          message: "Missing --user-answer: the reminder is silenced only with the user's approval",
+          hint: `Ask the user with your question tool, then pass what they answered, told in your words and not quoted, since the record travels with the state. Usage: holyagent-cli ${usage}`,
         }),
       )
     : Effect.succeed(answer)
@@ -66,7 +66,7 @@ const stopsOf = (args: Parsed, usage: string) =>
   )
 
 const REMINDER_NOTES: ReadonlyArray<string> = [
-  "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer",
+  "the end-of-work reminder lists the running Assignments this session dispatched or used, when nothing runs. An Intent snooze has no effect on it today: use `assignment snooze`, or `intent park` for a whole Intent. Both are for items the user chooses to leave open, and need their answer in --user-answer",
 ]
 
 const SHIP_NOTE =

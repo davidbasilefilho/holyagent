@@ -6,11 +6,11 @@ description: "Use when writing, changing, reviewing or auditing text that a mode
 
 # Writing instructions
 
-The tag after each rule names its page: P1 Best Practices for Prompts, P2 Kimi K3.1 Pro quickstart, P3 Build an Agent with Kimi K3, P4 Kimi K3 API Tool Calling Best Practices, UH the article "Unhobbling agent harnesses" (claude.dev). A rule tagged "house" comes from this project and is not in those pages. A rule tagged with an author comes from the cited study.
+The tag after each rule names its page: P1 Best Practices for Prompts, P2 Kimi K3.1 Pro quickstart, P3 Build an Agent with Kimi K3, P4 Kimi K3 API Tool Calling Best Practices, UH the article "Unhobbling agent harnesses" (claude.dev). A rule tagged "house" comes from this project and is not in those pages.
 
 ## Principles
 
-- Write model-facing text in US English, terse and direct. (house)
+- Write model-facing text in US English, terse and direct: the information a person would need to do the task alone, presented plainly. Cut the decoration and what the reader already knows, never a fact, a limit or a reason it would then have to guess. (house)
 - Say what you want explicitly: the model cannot read your mind, so name the action, the format and the threshold. (P1 "Write Clear Instructions")
 - Give the full task, intent and constraints, with the reason beside each rule, so the reader can apply it beyond the example. Lead with what to do, and name what to avoid when the context shows the reader would otherwise do it (a known failure, the user's stated dislikes); scope each broad rule. (P1 "Including More Details in Your Request"; the positive phrasing is house; UH)
 - Write calmly in imperative verbs, with no capital-letter emphasis, boosters such as "be extra careful" or "if in doubt" defaults, which push models to overreach. Give a concrete threshold instead of "important" or "minor". (house; UH)

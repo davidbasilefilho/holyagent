@@ -123,7 +123,7 @@ Save the file again after you change it. The revision moves and the skill follow
 
 ## Start a run
 
-`hillclimb start <name>` creates an Intent with the objective, your criteria word for word, the additions with their reasons, and one requirement that names the hillclimb and its revision. The skill then has the model record the starting point with `intent baseline`, log each try under the record path, and close the Intent once every criterion has evidence against that starting point.
+`hillclimb start <name>` creates an Intent with the objective, the saved criteria unchanged, the additions with their reasons, and one requirement that names the hillclimb and its revision. The skill then has the model record the starting point with `intent baseline`, log each try under the record path, and close the Intent once every criterion has evidence against that starting point.
 
 Coding tools list their skills when a session starts, so a new one may not show up at once. You do not have to wait. The output names the file to `read` now and what happens `next`:
 

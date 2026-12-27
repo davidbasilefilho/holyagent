@@ -34,7 +34,7 @@ Outside managed Codex Cloud, ask these through the host's question tool, one dec
 2. **Setup options.** For each chosen integration, ask only the decisions its guide names and the person has not made:
    - the settings scope (Claude Code: `user`, `project` or `local`; recommend `user`);
    - telemetry: whether to record HolyAgent's own runs, where to share the records, and background sync (`--telemetry`, `--telemetry-remote`, `--telemetry-autosync`);
-   - for T3 Code with Pi: new threads in worktrees, agent device access and the Pi capabilities (`holyagent setup --help` lists them);
+   - for T3 Code with Pi: new threads in worktrees, agent device access and [the Pi capabilities](docs/pi/configuration.md#capabilities);
    - when the machine has T3 Code and the integration is not Pi, which of [T3 Code's settings](docs/guide/t3-code.md#t3-codes-own-settings) to write, with none chosen for them;
    - each open question that `holyagent-cli setup status` lists, such as the release channel setup saves for a cloud environment or the optional council. Word each question yourself from what `status` prints: the facts, the flag that answers it and a recommendation.
 3. **Authorization.** Ask whether setup may change each chosen integration's configuration, naming the scope or profile and any registration. Keep existing settings unless the person authorizes a change. If keeping them prevents registration or activation, report the missing step; do not write defaults anyway.

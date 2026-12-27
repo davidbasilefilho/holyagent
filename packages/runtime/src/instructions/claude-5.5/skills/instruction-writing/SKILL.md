@@ -5,9 +5,9 @@ description: "@catalog"
 
 # Writing instructions
 
-The tag after each rule names its page of prompting guidance: S55 Sonnet 5.5, O55 Opus 5.5, H55 Haiku 5.5, S5 Sonnet 5, O5 Opus 5, BP prompting best practices, UH "Unhobbling agent harnesses" (claude.dev). A rule marked "by inference" comes from a page written for an earlier model. A rule tagged with an author comes from the cited study.
+The tag after each rule names its page of prompting guidance: S55 Sonnet 5.5, O55 Opus 5.5, H55 Haiku 5.5, S5 Sonnet 5, O5 Opus 5, BP prompting best practices, UH "Unhobbling agent harnesses" (claude.dev). A rule marked "by inference" comes from a page written for an earlier model.
 
-- Write model-facing text in US English, terse and direct.
+- Write model-facing text in US English, terse and direct: the information a person would need to do the task alone, presented plainly. Cut the decoration and what the reader already knows, never a fact, a limit or a reason it would then have to guess.
 - Give the full task, intent and constraints with the reason beside each rule, so the reader can apply it beyond the example. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result. Lead with what to do, and name what to avoid when the context shows the reader would otherwise do it (a known failure, the user's stated dislikes); scope each broad rule. (S5 by inference; BP; UH)
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - Before you write a rule because something went wrong, look for the change to the code, the type or the check that makes the rule unnecessary, and for the existing text (an instruction, a criterion, an example) that caused the mistake: a useless test usually comes from text that asks for one. Write the rule only when neither holds: it works only while someone reads it.

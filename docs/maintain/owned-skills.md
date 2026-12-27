@@ -103,5 +103,5 @@ Two checks keep the copies honest:
 
 Most copies differ in wording, plus a section on Intent and Assignment state in `babysit`. These two differ in what they do:
 
-- **`hillclimb`** in HolyAgent records your criteria word for word with `intent update --criterion`, each addition with `--addition` and the starting point with `intent baseline`. Assignments serve those criteria, and the Intent closes against the baseline. If a criterion is unclear, the root asks you through the host's question tool. The standalone copy records nothing and asks in plain words.
+- **`hillclimb`** in HolyAgent records each of your criteria, complete and not quoted, with `intent update --criterion`, each addition with `--addition` and the starting point with `intent baseline`. Assignments serve those criteria, and the Intent closes against the baseline. If a criterion is unclear, the root asks you through the host's question tool. The standalone copy records nothing and asks in plain words.
 - **`version-control`** in HolyAgent also has the commit and pull request wrappers, the state branch and the root's approval rules. The standalone copy leaves the judgment of merge readiness to `babysit`, and authorizes no merge and no force push.

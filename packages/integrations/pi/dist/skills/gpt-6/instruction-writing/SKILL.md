@@ -6,11 +6,11 @@ description: "Use when writing, changing, reviewing or auditing text that a mode
 
 # Writing instructions
 
-The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best practices, P2 its post on rethinking skills and prompts, P3 its practical guide, P4 the prompts Codex ships for GPT-6, each with a section, UH the article "Unhobbling agent harnesses" (claude.dev). A rule tagged "house" comes from this project and is not in those pages. A rule tagged with an author comes from the cited study.
+The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best practices, P2 its post on rethinking skills and prompts, P3 its practical guide, P4 the prompts Codex ships for GPT-6, each with a section, UH the article "Unhobbling agent harnesses" (claude.dev). A rule tagged "house" comes from this project and is not in those pages.
 
 ## Principles
 
-- Write model-facing text in US English, terse and direct. (house)
+- Write model-facing text in US English, terse and direct: the information a person would need to do the task alone, presented plainly. Cut the decoration and what the reader already knows, never a fact, a limit or a reason it would then have to guess. (house)
 - Give a clear assignment: the result, who it is for, the context, the constraints and what counts as done. (P3 "Give the model a clear assignment")
 - State outcomes and boundaries, and leave out itineraries and recipes: overly specific guidance can hinder a model that plans well, so name steps only where their order decides the result. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result. (P2 "Better skills"; P3 "Give the model a clear assignment"; UH)
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.

@@ -151,7 +151,7 @@ holyagent-cli intent resume [id]
 
 Its Running Assignments then stay out of the reminder until you resume it. `intent show`, `intent list` and `status` show that it is parked. Closing the Intent removes the park.
 
-Snoozing and parking are refused without `--user-answer`, your own words. The command cannot check that you said them. It saves the answer in the record, so anyone can read later what was approved.
+Snoozing and parking are refused without `--user-answer`, which says what you answered. The command cannot check that you did. It saves that in the record, told and not quoted, so anyone can read later what was approved.
 
 ### Child cloud sessions
 

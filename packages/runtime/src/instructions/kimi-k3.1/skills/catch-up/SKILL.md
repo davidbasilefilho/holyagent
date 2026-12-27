@@ -42,7 +42,7 @@ The work still matters.
 
 1. Update the task's branch against its base the way the repository does, which is normally a merge of the base into the branch and never a rewrite of published history without the user's approval; the `version-control` skill holds the merge and push rules. Work in the task's own worktree, and in a cloud session never in the primary checkout.
 2. Rerun the check that proves the task, so the summary reports what the update changed.
-3. Give a summary the user takes in within 15 seconds, for someone who has not seen the work, in four short lines:
+3. Give a summary for someone who has not seen the work, under these four labels:
    - What it is: the work, in one sentence.
    - Where it stands: the branch, the pull request and its checks and reviews, and what the update brought in.
    - What is left: the remaining steps.

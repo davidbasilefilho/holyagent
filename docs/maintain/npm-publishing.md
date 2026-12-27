@@ -52,7 +52,7 @@ npm cannot edit a trusted publisher. If you rename a workflow or an environment,
 
 If npm fails, no GitHub release is made.
 
-The [reconcile workflow](development.md#reconciling-after-a-squash) publishes nothing and cannot block a publication. Its merge of `main` into `dev` is a push like any other, though, so `dev.yml` publishes a development version for it with the same files as before.
+The [reconcile workflow](development.md#reconciling-after-a-squash) publishes nothing and cannot block a publication. Its merge of `main` into `next` reaches `dev` as a push like any other, though, so `dev.yml` publishes a development version for it with the same files as before.
 
 ## When a publication fails
 
