@@ -110,7 +110,7 @@ describe.each(FAMILIES)("the standalone skills of %s", (family) => {
   })
 })
 
-const NEW_SKILLS = ["babysit", "dev-server", "instruction-writing", "version-control"]
+const NEW_SKILLS = ["delivery", "dev-server", "instruction-writing"]
 
 describe.each(FAMILIES)("the new standalone skills of %s", (family) => {
   test("pass the standalone dependency check, which rejects a leak into each of them", async () => {

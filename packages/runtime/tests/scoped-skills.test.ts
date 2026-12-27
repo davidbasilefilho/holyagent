@@ -53,7 +53,7 @@ describe("owned skill routing", () => {
       validateOwnedSkills([...files, { path: "performance/SKILL.md", content: "" }]),
     ).toThrow("no routing map entry")
     expect(() =>
-      validateOwnedSkills(files.filter((file) => file.path !== "babysit/SKILL.md")),
+      validateOwnedSkills(files.filter((file) => file.path !== "delivery/SKILL.md")),
     ).toThrow("is missing")
   })
 })

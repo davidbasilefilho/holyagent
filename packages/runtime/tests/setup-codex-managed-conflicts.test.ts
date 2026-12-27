@@ -412,3 +412,39 @@ test.each([
     await f.remove()
   }
 })
+
+test("an update takes away the skill files that an earlier version wrote and this one no longer ships", async () => {
+  const f = await scratch("holyagent-dropped-codex-skill-")
+  try {
+    const p = await probe(f.directory)
+    const plugins = join(CODEX_STARTUP_MARKETPLACE, "plugins")
+    const dropped = [
+      join(plugins, "holyagent", "skills", "babysit", "SKILL.md"),
+      join(plugins, "holyagent", "skills", "methods", "references", "earlier.md"),
+      join(plugins, "delivery", "skills", "babysit", "SKILL.md"),
+    ]
+    const receiptPath = join(p.home, "holyagent", "setup-v1.json")
+    const receipt = (await Bun.file(receiptPath).json()) as { files: Record<string, string> }
+    for (const path of dropped) {
+      await Bun.write(join(p.home, path), "earlier\n")
+      receipt.files[path] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")
+    }
+    await Bun.write(receiptPath, JSON.stringify(receipt))
+    const [edited = ""] = dropped
+    await Bun.write(join(p.home, edited), "mine\n")
+    await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
+      detail: expect.stringContaining(edited),
+    })
+    expect(await Bun.file(join(p.home, edited)).text()).toBe("mine\n")
+    await Bun.write(join(p.home, edited), "earlier\n")
+    expect(await p.setup({ dryRun: false })).toMatchObject({ ok: true })
+    for (const path of dropped) expect(await Bun.file(join(p.home, path)).exists()).toBe(false)
+    expect(await readdir(join(p.home, plugins, "delivery", "skills"))).toEqual(["delivery"])
+    expect(await Bun.file(join(p.home, dirname(dropped[1] ?? ""), "..", "SKILL.md")).exists()).toBe(
+      true,
+    )
+    expect(await p.setup({ dryRun: false })).toMatchObject({ ok: true })
+  } finally {
+    await f.remove()
+  }
+})

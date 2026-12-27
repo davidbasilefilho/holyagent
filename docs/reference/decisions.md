@@ -269,7 +269,7 @@ Commits on a branch are small Conventional Commits, which are easy to review and
 
 ### Delivery has one owner
 
-The `babysit` skill takes a finished change to where it must go: it proves it, opens the pull request, follows checks and reviews, and can take over someone else's with credit to its author. It merges only on your words. CI is watched with one command, `gh pr checks <n> --watch`. (`stacks-vcs-6`)
+The `delivery` skill takes a change to where it must go: it opens the pull request, follows checks and reviews, and can take over someone else's with credit to its author. It merges only on your words. (`stacks-vcs-6`)
 
 ### In a cloud session, the main checkout stays where it was
 
@@ -380,7 +380,7 @@ A pull request waited seven to ten minutes for one job on Linux and one on Windo
 
 ### What every turn needs is in the prompt, the rest in skills
 
-Rules the root always needs, such as approvals, when and how to ask, evidence and what it may push, are in its prompt. Detail for one kind of work is in a skill it loads at that moment: `orchestration`, `version-control`. What a kind of agent always needs is fixed text in that agent.
+Rules the root always needs, such as approvals, when and how to ask, evidence and what it may push, are in its prompt. Detail for one kind of work is in a skill it loads at that moment: `orchestration`, `delivery`. What a kind of agent always needs is fixed text in that agent.
 
 Each section of a prompt is a file, and a test notices one left out. Skills load when their situation comes up, not when someone names them, because a skill nobody knows about would never be read.
 
@@ -392,14 +392,14 @@ You can take one guide without the plugin, which would make the root your main a
 | ----------- | --------------------------------------------------------------------------- |
 | `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
 | `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `version-control`                                                |
+| `delivery`  | `delivery`                                                                  |
 | `prompting` | `instruction-writing`                                                       |
 
 A plugin for each skill would mean five installs for design work. One for all would load every description into your session. Pi has one package with all ten, because a package cannot be split by theme there. `state-mode` stays inside, because it is about HolyAgent's own records.
 
 Both copies come from one source, with neutral words where the text speaks of the root or of Assignments. The build fails when a standalone skill still names them, or points to a skill of another plugin. Every plugin is a folder beside the others, because claude.ai rejects a plugin inside another ([owned skills](../maintain/owned-skills.md)).
 
-The standalone `version-control` uses plain Git and `gh`, and authorizes nothing: a merge, a force push or a push to a protected branch needs your own words. It leaves the definition of merge-ready to `babysit`, so there are not two.
+The standalone `delivery` uses plain Git and `gh`, and authorizes nothing: a merge, a force push or a push to a protected branch needs your own words.
 
 ### `hillclimb` is one loop for all kinds of goals
 

@@ -61,7 +61,7 @@ A profile without a receipt is left whole. `holyagent setup codex` turns the int
 
 ## After an upgrade
 
-An upgrade can move an old marketplace skill that you never changed to a backup in `holyagent/setup-backups`. It refuses to move files you edited or that HolyAgent did not install, and it leaves your own skill folders alone. The current skills include `babysit`, for CI and delivering pull requests, and `hillclimb`, for work measured over several tries. Use the exact new package version for the plugin's cache, and do not overwrite another cache stored under the same version.
+An upgrade can move an old marketplace skill that you never changed to a backup in `holyagent/setup-backups`. It refuses to move files you edited or that HolyAgent did not install, and it leaves your own skill folders alone. The current skills include `delivery`, for a change from its first branch to its merge, and `hillclimb`, for work measured over several tries. Use the exact new package version for the plugin's cache, and do not overwrite another cache stored under the same version.
 
 ## Standalone plugins without setup
 
@@ -71,7 +71,7 @@ You can take some of HolyAgent's skills without HolyAgent. They come in four plu
 | ----------- | --------------------------------------------------------------------------- |
 | `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
 | `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `version-control`                                                |
+| `delivery`  | `delivery`                                                                  |
 | `prompting` | `instruction-writing`                                                       |
 
 ```sh

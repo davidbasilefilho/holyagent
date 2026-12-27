@@ -4,7 +4,6 @@ import { AgentKind } from "@holyagent/core/domain/route.ts"
 import { readText } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
-import babysit from "./babysit.md" with { type: "text" }
 import { type Family, familyFile, holderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listFamily } from "./requirements.ts"
 import { withCatalogDescription } from "./skill-catalog.ts"
@@ -255,16 +254,6 @@ export interface SkillFile {
 }
 
 /**
- * Shared delivery skill for every family guide and the native Codex marketplace. Its content is the
- * source with the catalog description: {@link skillFiles} resolves the variant blocks of each
- * copy.
- */
-export const BABYSIT_SKILL: SkillFile = {
-  path: "babysit/SKILL.md",
-  content: withCatalogDescription("babysit", babysit),
-}
-
-/**
  * The files below a family's `skills/` folder, inherited ones included, in path order, ready to
  * write below a harness's skills folder. Each `SKILL.md` gets the materiality definition and, for a
  * design skill, the shared design core. `note(source)` uses the file's path from the repository
@@ -298,7 +287,7 @@ export const skillFiles = (
       instructionsFile(family, DESIGN_CORE_PATH, root),
     )
     const files = yield* listFamily(family, SKILLS_PATH, root, { plain: true })
-    const familyFiles = yield* Effect.forEach(files, (path) =>
+    return yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
         const source = instructionsFile(family, `${SKILLS_PATH}/${path}`, root)
         const text = yield* read(`${SKILLS_PATH}/${path}`)
@@ -327,18 +316,6 @@ export const skillFiles = (
         }
       }),
     )
-    if (!ownedCatalog) return familyFiles
-    const babysitSource = `${INSTRUCTIONS_PATH}/babysit.md`
-    return [
-      ...familyFiles,
-      {
-        path: BABYSIT_SKILL.path,
-        content: noteInFrontmatter(
-          stripCitations(yield* forVariant(BABYSIT_SKILL.content, variant, babysitSource)),
-          note(babysitSource),
-        ),
-      },
-    ].toSorted((a, b) => a.path.localeCompare(b.path))
   })
 
 /**
@@ -363,7 +340,7 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
   {
     name: "delivery",
     description:
-      "Deliver a change: branch, commit, push and write the pull request (version-control), and take a finished change through its pull request, CI and review to a verified merge (babysit).",
+      "Deliver a change: branch, commit, push and write the pull request, then take it through CI and review to a verified merge.",
   },
   {
     name: "prompting",
@@ -387,12 +364,6 @@ export const OWNED_SKILLS: ReadonlyArray<{
   readonly kinds: ReadonlyArray<AgentKind>
   readonly standalone?: string
 }> = [
-  {
-    name: "babysit",
-    standalone: "delivery",
-    when: "a pull request is open and its checks, reviews, merge or authorized outputs need following: you have just opened or updated it, are about to merge it, or take over someone else's",
-    kinds: [],
-  },
   {
     name: "catch-up",
     when: "the user asks to catch up on, resume or check in on earlier work, a task or a pull request",
@@ -432,9 +403,9 @@ export const OWNED_SKILLS: ReadonlyArray<{
     kinds: [],
   },
   {
-    name: "version-control",
+    name: "delivery",
     standalone: "delivery",
-    when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work",
+    when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work, or a pull request is open and still has to reach its merge",
     kinds: [],
   },
   {
@@ -523,7 +494,8 @@ const foreignSkills = (name: string): RegExp => {
   const names = OWNED_SKILLS.filter((entry) => entry.name !== name && entry.standalone !== own).map(
     (entry) => entry.name,
   )
-  return new RegExp(`\\b(?:${names.join("|")})\\b`)
+  // A name counts as code or before "skill", because "delivery" and "methods" are ordinary words too.
+  return new RegExp(`[\`:](?:${names.join("|")})\`|\\b(?:${names.join("|")}) skill\\b`)
 }
 
 /**
@@ -553,8 +525,7 @@ export const checkStandaloneSkills = (
  */
 export const WRITING_SKILLS: ReadonlyArray<string> = [
   ...DESIGN_SKILLS,
-  "babysit",
-  "version-control",
+  "delivery",
   "hillclimb",
   "instruction-writing",
 ]

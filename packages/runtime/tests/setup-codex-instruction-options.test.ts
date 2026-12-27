@@ -118,7 +118,7 @@ test.skipIf(native === undefined)(
       )
       expect(result.ok).toBe(true)
       expect(nativeDiscovery(await prompt(home))).toMatchObject({
-        skills: expect.arrayContaining(["babysit", "instruction-writing", "hillclimb"]),
+        skills: expect.arrayContaining(["delivery", "instruction-writing", "hillclimb"]),
         hasNamedRole: true,
       })
       expect(await readdir(project)).toEqual([])
@@ -164,7 +164,7 @@ test.skipIf(native === undefined)(
       expect(prompt).toContain("If you are the root, handle straightforward work directly")
       expect(prompt).toContain("A request to verify a comparison does not authorize a change")
       expect(prompt).toContain("report evidence per option")
-      expect(prompt).not.toContain("holyagent:babysit")
+      expect(prompt).not.toContain("holyagent:delivery")
     } finally {
       await fixture.remove()
     }

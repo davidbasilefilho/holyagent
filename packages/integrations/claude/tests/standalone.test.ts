@@ -33,7 +33,7 @@ const pluginFiles = (name: string) =>
 const CATEGORIES = {
   design: ["dev-server", "web-design", "mobile-design", "desktop-design", "tui-design"],
   iteration: ["hillclimb"],
-  delivery: ["babysit", "version-control"],
+  delivery: ["delivery"],
   prompting: ["instruction-writing"],
 }
 
@@ -98,7 +98,7 @@ describe("standaloneSkillFiles", () => {
   test("fails when a standalone skill names a root-internal skill, another plugin's skill or a specialist", async () => {
     for (const [leak, word] of [
       ["Then load `state-mode`.", "state-mode"],
-      ["Then load `babysit`.", "babysit"],
+      ["Then load `delivery`.", "delivery"],
       ["Hand it to a specialist.", "specialist"],
     ] as const) {
       const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.6", generatedNote))
@@ -108,7 +108,7 @@ describe("standaloneSkillFiles", () => {
           : file,
       )
       const failure = await Effect.runPromise(Effect.flip(checkStandaloneSkills(files)))
-      expect(String(failure.cause)).toContain(`names the root: ${word}`)
+      expect(String(failure.cause)).toMatch(new RegExp(`names the root: .?${word}`))
     }
   })
 

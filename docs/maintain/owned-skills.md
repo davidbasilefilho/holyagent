@@ -23,8 +23,7 @@ Some skills are **standalone**: they work without the root, the CLI or HolyAgent
 | `web-design`, `mobile-design`, `desktop-design`, `tui-design` | standalone, `design`    | Designing and judging an interface on each platform                                                                                           |
 | `dev-server`                                                  | standalone, `design`    | Something running to look at while designing                                                                                                  |
 | `hillclimb`                                                   | standalone, `iteration` | Improving something against a baseline, over several trials                                                                                   |
-| `babysit`                                                     | standalone, `delivery`  | Taking a change through its pull request, CI and review to a verified merge                                                                   |
-| `version-control`                                             | standalone, `delivery`  | The branch, commit, push and pull request text up to an open pull request, and the merge method                                               |
+| `delivery`                                                    | standalone, `delivery`  | Taking a change from its first branch through its commits, pull request, CI and review to a verified merge                                    |
 | `instruction-writing`                                         | standalone, `prompting` | Writing and reviewing text that a model reads                                                                                                 |
 | `orchestration`                                               | root-internal           | What an Assignment and its brief carry, dispatch, routes and agents, the order of work, review rounds, weighing evidence and workflow scripts |
 | `catch-up`                                                    | root-internal           | Picking up earlier work                                                                                                                       |
@@ -37,7 +36,7 @@ A new skill is root-internal until someone gives it a category, so it stays priv
 
 The root and every specialist that can load skills load the matching one before they act, without waiting to be told. When the root knows that a skill applies, it also names it in the specialist's brief. No skill has `disable-model-invocation`, and `plugin.test.ts` fails if one does. You can also name a skill yourself, such as "hillclimb" or "iterate".
 
-`version-control`, `orchestration` and `catch-up` hold rules the root needs only at certain moments. They have no kinds, so no specialist loads them.
+`delivery`, `orchestration` and `catch-up` hold rules the root needs only at certain moments. They have no kinds, so no specialist loads them.
 
 Loading a skill gives an agent no permission. Your own skills, and those of others, keep the host's normal discovery and permissions.
 
@@ -45,7 +44,7 @@ The rules every turn needs are not a skill. How to steer, ask for approval, ask 
 
 ### What a few of them do
 
-**`babysit`** proves the change, opens the pull request and brings it to merge-ready by following CI and review on the exact head. It merges only when your words authorize it or the merge stays out of production, then checks that the merge produced what was expected. It can take over someone else's pull request: the original commits stay intact, each correction is a separate commit, and authors and co-authors keep their credit.
+**`delivery`** holds how a change is committed, which branch and base it gets and what a pull request says, then brings the pull request to merge-ready by following CI and review on the exact head. It merges only when your words authorize it or the merge stays out of production, then checks that the merge produced what was expected. It can take over someone else's pull request: the original commits stay intact, each correction is a separate commit, and authors and co-authors keep their credit.
 
 **`hillclimb`** fixes the criteria first, using yours as you stated them, and keeps only the gains the evidence supports. Most work takes a light path: set a criterion and a check, try, keep or revert, report. Material, risky or noisy work also gets the baseline, noise and evidence procedure. It runs until the objective is reached, or until nothing left has a real chance, and then says so. It covers performance, security, visuals, behavior, factual accuracy, documentation and new projects. Its `references/` files are read only when their case applies. Three of them are techniques: getting stalled work or a missing check unblocked, making test cases from real history, and an exploratory change that is never merged but whose wins are moved into small verified ones. Ordinary building, fixing and writing, or a single change and check, need no loop.
 
@@ -101,7 +100,7 @@ Two checks keep the copies honest:
 - `checkStandaloneSkills` fails the build when a standalone copy still names a root, a specialist or worker, an Intent, an Assignment, the CLI, HolyAgent or a skill outside its own plugin.
 - `scripts/standalone-parity.test.ts` fails when one host ships a skill another lacks, when a copy names the root, or when the copies differ in name, description or sections. Within one family, only the generated note may differ.
 
-Most copies differ in wording, plus a section on Intent and Assignment state in `babysit`. These two differ in what they do:
+Most copies differ in wording, plus a line on Intent and Assignment state in `delivery`. These two differ in what they do:
 
 - **`hillclimb`** in HolyAgent records each of your criteria, complete and not quoted, with `intent update --criterion`, each addition with `--addition` and the starting point with `intent baseline`. Assignments serve those criteria, and the Intent closes against the baseline. If a criterion is unclear, the root asks you through the host's question tool. The standalone copy records nothing and asks in plain words.
-- **`version-control`** in HolyAgent also has the commit and pull request wrappers, the state branch and the root's approval rules. The standalone copy leaves the judgment of merge readiness to `babysit`, and authorizes no merge and no force push.
+- **`delivery`** in HolyAgent also has the commit and pull request wrappers, the state branch and the root's approval rules. The standalone copy uses plain Git, and authorizes no merge and no force push.

@@ -267,7 +267,7 @@ test.skipIf(codex === undefined)(
       const prompt = JSON.stringify(
         JSON.parse(await run("debug", "prompt-input", "Check the scope")),
       )
-      expect(prompt).toContain("holyagent:babysit")
+      expect(prompt).toContain("holyagent:delivery")
       expect(prompt).not.toContain("holyagent:holyagent-workflow")
       expect(prompt).toContain("holyagent:hillclimb")
       expect(prompt).toContain("holyagent:instruction-writing")

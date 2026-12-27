@@ -190,16 +190,16 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI-SLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      section: "skills/delivery/SKILL.md",
       phrase: "a pipeline spends its time waiting",
     },
     "R-PR-FOLLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Follow an open PR until it is merged or closed",
+      section: "skills/delivery/SKILL.md",
+      phrase: "follow an open PR until it is merged or closed",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "the merge ends that PR's follow-up",
+      section: "skills/delivery/SKILL.md",
+      phrase: "The merge ends the PR's follow-up",
     },
     "R-NOASK": {
       section: "root/asking.md",
@@ -705,16 +705,16 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI-SLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      section: "skills/delivery/SKILL.md",
       phrase: "a pipeline spends its time waiting",
     },
     "R-PR-FOLLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Follow an open PR until it is merged or closed",
+      section: "skills/delivery/SKILL.md",
+      phrase: "follow an open PR until it is merged or closed",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "the merge ends that PR's follow-up",
+      section: "skills/delivery/SKILL.md",
+      phrase: "The merge ends the PR's follow-up",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -1063,16 +1063,16 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI-SLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      section: "skills/delivery/SKILL.md",
       phrase: "a pipeline spends its time waiting",
     },
     "R-PR-FOLLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Follow an open PR until it is merged or closed",
+      section: "skills/delivery/SKILL.md",
+      phrase: "follow an open PR until it is merged or closed",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "the merge ends that PR's follow-up",
+      section: "skills/delivery/SKILL.md",
+      phrase: "The merge ends the PR's follow-up",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -1630,8 +1630,8 @@ const DELIVERY_COVERAGE = {
     phrase: "Do not ask about Claude Code's built-in git instructions",
   },
   "R-GIT-COEXIST": {
-    carriedBy: "packages/runtime/src/instructions/claude-5.5/skills/version-control/SKILL.md",
-    phrase: "not a HEREDOC `git commit` or `gh pr create`",
+    carriedBy: "packages/runtime/src/instructions/claude-5.5/skills/delivery/SKILL.md",
+    phrase: "Claude Code's own git instructions stay in force",
   },
   "R-GIT-DELIVER": {
     carriedBy: "packages/runtime/src/instructions/claude-5.5/root/version-control.md",
@@ -1645,17 +1645,13 @@ const DELIVERY_COVERAGE = {
     carriedBy: "packages/runtime/src/instructions/skills.ts",
     phrase: 'name: "prompting"',
   },
-  "R-DELIVERY-STANDALONE": {
-    carriedBy: "packages/runtime/src/instructions/babysit.md",
-    phrase: "such as the pull request description or a handoff note",
-  },
   "R-SKILL-DESCRIPTION": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "describe both the concrete situation that calls for it and what it does there",
   },
   "R-PR-DELIVERY": {
-    carriedBy: "packages/runtime/src/instructions/babysit.md",
-    phrase: "Use that exact merge or squash SHA for post-merge CI",
+    section: "skills/delivery/SKILL.md",
+    phrase: "follow the merge or squash commit itself, not the old head",
   },
 } as const satisfies Record<string, Coverage>
 
@@ -1767,7 +1763,7 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "with credit to its author",
   },
   "R-PR-TAKEOVER": {
-    carriedBy: "packages/runtime/src/instructions/babysit.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "Put each correction in a separate commit of its own on top",
   },
   "R-REPORT-MISSING": {
@@ -1882,8 +1878,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
+      section: "skills/delivery/SKILL.md",
+      phrase: "its guidance files, else its recent branches",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "select:AskUserQuestion" },
     "R-DELEGATE": {
@@ -1990,8 +1986,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
+      section: "skills/delivery/SKILL.md",
+      phrase: "its guidance files, else its recent branches",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
@@ -2088,8 +2084,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
+      section: "skills/delivery/SKILL.md",
+      phrase: "its guidance files, else its recent branches",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
@@ -2190,8 +2186,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
+      section: "skills/delivery/SKILL.md",
+      phrase: "its guidance files, else its recent branches",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
@@ -2280,10 +2276,10 @@ const REVISED: Readonly<
 }
 
 /**
- * The standalone copies of the dev-server, version-control and instruction-writing skills, by
- * family. The first two read the same in every family; the writing guidance names the host's own
- * settings in the words of each family's text. Their text is marked standalone-only in the family's
- * source, so the source file carries it and the HolyAgent plugin copy does not.
+ * The standalone copies of the dev-server, delivery and instruction-writing skills, by family. The
+ * first two read the same in every family; the writing guidance names the host's own settings in
+ * the words of each family's text. Their text is marked standalone-only in the family's source, so
+ * the source file carries it and the HolyAgent plugin copy does not.
  */
 const standaloneSkills = (family: string, writing: string): Record<string, Coverage> => {
   const source = (skill: string): string =>
@@ -2294,8 +2290,8 @@ const standaloneSkills = (family: string, writing: string): Record<string, Cover
       phrase: "Capture and inspect from that target, and tell anyone else who inspects the work",
     },
     "R-VCS-STANDALONE": {
-      carriedBy: source("version-control"),
-      phrase: "merge-ready as the `babysit` skill defines it",
+      carriedBy: source("delivery"),
+      phrase: "such as the pull request description or a handoff note",
     },
     "R-WRITING-STANDALONE": { carriedBy: source("instruction-writing"), phrase: writing },
   }
@@ -2349,10 +2345,10 @@ const WRITING_COVERAGE = {
 const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 
 /**
- * Where the requirements of the version-control, orchestration and catch-up skills are carried,
- * with the root rules that name those skills. The skills hold detail the root needs only at the
- * moment each names, so it stays out of the root text every turn reads. The destructive-Git rule
- * rides here too: its root text names the catch-up drop.
+ * Where the requirements of the delivery, orchestration and catch-up skills are carried, with the
+ * root rules that name those skills. The skills hold detail the root needs only at the moment each
+ * names, so it stays out of the root text every turn reads. The destructive-Git rule rides here
+ * too: its root text names the catch-up drop.
  */
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {
@@ -2427,19 +2423,27 @@ const SKILL_MOVES_SHARED = {
     phrase: "under these four labels",
   },
   "R-CLOUD-CHECKOUT": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "leave the primary checkout on the assigned branch at its start commit",
   },
   "R-COMMIT-UPSTREAM": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "In a repository the user does not maintain",
   },
   "R-COMMIT-CONVENTION": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "The target repository's conventions",
   },
+  "R-COMMIT-ATOMIC": {
+    section: "skills/delivery/SKILL.md",
+    phrase: "Each commit is atomic",
+  },
+  "R-COMMIT-PR": {
+    section: "skills/delivery/SKILL.md",
+    phrase: "PR text says what changed and why, how it was checked",
+  },
   "R-COMMIT-OWNER": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "Commits and PR text read as the account owner wrote them",
   },
   "R-SUGGEST-DESTRUCTIVE": {
@@ -2459,17 +2463,16 @@ const SKILL_MOVES_SHARED = {
     phrase: "only when their attempts are independent and take different approaches",
   },
   "R-MERGE-METHOD": {
-    section: "skills/version-control/SKILL.md",
-    phrase:
-      "Choose the repository method first, then the user’s choice, then HolyAgent’s squash default",
+    section: "skills/delivery/SKILL.md",
+    phrase: "Choose the repository's method first, then the user's choice, then a squash",
   },
   "R-MERGE-READY": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "a taste or optional finding never holds it",
   },
   "R-MERGEREVIEW": {
-    section: "skills/version-control/SKILL.md",
-    phrase: "gets a review of that head before any push",
+    section: "skills/delivery/SKILL.md",
+    phrase: "read each conflict resolution before the push",
   },
   "R-MERGEWAIT": {
     section: "root/version-control.md",
@@ -2596,7 +2599,7 @@ const SKILL_MOVES_SHARED = {
     phrase: "Before you call a change ready, a local commit included",
   },
   "R-OTHER-FORGE": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "On a forge other than GitHub",
   },
   "R-TEST-CHECK": {
@@ -2636,17 +2639,16 @@ const SKILL_MOVES_SHARED = {
     phrase: "Say why an existing test changed",
   },
   "R-PR-HELD": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "a new commit can throw it out of their queue",
   },
   "R-STACK": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "Stack only when the upper PR needs the lower one unmerged",
   },
   "R-VCS-SKILL": {
     section: "root/version-control.md",
-    phrase:
-      "`version-control` skill before the first branch or worktree, commit, push, PR or merge",
+    phrase: "`delivery` skill before the first branch or worktree, commit, push, PR or merge",
   },
   "R-VCS-SKILL-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
@@ -2665,12 +2667,12 @@ const SKILL_MOVES_SHARED = {
 /** The skill anchors Kimi K3.1, MiniMax M4 and GLM-5.4 share, since their skill text is one. */
 const SKILL_MOVES_KIMI = {
   "R-COMMIT-ATOMIC": {
-    section: "skills/version-control/SKILL.md",
-    phrase: "each commit on a branch is atomic",
+    section: "skills/delivery/SKILL.md",
+    phrase: "Each commit is atomic",
   },
   "R-COMMIT-PR": {
-    section: "skills/version-control/SKILL.md",
-    phrase: "Say what changed and why, how it was checked",
+    section: "skills/delivery/SKILL.md",
+    phrase: "PR text says what changed and why, how it was checked",
   },
   "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
   "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
@@ -2689,18 +2691,6 @@ const SKILL_MOVES: Readonly<
 > = {
   "claude-5.5": {
     ...SKILL_MOVES_SHARED,
-    "R-MERGEREVIEW": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "read each conflict resolution before the push",
-    },
-    "R-COMMIT-ATOMIC": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "commit on a branch is atomic",
-    },
-    "R-COMMIT-PR": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "says what changed and why, how it was checked",
-    },
     "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "A hook records a spawn" },
     "R-EFFORT": {
       section: "skills/orchestration/SKILL.md",
@@ -2717,14 +2707,6 @@ const SKILL_MOVES: Readonly<
   },
   "gpt-6": {
     ...SKILL_MOVES_SHARED,
-    "R-COMMIT-ATOMIC": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "each commit on a branch is atomic",
-    },
-    "R-COMMIT-PR": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "Say what changed and why, how it was checked",
-    },
     "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
     "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
     "R-ROUTE": {
@@ -2738,14 +2720,6 @@ const SKILL_MOVES: Readonly<
   },
   "gpt-6.2": {
     ...SKILL_MOVES_SHARED,
-    "R-COMMIT-ATOMIC": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "each commit on a branch is atomic",
-    },
-    "R-COMMIT-PR": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "Say what changed and why, how it was checked",
-    },
     "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
     "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
     "R-ROUTE": {

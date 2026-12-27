@@ -16,7 +16,7 @@ test("state-mode stays root-internal because it needs HolyAgent state", async ()
   ).toEqual({
     design: ["desktop-design", "dev-server", "mobile-design", "tui-design", "web-design"],
     iteration: ["hillclimb"],
-    delivery: ["babysit", "version-control"],
+    delivery: ["delivery"],
     prompting: ["instruction-writing"],
   })
 })

@@ -556,7 +556,7 @@ test.skipIf(process.platform !== "win32")(
   },
 )
 
-test.each(["current", "two-category", "dev-build", "three-skill", "previous-way"])(
+test.each(["current", "0.5.1", "two-category", "dev-build", "three-skill", "previous-way"])(
   "a verified %s HolyAgent marketplace is relinked without changing its profile or unrelated settings",
   async (catalog) => {
     const fixture = await scratch("holyagent-codex-move-marketplace-")
@@ -564,7 +564,23 @@ test.each(["current", "two-category", "dev-build", "three-skill", "previous-way"
       const root = await realpath(fixture.directory)
       const old = await profile(root, "previous profile")
       await old.apply()
-      if (catalog === "two-category") {
+      if (catalog === "0.5.1") {
+        // The release that still had the skills `delivery` replaced.
+        const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
+          files: Record<string, string>
+        }
+        for (const plugin of ["holyagent", "delivery"]) {
+          const skills = join(CODEX_STARTUP_MARKETPLACE, "plugins", plugin, "skills")
+          await rm(join(old.home, skills, "delivery"), { recursive: true })
+          delete receipt.files[join(skills, "delivery", "SKILL.md")]
+          for (const name of ["babysit", "version-control"]) {
+            const path = join(skills, name, "SKILL.md")
+            await Bun.write(join(old.home, path), "earlier\n")
+            receipt.files[path] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")
+          }
+        }
+        await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
+      } else if (catalog === "two-category") {
         // The first dev builds shipped the HolyAgent plugin without its setup skill, the design
         // plugin without dev-server and the iteration plugin; delivery and prompting came later.
         const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
@@ -616,6 +632,11 @@ test.each(["current", "two-category", "dev-build", "three-skill", "previous-way"
             catalog === "three-skill"
               ? ["instruction-writing"]
               : ["babysit", "hillclimb", "instruction-writing"]
+          if (catalog === "previous-way") {
+            const babysit = join(source, "babysit", "SKILL.md")
+            await Bun.write(join(old.home, babysit), "earlier\n")
+            receipt.files[babysit] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")
+          }
           const keep = new Set(names.map((name) => join(source, name, "SKILL.md")))
           for (const path of Object.keys(receipt.files)) {
             if (!path.startsWith(`${source}${sep}`) || keep.has(path)) continue

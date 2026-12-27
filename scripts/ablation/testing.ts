@@ -19,7 +19,7 @@ export const pluginFiles = (version = "1"): Readonly<Record<string, string>> => 
   [`${DIST}/design/.claude-plugin/plugin.json`]: `{"name":"design","version":"${version}"}\n`,
   [`${DIST}/design/skills/web-design/SKILL.md`]: "# Web design\nLayout, spacing and motion.\n",
   [`${DIST}/delivery/.claude-plugin/plugin.json`]: `{"name":"delivery","version":"${version}"}\n`,
-  [`${DIST}/delivery/skills/babysit/SKILL.md`]: "# Babysit\nTake a change to merge.\n",
+  [`${DIST}/delivery/skills/delivery/SKILL.md`]: "# Delivery\nTake a change to merge.\n",
 })
 
 /** The files of two small eval cases and their shared fixtures, below the repository root. */

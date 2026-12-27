@@ -190,7 +190,7 @@ You can take some of HolyAgent's skills without HolyAgent. They come in four plu
 | ----------- | --------------------------------------------------------------------------- |
 | `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
 | `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `version-control`                                                |
+| `delivery`  | `delivery`                                                                  |
 | `prompting` | `instruction-writing`                                                       |
 
 ```sh
@@ -211,7 +211,7 @@ In a new session, check that:
 1. Claude Code shows the plugin enabled, at the version you expect.
 2. The session has the HolyAgent root and at least one named specialist.
 3. A session hook added HolyAgent's context.
-4. The root can load a skill from the plugin, such as `babysit`.
+4. The root can load a skill from the plugin, such as `delivery`.
 
 Try the thing you installed it for; do not count files. HolyAgent's packaging checks cover the instructions, agents and hooks it ships, not native startup or execution in the hosted service.
 

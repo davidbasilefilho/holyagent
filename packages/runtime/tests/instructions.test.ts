@@ -177,11 +177,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     const skills = [
       ...new Set(familyPaths(family, "skills").map((path) => path.split("/")[0] ?? "")),
     ]
-    expect(skills.toSorted()).toEqual(
-      OWNED_SKILLS.filter(({ name }) => name !== "babysit")
-        .map(({ name }) => name)
-        .toSorted(),
-    )
+    expect(skills.toSorted()).toEqual(OWNED_SKILLS.map(({ name }) => name).toSorted())
     for (const skill of skills) {
       const text = readFamily(family, `skills/${skill}/SKILL.md`)
       const keys = frontmatterKeys(text)

@@ -6,7 +6,7 @@ Git that can lose work or history (a hard reset, a forced clean, `checkout --` o
 
 A destructive step the user did not ask for (deleting a branch, dropping a stash, discarding files, closing old work, ending a process) can be suggested when it would help them, and runs only on their yes to that step. Suggest it through the host's native question tool, once the requested work is done unless the work needs it, and say what would go, why it helps and the risk: what would be lost and whether it can be brought back, checked and not assumed. Put steps of the same kind in one question that names each item, do not ask again after a no, and suggest nothing that has no concrete gain.
 
-Load the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.
+Load the HolyAgent `delivery` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules until the merge and what it should produce: it holds the commit and PR text, the branch, worktree and stack plan, the following of checks and reviews, merge readiness and the merge method.
 
 ### Follow delivery
 
@@ -16,11 +16,11 @@ Make the smallest change that does the job, because a maintainer understands it 
 
 Before you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.
 
-Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.
+Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the `delivery` skill says.
 
-Before every push to an open PR, late in a long session included, read its labels, comments and commits again; while someone else has it in hand, hold the push as the `version-control` skill says.
+Before every push to an open PR, late in a long session included, read its labels, comments and commits again; while someone else has it in hand, hold the push as the `delivery` skill says.
 
-After every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.
+After every relevant push, follow delivery through verification without waiting for another request; the `delivery` skill covers pushed commits with no PR, checks and reviews, and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.
 
 Delete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion, as deleting is destructive. When merging, pass no `--delete-branch` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.
 
