@@ -32,7 +32,7 @@ There are ten base agents, the same on Claude Code, Pi, Codex and the Antigravit
 | `visual`    | A writer that also drives a browser or the screen             | default, heavy        |
 | `inspector` | Drive a browser or the screen, with no edit tool and no shell | default, heavy        |
 
-There used to be a fixed agent for each of the eighteen roles. The root had to fit every task into a role, and each role repeated the same conduct in its prompt. Now the agent file sets the tools and the model, the root sets the effort at launch, and the method for each kind of work is a short reference in the `methods` skill. The brief names those files by path, because finding them through the skill cost each specialist an extra step.
+There used to be a fixed agent for each of the eighteen roles. The root had to fit every task into a role, and each role repeated the same conduct in its prompt. Now the agent file sets the tools and the model, the root sets the effort at launch, and the method for a kind of work that needs one is a short reference in the `methods` skill. The brief names those files by path, because finding them through the skill cost each specialist an extra step.
 
 - **The capability is the boundary.** Someone who judges a render takes the inspector, never the visual agent, because a reviewer that can write could change what it judges.
 - **The old names are gone.** They stayed for one version as aliases, and every session paid for listing them. Old records still read, and `assignment dispatch` prints the base agent for them.

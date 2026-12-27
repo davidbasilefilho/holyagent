@@ -17,7 +17,7 @@ import { fresh } from "./built.ts"
 describe("standaloneSkillFiles", () => {
   test("fails when a standalone skill names a root-internal skill, another plugin's skill or a specialist", async () => {
     for (const [leak, word] of [
-      ["Then load `state-mode`.", "state-mode"],
+      ["Then load `state-mode`.", "`state-mode`"],
       ["Then load `delivery`.", "`delivery`"],
       ["Hand it to a specialist.", "specialist"],
     ] as const) {

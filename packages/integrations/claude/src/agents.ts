@@ -477,13 +477,6 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 }
 
 /**
- * The line that sends an agent with a shell to the library documentation reference by its path, so
- * a fact that turns up mid-work costs one read and no router.
- */
-const LIBRARY_FACTS =
-  "When your work turns on a library fact that may have changed, read `${CLAUDE_PLUGIN_ROOT}/skills/methods/references/library-documentation.md` before relying on it."
-
-/**
  * The plugin's base agents, each with the text of the family of the model it runs. The head leaves
  * `background` out: Claude Code runs an agent in the background unless the launch says otherwise,
  * and `background: true` here would overrule a launch with `run_in_background: false`, which a T3
@@ -502,7 +495,6 @@ const CLAUDE_HOST: SpecialistHost = {
       toolsLine(agent.kind),
     ]),
   runs: ({ model, tier }) => `Runs on ${model}${TIER_RUNS[tier]}`,
-  appendix: ({ kind }) => (kind === "inspector" ? [] : [LIBRARY_FACTS]),
 }
 
 /** The root agent and the ten base agents, below the plugin folder. */

@@ -328,9 +328,8 @@ describe("agents", () => {
   test("a method reaches the specialist by path, for files the plugin ships", async () => {
     const folder = join(await freshPlugin(), "skills", "methods", "references")
     for (const { roleTask } of ROUTES) {
-      const { always = [], when = [] } = ROLE_METHODS[roleTask]
+      const named = ROLE_METHODS[roleTask] ?? []
       const line = methodLine(roleTask, folder)
-      const named = [...always, ...when.map(({ file }) => file)]
       expect({ roleTask, line: line !== undefined }).toEqual({ roleTask, line: named.length > 0 })
       for (const file of named) {
         const path = join(folder, `${file}.md`)

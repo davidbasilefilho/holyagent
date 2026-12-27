@@ -25821,38 +25821,21 @@ var matchCriterion = (key, candidates) => {
 
 import { join as join31 } from "node:path";
 var ROLE_METHODS = {
-  "Explorer.map": { always: ["research"] },
-  "Explorer.lookup": {},
-  "Explorer.trace": { always: ["research"] },
-  "Librarian.lookup": {},
-  "Librarian.research": { always: ["research"] },
-  "Worker.mechanical": {},
-  "Worker.implementation": {
-    when: [
-      { work: "a refactor", file: "changes" },
-      { work: "instruction text or a context file", file: "instruction-text" }
-    ]
-  },
-  "Worker.integration": { always: ["changes"] },
-  "Worker.debugging": { always: ["debugging"] },
-  "Worker.operations": { always: ["operations"] },
-  "Worker.validation": { always: ["operations"] },
-  "Worker.visual": { always: ["visual"] },
-  "Reviewer.code": { always: ["code-review", "reviewing"] },
-  "Reviewer.testing": { always: ["code-review", "reviewing"] },
-  "Reviewer.security": { always: ["security-review", "reviewing"] },
-  "Reviewer.audit": { always: ["code-review", "reviewing"] },
-  "Reviewer.artifact": { always: ["instruction-text", "reviewing"] },
-  "Reviewer.visual": { always: ["visual", "reviewing"] }
+  "Worker.operations": ["operations"],
+  "Worker.validation": ["operations"],
+  "Worker.visual": ["visual"],
+  "Reviewer.code": ["code-review", "reviewing"],
+  "Reviewer.testing": ["code-review", "reviewing"],
+  "Reviewer.security": ["security-review", "reviewing"],
+  "Reviewer.audit": ["code-review", "reviewing"],
+  "Reviewer.artifact": ["reviewing"],
+  "Reviewer.visual": ["visual", "reviewing"]
 };
 var methodLine = (roleTask, folder) => {
-  const { always, when } = ROLE_METHODS[roleTask];
-  const path = (file) => join31(folder, `${file}.md`);
-  if (always !== undefined)
-    return `Method: read ${always.map(path).join(" and ")} together with your first calls.`;
-  if (when !== undefined)
-    return `Method, only when the work is of that kind: ${when.map(({ work, file }) => `${work}, read ${path(file)}`).join("; ")}.`;
-  return;
+  const files = ROLE_METHODS[roleTask];
+  if (files === undefined)
+    return;
+  return `Method: read ${files.map((file) => join31(folder, `${file}.md`)).join(" and ")} together with your first calls.`;
 };
 
 init_dist();
@@ -39430,11 +39413,16 @@ var OWNED_SKILLS = [
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    kinds: ["writer"]
+    kinds: ["writer", "reader"]
+  },
+  {
+    name: "documentation-lookup",
+    when: "your work depends on something a library, tool or service may have changed (an API, a flag, a default, a version, a limit), however sure you feel",
+    kinds: ["writer", "visual", "reader"]
   },
   {
     name: "methods",
-    when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
+    when: "your Assignment is a review of code, tests, stated requirements, security, a render or an artifact, building a rendered interface, an operational task, a render target or a validation run",
     kinds: AgentKind.literals
   },
   {
@@ -39592,7 +39580,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 var recover_work_default = "## Recover existing work\n\nWork through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If what was handed to you leaves out something the work needs, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), that is the whole request, and the state holds the rest. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, start one without a status from its requirements, and pass over one that waits for the user or that another live session may be using. Say in one line which you took and start; ask neither which to take nor about the others. Ask only when no Intent has an action that can start, naming what each waits for. The request covers the work the record describes; what the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
-var routing_default = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
+var routing_default = "## Routing\n\nSend every library, tool or product documentation question, the host's included, and what its makers may have changed even when you feel sure of it, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default = `## Skills
 
@@ -39819,7 +39807,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 var recover_work_default2 = "## Recover existing work\n\nResolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, say exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), the state holds the rest of the request. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, start one without a status from its requirements, and pass over one that waits for the user or may be in use by another live session. Say in one line which you took and start. Ask only when no Intent has an action that can start, naming what each waits for. What the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
-var routing_default2 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
+var routing_default2 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, and what its makers may have changed even when you feel sure of it, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default2 = `## Skills
 
@@ -40052,7 +40040,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 var recover_work_default3 = "## Recover existing work\n\nResolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, say exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), that is the whole request, and the state holds the rest. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, start one without a status from its requirements, and pass over one that waits for the user or that another live session may be using. Say in one line which you took and start; ask neither which to take nor about the others. Ask only when no Intent has an action that can start, naming what each waits for. The request covers the work the record describes; what the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
-var routing_default3 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
+var routing_default3 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, and what its makers may have changed even when you feel sure of it, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default3 = `## Skills
 
@@ -40299,7 +40287,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 var recover_work_default4 = "## Recover existing work\n\nWork through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If what was handed to you leaves out something the work needs, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), that is the whole request, and the state holds the rest. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, start one without a status from its requirements, and pass over one that waits for the user or that another live session may be using. Say in one line which you took and start; ask neither which to take nor about the others. Ask only when no Intent has an action that can start, naming what each waits for. The request covers the work the record describes; what the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
-var routing_default4 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
+var routing_default4 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, and what its makers may have changed even when you feel sure of it, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default4 = `## Skills
 
@@ -40528,7 +40516,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 var recover_work_default5 = "## Recover existing work\n\nWork through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If what was handed to you leaves out something the work needs, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), that is the whole request, and the state holds the rest. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, start one without a status from its requirements, and pass over one that waits for the user or that another live session may be using. Say in one line which you took and start; ask neither which to take nor about the others. Ask only when no Intent has an action that can start, naming what each waits for. The request covers the work the record describes; what the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
-var routing_default5 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
+var routing_default5 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, and what its makers may have changed even when you feel sure of it, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default5 = `## Skills
 

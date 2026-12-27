@@ -471,6 +471,20 @@ test.each(["current", "0.5.1", "three-skill", "previous-way"])(
             receipt.files[path] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")
           }
         }
+        const own = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills")
+        await rm(join(old.home, own, "documentation-lookup"), { recursive: true })
+        delete receipt.files[join(own, "documentation-lookup", "SKILL.md")]
+        for (const guide of [
+          "changes",
+          "debugging",
+          "instruction-text",
+          "library-documentation",
+          "research",
+        ]) {
+          const path = join(own, "methods", "references", `${guide}.md`)
+          await Bun.write(join(old.home, path), "earlier\n")
+          receipt.files[path] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")
+        }
         await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
       } else if (catalog !== "current") {
         const receipt = (await Bun.file(receiptAt(old.home)).json()) as {

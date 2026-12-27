@@ -138,6 +138,7 @@ const pluginOf = (path: string) => relative(pluginsRoot, path).split(sep)[0]
 const since051 = {
   added: [
     ...inPlugins(["holyagent", "delivery"], [join("delivery", "SKILL.md")]),
+    ...inPlugins(["holyagent"], [join("documentation-lookup", "SKILL.md")]),
     ...inPlugins(
       ["holyagent", "design"],
       [
@@ -157,6 +158,12 @@ const since051 = {
     ...inPlugins(
       ["holyagent", "design"],
       ["desktop", "mobile", "web"].map((platform) => join(`${platform}-design`, "SKILL.md")),
+    ),
+    ...inPlugins(
+      ["holyagent"],
+      ["changes", "debugging", "instruction-text", "library-documentation", "research"].map(
+        (guide) => join("methods", "references", `${guide}.md`),
+      ),
     ),
   ],
 }

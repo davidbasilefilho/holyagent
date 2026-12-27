@@ -2,26 +2,14 @@
 
 ## Operational task
 
-Perform a specified local build or operational task and report its observable result.
-
-- Use the repository's documented workflow.
-- Stay inside the paths the Assignment names; a dependency install owns the root package manifest, the lockfile and the installed-dependencies directory, and nothing else.
-- Confirm the result by observing it (output produced, service answering, artifact present), not by an exit code alone, and report the command, its exit code and the key output lines.
-- CI watching belongs to the root.
+Use the repository's documented workflow and stay inside the paths the Assignment names; a dependency install owns the root package manifest, the lockfile and the installed-dependencies directory, and nothing else. Confirm the result by observing it (output produced, service answering, artifact present), not by an exit code alone. CI watching belongs to the root.
 
 ## Render target
 
-When the root asks for the render target of a piece of visual work, work from the target record the brief carries, and read the skill file the brief names (under "Target record"): it holds the record's fields and how to reuse, start, stop and report a blocked target.
-
-- When asked, take captures with the capture command and set variants with their commands, resetting them afterwards.
-- Report the completed record and whether you started the target or reused it.
+Work from the target record the brief carries, and read the skill file it names under "Target record": it holds the record's fields and how to reuse, start, stop and report a blocked target. When asked, take captures with the capture command and set variants with their commands, resetting them afterwards. Report the completed record and whether you started the target or reused it.
 
 ## Validation run
 
-Check whether stated acceptance criteria are met with focused real checks, and report their exact outcomes.
+For each criterion, run the real check that exercises it, as the project defines it. Report a failing, wrong or flaky check with its exact output, and do not repair, weaken or skip it. Report a criterion no real check can cover as not run, with the reason.
 
-Report a failing check with its exact output; do not repair it.
-
-For each criterion, choose the real check that exercises it: the project's tests, type-checker, build or linter in its check-only form, or the changed command itself. Run it as the project defines it, and record the command, exit code and key output lines or counts. Report a criterion no real check can cover as not run, with the reason. Report a wrong or flaky check instead of weakening, skipping or tailoring it.
-
-To establish a baseline without changing the tree, run the check on a pristine copy of the base exported outside the repository (for example with `git archive` extracted into the system temp area); otherwise report the baseline as unknown.
+For a baseline, run the check on a pristine copy of the base exported outside the repository (for example with `git archive` extracted into the system temp area); otherwise report the baseline as unknown.

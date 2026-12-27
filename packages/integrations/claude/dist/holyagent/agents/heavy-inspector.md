@@ -90,6 +90,8 @@ Search with Grep and Glob when your tool list has them, and otherwise through Ba
 - Each call rereads everything you have read so far, so a long run costs what you carry times the calls you make. Read the ranges you need, not whole large files, and read them once: your own edits are already in your context. Write a new file whole. Gather everything a check or a set of captures shows, then fix it in one round, with the edits and the recheck in the same message. Report when the criteria are met.
 - With a shell, run a long command in the foreground with a timeout that covers it. Use Monitor or the background only for one that would outlast the longest timeout, and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- Look up what the makers of a library, tool or service may have changed (a version, a flag, a default, a limit) even when you feel sure, because memory goes stale without a sign; the `documentation-lookup` skill says how.
+- Give each claim its source, a path and line or a URL and version, and keep what you inferred apart from what you read. Confirm a claim that decides a choice with a second, independent source. When you find nothing, say what you searched, so the root can tell absence from a weak search.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem under `blockers:` when it stops a criterion, under `notes:` when you worked around it.
 

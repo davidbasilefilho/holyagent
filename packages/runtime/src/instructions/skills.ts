@@ -333,11 +333,16 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    kinds: ["writer"],
+    kinds: ["writer", "reader"],
+  },
+  {
+    name: "documentation-lookup",
+    when: "your work depends on something a library, tool or service may have changed (an API, a flag, a default, a version, a limit), however sure you feel",
+    kinds: ["writer", "visual", "reader"],
   },
   {
     name: "methods",
-    when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
+    when: "your Assignment is a review of code, tests, stated requirements, security, a render or an artifact, building a rendered interface, an operational task, a render target or a validation run",
     kinds: AgentKind.literals,
   },
   {
