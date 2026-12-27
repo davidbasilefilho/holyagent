@@ -1666,7 +1666,10 @@ const T3_COVERAGE = {
     carriedBy: T3_FILE,
     phrase: "where they and HolyAgent's differ, follow these rules",
   },
-  "R-T3-SHOW": { carriedBy: T3_FILE, phrase: "a Markdown table does not take its place" },
+  "R-T3-SHOW": {
+    carriedBy: T3_FILE,
+    phrase: "An answer or a closing report normally comes with one",
+  },
   "R-T3-PR": { carriedBy: T3_FILE, phrase: "Make `link_pull_request` your next call" },
   "R-T3-WAIT": {
     carriedBy: T3_FILE,
