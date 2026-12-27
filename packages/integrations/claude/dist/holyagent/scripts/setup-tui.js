@@ -7027,7 +7027,7 @@ class CriterionLocked extends TaggedError2("CriterionLocked") {
 
 class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
   get message() {
-    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+    return "Changing the goal criteria is a material change: it moves the revision, and a criterion whose text or kind changes clears the baseline, so pass --material";
   }
 }
 
@@ -7045,7 +7045,7 @@ class UnknownCriterion extends TaggedError2("UnknownCriterion") {
 
 class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
   get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a new revision allows another`;
   }
 }
 

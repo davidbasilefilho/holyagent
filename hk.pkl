@@ -1,10 +1,12 @@
-amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.pkl"
 
 hooks {
   ["pre-commit"] {
     fix = true
     stage = true
-    stash = "git"
+    // hk restores a stash by comparing files in a table of lines by lines, which needs tens of
+    // gigabytes for the generated bundles, and the stash takes files from whoever else is editing.
+    stash = "none"
     steps {
       ["lint"] {
         batch = true

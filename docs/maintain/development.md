@@ -222,7 +222,7 @@ The files in `fixtures/t3/` do the same for T3 Code driving `pi --mode rpc`, and
 
 The hooks fix and check what you commit. `bun install` sets them up in this clone with `hk install --mise`. You need no hk of your own and no global hooks, but run `mise install` first.
 
-**Before a commit**, `hk.pkl` lints and formats the staged files and stages the fixes. Your unstaged work is put aside and comes back afterwards. Then it builds, and stages exactly the generated Claude, Codex and Pi files, deletions included. When the root `package.json` is staged, it also stages the version copies and `bun.lock`. A failing step stops the commit.
+**Before a commit**, `hk.pkl` lints and formats the staged files and stages the fixes. Your unstaged work stays where it is, so a file you staged in part is staged whole when it needs a fix. Then it builds from the work tree, unstaged sources included, and stages exactly the generated Claude, Codex and Pi files, deletions included. When the root `package.json` is staged, it also stages the version copies and `bun.lock`. A failing step stops the commit.
 
 **On the message**, the `commit-msg` hook applies the same rules as `holyagent-cli vcs commit` and checks the [title](#titles).
 

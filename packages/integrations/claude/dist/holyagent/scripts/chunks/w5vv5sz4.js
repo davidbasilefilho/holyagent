@@ -9,12 +9,12 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./nhm5tt08.js";
+} from "./ahdm2nnz.js";
 import {
   AGY_ROOT_TEXT,
   AGY_READ_BYTES,
   AGY_ROOT_READS
-} from "./na0zyevq.js";
+} from "./z4546pn2.js";
 import {
   fillPackageRoot
 } from "./5pp5zqh6.js";

@@ -14971,7 +14971,7 @@ class CriterionLocked extends TaggedError2("CriterionLocked") {
 
 class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
   get message() {
-    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+    return "Changing the goal criteria is a material change: it moves the revision, and a criterion whose text or kind changes clears the baseline, so pass --material";
   }
 }
 
@@ -14989,7 +14989,7 @@ class UnknownCriterion extends TaggedError2("UnknownCriterion") {
 
 class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
   get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a new revision allows another`;
   }
 }
 
@@ -16508,11 +16508,15 @@ var changeGoal = (intentId, current, change, material) => gen2(function* () {
   const repeatedText = texts.find((_, index) => keys.indexOf(keys[index] ?? "") !== index);
   if (repeatedText !== undefined)
     return yield* new InvalidDraft({ message: `Duplicate goal criterion: ${repeatedText}` });
+  const measured = kept.length > 0 && kept.every((criterion) => {
+    const before = existing.find(({ id }) => id === criterion.id);
+    return criterion.text === before?.text && criterion.kind === before.kind;
+  });
   return {
     criteria,
     issued,
     assumptions,
-    ...current?.baseline === undefined || changesCriteria ? {} : { baseline: current.baseline }
+    ...current?.baseline === undefined || !(measured || !changesCriteria) ? {} : { baseline: current.baseline }
   };
 });
 
@@ -17258,6 +17262,17 @@ var frozen = (assignment, why) => new InvalidTransition({
   state: `${assignment.state} (${why})`,
   action: "edit"
 });
+var onlyRewords = ({ objective: _objective, scope, constraints, ...others }) => Object.values(others).every((field) => field === undefined) && [scope, constraints].every((list) => list === undefined || (list.add ?? []).length === 0 && (list.remove ?? []).length === 0);
+var reword = (current, input) => gen2(function* () {
+  const same = (item) => item;
+  const edited = {
+    ...current,
+    objective: input.objective ?? current.objective,
+    scope: input.scope === undefined ? current.scope : yield* applyListEdit("scope", current.scope, input.scope, same),
+    constraints: input.constraints === undefined ? current.constraints : yield* applyListEdit("constraints", current.constraints, input.constraints, same)
+  };
+  return { assignment: edited, assignments: [edited] };
+});
 var updateAssignment = (project, assignmentId, rawInput) => gen2(function* () {
   const input = yield* decodeInput(AssignmentUpdate, rawInput);
   yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
@@ -17283,8 +17298,11 @@ var updateAssignment = (project, assignmentId, rawInput) => gen2(function* () {
   const current = yield* findAssignment(project, assignmentId);
   if (current.state === "Running")
     return yield* frozen(current, "it is under way, and its brief and criteria are what its work is judged against; stop it with assignment close --outcome stopped and plan a follow-up with followUpOf");
-  if (current.state !== "Ready")
-    return yield* frozen(current, "it records what was dispatched and what came back; plan a follow-up with followUpOf instead");
+  if (current.state !== "Ready") {
+    if (onlyRewords(input))
+      return yield* reword(current, input);
+    return yield* frozen(current, "it records what was dispatched and what came back, so only the wording of its objective, scope and constraints can be replaced; plan a follow-up with followUpOf instead");
+  }
   const intent = yield* findIntent(project, current.intentId);
   yield* requireOpen(intent);
   if (intent.revision !== current.intentRevision)
@@ -17798,11 +17816,23 @@ var HeavyJob = Struct({
   command: String6,
   folder: String6,
   since: Finite,
-  first: Boolean3
+  first: Boolean3,
+  measure: optionalKey2(Boolean3),
+  card: optionalKey2(Boolean3),
+  minutes: optionalKey2(Finite),
+  asLastTime: optionalKey2(Boolean3),
+  turn: optionalKey2(String6),
+  until: optionalKey2(Finite)
 });
-var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
-  onExcessProperty: "error"
+var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob));
+var Order = Struct({
+  ids: ArraySchema(String6),
+  said: String6,
+  at: Finite
 });
+var decodeOrder = decodeUnknownOption2(fromJsonString2(Order));
+var Took = Struct({ minutes: Finite });
+var decodeTook = decodeUnknownOption2(fromJsonString2(Took));
 var systemCpuTimes = () => {
   try {
     let idle = 0;
@@ -17988,8 +18018,14 @@ var WorkTree = Reference("holyagent/state/WorkTree", {
     return;
   }
 });
+var Session = Reference("holyagent/state/Session", {
+  defaultValue: () => {
+    return;
+  }
+});
 var workTreeKey = (workTree) => createHash("sha1").update(workTree).digest("hex").slice(0, 16);
 var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
+var sessionIntentFile = (directory, sessionId) => localFile(directory, `active-intent/session-${sessionId}.json`);
 var LEGACY_ACTIVE_INTENT = "active-intent.json";
 var requireRealDirectory = (folder, reason) => io(folder, () => lstat3(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
 var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
@@ -18009,10 +18045,13 @@ var readLocal = (directory) => gen2(function* () {
   const workTree = yield* WorkTree;
   const own = workTree === undefined ? undefined : yield* readJson(ActiveIntentFile, activeIntentFile(directory, workTree));
   const active = own ?? (yield* readJson(ActiveIntentFile, localFile(directory, LEGACY_ACTIVE_INTENT)));
+  const session = yield* Session;
+  const chosen = session === undefined ? undefined : yield* readJson(ActiveIntentFile, sessionIntentFile(directory, session));
   const specialists = yield* readJson(SpecialistsFile, localFile(directory, "specialists.json"));
   const workTrees = yield* readJson(WorkTreesFile, localFile(directory, "work-trees.json"));
   return {
     ...active === undefined ? {} : { activeIntent: active.intentId },
+    ...chosen === undefined ? {} : { sessionIntent: chosen.intentId },
     specialists: specialists?.specialists ?? [],
     workTrees: workTrees?.workTrees ?? {}
   };
@@ -18026,10 +18065,11 @@ var encodeLocal = (directory, change) => gen2(function* () {
         path: directory,
         cause: "No work tree to keep the Intent in use for"
       });
-    files.push({
-      path: activeIntentFile(directory, workTree),
-      content: yield* encodeJson(ActiveIntentFile, { intentId: change.activeIntent })
-    });
+    const session = yield* Session;
+    const content = yield* encodeJson(ActiveIntentFile, { intentId: change.activeIntent });
+    files.push({ path: activeIntentFile(directory, workTree), content });
+    if (session !== undefined)
+      files.push({ path: sessionIntentFile(directory, session), content });
   }
   if (change.specialists !== undefined)
     files.push({
@@ -19454,6 +19494,7 @@ var operationalWorktrees = (cwd, env) => git2(cwd, env, ["worktree", "list", "--
   return roots.length ? succeed6(roots) : fail5(new StateIo({ path: cwd, cause: "git listed no worktrees" }));
 }));
 var operationalGitDirectory = (cwd, env) => git2(cwd, env, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).pipe(map5((ran) => ran.code === 0 ? fromGitPath(ran.stdout.trim()) : undefined));
+var isWorkTreeTop = (path, env) => git2(path, env, ["rev-parse", "--show-toplevel"]).pipe(flatMap2((ran) => ran.code === 0 ? samePath(ran.stdout.trim(), path) : succeed6(false)));
 var checkedOut = (listed, branch) => gen2(function* () {
   for (const entry of listed)
     if (entry.branch === `refs/heads/${branch}` && !entry.prunable && (yield* isDirectory(entry.path)))
@@ -19658,6 +19699,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   return { kind: "ready", path, created: true };
 }), patience, authorize);
 var LOCAL_FILES = new Set(["local/specialists.json"]);
+var sameBytes = (a, b) => all2([io(a, () => readFile5(a)), io(b, () => readFile5(b))]).pipe(map5(([left, right]) => Buffer.from(left).equals(Buffer.from(right))));
 var fileExists = (path) => io(path, () => stat4(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var kindAt = (path) => io(path, () => lstat7(path)).pipe(map5((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6(undefined)));
 var realStateFolder = (root) => canonical(dirname6(root)).pipe(map5((parent) => join10(parent, basename3(root))));
@@ -20227,31 +20269,66 @@ var target = (top, env, scope, setting) => gen2(function* () {
   return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG };
 });
 var valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--get", key]).pipe(map5((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key])));
+var LOCAL_WITH_RECORDS = /^local\/(?:specialists\.json|work-trees\.json|active-intent\/[^/]+\.json)$/;
+var copyRecordsHere = (top, worktree, env) => gen2(function* () {
+  const from = stateDirectory(worktree);
+  const to = stateDirectory(top);
+  if (!(yield* isDirectory(from)))
+    return;
+  yield* requireStateFolder(to);
+  const paths = (yield* io(from, () => scanFiles(from))).map((path) => toPosix(path)).filter((path) => path !== CONFIG_FILE && (STATE_FILE.test(path) || LOCAL_WITH_RECORDS.test(path)));
+  const kept = new Set((yield* gitText(top, env, ["ls-files", "-z", "--", STATE_DIRECTORY])).split("\x00"));
+  const changed = new Set((yield* workTreeEntries(top, env)).flatMap(({ path, status }) => status === undefined ? [] : [path]));
+  const records = [];
+  for (const path of paths) {
+    if (!(yield* isPlainFile(from, path)))
+      continue;
+    yield* requirePlainTarget(to, path);
+    const target = join10(to, path);
+    const inGit = kept.has(`${STATE_DIRECTORY}/${path}`) && !changed.has(path);
+    if (!inGit && !path.startsWith("local/") && (yield* kindAt(target)) !== undefined && !(yield* sameBytes(join10(from, path), target)))
+      return yield* new StateModeRefused({
+        reason: `${STATE_DIRECTORY}/${path} of this work tree differs from the record on the state branch; keep the one that is right, then change the mode`
+      });
+    records.push({
+      path: target,
+      content: yield* io(path, () => readFile5(join10(from, path), "utf8"))
+    });
+  }
+  for (const { path, content } of records)
+    yield* commitFile(path, content);
+});
+var takeRecordsIn = (common, branch) => gen2(function* () {
+  const migrated = join10(common, "holyagent", "migrated");
+  yield* io(migrated, () => rm6(migrated, { recursive: true, force: true }));
+  yield* beginMigrationSweep(common, branch, void_3);
+});
 var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
-  return yield* withFileLock(join10(common, "holyagent", "worktree.lock"), gen2(function* () {
+  const now = yield* stateModeOf(top, env, yield* stateSettings(top, env, scope === "clone"));
+  if (mode !== "branch" && now === "branch")
+    yield* resolveState(cwd, env, "ifPresent");
+  const changed = yield* withFileLock(join10(common, "holyagent", "worktree.lock"), gen2(function* () {
     const settings = yield* stateSettings(top, env, scope === "clone");
     const previous = yield* stateModeOf(top, env, settings);
     const chosen = settings.mode !== undefined;
     const written = yield* target(top, env, scope, "stateMode");
     const effective = scope === "user" && settings.modeSource === "clone" ? previous : mode;
-    if (previous === "branch" && effective !== "branch") {
-      const branch = yield* orNone(stateBranch(top, env, settings), scope === "clone");
-      if (branch !== undefined && ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`))))
-        return yield* new StateModeRefused({
-          reason: `this clone already has the ${branch} branch, and its records are not moved into the work tree`
-        });
-    }
-    if (previous !== "branch" && effective === "branch" && chosen && (yield* holdsRecords(top, yield* listWorktrees(top, env))))
-      return yield* new StateModeRefused({
-        reason: `${STATE_DIRECTORY}/ of a work tree already holds records, and they are not moved onto the state branch`
-      });
+    const branch = yield* orNone(stateBranch(top, env, settings), scope === "clone");
+    const listed = yield* listWorktrees(top, env);
+    const leaving = previous === "branch" && effective !== "branch";
+    const joining = previous !== "branch" && effective === "branch";
+    const worktree = leaving && branch !== undefined ? yield* checkedOut(listed, branch) : undefined;
     if (effective === "local" && (yield* gitText(top, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) !== "")
       return yield* new StateModeRefused({
         reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/guide/usage.md`
       });
     if (effective === "local")
       yield* excludeState(top, common, env);
+    if (worktree !== undefined)
+      yield* copyRecordsHere(top, worktree, env);
+    if (joining && branch !== undefined && (yield* holdsRecords(top, listed)))
+      yield* takeRecordsIn(common, branch);
     const restoreMode = effective === "local" ? undefined : yield* valueRestore(top, env, written.flag, written.key);
     const wrote = yield* git2(top, env, ["config", written.flag, written.key, mode]);
     if (wrote.code !== 0) {
@@ -20288,6 +20365,10 @@ var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
       notPersisted: undefined
     };
   }), WORKTREE_PATIENCE);
+  yield* forgetSettings;
+  if (changed.mode === "branch" && changed.previous !== "branch")
+    yield* resolveState(cwd, env, "ifPresent");
+  return changed;
 }).pipe(ensuring2(forgetSettings));
 var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
@@ -21259,6 +21340,474 @@ var artifactFile = (context, root, directory, kind, id) => spawn("git", ["rev-pa
 init_dist();
 
 init_dist();
+import { readdir as readdir9, rm as rm10, stat as stat7 } from "node:fs/promises";
+import { join as join20 } from "node:path";
+
+var bunRuntime = () => globalThis.Bun;
+var isBun = () => bunRuntime() !== undefined;
+var script;
+var startedScript = () => script;
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
+var plain = (value) => {
+  if (Array.isArray(value))
+    return value.map(plain);
+  if (typeof value !== "object" || value === null)
+    return value;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null || prototype === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)])) : value;
+};
+var parseToml = (text) => {
+  const bun = bunRuntime();
+  return bun === undefined ? Promise.resolve().then(() => (init_dist2(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
+};
+var NUMERIC = /^\d+$/;
+var compareIdentifiers = (left, right) => {
+  const leftNumber = NUMERIC.test(left);
+  const rightNumber = NUMERIC.test(right);
+  if (leftNumber && rightNumber)
+    return Math.sign(Number(left) - Number(right));
+  if (leftNumber)
+    return -1;
+  if (rightNumber)
+    return 1;
+  return left < right ? -1 : left > right ? 1 : 0;
+};
+var matchedVersionOrder = (a, b) => {
+  const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
+  for (const at of [1, 2, 3]) {
+    const order = sign(Number(a[at]) - Number(b[at]));
+    if (order !== 0)
+      return order;
+  }
+  const first = a[4]?.split(".");
+  const second = b[4]?.split(".");
+  if (first === undefined || second === undefined)
+    return first === second ? 0 : first === undefined ? 1 : -1;
+  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
+    const order = sign(compareIdentifiers(first[at] ?? "", second[at] ?? ""));
+    if (order !== 0)
+      return order;
+  }
+  return sign(first.length - second.length);
+};
+import { mkdir as mkdir7, open as open7, readFile as readFile7, stat as stat6, unlink as unlink3, writeFile as writeNodeFile } from "node:fs/promises";
+import { dirname as dirname8 } from "node:path";
+var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content;
+var readText3 = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? readFile7(path, "utf8").then(withoutBom) : bun.file(path).text();
+};
+var readBytes = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? readFile7(path) : bun.file(path).bytes();
+};
+var notADirectory = (error, folder) => error.code === "EEXIST" ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
+  code: "ENOTDIR",
+  errno: -20,
+  syscall: "mkdir",
+  path: folder
+}) : error;
+var writeFileAt = (path, data) => {
+  const bun = bunRuntime();
+  if (bun !== undefined)
+    return bun.write(path, data, { createPath: true });
+  const folder = dirname8(path);
+  return mkdir7(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
+};
+var removeFile = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? unlink3(path) : bun.file(path).delete();
+};
+import { spawn as spawn2, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
+import { constants as constants5 } from "node:os";
+import { basename as basename5, dirname as dirname10, resolve as resolve8, win32 as win323 } from "node:path";
+import { Readable } from "node:stream";
+
+var UNQUOTABLE = /["%^!]|\p{Cc}/u;
+var BARE_SYNTAX = /[&|<>()]/;
+var cmdExeArguments = (command, args) => {
+  for (const word of [command, ...args]) {
+    if (UNQUOTABLE.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
+      };
+    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
+      };
+  }
+  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
+};
+var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
+
+init_dist();
+import { constants as constants4, realpathSync as realpathSync2 } from "node:fs";
+import { delimiter, dirname as dirname9, isAbsolute as isAbsolute7, join as join19, posix, win32 as win322 } from "node:path";
+import { fileURLToPath } from "node:url";
+var whichInDirectory = (fs, command, directory) => {
+  const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
+  for (const name of names) {
+    const candidate = join19(directory || ".", name);
+    try {
+      fs.accessSync(candidate, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
+      if (fs.statSync(candidate).isFile())
+        return candidate;
+    } catch {}
+  }
+  return null;
+};
+var whichWith = (fs, command, options) => {
+  for (const directory of options.PATH.split(delimiter)) {
+    const found = whichInDirectory(fs, command, directory);
+    if (found !== null)
+      return found;
+  }
+  return null;
+};
+var which = (command, options) => whichWith(nodeFileSystem, command, options);
+var pathKey = (env, insensitive = process.platform === "win32") => {
+  if (!insensitive || env.PATH !== undefined)
+    return "PATH";
+  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+};
+var pathWithBunBin = (env, options) => {
+  const key = pathKey(env, options.insensitive);
+  const root = options.bunInstall ? options.bunInstall : join19(options.home, ".bun");
+  const bunBin = join19(root, "bin");
+  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
+};
+var shellRunEnvironment = (env, child, path, searchPath) => {
+  const merged = { ...env, ...child };
+  const omit = searchPath !== undefined && process.platform === "win32" ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH")) : undefined;
+  return { ...definedEnv2(merged, omit), [path.key]: searchPath ?? path.value };
+};
+var comparableToolPath = (api, path) => {
+  if (api !== win322)
+    return path;
+  if (/^\\\\\?\\[a-z]:\\/i.test(path))
+    return win322.normalize(path.slice(4));
+  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
+    return win322.normalize(`\\\\${path.slice(8)}`);
+  return win322.normalize(path);
+};
+var isInside = (api, parent, path) => {
+  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
+  return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+};
+var checkoutAncestors = (api, cwd, fs) => {
+  const roots = [];
+  for (let dir = cwd;; dir = api.dirname(dir)) {
+    try {
+      const path = api.join(dir, ".git");
+      const marker = fs.lstatSync(path);
+      if (marker.isDirectory()) {
+        const head = fs.lstatSync(api.join(path, "HEAD"));
+        if (head.isFile() || head.isSymbolicLink())
+          roots.push(dir);
+      } else if (marker.isFile() && marker.size > 0 || marker.isSymbolicLink()) {
+        roots.push(dir);
+      }
+    } catch (error) {
+      if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
+        throw error;
+    }
+    if (api.dirname(dir) === dir)
+      return roots;
+  }
+};
+var isOutsideToolCheckouts = (api, paths) => {
+  try {
+    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
+  } catch {
+    return false;
+  }
+};
+var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
+  if (!api.isAbsolute(cwd))
+    return;
+  try {
+    const lexical = comparableToolPath(api, cwd);
+    const physical = comparableToolPath(api, fs.realpathSync(cwd));
+    const roots = new Set([lexical, physical]);
+    if (options.home !== undefined) {
+      const home = comparableToolPath(api, options.home);
+      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home));
+      for (const root of roots) {
+        if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
+          roots.delete(root);
+      }
+    }
+    if (options.includeCheckout) {
+      for (const root of [
+        ...checkoutAncestors(api, lexical, fs),
+        ...checkoutAncestors(api, physical, fs)
+      ]) {
+        roots.add(root);
+        roots.add(comparableToolPath(api, fs.realpathSync(root)));
+      }
+    }
+    return [...roots];
+  } catch {
+    return;
+  }
+};
+var strictWhich = (command, path, strict, lookup = which) => {
+  const windows = (strict.platform ?? process.platform) === "win32";
+  const api = windows ? win322 : posix;
+  if (!api.isAbsolute(strict.cwd))
+    return null;
+  const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  if (excluded === undefined)
+    return null;
+  const excludedPath = (candidate) => excluded.some((root) => isInside(api, root, candidate));
+  const trusted = path.split(windows ? ";" : ":").filter((entry) => api.isAbsolute(entry) && !excludedPath(entry));
+  if (trusted.length === 0)
+    return null;
+  const acceptable = (found) => {
+    if (found === null || !api.isAbsolute(found) || excludedPath(found))
+      return false;
+    if (windows && !found.toLowerCase().endsWith(".exe"))
+      return false;
+    if (strict.which === undefined) {
+      try {
+        const physical = realpathSync2(found);
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+          return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (strict.which !== undefined) {
+    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") });
+    return acceptable(found) ? found : null;
+  }
+  for (const directory of trusted) {
+    const found = lookup(command, { PATH: directory });
+    if (acceptable(found))
+      return found;
+  }
+  return null;
+};
+var findCommand = (env, command, options, lookup = which) => {
+  const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
+  const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
+  return fromNullishOr(options?.directory !== undefined ? isAbsolute7(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
+};
+var EMPTY_BUNFIG = join19(dirname9(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
+
+class Shell extends Service()("holyagent/Shell") {
+  static live = (env) => {
+    const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
+    return succeed5(Shell, Shell.of({
+      which: (command, options) => sync2(() => findCommand(env, command, options)),
+      run: (command, args, options) => {
+        const runEnv = options.replaceEnv === true ? definedEnv2(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
+        const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
+        const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
+        if (batch !== undefined && !batch.ok)
+          return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
+        return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
+          cwd: options.cwd,
+          env: runEnv,
+          stdin: options.input,
+          ...options.replaceEnv === true ? { singleProcess: true } : {},
+          ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
+        }).pipe(map5((result) => ({
+          exitCode: result.code,
+          stdout: new TextDecoder().decode(result.stdout),
+          stderr: result.stderr,
+          ...result.signal === undefined ? {} : { signal: result.signal },
+          ...result.truncated === true ? { truncated: true } : {}
+        })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
+      }
+    }));
+  };
+}
+
+var empty4 = () => new ReadableStream({ start: (controller) => controller.close() });
+var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty4();
+var signalCode = (signal) => signal === null ? -1 : 128 + (constants5.signals[signal] ?? 0);
+var nodeLaunch = (platform, program, args, env) => {
+  if (platform !== "win32" || !isBatchFile(program))
+    return { program, args };
+  const launch = cmdExeArguments(program, args);
+  if (!launch.ok)
+    throw new Error(`cannot start ${program}: ${launch.reason}`);
+  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
+  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
+    throw new Error(`cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`);
+  return { program: win323.join(root, "System32", "cmd.exe"), args: launch.args };
+};
+var startFailure = (program, cwd) => {
+  const code = (() => {
+    if (cwd !== undefined && !existsSync2(cwd))
+      return "ENOENT";
+    if (!/[\\/]/.test(program))
+      return "ENOENT";
+    try {
+      statSync2(resolve8(cwd ?? ".", program));
+      return "EACCES";
+    } catch (error) {
+      return error.code ?? "ENOENT";
+    }
+  })();
+  return Object.assign(new Error(`cannot start ${program}: ${code}`), { code });
+};
+var spawnProcess = (options) => {
+  const [program = "", ...args] = options.cmd;
+  const stdin = options.stdin ?? "ignore";
+  const stdout = options.stdout ?? "pipe";
+  const stderr = options.stderr ?? "inherit";
+  const env = options.env === undefined ? undefined : Object.fromEntries(Object.entries(options.env).filter((entry) => entry[1] !== undefined));
+  const bun = bunRuntime();
+  if (bun !== undefined) {
+    const child = bun.spawn({
+      cmd: [program, ...args],
+      ...options.cwd === undefined ? {} : { cwd: options.cwd },
+      ...env === undefined ? {} : { env },
+      stdin,
+      stdout,
+      stderr,
+      ...options.detached === undefined ? {} : { detached: options.detached },
+      ...options.windowsHide === undefined ? {} : { windowsHide: options.windowsHide }
+    });
+    return {
+      pid: child.pid,
+      exited: child.exited,
+      get exitCode() {
+        return child.exitCode;
+      },
+      get signalCode() {
+        return typeof child.signalCode === "string" ? child.signalCode : null;
+      },
+      stdout: streamOf(child.stdout),
+      stderr: streamOf(child.stderr),
+      kill: (signal) => child.kill(signal),
+      unref: () => child.unref()
+    };
+  }
+  const launch = nodeLaunch(process.platform, program, args, env ?? process.env);
+  const child = spawn2(launch.program, [...launch.args], {
+    ...options.cwd === undefined ? {} : { cwd: options.cwd },
+    ...env === undefined ? {} : { env },
+    stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
+    detached: options.detached === true,
+    windowsHide: options.windowsHide === true
+  });
+  child.on("error", () => {});
+  if (child.pid === undefined)
+    throw startFailure(program, options.cwd);
+  child.stdin?.on("error", () => {});
+  if (stdin instanceof Uint8Array)
+    child.stdin?.end(stdin);
+  const exited = once(child, "exit").then(([code, signal]) => typeof code === "number" ? code : signalCode(signal), () => 127);
+  return {
+    pid: child.pid,
+    exited,
+    get exitCode() {
+      return child.exitCode;
+    },
+    get signalCode() {
+      return child.signalCode;
+    },
+    stdout: child.stdout === null ? empty4() : streamOf(Readable.toWeb(child.stdout)),
+    stderr: child.stderr === null ? empty4() : streamOf(Readable.toWeb(child.stderr)),
+    kill: (signal) => {
+      child.kill(signal);
+    },
+    unref: () => child.unref()
+  };
+};
+var importBunFfi = () => bunRuntime() === undefined ? Promise.reject(new Error("bun:ffi needs Bun")) : import("bun:ffi");
+var SAFE_SESSION = /^[\w.-]{1,80}$/;
+var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
+
+var SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
+var sessionOf = (env) => {
+  for (const name of SESSION_VARIABLES) {
+    const value = env[name]?.trim();
+    if (isSessionId(value))
+      return value;
+  }
+  return;
+};
+var TouchedFile = Struct({
+  intents: ArraySchema(IntentId),
+  assignments: ArraySchema(AssignmentId)
+});
+var FiredFile = Struct({ at: Number6 });
+var ChildFile = Struct({ at: Number6 });
+var CountsFile = Struct({ counts: Record(String6, Int) });
+var folder = (directory) => localFile(directory, "reminders");
+var touchedFile = (directory, sessionId) => join20(folder(directory), "touched", `${sessionId}.json`);
+var firedFile = (directory, sessionId) => join20(folder(directory), "fired", `${sessionId}.json`);
+var countsFile = (directory) => join20(folder(directory), "snoozes.json");
+var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
+var STALE_MS2 = 30 * 24 * 60 * 60 * 1000;
+var prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
+  const where = join20(folder(directory), name);
+  return io(where, () => readdir9(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat7(join20(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS2), flatMap2(() => io(file, () => rm10(join20(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
+}, { discard: true });
+var readTouched = (directory, sessionId) => readJson(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] }));
+var recordTouched = (directory, env, change) => {
+  const sessionId = sessionOf(env);
+  const intents = [
+    ...(change.intents ?? []).map(({ id }) => id),
+    ...(change.assignments ?? []).map(({ intentId }) => intentId),
+    ...change.activeIntent === undefined ? [] : [change.activeIntent]
+  ];
+  const assignments = (change.assignments ?? []).map(({ id }) => id);
+  if (sessionId === undefined || intents.length === 0 && assignments.length === 0)
+    return void_3;
+  return gen2(function* () {
+    const known = yield* readTouched(directory, sessionId).pipe(orElseSucceed2(() => ({ intents: [], assignments: [] })));
+    const next = {
+      intents: [...new Set([...known.intents, ...intents])],
+      assignments: [...new Set([...known.assignments, ...assignments])]
+    };
+    yield* ensureLocalDirectory(directory);
+    yield* commitFile(touchedFile(directory, sessionId), yield* encodeJson(TouchedFile, next));
+    yield* prune(directory, yield* currentTimeMillis2);
+  }).pipe(ignore2);
+};
+var readCounts = (directory) => readJson(CountsFile, countsFile(directory)).pipe(map5((found) => found?.counts ?? {}));
+var countStops = (directory, counts, counted, keep) => {
+  const next = Object.fromEntries(keep.map((key) => [key, (counts[key] ?? 0) + (counted.includes(key) ? 1 : 0)]));
+  return JSON.stringify(next) === JSON.stringify(counts) ? void_3 : ensureLocalDirectory(directory).pipe(andThen2(encodeJson(CountsFile, { counts: next })), flatMap2((text) => commitFile(countsFile(directory), text)));
+};
+var firedWithin = (directory, sessionId, gapMs) => readJson(FiredFile, firedFile(directory, sessionId)).pipe(zip2(currentTimeMillis2), map5(([found, now]) => found !== undefined && now - found.at < gapMs));
+var markFired = (directory, sessionId) => gen2(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(firedFile(directory, sessionId), yield* encodeJson(FiredFile, { at: yield* currentTimeMillis2 }));
+});
+var runningChildren = (directory, parent) => gen2(function* () {
+  if (!isSessionId(parent))
+    return [];
+  const where = join20(folder(directory), "children", parent);
+  const names = yield* io(where, () => readdir9(where)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const now = yield* currentTimeMillis2;
+  const running = [];
+  for (const name of names) {
+    const found = yield* readJson(ChildFile, join20(where, name));
+    if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
+      running.push(name.replace(/\.json$/, ""));
+  }
+  return running;
+});
+
+init_dist();
 import { join as join22, relative as relative2, sep as sep4 } from "node:path";
 
 init_dist();
@@ -21431,39 +21980,39 @@ var PullRecord = Struct({
 });
 
 init_dist();
-import { mkdir as mkdir7, readdir as readdir9, readFile as readFile7, rename as rename7, rm as rm10, rmdir as rmdir2 } from "node:fs/promises";
-import { dirname as dirname8, join as join19 } from "node:path";
-var entriesOf = (path) => io(path, () => readdir9(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
+import { mkdir as mkdir8, readdir as readdir10, readFile as readFile8, rename as rename7, rm as rm11, rmdir as rmdir2 } from "node:fs/promises";
+import { dirname as dirname11, join as join21 } from "node:path";
+var entriesOf = (path) => io(path, () => readdir10(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
 var moveFile = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir7(dirname8(to), { recursive: true }));
+    yield* io(to, () => mkdir8(dirname11(to), { recursive: true }));
     yield* io(from, () => rename7(from, to));
     return;
   }
-  const [a, b] = yield* all2([io(from, () => readFile7(from)), io(to, () => readFile7(to))]);
+  const [a, b] = yield* all2([io(from, () => readFile8(from)), io(to, () => readFile8(to))]);
   if (!a.equals(b))
     return yield* new CorruptRecord({
       path: from,
       reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
     });
-  yield* io(from, () => rm10(from));
+  yield* io(from, () => rm11(from));
 });
 var moveFolder = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir7(dirname8(to), { recursive: true }));
+    yield* io(to, () => mkdir8(dirname11(to), { recursive: true }));
     yield* io(from, () => rename7(from, to));
     return;
   }
   for (const entry of yield* entriesOf(from))
-    yield* entry.isDirectory() ? moveFolder(join19(from, entry.name), join19(to, entry.name)) : moveFile(join19(from, entry.name), join19(to, entry.name));
+    yield* entry.isDirectory() ? moveFolder(join21(from, entry.name), join21(to, entry.name)) : moveFile(join21(from, entry.name), join21(to, entry.name));
   yield* io(from, () => rmdir2(from));
 });
 var readable = (read) => read.pipe(catchIf2((error) => error._tag === "CorruptRecord", () => succeed6(undefined)));
 var renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* () {
-  for (const file of yield* entriesOf(join19(folder, kind))) {
+  for (const file of yield* entriesOf(join21(folder, kind))) {
     if (!file.isFile() || !file.name.endsWith(".json"))
       continue;
-    const path = join19(folder, kind, file.name);
+    const path = join21(folder, kind, file.name);
     const record = yield* readable(readJson(schema, path));
     if (record === undefined)
       continue;
@@ -21476,12 +22025,12 @@ var renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* ()
 });
 var renameLegacyNames = (directory) => gen2(function* () {
   const renamed = [];
-  const intentsFolder = join19(directory, "intents");
+  const intentsFolder = join21(directory, "intents");
   for (const entry of yield* entriesOf(intentsFolder)) {
     if (!entry.isDirectory())
       continue;
-    const folder = join19(intentsFolder, entry.name);
-    const intent = yield* readable(readJson(Intent, join19(folder, "intent.json")));
+    const folder = join21(intentsFolder, entry.name);
+    const intent = yield* readable(readJson(Intent, join21(folder, "intent.json")));
     if (intent === undefined)
       continue;
     const current = intentFolder(directory, intent);
@@ -21504,474 +22053,6 @@ var renameLegacyNames = (directory) => gen2(function* () {
     }));
   }
   return renamed;
-});
-
-init_dist();
-import { readdir as readdir10, rm as rm11, stat as stat7 } from "node:fs/promises";
-import { join as join21 } from "node:path";
-
-var bunRuntime = () => globalThis.Bun;
-var isBun = () => bunRuntime() !== undefined;
-var script;
-var startedScript = () => script;
-var STRING_END = "(?:\\u001b\\\\|\\u009c)";
-var ANSI = new RegExp([
-  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
-  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
-  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
-  "\\u001b[ -/]*[0-~]?"
-].join("|"), "g");
-var plain = (value) => {
-  if (Array.isArray(value))
-    return value.map(plain);
-  if (typeof value !== "object" || value === null)
-    return value;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === null || prototype === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)])) : value;
-};
-var parseToml = (text) => {
-  const bun = bunRuntime();
-  return bun === undefined ? Promise.resolve().then(() => (init_dist2(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
-};
-var NUMERIC = /^\d+$/;
-var compareIdentifiers = (left, right) => {
-  const leftNumber = NUMERIC.test(left);
-  const rightNumber = NUMERIC.test(right);
-  if (leftNumber && rightNumber)
-    return Math.sign(Number(left) - Number(right));
-  if (leftNumber)
-    return -1;
-  if (rightNumber)
-    return 1;
-  return left < right ? -1 : left > right ? 1 : 0;
-};
-var matchedVersionOrder = (a, b) => {
-  const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
-  for (const at of [1, 2, 3]) {
-    const order = sign(Number(a[at]) - Number(b[at]));
-    if (order !== 0)
-      return order;
-  }
-  const first = a[4]?.split(".");
-  const second = b[4]?.split(".");
-  if (first === undefined || second === undefined)
-    return first === second ? 0 : first === undefined ? 1 : -1;
-  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
-    const order = sign(compareIdentifiers(first[at] ?? "", second[at] ?? ""));
-    if (order !== 0)
-      return order;
-  }
-  return sign(first.length - second.length);
-};
-import { mkdir as mkdir8, open as open7, readFile as readFile8, stat as stat6, unlink as unlink3, writeFile as writeNodeFile } from "node:fs/promises";
-import { dirname as dirname9 } from "node:path";
-var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content;
-var readText3 = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? readFile8(path, "utf8").then(withoutBom) : bun.file(path).text();
-};
-var readBytes = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? readFile8(path) : bun.file(path).bytes();
-};
-var notADirectory = (error, folder) => error.code === "EEXIST" ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
-  code: "ENOTDIR",
-  errno: -20,
-  syscall: "mkdir",
-  path: folder
-}) : error;
-var writeFileAt = (path, data) => {
-  const bun = bunRuntime();
-  if (bun !== undefined)
-    return bun.write(path, data, { createPath: true });
-  const folder = dirname9(path);
-  return mkdir8(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
-};
-var removeFile = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? unlink3(path) : bun.file(path).delete();
-};
-import { spawn as spawn2, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
-import { constants as constants5 } from "node:os";
-import { basename as basename5, dirname as dirname11, resolve as resolve8, win32 as win323 } from "node:path";
-import { Readable } from "node:stream";
-
-var UNQUOTABLE = /["%^!]|\p{Cc}/u;
-var BARE_SYNTAX = /[&|<>()]/;
-var cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-};
-var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
-
-init_dist();
-import { constants as constants4, realpathSync as realpathSync2 } from "node:fs";
-import { delimiter, dirname as dirname10, isAbsolute as isAbsolute7, join as join20, posix, win32 as win322 } from "node:path";
-import { fileURLToPath } from "node:url";
-var whichInDirectory = (fs, command, directory) => {
-  const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
-  for (const name of names) {
-    const candidate = join20(directory || ".", name);
-    try {
-      fs.accessSync(candidate, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
-      if (fs.statSync(candidate).isFile())
-        return candidate;
-    } catch {}
-  }
-  return null;
-};
-var whichWith = (fs, command, options) => {
-  for (const directory of options.PATH.split(delimiter)) {
-    const found = whichInDirectory(fs, command, directory);
-    if (found !== null)
-      return found;
-  }
-  return null;
-};
-var which = (command, options) => whichWith(nodeFileSystem, command, options);
-var pathKey = (env, insensitive = process.platform === "win32") => {
-  if (!insensitive || env.PATH !== undefined)
-    return "PATH";
-  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-};
-var pathWithBunBin = (env, options) => {
-  const key = pathKey(env, options.insensitive);
-  const root = options.bunInstall ? options.bunInstall : join20(options.home, ".bun");
-  const bunBin = join20(root, "bin");
-  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
-};
-var shellRunEnvironment = (env, child, path, searchPath) => {
-  const merged = { ...env, ...child };
-  const omit = searchPath !== undefined && process.platform === "win32" ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH")) : undefined;
-  return { ...definedEnv2(merged, omit), [path.key]: searchPath ?? path.value };
-};
-var comparableToolPath = (api, path) => {
-  if (api !== win322)
-    return path;
-  if (/^\\\\\?\\[a-z]:\\/i.test(path))
-    return win322.normalize(path.slice(4));
-  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
-    return win322.normalize(`\\\\${path.slice(8)}`);
-  return win322.normalize(path);
-};
-var isInside = (api, parent, path) => {
-  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
-  return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
-};
-var checkoutAncestors = (api, cwd, fs) => {
-  const roots = [];
-  for (let dir = cwd;; dir = api.dirname(dir)) {
-    try {
-      const path = api.join(dir, ".git");
-      const marker = fs.lstatSync(path);
-      if (marker.isDirectory()) {
-        const head = fs.lstatSync(api.join(path, "HEAD"));
-        if (head.isFile() || head.isSymbolicLink())
-          roots.push(dir);
-      } else if (marker.isFile() && marker.size > 0 || marker.isSymbolicLink()) {
-        roots.push(dir);
-      }
-    } catch (error) {
-      if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
-        throw error;
-    }
-    if (api.dirname(dir) === dir)
-      return roots;
-  }
-};
-var isOutsideToolCheckouts = (api, paths) => {
-  try {
-    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
-  } catch {
-    return false;
-  }
-};
-var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
-  if (!api.isAbsolute(cwd))
-    return;
-  try {
-    const lexical = comparableToolPath(api, cwd);
-    const physical = comparableToolPath(api, fs.realpathSync(cwd));
-    const roots = new Set([lexical, physical]);
-    if (options.home !== undefined) {
-      const home = comparableToolPath(api, options.home);
-      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home));
-      for (const root of roots) {
-        if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
-          roots.delete(root);
-      }
-    }
-    if (options.includeCheckout) {
-      for (const root of [
-        ...checkoutAncestors(api, lexical, fs),
-        ...checkoutAncestors(api, physical, fs)
-      ]) {
-        roots.add(root);
-        roots.add(comparableToolPath(api, fs.realpathSync(root)));
-      }
-    }
-    return [...roots];
-  } catch {
-    return;
-  }
-};
-var strictWhich = (command, path, strict, lookup = which) => {
-  const windows = (strict.platform ?? process.platform) === "win32";
-  const api = windows ? win322 : posix;
-  if (!api.isAbsolute(strict.cwd))
-    return null;
-  const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
-  if (excluded === undefined)
-    return null;
-  const excludedPath = (candidate) => excluded.some((root) => isInside(api, root, candidate));
-  const trusted = path.split(windows ? ";" : ":").filter((entry) => api.isAbsolute(entry) && !excludedPath(entry));
-  if (trusted.length === 0)
-    return null;
-  const acceptable = (found) => {
-    if (found === null || !api.isAbsolute(found) || excludedPath(found))
-      return false;
-    if (windows && !found.toLowerCase().endsWith(".exe"))
-      return false;
-    if (strict.which === undefined) {
-      try {
-        const physical = realpathSync2(found);
-        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
-          return false;
-      } catch {
-        return false;
-      }
-    }
-    return true;
-  };
-  if (strict.which !== undefined) {
-    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") });
-    return acceptable(found) ? found : null;
-  }
-  for (const directory of trusted) {
-    const found = lookup(command, { PATH: directory });
-    if (acceptable(found))
-      return found;
-  }
-  return null;
-};
-var findCommand = (env, command, options, lookup = which) => {
-  const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
-  const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
-  return fromNullishOr(options?.directory !== undefined ? isAbsolute7(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
-};
-var EMPTY_BUNFIG = join20(dirname10(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
-
-class Shell extends Service()("holyagent/Shell") {
-  static live = (env) => {
-    const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
-    return succeed5(Shell, Shell.of({
-      which: (command, options) => sync2(() => findCommand(env, command, options)),
-      run: (command, args, options) => {
-        const runEnv = options.replaceEnv === true ? definedEnv2(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
-        const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
-        const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
-        if (batch !== undefined && !batch.ok)
-          return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
-        return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
-          cwd: options.cwd,
-          env: runEnv,
-          stdin: options.input,
-          ...options.replaceEnv === true ? { singleProcess: true } : {},
-          ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
-        }).pipe(map5((result) => ({
-          exitCode: result.code,
-          stdout: new TextDecoder().decode(result.stdout),
-          stderr: result.stderr,
-          ...result.signal === undefined ? {} : { signal: result.signal },
-          ...result.truncated === true ? { truncated: true } : {}
-        })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
-      }
-    }));
-  };
-}
-
-var empty4 = () => new ReadableStream({ start: (controller) => controller.close() });
-var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty4();
-var signalCode = (signal) => signal === null ? -1 : 128 + (constants5.signals[signal] ?? 0);
-var nodeLaunch = (platform, program, args, env) => {
-  if (platform !== "win32" || !isBatchFile(program))
-    return { program, args };
-  const launch = cmdExeArguments(program, args);
-  if (!launch.ok)
-    throw new Error(`cannot start ${program}: ${launch.reason}`);
-  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
-  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
-    throw new Error(`cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`);
-  return { program: win323.join(root, "System32", "cmd.exe"), args: launch.args };
-};
-var startFailure = (program, cwd) => {
-  const code = (() => {
-    if (cwd !== undefined && !existsSync2(cwd))
-      return "ENOENT";
-    if (!/[\\/]/.test(program))
-      return "ENOENT";
-    try {
-      statSync2(resolve8(cwd ?? ".", program));
-      return "EACCES";
-    } catch (error) {
-      return error.code ?? "ENOENT";
-    }
-  })();
-  return Object.assign(new Error(`cannot start ${program}: ${code}`), { code });
-};
-var spawnProcess = (options) => {
-  const [program = "", ...args] = options.cmd;
-  const stdin = options.stdin ?? "ignore";
-  const stdout = options.stdout ?? "pipe";
-  const stderr = options.stderr ?? "inherit";
-  const env = options.env === undefined ? undefined : Object.fromEntries(Object.entries(options.env).filter((entry) => entry[1] !== undefined));
-  const bun = bunRuntime();
-  if (bun !== undefined) {
-    const child = bun.spawn({
-      cmd: [program, ...args],
-      ...options.cwd === undefined ? {} : { cwd: options.cwd },
-      ...env === undefined ? {} : { env },
-      stdin,
-      stdout,
-      stderr,
-      ...options.detached === undefined ? {} : { detached: options.detached },
-      ...options.windowsHide === undefined ? {} : { windowsHide: options.windowsHide }
-    });
-    return {
-      pid: child.pid,
-      exited: child.exited,
-      get exitCode() {
-        return child.exitCode;
-      },
-      get signalCode() {
-        return typeof child.signalCode === "string" ? child.signalCode : null;
-      },
-      stdout: streamOf(child.stdout),
-      stderr: streamOf(child.stderr),
-      kill: (signal) => child.kill(signal),
-      unref: () => child.unref()
-    };
-  }
-  const launch = nodeLaunch(process.platform, program, args, env ?? process.env);
-  const child = spawn2(launch.program, [...launch.args], {
-    ...options.cwd === undefined ? {} : { cwd: options.cwd },
-    ...env === undefined ? {} : { env },
-    stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
-    detached: options.detached === true,
-    windowsHide: options.windowsHide === true
-  });
-  child.on("error", () => {});
-  if (child.pid === undefined)
-    throw startFailure(program, options.cwd);
-  child.stdin?.on("error", () => {});
-  if (stdin instanceof Uint8Array)
-    child.stdin?.end(stdin);
-  const exited = once(child, "exit").then(([code, signal]) => typeof code === "number" ? code : signalCode(signal), () => 127);
-  return {
-    pid: child.pid,
-    exited,
-    get exitCode() {
-      return child.exitCode;
-    },
-    get signalCode() {
-      return child.signalCode;
-    },
-    stdout: child.stdout === null ? empty4() : streamOf(Readable.toWeb(child.stdout)),
-    stderr: child.stderr === null ? empty4() : streamOf(Readable.toWeb(child.stderr)),
-    kill: (signal) => {
-      child.kill(signal);
-    },
-    unref: () => child.unref()
-  };
-};
-var importBunFfi = () => bunRuntime() === undefined ? Promise.reject(new Error("bun:ffi needs Bun")) : import("bun:ffi");
-var SAFE_SESSION = /^[\w.-]{1,80}$/;
-var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-
-var SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
-var sessionOf = (env) => {
-  for (const name of SESSION_VARIABLES) {
-    const value = env[name]?.trim();
-    if (isSessionId(value))
-      return value;
-  }
-  return;
-};
-var TouchedFile = Struct({
-  intents: ArraySchema(IntentId),
-  assignments: ArraySchema(AssignmentId)
-});
-var FiredFile = Struct({ at: Number6 });
-var ChildFile = Struct({ at: Number6 });
-var CountsFile = Struct({ counts: Record(String6, Int) });
-var folder = (directory) => localFile(directory, "reminders");
-var touchedFile = (directory, sessionId) => join21(folder(directory), "touched", `${sessionId}.json`);
-var firedFile = (directory, sessionId) => join21(folder(directory), "fired", `${sessionId}.json`);
-var countsFile = (directory) => join21(folder(directory), "snoozes.json");
-var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
-var STALE_MS2 = 30 * 24 * 60 * 60 * 1000;
-var prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
-  const where = join21(folder(directory), name);
-  return io(where, () => readdir10(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat7(join21(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS2), flatMap2(() => io(file, () => rm11(join21(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
-}, { discard: true });
-var readTouched = (directory, sessionId) => readJson(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] }));
-var recordTouched = (directory, env, change) => {
-  const sessionId = sessionOf(env);
-  const intents = [
-    ...(change.intents ?? []).map(({ id }) => id),
-    ...(change.assignments ?? []).map(({ intentId }) => intentId),
-    ...change.activeIntent === undefined ? [] : [change.activeIntent]
-  ];
-  const assignments = (change.assignments ?? []).map(({ id }) => id);
-  if (sessionId === undefined || intents.length === 0 && assignments.length === 0)
-    return void_3;
-  return gen2(function* () {
-    const known = yield* readTouched(directory, sessionId).pipe(orElseSucceed2(() => ({ intents: [], assignments: [] })));
-    const next = {
-      intents: [...new Set([...known.intents, ...intents])],
-      assignments: [...new Set([...known.assignments, ...assignments])]
-    };
-    yield* ensureLocalDirectory(directory);
-    yield* commitFile(touchedFile(directory, sessionId), yield* encodeJson(TouchedFile, next));
-    yield* prune(directory, yield* currentTimeMillis2);
-  }).pipe(ignore2);
-};
-var readCounts = (directory) => readJson(CountsFile, countsFile(directory)).pipe(map5((found) => found?.counts ?? {}));
-var countStops = (directory, counts, counted, keep) => {
-  const next = Object.fromEntries(keep.map((key) => [key, (counts[key] ?? 0) + (counted.includes(key) ? 1 : 0)]));
-  return JSON.stringify(next) === JSON.stringify(counts) ? void_3 : ensureLocalDirectory(directory).pipe(andThen2(encodeJson(CountsFile, { counts: next })), flatMap2((text) => commitFile(countsFile(directory), text)));
-};
-var firedWithin = (directory, sessionId, gapMs) => readJson(FiredFile, firedFile(directory, sessionId)).pipe(zip2(currentTimeMillis2), map5(([found, now]) => found !== undefined && now - found.at < gapMs));
-var markFired = (directory, sessionId) => gen2(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(firedFile(directory, sessionId), yield* encodeJson(FiredFile, { at: yield* currentTimeMillis2 }));
-});
-var runningChildren = (directory, parent) => gen2(function* () {
-  if (!isSessionId(parent))
-    return [];
-  const where = join21(folder(directory), "children", parent);
-  const names = yield* io(where, () => readdir10(where)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-  const now = yield* currentTimeMillis2;
-  const running = [];
-  for (const name of names) {
-    const found = yield* readJson(ChildFile, join21(where, name));
-    if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
-      running.push(name.replace(/\.json$/, ""));
-  }
-  return running;
 });
 
 var globBelow = (folder, pattern, separator = sep4) => `${toPosix(folder, separator)}/${pattern}`;
@@ -22286,7 +22367,7 @@ var withState = (context, capability, ensure, use) => gen2(function* () {
       yield* requireCapability(context, capability);
       return result;
     }), context.env, undefined, state.resolved, after, authorizeInitialization)
-  }).pipe(provideService2(WorkTree, state.root));
+  }).pipe(provideService2(WorkTree, state.root), provideService2(Session, sessionOf(context.env)));
   if (branch !== undefined && before !== undefined) {
     const after = yield* migrationReadCheckpoint(state.root, context.env, branch);
     if (before.common !== after.common || before.head !== after.head)
@@ -22300,7 +22381,7 @@ var withState = (context, capability, ensure, use) => gen2(function* () {
 var openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
 var intentInUse = (snapshot) => {
   const open = openIntents(snapshot);
-  return open.find((item) => item.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+  return open.find((item) => item.id === snapshot.activeIntent) ?? open.find((item) => item.id === snapshot.sessionIntent) ?? (open.length === 1 ? open[0] : undefined);
 };
 var resolveIntent = (snapshot) => {
   const chosen = intentInUse(snapshot);
@@ -25973,7 +26054,8 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
       for (const text of texts)
         name(label, text);
   for (const { id } of goal)
-    name(normalizedKey(id), goalKey(id));
+    for (const alias of [id, `criterion ${id}`, `goal criterion ${id}`])
+      name(normalizedKey(alias), goalKey(id));
   for (const { id, text } of goal)
     for (const form of forms(text))
       if (!known.has(normalizedKey(form)))
@@ -26293,7 +26375,9 @@ var requestedWorkTree = (context, root, given) => gen2(function* () {
   for (const path of listed)
     if ((yield* real(path).pipe(orElseSucceed2(() => path))) === wanted)
       return path;
-  return yield* refuse(`is not a work tree of this repository; its work trees are ${listed.join(", ")}`);
+  if (yield* isWorkTreeTop(wanted, context.env))
+    return wanted;
+  return yield* refuse(`is not the top folder of a git work tree; those of this repository are ${listed.join(", ")}`);
 });
 var create2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.create, input);
@@ -26817,7 +26901,7 @@ var VCS_HINTS = {
   GitHubFailed: "Check `gh auth status`, the repository's access and that the branch is pushed; the message names the call.",
   AgentIdentity: "Set the user's own identity for this repository: `git config user.name <name>` and `git config user.email <email>`, then commit again.",
   CloudAuthor: "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent-cli vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
-  MessageRefused: "Reword the message to say what changed and why; a project whose domain uses the word can list it in vcs.allowWords of .holyagent/config.json.",
+  MessageRefused: "Reword the message to say what changed and why; where the project uses the word itself, allow it on this machine with `holyagent-cli settings set vcs.allowWords <words> --scope user`, which needs the user's ok and works in a repository that is not theirs, or for everybody in vcs.allowWords of .holyagent/config.json.",
   NothingToCommit: "Check the paths; commit only after the files changed.",
   StagedOutsideScope: "Unstage them with `git restore --staged <path>` or name them in the commit.",
   RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",
@@ -31631,7 +31715,7 @@ var statusFrom = (snapshot, options = {}) => {
   const waiting = (id) => live.filter((row) => row.intentId === id);
   const isRunning = (row) => row.state === "Running";
   const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
-  const active = open.find((row) => row.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+  const active = intentInUse(snapshot);
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
   return {
@@ -31677,6 +31761,10 @@ var reconcileRows = (rows, words) => {
 };
 
 init_dist();
+import { stat as stat9 } from "node:fs/promises";
+import { dirname as dirname18 } from "node:path";
+
+init_dist();
 var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
   if (gapMs > 0 && (yield* firedWithin(directory, sessionId, gapMs)))
     return;
@@ -31696,6 +31784,69 @@ var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
 }).pipe(orElseSucceed2(() => {
   return;
 }));
+
+class StateSyncRefused extends TaggedError2("StateSyncRefused") {
+  get message() {
+    return `The state branch was not synced: ${this.reason}`;
+  }
+}
+var REMOTE = "origin";
+var said = (ran) => `${ran.stderr}
+${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
+`).slice(-6).join(`
+`);
+var gitOut = (worktree, env, args) => git2(worktree, env, args).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(new StateIo({
+  path: worktree,
+  cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
+}))));
+var stateWorktree = (tree, env, branch) => gen2(function* () {
+  const worktree = dirname18(tree.directory);
+  const present = yield* io(worktree, () => stat9(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  if (!present)
+    return;
+  const head = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  return head.code === 0 && head.stdout.trim() === branch ? worktree : undefined;
+});
+var UNSENT_GAP_MS = 30 * 60000;
+var unsentReminder = (tree, env, sessionId) => gen2(function* () {
+  if (tree.resolved?.mode !== "branch")
+    return;
+  const { branch } = tree.resolved;
+  const told = `${sessionId}-unsent`;
+  if (yield* firedWithin(tree.directory, told, UNSENT_GAP_MS))
+    return;
+  const touched = yield* readTouched(tree.directory, sessionId);
+  if (touched.intents.length === 0 && touched.assignments.length === 0)
+    return;
+  const worktree = yield* stateWorktree(tree, env, branch);
+  if (worktree === undefined)
+    return;
+  const origin = yield* git2(worktree, env, ["config", "--get", `remote.${REMOTE}.url`]);
+  if (origin.code !== 0)
+    return;
+  const unsent = yield* gitOut(worktree, env, [
+    "log",
+    "--format=%cI",
+    "HEAD",
+    "--not",
+    `--remotes=${REMOTE}`,
+    "--",
+    STATE_DIRECTORY
+  ]);
+  if (unsent === "")
+    return;
+  yield* markFired(tree.directory, told).pipe(ignore2);
+  return `holyagent: records of this clone are on this machine only, the oldest since ${unsent.split(`
+`).at(-1)}. Run \`holyagent-cli state sync\` now. If something holds them back, check now whether it still does; hold only the record it names, and tell the user that it is not on the remote.`;
+});
+var stopReminder = (tree, env, sessionId, gapMs) => all2([
+  idleReminder(tree.directory, sessionId, gapMs),
+  unsentReminder(tree, env, sessionId).pipe(orElseSucceed2(() => {
+    return;
+  }))
+]).pipe(map5((texts) => texts.filter((text) => text !== undefined).join(`
+
+`) || undefined));
 
 init_dist();
 
@@ -40695,9 +40846,9 @@ var piContext = (role, piRoot, state, family = defaultFamily, legacy = [], runti
   return text.length > CONTEXT_BUDGET && requirements !== undefined ? build(undefined) : text;
 };
 
-import { stat as stat9 } from "node:fs/promises";
+import { stat as stat10 } from "node:fs/promises";
 init_dist();
-var hasStateFolder = (directory) => io(directory, () => stat9(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+var hasStateFolder = (directory) => io(directory, () => stat10(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 import { readFile as readFile10 } from "node:fs/promises";
 import { join as join43 } from "node:path";
@@ -40871,7 +41022,7 @@ var checkModelCatalog = (config, catalog, provider) => {
 var validateModelCatalog = (run, config) => listModelCatalog(run).pipe(flatMap2((catalog) => checkModelCatalog(config, catalog)));
 
 init_dist();
-import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute13, join as join44, relative as relative7, resolve as resolve15, sep as sep7 } from "node:path";
+import { basename as basename10, dirname as dirname19, isAbsolute as isAbsolute13, join as join44, relative as relative7, resolve as resolve15, sep as sep7 } from "node:path";
 var APPLY_PATCH_DESCRIPTION = `Edit files with a patch. Put the whole patch in \`input\`:
 
 *** Begin Patch
@@ -41104,7 +41255,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
   const locate = (path) => lexical(path).pipe(flatMap2(fs.real), flatMap2((real) => inside(path, real)));
   const locateEntry = (path) => gen2(function* () {
     const file = yield* lexical(path);
-    const entry = yield* fs.real(dirname18(file)).pipe(flatMap2((folder) => inside(path, join44(folder, basename10(file)))));
+    const entry = yield* fs.real(dirname19(file)).pipe(flatMap2((folder) => inside(path, join44(folder, basename10(file)))));
     return (yield* fs.kind(entry)) === "link" ? entry : yield* locate(path);
   });
   const planned = new Map;
@@ -42443,7 +42594,7 @@ var createBash = (pi, host) => {
 };
 
 import { chmod as chmod2, lstat as lstat10, readlink, realpath as realpath8, symlink } from "node:fs/promises";
-import { basename as basename11, dirname as dirname19, join as join45, resolve as resolve16 } from "node:path";
+import { basename as basename11, dirname as dirname20, join as join45, resolve as resolve16 } from "node:path";
 init_dist();
 import { Type } from "typebox";
 
@@ -42487,11 +42638,11 @@ var linkTarget = (path) => tryPromise2({ try: () => readlink(path), catch: fileF
 var realPath2 = (path) => suspend2(() => {
   let followed = 0;
   const resolveLinks = (current) => tryPromise2({ try: () => realpath8(current), catch: fileFailure(current) }).pipe(catch_2((error) => isMissing2(error) ? linkTarget(current).pipe(matchEffect3({
-    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname19(current)).pipe(map5((parent) => join45(parent, basename11(current)))) : fail5(failure),
+    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname20(current)).pipe(map5((parent) => join45(parent, basename11(current)))) : fail5(failure),
     onSuccess: (target) => ++followed > MAX_LINKS ? fail5(new PatchFileError({
       path,
       reason: `ELOOP: too many levels of symbolic links, resolving ${path}`
-    })) : resolveLinks(dirname19(current)).pipe(flatMap2((parent) => resolveLinks(resolve16(parent, target))))
+    })) : resolveLinks(dirname20(current)).pipe(flatMap2((parent) => resolveLinks(resolve16(parent, target))))
   })) : fail5(error)));
   return resolveLinks(path);
 });
@@ -42748,8 +42899,8 @@ var HINTS = {
   UnknownCriterion: "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
-  CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
-  CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
+  CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
+  CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
   NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent-cli intent update --criterion <text> --material`.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
@@ -42758,7 +42909,7 @@ var HINTS = {
   NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
-  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
+  StateModeRefused: "Nothing was moved or changed. Settle what the message names, then run the command again. A user-wide write needs an origin; without one, add --scope clone.",
   StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
   HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <what they answered>`.",
@@ -43365,7 +43516,7 @@ var skillFileState = (text, rendered) => {
 
 init_dist();
 import { lstat as lstat11, realpath as realpath9, rm as rm15, rmdir as rmdir3 } from "node:fs/promises";
-import { basename as basename12, dirname as dirname20, isAbsolute as isAbsolute14, join as join46, relative as relative8 } from "node:path";
+import { basename as basename12, dirname as dirname21, isAbsolute as isAbsolute14, join as join46, relative as relative8 } from "node:path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -43375,7 +43526,7 @@ var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName(
 var harnessOf = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath9(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat11(path)).pipe(as2(undefined), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
-  const parent = dirname20(path);
+  const parent = dirname21(path);
   return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join46(real, basename12(path))));
 }))));
 var under = (base, real) => {
@@ -43435,7 +43586,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
     }
     const path = join46(root, file.path);
     yield* io(path, () => rm15(path, { force: true }));
-    yield* io(dirname20(path), () => rmdir3(dirname20(path))).pipe(ignore2);
+    yield* io(dirname21(path), () => rmdir3(dirname21(path))).pipe(ignore2);
     removed.push(file.path);
   }
   return { removed, kept };
@@ -45168,7 +45319,7 @@ var registerReminder = (pi, options) => {
     const sessionId = ctx.sessionManager.getSessionId();
     if (!isSessionId(sessionId))
       return;
-    return runPromise2(resolveState(resolve18(ctx.cwd), options.env, "peek", false).pipe(flatMap2(({ directory }) => idleReminder(directory, sessionId, 0)), orElseSucceed2(() => {
+    return runPromise2(resolveState(resolve18(ctx.cwd), options.env, "peek", false).pipe(flatMap2((tree) => stopReminder(tree, options.env, sessionId, 0)), orElseSucceed2(() => {
       return;
     }))).then((text) => {
       if (text === undefined || !ctx.isIdle() || ctx.hasPendingMessages() || !quiet())
