@@ -7,9 +7,9 @@ hooks {
     // hk restores a stash by comparing files in a table of lines by lines, which needs tens of
     // gigabytes for the generated bundles, and the stash takes files from whoever else is editing.
     stash = "none"
+    // No step sets `batch`: it starts one process per core, and each lint loads the whole project.
     steps {
       ["lint"] {
-        batch = true
         glob = List("**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx", "**/*.ts", "**/*.mts", "**/*.cts", "**/*.tsx")
         fix = new Command {
           argv = List("bun", "x", "--no-install", "mise", "run", "lint:fix", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")
@@ -23,7 +23,6 @@ hooks {
       }
       ["format"] {
         depends = "lint"
-        batch = true
         glob = "**/*"
         fix = new Command {
           argv = List("bun", "x", "--no-install", "mise", "run", "fmt", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")
