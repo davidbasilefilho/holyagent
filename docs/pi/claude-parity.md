@@ -86,7 +86,7 @@ A workflow is a script the root writes to run several specialists. It has the sa
 
 ## Skills
 
-Pi reads the same `SKILL.md` format ([skills.md L7][skills-spec]), so the Pi package carries the plugin's skills, in the wording for each model family: `catch-up`, `common-design`, `delivery`, `dev-server`, `documentation-lookup`, `gui-design`, `hillclimb`, `instruction-writing`, `methods`, `orchestration`, `state-mode` and `tui-design`. The plugin's `setup` skill is for Claude Code only.
+Pi reads the same `SKILL.md` format ([skills.md L7][skills-spec]), so the Pi package carries the plugin's skills, in the wording for each model family: `catch-up`, `common-design`, `delivery`, `dev-server`, `documentation-lookup`, `gui-design`, `hillclimb`, `instruction-writing`, `methods`, `orchestration`, `state-mode`, `t3code-design` and `tui-design`. The plugin's `setup` skill is for Claude Code only.
 
 ## Hooks
 
