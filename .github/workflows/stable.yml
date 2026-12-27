@@ -23,6 +23,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
 
   publish:
     needs: validation
@@ -33,6 +34,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      # The released version, which never has the legacy suffix package.json may have.
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +58,7 @@ jobs:
             (cd "packages/integrations/pi/$dist" && bun pm pack --destination "$RUNNER_TEMP")
           done
       - name: Publish package
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -61,6 +66,7 @@ jobs:
           version="$(jq -r .version package.json)"
           [[ "$version" =~ ^(0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))(-[1-9][0-9]*)?$ ]]
           tag="holyagent-${BASH_REMATCH[1]}"
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           # The standalone package first: a rerun accepts it when it is already published, while the
           # main package refuses an existing version, so it must be the last step that can fail.
           bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" latest "$tag"
@@ -79,23 +85,17 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Download published package
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: npm-package
-          path: ${{ runner.temp }}
+          path: packages
       - name: Tag and release
-        uses: ./.github/actions/tag-release
-      - name: Attach package
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          version="$(jq -r .version package.json)"
-          gh release upload "holyagent-$version" \
-            "$RUNNER_TEMP/holyagent-$version.tgz" \
-            "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" --clobber
+        uses: davidbasilefilho/worker-app/release@fde45190a9b501d9d9c4b93f72043a6f34bb846d # v0.3.0
+        with:
+          version: ${{ needs.publish.outputs.version }}
+          tag-prefix: holyagent-
+          name: HolyAgent
+          files: |
+            packages/holyagent-*.tgz
+            packages/pi-holyagent-skills-*.tgz

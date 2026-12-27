@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { checkMessage, checkTitle, SCOPES, TITLE_PATTERN } from "./commit-title.ts"
+import { checkMessage, checkTitle, SCOPES, TITLE_PAIRS } from "./commit-title.ts"
 
 const repoRoot = join(import.meta.dir, "..")
 const EXAMPLE = ":wrench: fix(setup): keep the recorded answers"
@@ -76,25 +76,6 @@ const refused = [
   "",
 ]
 
-const workflow = Bun.YAML.parse(
-  readFileSync(join(repoRoot, ".github/workflows/validation.yml"), "utf8"),
-) as {
-  jobs: Record<string, { steps?: Array<{ name?: string; run?: string }> }>
-}
-const step = workflow.jobs["branch-model"]?.steps?.find(
-  (candidate) => candidate.name === "Require a Conventional Commits title",
-)
-
-/**
- * Runs the branch-model step on `title` the way the workflow does, with the title in the
- * environment.
- */
-const runStep = (title: string) =>
-  $`bash -e -c ${step?.run ?? "exit 2"}`
-    .env({ ...process.env, PR_TITLE: title })
-    .quiet()
-    .nothrow()
-
 describe("the TypeScript check", () => {
   const accepts = (title: string) =>
     Effect.runSync(Effect.exit(checkTitle(title)))._tag === "Success"
@@ -107,16 +88,25 @@ describe("the TypeScript check", () => {
   })
 })
 
-describe("the branch-model step", () => {
-  test("holds the pattern of the TypeScript check", () => {
-    const held = /^\s*pattern='(.+)'$/m.exec(step?.run ?? "")?.[1]
-    expect(held).toBe(TITLE_PATTERN)
-  })
-
-  test("passes a title in the grammar and fails one outside it", async () => {
-    expect((await runStep(EXAMPLE)).exitCode).toBe(0)
-    expect((await runStep("fix: keep the recorded answers")).exitCode).toBe(1)
-  })
+test("the branch-model check accepts the same emoji and type pairs and the same scopes", () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync(join(repoRoot, ".github/workflows/validation.yml"), "utf8"),
+  ) as {
+    jobs: Record<string, { steps?: Array<{ uses?: string; with?: Record<string, string> }> }>
+  }
+  const inputs = workflow.jobs["branch-model"]?.steps?.find((step) =>
+    step.uses?.startsWith("davidbasilefilho/worker-app/check-pull-request@"),
+  )?.with
+  const words = (text = "") => text.split(/[\s,]+/).filter((word) => word !== "")
+  const pairs = (inputs?.["emojis"] ?? "")
+    .trim()
+    .split("\n")
+    .map((line) => {
+      const [emoji = "", ...types] = words(line)
+      return [emoji, types]
+    })
+  expect(Object.fromEntries(pairs)).toEqual(TITLE_PAIRS)
+  expect(words(inputs?.["scopes"])).toEqual(Object.keys(SCOPES))
 })
 
 describe("a commit message", () => {
