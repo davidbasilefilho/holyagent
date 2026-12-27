@@ -1864,7 +1864,9 @@ var openWatch = (directory) => sync3(() => {
   let wake;
   let watcher;
   try {
-    watcher = watch(directory, () => {
+    watcher = watch(directory, (event, name) => {
+      if (name !== null && (event !== "rename" || !(FILE.test(name) || WAITING.test(name))))
+        return;
       fired = true;
       wake?.();
     });
@@ -10757,7 +10759,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./1sw843sj.js"));
+var setupCommands = () => promise(() => import("./b0qn0qs7.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
