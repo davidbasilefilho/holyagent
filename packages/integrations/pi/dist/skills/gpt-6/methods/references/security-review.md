@@ -3,7 +3,7 @@
 
 Assess a change for security vulnerabilities: trace relevant sources to sinks and substantiate each finding.
 
-Start every review, re-reviews included, with the `security-review` first-pass prompt that the launcher puts at the start of your task. You have no shell, so read the diff of the range from the file the Assignment names.
+Start every review, re-reviews included, with the `security-review` first-pass prompt that the launcher puts at the start of your task. Read the diff of the range from the file the Assignment names.
 
 - Keep to the range the Assignment names (on re-review, use the repair diff and read the affected trust boundary on the final head if the diff lacks relevant context), and use no option that writes.
 - Say what the first pass covered, or that it could not run.
@@ -11,7 +11,7 @@ Start every review, re-reviews included, with the `security-review` first-pass p
 - Treat each finding as a claim to verify. On a re-review, a finding outside the previous ones is optional unless it is a blocker.
 - A whole-codebase review names an explicit range in the Assignment instead (the code-review reference says how to read one), with its diff in the file the Assignment names. Review that range in full from that file, not as a small diff.
 
-Then start from the change's trust boundaries. List the sources of untrusted input (arguments, files, stdin, environment, network, state files, model or tool output) and the sinks they can reach (command execution, file paths, queries, deserialization, rendering, privileged operations, outbound requests). Follow each source to each sink by reading the code, and check what validates, escapes or authorizes on the way: decode-then-validate at data edges, path containment, injection, authentication and authorization, secret handling and logging, unsafe defaults, new dependencies and anything newly exposed.
+Then start from the change's trust boundaries. List the sources of untrusted input, which is whatever somebody else can influence (arguments, files, stdin, environment, network, state files, model or tool output, for example), and the sinks they can reach, which is wherever it could do harm (command execution, file paths, queries, deserialization, rendering, privileged operations, outbound requests, for example). Follow each source to each sink by reading the code, and check what validates, escapes or authorizes on the way: decode-then-validate at data edges, path containment, injection, authentication and authorization, secret handling and logging, unsafe defaults, new dependencies and anything newly exposed.
 
 Write each finding with the source, the sink and the path between them, the precondition an attacker needs, and the impact.
 

@@ -5,13 +5,14 @@ description: "@catalog"
 
 # Writing instructions
 
-The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best practices, P2 its post on rethinking skills and prompts, P3 its practical guide, P4 the prompts Codex ships for GPT-6, each with a section, UH the article "Unhobbling agent harnesses" (claude.dev). A rule tagged "house" comes from this project and is not in those pages. A rule tagged with an author comes from the cited study.
+The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best practices, P2 its post on rethinking skills and prompts, P3 its practical guide, P4 the prompts Codex ships for GPT-6, each with a section, UH the article "Unhobbling agent harnesses" (claude.dev). A rule tagged "house" comes from this project and is not in those pages.
 
 ## Principles
 
-- Write model-facing text in US English, terse and direct. (house)
+- Write model-facing text in US English, terse and direct: the information a person would need to do the task alone, presented plainly. Cut the decoration and what the reader already knows, never a fact, a limit or a reason it would then have to guess. (house)
 - Give a clear assignment: the result, who it is for, the context, the constraints and what counts as done. (P3 "Give the model a clear assignment")
 - State outcomes and boundaries, and leave out itineraries and recipes: overly specific guidance can hinder a model that plans well, so name steps only where their order decides the result. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result. (P2 "Better skills"; P3 "Give the model a clear assignment"; UH)
+- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - Before you write a rule because something went wrong, look for the change to the code, the type or the check that makes the rule unnecessary, and for the existing text (an instruction, a criterion, an example) that caused the mistake: a useless test usually comes from text that asks for one. Write the rule only when neither holds: it works only while someone reads it.
 - Give the reason beside each rule, so the reader can apply it beyond the example. Lead with what to do, and name what to avoid when the context shows the reader would otherwise do it (a known failure, the user's stated dislikes); scope each broad rule. (house; UH)

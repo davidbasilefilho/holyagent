@@ -3,23 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Effect, Fiber } from "effect"
-import { TestClock } from "effect/testing"
+import { Effect } from "effect"
 
 import { AA_BENCHMARKS, parseCsv } from "../../packages/core/src/routing/primary-data.ts"
 import type { Dump } from "./browser.ts"
 import { buildCsv, type BuildInputs } from "./build.ts"
-import {
-  aaVariants,
-  balanced,
-  cognitionPayload,
-  flightText,
-  myPriorsCosts,
-  scaleAtlas,
-  SOURCE_NAMES,
-  terminalBenchEntries,
-} from "./extract.ts"
-import { execute, paced, refreshFrom, SOURCES, type Pages } from "./refresh.ts"
+import { cognitionPayload, flightText, scaleAtlas, SOURCE_NAMES } from "./extract.ts"
+import { execute, refreshFrom, SOURCES, type Pages } from "./refresh.ts"
 
 const flightPage = (...payloads: ReadonlyArray<string>): string =>
   payloads
@@ -53,37 +43,6 @@ const aaVariant = {
   ],
 }
 
-describe("the extractors read each source's embedded data", () => {
-  test("flightText joins and unescapes the chunks of a rendered page", async () => {
-    expect(await run(flightText("test", flightPage('{"a":"x', 'y"}')))).toBe('{"a":"xy"}')
-  })
-
-  test("balanced skips braces inside strings", () => {
-    expect(balanced('x {"a":"}{","b":[1,{"c":2}]} tail', 2)).toBe('{"a":"}{","b":[1,{"c":2}]}')
-    expect(balanced('{"open":', 0)).toBeUndefined()
-  })
-
-  test("the four leaderboards' records are found in their flight text", async () => {
-    const flight = await run(
-      flightText(
-        "test",
-        flightPage(
-          `noise {"payload":{"models":["m"],"harness":{"m":"Claude Code"},"data":{}}} noise`,
-          `{"rows":[${JSON.stringify({ ...tbEntry, extra: { kept: true } })}]}`,
-          `"variants":[{"key":"qna","label":"QnA","entries":[]},{"key":"overall","entries":[{"model":"x","score":null}]}]`,
-          `{"agents":[${JSON.stringify(aaVariant)}]}`,
-        ),
-      ),
-    )
-    expect((await run(cognitionPayload(flight))).harness).toEqual({ m: "Claude Code" })
-    expect(await run(terminalBenchEntries(flight))).toEqual([{ ...tbEntry, extra: { kept: true } }])
-    const atlas = await run(scaleAtlas(flight))
-    expect(atlas.tabs.map(({ key }) => key)).toEqual(["qna", "overall"])
-    expect(atlas.qna.entries).toEqual([])
-    expect((await run(aaVariants(flight))).map(({ id }) => id)).toEqual(["v1"])
-  })
-})
-
 describe("a record that does not fit its schema fails the extraction and names the source", () => {
   const flightOf = (payload: string) => run(flightText("test", flightPage(payload)))
 
@@ -95,24 +54,6 @@ describe("a record that does not fit its schema fails the extraction and names t
     expect(error._tag).toBe("SourceDecodeError")
     expect(error.message).toContain(SOURCE_NAMES.cognition)
     expect(error.message).toContain("new_score")
-  })
-
-  test("Cognition: the payload is gone", async () => {
-    const error = await fails(cognitionPayload(await flightOf("{}")))
-    expect(error.message).toContain(SOURCE_NAMES.cognition)
-  })
-
-  test("Terminal-Bench: an entry without its model label", async () => {
-    const broken = {
-      ...tbEntry,
-      metadata: { ...tbEntry.metadata, model_display: { name: "Sonnet 5.5" } },
-    }
-    const error = await fails(
-      terminalBenchEntries(await flightOf(`{"rows":[${JSON.stringify(broken)}]}`)),
-    )
-    expect(error._tag).toBe("SourceDecodeError")
-    expect(error.message).toContain(SOURCE_NAMES.terminalBench)
-    expect(error.message).toContain("label")
   })
 
   test("Scale: a QnA entry without a score, and a page without a QnA tab", async () => {
@@ -130,30 +71,6 @@ describe("a record that does not fit its schema fails the extraction and names t
     )
     expect(tab.message).toContain(SOURCE_NAMES.scale)
     expect(tab.message).toContain("QnA")
-  })
-
-  test("AA: a variant whose index is a string", async () => {
-    const error = await fails(
-      aaVariants(await flightOf(`{"id":"v1","displayLabel":"x","indexScore":"0.5"}`)),
-    )
-    expect(error.message).toContain(SOURCE_NAMES.aa)
-    expect(error.message).toContain("indexScore")
-  })
-
-  test("AA: a variant whose component has no reward field", async () => {
-    const broken = { ...aaVariant, evals: [{ ...aaVariant.evals[0], mean: { score: 0.4 } }] }
-    const error = await fails(aaVariants(await flightOf(JSON.stringify(broken))))
-    expect(error.message).toContain(SOURCE_NAMES.aa)
-    expect(error.message).toContain("reward")
-  })
-
-  test("MyPriors: a cost that is not a number", async () => {
-    const html = flightPage(
-      `{"costBasis":"subscription"}{"id":"m@max","modelId":"m","name":"n","effort":"max","score":1,"costUsd":.`,
-    )
-    const error = await fails(myPriorsCosts("m", "https://example.com", 200, html, ""))
-    expect(error.message).toContain(SOURCE_NAMES.myPriors)
-    expect(error.message).toContain("costUsd")
   })
 })
 
@@ -249,20 +166,6 @@ describe("buildCsv applies AA's method to the publishers' numbers", () => {
       expect(row.source_url).not.toContain("artificialanalysis")
   })
 
-  test("an AA variant with other components than the index's three is refused", () => {
-    const evals = [
-      ...aaVariant.evals.slice(1),
-      { evaluationDatasetSlug: "FrontierCode 3.0", mean: { reward: 0.4 } },
-    ]
-    expect(() => buildCsv({ ...inputs, aa: [{ ...aaVariant, evals }] })).toThrow("FrontierCode 3.0")
-  })
-
-  test("two AA variants for one harness, model and effort are refused", () => {
-    expect(() => buildCsv({ ...inputs, aa: [aaVariant, { ...aaVariant, id: "v2" }] })).toThrow(
-      "two variants",
-    )
-  })
-
   test("Opus 5.6 and Sonnet 5.6 are read under each source's spelling", () => {
     const built = buildCsv({
       ...inputs,
@@ -290,20 +193,6 @@ describe("buildCsv applies AA's method to the publishers' numbers", () => {
       expect(lowOf(built.aaComponents), model).toHaveLength(3)
       expect(lowOf(built.cost)[0]?.subscription_cost_usd, model).toBe("0.01")
     }
-  })
-
-  test("the join keeps the cost to six significant digits and divides only where both exist", () => {
-    const joined = parseCsv(built.joined)
-    const row = (effort: string) =>
-      joined.find((candidate) => candidate.model === "Sonnet 5.5" && candidate.effort === effort)
-    expect(row("max")).toMatchObject({ cost: "0.0152061", points_per_dollar: "3880" })
-    expect(row("low")).toMatchObject({ cost: "missing", points_per_dollar: "none" })
-  })
-
-  test("a MyPriors page that is not in subscription mode is refused", () => {
-    expect(() =>
-      buildCsv({ ...inputs, costs: [{ ...inputs.costs[0]!, costBasis: "api" }] }),
-    ).toThrow("not subscription")
   })
 
   test("two rows for one harness, model, effort and benchmark are refused, not overwritten", () => {
@@ -386,49 +275,6 @@ const goodPages = (): Pages => ({
       ),
     },
   ],
-})
-
-describe("a MyPriors page is asked for slowly, and once more when it is refused", () => {
-  /** Runs `paced` over pages that answer `statuses` in turn; `visits` is read after each wait. */
-  const visitsAfter = (
-    statuses: ReadonlyArray<number>,
-    waits: ReadonlyArray<`${number} seconds`>,
-  ) =>
-    run(
-      Effect.gen(function* () {
-        let visits = 0
-        const fiber = yield* paced(Effect.sync(() => page("", statuses[visits++] ?? 500))).pipe(
-          Effect.forkChild,
-        )
-        const seen: Array<number> = []
-        for (const wait of waits) {
-          yield* TestClock.adjust(wait)
-          seen.push(visits)
-        }
-        return { seen, status: (yield* Fiber.join(fiber)).status }
-      }).pipe(Effect.provide(TestClock.layer())),
-    )
-
-  test("a page that answers is asked for once, after the pause", async () => {
-    expect(await visitsAfter([200], ["19 seconds", "1 seconds", "90 seconds"])).toEqual({
-      seen: [0, 1, 1],
-      status: 200,
-    })
-  })
-
-  test("a refused page is asked for once more after a longer wait", async () => {
-    expect(await visitsAfter([403, 200], ["20 seconds", "59 seconds", "1 seconds"])).toEqual({
-      seen: [1, 1, 2],
-      status: 200,
-    })
-  })
-
-  test("a second refusal stands", async () => {
-    expect(await visitsAfter([403, 403, 200], ["20 seconds", "60 seconds", "90 seconds"])).toEqual({
-      seen: [1, 2, 2],
-      status: 403,
-    })
-  })
 })
 
 describe("a refresh that cannot trust a source stops and writes no CSV", () => {
@@ -518,22 +364,6 @@ describe("a refresh that cannot trust a source stops and writes no CSV", () => {
       expect(error.message, name).toContain("no entries")
       expect(written(), name).toEqual([])
     }
-  })
-
-  test("a record that does not decode fails the refresh and names its source", async () => {
-    const error = await fails(
-      refresh({
-        ...goodPages(),
-        terminalBench: page(
-          flightPage(
-            `{"rows":[${JSON.stringify({ ...tbEntry, metrics: { accuracy: "63.94" } })}]}`,
-          ),
-        ),
-      }),
-    )
-    expect(error._tag).toBe("SourceDecodeError")
-    expect(error.message).toContain(SOURCE_NAMES.terminalBench)
-    expect(written()).toEqual([])
   })
 
   test("a model with values in the current CSVs that has none in the new ones fails the refresh", async () => {

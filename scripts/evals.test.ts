@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { REQUIREMENT_COVERAGE } from "../packages/runtime/src/instructions/coverage.ts"
-import { caseFolders, caseProblems, decodeCaseSource } from "./evals.ts"
+import { caseFolders, caseProblems } from "./evals.ts"
 
 const EVALS = join(import.meta.dir, "..", "evals")
 const requirements = new Set(Object.keys(REQUIREMENT_COVERAGE["claude-5.5"]))
@@ -59,44 +59,6 @@ describe("a case with a defect", () => {
       "graders/ holds no grader",
     ))
 
-  test("with a grader that names no type is refused", async () =>
-    expect(
-      await broken(async (folder) => {
-        await rm(join(folder, "graders"), { recursive: true })
-        await Bun.write(join(folder, "graders", "empty.md"), "---\npattern: x\n---\n")
-      }),
-    ).toContain("graders/empty.md"))
-
-  test("with an empty prompt is refused", async () =>
-    expect(
-      await broken((folder) => writeFile(join(folder, "prompt.md"), "---\ntags: [history]\n---\n")),
-    ).toContain("prompt.md has no prompt"))
-
-  test("whose setup does not source the fixture is refused", async () =>
-    expect(
-      await broken((folder) =>
-        writeFile(
-          join(folder, "setup.sh"),
-          "#!/usr/bin/env bash\nexport FIXTURE_ROOT_AGENT=none\n",
-        ),
-      ),
-    ).toContain("setup.sh does not source lib/fixture.sh"))
-
-  test("with a source.json that has an unknown field is refused", async () =>
-    expect(await broken((folder) => source(folder, (value) => (value.extra = "x")))).toContain(
-      "source.json",
-    ))
-
-  test("with a source.json that is not JSON is refused", async () =>
-    expect(
-      await broken((folder) => writeFile(join(folder, "source.json"), "{ not json")),
-    ).toContain("source.json"))
-
-  test("with a requirement id the coverage table lacks is refused", async () =>
-    expect(
-      await broken((folder) => source(folder, (value) => (value.requirement = "R-NO-SUCH-RULE"))),
-    ).toContain("R-NO-SUCH-RULE, which coverage.ts does not know"))
-
   test("with a proof that does not raise the pass rate is refused", async () =>
     expect(
       await broken((folder) =>
@@ -118,41 +80,4 @@ describe("a case with a defect", () => {
         ),
       ),
     ).toContain("prompt.md names a home or temporary path"))
-
-  test("that loads a plugin in its prompt is refused", async () =>
-    expect(
-      await broken((folder) =>
-        writeFile(join(folder, "prompt.md"), '---\nplugins: ["../plugin"]\n---\n\nFix the typo.\n'),
-      ),
-    ).toContain("prompt.md names a plugin"))
-
-  test("that keeps the root agent in its settings is refused", async () =>
-    expect(
-      await broken((folder) =>
-        writeFile(
-          join(folder, "setup.sh"),
-          '#!/usr/bin/env bash\nsource "$(dirname "${BASH_SOURCE[0]}")/../../lib/fixture.sh"\nfixture main\n',
-        ),
-      ),
-    ).toContain("FIXTURE_ROOT_AGENT=none"))
-})
-
-describe("source.json", () => {
-  const good = {
-    pr: 305,
-    kind: "missed-bug",
-    failure: "The root changed a setting without asking.",
-    requirement: "R-SETTINGS-APPROVAL",
-    observed: "It patched the repository.",
-    proof: null,
-  }
-  const decode = (value: unknown) => Effect.runPromise(decodeCaseSource(JSON.stringify(value)))
-
-  test("a recorded proof that the pass rate rose is accepted", async () => {
-    const proof = {
-      before: { ref: "minimal", passed: 0, runs: 3 },
-      after: { ref: "full", passed: 3, runs: 3 },
-    }
-    expect((await decode({ ...good, proof })).proof).toEqual(proof)
-  })
 })

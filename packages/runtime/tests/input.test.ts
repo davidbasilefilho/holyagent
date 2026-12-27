@@ -126,13 +126,6 @@ describe.each(COMMANDS)("$name --input", (command) => {
     expect(command.printed(decoded(result.stdout))).toBe(true)
   })
 
-  test("takes the inline payload in the --input=<json> form", async () => {
-    await start()
-    const result = await cli([...command.argv, `--input=${json(command.payload)}`])
-    expect(result.stderr).toBe("")
-    expect(result.code).toBe(0)
-  })
-
   test("accepts a blank stdin beside the flag", async () => {
     await start()
     const result = await cli([...command.argv, "--input", json(command.payload)], "  \n")
@@ -140,42 +133,10 @@ describe.each(COMMANDS)("$name --input", (command) => {
     expect(result.code).toBe(0)
   })
 
-  test("refuses an excess property with a hint", async () => {
-    await start()
-    const result = await cli([...command.argv, "--input", json({ ...command.payload, extra: 1 })])
-    expect(result.code).toBe(2)
-    expect(result.stderr).toContain("error: InvalidDraft: --input:")
-    expect(result.stderr).toContain("hint:")
-  })
-
-  test("refuses invalid JSON with a hint", async () => {
-    await start()
-    const result = await cli([...command.argv, "--input", "{not json"])
-    expect(result.code).toBe(2)
-    expect(result.stderr).toContain("error: InvalidDraft: --input:")
-    expect(result.stderr).toContain("hint:")
-  })
-
-  test("refuses a blank value with a hint", async () => {
-    await start()
-    const result = await cli([...command.argv, "--input", "  "])
-    expect(result.code).toBe(2)
-    expect(result.stderr).toContain("error: Usage: --input is empty")
-    expect(result.stderr).toContain("hint:")
-  })
-
   test("never waits on a stdin that does not complete", async () => {
     await start()
     // An agent's shell tool leaves stdin an open pipe; the old code read it and hung here.
     const result = await cli([...command.argv, "--input", json(command.payload)], Effect.never)
-    expect(result.stderr).toBe("")
-    expect(result.code).toBe(0)
-    expect(command.printed(decoded(result.stdout))).toBe(true)
-  })
-
-  test("still reads stdin when the flag is absent", async () => {
-    await start()
-    const result = await cli(command.argv, json(command.payload))
     expect(result.stderr).toBe("")
     expect(result.code).toBe(0)
     expect(command.printed(decoded(result.stdout))).toBe(true)

@@ -1,7 +1,13 @@
 import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
-import { Comparison, isAhead, movedDevHead } from "./dev-head.ts"
+import {
+  Comparison,
+  isAhead,
+  movedDevHead,
+  PrereleaseChannel,
+  prereleaseChannel,
+} from "./dev-head.ts"
 import { requestGitHub } from "./github-request.ts"
 import { verifyDevPublication } from "./verify-dev-publication.ts"
 
@@ -23,12 +29,17 @@ const RegistryVersion = open({
 })
 const RegistryError = open({ error: open({ code: Schema.Literal("E404") }) })
 const GitObject = open({ object: open({ type: Schema.String, sha: Schema.String }) })
-const DevHead = open({
-  name: Schema.Literal("dev"),
+const BranchHead = open({
+  name: PrereleaseChannel,
   protected: Schema.Literal(true),
   commit: open({ sha: Schema.String }),
 })
-const DevTag = open({ dev: Schema.optionalKey(Schema.String) })
+const ChannelTags = open({
+  dev: Schema.optionalKey(Schema.String),
+  next: Schema.optionalKey(Schema.String),
+})
+const isPrereleaseChannel = Schema.is(PrereleaseChannel)
+
 /**
  * Fifteen-second npm dev channel readbacks after an accepted publish. npm made staged versions
  * public 2.5 to 5.5 minutes after the publish step began, so 17 attempts (4.25 minutes) failed two
@@ -46,7 +57,7 @@ export const MAIN_PACKAGE_DIRECTORY = "packages/integrations/pi/dist"
  */
 export const STANDALONE_PACKAGE_DIRECTORY = "packages/integrations/pi/dist-standalone"
 
-/** The two packages one run publishes to the dev channel, always with the same version. */
+/** The two packages one run publishes to a prerelease channel, always with the same version. */
 const DEV_CHANNEL_PACKAGES = ["pi-holyagent-skills", "holyagent"] as const
 
 const PACKAGE_DIRECTORIES: ReadonlyArray<string> = [
@@ -158,13 +169,18 @@ export const preflightTag = (
     }
   })
 
+/** The channel of the run's version, which is also the protected branch it was built from. */
+const channelOf = (context: TagContext) => prereleaseChannel(context.tag.slice("holyagent-".length))
+
 const readProtectedDev = (
   context: TagContext,
   request: (url: string, init: RequestInit) => Promise<Response>,
 ) =>
   Effect.tryPromise({
     try: async (): Promise<unknown> => {
-      const response = await requestGitHub(context.repository, "/branches/dev", {
+      const branch = channelOf(context)
+      if (branch === undefined) throw new Error("Not a prerelease")
+      const response = await requestGitHub(context.repository, `/branches/${branch}`, {
         token: context.token,
         timeout: 10000,
         fetch: request,
@@ -172,14 +188,15 @@ const readProtectedDev = (
       if (!response.ok) throw new Error("Branch lookup failed")
       return response.json()
     },
-    catch: () => new PublishError({ detail: "Could not confirm the current protected dev head" }),
+    catch: () =>
+      new PublishError({ detail: "Could not confirm the current protected branch head" }),
   }).pipe(
-    Effect.flatMap((input) => decode(DevHead, input)),
+    Effect.flatMap((input) => decode(BranchHead, input)),
     Effect.map(({ commit }) => commit.sha),
   )
 
 const headMoved = () =>
-  new PublishError({ detail: "The dev head moved; this build may not set the dev channel" })
+  new PublishError({ detail: "The branch head moved; this build may not set its channel" })
 
 // GitHub compares base...head: "ahead" means the head contains the base and adds commits to it.
 const descendsFrom = (
@@ -245,9 +262,10 @@ const beforeDevWrite = (
     ),
   )
 
-/** Read the public dev channel without permitting a registry write. */
+/** Read the version a prerelease channel serves without permitting a registry write. */
 export const readDevChannel = (
   name: string,
+  channel: PrereleaseChannel,
   request: (url: string, init: RequestInit) => Promise<Response>,
 ) =>
   Effect.tryPromise({
@@ -265,25 +283,25 @@ export const readDevChannel = (
       return response.json()
     },
     catch: (cause) =>
-      new PublishError({ detail: `npm dev channel readback failed: ${String(cause)}` }),
+      new PublishError({ detail: `npm ${channel} channel readback failed: ${String(cause)}` }),
   }).pipe(
-    Effect.flatMap((input) => decode(DevTag, input)),
-    Effect.map(({ dev }) => dev),
+    Effect.flatMap((input) => decode(ChannelTags, input)),
+    Effect.map((tags) => tags[channel]),
   )
 
 // A dev version carries its commit's UTC time (capture group 3), so it orders the dev builds.
 const DEV_VERSION =
-  /^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)-dev\.(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\.(?:[01]\d|2[0-3])-[0-5]\d-[0-5]\d)\.g[a-f0-9]{7}$/
+  /^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)-(?:dev|next)\.(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\.(?:[01]\d|2[0-3])-[0-5]\d-[0-5]\d)\.g[a-f0-9]{7}$/
 
 const isDevArtifact = (name: string, version: string, tag: string, context: TagContext) =>
-  tag === "dev" &&
+  tag === prereleaseChannel(version) &&
   name === "holyagent" &&
   context.repository === "davidbasilefilho/holyagent" &&
   context.tag === `holyagent-${version}` &&
   DEV_VERSION.test(version) &&
   version.endsWith(`.g${context.commit.slice(0, 7)}`)
 
-/** Whether `channel` is a dev build made after `version`, which the dev channel cannot go back to. */
+/** Whether `channel` holds a build made after `version`, which the channel cannot go back to. */
 const isNewerDev = (channel: string | undefined, version: string) => {
   const stamp = channel === undefined ? undefined : DEV_VERSION.exec(channel)?.[3]
   const own = DEV_VERSION.exec(version)?.[3]
@@ -335,16 +353,19 @@ const observeDevPublication = (
 ) =>
   Effect.gen(function* () {
     const expected = { repository: context.repository, commit: context.commit, version }
+    const name = prereleaseChannel(version)
+    if (name === undefined)
+      return yield* new PublishError({ detail: `${version} is not a prerelease of dev or next` })
     for (let attempt = 0; attempt < readbackAttempts; attempt++) {
       if (attempt > 0) yield* waitForReadback
       const head = yield* movedDescendant(context, request)
-      const channel = yield* readDevChannel("holyagent", request)
+      const channel = yield* readDevChannel("holyagent", name, request)
       if (channel !== version) {
         // A newer head's run waits for this one, so the channel can still reach this version; once
         // a build made after it holds the channel, this version never will.
         if (head !== undefined && isNewerDev(channel, version))
           return yield* new PublishError({
-            detail: `The npm dev channel already holds ${channel}, made after ${version}; the dev head moved to ${head}, so this build may not set the dev channel`,
+            detail: `The npm ${name} channel already holds ${channel}, made after ${version}; the ${name} head moved to ${head}, so this build may not set the channel`,
           })
         continue
       }
@@ -367,15 +388,15 @@ const observeDevPublication = (
           signal: AbortSignal.timeout(10000),
         }),
       )
-      if ((yield* readDevChannel("holyagent", request)) !== version)
+      if ((yield* readDevChannel("holyagent", name, request)) !== version)
         return yield* new PublishError({
-          detail: `The npm dev channel moved during verification of ${version}`,
+          detail: `The npm ${name} channel moved during verification of ${version}`,
         })
       yield* currentProtectedDev(context, request)
       return
     }
     return yield* new PublishError({
-      detail: `Existing holyagent@${version} was not confirmed on the npm dev channel with trusted provenance within the readback window`,
+      detail: `Existing holyagent@${version} was not confirmed on the npm ${name} channel with trusted provenance within the readback window`,
     })
   })
 
@@ -444,6 +465,8 @@ export const publishArtifact = (
         detail:
           "Package repository metadata does not match the provenance repository and package directory",
       })
+    if (isPrereleaseChannel(tag) && channelOf(context) !== tag)
+      return yield* new PublishError({ detail: `${context.tag} is not a build of ${tag}` })
     yield* preflightTag(context, request)
     const spec = `${manifest.name}@${manifest.version}`
     const standalone = manifest.repository.directory === STANDALONE_PACKAGE_DIRECTORY
@@ -457,7 +480,7 @@ export const publishArtifact = (
         return yield* new PublishError({
           detail: `Registry lookup failed: ${lookup.stderr || lookup.stdout}`,
         })
-      if (tag === "dev")
+      if (isPrereleaseChannel(tag))
         yield* afterWrite ? currentProtectedDev(context, request) : beforeDevWrite(context, request)
       const published = yield* run([
         "publish",
@@ -465,7 +488,7 @@ export const publishArtifact = (
         "--tag",
         tag,
         "--provenance",
-        ...(tag === "dev" ? ["--ignore-scripts"] : []),
+        ...(isPrereleaseChannel(tag) ? ["--ignore-scripts"] : []),
       ])
       if (published.exitCode !== 0) {
         // An earlier attempt staged this version, so this call wrote nothing.
@@ -490,13 +513,13 @@ export const publishArtifact = (
       }
       // The main package is published right after this one and waits for both, so the run waits for
       // npm once.
-      if (tag === "dev" && !standalone) {
+      if (isPrereleaseChannel(tag) && !standalone) {
         const postcheck = currentProtectedDev(context, request).pipe(
           Effect.mapError(
             () =>
               new PublishError({
                 detail:
-                  "npm publish already succeeded but the protected dev head could not be reconfirmed; inspect before retrying",
+                  "npm publish already succeeded but the protected branch head could not be reconfirmed; inspect before retrying",
               }),
           ),
         )
@@ -506,7 +529,7 @@ export const publishArtifact = (
             yield* postcheck
           }
           const visible = yield* Effect.forEach(DEV_CHANNEL_PACKAGES, (name) =>
-            readDevChannel(name, request),
+            readDevChannel(name, tag, request),
           ).pipe(Effect.option)
           if (
             visible._tag === "Some" &&
@@ -518,7 +541,7 @@ export const publishArtifact = (
         }
         return yield* new PublishError({
           detail:
-            "npm publish already succeeded but dev was not confirmed within the readback window; inspect before retrying",
+            "npm publish already succeeded but the channel was not confirmed within the readback window; inspect before retrying",
         })
       }
       return true
@@ -569,7 +592,7 @@ const appendOutput = (output: string | undefined, line: string, what: string) =>
  */
 export const reportSuperseded = (error: Superseded, output: string | undefined) =>
   Console.log(
-    `::notice::The protected dev head moved to ${error.head}; this run publishes nothing and the newer run publishes dev`,
+    `::notice::The protected branch head moved to ${error.head}; this run publishes nothing and the newer run publishes its channel`,
   ).pipe(Effect.andThen(appendOutput(output, "superseded=true", "the superseded run")))
 
 /**

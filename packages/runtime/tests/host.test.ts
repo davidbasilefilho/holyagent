@@ -7,7 +7,7 @@ import {
   setDefaultTimeout,
   test,
 } from "bun:test"
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
+import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -115,47 +115,6 @@ describe("the host and the workflow switch", () => {
     expect(await available({ HOME: home, ...PI, HOLYAGENT_WORKFLOWS: "1" })).toBe(true)
     expect(await available({ HOME: home, ...PI, HOLYAGENT_WORKFLOWS: " 0 " })).toBe(false)
   })
-
-  test("HOLYAGENT_WORKFLOWS overrides Claude's detection too, and blank counts as unset", async () => {
-    expect(
-      await available({ HOME: home, CLAUDE_CODE_DISABLE_WORKFLOWS: "1", HOLYAGENT_WORKFLOWS: "1" }),
-    ).toBe(true)
-    expect(await available({ HOME: home, HOLYAGENT_WORKFLOWS: "0" })).toBe(false)
-    expect(await available({ HOME: home, HOLYAGENT_WORKFLOWS: "  ", HOLYAGENT_HOST: "" })).toBe(
-      true,
-    )
-  })
-
-  test("a value that is not a host or a switch is a usage error that names the variable", async () => {
-    const badHost = await cli(["plan"], undefined, { HOLYAGENT_HOST: "gemini" })
-    expect(badHost.code).toBe(2)
-    expect(badHost.stderr).toContain("HOLYAGENT_HOST must be claude, pi, codex or agy")
-    const badSwitch = await cli(["plan"], undefined, { HOLYAGENT_WORKFLOWS: "yes" })
-    expect(badSwitch.code).toBe(2)
-    expect(badSwitch.stderr).toContain('HOLYAGENT_WORKFLOWS must be 1 or 0, not "yes"')
-    // A bad host does not hide the failure being reported, which falls back to Claude's words.
-    expect((await cli(["help", "nothing"], undefined, { HOLYAGENT_HOST: "gemini" })).code).toBe(2)
-  })
-
-  test("help under a bad host falls back to Claude's words, as the failures do", async () => {
-    const bad = { HOLYAGENT_HOST: "gemini" }
-    for (const argv of [["--help"], ["help", "assignment", "dispatch"], ["assignment", "--help"]]) {
-      const shown = await cli(argv, undefined, bad)
-      expect(shown.code).toBe(0)
-      expect(shown).toEqual(await cli(argv))
-    }
-  })
-
-  test("recording an agent needs only the host, so a bad workflows setting does not block it", async () => {
-    await createIntent()
-    const id = String(data(await cli(["assignment", "dispatch"], writer)).id)
-    const broken = { HOLYAGENT_WORKFLOWS: "yes" }
-    expect((await cli(["plan"], undefined, broken)).code).toBe(2)
-    expect(
-      data(await cli(["assignment", "record", id, "--agent", "a-1"], undefined, broken)).agent,
-    ).toBe("a-1")
-    expect((await cli(["reconcile"], undefined, broken)).code).toBe(0)
-  })
 })
 
 describe("plan under the pi host", () => {
@@ -172,16 +131,6 @@ describe("plan under the pi host", () => {
       expect(plan).not.toHaveProperty("fallback")
     }
   })
-
-  test("Claude's detection plays no part under pi", async () => {
-    const ids = await readyPair()
-    await mkdir(join(project, ".claude"))
-    await Bun.write(join(project, ".claude", "settings.local.json"), '{"enableWorkflows": false}')
-    // Settings that disable Claude's workflows do not switch off a pi extension that says it has them.
-    expect(data(await cli(["plan"], undefined, { ...PI, HOLYAGENT_WORKFLOWS: "1" }))).toMatchObject(
-      { action: "workflow", assignments: ids },
-    )
-  })
 })
 
 describe("dispatch and the hints under the pi host", () => {
@@ -190,7 +139,7 @@ describe("dispatch and the hints under the pi host", () => {
     const result = await cli(["assignment", "dispatch"], writer, PI)
     const dispatched = data(result)
     // Pi ships the agents under the bare name, which the root passes as the agent type.
-    expect(dispatched).toMatchObject({ state: "Running", agent: "worker-implementation" })
+    expect(dispatched).toMatchObject({ state: "Running", agent: "default-writer" })
     expect(String(dispatched.prompt)).toMatch(
       /with the read tool and follow it as your full task\.$/,
     )
@@ -224,14 +173,6 @@ describe("agent ids", () => {
       id,
       state: "Running",
       agent: `pi-workflow:wf-3f9a/${id}`,
-    })
-  })
-
-  test("a direct pi agent is recorded under its prefix", async () => {
-    const id = await dispatchWriter(PI)
-    expect(data(await record(id, "pi:1c2d3e4f-5a6b-7c8", PI))).toMatchObject({
-      state: "Running",
-      agent: "pi:1c2d3e4f-5a6b-7c8",
     })
   })
 

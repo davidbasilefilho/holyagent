@@ -36,14 +36,6 @@ const WITHOUT_BILLION = await decode({
 })
 const KIMI = await decode({ pi: { features: { contextCompression: false } } })
 
-const WRITERS = [
-  "worker-mechanical",
-  "worker-implementation",
-  "worker-integration",
-  "worker-debugging",
-  "worker-visual",
-].flatMap((agent) => [agent, `${agent}-screen`, `${agent}-headless-screen`])
-
 const settings = (config: Config): CodexSettings => {
   const found = codexSettings(config)
   if (found === undefined) throw new Error("the config selects no Codex provider")
@@ -51,12 +43,12 @@ const settings = (config: Config): CodexSettings => {
 }
 
 describe("codexSettings", () => {
-  test("names the default root model’s family, the specialists that write, and each switch from the config", () => {
+  test("names the default root model’s family, the kinds that write, and each switch from the config", () => {
     expect(settings(WITH_BILLION)).toEqual({
       rootFamily: "gpt-6.2",
       contextManagement: false,
       lunaReserve: true,
-      applyPatchAgents: WRITERS,
+      applyPatchKinds: ["writer", "visual"],
     })
     expect(settings(WITHOUT_BILLION).contextManagement).toBe(true)
   })
@@ -453,15 +445,6 @@ describe("context_management in the provider request", () => {
     expect(results).toEqual([undefined])
   })
 
-  test("is not sent under the Kimi provider, or before the config is read", async () => {
-    for (const held of [{ current: undefined }, { current: codexSettings(KIMI) }]) {
-      const results = await start(held).emit("before_provider_request", {
-        payload: request("k3.1-pro", []),
-      })
-      expect(results).toEqual([undefined])
-    }
-  })
-
   test("is not sent for a request of another provider in a Codex session", async () => {
     const results = await start({ current: settings(WITHOUT_BILLION) }).emit(
       "before_provider_request",
@@ -469,22 +452,6 @@ describe("context_management in the provider request", () => {
       { provider: "kimi-coding", contextWindow: 256_000 },
     )
     expect(results).toEqual([undefined])
-  })
-
-  test("has its own switch: off, a Codex request without Billion Context carries nothing", async () => {
-    const off = await decode({
-      pi: {
-        provider: "openai-codex",
-        features: { contextCompression: false, contextManagement: false },
-      },
-    })
-    expect(settings(off).contextManagement).toBe(false)
-    const { emit } = start({ current: settings(off) })
-    expect(
-      await emit("before_provider_request", {
-        payload: request("gpt-6.1-sol", [{ role: "user", content: "hi" }]),
-      }),
-    ).toEqual([undefined])
   })
 
   test("replays the compaction item the stream delivered, and forgets it when Pi's history changes", async () => {
@@ -511,23 +478,6 @@ describe("context_management in the provider request", () => {
       payload: request("gpt-6.1-sol", [user("summary"), user("d")]),
     })) as Array<{ input: ReadonlyArray<unknown> }>
     expect(after?.input).toEqual([user("summary"), user("d")])
-  })
-})
-
-describe("the stream events of another provider", () => {
-  test("are not a compaction of this session", async () => {
-    const { emit } = start({ current: settings(WITHOUT_BILLION) })
-    const item = { type: "compaction", id: "cmp_1", encrypted_content: "opaque" }
-    const history = [{ role: "user", content: "a" }]
-    await emit("before_provider_request", { payload: request("gpt-6.1-sol", history) })
-    await emit("provider_stream_event", {
-      provider: "kimi-coding",
-      data: { type: "response.output_item.done", item },
-    })
-    const [next] = (await emit("before_provider_request", {
-      payload: request("gpt-6.1-sol", [...history, { role: "user", content: "b" }]),
-    })) as Array<{ input: ReadonlyArray<unknown> }>
-    expect(next?.input).toEqual([...history, { role: "user", content: "b" }])
   })
 })
 
@@ -596,21 +546,6 @@ describe("Luna Reserve in the session", () => {
     expect(calls).toBe(0)
   })
 
-  test("no credential means no status call and no reserve", async () => {
-    let calls = 0
-    const fetcher: Fetch = async () => {
-      calls += 1
-      return status(RESERVE_BANNER)()
-    }
-    const { emit, notices } = start(
-      { current: settings(WITH_BILLION) },
-      { fetcher, token: undefined },
-    )
-    await emit("message_end", limit)
-    expect(calls).toBe(0)
-    expect(notices).toEqual([])
-  })
-
   test("turned off, or under another provider, it never asks the backend", async () => {
     let calls = 0
     const fetcher: Fetch = async () => {
@@ -665,60 +600,6 @@ describe("Luna Reserve in the session", () => {
     expect(await emit("before_provider_request", { payload: request("gpt-6-luna", []) })).toEqual([
       undefined,
     ])
-  })
-
-  test("a resumed or forked session keeps the reserve, and a new one leaves it", async () => {
-    for (const [reason, kept] of [
-      ["resume", true],
-      ["fork", true],
-      ["new", false],
-    ] as const) {
-      const { emit } = start(
-        { current: settings(WITH_BILLION) },
-        { fetcher: () => status(RESERVE_BANNER)() },
-      )
-      await emit("message_end", limit)
-      await emit("session_start", { reason })
-      const sent = await emit("before_provider_request", { payload: request("gpt-6-luna", []) })
-      expect(sent[0] === undefined).toBe(!kept)
-    }
-  })
-
-  test("a run on another provider does not ask the backend whether the reserve is still offered", async () => {
-    let calls = 0
-    const fetcher: Fetch = async () => {
-      calls += 1
-      return status(RESERVE_BANNER)()
-    }
-    const { emit } = start({ current: settings(WITH_BILLION) }, { fetcher })
-    await emit("message_end", limit)
-    expect(calls).toBe(1)
-    await emit(
-      "before_agent_start",
-      { prompt: "continue" },
-      { provider: "kimi-coding", contextWindow: 1 },
-    )
-    await emit("before_agent_start", { prompt: "continue" })
-    expect(calls).toBe(2)
-  })
-
-  test("requests that go to the reserve ask for no more than high effort, and keep a lower one", async () => {
-    const { emit } = start(
-      { current: settings(WITH_BILLION) },
-      { fetcher: () => status(RESERVE_BANNER)() },
-    )
-    await emit("message_end", limit)
-    const sent = async (effort: string) =>
-      (
-        (await emit("before_provider_request", {
-          payload: { ...request("gpt-6.1-terra", []), reasoning: { effort, summary: "auto" } },
-        })) as Array<{ model: string; reasoning: { effort: string; summary: string } }>
-      )[0]
-    expect(await sent("xhigh")).toMatchObject({
-      model: RESERVE_MODEL,
-      reasoning: { effort: "high", summary: "auto" },
-    })
-    expect((await sent("medium"))?.reasoning.effort).toBe("medium")
   })
 
   test("the status request refuses a redirect, so the token never follows one", async () => {

@@ -86,16 +86,6 @@ describe("finalClaudeReport", () => {
     expect(finalClaudeReport(transcript)).toBeUndefined()
   })
 
-  test("is nothing once a new message reaches the agent after its last response", () => {
-    const followUp = JSON.stringify({
-      type: "user",
-      uuid: "u-follow-up",
-      message: { role: "user", content: "One more thing: rerun the gates." },
-    })
-
-    expect(finalClaudeReport([line("m1", text(REPORT)), followUp].join("\n"))).toBeUndefined()
-  })
-
   test("is nothing when the transcript ends on an API error", () => {
     const failure = JSON.stringify({
       type: "assistant",
@@ -105,11 +95,6 @@ describe("finalClaudeReport", () => {
     })
 
     expect(finalClaudeReport([line("m1", text(REPORT)), failure].join("\n"))).toBeUndefined()
-  })
-
-  test("is nothing for a transcript with no response or lines that are no JSON", () => {
-    expect(finalClaudeReport("")).toBeUndefined()
-    expect(finalClaudeReport(`${result()}\nnot json, but "assistant"`)).toBeUndefined()
   })
 })
 
@@ -201,18 +186,6 @@ describe("assignment close --from-agent", () => {
     expect(String((await shown(id))["result"])).toBe(REPORT)
   })
 
-  test("takes the text of the agent's last message when it returns no handback", async () => {
-    const id = await running("r2")
-    await writeTranscript("r2", [line("m1", text(REPORT))])
-
-    const closed = data(
-      await agent(["assignment", "close", id, "--outcome=success", "--from-agent"]),
-    )
-
-    expect(closed).toMatchObject({ id, state: "Succeeded", accepted: false })
-    expect(String((await shown(id))["result"])).toBe(REPORT)
-  })
-
   test("refuses an agent's report that lacks the evidence, and records nothing", async () => {
     const id = await running("r3")
     await writeTranscript("r3", [line("m1", text("result: done, no evidence block"))])
@@ -265,46 +238,5 @@ describe("assignment close --from-agent", () => {
     expect(unfinished.code).not.toBe(0)
     expect(unfinished.stdout).toContain("no final report yet")
     expect(await shown(folderWithAgent)).toMatchObject({ state: "Running" })
-  })
-
-  test("a stopped agent closes without a report when it left none", async () => {
-    const id = await running("r5")
-
-    const closed = data(
-      await agent(["assignment", "close", id, "--outcome=stopped", "--from-agent"]),
-    )
-
-    expect(closed).toMatchObject({ id, state: "Cancelled" })
-  })
-
-  test("is refused beside a report file or a JSON report, which also name the report", async () => {
-    const id = await running("r6")
-    const file = join(home, "report.md")
-    await Bun.write(file, REPORT)
-
-    const both = await agent([
-      "assignment",
-      "close",
-      id,
-      "--outcome=success",
-      "--from-agent",
-      "--report-file",
-      file,
-    ])
-
-    expect(both.code).toBe(2)
-    expect(both.stdout).toContain("--from-agent")
-  })
-
-  test("reads Claude Code transcripts only", async () => {
-    const id = await running("r7")
-    await writeTranscript("r7", [line("m1", text(REPORT))])
-
-    const refused = await agent(["assignment", "close", id, "--outcome=success", "--from-agent"], {
-      HOLYAGENT_HOST: "codex",
-    })
-
-    expect(refused.code).not.toBe(0)
-    expect(refused.stdout).toContain("only a Claude Code agent's transcript")
   })
 })

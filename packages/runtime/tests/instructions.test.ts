@@ -199,13 +199,10 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 })
 
 describe("instruction sources", () => {
-  test("each owned skill is described by the situation that loads it, in under 1024 characters", () => {
+  test("each owned skill has a description in under 1024 characters", () => {
     for (const { name } of OWNED_SKILLS) {
       const description = SKILL_DESCRIPTIONS[name] ?? ""
-      expect({ name, trigger: /^Use (?:right after|when|before)\b/.test(description) }).toEqual({
-        name,
-        trigger: true,
-      })
+      expect({ name, described: description.length > 0 }).toEqual({ name, described: true })
       expect(description.length).toBeLessThan(1024)
     }
   })

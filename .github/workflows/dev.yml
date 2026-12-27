@@ -1,11 +1,12 @@
 name: Dev
 
-# Publishes both public packages to the npm `dev` channel from protected dev. Pull requests
+# Publishes both public packages as prereleases: protected dev to the npm channel `dev` and protected
+# next to `next`. One workflow, because npm trusts a publisher by its file name. Pull requests
 # validate work branches; only the publishing refs validate on push, before this publication.
 # Pushed tags never start this workflow.
 on:
   push:
-    branches: [dev]
+    branches: [dev, next]
 
 permissions:
   contents: read
@@ -27,7 +28,7 @@ jobs:
 
   publish:
     needs: validation
-    if: github.ref == 'refs/heads/dev' && github.ref_protected
+    if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') && github.ref_protected
     environment: npm-dev
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -35,7 +36,7 @@ jobs:
       contents: read
       id-token: write
     outputs:
-      # A newer protected dev head replaced this commit before this run wrote to npm itself.
+      # A newer protected head replaced this commit before this run wrote to npm itself.
       superseded: ${{ steps.publish.outputs.superseded }}
     steps:
       - name: Check out
@@ -75,14 +76,14 @@ jobs:
           tag="holyagent-$version"
           # The standalone package first: a rerun accepts it when it is already published, while the
           # main package refuses an existing version, so it must be the last step that can fail.
-          bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"
+          bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" "$GITHUB_REF_NAME" "$tag"
           # A head that moved to a descendant supersedes a run that has written nothing. The first
           # command records written=true in $GITHUB_OUTPUT only when it ran npm publish itself, and
           # the second reads it: once this run wrote a package, a descendant head is accepted so the
-          # pair finishes, while a rerun that wrote nothing is superseded and cannot move dev back.
+          # pair finishes, while a rerun that wrote nothing is superseded and cannot move the channel back.
           # Any head that is not a descendant fails.
           if grep -qx 'superseded=true' "$GITHUB_OUTPUT"; then exit 0; fi
-          bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag"
+          bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" "$GITHUB_REF_NAME" "$tag"
       - name: Transfer published package
         if: ${{ steps.publish.outputs.superseded != 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -96,7 +97,7 @@ jobs:
     # also run after a failed validation (publish is then skipped). The write token is only for
     # code that passed validation; a failed validation already fails the run.
     needs: [validation, publish]
-    if: ${{ !cancelled() && needs.validation.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.ref_protected }}
+    if: ${{ !cancelled() && needs.validation.result == 'success' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') && github.ref_protected }}
     runs-on: ubuntu-latest
     # The current publication can wait about 10 minutes for npm to serve its tarball.
     timeout-minutes: 20
@@ -116,7 +117,7 @@ jobs:
           cache: false
       - name: Install verification dependencies
         run: bun install --frozen-lockfile --ignore-scripts
-      - name: Reconcile the previous protected dev prerelease
+      - name: Reconcile the previous protected prerelease
         # A superseded run wrote nothing itself, and the newer head's run reconciles its own
         # predecessor. A head that moved to a descendant of this commit after this run's npm write
         # does not fail either reconciliation: that head's run waits for this one and publishes next.
@@ -132,7 +133,7 @@ jobs:
         with:
           name: npm-package
           path: ${{ runner.temp }}
-      - name: Reconcile the current protected dev prerelease
+      - name: Reconcile the current protected prerelease
         if: ${{ !cancelled() && needs.publish.result == 'success' && steps.current-package.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}

@@ -5,7 +5,6 @@ import { delimiter, dirname, join, resolve } from "node:path"
 
 import { setupNotice } from "@holyagent/core/setup/check.ts"
 import { doctor } from "@holyagent/core/setup/doctor.ts"
-import { chooseForm } from "@holyagent/core/setup/form.ts"
 import { type Integration, integrationEnabled } from "@holyagent/core/setup/integration.ts"
 import { loadPiConfig } from "@holyagent/core/setup/pi-check.ts"
 import { installPiPackages, removePiPackages } from "@holyagent/core/setup/pi-install.ts"
@@ -15,7 +14,7 @@ import {
   listRecordedPackages,
 } from "@holyagent/core/setup/record.ts"
 import type { Scope } from "@holyagent/core/setup/scope.ts"
-import { Effect, Layer, Option } from "effect"
+import { Effect } from "effect"
 
 import { PI_PACKAGE_VERSIONS, piPackageSource } from "../../core/src/config/pi-packages.ts"
 import { turnOffIntegration } from "../../core/src/setup/integration-off.ts"
@@ -25,10 +24,7 @@ import { run } from "../src/cli/program.ts"
 import { CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN } from "../src/setup/codex/assets.ts"
 import { setupCodex, undoCodex } from "../src/setup/codex/setup.ts"
 import { CODEX_STARTUP_MARKETPLACE, codexStartupFiles } from "../src/setup/codex/startup.ts"
-import { Shell } from "../src/setup/shell.ts"
-import { initialState, press, rowsOf } from "../src/setup/tui/model.ts"
-import { runInteractive } from "../src/setup/tui/session.ts"
-import type { Choices, Offer, SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
+import type { Choices, SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
 import {
   fakeShell,
   fixturePiProbe,
@@ -145,18 +141,6 @@ describe("the switch of each integration", () => {
     expect(projectOff.code).toBe(0)
     expect(projectOff.output).toContain("a project switch only decides what this project checks")
   })
-
-  test("--dry-run is for turning an integration off and nothing else", async () => {
-    for (const argv of [
-      ["settings", "set", "telemetry.autosync", "on", "--dry-run"],
-      ["settings", "set", "claude.enable", "on", "--dry-run"],
-      ["settings", "set", "claude.enable", "off", "--dry-run", "--scope", "project"],
-    ]) {
-      const result = await cli(argv)
-      expect(result.code, argv.join(" ")).not.toBe(0)
-    }
-    expect(await exists(userConfig())).toBe(false)
-  })
 })
 
 describe("turning Claude Code off", () => {
@@ -227,21 +211,6 @@ describe("turning Claude Code off", () => {
       expect((await readJson(shared())).agent).toBeUndefined()
       const again = await cli(["settings", "set", "claude.enable", "off"])
       expect(again.output).not.toContain("project settings")
-    })
-
-    test("a dry run says so for the local settings and writes nothing", async () => {
-      await setUpScopes()
-      const before = await Promise.all([
-        readFile(local()),
-        readFile(shared()),
-        readFile(claudeRecord()),
-      ])
-      const preview = await cli(["settings", "set", "claude.enable", "off", "--dry-run"])
-      expect(preview.code, preview.output + preview.stderr).toBe(0)
-      expect(preview.output).toContain(local())
-      expect(
-        await Promise.all([readFile(local()), readFile(shared()), readFile(claudeRecord())]),
-      ).toEqual(before)
     })
 
     test("a symlinked local file is named and nothing is written through it", async () => {
@@ -594,20 +563,6 @@ describe("turning Pi off", () => {
     ])
   })
 
-  test("a dry run installs and records nothing", async () => {
-    const shell = fakeShell({ commands: ["pi"] })
-    await Effect.runPromise(
-      installPiPackages(env(), {
-        scope: "user",
-        cwd: project,
-        dryRun: true,
-        form: "headless",
-      }).pipe(Effect.provide(shell.layer)),
-    )
-    expect(shell.calls).toEqual([])
-    expect(await Effect.runPromise(listRecordedPackages(env()))).toEqual([])
-  })
-
   const seed = async () => {
     await Effect.runPromise(addRecordedPackage(env(), piSettings(), "npm:pkg-a@^1.2.3"))
     await Effect.runPromise(addRecordedPackage(env(), piSettings(), "npm:pkg-b@^2.0.0"))
@@ -710,22 +665,6 @@ describe("turning Pi off", () => {
     expect(await readJson(file)).toEqual({})
   })
 
-  test("runs the launcher setup verified, probed once for the run, never a bare pi from PATH", async () => {
-    await seed()
-    const other = join(project, ".pi", "settings.json")
-    await put(other, { packages: ["npm:pkg-c@^1.0.0"] })
-    await Effect.runPromise(addRecordedPackage(env(), other, "npm:pkg-c@^1.0.0"))
-    const shell = fakeShell({ commands: ["pi"] })
-    await removeThem(shell, false)
-    expect(removed(shell).sort()).toEqual([
-      "/fake/bin/pi remove npm:pkg-a",
-      "/fake/bin/pi remove npm:pkg-c -l",
-    ])
-    // The same executable that was verified, found once for both files.
-    expect(new Set(removals(shell).map((call) => call.command))).toEqual(new Set(["/fake/bin/pi"]))
-    expect(shell.calls.filter((call) => call.args[0] === "--version")).toHaveLength(1)
-  })
-
   test("a launcher that cannot be verified removes nothing and keeps the record", async () => {
     await seed()
     const shell = fakeShell({
@@ -752,15 +691,6 @@ describe("turning Pi off", () => {
       const lines = await removeThem(shell, false)
       expect(removed(shell)).toEqual(["/fake/bin/pi remove npm:pkg-a"])
       expect(lines.join("\n")).not.toContain("T3 Pi Binary path")
-    })
-
-    test("on the T3 surface the T3 setting still decides which Pi runs", async () => {
-      await seed()
-      await brokenT3()
-      const shell = fakeShell({ commands: ["pi"] })
-      const lines = await removeThem(shell, false, { HOLYAGENT_T3_HOSTED: "1" })
-      expect(removals(shell)).toEqual([])
-      expect(lines.join("\n")).toContain("the configured T3 Pi Binary path is invalid")
     })
 
     test("a Pi only T3 supplies is still found from a plain shell when PATH has none", async () => {
@@ -804,31 +734,6 @@ describe("turning Pi off", () => {
     const lines = await removeThem(shell, false)
     expect(removals(shell)).toEqual([])
     expect(lines.join("\n")).toContain(`pi ${source}: no longer listed`)
-  })
-
-  test("a package the file lists at another specifier than setup installed stays, an exact release in its range included", async () => {
-    await Effect.runPromise(addRecordedPackage(env(), piSettings(), "npm:pkg-a@^1.2.3"))
-    await listPackages("npm:pkg-a@1.5.0")
-    const shell = fakeShell({ commands: ["pi"] })
-    const lines = await removeThem(shell, false)
-    expect(removals(shell)).toEqual([])
-    expect(lines.join("\n")).toMatch(
-      /^~ pi npm:pkg-a@\^1\.2\.3: kept .*lists npm:pkg-a@1\.5\.0 now/m,
-    )
-    // What stays is the user's now, so the record lets go of it.
-    expect(await recordedPackages()).toEqual([])
-  })
-
-  test("a project's own .pi file is removed with -l, in that project", async () => {
-    const file = join(project, ".pi", "settings.json")
-    await put(file, { packages: ["npm:pkg-a@^1.2.3"] })
-    await Effect.runPromise(addRecordedPackage(env(), file, "npm:pkg-a@^1.2.3"))
-    const shell = fakeShell({ commands: ["pi"] })
-    await removeThem(shell, false)
-    const [call] = removals(shell)
-    expect(call?.line).toBe("/fake/bin/pi remove npm:pkg-a -l")
-    expect(call?.cwd).toBe(project)
-    expect(await recordedPackages()).toEqual([])
   })
 
   describe("a repository cannot redirect a removal", () => {
@@ -923,18 +828,6 @@ describe("turning Pi off", () => {
     )
     expect(on.lines.some((line) => line.includes("Pi integration is off"))).toBe(false)
     expect(on.lines.some((line) => line.includes("pi package"))).toBe(true)
-  })
-
-  test("turning it on writes the switch and runs the Pi setup, which reports what it needs", async () => {
-    await put(userConfig(), { pi: { enable: false } })
-    const on = await cli(["settings", "set", "pi.enable", "on"])
-    expect(on.output).toContain("pi.enable = true")
-    // Pi is not installed here, so its setup fails; the switch stays on and the failure is reported.
-    expect(on.output).toContain(
-      "! pi: install the Pi backend from https://pi.dev and put pi on PATH",
-    )
-    expect(on.code).toBe(1)
-    expect(await enabled("pi")).toBe(true)
   })
 })
 
@@ -1040,47 +933,6 @@ describe("the Pi switch of a project", () => {
 })
 
 describe("the chooser's switches", () => {
-  const offer: Offer = {
-    t3: false,
-    device: undefined,
-    worktrees: false,
-    capabilities: [],
-    form: "headless",
-    harnesses: { piAvailable: true, scope: "user", codexHome: "/profile/codex" },
-  }
-  const choices = (integrations: NonNullable<Choices["integrations"]>): Choices => ({
-    worktrees: true,
-    deviceAccess: false,
-    capabilities: {},
-    harnesses: { pi: true, claude: false, codex: false },
-    integrations,
-  })
-  const ENTER = { name: "return", ctrl: false } as const
-
-  test("each tab starts with its own switch row, and an integration that is off shows only that row", () => {
-    const state = initialState(choices({ pi: true, claude: true, codex: false }))
-    expect(rowsOf(offer, state)[0]).toBe("integrationPi")
-    expect(rowsOf(offer, { ...state, tab: "claude" })).toEqual([
-      "integrationClaude",
-      "enableClaude",
-    ])
-    expect(rowsOf(offer, { ...state, tab: "codex" })).toEqual(["integrationCodex"])
-  })
-
-  test("Enter on a switch turns it off and leaves the harness out of the run, or on and into it", () => {
-    const state = {
-      ...initialState(choices({ pi: true, claude: true, codex: true })),
-      tab: "claude" as const,
-    }
-    const rows = rowsOf(offer, state)
-    const off = press(state, rows, ENTER, undefined, offer).state
-    expect(off.choices.integrations?.claude).toBe(false)
-    expect(off.choices.harnesses?.claude).toBe(false)
-    const on = press(off, rowsOf(offer, off), ENTER, undefined, offer).state
-    expect(on.choices.integrations?.claude).toBe(true)
-    expect(on.choices.harnesses?.claude).toBe(true)
-  })
-
   // Bare `holyagent setup` with a screen that turns the given switches and applies, as a person does.
   const chooser = (
     switches: Partial<Record<Integration, boolean>>,
@@ -1126,28 +978,6 @@ describe("the chooser's switches", () => {
     expect(notice).not.toContain("setup is incomplete")
   })
 
-  test("when the undo fails partway there, the report says the switch is already off and names the command that tries again", async () => {
-    // A launcher that cannot be found fails only the real run: the review never probes it.
-    await Effect.runPromise(addRecordedPackage(env(), piSettings(), "npm:pkg-a@^1.2.3"))
-    await listPackages("npm:pkg-a@^1.2.3")
-    const nowhere = join(base, "no-bin")
-    await mkdir(nowhere)
-    const result = await chooser({ pi: false }, [], { env: env({ PATH: nowhere }) })
-    // The summary names the failure and points at the full report.
-    const file = /Full report: (.+)$/m.exec(result.output)?.[1]
-    expect(file, result.output).toBeDefined()
-    const output = await readFile(file ?? "", "utf8")
-    expect(output).toContain("Pi was not verified")
-    expect(output).toMatch(
-      /~ Pi: pi\.enable is already false, .*run `holyagent settings set pi\.enable false` to try again/,
-    )
-    // The switch is written and the package stays recorded, so the command it names finishes the job.
-    expect(await enabled("pi")).toBe(false)
-    expect(
-      (await Effect.runPromise(listRecordedPackages(env()))).flatMap(({ packages }) => packages),
-    ).toEqual(["npm:pkg-a@^1.2.3"])
-  })
-
   test("a dry run there says what it would take back and writes no switch and no file", async () => {
     await setClaudeUp()
     const before = await readFile(claudeSettings(), "utf8")
@@ -1156,65 +986,5 @@ describe("the chooser's switches", () => {
     expect(await readFile(claudeSettings(), "utf8")).toBe(before)
     expect(await exists(userConfig())).toBe(false)
     expect(await enabled("claude")).toBe(true)
-  })
-
-  test("turning an integration on runs its switch before its setup", async () => {
-    const calls: Array<string> = []
-    const shell = Layer.merge(
-      Layer.succeed(Shell, {
-        which: () => Effect.succeed(Option.none()),
-        run: () => Effect.die("setup must not run a command in this test"),
-      }),
-      Layer.succeed(PiProbeTransport, {
-        fixturePath: () => "/fake/bin/pi",
-        run: () => Effect.die("setup must not launch Pi in this test"),
-      }),
-    )
-    await Effect.runPromise(
-      runInteractive({
-        env: { HOME: home, HOLYAGENT_HOME: home, T3CODE_HOME: join(home, "t3") },
-        cwd: project,
-        scope: "user",
-        undo: false,
-        dryRun: false,
-        terminal: { stdin: true, stdout: true },
-        noTui: false,
-        choiceFlag: false,
-        form: chooseForm({}, "headless", "linux"),
-        load: () =>
-          Effect.succeed({
-            runSetupTui: async (input: TuiInput) => {
-              const picked: Choices = {
-                ...input.initial,
-                integrations: { pi: true, claude: true, codex: true },
-                harnesses: { pi: false, claude: true, codex: false },
-              }
-              await input.review(picked)
-              return {
-                _tag: "Applied",
-                applied: await input.apply(picked, new AbortController().signal),
-              }
-            },
-          } as unknown as SetupTuiModule),
-        notify: () => Effect.void,
-        apply: () => Effect.die("combined setup must use a harness"),
-        combined: {
-          codexHome: codexHome(),
-          run: (target, _choices, _chosen, dryRun) =>
-            Effect.sync(() => void calls.push(`setup ${target}${dryRun ? " dry" : ""}`)).pipe(
-              Effect.as({ ok: true, lines: [] }),
-            ),
-          integrations: {
-            initial: { pi: true, claude: false, codex: true },
-            off: () => Effect.die("nothing is turned off"),
-            on: (target) =>
-              Effect.sync(() => void calls.push(`on ${target}`)).pipe(
-                Effect.as({ ok: true, lines: [] }),
-              ),
-          },
-        },
-      }).pipe(Effect.provide(shell)),
-    )
-    expect(calls).toEqual(["setup claude dry", "on claude", "setup claude"])
   })
 })

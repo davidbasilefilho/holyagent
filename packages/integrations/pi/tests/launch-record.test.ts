@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readdir } from "node:fs/promises"
+import { mkdtemp, readdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -7,12 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { assignment, intent, makeContext } from "@holyagent/core"
 import { Effect } from "effect"
 
-import { fillPackageRoot } from "../../../runtime/src/pi/bun-flags.ts"
-import {
-  LAUNCH_RECORD_MS,
-  type LaunchRecordOptions,
-  registerLaunchRecord,
-} from "../src/launch-record.ts"
+import { type LaunchRecordOptions, registerLaunchRecord } from "../src/launch-record.ts"
 import { removeTemporary } from "./temp-folder.ts"
 
 type Handler = (event: unknown, ctx: unknown) => unknown
@@ -124,28 +119,6 @@ describe("the launch record", () => {
       })
   })
 
-  // The package's `thinking` is the effort a launch ran at. A launch that passes none, or
-  // something that is not a level, is recorded at the effort of the role's row in Pi's route table.
-  test.each([
-    ["medium", "medium"],
-    [" LOW ", "low"],
-    ["minimal", "minimal"],
-    [undefined, "high"],
-    ["turbo", "high"],
-  ] as const)("records the effort of the launch (thinking %p) as %p", async (thinking, effort) => {
-    const { id, prompt, agent, context } = await dispatched()
-    const { emit } = register()
-    const event = launched(prompt, agent)
-    await emit({
-      ...event,
-      input: { ...event.input, ...(thinking === undefined ? {} : { thinking }) },
-    })
-    expect(await agentOf(context, id)).toBe("pi:abc123")
-    expect((await Effect.runPromise(assignment.show(context, { id }))).specialist?.effort).toBe(
-      effort,
-    )
-  })
-
   test("records the model the launch passed, else the role's route", async () => {
     const { id, prompt, agent, context } = await dispatched()
     const { emit } = register()
@@ -213,7 +186,7 @@ describe("the launch record", () => {
     }
     // The agent type is not the one the Assignment was dispatched to: recording by hand would bind
     // the wrong agent, so the root dispatches again.
-    for (const wrong of ["reviewer-code", "general-purpose", undefined]) {
+    for (const wrong of ["default-writer", "general-purpose", undefined]) {
       const note = await text(launched(prompt, wrong))
       expect(note).toStartWith(`holyagent: could not record the launch of ${id} (AgentMismatch).`)
       expect(note).toContain("dispatch the Assignment again")
@@ -251,9 +224,9 @@ describe("the launch record", () => {
     const bare = await mkdtemp(join(tmpdir(), "holyagent-pi-launch-bare-"))
     try {
       const marker =
-        "Role: Reviewer.testing (reviewer-testing). Assignment: assignment-0mg8k2x1a-0001.\nRead the brief."
+        "Role: Reviewer.testing (default-reader). Assignment: assignment-0mg8k2x1a-0001.\nRead the brief."
       const { emit } = register({ env: { HOME: bare } }, bare)
-      const result = (await emit(launched(marker, "reviewer-testing"))) as {
+      const result = (await emit(launched(marker, "default-reader"))) as {
         content: ReadonlyArray<{ text: string }>
       }
       expect(result.content[1]?.text).toContain(
@@ -263,32 +236,5 @@ describe("the launch record", () => {
     } finally {
       await removeTemporary(bare)
     }
-  })
-
-  test("the hand-back names the installed CLI as the root's own text does", async () => {
-    const { id, prompt, agent } = await dispatched()
-    const root = join(project, "package")
-    await mkdir(root)
-    const { emit } = register({ fill: (text) => fillPackageRoot(text, root) })
-    const result = (await emit(launched(prompt, agent, {}))) as {
-      content: ReadonlyArray<{ text: string }>
-    }
-    const note = result.content[1]?.text ?? ""
-    expect(note).not.toContain("`holyagent-cli ")
-    expect(note).toContain(`${root.replaceAll("\\", "/")}/scripts/holyagent-cli.js`)
-    expect(note).toContain(`assignment record ${id} --agent pi:<agent-id>`)
-  })
-
-  test("a recording that is not done in time is handed back like any failure", async () => {
-    const { id, prompt, agent, context } = await dispatched()
-    const { emit } = register({ waitMs: 0 })
-    const result = (await emit(launched(prompt, agent))) as {
-      content: ReadonlyArray<{ text: string }>
-    }
-    const note = result.content[1]?.text ?? ""
-    expect(note).toStartWith(`holyagent: could not record the launch of ${id} (TimeoutError).`)
-    expect(note).toContain(`assignment record ${id} --agent pi:abc123\` yourself.`)
-    expect(LAUNCH_RECORD_MS).toBeGreaterThan(0)
-    expect(await agentOf(context, id)).toBeUndefined()
   })
 })

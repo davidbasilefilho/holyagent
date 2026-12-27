@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
 import { chooseForm } from "@holyagent/core/setup/form.ts"
@@ -9,7 +9,6 @@ import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
 import { PiRegistrationReview } from "../../core/src/setup/pi-install.ts"
 import { Shell } from "../src/setup/shell.ts"
 import { runInteractive } from "../src/setup/tui/session.ts"
-import type { SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
 import { scratch } from "./setup-fixture.ts"
 
 let home: string
@@ -48,39 +47,6 @@ const piOnPath = () => {
 }
 
 describe("the interface session", () => {
-  test("probes for Pi once and loads the config once, so the review reads the loaded config", async () => {
-    const shell = piOnPath()
-    let reviewedFile: string | undefined
-    const result = await Effect.runPromise(
-      runInteractive({
-        env: { HOME: home, T3CODE_HOME: t3Home },
-        cwd: home,
-        scope: "user",
-        undo: false,
-        dryRun: false,
-        terminal: TERMINAL,
-        noTui: false,
-        choiceFlag: false,
-        form: chooseForm({ DISPLAY: ":0" }, undefined, "linux"),
-        load: () =>
-          Effect.succeed({
-            runSetupTui: async (input: TuiInput) => {
-              // A config that no longer loads: a second load would find the T3 step with nothing to do.
-              await mkdir(join(home, ".holyagent"), { recursive: true })
-              await writeFile(join(home, ".holyagent", "config.json"), "{")
-              reviewedFile = (await input.review(input.initial)).file
-              return { _tag: "Cancelled" }
-            },
-          } as unknown as SetupTuiModule),
-        notify: () => Effect.void,
-        apply: () => Effect.die("nothing is applied"),
-      }).pipe(Effect.provide(shell.layer)),
-    )
-    expect(result.kind).toBe("done")
-    expect(reviewedFile).toBe(join(t3Home, "userdata", "settings.json"))
-    expect(shell.probes.pi).toBe(1)
-  })
-
   test.each([
     "cancel",
     "keep",

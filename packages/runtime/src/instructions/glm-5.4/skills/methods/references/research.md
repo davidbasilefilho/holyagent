@@ -16,7 +16,7 @@ A bundled skill or guide is guidance, not proof that an integration is installed
 
 Web access: <!-- H3 -->
 
-- You have no shell. Your tools are the read-only file tools (`read`, `grep`, `find`, `ls`) and the web tools, so the project's files and official documentation are your route to library facts. Call the web tools of the enabled web feature from codemode scripts: the search tool (`web_search` from `pi-web-kit`) to find pages and the fetch tool (`web_fetch`) to read a known URL in full. The tool descriptions hold each argument's rules. <!-- H9 -->
+- The project's files and official documentation are your route to library facts. Call the web tools of the enabled web feature from codemode scripts: the search tool (`web_search` from `pi-web-kit`) to find pages and the fetch tool (`web_fetch`) to read a known URL in full. The tool descriptions hold each argument's rules. <!-- H9 -->
 - If a web tool is missing or fails, use primary sources the role can access. Name the claims you still could not verify and the concrete blocker, including any tool error.
 
 ## Research
@@ -34,7 +34,7 @@ Workflow: <!-- H4: explicit steps -->
 
 Web access: <!-- H3 -->
 
-- You have no shell. Your tools are the read-only file tools (`read`, `grep`, `find`, `ls`) and the web tools, so take the project facts and the CLAUDE.md or AGENTS.md rules you need from the Assignment or the files, and list a missing one among the questions.
+- Take the project facts and the CLAUDE.md or AGENTS.md rules you need from the Assignment or the files, and list a missing one among the questions.
 - Call the web tools of the enabled web feature from codemode scripts: the search tool (`web_search` from `pi-web-kit`) to find pages and the fetch tool (`web_fetch`) to read a known URL in full. The tool descriptions hold each argument's rules. <!-- H9 -->
 - If a web tool is missing or fails, use primary sources the role can access. Name the claims you still could not verify and the concrete blocker, including any tool error.
 

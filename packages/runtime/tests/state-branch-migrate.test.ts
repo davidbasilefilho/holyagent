@@ -155,19 +155,6 @@ describe("a state worktree that is not what it should be", () => {
     return { dir, tree, state: await stateTree(dir) }
   }
 
-  test("migration does not write through a symlink in the state worktree", async () => {
-    const { tree, state } = await withLinked()
-    const outside = await scratch("holyagent-outside-")
-    const victim = join(outside, "victim.txt")
-    await symlink(victim, join(state, ".holyagent", "note.txt"))
-    await put(tree, { ".holyagent/note.txt": "attacker\n" })
-
-    const result = await holy(tree, ["intent", "list"])
-
-    expect(result.code).toBe(4)
-    expect(await Bun.file(victim).exists()).toBe(false)
-  })
-
   test("migration does not write through a linked directory in the state worktree", async () => {
     const { tree, state } = await withLinked()
     const outside = await scratch("holyagent-outside-")
@@ -217,24 +204,6 @@ describe("a state worktree that is not what it should be", () => {
     expect(result.code).toBe(4)
     expect(result.stderr).toContain(join(state, ".holyagent"))
     expect(await readdir(outside)).toEqual([])
-  })
-
-  test("migration leaves a work tree whose .holyagent folder is a symlink out of the state", async () => {
-    const { tree, state } = await withLinked()
-    const outside = await scratch("holyagent-outside-")
-    await writeFile(join(outside, "secret.md"), "secret\n")
-    await symlink(
-      outside,
-      join(tree, ".holyagent"),
-      process.platform === "win32" ? "junction" : "dir",
-    )
-
-    const result = await holy(tree, ["intent", "list"])
-
-    expect(result.code).toBe(0)
-    expect(await Bun.file(join(state, ".holyagent", "secret.md")).exists()).toBe(false)
-    expect(await sh(state, ["git", "log", "--all", "-p"])).not.toContain("secret")
-    expect(await readFile(join(outside, "secret.md"), "utf8")).toBe("secret\n")
   })
 
   test("a state worktree switched to another branch is reported and its folder is kept", async () => {

@@ -9,6 +9,7 @@ import {
   baseAgentNamed,
   LaunchEffort,
   type Route,
+  ROUTES,
   Tier,
   TIER_EFFORTS,
   TIER_MODELS,
@@ -18,32 +19,27 @@ import type { SpecialistEntry } from "./specialists.ts"
 /** The plugin namespace Claude Code knows the specialists under: `holyagent:default-writer`. */
 const NAMESPACE_PREFIX = "holyagent:"
 
-/**
- * The prefix of the agent names setup writes for Codex and `agy`:
- * `holyagent-worker-implementation`.
- */
+/** The prefix of the agent names setup writes for Codex and `agy`: `holyagent-default-writer`. */
 const FILE_PREFIX = "holyagent-"
 
-/**
- * The end of the agent name of a specialist's heavy copy on `agy`, whose agent file alone sets the
- * model: `holyagent-worker-debugging-heavy`.
- */
-export const AGY_HEAVY_SUFFIX = "-heavy"
+/** The end of the name `agy` had for the heavy copy of a role's agent: `worker-debugging-heavy`. */
+const AGY_HEAVY_SUFFIX = "-heavy"
 
 /**
  * An agent type as it was launched, without the prefix its host puts on it: Claude Code's plugin
  * namespace (`holyagent:`), and on Codex and `agy` the name of an agent file (`holyagent-`). That
- * prefix is stripped there only, so another host does not accept a name it never launches, and on
- * `agy` so is the end of a heavy copy's name, which runs the same role.
+ * prefix is stripped there only, so another host does not accept a name it never launches. A plugin
+ * an earlier version set up for `agy` has a heavy copy of each role's agent, which is the heavy
+ * agent of the role's kind.
  */
 export const agentTypeName = (type: string, host?: AgentHost): string => {
   const prefixes =
     host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX]
   const prefix = prefixes.find((value) => type.startsWith(value))
   const name = prefix === undefined ? type : type.slice(prefix.length)
-  return host === "agy" && name.endsWith(AGY_HEAVY_SUFFIX)
-    ? name.slice(0, -AGY_HEAVY_SUFFIX.length)
-    : name
+  const copied =
+    host === "agy" ? ROUTES.find(({ agent }) => name === agent + AGY_HEAVY_SUFFIX) : undefined
+  return copied === undefined ? name : `heavy-${copied.agentKind}`
 }
 
 /** The hosts whose launches run on models of their own, which a record names as the host does. */
@@ -129,7 +125,7 @@ export interface LaunchFacts {
   readonly effort?: unknown
   /** The host the launch ran on, which decides its agent type's prefix and whose model it ran on. */
   readonly host?: AgentHost | undefined
-  /** The model the launch call passed; read on Pi and Codex only. */
+  /** The model the launch passed: an alias or a full name on Claude Code, else the host's own. */
   readonly model?: unknown
   /** What Pi or Codex runs the role on when the launch passes nothing (see `hostRoute`). */
   readonly route?: Pick<LaunchedModel, "model" | "effort"> | undefined
@@ -140,6 +136,12 @@ export const passedEffort = (value: unknown): LaunchEffort | undefined => {
   const level = typeof value === "string" ? value.trim().toLowerCase() : value
   return Schema.is(LaunchEffort)(level) ? level : undefined
 }
+
+/** The alias of the Claude model a launch passed (`claude-opus-5-6` is `opus`), or undefined. */
+const passedAlias = (value: unknown): AgentModel | undefined =>
+  typeof value === "string"
+    ? AgentModel.literals.find((alias) => value.toLowerCase().includes(alias))
+    : undefined
 
 /** Pi and Codex can also run a model with less thought than any {@link LaunchEffort}. */
 const HostEffort = Schema.Literals(["off", "minimal", ...LaunchEffort.literals])
@@ -163,14 +165,14 @@ const hostModel = (
 
 /**
  * What a launch of an Assignment's specialist really ran as, from what the launch says. The base
- * agent comes from the agent type: a base agent (`heavy-writer`) is its own tier and kind, and a
- * role-named agent (`worker-implementation`, a Pi or Codex profile or an old Claude record) is the
- * route's. The model is the tier's ({@link TIER_MODELS}), and the effort is the one the launch
- * passed, else the tier's ({@link TIER_EFFORTS}). With no agent type, only the model and effort are
- * given, as the route pins them. A launch that says nothing at all about itself and names an agent
- * the registry already holds (`known`) is what that specialist ran as. On Pi and Codex the tier
- * says nothing of the model, so the model and effort are the host's own: what the launch passed,
- * else what the registry or the host's route holds, else nothing.
+ * agent comes from the agent type: a base agent (`heavy-writer`) is its own tier and kind, and an
+ * agent named after a role (`worker-implementation`, from an earlier version) is the route's. The
+ * model is the tier's ({@link TIER_MODELS}), and the effort is the one the launch passed, else the
+ * tier's ({@link TIER_EFFORTS}). With no agent type, only the model and effort are given, as the
+ * route pins them. A launch that says nothing at all about itself and names an agent the registry
+ * already holds (`known`) is what that specialist ran as. On Pi and Codex the tier says nothing of
+ * the model, so the model and effort are the host's own: what the launch passed, else what the
+ * registry or the host's route holds, else nothing.
  */
 export const launchProfile = (
   route: Route,
@@ -200,7 +202,7 @@ export const launchProfile = (
     ...(kind === undefined ? {} : { kind }),
     ...(host === undefined
       ? {
-          model: tier === undefined ? route.model : TIER_MODELS[tier],
+          model: passedAlias(facts.model) ?? (tier === undefined ? route.model : TIER_MODELS[tier]),
           effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier]),
         }
       : hostModel(host, facts, known)),

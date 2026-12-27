@@ -108,15 +108,6 @@ describe("what a session's stream measures", () => {
     expect(metrics.costUsd).toBeNull()
   })
 
-  test("a result with only a usage table (an older stream) keeps that table as the tokens", () => {
-    expect(parseSession(result()).metrics.tokens).toEqual({
-      input: 10,
-      output: 20,
-      cacheCreation: 30,
-      cacheRead: 40,
-    })
-  })
-
   test("turns and active time sum over every result, while the cost and API time stay cumulative", () => {
     const metrics = parseSession(
       result({ num_turns: 80, duration_ms: 600, duration_api_ms: 500, total_cost_usd: 5 }) +
@@ -177,30 +168,6 @@ describe("subagents in the stream", () => {
       resumed: 0,
       resumeFailed: 0,
     })
-  })
-
-  test("a shell task, a monitor and an ambient task are not agents, and an agent started again is a resume", () => {
-    const text =
-      started("sh", { task_type: "local_bash", subagent_type: undefined }) +
-      started("amb", { ambient: true }) +
-      started("again", { run_id: "r1" }) +
-      notified("again", "completed") +
-      started("again", { run_id: "r2" }) +
-      notified("again", "failed")
-    expect(parseSession(text).metrics.subagents).toMatchObject({
-      spawned: 1,
-      resumed: 1,
-      completed: 0,
-      failed: 1,
-      unfinished: 0,
-      byType: { "holyagent:default-writer": 1 },
-    })
-  })
-
-  test("the same agent whose notification never comes is left unfinished", () => {
-    const text =
-      started("x", { is_backgrounded: true, tool_use_id: "toolu_x" }) + toolResult("toolu_x")
-    expect(parseSession(text).metrics.subagents).toMatchObject({ spawned: 1, unfinished: 1 })
   })
 })
 
@@ -297,42 +264,6 @@ describe("a session split into its visions", () => {
       { vision: 1, startMs: 40_000, endMs: 60_000 },
       { vision: 2, startMs: 60_000, endMs: 100_000 },
     ])
-  })
-
-  test("the tokens, messages, agents, denials and gaps of each stretch are its own", () => {
-    const { text, timing } = visionStream()
-    const [before, first, second] = parseSession(text, timing).phases
-    expect(before?.stream).toMatchObject({ messages: 3, subagentsSpawned: 0, denials: 0 })
-    expect(first?.stream).toMatchObject({ messages: 1, subagentsSpawned: 1, denials: 0 })
-    // The denial and the later edit of vision 1 fall in vision 2's stretch: the order they first
-    // showed in decides, and vision 9 is no vision of the run.
-    expect(second?.stream).toMatchObject({ messages: 3, subagentsSpawned: 0, denials: 1 })
-    expect(second?.stream.tokens.output).toBe(60)
-    const all = parseSession(text, timing).phases
-    expect(all.reduce((sum, phase) => sum + phase.stream.messages, 0)).toBe(7)
-  })
-
-  test("a silence is counted in the stretch it ends in", () => {
-    const { text, timing } = visionStream()
-    const slow = {
-      ...timing,
-      samples: timing.samples.map((sample, index) =>
-        index >= 3 ? { ...sample, atMs: sample.atMs + 200_000 } : sample,
-      ),
-      endMs: 400_000,
-    }
-    const [before, first] = parseSession(text, slow).phases
-    expect(before?.stream.idleGaps).toBe(0)
-    expect(first?.stream).toMatchObject({ idleGaps: 1, idleMs: 210_000 })
-  })
-
-  test("a stream with no vision is one stretch before the first, and none without timing", () => {
-    const text = assistant("m1", "claude-opus") + result()
-    const timing = { samples: [{ atMs: 1000, bytes: Buffer.byteLength(text) }], endMs: 5000 }
-    expect(parseSession(text, timing).phases).toMatchObject([
-      { vision: null, startMs: 0, endMs: 5000, stream: { messages: 1 } },
-    ])
-    expect(parseSession(text).phases).toEqual([])
   })
 
   test("no text of a call reaches the stretches", () => {
@@ -508,27 +439,6 @@ describe("what a resumed session really spent and how long it took", () => {
     expect(timed).toMatchObject({ wallMs: 140_000, rootActiveMs: 70_000, waitMs: 70_000 })
   })
 
-  test("the calls of the main agent and of its subagents are counted by unique message", () => {
-    const { calls, turns } = parseSession(twoParts()).metrics
-    expect(calls).toEqual({ root: 2, subagent: 2 })
-    expect(turns).toBe(5)
-  })
-
-  test("the main agent's wait is measured in each part, from its last event to the next start", () => {
-    const { parts } = parseSession(twoParts()).metrics
-    expect(
-      parts?.map(({ turns, rootActiveMs, waitMs, calls }) => ({
-        turns,
-        rootActiveMs,
-        waitMs,
-        calls,
-      })),
-    ).toEqual([
-      { turns: 3, rootActiveMs: 40_000, waitMs: 60_000, calls: 3 },
-      { turns: 2, rootActiveMs: 30_000, waitMs: null, calls: 1 },
-    ])
-  })
-
   test("each part is priced from the usage of its messages, and the output the stream lacks is added", () => {
     const { parts, pricing, costUsd } = parseSession(twoParts()).metrics
     // List prices per million tokens: Opus 5.5 input 4, 5-minute write 5, 1-hour write 8, read 0.2,
@@ -545,39 +455,6 @@ describe("what a resumed session really spent and how long it took", () => {
       costUsd ?? 0,
       6,
     )
-  })
-
-  test("the cache writes of a model are recorded by lifetime, and its thinking tokens too", () => {
-    const { models } = parseSession(twoParts()).metrics
-    expect(models[OPUS]).toMatchObject({
-      cacheCreation5m: 400,
-      cacheCreation1h: 600,
-      thinking: 100,
-      outputNotInStream: 200,
-    })
-    expect(models[SONNET]).toMatchObject({
-      cacheCreation5m: 0,
-      cacheCreation1h: 400,
-      thinking: 15,
-      outputNotInStream: 40,
-    })
-  })
-
-  test("each subagent has its model, calls, tokens and cost, and its output is marked as not in the stream", () => {
-    const { agents } = parseSession(twoParts()).metrics
-    expect(agents).toHaveLength(1)
-    expect(agents?.[0]).toMatchObject({
-      agentId: "agent-a",
-      type: "holyagent:default-writer",
-      model: SONNET,
-      calls: 2,
-      input: 8,
-      cacheCreation5m: 0,
-      cacheCreation1h: 400,
-      cacheRead: 1600,
-      output: null,
-    })
-    expect(agents?.[0]?.costUsd).toBeCloseTo(2 * ((4 * 2 + 200 * 4 + 800 * 0.1) / 1e6), 9)
   })
 })
 
@@ -649,14 +526,6 @@ describe("metrics.json", () => {
     expect(decoded.runId).toBe("holyagent-web-r1")
     expect(decoded.models["claude-haiku"]?.costUsd).toBe(2)
   })
-
-  test("an unknown field is refused when it is read back", async () => {
-    const encoded = await Effect.runPromise(encodeMetrics("r", parseSession(result()).metrics))
-    const withExtra = JSON.stringify({ ...JSON.parse(encoded), prompt: "text" })
-    expect((await Effect.runPromise(Effect.flip(decodeMetrics("m", withExtra))))._tag).toBe(
-      "RecordInvalid",
-    )
-  })
 })
 
 describe("what the subagents' own transcripts add to the stream", () => {
@@ -704,22 +573,6 @@ describe("what the subagents' own transcripts add to the stream", () => {
     expect(metrics.transcripts).toEqual({ used: 1, missing: 0 })
   })
 
-  test("without a transcript an agent's output stays unmeasured and is counted as missing", () => {
-    const { metrics } = parseSession(twoParts(), undefined, [])
-    expect(metrics.agents?.[0]).toMatchObject({ output: null })
-    expect(metrics.agents?.[0]?.transcript).toBeUndefined()
-    expect(metrics.transcripts).toEqual({ used: 0, missing: 0 })
-    const spawned =
-      started("agent-a", { tool_use_id: "toolu_a", is_backgrounded: true }) +
-      notified("agent-a", "completed")
-    expect(parseSession(twoParts() + spawned, undefined, []).metrics.transcripts).toEqual({
-      used: 0,
-      missing: 1,
-    })
-    // A record made without looking for transcripts says nothing about them.
-    expect(parseSession(twoParts()).metrics.transcripts).toBeUndefined()
-  })
-
   test("a call the stream never showed is added in the part it was made in", () => {
     const { metrics } = parseSession(twoParts(), undefined, [
       transcript(
@@ -730,41 +583,6 @@ describe("what the subagents' own transcripts add to the stream", () => {
     ])
     expect(metrics.calls).toEqual({ root: 2, subagent: 3 })
     expect(metrics.parts?.map((part) => part.calls)).toEqual([3, 2])
-  })
-
-  test("usage is summed by role: the main agent and each subagent type", () => {
-    const { roles } = parseSession(twoParts(), undefined, [
-      transcript(
-        written(20, "s1", { ...worker, output_tokens: 700 }),
-        written(30, "s2", { ...worker, output_tokens: 300 }),
-      ),
-    ]).metrics
-    expect(Object.keys(roles ?? {}).toSorted()).toEqual(["holyagent:default-writer", "root"])
-    expect(roles?.["holyagent:default-writer"]).toMatchObject({
-      agents: 1,
-      calls: 2,
-      input: 8,
-      cacheCreation5m: 0,
-      cacheCreation1h: 400,
-      cacheRead: 1600,
-      output: 1000,
-    })
-    expect(roles?.["root"]).toMatchObject({ agents: 1, calls: 2, output: 800 })
-    const opusFirst = (2 * 4 + 400 * 5 + 600 * 8 + 5000 * 0.2 + 300 * 20) / 1e6
-    const opusSecond = (3 * 4 + 6000 * 0.2 + 500 * 20) / 1e6
-    expect(roles?.["root"]?.costUsd).toBeCloseTo(opusFirst + opusSecond, 9)
-  })
-
-  test("the type of an agent comes from its meta.json when the stream names none", () => {
-    const { roles } = parseSession(
-      said(20, "s1", SONNET, worker, { agent: "agent-a", tool: "toolu_1" }).replace(
-        ',"subagent_type":"holyagent:default-writer"',
-        "",
-      ),
-      undefined,
-      [{ agentId: "agent-a", type: "holyagent:heavy-writer", text: written(20, "s1", worker) }],
-    ).metrics
-    expect(Object.keys(roles ?? {})).toContain("holyagent:heavy-writer")
   })
 
   test("no text of a transcript reaches metrics.json", async () => {

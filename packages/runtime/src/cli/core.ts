@@ -22,6 +22,7 @@ import { AgentKind, LaunchEffort } from "@holyagent/core/domain/route.ts"
 import { usageView } from "@holyagent/core/domain/usage.ts"
 import { detectForm } from "@holyagent/core/setup/form.ts"
 import { StateMode } from "@holyagent/core/state/mode.ts"
+import { readNotes } from "@holyagent/core/state/notes.ts"
 import { Effect, Schema } from "effect"
 
 import { memberStatuses } from "../council/eligibility.ts"
@@ -51,7 +52,7 @@ import {
  * same line, so the two cannot differ.
  */
 export const USAGES = {
-  stateMode: "state mode [branch|work|local] [--scope user|clone]",
+  stateMode: "state mode [branch|work|local] [--choose] [--scope user|clone]",
   stateBranch: "state branch [name] [--scope user|clone]",
   intentClose: "intent close --reason <text> [--cancel <reason>]",
   record:
@@ -167,7 +168,14 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "intent show": {
         const found = yield* intent.show(context, id === "" ? {} : { id })
-        return intentView(found, found.links, found.spend)
+        // A note nobody can read must not hide the Intent.
+        const notes = (yield* readNotes(call.env).pipe(Effect.orElseSucceed(() => [])))
+          .filter((note) => note.intent === found.id)
+          .map(({ id: note, text, path }) => ({ id: note, text, path: path ?? "" }))
+        return {
+          ...intentView(found, found.links, found.spend),
+          ...(notes.length === 0 ? {} : { notesOnThisMachine: notes }),
+        }
       }
       case "intent list": {
         const found = yield* intent.list(context, {})
@@ -241,12 +249,15 @@ export const coreCommand = (name: string) => (call: Call) =>
             // sees it here and can dispatch again from the writer's own worktree when it is wrong.
             const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`
             const directive = present({
+              tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
               agent: started.agent,
+              target: started.target,
               model: "model" in started.launch ? started.launch.model : undefined,
               effort: "effort" in started.launch ? started.launch.effort : undefined,
               workTree,
+              note: started.note,
               ...("kind" in started.launch ? { routing: started.launch } : {}),
-              ...councilOutput("council" in started ? started.council : undefined),
+              ...councilOutput(started.council),
             })
             return {
               fields: { id: started.assignment.id, state: started.assignment.state, ...directive },
@@ -306,7 +317,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             continue
           }
           firstFailure ??= done.failure
-          const { tag, message } = describeFailure(done.failure, wordsFor(host))
+          const { tag, message } = describeFailure(done.failure, wordsFor(host, call.env))
           failed.push({
             item: index + 1,
             ...("id" in decoded ? { id: decoded.id } : {}),
@@ -489,7 +500,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             result.action === "workflow"
               ? present({
                   action: "subagent",
-                  when: `only if ${wordsFor(host).workflowsUnavailable}`,
+                  when: `only if ${wordsFor(host, call.env).workflowsUnavailable}`,
                   assignments: result.fallback.assignmentIds,
                   parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
                   afterwards: result.fallback.afterwards,
@@ -506,7 +517,7 @@ export const coreCommand = (name: string) => (call: Call) =>
         return notice === undefined ? view : { ...view, notice }
       }
       case "reconcile":
-        return reconcileRows(yield* reconcile(context, {}), wordsFor(host))
+        return reconcileRows(yield* reconcile(context, {}), wordsFor(host, call.env))
       case "state mode": {
         const given = call.args.positionals[0]
         const scope = yield* choiceFlag(

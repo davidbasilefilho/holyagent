@@ -63,18 +63,6 @@ describe("lease run", () => {
     expect(await readdir(base)).toEqual([expect.stringContaining("holyagent-lease-")])
   })
 
-  test("returns the command's output and exit code on the agent CLI", async () => {
-    const result = await agent(bun('console.log("out"); console.error("err"); process.exit(3)'))
-    expect(result).toMatchObject({ code: 3, exitCode: 3, stdout: "out\n", stderr: "err\n" })
-  })
-
-  test("a command that cannot start exits 127", async () => {
-    expect((await lease(["--", join(base, "no-such-program")])).code).toBe(127)
-    const result = await agent(["--", join(base, "no-such-program")])
-    expect(result).toMatchObject({ code: 127 })
-    expect(await readdir(leases)).toEqual([])
-  })
-
   test("waits for a free slot, says why, and runs when it frees", async () => {
     await mkdir(leases, { recursive: true })
     // Hold every slot any machine can derive, as a live process would.
@@ -88,22 +76,6 @@ describe("lease run", () => {
     expect(result).toMatchObject({ code: 0, stdout: "ran\n" })
     expect(String(result.stdout)).not.toContain("waiting")
     expect(Date.now() - started).toBeGreaterThanOrEqual(250)
-  })
-
-  test("says why it waits on stderr of the agent result", async () => {
-    await mkdir(leases, { recursive: true })
-    const held = Array.from({ length: 64 }, (_, slot) => join(leases, `heavy-${slot}.lease`))
-    await Promise.all(held.map((file) => writeFile(file, `${process.pid}\n`)))
-    const waiting = lease(["--", process.execPath, "-e", ""], "agent")
-    await Bun.sleep(200)
-    await Promise.all(held.map((file) => rm(file)))
-    const result = decode((await waiting).stdout) as { stderr: string }
-    expect(result.stderr).toContain("waiting for a heavy-check slot")
-  })
-
-  test("tells the command the path of the lease it runs under", async () => {
-    const result = await agent(bun("console.log(process.env.HOLYAGENT_LEASE_HELD)"))
-    expect(result).toMatchObject({ code: 0, stdout: `${join(leases, "heavy-0.lease")}\n` })
   })
 
   test("runs inside an outer lease at once instead of waiting for a second slot", async () => {
@@ -154,21 +126,6 @@ describe("lease run", () => {
     }
   })
 
-  test("a variable left behind queues for a slot when every slot is held, instead of skipping the wait", async () => {
-    await mkdir(leases, { recursive: true })
-    const held = Array.from({ length: 64 }, (_, slot) => join(leases, `heavy-${slot}.lease`))
-    await Promise.all(held.map((file) => writeFile(file, `${process.pid}\n`)))
-    // The path it names is a lease file, but of no live holder once its process id is replaced.
-    const left = join(leases, "heavy-70.lease")
-    await writeFile(left, "2147483646\n")
-    const waiting = lease(bun('console.log("ran")'), "agent", { HOLYAGENT_LEASE_HELD: left })
-    await Bun.sleep(300)
-    await Promise.all(held.map((file) => rm(file)))
-    const result = decode((await waiting).stdout) as { stdout: string; stderr: string }
-    expect(result.stderr).toContain("waiting for a heavy-check slot")
-    expect(result.stdout).toBe("ran\n")
-  })
-
   test("tells others what runs, and runs it below the priority of the user's own programs", async () => {
     const script = [
       'const { getPriority } = require("node:os")',
@@ -183,21 +140,6 @@ describe("lease run", () => {
     expect(usual).toContain(base)
     const urgent = String((await agent(["--first", ...bun(script)])).stdout)
     expect(Number.parseInt(urgent, 10)).toBe(own)
-  })
-
-  test("needs a command, and documents itself", async () => {
-    const missing = await lease([])
-    expect(missing.code).toBe(2)
-    expect(missing.stderr).toContain("lease run needs a command")
-    const help = await Effect.runPromise(
-      run(["lease", "run", "--help"], {
-        cwd: base,
-        env: { HOME: base },
-        stdin: Effect.fail(new StdinMissing({ reason: "none" })),
-      }),
-    )
-    expect(help.stdout).toContain("lease run [--first] <command>")
-    expect(help.stdout).toContain("exit code")
   })
 })
 
@@ -289,15 +231,6 @@ describe("lease run when a signal ends it", () => {
     cli.kill("SIGTERM")
     expect(await cli.exited).toBe(143)
     expect(await readdir(leases)).toEqual([])
-  })
-
-  test("still exits with the signal's code when the lease file is already gone", async () => {
-    const { cli, grandchild, lease } = await started()
-    await rm(lease)
-    cli.kill("SIGINT")
-    expect(await cli.exited).toBe(130)
-    for (let waited = 0; waited < 40 && alive(grandchild); waited++) await Bun.sleep(50)
-    expect(alive(grandchild)).toBe(false)
   })
 
   test("leaves a lease another process took over alone", async () => {

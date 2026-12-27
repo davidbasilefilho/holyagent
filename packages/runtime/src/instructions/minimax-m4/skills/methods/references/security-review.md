@@ -2,7 +2,7 @@
 
 Assess a change for security vulnerabilities: trace relevant sources to sinks and substantiate each finding.
 
-Start every review, re-reviews included, with the `security-review` first-pass prompt that the launcher puts at the start of your task. You have no shell, so read the diff of the range from the file the Assignment names. <!-- H4 -->
+Start every review, re-reviews included, with the `security-review` first-pass prompt that the launcher puts at the start of your task. Read the diff of the range from the file the Assignment names. <!-- H4 -->
 
 1. Keep to the range the Assignment names (on re-review, use the repair diff and read the affected trust boundary on the final head if the diff lacks relevant context), and use no option that writes.
 2. Say what the first pass covered, or that it could not run.
@@ -13,7 +13,7 @@ Start every review, re-reviews included, with the `security-review` first-pass p
 Then start from the change's trust boundaries: <!-- H4 -->
 
 1. List the sources of untrusted input: arguments, files, stdin, environment, network, state files, model or tool output.
-2. List the sinks they can reach: command execution, file paths, queries, deserialization, rendering, privileged operations, outbound requests.
+2. List the sinks they can reach, which is wherever they could do harm: for example command execution, file paths, queries, deserialization, rendering, privileged operations, outbound requests.
 3. Follow each source to each sink by reading the code, and check what validates, escapes or authorizes on the way: decode-then-validate at data edges, path containment, injection, authentication and authorization, secret handling and logging, unsafe defaults, new dependencies and anything newly exposed.
 
 Write each finding with these parts: <!-- H1, H3: name the format -->

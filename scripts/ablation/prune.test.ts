@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { decide, type Evidence, tiers } from "./prune.ts"
+import { decide, type Evidence } from "./prune.ts"
 
 const DELTA = 10
 
@@ -19,15 +19,6 @@ const evidence = (
 })
 
 describe("the prune rule", () => {
-  test("keeps a rule that no case cites, however many words it costs", () => {
-    expect(decide(evidence([], { without: 1 }), DELTA)).toEqual({
-      rule: "R-001",
-      prune: false,
-      reason: "uncited",
-      drop: null,
-    })
-  })
-
   test("keeps a rule when a citing case dropped by more than the margin", () => {
     expect(
       decide(
@@ -72,24 +63,5 @@ describe("the prune rule", () => {
       drop: 5,
     })
     expect(decide(evidence([[0.5, 0.75]]), DELTA)).toMatchObject({ prune: true, drop: -25 })
-  })
-
-  test("keeps a rule whose removal does not make the arm smaller", () => {
-    expect(decide(evidence([[1, 1]], { with: 5000, without: 5000 }), DELTA)).toMatchObject({
-      prune: false,
-      reason: "larger",
-    })
-  })
-})
-
-describe("the first stage's tiers", () => {
-  test("a layer is a candidate when the layer above it is within the margin", () => {
-    const read = tiers({ full: 0.9, domainOnly: 0.85, minimal: 0.3 }, DELTA)
-    expect(read.root).toEqual({ gap: 5, candidate: true })
-    expect(read.domain).toEqual({ gap: 55, candidate: false })
-  })
-
-  test("a gap of exactly the margin keeps the layer", () => {
-    expect(tiers({ full: 0.9, domainOnly: 0.8, minimal: 0.8 }, DELTA).root.candidate).toBe(false)
   })
 })

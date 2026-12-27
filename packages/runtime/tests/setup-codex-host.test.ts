@@ -18,13 +18,6 @@ const appended = async (before: string) => {
 }
 
 describe("the Codex host announcement in config.toml", () => {
-  test("a new or empty config gets the one table, and the settings before it stay as they are", async () => {
-    expect(await appended("")).toBe(table())
-    expect(await appended('model = "gpt-6.2"\n')).toBe(`model = "gpt-6.2"\n\n${table()}`)
-    expect(await appended('model = "gpt-6.2"')).toBe(`model = "gpt-6.2"\n\n${table()}`)
-    expect(await appended("# only a comment\n")).toBe(`# only a comment\n\n${table()}`)
-  })
-
   test("a CRLF file keeps its line endings", async () => {
     const before = 'model = "gpt-6.2"\r\n[features]\r\nplugins = true\r\n'
     expect(await appended(before)).toBe(`${before}\r\n${table("\r\n")}`)

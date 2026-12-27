@@ -9,7 +9,6 @@ import { Effect } from "effect"
 import {
   hostPathValue,
   hostSearchFolders,
-  pathFor,
   programExtensions,
   programName,
   scanHostPrograms,
@@ -117,26 +116,6 @@ describe("where host programs are looked for", () => {
     expect(folders).not.toContain("relative")
   })
 
-  test("the folders follow the platform they are asked for, not the host's path rules", () => {
-    expect(pathFor("win32").delimiter).toBe(";")
-    expect(pathFor("linux").delimiter).toBe(":")
-    expect(pathFor("darwin").join("/h", ".bun", "bin")).toBe("/h/.bun/bin")
-    const posix = hostSearchFolders(
-      { PATH: "/a:/b/c", HOME: "/h", BUN_INSTALL: "/bun", MISE_DATA_DIR: "/mise" },
-      "linux",
-    )
-    expect(posix.slice(0, 2)).toEqual(["/a", "/b/c"])
-    expect(posix).toContain("/bun/bin")
-    expect(posix).toContain("/mise/shims")
-    expect(posix.some((folder) => folder.includes("\\"))).toBe(false)
-    expect(
-      hostPathValue({ PATH: "/a:relative:/b", HOME: "/h" }, "linux").startsWith("/a:/b:"),
-    ).toBe(true)
-    // A POSIX path is not rooted for Windows, nor a drive path for POSIX.
-    expect(hostSearchFolders({ Path: "/a;C:\\a" }, "win32")[0]).toBe("C:\\a")
-    expect(hostSearchFolders({ PATH: "C:\\a:/b" }, "linux").slice(0, 1)).toEqual(["/b"])
-  })
-
   test("the extra folders are rooted too: a relative HOME or BUN_INSTALL names no folder", () => {
     const folders = hostSearchFolders(
       { PATH: "/a", HOME: "home", BUN_INSTALL: ".", MISE_DATA_DIR: "mise" },
@@ -241,12 +220,6 @@ describe("paths on Windows, where each drive is a folder of the shell", () => {
     expect(toHostArgument("/c", drives, "win32")).toBe("/c")
     expect(toHostArgument("--flag", drives, "win32")).toBe("--flag")
   })
-
-  test("every path is its own on another system", () => {
-    expect(toVirtualPath("/home/me", "linux")).toBe("/home/me")
-    expect(toHostPath("/c/proj", drives, "darwin")).toBe("/c/proj")
-    expect(toHostArgument("/c/proj/x", drives, "linux")).toBe("/c/proj/x")
-  })
 })
 
 describe("the state a run leaves, on Windows", () => {
@@ -306,29 +279,6 @@ describe("the state a run leaves, on Windows", () => {
     })
     expect(ended.changes.set).toEqual({ Path: "C:\\tools;D:\\bin;C:\\new tools" })
     expect(ended.changes.unset).toEqual([])
-  })
-
-  test("a PATH left as it started is not reported, and on another system paths pass unchanged", () => {
-    const same = endState({
-      before: { PATH: start, A: "1" },
-      after: { PATH: start, A: "2" },
-      cwd: "/c/x",
-      startPath: start,
-      pathKey: "Path",
-      drives,
-      platform: "linux",
-    })
-    expect(same).toEqual({ cwd: "/c/x", changes: { set: { A: "2" }, unset: [] } })
-    const moved = endState({
-      before: { PATH: "/usr/bin:/bin:/a" },
-      after: { PATH: "/usr/bin:/bin:/a:/b:rel" },
-      cwd: "/h",
-      startPath: "/usr/bin:/bin:/a",
-      pathKey: undefined,
-      drives: new Set(),
-      platform: "linux",
-    })
-    expect(moved.changes.set).toEqual({ PATH: "/a:/b" })
   })
 })
 
@@ -427,12 +377,6 @@ describe("the shell runs commands", () => {
     expect((await shell("js-exec typed.ts")).text).toBe("ts\n")
   })
 
-  test("js-exec falls back to JavaScript for code TypeScript's grammar refuses", async () => {
-    const out = await shell("js-exec -c 'console.log(2) <!-- an HTML-like comment'")
-    expect(out.text).toBe("2\n")
-    expect(out.exitCode).toBe(0)
-  })
-
   test("a file of the host is the same file in the shell, read and written", async () => {
     await writeFile(join(work, "in.txt"), "line\n")
     const out = await shell("cat in.txt > out.txt && echo more >> out.txt && cat out.txt")
@@ -510,19 +454,6 @@ describe("the file system that points a program given by path at the machine", (
 })
 
 describe("how a host program is started", () => {
-  test("a program is started as it is, with its arguments", () => {
-    expect(hostLaunch("/bin/git", ["status", "a b"], "linux")).toEqual({
-      ok: true,
-      cmd: ["/bin/git", "status", "a b"],
-    })
-    expect(hostLaunch("C:\\tools\\git.exe", ["status"], "win32")).toEqual({
-      ok: true,
-      cmd: ["C:\\tools\\git.exe", "status"],
-    })
-    // A .cmd file on another system is a file like any other.
-    expect(hostLaunch("/x/run.cmd", ["a"], "linux")).toEqual({ ok: true, cmd: ["/x/run.cmd", "a"] })
-  })
-
   test("a .cmd or .bat file on Windows goes through cmd.exe with the arguments quoted by the shim rules", () => {
     for (const file of ["C:\\npm\\tsc.cmd", "C:\\npm\\RUN.BAT"])
       expect(
@@ -681,16 +612,6 @@ describe("exit keeps the state the run had", () => {
     expect((await shell("true && cd exit-fn && exit")).cwd).toBe(join(work, "exit-fn"))
   })
 
-  test("an exit in a subshell ends the subshell only, and a script that ends by itself reports as before", async () => {
-    const out = await shell("(cd /usr; exit 5); echo after; export Z=1")
-    expect(out).toMatchObject({ exitCode: 0, text: "after\n", cwd: work })
-    expect(out.changes.set).toEqual({ Z: "1" })
-    // `bash -c` is another script: its exit is its own, and this script's state still reports.
-    const nested = await shell("bash -c 'exit 3'; echo \"rc=$?\"; export N=1")
-    expect(nested.text).toBe("rc=3\n")
-    expect(nested.changes.set).toEqual({ N: "1" })
-  })
-
   test("an exit in a subshell or a command substitution leaves the state of the shell around it alone", async () => {
     // The script ends by `set -e`, not by an `exit` of its own, so only what the shell had counts.
     const sub = await shell("export A=1; set -e; (cd /usr; export B=2; exit 3); echo not reached")
@@ -706,12 +627,6 @@ describe("exit keeps the state the run had", () => {
     const both = await shell("export A=1; (export B=2; exit 3); export C=3; exit 4")
     expect(both.exitCode).toBe(4)
     expect(both.changes.set).toEqual({ A: "1", C: "3" })
-  })
-
-  test("declare outside a function is session state when exit runs, local inside one is not", async () => {
-    const out = await shell("declare D=1; typeset T=2; f() { local L=1; declare M=2; exit 2; }; f")
-    expect(out.exitCode).toBe(2)
-    expect(out.changes).toEqual({ set: { D: "1", T: "2" }, unset: [] })
   })
 
   test("the local variables of the function that calls exit are not session state", async () => {

@@ -3,7 +3,7 @@ import type { RoleTask } from "../domain/route.ts"
 
 /**
  * The kinds of work the provider choice distinguishes. `orchestration` is the root's; the others
- * group the 18 specialists by what makes one model better than another for them.
+ * group the 18 roles by what makes one model better than another for them.
  *
  * - `visual`: Worker.visual and Reviewer.visual, which take image input.
  * - `writing`: Librarian.research and Reviewer.artifact, which produce and judge prose.

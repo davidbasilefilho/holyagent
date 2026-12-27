@@ -6,18 +6,16 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
-import { launchedAgent } from "../../../core/src/domain/host.ts"
-import { agentTypeName } from "../../../core/src/domain/launch.ts"
-import { ROUTES } from "../../../core/src/domain/route.ts"
+import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
+import { agyUserTarget } from "../../../core/src/setup/agy-folders.ts"
 import { Shell } from "../../../core/src/setup/shell.ts"
-import { AGENT_COMMANDS } from "../../../runtime/src/cli/agent-commands.ts"
-import { AGY_SESSION_START, agySessionContext } from "../../../runtime/src/cli/agy-session-hook.ts"
+import { agySessionContext } from "../../../runtime/src/cli/agy-session-hook.ts"
 import { cliHost } from "../../../runtime/src/cli/config.ts"
 import { AGY_SKILL_BYTES, agyPluginFiles, fitSkill } from "../../../runtime/src/setup/agy/assets.ts"
+import { AGY_ROOT_TEXT } from "../../../runtime/src/setup/agy/instructions.ts"
 import {
   AGY_COMMAND_RULE,
   AGY_RECEIPT,
-  agyUserTarget,
   checkAgy,
   setupAgy,
   undoAgy,
@@ -49,41 +47,22 @@ describe("the packed instructions", () => {
   test("give back every Codex and agy file byte for byte", async () => {
     const folder = join(import.meta.dir, "../../../runtime/src/setup")
     for (const host of ["agy", "codex"] as const)
-      for (const name of ["root", ...ROUTES.map(({ agent }) => agent)])
+      for (const name of ["root", ...BASE_AGENTS.map((agent) => agent.name)])
         expect(hostInstructions(host, name), `${host} ${name}`).toBe(
           await Bun.file(join(folder, host, "instructions", `${name}.md`)).text(),
         )
   })
-
-  test("have no text for a name no host has", () => {
-    expect(() => hostInstructions("agy", "worker-unknown")).toThrow("no agy instructions")
-  })
 })
 
 describe("the Antigravity plugin", () => {
-  test("holds the root, each specialist under the name dispatch prints with its heavy copy, and the hook", () => {
-    const agents = files.filter(({ path }) => path.startsWith("agents/")).map(({ path }) => path)
-    expect(agents.toSorted()).toEqual(
-      [
-        "agents/holyagent.md",
-        ...ROUTES.map(({ agent }) => `agents/${launchedAgent("agy", agent)}.md`),
-        ...ROUTES.filter(({ tier }) => tier !== "heavy").map(
-          ({ agent }) => `agents/${launchedAgent("agy", agent)}-heavy.md`,
-        ),
-      ].toSorted(),
-    )
-    expect(JSON.parse(text("plugin.json"))).toMatchObject({ name: "holyagent", version: "1.2.3" })
-    const command = `holyagent-cli ${AGY_SESSION_START.path.join(" ")}`
-    expect(JSON.parse(text("hooks.json")).holyagent.SessionStart).toEqual([
-      { type: "command", command },
-    ])
-    expect(AGENT_COMMANDS).toContain(AGY_SESSION_START)
-  })
-
-  test("gives the write tools to writers alone, and lets only the root ask or launch", () => {
-    for (const route of ROUTES) {
-      const agent = text(`agents/holyagent-${route.agent}.md`)
-      expect(agent.includes("  - write_file\n")).toBe(route.mutability === "ScopedWrite")
+  test("gives the edit tools to the kinds that edit, and lets only the root ask or launch", () => {
+    for (const { name, kind } of BASE_AGENTS) {
+      const agent = text(`agents/holyagent-${name}.md`)
+      const edits = kind === "writer" || kind === "visual"
+      for (const tool of ["write_file", "edit_file"])
+        expect(agent.includes(`  - ${tool}\n`), `${name} ${tool}`).toBe(edits)
+      // Its brief comes through a command.
+      expect(agent, name).toContain("  - run_command\n")
       expect(agent).not.toMatch(/ {2}- (?:ask_question|invoke_subagent)\n/)
       expect(agent).toContain("mainAgent: false\nsubagent: true\n")
     }
@@ -92,26 +71,6 @@ describe("the Antigravity plugin", () => {
     expect(root).toContain("mainAgent: true\nsubagent: false\n")
     // agy 1.6.4 refuses to start an agent that lists it.
     expect(root).not.toContain("- swarm\n")
-  })
-
-  test("runs the light and default roles on pro and the heavy ones on the root's model, which the user picks", () => {
-    const model = (name: string) => /^model: (.+)$/m.exec(text(`agents/${name}.md`))?.[1]
-    expect(model("holyagent")).toBe("inherit")
-    for (const { agent, tier } of ROUTES)
-      expect(model(`holyagent-${agent}`), agent).toBe(tier === "heavy" ? "inherit" : "pro")
-    for (const { agent } of ROUTES.filter(({ tier }) => tier !== "heavy"))
-      expect(text(`agents/holyagent-${agent}-heavy.md`).split("---\n").slice(2)).toEqual(
-        text(`agents/holyagent-${agent}.md`).split("---\n").slice(2),
-      )
-    expect(model("holyagent-worker-debugging-heavy")).toBe("inherit")
-    expect(files.some(({ path }) => path.includes("reviewer-security-heavy"))).toBe(false)
-  })
-
-  test("a record takes a heavy copy as the agent of its role, on agy alone", () => {
-    expect(agentTypeName("holyagent-worker-debugging-heavy", "agy")).toBe("worker-debugging")
-    expect(agentTypeName("holyagent-worker-debugging-heavy", "codex")).toBe(
-      "worker-debugging-heavy",
-    )
   })
 
   test("names no tool of another host in the text of an agent", () => {
@@ -163,34 +122,45 @@ describe("the start of an agy conversation", () => {
   const plugin = { PLUGIN_ROOT: "/home/me/.gemini/config/plugins/holyagent" }
 
   test("sends the main thread of a terminal to the root's file", () => {
-    const context = agySessionContext(plugin) ?? ""
+    const context = agySessionContext(plugin).join("")
     expect(context).toContain(`\`${join(plugin.PLUGIN_ROOT, "agents", "holyagent.md")}\``)
     expect(context).not.toContain("T3 Code")
   })
 
   test("gives a specialist nothing, in a terminal or a thread", () => {
-    const payload = JSON.stringify({ conversationId: "a", rootConversationId: "b", cwd: "/" })
+    const payload = { conversationId: "a", rootConversationId: "b", cwd: "/" }
     const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
-    expect(agySessionContext(plugin, payload)).toBeUndefined()
-    expect(agySessionContext(thread, payload, "# Root")).toBeUndefined()
-    const main = JSON.stringify({ conversationId: "a", rootConversationId: "a" })
-    expect(agySessionContext(plugin, main)).toContain("HolyAgent is installed")
+    expect(agySessionContext(plugin, payload)).toEqual([])
+    expect(agySessionContext(thread, payload, "# Root")).toEqual([])
+    const main = { conversationId: "a", rootConversationId: "a" }
+    expect(agySessionContext(plugin, main).join("")).toContain("HolyAgent is installed")
   })
 
   test("gives a thread the root's rules themselves, or the line when the file is not there", () => {
     const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
-    const whole = agySessionContext(thread, "", "# Root") ?? ""
+    const whole = agySessionContext(thread, {}, "# Root").join("")
     expect(whole).toContain("# Root")
     expect(whole).not.toContain("read_file")
-    expect(agySessionContext(thread)).toContain("your first tool call")
+    expect(agySessionContext(thread).join("")).toContain("your first tool call")
+  })
+
+  test("gives a thread every section in messages agy does not cut, the T3 Code rules first", () => {
+    const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
+    const sent = agySessionContext(thread, {}, AGY_ROOT_TEXT.trim())
+    // agy 1.6.4 left 48,918 characters of a longer message.
+    expect(Math.max(...sent.map((message) => Buffer.byteLength(message)))).toBeLessThan(48_000)
+    expect(sent[0]).toContain("## In T3 Code")
+    const lines = (text: string) => text.split("\n").filter((line) => line !== "")
+    expect(lines(sent.join("\n"))).toEqual(expect.arrayContaining(lines(AGY_ROOT_TEXT)))
   })
 
   test("adds the T3 Code rules in a thread, not in a terminal T3 Code opened", () => {
     const terminal = { ...plugin, T3CODE_THREAD_ID: "t" }
-    expect(agySessionContext(terminal)).not.toContain("## In T3 Code")
-    const thread = agySessionContext({ ...terminal, T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" })
+    expect(agySessionContext(terminal).join("")).not.toContain("## In T3 Code")
+    const inThread = { ...terminal, T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
+    const thread = agySessionContext(inThread).join("")
     expect(thread).toContain("## In T3 Code")
-    expect(thread).toContain("Launch them with `invoke_subagent`")
+    expect(thread).toContain("started with `delegate_task`")
   })
 
   test("names agy as the host of the CLI inside its conversation, unless another host says so", () => {

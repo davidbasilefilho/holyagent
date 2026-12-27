@@ -10,7 +10,8 @@ import { oneLine } from "../domain/project-data.ts"
 import type { RoleTask } from "../domain/route.ts"
 import type { PiRoutingAvailability } from "../routing/selection.ts"
 import { StateIo } from "../state/errors.ts"
-import { WorkTree } from "../state/local.ts"
+import { Session, WorkTree } from "../state/local.ts"
+import { sessionOf } from "../state/reminders.ts"
 import { readState, type Snapshot, type StateChange, updateState } from "../state/store.ts"
 import { type Ensure, migrationReadCheckpoint, type Resolved, resolveState } from "../state/tree.ts"
 
@@ -195,7 +196,10 @@ export const withState = <A, E, R>(
           after,
           authorizeInitialization,
         ),
-    }).pipe(Effect.provideService(WorkTree, state.root))
+    }).pipe(
+      Effect.provideService(WorkTree, state.root),
+      Effect.provideService(Session, sessionOf(context.env)),
+    )
     if (branch !== undefined && before !== undefined) {
       const after = yield* migrationReadCheckpoint(state.root, context.env, branch)
       if (before.common !== after.common || before.head !== after.head)
@@ -213,11 +217,15 @@ export const openIntents = (snapshot: Snapshot): ReadonlyArray<Intent> =>
     .filter((item) => item.state === "Open")
     .toSorted((a, b) => a.id.localeCompare(b.id))
 
-/** The Intent in use: the one chosen in this work tree, else the only one open. */
+/**
+ * The Intent in use: the one chosen in this work tree, else the one this session chose in another,
+ * else the only one open.
+ */
 export const intentInUse = (snapshot: Snapshot): Intent | undefined => {
   const open = openIntents(snapshot)
   return (
     open.find((item) => item.id === snapshot.activeIntent) ??
+    open.find((item) => item.id === snapshot.sessionIntent) ??
     (open.length === 1 ? open[0] : undefined)
   )
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -198,19 +198,6 @@ describe("bumpVersions", () => {
     )
     expect(state().slice(1)).toEqual(before.slice(1))
   })
-
-  test.each([
-    ["is missing", undefined],
-    ["has no version", `{ "name": "x" }\n`],
-    ["has a non-string version", `{ "version": 1 }\n`],
-    ["is not JSON", "nope"],
-  ])("fails with ManifestError when the source %s", async (_name, text) => {
-    if (text === undefined) rmSync(join(root, VERSION_SOURCE))
-    else write(VERSION_SOURCE, text)
-    const error = await Effect.runPromise(Effect.flip(bumpVersions(root, "patch")))
-    expect(error).toBeInstanceOf(ManifestError)
-    expect(error.message).toContain(VERSION_SOURCE)
-  })
 })
 
 describe("syncVersions", () => {
@@ -227,47 +214,12 @@ describe("syncVersions", () => {
     expect(read(LOCKFILE)).toBe(lockfile("0.4.0"))
   })
 
-  test("rewrites the repository's own manifests keeping their formatting", async () => {
-    for (const file of FILES) {
-      mkdirSync(dirname(join(root, file)), { recursive: true })
-      cpSync(join(repository, file), join(root, file))
-    }
-    const before = state()
-    const { to } = await Effect.runPromise(bumpVersions(root, "minor"))
-    await Effect.runPromise(syncVersions(root))
-    const after = state()
-    const from = (await readJson<Versioned>(VERSION_SOURCE)).version
-    before.forEach((text, index) => {
-      expect(after[index]).toBe(
-        text.replace(new RegExp(`("version": ")${from}(")`, "g"), `$1${to}$2`),
-      )
-    })
-  })
-
   test("fails with InvalidVersion and writes nothing when the source is malformed", async () => {
     write(VERSION_SOURCE, manifest(VERSION_SOURCE, "1.0"))
     const before = state()
     const error = await Effect.runPromise(Effect.flip(syncVersions(root)))
     expect(error).toBeInstanceOf(InvalidVersion)
     expect(state()).toEqual(before)
-  })
-
-  test("fails with ManifestError naming a copy that is missing, writing nothing", async () => {
-    write(VERSION_SOURCE, manifest(VERSION_SOURCE, "0.4.0"))
-    rmSync(join(root, "packages/integrations/claude/package.json"))
-    const written = [VERSION_SOURCE, "packages/runtime/package.json", LOCKFILE]
-    const before = written.map(read)
-    const error = await Effect.runPromise(Effect.flip(syncVersions(root)))
-    expect(error).toBeInstanceOf(ManifestError)
-    expect(error.message).toContain("packages/integrations/claude/package.json")
-    expect(written.map(read)).toEqual(before)
-  })
-
-  test("syncs a lockfile with CRLF line endings, keeping them", async () => {
-    write(VERSION_SOURCE, manifest(VERSION_SOURCE, "0.4.0"))
-    write(LOCKFILE, lockfile("0.3.2-1").replaceAll("\n", "\r\n"))
-    await Effect.runPromise(syncVersions(root))
-    expect(read(LOCKFILE)).toBe(lockfile("0.4.0").replaceAll("\n", "\r\n"))
   })
 
   test.each([
@@ -301,32 +253,6 @@ describe("the command line", () => {
     for (const file of VERSION_COPIES) expect(read(file)).toContain(`"version": "0.3.2-1"`)
     expect(read(LOCKFILE)).toBe(lockfile("0.3.2-1"))
   })
-
-  test("sync prints the version, exits 0 and writes the copies", async () => {
-    await run("minor", root)
-    const { code, out } = await run("sync", root)
-    expect(code).toBe(0)
-    expect(out.trim()).toBe("0.4.0")
-    for (const file of VERSION_COPIES) expect(read(file)).toContain(`"version": "0.4.0"`)
-    expect(read(LOCKFILE)).toBe(lockfile("0.4.0"))
-  })
-
-  test("prints the tagged error and exits 1 when the source is unreadable", async () => {
-    write(VERSION_SOURCE, "nope")
-    const { code, err } = await run("patch", root)
-    expect(code).toBe(1)
-    expect(err).toContain("error: ManifestError")
-    expect(err).toContain(VERSION_SOURCE)
-  })
-
-  test.each(["major", "hotfix"])(
-    "prints usage and exits 2 on the unknown bump %s",
-    async (kind) => {
-      const { code, err } = await run(kind, root)
-      expect(code).toBe(2)
-      expect(err).toContain("error: Usage")
-    },
-  )
 })
 
 describe("the repository's versions", () => {

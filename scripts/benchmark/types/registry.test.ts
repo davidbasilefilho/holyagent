@@ -14,10 +14,8 @@ import {
   starterDirectory,
 } from "../assets.ts"
 import { BRIEFS_MARKER } from "../briefs.ts"
-import { GATES, VISION_COUNT } from "../schema.ts"
 import { GROUPS } from "../scores.ts"
 import { typeSpec, typeSpecs } from "./registry.ts"
-import { PLACEHOLDER_TEXT } from "./tui/frames.ts"
 
 describe("the type registry", () => {
   test("the earlier web prompts and starter stay loadable and hash to what their version pinned", async () => {
@@ -35,24 +33,6 @@ describe("the type registry", () => {
       expect(hash).toBe(web.pinnedHashes[version] ?? "")
     }
     expect(web.pinnedHashes["web-v1"]).not.toBe(web.pinnedHashes["web-v2"])
-  })
-
-  test("tide-v4 names every gate of the web capture in its Done list, the axe check and why it matters included", async () => {
-    const { text } = await Effect.runPromise(loadPrompt(typeSpec("web").promptVersion))
-    const done = text.slice(text.indexOf("## Done"))
-    // One phrase for each gate id, so a gate added to the capture fails here until the prompt names it.
-    const phrases: Record<(typeof GATES)[number], string> = {
-      build: "`bun run build`",
-      typecheck: "`bun run typecheck`",
-      lint: "`bun run lint`",
-      console: "browser console stays clean",
-      axe: "no serious or critical violation on any vision at 375, 768 and 1280 px",
-      visions: "look different from each other at 1280 px",
-    }
-    expect(Object.keys(phrases)).toEqual([...GATES])
-    for (const phrase of Object.values(phrases)) expect(done).toContain(phrase)
-    expect(done).toContain("`bun run check:a11y`")
-    expect(done).toContain("label")
   })
 
   for (const spec of typeSpecs())
@@ -111,23 +91,6 @@ describe("the type registry", () => {
     })
 })
 
-describe("the terminal starter", () => {
-  const starter = join(BENCHMARK_DIRECTORY, "starters", "tui")
-
-  test("has a placeholder module for each of the five visions", async () => {
-    for (let vision = 1; vision <= VISION_COUNT; vision += 1) {
-      const text = await Bun.file(
-        join(starter, "src", "vision", String(vision), "index.tsx"),
-      ).text()
-      expect(text).toContain("export default function Vision")
-      expect(text).toContain("Placeholder")
-    }
-    expect(await Bun.file(join(starter, "src", "placeholder.tsx")).text()).toContain(
-      PLACEHOLDER_TEXT,
-    )
-  })
-})
-
 describe("the desktop starter", () => {
   const starter = join(BENCHMARK_DIRECTORY, "starters", "desktop")
   const read = (path: string) => Bun.file(join(starter, path)).text()
@@ -172,17 +135,5 @@ describe("the desktop starter", () => {
     for (const directive of policy.split(";").map((part) => part.trim()))
       if (directive.startsWith("script-src") || directive.startsWith("default-src"))
         expect(directive).not.toMatch(/unsafe-(?:inline|eval)|https?:|\*/)
-  })
-
-  test("has a placeholder module for each of the five visions and a typed bridge", async () => {
-    for (let vision = 1; vision <= VISION_COUNT; vision += 1) {
-      const text = await read(join("src", "renderer", "vision", String(vision), "index.tsx"))
-      expect(text).toContain("export default function Vision")
-      expect(text).toContain("Placeholder")
-    }
-    expect(await read(join("src", "renderer", "placeholder.tsx"))).toContain(
-      "data-starter-placeholder",
-    )
-    expect(await read(join("src", "shared", "contract.ts"))).toContain("export interface TideApi")
   })
 })

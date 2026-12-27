@@ -5,8 +5,11 @@ import { Data, Effect } from "effect"
 
 import { StateIo } from "./errors.ts"
 import { hasCode, io } from "./files.ts"
+import { idleReminder } from "./idle-reminder.ts"
+import { STATE_DIRECTORY } from "./layout.ts"
 import { withStateLock } from "./lock.ts"
 import type { StateMode } from "./mode.ts"
+import { firedWithin, markFired, readTouched } from "./reminders.ts"
 import {
   BOOKKEEPING,
   commitState,
@@ -19,6 +22,7 @@ import {
   resolveState,
   type StateTree,
 } from "./tree.ts"
+import { unrecordedReminder } from "./unrecorded.ts"
 
 /** The state branch cannot be carried to or from its remote as it is; nothing was forced or lost. */
 export class StateSyncRefused extends Data.TaggedError("StateSyncRefused")<{
@@ -144,6 +148,65 @@ const divergence = (worktree: string, env: Environment, tracking: string) =>
       const [ahead = "0", behind = "0"] = counts.split(/\s+/)
       return { ahead: Number(ahead), behind: Number(behind) }
     }),
+  )
+
+/** How long a session that was told about records only this machine has is not told again. */
+const UNSENT_GAP_MS = 30 * 60_000
+
+/**
+ * The reminder for a session that stops while records of this clone are on no branch of the remote,
+ * or undefined when there is nothing to say: a mode without a state branch, a clone with no remote,
+ * a session that used no record, or one told less than {@link UNSENT_GAP_MS} ago. A record left on
+ * one machine is lost with it, and no other session can read it. Asks the remote nothing.
+ */
+const unsentReminder = (tree: StateTree, env: Environment, sessionId: string) =>
+  Effect.gen(function* () {
+    if (tree.resolved?.mode !== "branch") return undefined
+    const { branch } = tree.resolved
+    const told = `${sessionId}-unsent`
+    if (yield* firedWithin(tree.directory, told, UNSENT_GAP_MS)) return undefined
+    const touched = yield* readTouched(tree.directory, sessionId)
+    if (touched.intents.length === 0 && touched.assignments.length === 0) return undefined
+    const worktree = yield* stateWorktree(tree, env, branch)
+    if (worktree === undefined) return undefined
+    const origin = yield* git(worktree, env, ["config", "--get", `remote.${REMOTE}.url`])
+    if (origin.code !== 0) return undefined
+    const unsent = yield* gitOut(worktree, env, [
+      "log",
+      "--format=%cI",
+      "HEAD",
+      "--not",
+      `--remotes=${REMOTE}`,
+      "--",
+      STATE_DIRECTORY,
+    ])
+    if (unsent === "") return undefined
+    yield* markFired(tree.directory, told).pipe(Effect.ignore)
+    return `holyagent: records of this clone are on this machine only, the oldest since ${unsent.split("\n").at(-1)}. Run \`holyagent-cli state sync\` now. If something holds them back, check now whether it still does; hold only the record it names, and tell the user that it is not on the remote.`
+  })
+
+/**
+ * What a session that stops with nothing running is told, or undefined when there is nothing to
+ * say: its Running Assignments (see {@link idleReminder}, which `gapMs` is for), the messages its
+ * records do not have yet (see {@link unrecordedReminder}, which reads `transcript`) and the records
+ * that are on this machine only (see {@link unsentReminder}). A failure never keeps a session from
+ * stopping.
+ */
+export const stopReminder = (
+  tree: StateTree,
+  env: Environment,
+  sessionId: string,
+  gapMs: number,
+  transcript?: string,
+) =>
+  Effect.all([
+    idleReminder(tree, env, sessionId, gapMs),
+    unrecordedReminder(tree.directory, sessionId, transcript).pipe(
+      Effect.orElseSucceed(() => undefined),
+    ),
+    unsentReminder(tree, env, sessionId).pipe(Effect.orElseSucceed(() => undefined)),
+  ]).pipe(
+    Effect.map((texts) => texts.filter((text) => text !== undefined).join("\n\n") || undefined),
   )
 
 /** What a sync of a mode without a state branch says. */

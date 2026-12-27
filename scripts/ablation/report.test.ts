@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { mkdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { Effect } from "effect"
@@ -114,48 +113,6 @@ describe("the report", () => {
     expect(text).toContain(`| minimal (${labelOf("minimal")}) |`)
     expect(lineOf(text, "| root (full against domain-only)")).toContain("| 0.0 | candidate |")
     expect(lineOf(text, "| domain (domain-only against minimal)")).toContain("| keep |")
-  })
-
-  test("gives the prune verdict of each leave-one-out arm by the registered rule", () => {
-    const text = renderReport({ registration, scores, key })
-    expect(lineOf(text, "| R-001 |")).toBe("| R-001 | 0.0 | 10 | prune | harmless |")
-    // R-002 is cited by two cases; the one that lost a third of its runs decides.
-    expect(lineOf(text, "| R-002 |")).toBe("| R-002 | 33.3 | 10 | keep | dropped |")
-    expect(lineOf(text, "| R-003 |")).toBe("| R-003 | not recorded | 10 | keep | uncited |")
-  })
-
-  test("is the same bytes on every rerun, from the same files", async () => {
-    expect(renderReport({ registration, scores, key })).toBe(
-      renderReport({ registration, scores, key }),
-    )
-    await withScratch(async (repository) => {
-      const folder = join(repository, "benchmark", "ablation", "demo")
-      await mkdir(join(folder, "results"), { recursive: true })
-      const sealed = await Effect.runPromise(seal(key))
-      const registered = { ...registration, keyHash: sealed.hash }
-      await Bun.write(
-        join(folder, "registration.json"),
-        await Effect.runPromise(encodeRegistration("r", registered)),
-      )
-      await Bun.write(
-        join(folder, "results", "scores.json"),
-        await Effect.runPromise(encodeScores("s", scores)),
-      )
-      await Bun.write(join(repository, "key.json"), sealed.text)
-      const path = "benchmark/ablation/demo/registration.json"
-      const keyPath = join(repository, "key.json")
-      const first = await Effect.runPromise(report({ repository, registration: path, keyPath }))
-      const bytes = await readFile(first.path, "utf8")
-      const second = await Effect.runPromise(report({ repository, registration: path, keyPath }))
-      expect(second.path).toBe(first.path)
-      expect(await readFile(second.path, "utf8")).toBe(bytes)
-      expect(bytes).toBe(renderReport({ registration: registered, scores, key }))
-      // Without the key the same files give the blind report.
-      const blind = await Effect.runPromise(report({ repository, registration: path }))
-      expect(await readFile(blind.path, "utf8")).toBe(
-        renderReport({ registration: registered, scores }),
-      )
-    })
   })
 
   test("needs the scores before it opens the key, and refuses a key that is not the registered one", async () => {

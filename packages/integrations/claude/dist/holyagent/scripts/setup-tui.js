@@ -7027,7 +7027,7 @@ class CriterionLocked extends TaggedError2("CriterionLocked") {
 
 class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
   get message() {
-    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+    return "Changing the goal criteria is a material change: it moves the revision, and a criterion whose text or kind changes clears the baseline, so pass --material";
   }
 }
 
@@ -7045,7 +7045,7 @@ class UnknownCriterion extends TaggedError2("UnknownCriterion") {
 
 class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
   get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a new revision allows another`;
   }
 }
 
@@ -7147,10 +7147,17 @@ var TIER_MODELS = {
   default: "opus",
   heavy: "opus"
 };
+var ROOT_EFFORTS = {
+  "claude-opus-5-6": "medium",
+  "claude-opus-5-5": "high",
+  "claude-fable-5-2": "high",
+  "claude-sonnet-5-6": "xhigh",
+  "claude-sonnet-5-5": "xhigh"
+};
 var TIER_EFFORTS = {
   light: "low",
   default: "low",
-  heavy: "high"
+  heavy: ROOT_EFFORTS["claude-opus-5-6"]
 };
 var AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
 var NO_LIGHT = new Set(["visual", "inspector"]);
@@ -7176,52 +7183,35 @@ var Independence = Literals([
   "DependenciesTerminal",
   "IndependentReview"
 ]);
-var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
-var spec = (role, task, tier, mutability, independence, capabilities = []) => ({ role, task, tier, mutability, independence, capabilities });
-var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
+var spec = (role, task, tier, agentKind, independence) => ({ role, task, tier, agentKind, independence });
+var EDITING = new Set(["writer", "visual"]);
 var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "light", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "light", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "default", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "light", "ReadOnly", "DisjointWrites", [
-    "Search"
-  ]),
-  "Librarian.research": spec("Librarian", "research", "default", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "light", "ScopedWrite", "DisjointWrites", [
-    "Write"
-  ]),
-  "Worker.implementation": spec("Worker", "implementation", "default", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "light", "ScopedWrite", "DisjointWrites", [
-    "Shell"
-  ]),
-  "Worker.validation": spec("Worker", "validation", "light", "ReadOnly", "DependenciesTerminal", [
-    "Shell"
-  ]),
-  "Worker.debugging": spec("Worker", "debugging", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "default", "ScopedWrite", "DisjointWrites", [
-    "Write",
-    "VisualInspection"
-  ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "default", "ReadOnly", "IndependentReview", [
-    "VisualInspection"
-  ]),
-  "Reviewer.code": spec("Reviewer", "code", "default", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "default", "ReadOnly", "IndependentReview", [
-    "Shell"
-  ]),
-  "Reviewer.audit": spec("Reviewer", "audit", "light", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "heavy", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "ReadOnly", "IndependentReview")
+  "Explorer.map": spec("Explorer", "map", "light", "reader", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "light", "reader", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "default", "reader", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "light", "reader", "DisjointWrites"),
+  "Librarian.research": spec("Librarian", "research", "default", "reader", "DependenciesTerminal"),
+  "Worker.mechanical": spec("Worker", "mechanical", "light", "writer", "DisjointWrites"),
+  "Worker.implementation": spec("Worker", "implementation", "default", "writer", "DisjointWrites"),
+  "Worker.integration": spec("Worker", "integration", "default", "writer", "DependenciesTerminal"),
+  "Worker.operations": spec("Worker", "operations", "light", "writer", "DisjointWrites"),
+  "Worker.validation": spec("Worker", "validation", "light", "reader", "DependenciesTerminal"),
+  "Worker.debugging": spec("Worker", "debugging", "default", "writer", "DependenciesTerminal"),
+  "Worker.visual": spec("Worker", "visual", "default", "visual", "DisjointWrites"),
+  "Reviewer.visual": spec("Reviewer", "visual", "default", "inspector", "IndependentReview"),
+  "Reviewer.code": spec("Reviewer", "code", "default", "reader", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "default", "reader", "IndependentReview"),
+  "Reviewer.audit": spec("Reviewer", "audit", "light", "reader", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "heavy", "reader", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "reader", "IndependentReview")
 };
 var routeFor = (roleTask) => {
   const own = SPECS[roleTask];
-  const kind = kindOf(own);
   return {
     roleTask,
     agent: `${own.role}-${own.task}`.toLowerCase(),
-    agentKind: kind,
-    baseAgent: `${own.tier}-${kind}`,
+    baseAgent: `${own.tier}-${own.agentKind}`,
+    mutability: EDITING.has(own.agentKind) ? "ScopedWrite" : "ReadOnly",
     model: TIER_MODELS[own.tier],
     effort: TIER_EFFORTS[own.tier],
     ...own
@@ -7793,7 +7783,7 @@ var CAPABILITIES = [
   {
     name: "subagents",
     feature: "subagents",
-    description: "Runs the 18 specialists as subagents (@tintinweb/pi-subagents)",
+    description: "Runs the specialists as subagents (@tintinweb/pi-subagents)",
     skills: [],
     applicability: "root",
     defaultOn: true,
@@ -8091,8 +8081,8 @@ var MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
 var isMachineName = (value) => MACHINE_NAME.test(value) && !looksLikeCredential(value);
 
 var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value);
-var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
+var isReleaseChannel = (value) => value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value);
+var RELEASE_CHANNEL_RULE = "a release channel is latest, next, dev or an exact version such as 0.5.0";
 var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
 
 var DEFAULT_SYNC_INTERVAL = 30;

@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from "node:fs/promises"
+import { readFile, realpath, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, resolve } from "node:path"
 
@@ -18,7 +18,7 @@ import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts
 import { InvalidDraft } from "../domain/errors.ts"
 import { launchedAgent, pinsAgents, wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
-import { agentTypeName, launchProfile } from "../domain/launch.ts"
+import { agentTypeName, launchedModel, launchProfile } from "../domain/launch.ts"
 import {
   closeAssignment,
   dispatch as dispatchDomain,
@@ -33,10 +33,12 @@ import {
   AgentKind,
   agentFor,
   agentsFor,
+  isAgentFor,
   isWriter,
   LaunchEffort,
   routeFor,
 } from "../domain/route.ts"
+import { inT3Thread, isT3Child, type T3Host } from "../domain/t3.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
@@ -46,6 +48,7 @@ import {
   selectConfiguredRoute,
 } from "../routing/selection.ts"
 import { readThreadAffinity, recordThreadRun } from "../state/affinity.ts"
+import { artifactFile } from "../state/artifacts.ts"
 import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io, readText } from "../state/files.ts"
 import { pendingLaunches } from "../state/launches.ts"
@@ -54,17 +57,16 @@ import { keepAskedWorkTree, readAskedWorkTree, workTreeKey } from "../state/loca
 import { validateOperationalResources } from "../state/operational.ts"
 import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
-import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
+import { isWorkTreeTop, operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
-import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { councilFor } from "./council.ts"
-import { hostRoute } from "./host-route.ts"
+import { agyAgent, codexAgent, codexProfileFile, hostRoute, t3TargetFor } from "./host-route.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
 import {
   acceptanceFrom,
   briefText,
-  dispatchedCall,
+  dispatchedCalls,
   dispatchPrompt,
   journalResults,
   piJournalReports,
@@ -79,16 +81,24 @@ const Draft = Schema.Struct({
 const Reference = Schema.Struct({ id: AssignmentId })
 /**
  * The work tree a dispatch or start runs for, when it is not the one the command runs in: a folder
- * (absolute, or relative to the command's folder) that is a work tree of the same repository.
+ * (absolute, or relative to the command's folder) that is the top of a work tree, of any
+ * repository.
  */
 const WorkTreeField = { workTree: Schema.optionalKey(Schema.String) } as const
+/**
+ * Where a dispatch in a T3 Code thread launches the specialist, when it is not this thread's own
+ * host.
+ */
+const ProviderField = {
+  provider: Schema.optionalKey(Schema.Literals(["claude", "codex", "agy"])),
+} as const
 /** Strict operation inputs for the Assignment API. */
 export const schemas = {
   create: Draft,
   update: Schema.Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Schema.Union([
-    Schema.Struct({ ...Reference.fields, ...WorkTreeField }),
-    Schema.Struct({ ...Draft.fields, ...WorkTreeField }),
+    Schema.Struct({ ...Reference.fields, ...WorkTreeField, ...ProviderField }),
+    Schema.Struct({ ...Draft.fields, ...WorkTreeField, ...ProviderField }),
   ]),
   start: Schema.Struct({ ...Reference.fields, ...WorkTreeField }),
   record: Schema.Union([
@@ -139,10 +149,14 @@ const servedGoal = (project: Project, assignment: Assignment) =>
     const intent = yield* findIntent(project, assignment.intentId)
     return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? []
   })
-const complete = (snapshot: Snapshot, input: typeof Draft.Type & { readonly workTree?: string }) =>
+const complete = (
+  snapshot: Snapshot,
+  input: typeof Draft.Type & { readonly workTree?: string; readonly provider?: T3Host },
+) =>
   Effect.gen(function* () {
-    // The work tree is no field of the record: it only says where the dispatch works.
-    const { intentId, intentRevision, workTree: _workTree, ...rest } = input
+    // The work tree and the provider are no fields of the record: they only say where the dispatch
+    // works and what it launches.
+    const { intentId, intentRevision, workTree: _workTree, provider: _provider, ...rest } = input
     if (intentId !== undefined && intentRevision !== undefined)
       return { ...rest, intentId, intentRevision }
     const intent =
@@ -169,8 +183,8 @@ const validateResources = (
 
 /**
  * The work tree a dispatch or start is for: the one the command runs in unless `given` names
- * another, which must be a work tree of the same repository (a folder `git worktree list` shows,
- * its top folder, not a folder inside it) and still be there. The state and the Intent in use
+ * another, which must be there and be the top folder of a work tree, of this repository or of
+ * another one (a fix that this work needs in a second repository). The state and the Intent in use
  * always come from the folder the command runs in; only the work the brief and the start point to
  * moves.
  */
@@ -186,8 +200,9 @@ const requestedWorkTree = (context: Context, root: string, given: string | undef
     const listed = yield* operationalWorktrees(root, context.env)
     for (const path of listed)
       if ((yield* real(path).pipe(Effect.orElseSucceed(() => path))) === wanted) return path
+    if (yield* isWorkTreeTop(wanted, context.env)) return wanted
     return yield* refuse(
-      `is not a work tree of this repository; its work trees are ${listed.join(", ")}`,
+      `is not the top folder of a git work tree; those of this repository are ${listed.join(", ")}`,
     )
   })
 
@@ -209,8 +224,9 @@ export const create = (context: Context, input: typeof schemas.create.Encoded) =
   })
 
 /**
- * Edits a Ready Assignment field by field (see {@link updateAssignment}). Operational resources the
- * edit adds are checked against the clone's work trees as a new Assignment's are.
+ * Edits a Ready Assignment field by field, or the wording of a finished one (see
+ * {@link updateAssignment}). Operational resources the edit adds are checked against the clone's
+ * work trees as a new Assignment's are.
  */
 export const update = (context: Context, input: typeof schemas.update.Encoded) =>
   Effect.gen(function* () {
@@ -236,6 +252,13 @@ export const update = (context: Context, input: typeof schemas.update.Encoded) =
 export const dispatch = (context: Context, input: typeof schemas.dispatch.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.dispatch, input)
+    // In a T3 Code thread a specialist is a thread of its own, on any provider T3 Code runs.
+    const inThread = inT3Thread(context.host, context.env)
+    if (request.provider !== undefined && !inThread)
+      return yield* new InvalidDraft({
+        message: `provider picks where T3 Code runs the specialist, and this is no T3 Code thread. Dispatch the Assignment without provider`,
+      })
+    const launchHost = request.provider ?? context.host
     const generated = yield* newId("assignment")
     const at = yield* now
     return yield* withState(
@@ -245,9 +268,10 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
       ({ root, directory, read, update }) =>
         Effect.gen(function* () {
           const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim()
-          // Codex and agy agent files pin what a specialist runs on, so a routing profile selects nothing there.
+          // Codex and agy agent files pin what a specialist runs on, and a T3 Code thread is launched
+          // with its tier's, so a routing profile selects nothing there.
           const requested =
-            pinsAgents(context.host) || rawProfile === undefined || rawProfile === ""
+            pinsAgents(context.host) || inThread || rawProfile === undefined || rawProfile === ""
               ? undefined
               : yield* decode(Schema.Literals(["normal", "fast"]), rawProfile)
           const source =
@@ -375,7 +399,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 project,
                 id,
                 at,
-                execution,
+                { ...execution, host: launchHost },
                 workTreeKey(workTree),
                 { workTreeRoot: workTree, ...(budget === undefined ? {} : { budget }) },
               ).pipe(
@@ -388,12 +412,19 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               )
               if ("over" in attempt) return { over: attempt.over, assignments: [assignment] }
               const started = attempt.started
-              const agentName = agentFor(
-                routeFor(assignment.roleTask),
-                assignment.screen,
-                context.execution.screenForm,
-              )
-              const agent = launchedAgent(context.host, agentName)
+              const role = routeFor(assignment.roleTask)
+              const { agent, note } =
+                launchHost === "codex"
+                  ? yield* codexAgent(role, context.env)
+                  : launchHost === "agy"
+                    ? yield* agyAgent(role, context.env)
+                    : {
+                        agent: launchedAgent(
+                          launchHost,
+                          agentFor(role, assignment.screen, context.execution.screenForm),
+                        ),
+                        note: undefined,
+                      }
               const firstPass = context.firstPass?.[assignment.roleTask]
               if (
                 context.host === "pi" &&
@@ -404,27 +435,44 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               const brief = briefText(
                 started.assignment,
                 agent,
-                context.host,
+                launchHost,
                 firstPass,
                 yield* servedGoal(project, started.assignment),
                 { root: workTree, branch },
-                context.methods,
+                // The method files name the tools of the host they are written for.
+                launchHost === context.host ? context.methods : undefined,
                 (yield* findIntent(project, started.assignment.intentId)).requirements,
               )
-              const path = yield* artifactFile(context, root, directory, "briefs", id)
+              const path = yield* artifactFile(context.env, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
               yield* commitFile(path, `${brief}\n`)
+              // A report an earlier thread of the Assignment saved is not this one's.
+              if (inThread) {
+                const saved = yield* artifactFile(context.env, root, directory, "reports", id)
+                yield* io(saved, () => rm(saved, { force: true }))
+              }
+              const prompt = dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost))
               return {
                 ...started,
                 briefPath: path,
                 workTree: { root: workTree, ...(branch === undefined ? {} : { branch }) },
-                prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
+                // Codex runs no HolyAgent hook, so its thread reads the role's rules by itself.
+                prompt:
+                  inThread && launchHost === "codex"
+                    ? `${prompt}\nBefore it, read ${codexProfileFile(agent, context.env)}: its developer_instructions are your rules here.`
+                    : prompt,
                 agent,
+                target:
+                  inThread && launchHost !== "pi"
+                    ? yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env)
+                    : undefined,
                 launch:
+                  inThread ||
                   pinsAgents(context.host) ||
                   (context.host === "pi" && source?.config.pi.enable === false)
                     ? {}
                     : launch,
+                ...(note === undefined ? {} : { note }),
               }
             }),
           )
@@ -455,7 +503,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               chosen.thread?.reason ??
                 "the configured providers no longer include its earlier route",
             ).pipe(Effect.ignore)
-          return council === undefined ? result : { ...result, council }
+          const dispatched: typeof result & { readonly council?: NonNullable<typeof council> } =
+            council === undefined ? result : { ...result, council }
+          return dispatched
         }),
     )
   })
@@ -510,23 +560,22 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
           const route = routeFor(found.roleTask)
+          // A T3 Code thread runs on the host its Assignment was dispatched to, not on this one.
+          const inThread = "agent" in request && isT3Child(request.agent)
+          const host = inThread ? (found.specialist?.host ?? "claude") : context.host
           if ("agent" in request) {
             const agent = request.agent
-            const launchable = agentsFor(route, found.screen)
             if (
               request.type !== undefined &&
-              !launchable.includes(agentTypeName(request.type, context.host))
+              !isAgentFor(route, found.screen, agentTypeName(request.type, host))
             )
               return yield* new InvalidDraft({
-                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${
-                  // Codex and agy run the role's own agent file only, under the name setup writes
-                  // for it, and Claude Code ships no agent under the role's own name.
-                  pinsAgents(context.host)
-                    ? launchedAgent(context.host, route.agent)
-                    : launchable
-                        .filter((name) => context.host !== "claude" || name !== route.agent)
-                        .join(" or ")
-                }`,
+                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(
+                  route,
+                  found.screen,
+                )
+                  .map((name) => launchedAgent(host, name))
+                  .join(" or ")}`,
               })
             const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))
             const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/")
@@ -570,8 +619,21 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
                     {
                       type: request.type,
                       effort: request.effort,
-                      host: context.host,
-                      route: yield* hostRoute(context.host, found, root, context.env),
+                      host,
+                      route:
+                        inThread && host !== "pi"
+                          ? yield* t3TargetFor(
+                              host,
+                              host,
+                              launchedAgent(host, route.baseAgent),
+                              route.tier,
+                              context.env,
+                            ).pipe(
+                              Effect.map(({ model, options }) =>
+                                launchedModel({ model, effort: Object.values(options ?? {})[0] }),
+                              ),
+                            )
+                          : yield* hostRoute(host, found, root, context.env, request.type),
                     },
                     snapshot.specialists.find((entry) => entry.agentId === request.agent),
                   ),
@@ -595,13 +657,13 @@ const spentBy = (context: Context, found: Assignment) =>
     : measureClaudeAgent(context.env, found.specialist.agentId)
 
 /**
- * The final report of the Assignment's agent, read from its transcript so the root never copies it.
- * A success needs one and is refused with the reason when there is none; any other outcome takes
- * the report when it is there and none when it is not, since a stopped or errored agent often has
- * nothing to return.
+ * The final report of the Assignment's agent, so the root never copies it: from the agent's
+ * transcript, or from the file a T3 Code thread saved it to (see `saveReport`). A success needs one
+ * and is refused with the reason when there is none; any other outcome takes the report when it is
+ * there and none when it is not, since a stopped or errored agent often has nothing to return.
  */
 const agentsReport = (context: Context, id: string, required: boolean) =>
-  withState(context, "assignment.show", "ifPresent", ({ directory, read }) =>
+  withState(context, "assignment.show", "ifPresent", ({ root, directory, read }) =>
     Effect.gen(function* () {
       const found = yield* read(directory).pipe(
         Effect.flatMap(({ project }) => findAssignment(project, id)),
@@ -614,11 +676,18 @@ const agentsReport = (context: Context, id: string, required: boolean) =>
               }),
             )
           : Effect.succeed(undefined)
+      const agentId = found.specialist?.agentId
+      if (isT3Child(agentId))
+        return (
+          (yield* readText(yield* artifactFile(context.env, root, directory, "reports", id))) ??
+          (yield* refuse(
+            "its T3 Code thread has saved none (it has not finished, or it runs without HolyAgent's hooks, as Codex does; task_status gives its last message)",
+          ))
+        )
       if (context.host !== "claude")
         return yield* refuse(
           `only a Claude Code agent's transcript is read, and this is the ${context.host} host`,
         )
-      const agentId = found.specialist?.agentId
       if (agentId === undefined)
         return yield* refuse(
           found.specialist?.direct === true
@@ -774,7 +843,7 @@ export const brief = (context: Context, input: typeof schemas.show.Encoded) =>
       Effect.gen(function* () {
         const { project } = yield* read(directory)
         const { id } = yield* findAssignment(project, request.id)
-        return yield* readText(yield* artifactFile(context, root, directory, "briefs", id))
+        return yield* readText(yield* artifactFile(context.env, root, directory, "briefs", id))
       }),
     )
   })
@@ -869,7 +938,7 @@ export const reports = (context: Context, input: typeof schemas.reports.Encoded)
             projectDirectories: [stateDirectory(root)],
             env: context.env,
           })
-          const calls = yield* Effect.forEach(snapshot.project.assignments, (item) =>
+          const calls = (yield* Effect.forEach(snapshot.project.assignments, (item) =>
             Effect.gen(function* () {
               const route = routeModel(settings.config, item.roleTask, {
                 screen: item.screen === true,
@@ -881,16 +950,10 @@ export const reports = (context: Context, input: typeof schemas.reports.Encoded)
                     ? { model: subagentModel(route), effort: route.thinking }
                     : {}
                   : { model: selected.model, effort: selected.effort }
-              const path = yield* artifactFile(context, root, directory, "briefs", item.id)
-              return dispatchedCall(
-                item,
-                agentFor(routeFor(item.roleTask), item.screen, context.execution.screenForm),
-                path,
-                launch,
-                context.execution.screenForm,
-              )
+              const path = yield* artifactFile(context.env, root, directory, "briefs", item.id)
+              return dispatchedCalls(item, path, launch, context.execution.screenForm)
             }),
-          )
+          )).flat()
           found = yield* piJournalReports(text, source, calls)
         }
         yield* requireCapability(context, "assignment.reports")
@@ -898,7 +961,7 @@ export const reports = (context: Context, input: typeof schemas.reports.Encoded)
           Effect.gen(function* () {
             const reports = yield* Effect.forEach(found.reports, ({ id, report }) =>
               Effect.gen(function* () {
-                const path = yield* artifactFile(context, root, directory, "reports", id)
+                const path = yield* artifactFile(context.env, root, directory, "reports", id)
                 yield* commitFile(path, `${report}\n`)
                 return { id, path, words: report.split(/\s+/).filter(Boolean).length }
               }),

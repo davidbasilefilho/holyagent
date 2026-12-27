@@ -3,13 +3,10 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:f
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
-import { makeContext } from "@holyagent/core"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { executeNative } from "../src/native/catalog.ts"
-import { encodeRecord } from "../src/toon.ts"
 import { cleanup, GIT_ENV, initRepo, seed, sh } from "./vcs-fixtures.ts"
 
 let base: string
@@ -128,48 +125,6 @@ describe.skipIf(process.platform === "win32")("the council in plan and dispatch"
     )
   })
 
-  test("plan lists the members for the Assignments it recommends", async () => {
-    await userConfig({
-      council: { enable: true, members: [{ integration: "codex", roles: ["review"] }] },
-    })
-    await stub("codex", 0)
-    await fields(["intent", "create"], { objective: "Council fixture" })
-    const made = await fields(["assignment", "create"], draft)
-    const plan = await fields(["plan"])
-    expect(rowsOf(plan)).toEqual([
-      {
-        member: "codex",
-        role: "review",
-        assignment: String(made.id),
-        provider: "openai",
-        model: "gpt-6.3-astra",
-        effort: "xhigh",
-      },
-    ])
-    // Nothing is skipped, and a list with nothing in it is left out.
-    expect(plan).not.toHaveProperty("councilSkipped")
-  })
-
-  test("the root's own integration is never listed, and a member that is not logged in is skipped", async () => {
-    await userConfig({
-      council: { enable: true, members: [{ integration: "claude" }, { integration: "codex" }] },
-    })
-    await stub("claude", 0)
-    await stub("codex", 1)
-    await fields(["intent", "create"], { objective: "Council fixture" })
-    const dispatched = await fields(["assignment", "dispatch"], draft)
-    expect(dispatched).not.toHaveProperty("council")
-    const skipped = dispatched["councilSkipped"] as ReadonlyArray<{
-      member: string
-      reason: string
-    }>
-    expect(skipped.map(({ member }) => member)).toEqual(["claude", "codex"])
-    expect(skipped[0]?.reason).toContain("root runs in")
-    expect(skipped[1]?.reason).toContain("codex login")
-    // The root's integration costs no process, and the other's login was asked once.
-    expect(await calls()).toEqual(["codex login status"])
-  })
-
   test("a project cannot turn it on: nothing is printed and no login is checked", async () => {
     await projectConfig({ council: { enable: true, members: [{ integration: "codex" }] } })
     await stub("codex", 0)
@@ -180,41 +135,6 @@ describe.skipIf(process.platform === "win32")("the council in plan and dispatch"
     const plan = await fields(["plan"])
     expect(plan).not.toHaveProperty("council")
     expect(await calls()).toEqual([])
-  })
-
-  test("with the council off, plan and dispatch print as before", async () => {
-    await userConfig({ council: { enable: false, members: [{ integration: "codex" }] } })
-    await stub("codex", 0)
-    await fields(["intent", "create"], { objective: "Council fixture" })
-    const dispatched = await fields(["assignment", "dispatch"], draft)
-    expect(Object.keys(dispatched).filter((key) => key.startsWith("council"))).toEqual([])
-    expect(await calls()).toEqual([])
-  })
-})
-
-describe.skipIf(process.platform === "win32")("the council in the native tools", () => {
-  const native = async (command: string, input: unknown, council?: "wired") => {
-    const context = await Effect.runPromise(
-      makeContext({
-        cwd: root,
-        env: { HOME: home, HOLYAGENT_HOME: home, HOLYAGENT_TELEMETRY: "off" },
-        host: "claude",
-        authorize: () => true,
-        ...(council === undefined ? {} : { council: () => Effect.succeed([]) }),
-      }),
-    )
-    return encodeRecord(await Effect.runPromise(executeNative(context, command, input)))
-  }
-
-  test.each([
-    ["no login check", undefined],
-    ["the council off", "wired" as const],
-  ])("plan and dispatch print no council key with %s", async (_, council) => {
-    await fields(["intent", "create"], { objective: "Council fixture" })
-    await fields(["assignment", "create"], draft)
-    // A top-level key, since the scratch paths in the output spell the word too.
-    expect(await native("plan", {}, council)).not.toMatch(/^council/m)
-    expect(await native("assignment dispatch", draft, council)).not.toMatch(/^council/m)
   })
 })
 

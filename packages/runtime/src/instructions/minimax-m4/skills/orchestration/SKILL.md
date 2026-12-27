@@ -13,9 +13,9 @@ Put the detail in criteria where it can be checked. <!-- H1: the Assignment hold
 
 Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when:
 
-- behavior is wrong, incomplete or untested on its error paths;
+- behavior is wrong or incomplete, its error paths included;
 - existing behavior breaks;
-- a test the project expects or an unseen break needs is missing, a test is weakened, or an added test catches no failure of its own;
+- a test the project asks for or an unseen break needs is missing, a test is weakened, or an added test catches no failure of its own;
 - work goes beyond the Assignment;
 - a gate fails;
 - a stated repository rule is broken.
@@ -58,30 +58,41 @@ When the user states a limit that holds for the project and not only this task, 
 
 ## Routes and agents
 
-Pick a specialist whose agent description fits and whose result you can verify; launch it under the agent type `assignment dispatch` prints.
+Pick the base agent by what the task needs and how hard it is, and one whose result you can verify: `<tier>-<kind>`, launched under the agent type `assignment dispatch` prints. The brief carries the role.
 
-The agent, model and effort `assignment dispatch` prints are the launch default, measured for the route: give each task the capability (read-only or writing) it needs, lighter model and effort for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt). Launch heavier than the printed route only for that kind of work or a default attempt that fell short, never from caution alone, and record the reason before the launch with `holyagent-cli assignment raise <id> --reason "<why>"`. Open-ended performance work (a time or size to beat with no known approach, a search for new approaches, a hard trade-off) is such work, so launch it heavier from the start; performance work with a known approach (a stated optimization, a mechanical change at listed sites, measuring) keeps the default or light route, and either moves up or down on what its trials show. Fan bounded pieces out to lightweight specialists in parallel; several agents on one open question follow the fan-out bullet under Order of work. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model.
+The agent, model and effort `assignment dispatch` prints are the launch default, measured for the route: give each task the capability (read-only or writing) it needs, lighter model and effort for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt). Launch heavier than the printed route only for that kind of work or a default attempt that fell short, never from caution alone: take the heavier agent of the same kind, and where the launch passes a model and an effort, keep the printed model and raise the effort one level. Record the reason before the launch with `holyagent-cli assignment raise <id> --reason "<why>"`. Open-ended performance work (a time or size to beat with no known approach, a search for new approaches, a hard trade-off) is such work, so launch it `heavy` from the start; performance work with a known approach (a stated optimization, a mechanical change at listed sites, measuring) keeps the default or light route, and either moves up or down on what its trials show. Fan bounded pieces out to lightweight specialists in parallel; several agents on one open question follow the fan-out bullet under Order of work. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts. Work that fits a light route goes to it.
-- Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
-- A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
+The kind sets what the agent may do:
+
+- `reader` edits no files: lookups, code questions, research, reviews and validation runs.
+- `writer` edits files inside its ownership paths: implementation, debugging with a fix, mechanical changes, builds and operations.
+- `visual` is a writer that also inspects renders: building and inspecting a rendered interface. It has no light tier.
+- `inspector` inspects renders and reads files but never edits: reviewing a render (Reviewer.visual). It has no light tier either.
+
+The tier fits how much thought the work repays:
+
+- `light` routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts. Work that fits a light route goes to it.
+- `default` routes take work that needs judgment: implementation, integration, debugging, visual work, research, tracing a behavior, and the artifact, code and testing reviews.
+- `heavy` takes work that repays more thought: a design with trade-offs across components, a subtle cross-cutting bug, an open-ended target, and a review where a miss is costly. `assignment dispatch` prints it for Reviewer.security.
+
+A bug with a known reproduction goes to Worker.implementation (the fix, with the bug reproduced before and gone after); Worker.debugging takes unknown causes.
 
 ## Review
 
-- Pick the reviewer by what changed: Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence. Every review brief names the path of the diff file and the range under review; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree up to HEAD for the whole base or the base up to HEAD for a branch (the code-review reference tells the reviewer how to read it), so the reviewer does not assume a small diff.
-- A reviewer judges the work against what the user asked, not only against your summary: the brief the CLI writes for a reviewer lists the Intent's requirements, so before you dispatch a review, record the request there in the user's own words, with any later correction.
+- Pick the reviewer by where a miss would do harm: Reviewer.code for how the code behaves, Reviewer.security for what somebody could reach, read or run, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Every review brief names the path of the diff file a writer lists as `diff-file` evidence and the range under review; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree up to HEAD for the whole base or the base up to HEAD for a branch (the code-review reference tells the reviewer how to read it), so the reviewer does not assume a small diff.
+- A reviewer judges the work against what the user asked, not only against your summary: the brief the CLI writes for a reviewer lists the Intent's requirements, so before you dispatch a review, record every point of the request there, with any later correction.
 - Set each review's depth by what a miss would cost, not the size of the diff, and name it in the review brief with what it asks, since the reviewer sees no more than the brief:
   - Exploration, a spike or prototype whose direction is being judged: one read of the change for what would mislead or break it; findings by reading are enough, except that work that renders is judged on captures at any depth.
   - Routine, ordinary work meant to ship: the whole range with its callers and error paths; each blocker backed by a reproduction or a source trace.
   - Critical, security or trust boundaries, data loss, money, persistent contracts or anything hard to undo: the final head read in full with its surrounding code; each blocker reproduced; an independent reviewer; review rounds until nothing is open.
 - Review sibling items together: variants, endpoints, screens or any items that share criteria. Each writer first runs the applicable design or test checklist on its own item; one independent reviewer then judges the set at the depth above (Exploration for prototypes and variants, Routine for work meant to ship), on the renders (Reviewer.visual) when the work renders and on the code otherwise, and gives a verdict per item, so each blocker maps to one writer. The set is one reviewer Assignment that depends on every sibling writer Assignment, so it waits for the slowest writer: review an item on its own when that wait costs more than the shared reading saves. A Critical item keeps its own review. The review brief names the depth.
-- Repair is your step after the review or workflow returns, never a stage inside it. Send each supported blocker back to the writer that built the item: resume it with the host's steering tool through its recorded agent id, so the repair keeps the context the build paid for, and record the repair as a follow-up Assignment (`assignment create --follow-up-of <id>`) with that same agent id. A fresh writer takes the repair when that writer cannot be reached (a workflow agent may not be).
+- Repair is your step after the review or workflow returns, never a stage inside it. Send each supported blocker back to the writer that built the item: resume it with the host's steering tool through its recorded agent id, so the repair keeps the context the build paid for, and record the repair as a follow-up Assignment (`assignment create --follow-up-of <id>`) with that same agent id. A fresh writer takes the repair when that writer cannot be reached (a workflow agent may not be). Have the mistake repaired and not only the line reported: every place in the change with the same one, together.
 - Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
   3. Repeat repair and review until no supported blocker is open.
-- When the change grows from round to round while new findings keep coming, stop repairing and rethink before the next round: compare it with the request, look for the simpler design that removes the findings, drop what the request does not ask for or split off the part that draws them. Growth the request itself needs goes on.
+- When the change grows from round to round while new findings keep coming, or serious findings do not end, stop repairing and rethink before the next round: compare it with the request, look for the simpler design that removes the findings, drop what the request does not ask for or split off the part that draws them. Growth the request itself needs goes on.
 
 ## Evidence arbitration
 
@@ -94,7 +105,7 @@ Choose proof by claim:
 - Measured performance: comparable runs with the stated baseline and workload.
 - Visual behavior: an observation or capture with viewport, interaction and visible result.
 
-For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a change whose options are unclear and whose choice would be costly to take back, such as one to a contract, the architecture or a dependency, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 
 Treat a cause as a hypothesis until the reproduction shows it and passes after the fix.
 

@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs"
 
-import { ROUTES } from "../../../core/src/domain/route.ts"
 import { familyFile } from "../../../runtime/src/instructions/families.ts"
 import {
-  instructionsDirectory,
   type SkillAccess,
   SPECIALIST_SKILL_TIMING,
   stripCitations,
@@ -19,7 +17,7 @@ import { specialistFiles } from "../../claude/src/agents.ts"
 export const AGY_FAMILY = "gemini-4"
 
 /**
- * How a role reaches a HolyAgent skill: `agy` lists the plugin's skills with their files, and a
+ * How an agent reaches a HolyAgent skill: `agy` lists the plugin's skills with their files, and a
  * skill is loaded by reading its file.
  */
 export const AGY_SKILLS: SkillAccess = {
@@ -38,20 +36,18 @@ export const agyRootText = (): string =>
 
 /**
  * The generated instruction files of the plugin's agents, as paths below
- * `packages/runtime/src/setup/agy/instructions/`: `root.md` and one `<agent>.md` for each
- * specialist, whose text the Claude generator assembles for every host.
+ * `packages/runtime/src/setup/agy/instructions/`: `root.md` and one `<agent>.md` for each base
+ * agent, whose text the Claude generator assembles for every host.
  */
 export const agyInstructionFiles = async (): Promise<
   ReadonlyArray<{ readonly path: string; readonly content: string }>
 > => {
   const specialists = await specialistFiles({
-    instructions: instructionsDirectory(AGY_FAMILY),
+    family: () => AGY_FAMILY,
     skills: AGY_SKILLS,
-    path: (route) => `${route.agent}.md`,
+    path: ({ name }) => `${name}.md`,
     head: () => "",
-    runtime: () => "",
   })
-  if (specialists.length !== ROUTES.length) throw new Error("agy instructions: a route has no text")
   return [
     { path: "root.md", content: agyRootText() },
     ...specialists.map(({ path, content }) => ({ path, content: `${content.trim()}\n` })),

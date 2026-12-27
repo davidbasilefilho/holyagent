@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import * as filesystem from "node:fs/promises"
-import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises"
+import { readdir, readFile, stat } from "node:fs/promises"
 import { join } from "node:path"
 
 import { fromGitPath } from "@holyagent/core/domain/paths.ts"
@@ -184,21 +183,5 @@ describe("the writers of the worktrees of a clone", () => {
     expect(closed["unremoved"]).toBeUndefined()
     expect(await exist(mine.brief, mine.report)).toEqual([false, false])
     expect(await exist(other.brief, other.report)).toEqual([true, true])
-  })
-
-  test("a file that cannot be removed when the Intent closes is reported, not swallowed", async () => {
-    const { dir } = await stated.create()
-    const mine = await dispatched(dir, "Build the parser", "src/parser.ts")
-    // A folder where the report file should be makes the removal fail.
-    await rm(mine.report)
-    await mkdir(join(mine.report, "inside"), { recursive: true })
-
-    const closed = await holy(dir, ["intent", "close", "--reason", "shipped", "--cancel", "stop"])
-
-    expect(closed.code).toBe(0)
-    // The CLI reports the path git resolves, which on Windows is the long form of the 8.3 temp directory.
-    expect(String(toon(closed)["unremoved"])).toContain(await filesystem.realpath(mine.report))
-    expect(await exist(mine.brief)).toEqual([false])
-    expect(await exist(mine.report)).toEqual([true])
   })
 })

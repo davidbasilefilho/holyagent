@@ -43,7 +43,7 @@ const SHIP_NOTE =
   "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first."
 
 const GOAL_NOTES = [
-  "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
+  "Goal criteria: --criterion '<text>' (repeatable) holds what the user asked for, whole and in your words, and is stored as you give it; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
   "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<threshold>]` or `[<kind>|<threshold>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The threshold is the target, which has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
   "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material.",
 ]
@@ -64,7 +64,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES,
@@ -76,7 +76,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     notes: [
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
-      "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
+      "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched. A finished one takes only other words for what it says, with --objective, --replace-scope and --replace-constraint, for a record that quotes someone or holds something private.",
       "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --council, --created-at.",
     ],
   },
@@ -98,7 +98,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   "intent baseline": {
     usage: "intent baseline [id] --summary <text> --evidence <path-or-label> [--sha <sha>]",
     notes: [
-      "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a criteria change clears it and a new revision allows another.",
+      "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since.",
     ],
   },
   "assignment create": {
@@ -109,11 +109,12 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     ],
   },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
+    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <claude|codex|agy>]`,
     notes: [
-      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree. Repeat --id to start several in one call.",
-      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
-      "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in.",
+      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
+      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
+      "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
+      "--provider <claude|codex|agy> runs the specialist on another provider's model, in a T3 Code thread only, where each specialist is a thread of its own; without it the specialist runs on the provider of this thread.",
       ...DRAFT_NOTES,
     ],
   },
@@ -122,7 +123,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
       "assignment close <id> --outcome <outcome> [--accept <rationale>] (--report-file <path> | --from-agent) [--report-json]",
     notes: [
       "Outcomes: success, failure, errored, interrupted, stopped. Success requires --report-file or --from-agent. --report-json reads a structured report from that file. A word that means an outcome (`accepted`, `done`, `cancelled`) is read as it and the result says so.",
-      "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped; it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
+      "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped, or, for a T3 Code thread, from the report that thread saved when it ended (Claude Code and agy); it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
       "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact.",
     ],
   },
@@ -458,7 +459,9 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const dispatching = command === "assignment dispatch"
     const { problems: misread, ...args } = scanFlags(argv, {
       ...draftFlags,
-      ...(dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }),
+      ...(dispatching
+        ? { id: many, file: one, "work-tree": one, provider: one }
+        : { "id-only": toggle }),
     })
     // Every problem of a draft is told in one refusal, so it takes one correction and not one each.
     const problems = [
@@ -470,12 +473,18 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const ids = args.values["id"]
     const file = value(args, "file")
     const workTree = value(args, "work-tree")
-    const withTree = (input: object) => (workTree === undefined ? input : { ...input, workTree })
+    const provider = value(args, "provider")
+    const placed = (input: object) => ({
+      ...input,
+      ...(workTree === undefined ? {} : { workTree }),
+      ...(provider === undefined ? {} : { provider }),
+    })
     if (ids !== undefined || file !== undefined) {
       if (problems.length > 0) return yield* invalid(usage, problems.join("; "))
       const named = file === undefined ? "id" : "file"
       const others = Object.keys(args.values).filter(
-        (name) => name !== "work-tree" && name !== named,
+        (name) =>
+          name !== "work-tree" && name !== named && (name !== "provider" || file !== undefined),
       )
       if (
         others.length > 0 ||
@@ -484,7 +493,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       )
         return yield* invalid(
           usage,
-          "Use --id (repeatable) or --file on its own (with --work-tree if needed) to dispatch existing Assignments",
+          "Use --id (repeatable, with --work-tree or --provider if needed) or --file on its own (with --work-tree; a provider goes in the file's items) to dispatch existing Assignments",
         )
       if (file !== undefined) {
         if (file.trim() === "" || file === "-" || file.includes("\0"))
@@ -498,7 +507,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
         }
       }
       const found = yield* Effect.forEach(ids ?? [], (given) =>
-        decode(AssignmentId, given, usage).pipe(Effect.map((id) => withTree({ id }))),
+        decode(AssignmentId, given, usage).pipe(Effect.map((id) => placed({ id }))),
       )
       // One id stays the single dispatch it always was; several are one call that dispatches all.
       return { argv: [], input: found.length === 1 ? found[0] : found }
@@ -563,7 +572,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint
     return {
       argv: args.switches.has("id-only") ? ["--id-only"] : [],
-      input: withTree(input),
+      input: placed(input),
       ...(hint === undefined ? {} : { hints: [hint] }),
     }
   })

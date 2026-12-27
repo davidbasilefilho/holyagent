@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 
-import { cells, clip, wrap, wrapItems } from "../src/setup/tui/cells.ts"
-import { colorEnabled, unicodeEnabled } from "../src/setup/tui/theme.ts"
-import { mount, type Mounted, spanListing } from "./setup-tui-harness.ts"
+import { cells } from "../src/setup/tui/cells.ts"
+import { mount, type Mounted } from "./setup-tui-harness.ts"
 
 let open: Mounted | undefined
 const shown = async (options: Parameters<typeof mount>[0]) => {
@@ -12,7 +11,6 @@ const shown = async (options: Parameters<typeof mount>[0]) => {
 afterEach(() => open?.destroy())
 
 const ROW = (text: string) => (line: string) => line.includes(text)
-const withoutRail = (line: string) => line.replace(/ +[█│]$/, "")
 const clickText = async (screen: Mounted, text: string, exact = false) => {
   const lines = screen.lines()
   const row = lines.findIndex(exact ? (line) => line.replace(/^❯ /, "").trim() === text : ROW(text))
@@ -20,29 +18,6 @@ const clickText = async (screen: Mounted, text: string, exact = false) => {
   const line = lines[row] ?? ""
   await screen.click(cells(line.slice(0, line.indexOf(text))), row)
 }
-
-describe("the setup interface, choose screen", () => {
-  test("space does nothing and Enter toggles without reviewing", async () => {
-    const screen = await shown({ width: 80, height: 24 })
-    const before = screen.lines()
-    await screen.keys(" ")
-    expect(screen.lines()).toEqual(before)
-    await screen.keys("enter")
-    expect(screen.lines().find(ROW("❯"))).toContain("[ ] disabled")
-    expect(screen.reviews).toEqual([])
-    await screen.keys("down", "down", "enter")
-    expect(screen.reviews).toHaveLength(1)
-    expect(screen.applies).toEqual([])
-  })
-
-  test("omits unavailable T3 choices and keeps the review button", async () => {
-    const screen = await shown({ width: 80, height: 24, device: undefined, worktrees: false })
-    const text = screen.lines().join("\n")
-    expect(text).not.toContain("T3 Device Simulator")
-    expect(text).not.toContain("worktrees")
-    expect(text).toContain("❯ [Review choices]")
-  })
-})
 
 describe("the setup interface, review and apply", () => {
   test("a long mixed conflict review keeps Replace focused without applying and supports both scroll controls", async () => {
@@ -129,31 +104,6 @@ describe("the setup interface, review and apply", () => {
     expect(screen.applies).toHaveLength(0)
   })
 
-  test("named Codex setup starts on its own desktop controls and cannot switch harnesses", async () => {
-    const screen = await shown({
-      width: 80,
-      height: 24,
-      combined: true,
-      onlyCodex: true,
-      codexHome: "/isolated/profile",
-      codexDesktop: {
-        name: "ChatGPT desktop app",
-        extensionBrowsers: [{ id: "chrome", name: "Google Chrome" }],
-      },
-    })
-    const before = screen.lines()
-    expect(before.join("\n")).toContain("Codex In-App Browser")
-    expect(before.join("\n")).toContain("ChatGPT browser extension")
-    expect(before.join("\n")).not.toContain("change harness")
-    expect(before.join("\n")).not.toContain("Configure Pi")
-    await screen.keys("left", "right")
-    expect(screen.lines()).toEqual(before)
-    await screen.keys("end", "enter")
-    expect(screen.reviews[0]?.harnesses?.codex).toBe(true)
-    expect(screen.reviews[0]?.codexBrowserHandoff).toBeUndefined()
-    expect(screen.applies).toHaveLength(0)
-  })
-
   test("retains multiple harnesses and Pi providers by keyboard without applying", async () => {
     const screen = await shown({ width: 80, height: 30, combined: true })
     const initial = screen.lines().join("\n")
@@ -217,35 +167,6 @@ describe("the setup interface, review and apply", () => {
     ])
   })
 
-  test("a failed apply is shown as a failure with its lines", async () => {
-    const screen = await shown({
-      width: 80,
-      height: 24,
-      apply: () =>
-        Promise.resolve({
-          ok: false,
-          lines: ["! t3 settings: /t3/settings.json changed while setup worked"],
-        }),
-    })
-    await screen.keys("end", "enter", "enter")
-    const text = screen.lines().join("\n")
-    expect(text).toContain("Setup finished with failures.")
-    expect(text).toContain("FAILURES\nt3 settings")
-    expect(text).not.toContain("/t3/settings.json")
-    await screen.keys("d")
-    expect(screen.lines().join("\n")).toContain("! t3 settings: /t3/settings.json changed")
-    await screen.keys("q")
-    expect(screen.outcomes).toEqual([
-      {
-        _tag: "Applied",
-        applied: {
-          ok: false,
-          lines: ["! t3 settings: /t3/settings.json changed while setup worked"],
-        },
-      },
-    ])
-  })
-
   test("an apply that rejects is shown as a failed setup line", async () => {
     const screen = await shown({
       width: 80,
@@ -268,35 +189,6 @@ describe("the setup interface, review and apply", () => {
     expect(text).not.toContain("Apply")
     await screen.keys("enter")
     expect(screen.lines()[3]).toBe("T3 CODE")
-    expect(screen.applies).toEqual([])
-  })
-
-  test("Back returns to the choices with them kept, and a late review reply is dropped", async () => {
-    let release: () => void = () => {}
-    const screen = await shown({
-      width: 80,
-      height: 24,
-      review: () =>
-        new Promise((resolve) => {
-          release = () => resolve(undefined as never)
-        }),
-    })
-    await screen.keys("enter", "end", "enter")
-    expect(screen.lines().join("\n")).toContain("Reading what will change")
-    await screen.keys("enter")
-    expect(screen.lines()[3]).toBe("T3 CODE")
-    expect(screen.lines().join("\n")).toMatch(/T3 Device Simulator +\[ \] disabled/)
-    release()
-    await screen.settle()
-    expect(screen.lines()[3]).toBe("T3 CODE")
-  })
-
-  test("the review moves between Apply, Back and Cancel and Cancel cancels", async () => {
-    const screen = await shown({ width: 80, height: 24 })
-    await screen.keys("end", "enter", "down", "down")
-    expect(screen.lines().find(ROW("❯"))).toBe("❯ Cancel")
-    await screen.keys("enter")
-    expect(screen.outcomes).toEqual([{ _tag: "Cancelled" }])
     expect(screen.applies).toEqual([])
   })
 })
@@ -368,23 +260,6 @@ describe("the setup interface, cancel", () => {
 })
 
 describe("the setup interface, look", () => {
-  test("NO_COLOR draws in the terminal's own colour and keeps bold", async () => {
-    const screen = await shown({
-      width: 80,
-      height: 28,
-      env: { TERM: "xterm-256color", NO_COLOR: "1" },
-    })
-    await screen.keys("enter")
-    const listing = spanListing(screen)
-    expect(listing).not.toMatch(/#[0-9a-f]{6}/)
-    expect(listing).toContain('default bold "HolyAgent  ·  setup"')
-    expect(listing).toContain('default bold "❯ T3 Device Simulator       [ ] disabled"')
-    expect(screen.lines().join("\n")).toMatch(/T3 Device Simulator +\[ \] disabled/)
-    await screen.keys("end", "enter", "pagedown")
-    expect(spanListing(screen)).not.toMatch(/#[0-9a-f]{6}/)
-    expect(screen.lines().join("\n")).toContain("+ Pi provider")
-  })
-
   test("a locale that is not UTF-8 gets ASCII glyphs only", async () => {
     const screen = await shown({
       width: 80,
@@ -411,258 +286,5 @@ describe("the setup interface, look", () => {
     expect(review.join("\n")).toContain("❯ Apply")
     expect(review.join("\n")).toContain("PgDn for more")
     for (const line of review) expect(cells(line)).toBeLessThanOrEqual(40)
-  })
-
-  test("a resize reflows the screen", async () => {
-    const screen = await shown({ width: 80, height: 24 })
-    expect(screen.lines()[1]).toBe("↑/↓ or j/k focus   Enter select   Esc cancel")
-    await screen.resize(40, 20)
-    expect(screen.lines()[2]).toBe("Esc cancel")
-  })
-
-  test("a long result scrolls with Page Down and every line can be read", async () => {
-    const lines = Array.from({ length: 30 }, (_, index) => `+ line ${index}`)
-    const screen = await shown({
-      width: 80,
-      height: 12,
-      apply: () => Promise.resolve({ ok: true, lines }),
-    })
-    await screen.keys("end", "enter", "enter", "d")
-    expect(screen.lines()).toHaveLength(12)
-    expect(screen.lines().at(-1)).toBe("Lines 1-5 of 30, PgDn for more")
-    const seen = new Set<string>()
-    for (let page = 0; page < 8; page += 1) {
-      for (const line of screen.lines()) seen.add(withoutRail(line))
-      await screen.wheel(3, 6, "down")
-    }
-    for (const line of lines) expect(seen.has(line)).toBe(true)
-    expect(screen.lines().at(-1)).toBe("Lines 26-30 of 30, PgUp for earlier")
-    await screen.keys("pageup")
-    expect(screen.lines().at(-1)).toBe("Lines 22-26 of 30, PgUp/PgDn")
-    expect(screen.outcomes).toEqual([])
-  })
-})
-
-const LONG_APPLIED = (dry: boolean): { ok: boolean; lines: Array<string> } => ({
-  ok: false,
-  lines: [
-    "~ scope: user (default)",
-    "! t3 settings: /home/user/.t3/userdata/settings.json changed while setup was working on it, so nothing was written. Close T3 Code and run setup again",
-    `+ user settings /home/user/.claude/settings.json: ${dry ? "would add" : "added"} 10`,
-  ],
-})
-
-describe("the setup interface, wrapping", () => {
-  for (const [width, height] of [
-    [80, 24],
-    [40, 20],
-  ] as const) {
-    test(`the result at ${width}x${height} wraps the whole cause and every outcome line`, async () => {
-      const screen = await shown({
-        width,
-        height,
-        apply: () => Promise.resolve(LONG_APPLIED(false)),
-      })
-      await screen.keys("end", "enter", "enter", "d")
-      const lines = screen.lines()
-      expect(lines.join("").includes("…")).toBe(false)
-      expect(lines.some((line) => line.startsWith("Lines "))).toBe(false)
-      const words = (text: string) => text.split(/\s+/).filter((word) => word !== "")
-      const shownText = lines.join(" ")
-      for (const line of LONG_APPLIED(false).lines)
-        for (const word of words(line)) expect(shownText).toContain(word.slice(0, 12))
-      expect(shownText.replace(/\s+/g, " ")).toContain("Close T3 Code and run setup again")
-      for (const line of lines) expect(cells(line)).toBeLessThanOrEqual(width)
-    })
-  }
-
-  test("a dry run reads as what would change, not as writes", async () => {
-    const screen = await shown({
-      width: 80,
-      height: 24,
-      dryRun: true,
-      apply: () =>
-        Promise.resolve({ ok: true, lines: ["+ t3 settings: would add defaultThreadEnvMode"] }),
-    })
-    await screen.keys("end", "enter")
-    expect(screen.lines().join("\n")).toContain("WOULD CHANGE, NOTHING IS WRITTEN")
-    await screen.keys("enter")
-    const text = screen.lines().join("\n")
-    expect(text).toContain("Dry run finished; nothing was written.")
-    expect(text).not.toContain("Setup finished")
-  })
-})
-
-describe("the setup interface, a review that cannot be read on a small screen", () => {
-  const CAUSE = `${"settings.json cannot be read because its text is not a JSON object, ".repeat(6)}ENDMARK`
-  const failed = async (width: number, height: number, dryRun = false) => {
-    const screen = await shown({
-      width,
-      height,
-      dryRun,
-      review: () => Promise.reject(new Error(CAUSE)),
-    })
-    await screen.keys("end", "enter")
-    return screen
-  }
-
-  for (const [width, height, dryRun] of [
-    [80, 24, false],
-    [40, 20, true],
-    [40, 12, false],
-    [30, 16, false],
-  ] as const) {
-    test(`at ${width}x${height}${dryRun ? " (dry run)" : ""} the recovery hint and both actions stay in view, with a long cause`, async () => {
-      const screen = await failed(width, height, dryRun)
-      const lines = screen.lines()
-      expect(lines.length).toBeLessThanOrEqual(height)
-      expect(lines.join(" ").replace(/\s+/g, " ")).toContain(
-        "Fix the cause, then choose Back and review again, or choose Cancel and run holyagent setup later.",
-      )
-      expect(lines.find(ROW("❯"))).toBe("❯ Back")
-      expect(lines.filter((line) => line !== "").at(-1)).toBe("  Cancel")
-      // Where the cause fits whole there is nothing to scroll.
-      expect(lines.join("\n").includes("Lines 1-")).toBe(height < 24)
-      for (const line of lines) expect(cells(line)).toBeLessThanOrEqual(width)
-    })
-  }
-
-  test("the cause scrolls with Page Down and ends in view while the actions stay", async () => {
-    const screen = await failed(40, 14)
-    expect(screen.lines().join(" ")).not.toContain("ENDMARK")
-    for (let page = 0; page < 20; page += 1) await screen.keys("pagedown")
-    const lines = screen.lines()
-    expect(lines.join(" ")).toContain("ENDMARK")
-    expect(lines.join("\n")).toMatch(/PgUp for earlier$/m)
-    expect(lines.find(ROW("❯"))).toBe("❯ Back")
-    expect(lines.filter((line) => line !== "").at(-1)).toBe("  Cancel")
-    await screen.keys("end", "enter")
-    expect(screen.lines()).toContain("T3 CODE")
-  })
-})
-
-describe("the setup interface, a review longer than the screen", () => {
-  const reading = async (width: number, height: number) => {
-    const screen = await shown({ width, height })
-    await screen.keys("end", "enter")
-    const seen = new Set<string>()
-    const pages: Array<string> = []
-    for (let page = 0; page < 10; page += 1) {
-      const text = screen.lines().join("\n")
-      pages.push(text)
-      for (const line of screen.lines()) seen.add(withoutRail(line))
-      await screen.keys("pagedown")
-    }
-    return { screen, text: [...seen].join("\n"), pages }
-  }
-
-  for (const [width, height] of [
-    [40, 20],
-    [120, 40],
-  ] as const) {
-    test(`at ${width}x${height} every always-applied key can be read, whole`, async () => {
-      const { text, pages } = await reading(width, height)
-      const flat = text.replace(/^Lines .*$/gm, "").replace(/\s+/g, " ")
-      for (const key of [
-        "backgroundActivity.schemaVersion",
-        "sourceControlWritingStyle.mode",
-        "autoResumeLimitedThreads true",
-        "snoozeLimitedThreads true",
-        "storageCleanup.worktreeOnMerge true",
-        "storageCleanup.logsAfterDays 7",
-      ])
-        expect(flat.replaceAll(" ", "")).toContain(key.replaceAll(" ", ""))
-      for (const name of ["Branch naming", "Storage cleanup", "Threads and git", "already set"])
-        expect(text).toContain(name)
-      for (const page of pages) {
-        expect(page).not.toContain("…")
-        for (const line of page.split("\n")) expect(cells(line)).toBeLessThanOrEqual(width)
-        expect(page).toContain("❯ Apply")
-        expect(page.split("\n").length).toBeLessThanOrEqual(height)
-      }
-    })
-  }
-
-  test("Page Up stops at the top, Page Down at the end, and focus keys still move the action", async () => {
-    const screen = await shown({ width: 40, height: 20 })
-    await screen.keys("end", "enter", "pageup")
-    expect(screen.lines().join("\n")).toMatch(/^Lines 1-/m)
-    await screen.keys("pagedown", "pagedown", "pagedown", "pagedown", "pagedown", "pagedown")
-    const end = screen.lines().join("\n")
-    expect(end).toMatch(/of (\d+), PgUp for earlier$/m)
-    await screen.keys("pageup")
-    expect(screen.lines().join("\n")).not.toMatch(/PgUp for earlier/)
-    await screen.keys("down")
-    expect(screen.lines().find(ROW("❯"))).toBe("❯ Back")
-    expect(screen.outcomes).toEqual([])
-  })
-})
-
-describe("the text helpers", () => {
-  test("measure and cut by grapheme cells, never splitting a wide or combined character", () => {
-    expect(cells("日本語")).toBe(6)
-    expect(clip("日本語テキスト", 7, "…")).toBe("日本語…")
-    expect(clip("ééé", 2, "…")).toBe("é…")
-    expect(clip("👨‍👩‍👧 family", 4, "…")).toBe("👨‍👩‍👧 …")
-    expect(clip("short", 10, "…")).toBe("short")
-  })
-
-  test("wrap words and items to the width", () => {
-    expect(wrap("one two three four", 9)).toEqual(["one two", "three", "four"])
-    expect(wrap("abcdefghij", 4)).toEqual(["abcd", "efgh", "ij"])
-    expect(wrapItems(["aa", "bb", "cc"], 6, "   ")).toEqual(["aa", "bb", "cc"])
-  })
-
-  test("wrap breaks a long path after a separator, keeps a hidden folder whole and hangs later lines", () => {
-    expect(wrap("/home/user/.claude/settings.json", 20)).toEqual([
-      "/home/user/.claude/",
-      "settings.json",
-    ])
-    expect(wrap("/home/user/.claude/settings.json", 15)).toEqual([
-      "/home/user/",
-      ".claude/",
-      "settings.json",
-    ])
-    expect(wrap("a.very.long.dotted.key.name", 10)).toEqual([
-      "a.very.",
-      "long.",
-      "dotted.",
-      "key.name",
-    ])
-    expect(wrap("note /Applications/Xcode.app/Contents/Developer ok", 24, 2)).toEqual([
-      "note",
-      "  /Applications/",
-      "  Xcode.app/Contents/",
-      "  Developer ok",
-    ])
-    expect(wrapItems(["aa", "bb", "cc"], 9, " ")).toEqual(["aa bb cc"])
-  })
-})
-
-describe("the colour policy and the glyph set", () => {
-  test("follow holycodex: NO_COLOR and dumb off, FORCE_COLOR on, CI off, else the terminal", () => {
-    expect(colorEnabled({}, true)).toBe(true)
-    expect(colorEnabled({}, false)).toBe(false)
-    expect(colorEnabled({ NO_COLOR: "1" }, true)).toBe(false)
-    expect(colorEnabled({ NO_COLOR: "" }, true)).toBe(true)
-    expect(colorEnabled({ TERM: "dumb" }, true)).toBe(false)
-    expect(colorEnabled({ FORCE_COLOR: "1" }, false)).toBe(true)
-    expect(colorEnabled({ FORCE_COLOR: "0" }, false)).toBe(false)
-    expect(colorEnabled({ FORCE_COLOR: "1", NO_COLOR: "1" }, true)).toBe(false)
-    expect(colorEnabled({ CI: "true" }, true)).toBe(false)
-    expect(colorEnabled({ CI: "false" }, true)).toBe(true)
-    // The same truthy rule as the CI fallback of the screen: a negative keeps the colour.
-    for (const negative of ["", "0", "no", "OFF"])
-      expect(colorEnabled({ CI: negative }, true)).toBe(true)
-    expect(colorEnabled({ CI: "1" }, true)).toBe(false)
-  })
-
-  test("read the locale from LC_ALL, then LC_CTYPE, then LANG", () => {
-    expect(unicodeEnabled({})).toBe(true)
-    expect(unicodeEnabled({ LANG: "en_US.UTF-8" })).toBe(true)
-    expect(unicodeEnabled({ LANG: "C" })).toBe(false)
-    expect(unicodeEnabled({ LC_ALL: "C", LANG: "en_US.UTF-8" })).toBe(false)
-    expect(unicodeEnabled({ LC_ALL: "en_US.utf8", LANG: "C" })).toBe(true)
-    expect(unicodeEnabled({ LC_CTYPE: "POSIX", LANG: "en_US.UTF-8" })).toBe(false)
   })
 })

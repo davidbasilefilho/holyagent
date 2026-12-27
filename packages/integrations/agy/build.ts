@@ -45,7 +45,7 @@ const ownSkills = async () => {
 
 /**
  * Writes what the runtime needs to install the plugin offline below `root`: the text of the root
- * and of each specialist, the skills of the family's own, and the packed instructions of Codex and
+ * and of each base agent, the skills of the family's own, and the packed instructions of Codex and
  * `agy` that the CLI carries (the Markdown files are what a person reads and reviews). It runs
  * after `packages/runtime/scripts/codex-repository-skills.ts`, whose catalog it compares with.
  */

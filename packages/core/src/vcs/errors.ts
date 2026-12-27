@@ -118,7 +118,7 @@ export const VCS_HINTS: Readonly<Record<string, string>> = {
   CloudAuthor:
     "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent-cli vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
   MessageRefused:
-    "Reword the message to say what changed and why; a project whose domain uses the word can list it in vcs.allowWords of .holyagent/config.json.",
+    "Reword the message to say what changed and why; where the project uses the word itself, allow it on this machine with `holyagent-cli settings set vcs.allowWords <words> --scope user`, which needs the user's ok and works in a repository that is not theirs, or for everybody in vcs.allowWords of .holyagent/config.json.",
   NothingToCommit: "Check the paths; commit only after the files changed.",
   StagedOutsideScope: "Unstage them with `git restore --staged <path>` or name them in the commit.",
   RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",

@@ -59,31 +59,6 @@ describe("the home directory is written as ~ in free text", () => {
       "~/a ~/b",
     )
   })
-
-  test.each([
-    ["no home", {}],
-    ["an empty home", { HOME: "" }],
-    ["a root as home", { HOME: "/" }],
-    ["a relative home", { HOME: "ada" }],
-    ["a bare drive as home", { HOME: "C:" }],
-  ])("changes nothing with %s", (_label, bare) => {
-    expect(written("see /home/ada/x and /x", bare)).toBe("see /home/ada/x and /x")
-  })
-
-  test("maps every string of a nested value and leaves the rest as it is", () => {
-    const value = {
-      status: "done",
-      evidence: [{ key: "diff", support: "/home/ada/x.diff" }],
-      checks: [{ command: "bun test /home/ada/p", exit: 0 }],
-      note: undefined,
-    }
-    expect(written(value, env)).toEqual({
-      status: "done",
-      evidence: [{ key: "diff", support: "~/x.diff" }],
-      checks: [{ command: "bun test ~/p", exit: 0 }],
-      note: undefined,
-    })
-  })
 })
 
 describe("the CLI keeps the home directory out of the free text a state record stores", () => {

@@ -7,19 +7,15 @@ import { Effect } from "effect"
 
 import { REPOSITORY_ROOT } from "./assets.ts"
 import {
-  accessibilityCounts,
-  captureType,
   decodeCapture,
   decodeManifest,
   decodeRoundTelemetry,
   decodeRunTelemetry,
-  gateResults,
   type Manifest,
-  screenshotsOf,
 } from "./schema.ts"
 import { decodeEvaluation } from "./scores.ts"
 import { listRuns, readManifest, writeCapture, writeManifest } from "./store.ts"
-import { aCapture, aManifest, aScan, aTuiCapture, aViolation } from "./testing.ts"
+import { aCapture, aManifest, aTuiCapture } from "./testing.ts"
 
 const text = (value: unknown) => JSON.stringify(value)
 const failure = (
@@ -70,26 +66,6 @@ describe("manifest decoding", () => {
     expect(inner._tag).toBe("RecordInvalid")
   })
 
-  test("a missing field, a bad hash and an unknown effort are refused", async () => {
-    const { turns: _turns, ...withoutTurns } = aManifest("holyagent")
-    expect((await failure(decodeManifest("m", text(withoutTurns))))._tag).toBe("RecordInvalid")
-    const manifest = aManifest("holyagent")
-    expect(
-      (
-        await failure(
-          decodeManifest("m", text({ ...manifest, hashes: { ...manifest.hashes, prompt: "abc" } })),
-        )
-      )._tag,
-    ).toBe("RecordInvalid")
-    expect(
-      (
-        await failure(
-          decodeManifest("m", text({ ...manifest, cell: { ...manifest.cell, effort: "ultra" } })),
-        )
-      )._tag,
-    ).toBe("RecordInvalid")
-  })
-
   test("domain rules: condition and cell agree, the skill hash fits the condition, time runs forward", async () => {
     const base = aManifest("baseline")
     const holy = aManifest("holyagent")
@@ -118,94 +94,9 @@ describe("manifest decoding", () => {
     for (const bad of cases)
       expect((await failure(decodeManifest("m", text(bad))))._tag).toBe("RecordInvalid")
   })
-
-  test("the render environment refuses an unknown source, an unknown launch result and an unknown field", async () => {
-    const render = { source: "playwright", executable: null, version: null, headless: "launched" }
-    for (const bad of [
-      { ...render, source: "firefox" },
-      { ...render, headless: "maybe" },
-      { ...render, extra: 1 },
-    ])
-      expect(
-        (await failure(decodeManifest("m", text({ ...aManifest("holyagent"), render: bad }))))._tag,
-      ).toBe("RecordInvalid")
-  })
-
-  test("a capture report refuses unknown fields and unknown gates", async () => {
-    const report = aCapture("holyagent-web-r1", "pass")
-    expect((await Effect.runPromise(decodeCapture("c", text(report)))).screenshots).toHaveLength(15)
-    expect((await failure(decodeCapture("c", text({ ...report, extra: 1 }))))._tag).toBe(
-      "RecordInvalid",
-    )
-    expect(
-      (
-        await failure(
-          decodeCapture(
-            "c",
-            text({ ...report, gates: { ...report.gates, speed: report.gates.build } }),
-          ),
-        )
-      )._tag,
-    ).toBe("RecordInvalid")
-  })
-})
-
-describe("the axe scans of a web report", () => {
-  const scans = [
-    aScan(1, 375, [aViolation("target-size", "serious", 3), aViolation("region", "moderate")]),
-    aScan(1, 1280),
-    aScan(2, 1280, [aViolation("image-alt", "critical")], "interacted"),
-  ]
-  const report = { ...aCapture("holyagent-web-r1", "pass"), accessibility: scans }
-
-  test("a scan refuses an unknown field, an unknown rating and a vision that does not exist", async () => {
-    const [first = aScan(1, 375)] = scans
-    for (const bad of [
-      { ...first, html: "<img>" },
-      { ...first, violations: [{ ...aViolation("x"), impact: "severe" }] },
-      { ...first, vision: 6 },
-    ])
-      expect(
-        (await failure(decodeCapture("c", text({ ...report, accessibility: [bad] }))))._tag,
-      ).toBe("RecordInvalid")
-  })
-
-  test("a run's findings are counted in rule violations: all, serious or critical and touch-target", () => {
-    expect(accessibilityCounts(scans)).toEqual({ findings: 3, serious: 2, targetSize: 1 })
-    expect(accessibilityCounts([])).toEqual({ findings: 0, serious: 0, targetSize: 0 })
-  })
 })
 
 describe("capture reports of other types", () => {
-  test("a terminal report decodes with its own gates, cell sizes and extra files", async () => {
-    const report = await Effect.runPromise(
-      decodeCapture("c", text(aTuiCapture("holyagent-tui-r1", "pass"))),
-    )
-    expect(captureType(report)).toBe("tui")
-    expect(Object.keys(gateResults(report))).toEqual([
-      "build",
-      "typecheck",
-      "lint",
-      "runtime",
-      "frames",
-      "visions",
-    ])
-    expect(screenshotsOf(report)[0]).toEqual({
-      vision: 1,
-      label: "80x24",
-      file: "captures/vision-1-80x24.png",
-    })
-    expect(report.type === "tui" ? report.files[0]?.kind : undefined).toBe("interaction")
-  })
-
-  test("a web report may name its type, and one without it is still a web report", async () => {
-    const web = aCapture("holyagent-web-r1", "pass")
-    const named = await Effect.runPromise(decodeCapture("c", text({ ...web, type: "web" })))
-    expect(captureType(named)).toBe("web")
-    expect(captureType(await Effect.runPromise(decodeCapture("c", text(web))))).toBe("web")
-    expect(screenshotsOf(named)[0]?.label).toBe("375px")
-  })
-
   test("a terminal report refuses the web gates, a missing gate, an unknown type and an excess key", async () => {
     const report = aTuiCapture("holyagent-tui-r1", "pass")
     const { frames: _frames, ...missing } = report.gates

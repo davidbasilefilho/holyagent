@@ -1,16 +1,16 @@
-import { lstat, readdir, rm, rmdir } from "node:fs/promises"
+import { lstat, rm, rmdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { readText, sha256Hex, writeFileAt } from "@holyagent/core/platform/index.ts"
+import { type AgyTarget, agyT3Targets, agyUserTarget } from "@holyagent/core/setup/agy-folders.ts"
 import { type Env, nativeUserHome } from "@holyagent/core/setup/environment.ts"
 import { SetupFailure } from "@holyagent/core/setup/errors.ts"
 import { added, hint, pass, present, type Report, skipped } from "@holyagent/core/setup/report.ts"
 import { Shell } from "@holyagent/core/setup/shell.ts"
-import { t3SettingsFile } from "@holyagent/core/setup/t3-settings.ts"
 import { hasCode, io } from "@holyagent/core/state/files.ts"
 import { Effect, Option, Schema } from "effect"
 
-import { AGY_PLUGIN, type AgyAsset, agyPluginFiles } from "./assets.ts"
+import { type AgyAsset, agyPluginFiles } from "./assets.ts"
 
 /** The record of what setup wrote, inside the plugin's folder: each file with its digest. */
 export const AGY_RECEIPT = ".holyagent-setup.json"
@@ -23,20 +23,6 @@ const Receipt = Schema.Struct({
 /** The rule that lets `agy` run HolyAgent's CLI outside its sandbox without asking each time. */
 export const AGY_COMMAND_RULE = "command(holyagent-cli)"
 
-/** One Antigravity configuration folder that can hold the plugin. */
-export interface AgyTarget {
-  /** What the report calls it. */
-  readonly label: string
-  /** The plugin's folder below it. */
-  readonly folder: string
-}
-
-/** The user's own configuration, which `agy` in a terminal reads. */
-export const agyUserTarget = (env: Env): AgyTarget => ({
-  label: "Antigravity plugin",
-  folder: join(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN),
-})
-
 const missing = (error: { readonly cause: unknown }) =>
   hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR")
 
@@ -45,26 +31,6 @@ const optional = <A>(path: string, read: () => Promise<A>) =>
     Effect.map((value): A | undefined => value),
     Effect.catchIf(missing, () => Effect.succeed(undefined)),
   )
-
-/**
- * The configuration folders T3 Code keeps for its Antigravity accounts. T3 Code runs `agy` on one
- * of them and never on `~/.gemini`, and names each by a digest of the account, so they are found by
- * looking; there are none before T3 Code has started `agy` once.
- */
-export const agyT3Targets = (env: Env): Effect.Effect<ReadonlyArray<AgyTarget>, unknown> => {
-  const root = join(dirname(t3SettingsFile(env)), "providers", "antigravity")
-  return optional(root, () => readdir(root, { withFileTypes: true })).pipe(
-    Effect.map((entries) =>
-      (entries ?? [])
-        .filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name))
-        .map(({ name }) => ({
-          label: `Antigravity plugin in T3 Code (${name.slice(0, 8)})`,
-          folder: join(root, name, "config", "plugins", AGY_PLUGIN),
-        }))
-        .toSorted((a, b) => a.folder.localeCompare(b.folder)),
-    ),
-  )
-}
 
 const read = (target: AgyTarget, path: string) =>
   optional(join(target.folder, path), () => readText(join(target.folder, path)))

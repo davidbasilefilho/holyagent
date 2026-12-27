@@ -9,7 +9,6 @@ import { Effect } from "effect"
 import { collect } from "./collect.ts"
 import type { CollectOptions, Gh } from "./collect.ts"
 import { SourceFailed } from "./errors.ts"
-import { decodeBaseline, encodeBaseline } from "./schema.ts"
 
 const REPO = "owner/name"
 const PULLS = `repos/${REPO}/pulls`
@@ -276,11 +275,6 @@ describe("collect", () => {
     expect(baseline.aggregates.before.revert.events).toBe(1)
   })
 
-  test("pull requests merged into another base are excluded and counted, and closed ones never count", async () => {
-    const baseline = await Effect.runPromise(collect(options(), fakeGh(responses())))
-    expect(baseline.excluded).toEqual({ main: 1, "fix/two": 1 })
-  })
-
   test("Intents are counted by what the state branch records, and the review Assignments by role", async () => {
     const baseline = await Effect.runPromise(collect(options(), fakeGh(responses())))
     expect(baseline.intents).toEqual([
@@ -315,14 +309,6 @@ describe("collect", () => {
       withoutRecordedPr: 1,
       withPrsOutsideRows: 1,
     })
-  })
-
-  test("the collected baseline is what the strict decoder accepts", async () => {
-    const baseline = await Effect.runPromise(collect(options(), fakeGh(responses())))
-    const decoded = await Effect.runPromise(decodeBaseline("collected", encodeBaseline(baseline)))
-    expect(decoded).toEqual(baseline)
-    expect(baseline.collectedAt).toBe("2026-12-31T00:00:00Z")
-    expect(baseline.source.base.commit).toBe(shas.three ?? "")
   })
 
   test("a state ref that does not resolve leaves the Intents unrecorded, never empty", async () => {

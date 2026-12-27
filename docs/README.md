@@ -61,20 +61,21 @@ The ones you are most likely to want are [t3-code.md](pi/t3-code.md) for working
 
 ## Maintain
 
-| Page                                                                        | Read it to                                                                    |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [development.md](maintain/development.md)                                   | Find your way in the repository, run the checks and build the plugins         |
-| [npm-publishing.md](maintain/npm-publishing.md)                             | Publish a release, and learn the packages and channels                        |
-| [owned-skills.md](maintain/owned-skills.md)                                 | Find where each instruction and skill is written, and how each tool gets it   |
-| [core-api.md](maintain/core-api.md)                                         | Use `@holyagent/core`, the shared core                                        |
-| [instruction-audit.md](maintain/instruction-audit.md)                       | Read the audit of the instructions for 0.4.0                                  |
-| [routing-data-refresh.md](maintain/routing-data-refresh.md)                 | Refresh the data behind the model choices                                     |
-| [pricing-refresh.md](maintain/pricing-refresh.md)                           | Refresh the API prices from the vendors' own pages                            |
-| [benchmark.md](maintain/benchmark.md)                                       | Run the frontend benchmark and look at its results                            |
-| [history-metrics.md](maintain/history-metrics.md)                           | Measure how merged pull requests went                                         |
-| [ablation.md](maintain/ablation.md)                                         | Test whether an instruction earns its place                                   |
-| [telemetry-v2.md](maintain/telemetry-v2.md)                                 | Read the design of the second version of telemetry                            |
-| [examples/main-source-policy.yml](maintain/examples/main-source-policy.yml) | Copy the check that guards what may be merged into a repository's main branch |
+| Page                                                                        | Read it to                                                                      |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [development.md](maintain/development.md)                                   | Find your way in the repository, run the checks and build the plugins           |
+| [aot-builds.md](maintain/aot-builds.md)                                     | Learn how the Claude Code hooks and commands start fast, and who publishes that |
+| [npm-publishing.md](maintain/npm-publishing.md)                             | Publish a release, and learn the packages and channels                          |
+| [owned-skills.md](maintain/owned-skills.md)                                 | Find where each instruction and skill is written, and how each tool gets it     |
+| [core-api.md](maintain/core-api.md)                                         | Use `@holyagent/core`, the shared core                                          |
+| [instruction-audit.md](maintain/instruction-audit.md)                       | Read the audit of the instructions for 0.4.0                                    |
+| [routing-data-refresh.md](maintain/routing-data-refresh.md)                 | Refresh the data behind the model choices                                       |
+| [pricing-refresh.md](maintain/pricing-refresh.md)                           | Refresh the API prices from the vendors' own pages                              |
+| [benchmark.md](maintain/benchmark.md)                                       | Run the frontend benchmark and look at its results                              |
+| [history-metrics.md](maintain/history-metrics.md)                           | Measure how merged pull requests went                                           |
+| [ablation.md](maintain/ablation.md)                                         | Test whether an instruction earns its place                                     |
+| [telemetry-v2.md](maintain/telemetry-v2.md)                                 | Read the design of the second version of telemetry                              |
+| [examples/main-source-policy.yml](maintain/examples/main-source-policy.yml) | Copy the check that guards what may be merged into a repository's main branch   |
 
 ## Reference
 

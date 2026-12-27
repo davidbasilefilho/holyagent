@@ -12,7 +12,7 @@ This page shows why each agent runs the model it runs. HolyAgent picks a model a
 
 | Where                   | Work                              | Model and effort                                 | Decided by                                                        |
 | ----------------------- | --------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
-| Claude Code             | light, default and heavy tiers    | Sonnet 5.6 low, Opus 5.6 low, Opus 5.6 high      | The maintainer, on [estimated scores and plan cost](#claude-code) |
+| Claude Code             | light, default and heavy tiers    | Sonnet 5.6 low, Opus 5.6 low, Opus 5.6 medium    | The maintainer, on [estimated scores and plan cost](#claude-code) |
 | Codex, native and on Pi | The root, engineering and reviews | GPT-6.3 Astra xhigh                              | [The maintainer](#gpt-63-astra). The effort comes from the data   |
 | Codex, native and on Pi | Light roles                       | GPT-6.2 Sol medium                               | The data                                                          |
 | Codex, native and on Pi | Visual roles                      | GPT-6.2 Sol xhigh                                | The maintainer, since no data separates the efforts               |
@@ -86,17 +86,19 @@ Where this ranking and the data disagree, the ranking wins.
 
 ## Claude Code
 
-Claude Code sets a model and an effort for each tier, and a role takes those of its tier. They are `TIER_MODELS` and `TIER_EFFORTS` in `packages/core/src/domain/route.ts`. The maintainer decided them on 2026-12-22:
+Claude Code sets a model and an effort for each tier, and a role takes those of its tier. They are `TIER_MODELS` and `TIER_EFFORTS` in `packages/core/src/domain/route.ts`. The maintainer decided them on 2026-12-22, and moved heavy from high to the root's effort on 2026-12-26:
 
 | Tier    | Model and effort | Index (E13) | Plan cost per task (E2) |
 | ------- | ---------------- | ----------- | ----------------------- |
 | light   | Sonnet 5.6, low  | 52.2 est.   | $0.0066                 |
 | default | Opus 5.6, low    | 63.2 est.   | $0.0126                 |
-| heavy   | Opus 5.6, high   | 64.2 est.   | $0.0192                 |
+| heavy   | Opus 5.6, medium | 63.4 est.   | $0.0142                 |
 
 **Why these models.** Haiku 5.5 left the tiers. At xhigh, its best effort below max, it has an estimated 37.9 for $0.0142, so Sonnet 5.6 at low is 14.3 points better for less than half the cost. Opus 5.6 at low is 1.1 points above Sonnet 5.6 at xhigh (62.1 for $0.0336) at 0.4 times the cost, so the default tier runs Opus too. Default and heavy differ only in effort.
 
-**Why these efforts.** Light and default start at the cheapest effort and step up only while a step buys at least the model's best rate of points per dollar. That gives low for both. Heavy takes the cheapest effort within 2 points of the best: Opus has 65.6 at xhigh and 64.2 at high, so high. A test holds each tier to the computation below.
+**Why these efforts.** Light and default start at the cheapest effort and step up only while a step buys at least the model's best rate of points per dollar. That gives low for both. A test holds these two to the computation below.
+
+**Heavy follows the root.** It runs at the effort setup writes for the root on the same model, so the two move together. The rule for it, the cheapest effort within 2 points of the best, would pick high: Opus has 65.6 at xhigh, 64.2 at high and 63.4 at medium. The maintainer took medium, because it costs 26% less a task than high for 0.8 points of an estimated index.
 
 **How far to trust this:**
 
@@ -132,7 +134,7 @@ Claude Code sets a model and an effort for each tier, and a role takes those of 
 | ------- | ------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------ |
 | light   | sonnet | low    | low     | step up while a step buys at least 7,908 index points per dollar, the model's own best (low to medium 1,624) |
 | default | opus   | low    | low     | step up while a step buys at least 5,022 index points per dollar, the model's own best (low to medium 113)   |
-| heavy   | opus   | high   | high    | index best 65.6 est.; within 2 of it: high 64.2 est., xhigh 65.6 est.; cheapest high                         |
+| heavy   | opus   | medium | high    | index best 65.6 est.; within 2 of it: high 64.2 est., xhigh 65.6 est.; cheapest high                         |
 
 | Tier    | Roles                                                                                                                                                                               |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -146,7 +148,7 @@ Claude Code sets a model and an effort for each tier, and a role takes those of 
 
 ### The root's effort
 
-You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS` in `packages/core/src/setup/settings.ts`). That is the maintainer's choice, not a result of the data. For comparison, this is what the rule of the heavy tier says:
+You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS` in `packages/core/src/domain/route.ts`). That is the maintainer's choice, not a result of the data. For comparison, this is what the rule of the heavy tier says:
 
 <!-- generated:root start -->
 
@@ -175,14 +177,17 @@ The two levels failed on different cases, one run each, and both failed two runs
 
 ## Native Codex
 
-The role files of native Codex (`agents/holyagent-*.toml`) are written from the Codex route table, so they run the first table of the [per-role records](#per-role-records). They use the model names of Pi, on the assumption that Codex has the same ones, because the catalog we checked lists no models.
+On native Codex the file of an agent (`agents/holyagent-<tier>-<kind>.toml`) fixes its model and effort, and one file serves several roles. So each agent runs the row of one role in the first table of the [per-role records](#per-role-records): the role that makes up most of its work. No number here is new. The files use the model names of Pi, on the assumption that Codex has the same ones, because the catalog we checked lists no models.
 
-| Roles                                               | Model and effort | Why                                                                                                                       |
-| --------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| The root and the eight engineering and review roles | Astra, xhigh     | [The maintainer's choice](#gpt-63-astra), with the effort from FrontierCode                                               |
-| The six light roles                                 | Sol, medium      | 38.29 on FrontierCode for $0.0211445, which is 1,811 points per dollar. No step up buys as much (medium to high buys 183) |
-| `Worker.visual`, `Reviewer.visual`                  | Sol, xhigh       | E5 has Sol 1752 against Terra 1691, and E6 1865 against 1742. Both have Sol at max only, so nothing moves the effort      |
-| `Librarian.research`, `Reviewer.artifact`           | Terra, xhigh     | E10 has Terra 1450 against Sol 1436, a tie, and Terra costs $0.0204994 against $0.0327062 at xhigh                        |
+| Agents                                               | Model and effort | Row used                                                                                                            | Why                                                                                                                       |
+| ---------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `light-reader`, `light-writer`                       | Sol, medium      | `Explorer.lookup`, `Worker.mechanical`                                                                              | 38.29 on FrontierCode for $0.0211445, which is 1,811 points per dollar. No step up buys as much (medium to high buys 183) |
+| The `default` and `heavy` readers and writers        | Astra, xhigh     | `Reviewer.code` and `Reviewer.security` for the readers, `Worker.implementation` and `Worker.debugging` for writers | [The maintainer's choice](#gpt-63-astra), with the effort from FrontierCode                                               |
+| The `default` and `heavy` visual ones and inspectors | Sol, xhigh       | `Worker.visual`, `Reviewer.visual`                                                                                  | E5 has Sol 1752 against Terra 1691, and E6 1865 against 1742. Both have Sol at max only, so nothing moves the effort      |
+
+**`default` and `heavy` run the same on Codex for now.** The table has nothing above `xhigh`, because `max` is never chosen, so there is no stronger row for `heavy` to take. The two names stay apart, so that `heavy` can move when the evidence separates them.
+
+**Three roles run on another row than on Pi.** `Reviewer.audit` goes to `light-reader`, as on Claude Code, and so to Sol at medium. `Librarian.research` and `Reviewer.artifact` share `default-reader` with the code reviews, and so run Astra and not Terra. On Pi each launch names its model, so all three keep their own rows there.
 
 **The root-only mode is different.** This optional mode (`CODEX_ROOT_ONLY_MODEL` and `CODEX_ROOT_ONLY_EFFORT`) runs `gpt-6.2-sol` at `xhigh`. Its audited catalog, 0.172.0, lists Sol and not Astra. It stays on Sol until the catalog is audited again on Codex 0.177.0 or later ([Codex setup](../../packages/integrations/codex/README.md)). The root boards do show that effort matters there: Terra has 1240 at max against 1119 at medium, and GPT-6.1 Sol 1282 against 1222.
 
@@ -193,7 +198,7 @@ The role files of native Codex (`agents/holyagent-*.toml`) are written from the 
 
 ## GPT-6.3 Astra
 
-GPT-6.3 Astra (`gpt-6.3-astra`, released 2026-12-11) runs the root and the eight engineering and review roles on Codex, both native and through Pi's `openai-codex` provider: `Explorer.trace`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Reviewer.code`, `Reviewer.testing`, `Reviewer.audit` and `Reviewer.security`. It is the only tier of 6.3. The other roles stay on GPT-6.2 Sol and GPT-6.1 Terra.
+GPT-6.3 Astra (`gpt-6.3-astra`, released 2026-12-11) runs the root and eight engineering and review roles through Pi's `openai-codex` provider: `Explorer.trace`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Reviewer.code`, `Reviewer.testing`, `Reviewer.audit` and `Reviewer.security`. The other roles stay on GPT-6.2 Sol and GPT-6.1 Terra. On native Codex it runs the `default` and `heavy` readers and writers ([Native Codex](#native-codex)). It is the only tier of 6.3.
 
 **The model is the maintainer's choice, not the data's.** The rules need an index at max, and Astra has none, because Scale has not published its SWE-Atlas-QnA score. The arena boards were read before its release.
 
@@ -215,7 +220,7 @@ What is known about it, all from the refresh of 2026-12-22:
 **What you need to run it:**
 
 - **Pi 1.10.0 or later.** The 1.8.0 catalog does not list it, and the check at launch then says the model is missing. Update Pi, or name another model for the role in `pi.routes`.
-- **Codex CLI 0.177.0 or later** for native Codex, because the role files name the model.
+- **Codex CLI 0.177.0 or later** for native Codex, because the agent files name the model.
 
 It gets the instructions of the `gpt-6.2` family, which serve both Astra and Sol ([providers](../pi/providers.md#codex-openai-codex)).
 
@@ -294,7 +299,7 @@ The `fast` profile follows from these rows. It moves heavy specialists to the pr
 
 <!-- generated:records start -->
 
-#### Pi, provider `openai-codex`, and native Codex (`agents/*.toml` runs the same rows)
+#### Pi, provider `openai-codex`, whose rows native Codex's profiles run too, one for each base agent
 
 | Role                  | Model         | Effort | Boards       | Quality                                         | Cost                    | Arithmetic                                   |
 | --------------------- | ------------- | ------ | ------------ | ----------------------------------------------- | ----------------------- | -------------------------------------------- |
@@ -320,26 +325,26 @@ The `fast` profile follows from these rows. It moves heavy specialists to the pr
 
 #### Claude Code (the root is the session's own model, outside the table)
 
-| Role                  | Model  | Effort | Boards | Quality       | Cost                  | Arithmetic                                      |
-| --------------------- | ------ | ------ | ------ | ------------- | --------------------- | ----------------------------------------------- |
-| Explorer.map          | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Explorer.lookup       | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Explorer.trace        | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Librarian.lookup      | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Librarian.research    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Worker.mechanical     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Worker.implementation | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Worker.integration    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Worker.operations     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Worker.validation     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Worker.debugging      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Worker.visual         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Reviewer.visual       | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Reviewer.code         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Reviewer.testing      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Reviewer.audit        | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Reviewer.security     | opus   | high   | E13    | E13 64.2 est. | E2 $0.0191837 at high | Index 64.2 est. / 0.0191837 = 3,348 est. per $  |
-| Reviewer.artifact     | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Role                  | Model  | Effort | Boards | Quality       | Cost                    | Arithmetic                                      |
+| --------------------- | ------ | ------ | ------ | ------------- | ----------------------- | ----------------------------------------------- |
+| Explorer.map          | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Explorer.lookup       | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Explorer.trace        | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Librarian.lookup      | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Librarian.research    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.mechanical     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.implementation | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.integration    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.operations     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.validation     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.debugging      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.visual         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.visual       | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.code         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.testing      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.audit        | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Reviewer.security     | opus   | medium | E13    | E13 63.4 est. | E2 $0.0141574 at medium | Index 63.4 est. / 0.0141574 = 4,479 est. per $  |
+| Reviewer.artifact     | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
 
 #### Pi, provider `minimax`
 

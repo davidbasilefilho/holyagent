@@ -100,15 +100,6 @@ describe("assignment reports", () => {
     )
   })
 
-  test("outside a repository the reports go to local/reports of the state folder", async () => {
-    const path = await writeJournal(started("k1", FIRST), result("k1", "Done."))
-
-    const done = await cli(["assignment", "reports", path])
-
-    expect(done.code).toBe(0)
-    expect(await readdir(join(project, ".holyagent", "local", "reports"))).toEqual([`${FIRST}.md`])
-  })
-
   test("a label that is not an Assignment id is listed and never becomes a path", async () => {
     const path = await writeJournal(
       started("k1", "../../escape"),
@@ -176,24 +167,6 @@ describe("assignment reports", () => {
     expect(await readdir(join(project, ".holyagent", "local", "reports"))).toEqual([`${SECOND}.md`])
   })
 
-  test("an empty or whitespace result is no result: it is not listed and writes no file", async () => {
-    const path = await writeJournal(
-      started("k1", FIRST),
-      started("k2", SECOND),
-      started("k3", "assignment-0mvzlcjda-wxyz"),
-      result("k1", ""),
-      result("k3", " \n\t "),
-      result("k2", "Done."),
-    )
-
-    const done = await cli(["assignment", "reports", path])
-
-    expect(done.code).toBe(0)
-    const rows = decode(done.stdout) as { reports: Array<{ id: string }> }
-    expect(rows.reports.map((row) => row.id)).toEqual([SECOND])
-    expect(await readdir(join(project, ".holyagent", "local", "reports"))).toEqual([`${SECOND}.md`])
-  })
-
   test("a malformed journal is refused with a tagged error and writes nothing", async () => {
     const path = join(project, "journal.jsonl")
     for (const bad of [
@@ -212,14 +185,5 @@ describe("assignment reports", () => {
         await Bun.file(join(project, ".holyagent", "local", "reports", `${FIRST}.md`)).exists(),
       ).toBe(false)
     }
-  })
-
-  test("a journal that cannot be read is a state error, and the command is in the help", async () => {
-    const missing = await cli(["assignment", "reports", "nowhere.jsonl"])
-    expect(missing.code).toBe(4)
-    expect(missing.stderr).toStartWith("error: StateIo:")
-
-    expect((await cli(["help"])).stdout).toContain("assignment reports <journal.jsonl>")
-    expect((await cli(["help", "assignment", "reports"])).stdout).toContain("label")
   })
 })

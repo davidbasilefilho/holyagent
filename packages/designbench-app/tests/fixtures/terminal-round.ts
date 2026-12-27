@@ -28,7 +28,7 @@ import { TUI_GATES, TUI_SIZES } from "../../../../scripts/benchmark/types/tui/sp
 export const FIXTURE_ROUND = "2026-12-tui-1"
 
 /** The visions the fixture holds frames for. */
-export const FIXTURE_VISIONS = [1, 2] as const
+const FIXTURE_VISIONS = [1, 2] as const
 
 /** The cell of a terminal as OpenTUI draws it: its text, how many columns it takes and its style. */
 interface Cell {

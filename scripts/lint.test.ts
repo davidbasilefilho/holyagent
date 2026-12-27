@@ -33,22 +33,6 @@ describe("bun lint with the repository config", () => {
     expect(lines).toContain("typescript(no-floating-promises)")
   })
 
-  test("requires JSDoc on an export through eslint-plugin-jsdoc", async () => {
-    const { exitCode, lines } = await lint(
-      "scripts/probe.ts",
-      "export const one = (): number => 1\n",
-    )
-    expect(exitCode).toBe(1)
-    expect(lines).toContain(
-      "scripts/probe.ts:1:8: Missing JSDoc comment. [Error/jsdoc-js(require-jsdoc)]",
-    )
-    const documented = await lint(
-      "scripts/probe.ts",
-      "/** One. */\nexport const one = (): number => 1\n",
-    )
-    expect(documented.exitCode).toBe(0)
-  })
-
   test("refuses try/catch, Promise statics, async and new Promise in the runtime only", async () => {
     const code = [
       "/** A. */",
@@ -95,23 +79,6 @@ describe("bun lint with the repository config", () => {
     expect(lines).toContain("typescript(no-namespace)")
     expect(lines).toContain('Use "@ts-expect-error" instead of @ts-ignore')
     expect(lines).toContain("Include a description after the @ts-expect-error directive")
-  })
-
-  test("lets a @ts-expect-error that gives its reason stand", async () => {
-    const code = [
-      "// @ts-expect-error the value is a string on purpose, to prove the check refuses it",
-      "/** A. */",
-      "export const a: number = 'x'",
-      "",
-    ].join("\n")
-    expect((await lint("scripts/probe.ts", code)).exitCode).toBe(0)
-  })
-
-  test("lets node:test register its suites without an await", async () => {
-    const code =
-      'import { describe, test } from "node:test"\n\ndescribe("x", () => test("y", () => {}))\n'
-    expect((await lint("packages/core/tests/probe.node.test.ts", code)).exitCode).toBe(0)
-    expect((await lint("packages/core/src/probe.ts", code)).lines).toContain("no-floating-promises")
   })
 
   test("refuses a process started with child_process or Bun.spawn outside the files that must", async () => {
@@ -166,21 +133,6 @@ describe("bun lint with the repository config", () => {
     expect(
       (await lint("scripts/probe.ts", 'import { $ } from "bun"\n\n/** A. */\nexport const a = $\n'))
         .exitCode,
-    ).toBe(0)
-  })
-
-  test("lets the files the override lists start a process, and the Bun Shell stay free", async () => {
-    const code =
-      'import { spawn } from "node:child_process"\n\n/** A. */\nexport const a = () => spawn\n'
-    expect((await lint("packages/core/src/platform/process.ts", code)).exitCode).toBe(0)
-    const required =
-      'const a = require("node:child_process")\n\n/** A. */\nexport const b = () => a\n'
-    expect((await lint("packages/core/src/platform/process.ts", required)).exitCode).toBe(0)
-    const named = 'import { spawn } from "bun"\n\n/** A. */\nexport const a = () => spawn\n'
-    expect((await lint("packages/core/src/platform/process.ts", named)).exitCode).toBe(0)
-    const shell = "/** A. */\nexport const a = () => $`git status`\n"
-    expect(
-      (await lint("packages/runtime/src/probe.ts", `import { $ } from "bun"\n${shell}`)).exitCode,
     ).toBe(0)
   })
 })

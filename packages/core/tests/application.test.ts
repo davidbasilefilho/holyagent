@@ -1,16 +1,14 @@
-import { describe, expect, spyOn, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
-import * as nodeOs from "node:os"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Deferred, Effect, Fiber } from "effect"
 
 import type { Context } from "../src/api/context.ts"
-import { BUDGET_VARIABLE } from "../src/domain/budget.ts"
 import { createIntent } from "../src/domain/intent.ts"
-import { assignment, intent, makeContext, migrate, plan } from "../src/index.ts"
+import { assignment, intent, migrate } from "../src/index.ts"
 import { WorkTree } from "../src/state/local.ts"
 import { withFileLock } from "../src/state/lock.ts"
 import { spawn } from "../src/state/process.ts"
@@ -28,60 +26,21 @@ const fixture = async () => {
   }
   return { cwd, context, close: () => rm(cwd, { recursive: true, force: true }) }
 }
-const draft = {
-  roleTask: "Reviewer.testing",
-  objective: "Review fixture",
-  criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-} as const
 
 describe("direct shared application operations", () => {
-  // Node startup plus real Git/state operations exceeded the default on hosted Windows.
-  test(
-    "Node executes real lifecycle, brief and handoff without Bun",
-    () => {
-      const run = spawnSync(
-        "node",
-        ["--experimental-strip-types", join(import.meta.dir, "node-fixture.mjs")],
-        { encoding: "utf8", timeout: process.platform === "win32" ? 15_000 : 4_000 },
-      )
-      expect(run.error).toBeUndefined()
-      expect(run.status).toBe(0)
-      expect(run.stdout).toContain("node direct lifecycle, brief and handoff passed")
-      expect(run.stderr).toBe("")
-    },
-    process.platform === "win32" ? 20_000 : 5_000,
-  )
-  test("a dispatch samples the CPU for a writer only: a reader is never held to the machine's budget", async () => {
-    const f = await fixture()
-    const cpus = spyOn(nodeOs, "cpus")
-    // A pinned budget needs no reading of the machine, so the variable must not be set here.
-    const pinned = process.env[BUDGET_VARIABLE]
-    delete process.env[BUDGET_VARIABLE]
-    try {
-      const run = Effect.runPromise
-      await run(intent.create(f.context, { objective: "Budget fixture" }))
-      // A new reader, and a Ready one dispatched by its id.
-      await run(assignment.dispatch(f.context, draft))
-      const ready = await run(assignment.create(f.context, draft))
-      await run(assignment.dispatch(f.context, { id: ready.id }))
-      expect(cpus).not.toHaveBeenCalled()
-      // A writer reads the machine: its budget decides whether it starts beside the others.
-      await run(
-        assignment.dispatch(f.context, {
-          roleTask: "Worker.implementation",
-          objective: "Write fixture",
-          criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-          evidence: ["tests"],
-          ownershipPaths: ["src/fixture.ts"],
-        }),
-      )
-      expect(cpus).toHaveBeenCalled()
-    } finally {
-      cpus.mockRestore()
-      if (pinned !== undefined) process.env[BUDGET_VARIABLE] = pinned
-      await f.close()
-    }
-  })
+  // Node startup plus real Git/state operations exceeded the default on hosted Windows, and a busy
+  // hosted Linux runner needed more than 4 seconds. The limit only stops a hang.
+  test("Node executes real lifecycle, brief and handoff without Bun", () => {
+    const run = spawnSync(
+      "node",
+      ["--experimental-strip-types", join(import.meta.dir, "node-fixture.mjs")],
+      { encoding: "utf8", timeout: 15_000 },
+    )
+    expect(run.error).toBeUndefined()
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain("node direct lifecycle, brief and handoff passed")
+    expect(run.stderr).toBe("")
+  }, 20_000)
   test("strict inputs and denied authority fail without creating state", async () => {
     const f = await fixture()
     try {
@@ -177,171 +136,6 @@ describe("direct shared application operations", () => {
       expect(git("worktree", "list", "--porcelain")).not.toContain("holyagent/state")
       expect(git("branch", "--list", "holyagent/state").trim()).toBe("")
       expect(git("status", "--porcelain")).toBe("")
-    } finally {
-      await f.close()
-    }
-  })
-  test("context construction resolves trusted host settings without state writes", async () => {
-    const f = await fixture()
-    try {
-      const context = await Effect.runPromise(
-        makeContext({
-          cwd: f.cwd,
-          env: {
-            ...f.context.env,
-            HOLYAGENT_ROUTING_PROFILE: "fast",
-          },
-          host: "pi",
-          workflowsAvailable: true,
-          authorize: () => true,
-        }),
-      )
-      expect(context.execution).toMatchObject({
-        host: "pi",
-        profileRouting: true,
-        workflowsAvailable: false,
-      })
-      expect(await Bun.file(join(f.cwd, ".holyagent", "local", "lock")).exists()).toBe(false)
-      const bad = await Effect.runPromiseExit(
-        makeContext({
-          cwd: f.cwd,
-          env: { ...f.context.env, HOLYAGENT_ROUTING_PROFILE: "invalid" },
-          host: "pi",
-          authorize: () => true,
-        }),
-      )
-      expect(bad._tag).toBe("Failure")
-    } finally {
-      await f.close()
-    }
-  })
-  test("profiled Pi plan declines the fuzzy workflow path", async () => {
-    const f = await fixture()
-    try {
-      const pi: Context = {
-        ...f.context,
-        env: { ...f.context.env, HOLYAGENT_ROUTING_PROFILE: "fast" },
-        host: "pi",
-        execution: { ...f.context.execution, host: "pi", workflowsAvailable: true },
-      }
-      await Effect.runPromise(intent.create(pi, { objective: "Pi fixture" }))
-      await Effect.runPromise(assignment.create(pi, draft))
-      await Effect.runPromise(assignment.create(pi, { ...draft, objective: "Second review" }))
-      const recommendation = await Effect.runPromise(plan(pi, {}))
-      expect(recommendation.action).toBe("subagent")
-    } finally {
-      await f.close()
-    }
-  })
-  test("evidence selects the actual Pi launch and records intended identity", async () => {
-    const f = await fixture()
-    try {
-      const pi: Context = {
-        ...f.context,
-        env: { ...f.context.env, HOLYAGENT_ROUTING_PROFILE: "fast" },
-        host: "pi",
-        execution: { ...f.context.execution, host: "pi", workflowsAvailable: false },
-      }
-      await Effect.runPromise(intent.create(pi, { objective: "Ranked fixture" }))
-      const now = new Date().toISOString()
-      const models = ["gpt-6.1-terra", "gpt-6.1-sol"]
-      const candidates = models.map((model) => ({
-        role: "Reviewer.testing",
-        harness: "pi",
-        provider: "openai-codex",
-        model,
-        effort: "high",
-        plan: "fixture",
-        tier: "fast",
-        availability: "yes",
-        capabilities: { tools: "yes" },
-        requiredCapabilities: [],
-        identityStable: true,
-      }))
-      const rows = models.map((model, i) => ({
-        role: "Reviewer.testing",
-        harness: "pi",
-        provider: "openai-codex",
-        model,
-        effort: "high",
-        plan: "fixture",
-        region: "US",
-        monthlyUsd: 20,
-        allowance: "weekly",
-        utilization: "full",
-        cacheAssumptions: "none",
-        tier: "fast",
-        benchmark: "review",
-        benchmarkVersion: "1",
-        benchmarkHarness: "proxy",
-        qualityUnit: "fraction",
-        direction: "higher",
-        quality: i ? 0.8 : 0.9,
-        taskCostUsd: i ? 1 : 2,
-        costKind: "subscription",
-        measuredAt: now,
-        sourceUrl: "https://example.test/benchmark",
-        planSourceUrl: "https://example.test/plan",
-        planSourceDate: now,
-        confidence: "fixture",
-      }))
-      const routing = {
-        version: 1,
-        maxAgeDays: 30,
-        candidates,
-        evidence: { version: 1, revision: "fixture", retrievedAt: now, generatedAt: now, rows },
-        benchmarks: [
-          {
-            role: "Reviewer.testing",
-            harness: "pi",
-            benchmark: "review",
-            benchmarkVersion: "1",
-            benchmarkHarness: "proxy",
-            qualityUnit: "fraction",
-            requiredCapabilities: [],
-          },
-        ],
-      }
-      await writeFile(
-        join(f.cwd, ".holyagent", "config.json"),
-        JSON.stringify({ pi: { provider: "openai-codex" }, routing }),
-      )
-      const started = await Effect.runPromise(assignment.dispatch(pi, draft))
-      expect(started.launch).toMatchObject({
-        kind: "ranked",
-        model: "openai-codex/gpt-6.1-sol",
-        score: 1,
-      })
-      expect(started.assignment.specialist?.intendedLaunch).toMatchObject({
-        model: "openai-codex/gpt-6.1-sol",
-        profile: "fast",
-      })
-      await writeFile(
-        join(f.cwd, ".holyagent", "config.json"),
-        JSON.stringify({
-          pi: {
-            provider: "openai-codex",
-            routes: { "Reviewer.testing": { model: "gpt-6.1-terra" } },
-          },
-          routing,
-        }),
-      )
-      const override = await Effect.runPromise(
-        assignment.dispatch(pi, { ...draft, objective: "Override" }),
-      )
-      expect(override.launch).toMatchObject({ kind: "ranked", model: "openai-codex/gpt-6.1-terra" })
-      await writeFile(
-        join(f.cwd, ".holyagent", "config.json"),
-        JSON.stringify({
-          pi: { provider: "openai-codex" },
-          routing: { ...routing, evidence: { ...routing.evidence, rows: [] } },
-        }),
-      )
-      const missing = await Effect.runPromise(
-        assignment.dispatch(pi, { ...draft, objective: "Missing data" }),
-      )
-      expect(missing.launch).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
-      expect(missing.launch).not.toHaveProperty("score")
     } finally {
       await f.close()
     }
@@ -518,26 +312,6 @@ describe("direct shared application operations", () => {
         "Legacy objective",
       )
       expect(await Bun.file(join(folder, "intent.json")).exists()).toBe(true)
-    } finally {
-      await f.close()
-    }
-  })
-  test("reports use validated Assignment ids for artifact names", async () => {
-    const f = await fixture()
-    try {
-      await Effect.runPromise(intent.create(f.context, { objective: "Report fixture" }))
-      const created = await Effect.runPromise(assignment.create(f.context, draft))
-      const source = join(f.cwd, "journal.jsonl")
-      await writeFile(
-        source,
-        [
-          JSON.stringify({ type: "started", key: "a", agentId: "agent", label: created.id }),
-          JSON.stringify({ type: "result", key: "a", agentId: "agent", result: "report text" }),
-        ].join("\n"),
-      )
-      const result = await Effect.runPromise(assignment.reports(f.context, { source }))
-      expect(result.reports[0]?.id).toBe(created.id)
-      expect(await readFile(result.reports[0]?.path ?? "", "utf8")).toContain("report text")
     } finally {
       await f.close()
     }

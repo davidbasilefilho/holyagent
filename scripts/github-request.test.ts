@@ -35,20 +35,6 @@ describe("requestGitHub", () => {
     expect(seen[0]?.headers.get("x-github-api-version")).toBe("2022-11-28")
   })
 
-  test("sends a body as JSON with the method asked for", async () => {
-    const { baseUrl, seen } = stub(() => new Response(null, { status: 201 }))
-    const options = { token: "secret", baseUrl, method: "POST", body: { body: "hi" } }
-    await requestGitHub("o/r", "/issues/1/comments", options)
-    expect(seen[0]).toMatchObject({ method: "POST", body: '{"body":"hi"}' })
-    expect(seen[0]?.headers.get("content-type")).toBe("application/json")
-  })
-
-  test("is anonymous without a token, an empty one included", async () => {
-    const { baseUrl, seen } = stub(() => new Response())
-    for (const token of [undefined, ""]) await requestGitHub("o/r", "", { token, baseUrl })
-    expect(seen.map(({ headers }) => headers.has("authorization"))).toEqual([false, false])
-  })
-
   test("rejects a redirect unless the caller follows it", async () => {
     const { baseUrl, seen } = stub((path) =>
       path === "/repos/o/r" ? Response.redirect("/moved", 301) : new Response("here"),

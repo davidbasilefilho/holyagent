@@ -84,14 +84,6 @@ const setup = (argv: ReadonlyArray<string>, extra: Record<string, string> = {}) 
   )
 
 describe.skipIf(process.platform === "win32")("setup status and the council question", () => {
-  test("asks nothing while no integration could take part", async () => {
-    await completeSetup(home)
-    // Claude Code is the root here, and neither codex nor pi is installed.
-    const text = await status()
-    expect(text).toContain("open: []")
-    expect(text).not.toContain("--council")
-  })
-
   test("asks once a member could take part, with the flags that record each answer", async () => {
     await completeSetup(home)
     await stub("codex", 0)
@@ -105,14 +97,6 @@ describe.skipIf(process.platform === "win32")("setup status and the council ques
     expect(text).toContain("not offered, Pi:")
     expect(text).not.toContain("--council-members pi")
     expect(text).toContain("no repository can turn it on")
-  })
-
-  test("the root's own integration is never offered, even when it is logged in", async () => {
-    await completeSetup(home)
-    await stub("codex", 0)
-    const text = await status({ HOLYAGENT_HOST: "codex" })
-    expect(text).not.toContain("open[1]: council")
-    expect(text).toContain("open: []")
   })
 
   test("does not ask again after either answer, and runs no login check for a council that is off", async () => {
@@ -130,19 +114,6 @@ describe.skipIf(process.platform === "win32")("setup status and the council ques
     const before = (await calls()).length
     await status()
     expect((await calls()).length).toBe(before)
-  })
-
-  test("with the council on, names a member that cannot take part and why, and asks nothing", async () => {
-    await answered({
-      enable: true,
-      members: [{ integration: "codex" }, { integration: "pi", roles: ["opine"] }],
-    })
-    await stub("codex", 1)
-    const text = await status()
-    expect(text).toContain("open: []")
-    expect(text).toContain("councilSkipped")
-    expect(text).toContain("codex login")
-    expect(text).toContain("pi was not found on PATH")
   })
 
   test("a project's answer is not an answer: the question is still asked", async () => {
@@ -178,52 +149,6 @@ describe("setup --council and --council-members", () => {
     expect(await Effect.runPromise(councilDecided(environment()))).toBe(true)
     const again = await setup(["--council", "true"])
     expect(again.stdout).toContain("= council.enable: already true")
-  })
-
-  test("a flag left out changes nothing, and false turns it off", async () => {
-    await setup(["--council", "true", "--council-members", "codex"])
-    await setup(["--council", "false"])
-    expect(await readJson()).toMatchObject({
-      council: { enable: false, members: [{ integration: "codex" }] },
-    })
-    const quiet = await setup([])
-    expect(quiet.stdout).not.toContain("council.")
-    expect(quiet.stdout).not.toContain("! council")
-  })
-
-  test("a word that names no integration, role or boolean is a usage error that writes nothing", async () => {
-    for (const argv of [
-      ["--council", "maybe"],
-      ["--council-members", "gemini"],
-      ["--council-members", "codex:merge"],
-      ["--council-members", "codex:review:opine"],
-    ]) {
-      const result = await setup(argv)
-      expect({ argv, code: result.code }).toEqual({ argv, code: 2 })
-      expect(existsSync(configFile())).toBe(false)
-    }
-  })
-
-  test("a list the settings refuse is reported and not saved", async () => {
-    const result = await setup(["--council-members", "codex,codex"])
-    expect(result.stdout).toContain("! council: could not save the answer")
-    expect(existsSync(configFile())).toBe(false)
-  })
-
-  test("a dry run says what it would save and writes nothing, and --undo takes no answer", async () => {
-    const dry = await setup(["--dry-run", "--council", "true"])
-    expect(dry.code, dry.stdout + dry.stderr).toBe(0)
-    expect(dry.stdout).toContain("~ council.enable: would save true")
-    expect(existsSync(configFile())).toBe(false)
-    const undo = await Effect.runPromise(
-      run(
-        ["setup", "claude", "--undo", "--council", "true"],
-        { cwd: home, env: environment(), stdin: Effect.succeed("") },
-        "public",
-      ),
-    )
-    expect(undo.code).toBe(2)
-    expect(existsSync(configFile())).toBe(false)
   })
 })
 

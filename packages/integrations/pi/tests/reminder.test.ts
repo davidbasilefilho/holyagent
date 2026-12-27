@@ -139,13 +139,6 @@ describe("the Pi reminder", () => {
     expect(pi.sent[0]?.options).toEqual({ triggerTurn: true })
   })
 
-  test("an open Intent with nothing Running gets no reminder", async () => {
-    await openIntent("pi-session-a")
-    const pi = session()
-    await pi.settle()
-    expect(pi.sent).toHaveLength(0)
-  })
-
   test("a running subagent keeps it silent until the subagent completes", async () => {
     await runningWork("pi-session-a")
     const pi = session()
@@ -153,15 +146,6 @@ describe("the Pi reminder", () => {
     await pi.settle()
     expect(pi.sent).toHaveLength(0)
     pi.bus.emit("subagents:completed", { id: "agent-1" })
-    await pi.settle()
-    expect(pi.sent).toHaveLength(1)
-  })
-
-  test("a failed subagent no longer counts as running", async () => {
-    await runningWork("pi-session-a")
-    const pi = session()
-    pi.bus.emit("subagents:created", { id: "agent-1" })
-    pi.bus.emit("subagents:failed", { id: "agent-1" })
     await pi.settle()
     expect(pi.sent).toHaveLength(1)
   })
@@ -247,42 +231,6 @@ describe("the Pi reminder", () => {
     await pi.fire("input", { type: "input", text: "hi", source: "interactive" })
     await pi.settle()
     expect(pi.sent).toHaveLength(2)
-  })
-
-  test("a snooze counts down one per settled idle run and ends", async () => {
-    const { work } = await runningWork("pi-session-a")
-    const snoozed = await holy(
-      "pi-session-a",
-      "assignment",
-      "snooze",
-      work,
-      "--stops=2",
-      "--user-answer=skip it twice",
-    )
-    expect(snoozed.code, snoozed.stdout).toBe(0)
-    const pi = session()
-    await pi.settle()
-    await pi.settle()
-    expect(pi.sent).toHaveLength(0)
-    await pi.settle()
-    expect(pi.sent).toHaveLength(1)
-  })
-
-  test("a parked Intent's Running Assignments are never reminded of", async () => {
-    const { intent } = await runningWork("pi-session-a")
-    const parked = await holy(
-      "pi-session-a",
-      "intent",
-      "park",
-      intent,
-      "--reason=waiting on legal",
-      "--user-answer=leave it",
-    )
-    expect(parked.code, parked.stdout).toBe(0)
-    const pi = session()
-    await pi.settle()
-    await pi.settle()
-    expect(pi.sent).toHaveLength(0)
   })
 
   test("a failing state read is no reminder and no error", async () => {

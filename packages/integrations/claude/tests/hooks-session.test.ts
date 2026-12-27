@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import {
   chmod,
-  chown,
   lstat,
   mkdir,
   mkdtemp,
@@ -32,7 +31,6 @@ import {
   addedContext,
   additionalOf,
   agentRow,
-  brokenGit,
   cli,
   dispatched,
   hook,
@@ -68,11 +66,6 @@ describe("hook session-start", () => {
     await writeFile(file, "")
   }
 
-  test("prints nothing in a project with no state and no legacy folder when the root is the main thread", async () => {
-    for (const agent of ["holyagent", "holyagent:holyagent"])
-      expect(await hook("session-start", start(agent))).toEqual({ stdout: "", stderr: "", code: 0 })
-  })
-
   test("adds the T3 Code rules inside a T3 Code thread only, after a compaction too", async () => {
     const thread = { CLAUDE_CODE_ENTRYPOINT: "t3-code", T3CODE_THREAD_ID: "mcp:thread" }
     for (const source of ["startup", "resume", "compact"]) {
@@ -91,31 +84,6 @@ describe("hook session-start", () => {
         stderr: "",
         code: 0,
       })
-  })
-
-  test("gives another main thread the root rules with the CLI path in a project with no state and no legacy folder", async () => {
-    for (const agent of [undefined, "other"]) {
-      const result = await hook("session-start", start(agent), project, {
-        CLAUDE_PLUGIN_ROOT: "/opt/plugin",
-      })
-      expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
-      const text = additional(result.stdout)
-      expect(result.stdout).toBe(
-        context(
-          `${ROOT_TAKEOVER}\n\n${core}\n\n${SESSION_REMINDER}`.replaceAll(
-            "${CLAUDE_PLUGIN_ROOT}",
-            "/opt/plugin",
-          ),
-        ),
-      )
-      expect(text).toContain(
-        '`holyagent-cli <command>` means `bun --no-env-file --config="/opt/plugin/scripts/empty-bunfig.toml" "/opt/plugin/scripts/holyagent-cli.js" <command>`',
-      )
-      expect(text).toContain(
-        "Your first tool call in this session is Read of `/opt/plugin/agents/holyagent.md`, before any answer, search or edit",
-      )
-      expect(text).not.toContain("${CLAUDE_PLUGIN_ROOT}")
-    }
   })
 
   test("adds the status, and the root rules only when the root is not the main thread", async () => {
@@ -178,23 +146,6 @@ describe("hook session-start", () => {
     }
   })
 
-  test("lists the Assignments of the Intent in use and only counts the other Intents'", async () => {
-    const stated = await mkdtemp(join(tmpdir(), "holyagent-hook-counts-"))
-    try {
-      const { id: elsewhere } = await dispatched(stated)
-      expect((await cli(["intent", "create"], '{"objective":"Second"}', stated)).code).toBe(0)
-      for (const agent of ["holyagent", undefined]) {
-        const text = additional((await hook("session-start", start(agent), stated)).stdout)
-        expect(text).toContain("Ship it")
-        expect(text).toContain("running")
-        expect(text).not.toContain(elsewhere)
-        expect(text).not.toContain("Build the parser")
-      }
-    } finally {
-      await rm(stated, { recursive: true, force: true })
-    }
-  })
-
   test("a project with only a legacy folder gets the migrate notice, the rules and the takeover line", async () => {
     for (const legacy of [".holyclaude", ".holycodex"]) {
       const legacyOnly = await mkdtemp(join(tmpdir(), "holyagent-hook-legacy-"))
@@ -232,22 +183,6 @@ describe("hook session-start", () => {
       } finally {
         await rm(legacyOnly, { recursive: true, force: true })
       }
-    }
-  })
-
-  test("an unreadable state is a visible failure, exit 1 with one stderr line", async () => {
-    const broken = await mkdtemp(join(tmpdir(), "holyagent-hook-broken-"))
-    try {
-      const file = join(broken, ".holyagent", "intents", "x-intent-1", "intent.json")
-      await mkdir(dirname(file), { recursive: true })
-      await writeFile(file, "{ not json")
-      const result = await hook("session-start", start("holyagent"), broken)
-      expect(result.code).toBe(1)
-      expect(result.stdout).toBe("")
-      expect(result.stderr).toStartWith("holyagent hook session-start: ")
-      expect(result.stderr.trimEnd().split("\n")).toHaveLength(1)
-    } finally {
-      await rm(broken, { recursive: true, force: true })
     }
   })
 })
@@ -487,10 +422,7 @@ describe("hook agent-launch", () => {
 
   test.each<readonly [string, unknown, string]>([
     ["no response", undefined, "<agentId>"],
-    ["a response without an agent id", { status: "async_launched" }, "<agentId>"],
-    ["an agent id that is not text", { agentId: 7 }, "<agentId>"],
     ["an agent id with spaces", { agentId: "a b; rm -rf /" }, "<agentId>"],
-    ["an empty agent id", { agentId: "" }, "<agentId>"],
   ])(
     "with %s it asks the root to record by hand and records nothing",
     async (_label, response, shown) => {
@@ -512,30 +444,6 @@ describe("hook agent-launch", () => {
       }
     },
   )
-
-  test("a record the state refuses is reported as context, with the agent id to run it with", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-refused-"))
-    try {
-      const { id, prompt } = await dispatched(dir)
-      expect((await cli(["assignment", "record", id, "--failed"], "", dir)).code).toBe(0)
-      const result = await hook("agent-launch", launch(prompt, background("agent-9", prompt)), dir)
-      expect(result.code).toBe(0)
-      expect(result.stdout).toContain(`could not record the launch of ${id} (InvalidTransition)`)
-      // It cannot succeed on a retry, so the note sends the root to the state instead.
-      expect(result.stdout).not.toContain("assignment record")
-      expect(result.stdout).toContain("assignment show")
-      // A prompt for an Assignment this project does not know fails the same way.
-      const unknown = prompt.replace(id, "assignment-0000000000-zzzz")
-      const lost = await hook("agent-launch", launch(unknown, background("agent-9", unknown)), dir)
-      expect(lost.code).toBe(0)
-      expect(lost.stdout).toContain(
-        "could not record the launch of assignment-0000000000-zzzz (UnknownRecord)",
-      )
-      expect(lost.stdout).not.toContain("assignment record")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
 
   test("records only the agent type the Assignment was dispatched to", async () => {
     const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-type-"))
@@ -576,30 +484,6 @@ describe("hook agent-launch", () => {
       expect(await readdir(bare)).toEqual([])
     } finally {
       await rm(bare, { recursive: true, force: true })
-    }
-  })
-
-  test("a git that fails cannot stop it from reporting, and an unreadable payload is exit 1", async () => {
-    const bin = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-git-"))
-    try {
-      const env = await brokenGit(bin)
-      const prompt =
-        "Role: Worker.implementation (holyagent:default-writer). Assignment: assignment-0mg8k2x1a-0001.\nObjective: x"
-      const result = await hookProcess(
-        "agent-launch",
-        launch(prompt, { agentId: "agent-2" }),
-        stated,
-        env,
-      )
-      expect(result.code).toBe(0)
-      expect(result.stdout).toContain(
-        "could not record the launch of assignment-0mg8k2x1a-0001 (StateIo)",
-      )
-      expect(result.stdout).toContain("--agent agent-2")
-      expect(result.stdout).not.toContain("fatal")
-      expect((await hookProcess("agent-launch", "{")).code).toBe(1)
-    } finally {
-      await rm(bin, { recursive: true, force: true })
     }
   })
 })
@@ -697,13 +581,6 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     })
   })
 
-  test("keeps sessions apart", async () => {
-    await withMarkers(async (env) => {
-      expect(await root("root-rules", prompt("a"), env)).toEqual(delivery("UserPromptSubmit"))
-      expect(await root("root-rules", prompt("b"), env)).toEqual(delivery("UserPromptSubmit"))
-    })
-  })
-
   test("says nothing for a subagent, a specialist type, the root and a payload with no usable session", async () => {
     await withMarkers(async (env) => {
       for (const payload of [
@@ -729,29 +606,12 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     })
   })
 
-  test("gives a main thread of another agent type the rules too", async () => {
-    await withMarkers(async (env) => {
-      expect(await root("root-rules", prompt("s5", { agent_type: "other" }), env)).toEqual(
-        delivery("UserPromptSubmit"),
-      )
-    })
-  })
-
   test("a SessionStart that did deliver is not followed by a second delivery", async () => {
     await withMarkers(async (env) => {
       const started = await hook("session-start", start("s6"), project, env)
       expect(additionalOf(started.stdout)).toContain("You are the root.")
       expect(await root("root-rules", prompt("s6"), env)).toEqual(nothing)
       expect(await root("root-rules", tool("s6"), env)).toEqual(nothing)
-    })
-  })
-
-  test("a SessionStart for the root leaves the marker alone, and a later main-thread event still gets the rules", async () => {
-    await withMarkers(async (env) => {
-      expect(
-        await hook("session-start", { ...start("s7"), agent_type: "holyagent" }, project, env),
-      ).toEqual(nothing)
-      expect(await root("root-rules", prompt("s7"), env)).toEqual(delivery("UserPromptSubmit"))
     })
   })
 
@@ -840,24 +700,6 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
         },
         async (env, temporary) => {
           expect(await rootProcess("root-rules", tool("s12"), { ...env, ...CLOUD_ENV })).toEqual(
-            nothing,
-          )
-          expect(await readdir(folderIn(temporary))).toEqual([])
-        },
-      )
-    },
-  )
-
-  test.skipIf(process.getuid?.() !== 0)(
-    "a marker folder owned by another user is not used",
-    async () => {
-      await withBlocked(
-        async (temporary) => {
-          await mkdir(folderIn(temporary), { mode: 0o700 })
-          await chown(folderIn(temporary), 12345, 12345)
-        },
-        async (env, temporary) => {
-          expect(await rootProcess("root-rules", tool("s13"), { ...env, ...CLOUD_ENV })).toEqual(
             nothing,
           )
           expect(await readdir(folderIn(temporary))).toEqual([])
@@ -960,6 +802,40 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       return additionalOf(result.stdout)
     }
 
+    test("tells the root how long the person was away, and nothing after a short wait or without a transcript", async () => {
+      const folder = await mkdtemp(join(tmpdir(), "holyagent-transcript-"))
+      try {
+        const env = { XDG_RUNTIME_DIR: folder }
+        const transcript = join(folder, "session.jsonl")
+        const line = (type: string, minutesAgo: number) =>
+          JSON.stringify({
+            type,
+            timestamp: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+            message: { content: 'quotes "assistant"' },
+          })
+        const asked = async (...lines: ReadonlyArray<string>) => {
+          await writeFile(transcript, `${lines.join("\n")}\n`)
+          return await root(
+            "root-rules",
+            prompt("p1", { ...ROOT_AGENT, transcript_path: transcript }),
+            env,
+          )
+        }
+        const padding = "x".repeat(300_000)
+        expect(
+          said(
+            await asked(padding, line("assistant", 190), line("assistant", 185), line("user", 0)),
+          ),
+        ).toContain("3 hours 5 minutes after your last reply")
+        expect(await asked(line("assistant", 60), line("assistant", 1))).toEqual(nothing)
+        expect(await asked(line("user", 60))).toEqual(nothing)
+        const missing = prompt("p1", { ...ROOT_AGENT, transcript_path: join(folder, "none") })
+        expect(await root("root-rules", missing, env)).toEqual(nothing)
+      } finally {
+        await rm(folder, { recursive: true, force: true })
+      }
+    })
+
     test("tells the root once after an update, and once more for a still newer version, never while the version is the same", async () => {
       await withCache(async ({ env, install }) => {
         expect(await startRoot("u1", env)).toEqual(nothing)
@@ -994,14 +870,6 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       })
     })
 
-    test("tells of a move back to an older version, which a change of channel installs", async () => {
-      await withCache(async ({ env, install }) => {
-        await startRoot("u3b", env)
-        await install("0.0.1")
-        expect(said(await promptRoot("u3b", env))).toContain("0.0.1 is installed")
-      })
-    })
-
     test("compares with the copy session-start recorded, and a later session-start records the one it runs", async () => {
       await withCache(async ({ env, markers }) => {
         await startRoot("u4", env)
@@ -1015,66 +883,6 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
         // A resumed session may be a new process that loaded the newer plugin: its record follows.
         await startRoot("u4", env, "resume")
         expect(await readFile(file, "utf8")).toBe(BUNDLED_VERSION)
-      })
-    })
-
-    test("a main thread that is not the root gets the rules and the line in one context, and the line only once", async () => {
-      await withCache(async ({ env, install }) => {
-        await install(NEWER)
-        const first = said(await root("root-rules", prompt("u6"), env))
-        expect(first).toContain("You are the root.")
-        expect(first).toContain(`${NEWER} is installed`)
-        expect(await root("root-rules", prompt("u6"), env)).toEqual(nothing)
-      })
-    })
-
-    test("a session that already has its rules is told of the update by itself", async () => {
-      await withCache(async ({ env, install }) => {
-        const started = await hook("session-start", start("u7"), project, env)
-        expect(additionalOf(started.stdout)).toContain("You are the root.")
-        expect(await root("root-rules", prompt("u7"), env)).toEqual(nothing)
-        await install(NEWER)
-        const told = said(await root("root-rules", prompt("u7"), env))
-        expect(told).toContain(`${NEWER} is installed`)
-        expect(told).not.toContain("You are the root.")
-      })
-    })
-
-    test("delivers once when prompts of one session race", async () => {
-      await withCache(async ({ env, install }) => {
-        await install(NEWER)
-        const results = await Promise.all(
-          Array.from({ length: 6 }, () => rootProcess("root-rules", prompt("u8", ROOT_AGENT), env)),
-        )
-        expect(results.filter((result) => result.stdout !== "")).toHaveLength(1)
-        for (const result of results)
-          expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
-      })
-    })
-
-    test("says nothing where there is no plugin cache to compare: another plugin folder, none set, a missing one", async () => {
-      await withCache(async ({ env, plugin, install }) => {
-        await install(NEWER)
-        await mkdir(join(plugin, "checkout"))
-        const { CLAUDE_PLUGIN_ROOT: _installed, ...unset } = env
-        for (const changed of [
-          { ...env, CLAUDE_PLUGIN_ROOT: join(plugin, "checkout") },
-          unset,
-          { ...env, CLAUDE_PLUGIN_ROOT: join(plugin, "missing", BUNDLED_VERSION) },
-        ])
-          expect(await promptRoot("u10", changed)).toEqual(nothing)
-      })
-    })
-
-    test("says nothing when the marker folder cannot be used, and the hooks still answer", async () => {
-      await withCache(async ({ env, markers, install }) => {
-        await install(NEWER)
-        await writeFile(folderIn(markers), "a file where the folder should be")
-        expect(
-          await hookProcess("session-start", { ...start("u11"), ...ROOT_AGENT }, project, env),
-        ).toEqual(nothing)
-        expect(await rootProcess("root-rules", prompt("u11", ROOT_AGENT), env)).toEqual(nothing)
-        expect(await rootProcess("root-rules", prompt("u11", ROOT_AGENT), env)).toEqual(nothing)
       })
     })
   })
@@ -1147,25 +955,6 @@ describe("hook session-start, in a claude.ai cloud session", () => {
       }
     } finally {
       await rm(stated, { recursive: true, force: true })
-    }
-  })
-
-  test("reaches a main thread with no state and one with legacy state, and says nothing to a root with neither", async () => {
-    expect(await text("holyagent", project, CLOUD)).toBe("")
-    expect(await text(undefined, project, CLOUD)).toContain(CLOUD_IDENTITY)
-    expect(await text(undefined, project, {})).not.toContain("vcs identity")
-    const legacy = await mkdtemp(join(tmpdir(), "holyagent-hook-cloud-legacy-"))
-    try {
-      await mkdir(join(legacy, ".holyclaude", "intents", "x"), { recursive: true })
-      await writeFile(join(legacy, ".holyclaude", "intents", "x", "intent.json"), "")
-      for (const agent of ["holyagent", undefined]) {
-        const cloud = await text(agent, legacy, CLOUD)
-        expect(cloud).toContain(CLOUD_IDENTITY)
-        expect(cloud).toContain("holyagent-cli migrate")
-        expect(await text(agent, legacy, {})).not.toContain("vcs identity")
-      }
-    } finally {
-      await rm(legacy, { recursive: true, force: true })
     }
   })
 

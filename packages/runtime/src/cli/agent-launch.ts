@@ -11,7 +11,7 @@ import {
 } from "@holyagent/core/domain/launch.ts"
 import { record } from "@holyagent/core/domain/lifecycle.ts"
 import { findAssignment } from "@holyagent/core/domain/project.ts"
-import { agentsFor, routeFor } from "@holyagent/core/domain/route.ts"
+import { agentsFor, isAgentFor, routeFor } from "@holyagent/core/domain/route.ts"
 import { writeLaunchNote } from "@holyagent/core/state/launches.ts"
 import { readOpenState, type Snapshot } from "@holyagent/core/state/store.ts"
 import { resolveState } from "@holyagent/core/state/tree.ts"
@@ -54,12 +54,14 @@ export const launchTransition = (
     const route = routeFor(assignment.roleTask)
     // A screen Assignment may be launched as the agent file of either form; the one a machine
     // uses is decided at dispatch, and a plain agent never carries the screen tools.
-    const agents = agentsFor(route, assignment.screen)
     const launched =
       launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host)
-    if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+    if (
+      launchedAs !== undefined &&
+      (launched === undefined || !isAgentFor(route, assignment.screen, launched))
+    )
       return yield* new AgentMismatch({
-        expected: agents.join(" or "),
+        expected: agentsFor(route, assignment.screen).join(" or "),
         launched: launchedAs.type,
       })
     const profile = launchProfile(route, launchedAs ?? {})
@@ -71,13 +73,13 @@ export const launchTransition = (
     )
   })
 
-/** Ids the host makes are short words; anything else is not echoed into a command to run. */
-const SAFE_ID = /^[\w.:-]{1,80}$/
-
 /**
- * The id as it may be recorded and echoed into a command; nothing for a value that is not a short
- * word.
+ * Ids the host makes are short words, and a T3 Code thread's is a longer one with `%` in it;
+ * anything else is not echoed into a command to run.
  */
+const SAFE_ID = /^[\w.:%-]{1,240}$/
+
+/** The id as it may be recorded and echoed into a command; nothing for a value that is not one word. */
 export const safeAgentId = (value: unknown): string | undefined =>
   typeof value === "string" && SAFE_ID.test(value) ? value : undefined
 
@@ -107,7 +109,10 @@ export interface LaunchedAgent {
   readonly effort?: unknown
   /** The `model` of the launch call, recorded on a host with models of its own. */
   readonly model?: unknown
-  /** The host the launch ran on, which decides its agent type's prefix and whose model it ran on. */
+  /**
+   * The host the launch ran on, which decides its agent type's prefix and whose model it ran on;
+   * the one the Assignment was dispatched to when not given.
+   */
   readonly host?: AgentHost
   /**
    * The agent id to record, already checked with {@link safeAgentId}; nothing when the result named
@@ -153,12 +158,19 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
       Effect.flatMap((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, id)
+          const host = launch.host ?? found.specialist?.host
           return yield* launchTransition(snapshot, id, agentId, {
             type: typeof type === "string" ? type : undefined,
             effort: launch.effort,
             model: launch.model,
-            host: launch.host,
-            route: yield* hostRoute(launch.host, found, root, launch.env),
+            host,
+            route: yield* hostRoute(
+              host,
+              found,
+              root,
+              launch.env,
+              typeof type === "string" ? type : undefined,
+            ),
           })
         }),
       ),

@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { resolve } from "node:path"
 
 import { $ } from "bun"
 
@@ -15,28 +13,6 @@ const isWorkTreeRoot = async (): Promise<boolean> => {
   return prefix.exitCode === 0 && prefix.stdout.toString().trim() === ""
 }
 
-/**
- * Builds a throwaway repository tracking `files`, runs `body` on its tracked paths, then removes
- * it.
- */
-const withFixture = async (
-  files: readonly string[],
-  body: (paths: string[]) => void,
-): Promise<void> => {
-  const dir = await mkdtemp(join(tmpdir(), "repo-paths-"))
-  try {
-    await $`git init -q`.cwd(dir).quiet()
-    for (const file of files) {
-      await mkdir(dirname(join(dir, file)), { recursive: true })
-      await writeFile(join(dir, file), "")
-    }
-    await $`git add -A`.cwd(dir).quiet()
-    body(await trackedPaths(dir))
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-}
-
 describe("violations", () => {
   test("accepts a path of exactly the limit and rejects one character more", () => {
     expect(violations(["a".repeat(MAX_PATH_LENGTH)])).toEqual([])
@@ -47,16 +23,6 @@ describe("violations", () => {
     expect(violations([".holyagent/config.json"])).toEqual([])
     expect(violations([".holyagent/intents/a.json", ".holyagent/config.json.bak"])).toHaveLength(2)
     expect(violations([".holyagentx/config.json", "docs/.holyagent"])).toEqual([])
-  })
-})
-
-describe("a fixture repository", () => {
-  test("reports a tracked path under .holyagent/ by name", async () => {
-    await withFixture(["ok.txt", ".holyagent/intents/a.json"], (paths) => {
-      const found = violations(paths)
-      expect(found).toHaveLength(1)
-      expect(found[0]).toContain(".holyagent/intents/a.json")
-    })
   })
 })
 

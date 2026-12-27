@@ -14,11 +14,11 @@ bunx --no-install mise run verify
 
 After that, a normal change goes like this:
 
-1. Branch from `dev`, as `release/<version>/<type>/<change>`, or as `<type>/<change>` when the change has no release yet.
+1. Branch from `next` for the current version, or from `dev` for the one after it ([branches](#branches-ci-and-releases)), as `release/<version>/<type>/<change>`, or as `<type>/<change>` when the change has no release yet.
 2. While you work, run the tests your change affects: `mise run test:impact -- --base origin/dev`, or `bun test <files>`.
 3. If you changed the sources of a plugin, run `mise run build` and commit what it generates.
 4. **Done means `mise run verify` passes.** It runs every check and the whole test suite, and changes no file.
-5. Open a pull request against `dev`, with a title like `:wrench: fix(setup): keep the recorded answers` ([titles](#titles)).
+5. Open a pull request against the branch you started from, with a title like `:wrench: fix(setup): keep the recorded answers` ([titles](#titles)).
 
 Leave no process running behind you. A test that outlives its task holds memory that other work on the machine needs.
 
@@ -186,7 +186,7 @@ It covers the workflows' actions, the mise tools, `packages/core/src/config/pi-p
 
 **Packages for Pi.** Setup passes Pi the range from `pi-packages.json`. On a command line the caret is left out (`2`, `0.6`, `0.0.5`), because `cmd.exe` treats `^` as an escape, and it means the same range. An installed package is accepted when its source names the range, that floor or an exact release inside it. The npm server of the `browser-use` capability (`@opencode/browse`) is in the table too, but Pi does not install it: it runs with `npx` from the public registry. Its headless form comes from PyPI, through `uvx --no-config`.
 
-**The Pi used for development** (`@earendil-works/pi-coding-agent`) is not in that table. It moves with `bun.lock`. No code compares its version: the extension asks the host for each feature it needs (`packages/integrations/pi/src/host-features.ts`) and does without the ones that are missing. After it moves, [record the fixtures again](#re-recording-the-pi-fixtures).
+**The Pi used for development** (`@earendil-works/pi-coding-agent`) is not in that table. It moves with `bun.lock`. No code compares its version: the extension asks the host for each feature it needs (`packages/integrations/pi/src/host-features.ts`) and does without the ones that are missing.
 
 ### `mise.lock`
 
@@ -194,35 +194,11 @@ It holds each tool's version, download address and checksum for the platforms in
 
 On any other machine, such as `linux-arm64`, `mise install` adds entries of its own. Leave them out of your commit.
 
-### Re-recording the Pi fixtures
-
-When an update moves Pi, the test `packages/integrations/pi/tests/contract.test.ts` fails and tells you to record again. It ties the Pi events HolyAgent relies on to the version they were written for.
-
-1. Run both recorders:
-
-   ```sh
-   bun packages/integrations/pi/tests/fixtures/record.ts
-   bun packages/integrations/pi/tests/fixtures/t3/record.ts
-   ```
-
-2. Read the diff of `packages/integrations/pi/tests/fixtures/`. Only the version in the headers should change. Anything else is an event that Pi changed.
-3. Run `mise run check` and `mise run test`. A type error in `record.ts`, or a failing assertion, means that Pi changed something HolyAgent has to adapt to. Change `record.ts` to the new types and fix the code, then record.
-
-Do not edit the JSONL files by hand. The test fails when one differs from what the recorder writes.
-
-**These are not recordings of a real Pi.** The recorders build each event from Pi's exported types, so a renamed field fails the type check. Two events, `before_agent_start` and `session_compact`, are checked only for the fields we use. Nothing starts Pi, and the tests cover:
-
-- the extension's events, through the extension's own handlers;
-- the stream of a JSON-mode run, through `failedFinalMessage` and `assignmentStatusOf`, with a small reader in the test, because the real one is in `@tintinweb/pi-subagents`;
-- the UI requests of RPC mode, only by the shape of their fields.
-
-The files in `fixtures/t3/` do the same for T3 Code driving `pi --mode rpc`, and `t3-rpc.test.ts` replays them. That test runs the real extension at each access mode and checks that it uses only the UI calls T3 can show: `select`, `confirm`, `input`, `editor`, `notify` and `setStatus`. Below Full access the only call is the `setStatus` warning. One fixture, where a specialist finishes late and starts a new turn, only documents an assumption, because the tests run neither T3 Code nor `@tintinweb/pi-subagents`.
-
 ## Git hooks
 
 The hooks fix and check what you commit. `bun install` sets them up in this clone with `hk install --mise`. You need no hk of your own and no global hooks, but run `mise install` first.
 
-**Before a commit**, `hk.pkl` lints and formats the staged files and stages the fixes. Your unstaged work is put aside and comes back afterwards. Then it builds, and stages exactly the generated Claude, Codex and Pi files, deletions included. When the root `package.json` is staged, it also stages the version copies and `bun.lock`. A failing step stops the commit.
+**Before a commit**, `hk.pkl` lints and formats the staged files and stages the fixes. Your unstaged work stays where it is, so a file you staged in part is staged whole when it needs a fix. Then it builds from the work tree, unstaged sources included, and stages exactly the generated Claude, Codex and Pi files, deletions included. When the root `package.json` is staged, it also stages the version copies and `bun.lock`. A failing step stops the commit.
 
 **On the message**, the `commit-msg` hook applies the same rules as `holyagent-cli vcs commit` and checks the [title](#titles).
 
@@ -234,7 +210,7 @@ The hooks fix and check what you commit. `bun install` sets them up in this clon
 
 - **No warnings.** The lint is type-aware and allows zero. Rules such as `no-floating-promises` catch what the type checker accepts, for example a promise nobody waits for.
 - **Effect in the runtime.** In `packages/runtime/src` the lint refuses `async`, `await`, `new Promise`, `try`/`catch` and `Promise` statics. Failures are tagged Effect errors there, and `Effect.runPromise` is for integration boundaries. The generators under `packages/integrations/` use plain async code.
-- **One way to start a process.** Runtime and CLI code uses `spawnProcess` or `spawnProcessSync` from `packages/core/src/platform/process.ts`, so it also works on Node. Scripts and tests use the Bun Shell, `$` from `bun`. The lint refuses `child_process`, `Bun.spawn`, and `spawn` from `bun` everywhere else. The few files that must spawn directly are in the last `overrides` entry of `.oxlintrc.json` and, with a count and a reason, in `scripts/source-policy.test.ts`. The two lists must agree, and they should only shrink. The lint reads names, so it misses a spawn through an alias. It stops a slip, not someone who wants a way around it.
+- **One way to start a process.** Runtime and CLI code uses `spawnProcess` or `spawnProcessSync` from `packages/core/src/platform/process.ts`, so it also works on Node. Scripts and tests use the Bun Shell, `$` from `bun`. The lint refuses `child_process`, `Bun.spawn`, and `spawn` from `bun` everywhere else. The few files that must spawn directly are in the last `overrides` entry of `.oxlintrc.json` and, with a reason, in `scripts/source-policy.test.ts`. The two lists must agree, and they should only shrink. The lint reads names, so it misses a spawn through an alias. It stops a slip, not someone who wants a way around it.
 - **JSDoc on what you export.** It covers functions, classes, methods, interfaces, types, enums and variables. Bun has no rule of its own for this, so it comes from `eslint-plugin-jsdoc`.
 - **ES2026.** The target is `ES2026`, not `ESNext`, which would also allow proposals no runtime ships. Bun has the whole ES2026 library. Node 22.13 lacks most of it, so [code that runs on Node](#code-that-runs-on-node) cannot use it.
 - **Format.** No semicolons, 100 columns, sorted imports and `package.json` keys, and `bracketSameLine`, which keeps the closing `>` of a tag on its last line.
@@ -242,6 +218,8 @@ The hooks fix and check what you commit. `bun install` sets them up in this clon
 ## Instruction text
 
 What HolyAgent tells a model is written in two steps. First a **requirement** says what the text must achieve. Then each **model family** gets its own wording, following its vendor's guidance.
+
+Before you add one, look at what the instructions already say and why it did not work. Often the fix is in the code or in the existing text, and a new rule only makes the rest harder to follow.
 
 To change an instruction:
 
@@ -253,7 +231,7 @@ To change an instruction:
 
 The requirements have the same files and paths as a family, except `root-core.ts` and `guide.md`. The tests fail on a file that exists on one side only, on a requirement a family does not cover, and on an inherited file that repeats its base.
 
-`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4`. `claude-5.6` inherits from `claude-5.5` (`FAMILY_BASES`), so its folder has only what differs. The `write-skills` skill in `.claude/skills/write-skills/` holds the part of each guide that concerns skills.
+`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` and `gemini-4`. `claude-5.6` inherits from `claude-5.5` and `gemini-4` from `gpt-6.2` (`FAMILY_BASES`), so their folders have only what differs.
 
 A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The two markers `<!-- materiality -->` and `<!-- design-core -->` stay until the build replaces them with shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
 
@@ -262,6 +240,24 @@ A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It
 A model picks a skill by its description, so read that as carefully as the skill. Descriptions are in `packages/runtime/src/instructions/skill-catalog.ts`, one source for every host. A good one says what the skill does and when to choose it, and sets it apart from a neighbor it could be confused with. Keep the procedure in the skill's body.
 
 After a change, build and compare the description in the packages of each host. The tests check that the text arrives, not that a model picks the right skill.
+
+### Write a skill
+
+A skill follows the same rules as any other instruction (the `instruction-writing` skill) and the [Agent Skills format](https://agentskills.io/specification). The tests check the length of the description and the body, and that `SKILL.md` links every reference. What they cannot check:
+
+- The body works alone for the common case. What only some cases need goes in `references/`, linked with the condition to read it.
+- A step that needs an exact command gets it. Where several routes work, the skill gives the goal and leaves the route to the model.
+- Work that always runs the same way goes in `scripts/`, with error messages that say what to do.
+- A shared skill names no model. A rule for one family goes in that family's copy.
+
+The families differ in a few things, so the same rule can need another wording in each:
+
+| Topic        | Claude                                       | GPT                                              | Kimi, MiniMax and GLM                  |
+| ------------ | -------------------------------------------- | ------------------------------------------------ | -------------------------------------- |
+| Steps        | Exact only where a mistake is costly         | The result and its limits; steps if order counts | Numbered steps, spelled out            |
+| Asking       | Name the routine steps that need no approval | Do the authorized work, so approval comes last   | Their guides say nothing               |
+| Output shape | Concise already; ask for the shape you want  | GPT-6 leans to lists, 6.2 is concise already     | Count paragraphs or bullets, not words |
+| Examples     | Three to five, in `<example>` tags           | Their guides say nothing for skills              | One, for a style hard to describe      |
 
 ## The generated plugin
 
@@ -274,7 +270,7 @@ What goes in:
 - **The skills**, from `skills/`. Skills, hooks and session texts have one copy, in the root's family. How to do each kind of work is a reference of the `methods` skill, and a brief names the ones its role needs (`ROLE_METHODS` in `packages/core/src/domain/methods.ts`).
 - **The setup skill**, from `packages/integrations/claude/src/setup-skill.md`, and one more plugin for each [skill category](owned-skills.md#standalone-skills).
 - **The models, efforts and tools** of each agent, from the route table in `packages/core/src/domain/route.ts`.
-- **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the workflow hook), so a hook loads only what it needs. The hook table is in `generate.ts`.
+- **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the workflow hook), so a hook loads only what it needs. The bundles are the `<name>.bundle.js` files. The script of the plain name chooses between its bundle and [the build made ahead of time](aot-builds.md). The hook table is in `generate.ts`.
 
 The order of the sections is in code, not in file names, and a test fails on a file that no prompt uses. When the root is not the main agent, the SessionStart hook injects the core of its rules, the files in `ROOT_CORE_FILES`.
 
@@ -286,11 +282,11 @@ Codex gets three things, all from the GPT-6.2 instructions:
 
 - **The plugins that setup installs locally.** `packages/runtime/scripts/codex-repository-skills.ts` writes `catalog.generated.json` (the skills of the `holyagent` plugin) and `standalone.generated.json` (the skills of each category). `codexMarketplaceFiles` in `packages/runtime/src/setup/codex/assets.ts` makes the local marketplace, `holyagent-local`, from them. Setup installs only `holyagent`. The others are there if you want one, for example `codex plugin add design@holyagent-local`.
 - **The plugins published from this repository.** `packages/integrations/codex/build.ts` writes `.agents/plugins/marketplace.json` and one plugin per category in `packages/integrations/codex/dist/`, without the `holyagent` plugin. The build never touches `.agents/skills`, the link through which Codex finds this repository's own skills.
-- **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. It takes the same sections as Pi and the Claude build, and replaces the passages about controls Codex lacks. Each replacement must match exactly one passage, so the build fails when the source changes under it. Codex cannot restrict a role's tools, so every read-only role is also told "Inspect and report without editing project files." The sections on visual work are left out, because the native `dev-server` skill has them.
+- **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. It takes the same sections as Pi and the Claude build, and replaces the passages about controls Codex lacks. Each replacement must match exactly one passage, so the build fails when the source changes under it. Codex cannot restrict an agent's tools, so every reader and inspector is also told "Inspect and report without editing project files." The sections on visual work are left out, because the native `dev-server` skill has them.
 
 ## The generated Antigravity text
 
-`packages/integrations/agy/build.ts` writes the root and the 18 specialists of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
+`packages/integrations/agy/build.ts` writes the root and the ten base agents of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
 
 The same script writes `packages/runtime/src/setup/instructions.generated.json`, which is what the CLI carries of the Codex and the `agy` text: each distinct paragraph once, because the specialists repeat most of theirs and the npm package holds three programs. Without it a pull request's preview package passes its size limit (`scripts/npm-preview-archive.ts`). The Markdown files are for reading and review.
 
@@ -303,7 +299,7 @@ The same script writes `packages/runtime/src/setup/instructions.generated.json`,
 `packages/integrations/pi/build.ts` writes `packages/integrations/pi/dist/`:
 
 - **Skills**, in `skills/<family>/`. The package's own family is `kimi-k3.1` (`PI_FAMILY`), and `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4` come along. The extension adds the folder of the model you run, so a session lists one version of each skill.
-- **Agents**: three files for each of the 18 specialists, `<name>`, `<name>-screen` and `<name>-headless-screen`. The other families' are under `families/<family>/agents/`.
+- **Agents**: three files for each of the ten specialists, `<name>`, `<name>-screen` and `<name>-headless-screen`. The other families' are under `families/<family>/agents/`.
 - **Prompts**: `code-review` and `security-review`, from `packages/runtime/src/prompts/`. The CLI also starts a Pi reviewer's brief with them.
 - **The extension**, bundled for Node, because Pi runs it there.
 - **The CLI and its launchers.** They use Bun when it is installed, else the Node that runs Pi.
@@ -391,11 +387,12 @@ Three branches carry the work. Every pull request merges by squash.
 
 - Send work for the current version to `next`, and work for the version after it to `dev`. What reaches `next` [goes to `dev` by itself](#from-next-to-dev).
 - While `dev` has nothing of its own, both are the same commit. The first change for the version after it goes to `dev` with the new version number, and that is what separates them.
-- When the version on `next` is released, [what is on `dev` moves to `next`](#from-dev-to-next) by itself, and its work goes on there. Stack one on another only when it needs the other's unmerged code.
+- When the version on `next` is released, [what is on `dev` moves to `next`](#from-dev-to-next) by itself, and its work goes on there.
+- Stack one pull request on another only when it needs the other's unmerged code.
 - Only this repository's own `next` can open a release pull request into `main`, with a version newer than the one there.
 - [AGENTS.md](../../AGENTS.md) has the full rules.
 
-A merge also publishes: `dev` to the npm channel `dev`, and `main` to `latest`. A development version is `<version>-dev.<commit UTC date>.<commit UTC time>.g<seven-character SHA>`. [npm publishing](npm-publishing.md) has the details. `next` publishes nothing yet: it needs its own environment and npm publisher, which the owner sets up first.
+A merge also publishes: `next` to the npm channel `next`, `dev` to `dev`, and `main` to `latest`. A version published from `next` or `dev` is `<version>-<channel>.<commit UTC date>.<commit UTC time>.g<seven-character SHA>`. [npm publishing](npm-publishing.md) has the details.
 
 ### What CI runs
 
@@ -433,6 +430,7 @@ An administrator sets these rules on GitHub. No workflow can.
 - Squash is the only merge method. "Allow merge commits" and "Allow rebase merging" stay off in the repository's settings. That setting is what limits the methods, not a ruleset's list.
 - Nobody can bypass the rules on `main`. On `next` and `dev` only the [reconcile App](#reconciling-after-a-squash) can.
 - Tags `refs/tags/holyagent-*` cannot be changed or deleted.
+- Tags `refs/tags/holyagent-aot-*` can be created only by the reconcile App, because the plugin runs [the program they vouch for](aot-builds.md#who-can-publish-a-build-and-what-you-trust).
 
 If you rename a job, update the ruleset. GitHub offers a check there only after it has run recently.
 
@@ -482,7 +480,7 @@ A squash usually gives `dev` or `main` exactly the files that the pull request a
 
 After a green suite in which every part ran in full, `check` uploads an artifact called `validated-tree-<tree>`, named after the Git tree it tested. A run that chose its tests, or fell back, leaves none, so a push after it tests in full.
 
-Later, `reuse` looks for an artifact with the tree of its own commit. It looks on a push to `dev` or `main`, on a release pull request, and on an edit that did not change the base. It looks at the ten newest at most, and accepts a run only when all of this is true:
+Later, `reuse` looks for an artifact with the tree of its own commit. It looks on a push to `dev`, `next` or `main`, on a release pull request, and on an edit that did not change the base. An edit of the title or description waits for the run of the last push, and also accepts one that chose its tests, when it tested the same two commits merged (`validated-merge-<base>-<head>`). It looks at the ten newest at most, and accepts a run only when all of this is true:
 
 - it is a pull request run of `.github/workflows/validation.yml` in this repository, and not from a fork;
 - it finished with `success`;
@@ -586,7 +584,8 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
    Only this keeps another branch, with its own copy of the workflow, from getting the secrets.
 
 6. **Let the App push to `dev` and `next`** in Settings, Rules, Rulesets, `HolyAgent dev protection` (27644379), Bypass list. Add the App and leave it on "Always allow". `next` needs the same rules: add it to that ruleset's target branches. Change nothing on `main`.
-7. **Leave** "Allow merge commits" and "Allow rebase merging" off.
+7. **Let only the App create the tags of the ahead-of-time builds** in Rulesets, New tag ruleset: target `holyagent-aot-*` and `holyagent-aot-*/**/*`, turn on "Restrict creations", and add the App alone to the bypass list.
+8. **Leave** "Allow merge commits" and "Allow rebase merging" off.
 
 #### What you trust with it
 
@@ -594,7 +593,7 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
 
 For a single owner that adds no risk. Before you give someone else merge access, require an approving review on every pull request into `dev`, or use separate Apps for `dev` and `main`. A review rule for certain paths is not enough, because the workflow is not the only file the job runs: mise reads its configuration from the checkout, and `after-merge.sh` runs the repository's own build. None of this is set up today.
 
-The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the action and is revoked when the job ends. The action merges in a clone of its own, outside the checkout, gives the token only to fetch and push, and does not pass it to `after-merge.sh`.
+The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the action and is revoked when the job ends. `aot.yml` also takes a token of the App, with Contents alone, in a job that runs no code of the repository. The action merges in a clone of its own, outside the checkout, gives the token only to fetch and push, and does not pass it to `after-merge.sh`.
 
 **To replace the key**, when someone leaves or it may have leaked: generate a new one on the App's page, replace the `APP_PRIVATE_KEY` secret, then delete the old one. To stop the App at once, take it off the `dev` bypass list or uninstall it.
 
@@ -613,4 +612,4 @@ This part matters only if you want GitHub itself to enforce that `main` accepts 
 - **A merge queue.** GitHub offers it [only to organizations](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue#who-can-use-this-feature).
 - **A required review.** A person can check the source, but the rule only proves that a review happened. It needs a reviewer other than the author, and a new review after each change ([documentation](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)). Do not require one before you have such a reviewer.
 
-Before you trust any other gate, show on GitHub that it accepts the `dev` pull request and still refuses a work branch and a fork named `dev` at the very same commit, with the good result already there. Moving the head or changing the base must cancel the earlier decision.
+Before you trust any other gate, show on GitHub that it accepts the `next` pull request and still refuses a work branch and a fork named `next` at the very same commit, with the good result already there. Moving the head or changing the base must cancel the earlier decision.

@@ -152,12 +152,12 @@ export type IntentUpdate = typeof IntentUpdate.Type
 /**
  * Edits an open Intent. A material change bumps the revision, which makes every Assignment written
  * against the old one stale; a wording fix leaves it. The name of its folder does not change. Any
- * change to the goal criteria is material and clears the baseline; one that is not marked so is
- * refused, as is editing or removing a user criterion without it. Assumptions are not material:
- * they are appended, removed and replaced one at a time and leave the baseline alone. Requirements
- * are replaced whole or edited one at a time (see {@link applyListEdit}); an edit is applied as a
- * whole or not at all. A field that never changes (see {@link IMMUTABLE_INTENT_FIELDS}) is refused
- * with its reason.
+ * change to the goal criteria is material and can clear the baseline ({@link changeGoal}); one that
+ * is not marked so is refused, as is editing or removing a user criterion without it. Assumptions
+ * are not material: they are appended, removed and replaced one at a time and leave the baseline
+ * alone. Requirements are replaced whole or edited one at a time (see {@link applyListEdit}); an
+ * edit is applied as a whole or not at all. A field that never changes (see
+ * {@link IMMUTABLE_INTENT_FIELDS}) is refused with its reason.
  */
 export const updateIntent = (project: Project, intentId: string, input: IntentUpdate) =>
   Effect.gen(function* () {
@@ -221,8 +221,7 @@ export const updateIntent = (project: Project, intentId: string, input: IntentUp
 
 /**
  * Records the baseline of an open Intent's goal at its live revision. It is refused without goal
- * criteria, and when one is already recorded at this revision; a criteria change clears it and a
- * new revision allows another.
+ * criteria, and when one is already recorded at this revision; a new revision allows another.
  */
 export const recordBaseline = (
   project: Project,

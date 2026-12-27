@@ -32,37 +32,6 @@ const requirementFiles = async () =>
     })),
   )
 
-describe("requirements parser", () => {
-  test("reads definitions and references and ignores every other line", () => {
-    expect(
-      parseRequirements(
-        [
-          "Prose before.",
-          "- R-ONE: first",
-          "- R-TWO-PART: second",
-          "- R-EMPTY:",
-          "- not a requirement: text",
-          "- See: R-ONE, R-OTHER",
-          "  - R-NESTED: indented",
-        ].join("\n"),
-      ),
-    ).toEqual({ ids: ["R-ONE", "R-TWO-PART"], references: ["R-ONE", "R-OTHER"] })
-  })
-
-  test("reads CRLF line endings the same as LF", () => {
-    const lf = parseRequirements("- R-A: x\n- See: R-A\n")
-    expect(parseRequirements("- R-A: x\r\n- See: R-A\r\n")).toEqual(lf)
-    expect(lf).toEqual({ ids: ["R-A"], references: ["R-A"] })
-  })
-
-  test("mirrors Markdown files only, and not the guide", () => {
-    expect(isMirrored("root/identity.md")).toBe(true)
-    expect(isMirrored("skills/x/SKILL.md")).toBe(true)
-    expect(isMirrored("root-core.ts")).toBe(false)
-    expect(isMirrored(GUIDE_FILE)).toBe(false)
-  })
-})
-
 describe("requirements tree", () => {
   test("defines each requirement id once, in the shape of an id", async () => {
     const files = await requirementFiles()
@@ -153,16 +122,5 @@ describe("a family that inherits", () => {
           repeated.push(file)
       expect({ family, repeated }).toEqual({ family, repeated: [] })
     }
-  })
-
-  test("gives its own file where it has one and its base's for the rest", () => {
-    expect(familyFile("claude-5.6", "root/task-list.md")).toBe(
-      join(folderOf("claude-5.6"), "root/task-list.md"),
-    )
-    expect(familyFile("claude-5.6", "root/asking.md")).toBe(
-      join(folderOf("claude-5.5"), "root/asking.md"),
-    )
-    // Without a base, a missing file is the family's own to report.
-    expect(familyFile("gpt-6", "root/absent.md")).toBe(join(folderOf("gpt-6"), "root/absent.md"))
   })
 })

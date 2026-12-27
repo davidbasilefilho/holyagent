@@ -5,8 +5,9 @@ import { Effect, Schema } from "effect"
 import { loadConfig } from "../config/load.ts"
 import { DEFAULT_CONFIG, type ExecutionConfig } from "../domain/directive.ts"
 import { InvalidDraft } from "../domain/errors.ts"
-import { type AgentHost, pinsAgents } from "../domain/host.ts"
+import { type AgentHost, pinsAgents, wordsFor } from "../domain/host.ts"
 import type { RoleTask } from "../domain/route.ts"
+import { inT3Thread } from "../domain/t3.ts"
 import { piRoutingProfile } from "../routing/selection.ts"
 import { claudeConfigDirectory } from "../setup/environment.ts"
 import { readText } from "../state/files.ts"
@@ -74,6 +75,8 @@ export const workflowAvailability = (
     // Codex and agy have no workflow that takes an Assignment, so no setting makes one available.
     if (pinsAgents(host)) return false
     if (workflowSetting !== undefined) return workflowSetting === "1"
+    // The user follows each specialist as a T3 Code thread, which a workflow's agents are not.
+    if (inT3Thread(host, env)) return false
     if (options.workflowsAvailable !== undefined) return options.workflowsAvailable
     if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1") return false
     const claudeDir = claudeConfigDirectory(env)
@@ -111,6 +114,7 @@ export const executionConfig = (options: ContextOptions, root: string) =>
         : rawProfile !== undefined || (pi !== undefined && piRoutingProfile(pi) !== undefined)
     return {
       host,
+      words: wordsFor(host, env),
       screenForm: screenForm(env),
       workflowsAvailable: available && !(host === "pi" && profileRouting),
       ...(profileRouting ? { profileRouting: true as const } : {}),

@@ -7,13 +7,13 @@ You do not set them up. They come with the plugin and need only [Bun](../install
 | Hook                                   | When it runs                                                  | What it does                                                  |
 | -------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`session-start`](#session-start)      | A session starts, resumes, is cleared or is compacted         | Tells the agent what work is open                             |
-| [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work that is still marked as running               |
-| [`agent-launch`](#agent-launch)        | After the `Agent` tool                                        | Records which agent took an Assignment                        |
+| [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work still marked as running and unsaved records   |
+| [`agent-launch`](#agent-launch)        | After the `Agent` tool, and T3 Code's `delegate_task`         | Records which agent took an Assignment                        |
 | [`workflow`](#workflow)                | Before the `Workflow` tool                                    | Skips the permission prompt for a script it has checked       |
-| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them at its start    |
+| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them, and the time   |
 | [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                | Remembers child sessions, so the stop reminder waits for them |
 
-No hook stands between a shell command and its run. They add context, record something or allow a checked workflow.
+No hook stands between a shell command and its run, except in [a T3 Code thread that works as a specialist](t3-code.md#specialists-as-threads). They add context, record something or allow a checked workflow.
 
 There is also a Git hook, [`commit-msg`](#commit-msg), that you can install yourself. `hooks/hooks.json` in the plugin has the exact registration of the six.
 
@@ -102,9 +102,9 @@ Requirements stay whole for as long as the status can still shrink. After that, 
 
 - **Pi** gets the same context at the start of a session and after a compaction, with the same limit ([pi/extensions.md](../pi/extensions.md#the-extension-entry)). It leaves out the cloud identity steps and the setup line, which are about Claude Code.
 - **Codex** has no such hook, so the root asks for the status itself ([Codex hooks](#codex-hooks)).
-- **The Antigravity CLI** has a small one of its own, `holyagent-cli hook agy-session-start`. It sends the conversation to the root's file and carries no status, so there too the root asks for it.
+- **The Antigravity CLI** has a small one of its own, `holyagent-cli hook agy-session-start`. It sends the conversation to the root's file and carries no status, so there too the root asks for it. Two more act only in [a T3 Code thread that works as a specialist](t3-code.md#specialists-as-threads).
 
-In a T3 Code thread, Claude Code and the Antigravity CLI also get [the T3 Code rules](t3-code.md).
+In a T3 Code thread, Claude Code and the Antigravity CLI also get [the T3 Code rules](t3-code.md). A thread the root opened for an Assignment gets the rules of its specialist instead, with no status. There `root-rules` refuses the tools a specialist does not use, and `stop-reminder` saves the last message as the report.
 
 ### What it writes
 
@@ -114,7 +114,11 @@ For each session, the hook writes two small marker files outside your project. O
 
 An agent can stop while a specialist's work is still marked as running. When the main agent stops and nothing is running, this hook lists the Assignments of this session that are still Running. It asks the root to check each agent: wait for one that still works, or close the Assignment of one that is gone as `interrupted`.
 
-It never asks you anything, and it lists only Running work. Open Intents, Ready Assignments and finished ones waiting for acceptance are in the status at the next start. A reminder costs one more turn of the model. A stop with nothing Running costs none.
+In `branch` mode it also notices records that are on your machine only, because an agent forgot to send them or is holding them back. When the session used a record and the state branch has commits that no branch of `origin` has, it tells the root to run `holyagent-cli state sync`, at most every 30 minutes.
+
+It also counts the messages you sent after the session last changed its Intent. A request sent in the middle of the work can be carried out and then lost when the conversation ends, so the hook asks the root to record what a later session needs from them, at most every 30 minutes. It reads the times in the conversation's own file and copies no text. This part works in Claude Code only.
+
+It never asks you anything, and of the work it lists only what is Running. Open Intents, Ready Assignments and finished ones waiting for acceptance are in the status at the next start. A reminder costs one more turn of the model. A stop with nothing Running, nothing to record and nothing to send costs none.
 
 ### When it speaks
 
@@ -151,7 +155,7 @@ holyagent-cli intent resume [id]
 
 Its Running Assignments then stay out of the reminder until you resume it. `intent show`, `intent list` and `status` show that it is parked. Closing the Intent removes the park.
 
-Snoozing and parking are refused without `--user-answer`, your own words. The command cannot check that you said them. It saves the answer in the record, so anyone can read later what was approved.
+Snoozing and parking are refused without `--user-answer`, which says what you answered. The command cannot check that you did. It saves that in the record, told and not quoted, so anyone can read later what was approved.
 
 ### Child cloud sessions
 
@@ -187,7 +191,7 @@ Files of a session that nobody has written for 30 days are removed.
 
 When the root starts a specialist with the `Agent` tool and a prompt from `assignment dispatch`, this hook records which agent took the Assignment. It does what `assignment record <id> --agent <agentId>` does, and adds a line that says so. A launch with any other prompt gets no output.
 
-It records what really ran: the tier and kind of the agent, the model of that tier (sonnet for a light agent, opus for a default or heavy one) and the effort passed, or the tier's default: `low` for a light or default agent, `high` for a heavy one.
+It records what really ran: the tier and kind of the agent, the model of that tier (sonnet for a light agent, opus for a default or heavy one) and the effort passed, or the tier's default: `low` for a light or default agent, `medium` for a heavy one.
 
 - **The kind must match.** A writer Assignment may start as `light-writer`, `default-writer` or `heavy-writer`, but never as a reader. The name can have the `holyagent:` prefix or not. A mismatch records nothing and tells the root to dispatch again with the agent that was printed.
 - **A stronger tier needs a reason.** If the agent is above the tier that `dispatch` printed and `assignment raise <id> --reason <text>` gave no reason, the line says that too. The launch still stands.
@@ -297,6 +301,16 @@ The check takes about 0.2 ms, next to about 50 ms to start Bun. It uses no netwo
 
 **On Pi**, the extension compares its version with the `package.json` of its own folder and shows you the same text as a notice ([pi/extensions.md](../pi/extensions.md#the-extension-entry)). **On Codex** there is no notice.
 
+### When you come back after a while
+
+Claude Code does not tell the agent how long you were away. When your message comes five minutes or more after the agent's last reply, the hook says so, because a check, a file or another session may have moved on since:
+
+```text
+holyagent: it is 2026-12-27 14:33 (UTC-03:00), 3 hours 5 minutes after your last reply. What you saw before then may have changed.
+```
+
+The time is the one on the machine that runs Claude Code, which in a cloud session is usually UTC. The last reply comes from the end of the session's own transcript, so nothing is stored. The root gets this line too, and a shorter pause adds nothing.
+
 ### Details for maintainers
 
 - **The markers** are in `holyagent-sessions-<uid>/` in the machine's temp folder, outside every repository: `<session_id>`, `<session_id>.started` and `<session_id>.update-<version>`. The folder has mode 0700 and is used only when it is a real one that you own and nobody else can enter. Markers for a delivery are made with an exclusive create, so parallel calls cannot deliver twice and no link is followed. If the folder cannot be used, the hook stays quiet.
@@ -347,6 +361,8 @@ hook
 A hook runs in your project folder, where Bun would normally load `.env` and `bunfig.toml`. An `.env` could move the state folder, and a `preload` in a bunfig would run code on every call. The first two arguments keep both out.
 
 Most hooks use `hook.js`. The ones that run often have a small script of their own, so they start faster: `root-rules.js`, `cloud-gate.js` and `workflow-hook.js`. Each answers exactly as `holyagent hook <name>` does. The full CLI, `scripts/holyagent.js`, is for `setup`, `doctor` and `hook commit-msg`.
+
+These scripts, the CLI included, start several times faster from a build made ahead of time. HolyAgent downloads it once, about 10 MB from its GitHub releases, in the background of a session. It is used when it was made for your system and for exactly your version of Bun, and otherwise the same scripts run as JavaScript with the same answers. `HOLYAGENT_AOT=off` [turns it off](../maintain/aot-builds.md#turn-it-off). [How that works](../maintain/aot-builds.md).
 
 This is Claude Code's exec form ([hooks reference](https://code.claude.com/docs/en/hooks), "Exec form and shell form"). A hook with `args` starts as a program, with each argument passed as it is, so a folder with spaces needs no quotes. `${CLAUDE_PLUGIN_ROOT}` is filled in for you ([manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)). On Windows the command must be a real `.exe`, not a `.cmd` or `.bat`, and `bun.exe` is one.
 

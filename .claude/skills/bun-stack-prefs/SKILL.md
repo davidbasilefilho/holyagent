@@ -5,44 +5,29 @@ description: Use when setting up, configuring or editing the toolchain of a Bun-
 
 # Bun Stack Preferences
 
-Preferences for the tools around a Bun project. They are firm rules, not suggestions. Dependency range format, monorepo layout and versioning belong to `bun-prefs`; load it for any project here, because every package this skill adds must follow its range rule. For dependency bumps load `upgrade-deps`; for general coding preferences `general-prefs`; for React or web projects `react-prefs` and `web-stack`.
+Toolchain defaults for Bun-based JavaScript and TypeScript projects. Dependency range format, monorepo layout, and versioning belong to `bun-prefs` (load it too whenever adding packages so every declaration follows its range rule). For bumping dependencies, load `upgrade-deps`.
 
-This skill is model-, harness- and environment-agnostic. It describes **capabilities** and says what to do when each is absent.
-
-## Capabilities to look for (use them when present)
-
-| Capability | Use it for | Fallback when absent |
-|---|---|---|
-| Web search / fetch | Checking current docs for Bun, oxlint, oxfmt, tsrs and the deploy target before relying on anything marked "verify" | Use the references and say they may be stale |
-| Code execution | Installing packages, running the scripts, linters and tests to confirm configs load | Give the user the exact commands and say they were not run |
-| Structured question tool | Confirming the deploy targets, whether the project uses Tailwind or React | Ask in plain text with numbered options |
+Where a repository's own instructions (such as `AGENTS.md`) override one of these defaults, the repository rules win.
 
 ## Rules
 
-1. **Bun runtime APIs by default; portable code where the deploy target cannot run them.** Use Bun's runtime APIs (file, server, password, SQL and the like) in code that runs on Bun. In code that deploys to a target that cannot run them (Cloudflare Workers, Convex backend code, and similar), use portable code instead: web standards and only the `node:` modules the target documents. Keep any Bun-only call behind an adapter used only by Bun-only apps. Check the target's current runtime docs, and consider the `portablejs/portable` packages for the gap. Details, target notes and the portable verdict are in [Runtime](references/runtime.md).
-2. **Linting and formatting use oxlint, oxlint-tsgolint and oxfmt.** Configure oxlint with `options.typeAware` and `options.typeCheck` on, JSDoc required for public API only, JSDoc linting on, and the built-in plugins the project needs (unicorn, typescript, oxc, eslint, import, and others such as react, jsx-a11y, promise or nextjs where they apply). Configure oxfmt with `bracketSameLine`, `jsdoc` and `sortImports` on, `sortPackageJson` on, and Tailwind class sorting on when the project uses Tailwind, plus any other options the project needs. Configs and caveats are in [Lint and format](references/lint-and-format.md).
-3. **Type checking uses tsrs.** Use the native tsrs binary on platforms that have one and the wasm build on the others. Leave dependencies that use another type checker alone. Install, platform support and the selection script are in [Type check and scripts](references/typecheck-and-scripts.md).
-4. **Tests always use `bun test`.** No other test runner. Test files are `*.test.ts`. The tests `bun-prefs` requires are part of this run.
-5. **Bun scripts run everything.** Define `lint`, `format`, `typecheck`, `test`, `dev` (hot watching), `start`, `build` and the rest of the project's tasks as `package.json` scripts and run them with `bun run`. Use `bun run --parallel` and `bun run --sequential` to combine scripts. The script set and flag behavior are in [Type check and scripts](references/typecheck-and-scripts.md).
+1. **Use Bun runtime APIs on Bun; keep shared or non-Bun code portable.** Code that runs only on Bun can use Bun APIs directly (`file`, server, password, SQL, and similar). Code deployed to runtimes that lack them (Cloudflare Workers, Convex, edge targets) uses web standards and only the `node:` modules that target documents, with Bun-only calls isolated behind an adapter. Check the target's runtime docs and consider `portablejs/portable` for missing web-standard building blocks. Details in [Runtime](references/runtime.md).
+2. **Lint and format with `oxlint`, `oxlint-tsgolint`, and `oxfmt`.** Enable `options.typeAware` and `options.typeCheck` in `oxlint`, require JSDoc on public API only, and turn on the built-in plugins the project needs (`eslint`, `typescript`, `unicorn`, `oxc`, `import`, plus framework/domain plugins where relevant). Configure `oxfmt` with `bracketSameLine`, `jsdoc`, `sortImports`, and `sortPackageJson` enabled (plus `sortTailwindcss` when using Tailwind). Details and caveats in [Lint and format](references/lint-and-format.md).
+3. **Type-check with `tsrs`.** Use the native `tsrs` binary on supported platforms and `@tsrs/wasm` elsewhere. Leave dependencies or workspaces that rely on another type checker alone. Selection script and caveats in [Type check and scripts](references/typecheck-and-scripts.md).
+4. **Test with `bun test`** using `*.test.ts` files, keeping the tests from `bun-prefs` in the suite.
+5. **Define tasks as `package.json` scripts run with `bun run`** (`lint`, `format`, `typecheck`, `test`, `dev`, `start`, `build`, and project tasks). Combine independent scripts with `bun run --parallel` and ordered ones with `bun run --sequential`. Details in [Type check and scripts](references/typecheck-and-scripts.md).
 
-## Workflow
+## Applying this
 
-1. Read the project: runtime targets, whether it uses Tailwind, React, or a monorepo, existing configs and scripts. Ask when a deploy target is unclear, since it decides rule 1.
-2. Install the tools as dev dependencies, normalize the ranges to `bun-prefs` rule 1 and run its tests.
-3. Write the configs and scripts from the references, adapted to the project.
-4. Run `lint`, `format:check`, `typecheck` and `test`. Fix findings in the code, not by loosening the config. If code execution is absent, say the checks were not run.
+- Check the project's runtime targets, frameworks (React, Tailwind), monorepo layout, and existing configs before choosing plugins or portability boundaries. Confirm unclear deploy targets first, since they govern Rule 1.
+- Install dev dependencies, normalize ranges per `bun-prefs`, write configs and scripts from the references, and run `lint`, `format:check`, `typecheck`, and `test`. Fix findings in code rather than loosening config.
 
-## Honesty
+## Caveats
 
-- These tools are young and move fast (oxlint plugin coverage, oxfmt options, tsrs are all changing). Before relying on any option, flag or platform fact marked "verify" in the references, check current docs with web search or fetch, and say when you could not.
-- tsrs and `portablejs/portable` are experimental or very new. Use them as the rules say, report the maturity caveat to the user, and do not hide a failure caused by them.
-
-## Self-update
-
-At the end of a session, if it surfaced general lessons (an option that changed, a plugin rule that now exists, a platform the tsrs native build now covers, a runtime API gap), offer the user to update this skill with them. Add only general lessons, never project names, paths or other user data.
+- `oxlint`, `oxfmt`, `tsrs`, and `portablejs/portable` move quickly and some parts are alpha or experimental (`tsrs` is not production-ready, and `oxlint` JS plugins are alpha). Check current docs for options, flags, or platform facts marked "verify" in the references, report maturity caveats, and never hide failures caused by these tools.
 
 ## References
 
-- [Runtime](references/runtime.md): Bun APIs versus portable code, deploy target notes, `portablejs/portable`.
-- [Lint and format](references/lint-and-format.md): oxlint and oxfmt configs, plugins, JSDoc handling, caveats.
-- [Type check and scripts](references/typecheck-and-scripts.md): tsrs native and wasm, the typecheck script, the full script set, `--parallel` and `--sequential`.
+- [Runtime](references/runtime.md): Bun APIs vs portable code, deploy target notes, and `portablejs/portable`.
+- [Lint and format](references/lint-and-format.md): `oxlint` and `oxfmt` configs, plugins, JSDoc setup, and caveats.
+- [Type check and scripts](references/typecheck-and-scripts.md): `tsrs` native and wasm selection, starting script set, and `--parallel`/`--sequential`.

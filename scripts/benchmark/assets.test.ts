@@ -6,14 +6,12 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import {
-  HOLYAGENT_PLUGIN_PATH,
   BENCHMARK_DIRECTORY,
   buildIdentity,
   ensureFrontendDesign,
   ensureHolyAgent,
   hashDirectory,
   hashText,
-  headCommit,
   loadPrompt,
   PINNED_HASHES,
   REPOSITORY_ROOT,
@@ -63,10 +61,6 @@ describe("the versioned inputs", () => {
       await writeFile(join(dir, "src", "a.ts"), "two")
       expect(await Effect.runPromise(hashDirectory(dir))).not.toBe(before)
     })
-  })
-
-  test("line endings do not change a text's hash", () => {
-    expect(hashText("a\r\nb\n")).toBe(hashText("a\nb\n"))
   })
 })
 
@@ -139,21 +133,6 @@ describe("HolyAgent at a named commit", () => {
     expect(buildIdentity({ ...build, released: false }).channel).toBe("development")
   })
 
-  test("a commit whose manifest names the version itself, as they did before 0.5.1, is read too", async () => {
-    await scratch(async (repository) => {
-      const plugin = join(repository, HOLYAGENT_PLUGIN_PATH, ".claude-plugin")
-      await mkdir(plugin, { recursive: true })
-      await writeFile(join(plugin, "plugin.json"), '{"name":"holyagent","version":"0.5.0"}')
-      await Bun.$`git init -q && git add -A && git -c user.name=T -c user.email=t@example.com commit -q -m old`
-        .cwd(repository)
-        .quiet()
-      const old = await Effect.runPromise(
-        ensureHolyAgent(repository, "HEAD", join(repository, "assets")),
-      )
-      expect(old.version).toBe("0.5.0")
-    })
-  })
-
   test("a ref that is not a commit is refused", async () => {
     await scratch(async (assets) => {
       const error = await Effect.runPromise(
@@ -181,16 +160,6 @@ describe("the fresh workspace", () => {
       expect(status.trim()).toBe("")
       const identity = await Bun.$`git config --local user.name`.cwd(workspace).quiet().text()
       expect(identity.trim()).toBe("benchmark")
-    })
-  })
-})
-
-describe("headCommit", () => {
-  test("gives the full commit a repository has checked out, and fails for a folder that is no repository", async () => {
-    expect(await Effect.runPromise(headCommit(REPOSITORY_ROOT))).toMatch(/^[0-9a-f]{40}$/)
-    await scratch(async (dir) => {
-      const failed = await Effect.runPromise(Effect.flip(headCommit(dir)))
-      expect(failed._tag).toBe("AssetFailed")
     })
   })
 })

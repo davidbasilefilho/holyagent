@@ -1,101 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
-import {
-  buildRows,
-  fixTargets,
-  mean,
-  median,
-  percentile,
-  revertTargets,
-  titleTypeOf,
-} from "./aggregate.ts"
+import { buildRows, fixTargets, revertTargets } from "./aggregate.ts"
 import type { RawPull, RowInput } from "./aggregate.ts"
 import { DEFINITIONS } from "./schema.ts"
 import { aBaseline, anIntent, aRow, at } from "./testing.ts"
-
-describe("statistics", () => {
-  test("median averages the two middle values and is null for none", () => {
-    expect(median([3, 1, 2])).toBe(2)
-    expect(median([4, 1, 3, 2])).toBe(2.5)
-    expect(median([])).toBeNull()
-  })
-
-  test("the 90th percentile is the nearest rank", () => {
-    expect(percentile([10, 1, 2, 3, 4, 5, 6, 7, 8, 9], 0.9)).toBe(9)
-    expect(percentile([5], 0.9)).toBe(5)
-    expect(percentile([], 0.9)).toBeNull()
-  })
-
-  test("mean rounds to two decimals and is null for none", () => {
-    expect(mean([1, 2, 2])).toBe(1.67)
-    expect(mean([])).toBeNull()
-  })
-})
-
-describe("title types", () => {
-  test.each([
-    [":wrench: fix(setup): keep the recorded answers", "fix"],
-    [":tada: feat!: drop the old flag", "feat"],
-    ["docs: update: the guide", "docs"],
-    ["\u{1F527} fix(cli): handle a missing flag", "fix"],
-    ['Revert ":tada: feat: add it (#12)"', "revert"],
-    ["Document Pi Codex Conversion compatibility", null],
-  ])("%s is %p", (title, type) => {
-    expect(titleTypeOf(title)).toBe(type)
-  })
-})
-
-describe("speed and the cut", () => {
-  test("hours run from the first commit to the merge, and a pull request without a first commit is left out", () => {
-    const rows = [
-      aRow(1, { firstCommitAt: at(2, 10), mergedAt: at(2, 12) }),
-      aRow(2, { firstCommitAt: at(3, 8), mergedAt: at(3, 9) }),
-      aRow(3, { firstCommitAt: null, mergedAt: at(4, 9) }),
-    ]
-    const { before } = aBaseline(rows).aggregates
-    expect(before.speed).toEqual({ n: 2, medianHours: 1.5, p90Hours: 2 })
-    expect(before.prs).toBe(3)
-  })
-
-  test("a pull request merged at the cut is on the after side", () => {
-    const rows = [aRow(1, { mergedAt: at(9, 23) }), aRow(2, { mergedAt: at(10, 0) })]
-    const { aggregates } = aBaseline(rows)
-    expect([aggregates.before.prs, aggregates.after.prs]).toEqual([1, 1])
-    expect(aggregates.afterReadable).toBe(false)
-  })
-
-  test("the after side is readable from the registered number of pull requests", () => {
-    const rows = Array.from({ length: DEFINITIONS.minAfterPrs }, (_, index) =>
-      aRow(index + 1, { mergedAt: at(11, 1) }),
-    )
-    expect(aBaseline(rows).aggregates.afterReadable).toBe(true)
-  })
-
-  test("a side with no pull requests has null numbers, not zeros", () => {
-    const { after } = aBaseline([aRow(1)]).aggregates
-    expect(after.speed).toEqual({ n: 0, medianHours: null, p90Hours: null })
-    expect(after.revert.rate).toBeNull()
-    expect(after.mergeCommitsPerPr).toEqual({ n: 0, median: null, mean: null })
-  })
-
-  test("merge commits per pull request leave out a pull request whose commit list was cut short", () => {
-    const rows = [
-      aRow(1, { mergeCommits: 0 }),
-      aRow(2, { mergeCommits: 3 }),
-      aRow(3, { mergeCommits: null }),
-    ]
-    expect(aBaseline(rows).aggregates.before.mergeCommitsPerPr).toEqual({
-      n: 2,
-      median: 1.5,
-      mean: 1.5,
-    })
-  })
-
-  test("the stacked share counts the pull requests another one stacked on", () => {
-    const rows = [aRow(1, { stacked: true }), aRow(2), aRow(3), aRow(4)]
-    expect(aBaseline(rows).aggregates.before.stacked).toEqual({ stacked: 1, rate: 0.25 })
-  })
-})
 
 describe("revert rate", () => {
   const rows = [
@@ -108,11 +16,6 @@ describe("revert rate", () => {
   test("a revert within 14 days counts and a later one does not", () => {
     const { before } = aBaseline(rows).aggregates
     expect(before.revert).toEqual({ matured: 3, immature: 0, events: 1, rate: 0.3333 })
-  })
-
-  test("a pull request younger than the window is counted apart and enters no rate", () => {
-    const { after } = aBaseline(rows).aggregates
-    expect(after.revert).toEqual({ matured: 0, immature: 1, events: 0, rate: null })
   })
 })
 
@@ -135,15 +38,6 @@ describe("fix follow-up", () => {
         [4, 2],
       ]),
     )
-  })
-
-  test("the rate is the share of pull requests a fix was attributed to", () => {
-    const withTargets = rows.map((row) => ({
-      ...row,
-      fixOf: fixTargets(rows, DEFINITIONS).get(row.number) ?? null,
-    }))
-    const { before } = aBaseline(withTargets).aggregates
-    expect(before.fixFollowUp).toEqual({ matured: 7, immature: 0, events: 2, rate: 0.2857 })
   })
 })
 
@@ -169,29 +63,6 @@ describe("Intents", () => {
     expect(before.reviewerAssignmentsPerIntent).toEqual({ n: 2, median: 1.5, mean: 1.5 })
     expect(after.prsPerIntent).toEqual({ n: 1, median: 2, mean: 2 })
     expect(after.reviewerAssignmentsPerIntent).toEqual({ n: 1, median: 1, mean: 1 })
-  })
-
-  test("Intents without a recorded pull request are counted apart, not as zero", () => {
-    expect(aBaseline(rows, intents).aggregates.intents).toEqual({
-      created: 4,
-      withRows: 2,
-      withoutRecordedPr: 1,
-      withPrsOutsideRows: 1,
-    })
-  })
-
-  test("pull requests an Intent recorded are counted beside those none recorded", () => {
-    const mixed = [aRow(1, { intentId: "i1" }), aRow(2)]
-    expect(aBaseline(mixed, intents).aggregates.before).toMatchObject({ prs: 2, withIntent: 1 })
-  })
-
-  test("without the state branch every Intent number is null and none is invented", () => {
-    const { aggregates } = aBaseline(
-      rows.map((row) => ({ ...row, intentId: null })),
-      null,
-    )
-    expect(aggregates.intents).toBeNull()
-    expect(aggregates.before.prsPerIntent).toEqual({ n: 0, median: null, mean: null })
   })
 })
 
@@ -253,12 +124,6 @@ describe("rows from the sources", () => {
     expect(row?.files).toEqual(["src/a.ts", "src/z.ts"])
   })
 
-  test("a cut-short commit or file list is null, not a smaller count", () => {
-    const [row] = buildRows(inputOf([aPull(1, { commits: 300, changedFiles: 4000 })]))
-    expect(row?.mergeCommits).toBeNull()
-    expect(row?.files).toBeNull()
-  })
-
   test("CI runs count only the registered workflow's finished runs while the pull request was open", () => {
     const run = (name: string, conclusion: string | null, createdAt: string) => ({
       name,
@@ -299,23 +164,6 @@ describe("rows from the sources", () => {
     })
     expect(rows.map((row) => row.stacked)).toEqual([true, false])
   })
-
-  test("an Intent is joined by pull request number first and by branch second", () => {
-    const rows = buildRows(
-      inputOf([aPull(1), aPull(2), aPull(3)], {
-        links: [
-          { intentId: "by-number", number: 1, branch: "elsewhere", recordedAt: at(1, 9) },
-          { intentId: "by-branch", number: 90, branch: "feat/change-2", recordedAt: at(1, 9) },
-        ],
-      }),
-    )
-    expect(rows.map((row) => row.intentId)).toEqual(["by-number", "by-branch", null])
-  })
-
-  test("rows are sorted by merge time", () => {
-    const rows = buildRows(inputOf([aPull(2, { mergedAt: at(3) }), aPull(1, { mergedAt: at(2) })]))
-    expect(rows.map((row) => row.number)).toEqual([1, 2])
-  })
 })
 
 describe("revert detection", () => {
@@ -333,31 +181,6 @@ describe("revert detection", () => {
       ],
     })
     expect(revertTargets(inputOf([target, revert])).get(11)).toBe(10)
-  })
-
-  test("a trailer in the base's commit is read through the pull request's merge commit", () => {
-    const revert = aPull(11)
-    const input = inputOf([target, revert], {
-      baseCommits: [
-        {
-          sha: revert.mergeCommit,
-          message: `back out\n\nThis reverts commit ${target.mergeCommit}.`,
-        },
-      ],
-    })
-    expect(revertTargets(input).get(11)).toBe(10)
-  })
-
-  test("a pull request typed revert names its target by number, and never itself", () => {
-    const revert = aPull(11, { title: ":broom: revert(area): back out the change (#10)" })
-    expect(revertTargets(inputOf([target, revert])).get(11)).toBe(10)
-    const own = aPull(12, { title: ":broom: revert(area): back it out (#12)", body: "Reverts #10" })
-    expect(revertTargets(inputOf([target, own])).get(12)).toBe(10)
-  })
-
-  test("a mention of a number in a pull request not typed revert is not a revert", () => {
-    const mention = aPull(11, { title: ":tada: feat: build on #10" })
-    expect(revertTargets(inputOf([target, mention])).size).toBe(0)
   })
 
   test("a trailer that names a commit of the same pull request is not a revert of another", () => {

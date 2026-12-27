@@ -9,14 +9,14 @@ holyagent settings set telemetry.enable false      # change it in your file
 holyagent settings unset telemetry.enable          # remove it, so the default applies again
 ```
 
-| Command                                          | Effect                                                                |
-| ------------------------------------------------ | --------------------------------------------------------------------- |
-| `settings`                                       | The groups of settings, with how many keys each has                   |
-| `settings list` or `settings ls [group\|prefix]` | Every key with its value, where the value comes from and what it does |
-| `settings get <key>`                             | One key in full, with any overrides                                   |
-| `settings set <key> <value> [--scope user        | project]`                                                             | Change a key in your file, or in the project's with `--scope project` |
-| `settings unset <key> [--scope user              | project]`                                                             | Remove a key from that file, so the next layer or the default applies |
-| `settings help`                                  | How to use the command, which file wins, and every group and key      |
+| Command                                              | Effect                                                                |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| `settings`                                           | The groups of settings, with how many keys each has                   |
+| `settings list` or `settings ls [group\|prefix]`     | Every key with its value, where the value comes from and what it does |
+| `settings get <key>`                                 | One key in full, with any overrides                                   |
+| `settings set <key> <value> [--scope user\|project]` | Change a key in your file, or in the project's with `--scope project` |
+| `settings unset <key> [--scope user\|project]`       | Remove a key from that file, so the next layer or the default applies |
+| `settings help`                                      | How to use the command, which file wins, and every group and key      |
 
 These commands do not touch the settings of Claude Code, Pi or T3 Code. Those files belong to the tools themselves and to [`holyagent setup`](usage.md#user-settings).
 
@@ -28,7 +28,7 @@ A key is a path with dots, and its first word is the group. The list comes from 
 
 | Group       | Holds                                                                                                                                                                                               |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `general`   | `releaseChannel` (unset): the release the cloud setup lines run, `latest` (the default), `dev` or an exact version ([release channel](../install/claude-code.md#the-release-channel))               |
+| `general`   | `releaseChannel` (unset): the release the cloud setup lines run, `latest` (the default), `next`, `dev` or an exact version ([release channel](../install/claude-code.md#the-release-channel))       |
 | `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (`false`), `telemetry.syncInterval` (`30` minutes) and `telemetry.machineName` (unset), shared by every integration                       |
 | `claude`    | `claude.enable` (default `true`) and Claude Code's own values for the telemetry keys                                                                                                                |
 | `pi`        | `pi.enable` (default `true`), `pi.provider`, `pi.providers`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's own values for the telemetry keys |
@@ -44,6 +44,8 @@ Setting an integration's `enable` to `false` also takes back what setup wrote fo
 The full list shows `pi.routes.*` as one line, because it has a row for each role and field. `settings ls pi.routes` opens it up. An older `vcs.api` key is still accepted in a file, but not listed.
 
 **Writing values.** Use `true` or `false`, whole numbers, one of the listed words, a comma-separated list or a JSON array, and JSON for structured settings. A word setting that can be switched off, such as `pi.features.web`, also takes `false`.
+
+**Two off switches are environment variables**, not settings: `HOLYAGENT_TELEMETRY=off` ([telemetry](telemetry.md#with-an-environment-variable)) and `HOLYAGENT_AOT=off`, which keeps Claude Code's hooks and commands on JavaScript and stops the download of [their faster build](../maintain/aot-builds.md#turn-it-off).
 
 ## Where a value comes from
 

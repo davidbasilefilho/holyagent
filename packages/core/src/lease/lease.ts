@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { type FSWatcher, readdirSync, readFileSync, unlinkSync, watch } from "node:fs"
 import {
   link,
@@ -16,7 +17,7 @@ import { basename, dirname, join } from "node:path"
 import { Data, Effect, Option, Schema } from "effect"
 
 import { heavySlots, type MachineReading } from "../domain/budget.ts"
-import { hasCode } from "../state/files.ts"
+import { commitFile, hasCode } from "../state/files.ts"
 
 /** The lease folder or a lease file could not be read or written. */
 export class LeaseIo extends Data.TaggedError("LeaseIo")<{
@@ -41,7 +42,13 @@ const FALLBACK_MS = 10_000
 const FILE = /^heavy-\d+\.lease$/
 
 /** A contender in line for a slot: one file per wait, named by the process that waits. */
-const WAITING = /^waiting-\d+-\d+\.wait$/
+const WAITING = /^waiting-(\d+-\d+)\.wait$/
+
+/** A turn kept for a folder that is still preparing its heavy work; it lasts until its own time. */
+const RESERVED = /^reserved-([\da-f]+)\.hold$/
+
+/** The order the person gave to the jobs in line. */
+const ORDER = "order.json"
 
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new LeaseIo({ path, cause }) })
@@ -136,13 +143,33 @@ export const HeavyJob = Schema.Struct({
   since: Schema.Finite,
   /** Whether it goes before the others in line, because the user is waiting for it. */
   first: Schema.Boolean,
+  /** Whether it measures, so nothing else heavy may run beside it. */
+  measure: Schema.optionalKey(Schema.Boolean),
+  /** Whether it uses the graphics card, which one job has at a time. */
+  card: Schema.optionalKey(Schema.Boolean),
+  /** How long it should take. */
+  minutes: Schema.optionalKey(Schema.Finite),
+  /** Whether `minutes` is what the same command took the last time, and not what its caller said. */
+  asLastTime: Schema.optionalKey(Schema.Boolean),
+  /** The turn it took over from a reservation, which stays its id in line. */
+  turn: Schema.optionalKey(Schema.String),
+  /** When a reservation ends, in epoch milliseconds; a job has none. */
+  until: Schema.optionalKey(Schema.Finite),
 })
 /** A decoded description of a heavy check. */
 export type HeavyJob = typeof HeavyJob.Type
 
-const decodeJob = Schema.decodeUnknownOption(Schema.fromJsonString(HeavyJob), {
-  onExcessProperty: "error",
+// Sessions of different versions share the folder: a key that a later one adds must not hide the
+// job from this one, which would then run beside a measurement or skip the job in line.
+const decodeJob = Schema.decodeUnknownOption(Schema.fromJsonString(HeavyJob))
+
+const Order = Schema.Struct({
+  ids: Schema.Array(Schema.String),
+  /** What the person said, for the other sessions to see who decided. */
+  said: Schema.String,
+  at: Schema.Finite,
 })
+const decodeOrder = Schema.decodeUnknownOption(Schema.fromJsonString(Order))
 
 /**
  * The live files that `pattern` matches with the job each one describes, which is absent in a file
@@ -163,40 +190,177 @@ const liveJobs = (directory: string, pattern: RegExp) =>
     ),
   )
 
-/** Whether `a` is served before `b`: what the user waits for first, then who came first. */
-const goesBefore = (
-  a: { readonly name: string; readonly job: HeavyJob },
-  b: { readonly name: string; readonly job: HeavyJob },
-): boolean =>
-  a.job.first === b.job.first
-    ? a.job.since === b.job.since
-      ? a.name < b.name
-      : a.job.since < b.job.since
-    : a.job.first
+/** A job in line, or a turn kept for one. */
+interface Place {
+  readonly name: string
+  readonly job: HeavyJob
+}
+
+const reservedAs = (id: string) => `reserved-${id}.hold`
+
+/** What names a place in line to the person and to the other sessions. */
+const placeId = ({ name, job }: Place): string =>
+  job.turn ?? WAITING.exec(name)?.[1] ?? RESERVED.exec(name)?.[1] ?? name
+
+/** The places in the order of service: as the person ordered, then `first`, then who came first. */
+const inOrder = (
+  places: ReadonlyArray<Place>,
+  ids: ReadonlyArray<string>,
+): ReadonlyArray<Place> => {
+  const rank = (place: Place) => {
+    const at = ids.indexOf(placeId(place))
+    return at === -1 ? ids.length : at
+  }
+  // A job that took over a turn stands exactly where the turn stood, for itself and for the others.
+  const stands = ({ name, job }: Place) => (job.turn === undefined ? name : reservedAs(job.turn))
+  return places.toSorted(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      Number(b.job.first) - Number(a.job.first) ||
+      a.job.since - b.job.since ||
+      (stands(a) < stands(b) ? -1 : 1),
+  )
+}
+
+/** The text of a file of the lease folder, empty for one that is gone. */
+const textOf = (path: string) =>
+  io(path, () => readFile(path, "utf8")).pipe(Effect.orElseSucceed(() => ""))
+
+/** The turns kept now; the file of one that ended stays until its folder reserves or runs again. */
+const reservations = (directory: string) =>
+  io(directory, () => readdir(directory)).pipe(
+    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    Effect.flatMap((names) =>
+      Effect.forEach(
+        names.filter((name) => RESERVED.test(name)),
+        (name) =>
+          textOf(join(directory, name)).pipe(
+            Effect.map((text): ReadonlyArray<Place> => {
+              const job = Option.getOrUndefined(decodeJob(text))
+              return (job?.until ?? 0) > Date.now() && job !== undefined ? [{ name, job }] : []
+            }),
+          ),
+      ),
+    ),
+    Effect.map((places) => places.flat()),
+  )
+
+const orderIn = (directory: string) =>
+  textOf(join(directory, ORDER)).pipe(
+    Effect.map((text) => Option.getOrUndefined(decodeOrder(text))),
+  )
+
+/** The places in line in the order of service, `mine` among them when it is not there yet. */
+const queue = (directory: string, mine?: Place) =>
+  Effect.gen(function* () {
+    const waiting = (yield* liveJobs(directory, WAITING)).flatMap(({ name, job }) =>
+      job === undefined ? [] : [{ name, job }],
+    )
+    const kept = yield* reservations(directory)
+    const order = yield* orderIn(directory)
+    const others = [...waiting, ...kept].filter(
+      ({ name, job }) => name !== mine?.name && (mine === undefined || !isTurnOf(name, job, mine)),
+    )
+    return inOrder(mine === undefined ? others : [...others, mine], order?.ids ?? [])
+  })
+
+/** Whether the place is the reservation that `mine` takes over. */
+const isTurnOf = (name: string, job: HeavyJob, mine: Place): boolean =>
+  job.until !== undefined && RESERVED.exec(name)?.[1] === mine.job.turn
+
+/** A job in line as {@link heavyWork} gives it, with the id that `lease order` takes. */
+export type WaitingJob = HeavyJob & { readonly id: string }
 
 /** The heavy checks of every session of this user on the machine, for a caller to weigh its own. */
 export interface HeavyWork {
   /** The checks that hold a slot; undefined for one whose file does not describe it. */
   readonly running: ReadonlyArray<HeavyJob | undefined>
-  /** The checks in line, in the order in which they are served. */
-  readonly waiting: ReadonlyArray<HeavyJob>
+  /** The checks in line and the turns kept for one, in the order in which they are served. */
+  readonly waiting: ReadonlyArray<WaitingJob>
+  /** What the person said when they ordered the line; absent when none of it is still waiting. */
+  readonly order?: { readonly said: string; readonly at: number }
 }
-
-const queue = (directory: string) =>
-  liveJobs(directory, WAITING).pipe(
-    Effect.map((rows) =>
-      rows
-        .flatMap(({ name, job }) => (job === undefined ? [] : [{ name, job }]))
-        .toSorted((a, b) => (goesBefore(a, b) ? -1 : 1)),
-    ),
-  )
 
 /** Reads which heavy checks run and wait under the lease in `directory` now. */
 export const heavyWork = (directory: string): Effect.Effect<HeavyWork, LeaseIo> =>
-  Effect.all({
-    running: liveJobs(directory, FILE).pipe(Effect.map((rows) => rows.map(({ job }) => job))),
-    waiting: queue(directory).pipe(Effect.map((rows) => rows.map(({ job }) => job))),
+  Effect.gen(function* () {
+    const running = (yield* liveJobs(directory, FILE)).map(({ job }) => job)
+    const waiting = (yield* queue(directory)).map((place) => ({
+      ...place.job,
+      id: placeId(place),
+    }))
+    const order = yield* orderIn(directory)
+    return {
+      running,
+      waiting,
+      ...(order !== undefined && waiting.some(({ id }) => order.ids.includes(id))
+        ? { order: { said: order.said, at: order.at } }
+        : {}),
+    }
   })
+
+const written = (directory: string, name: string, content: unknown) =>
+  io(directory, () => mkdir(directory, { recursive: true, mode: 0o700 })).pipe(
+    Effect.andThen(commitFile(join(directory, name), JSON.stringify(content))),
+    Effect.mapError((cause) => new LeaseIo({ path: join(directory, name), cause })),
+  )
+
+/**
+ * Puts the places with these ids at the head of the line, in this order, and keeps the person's
+ * words beside it. Returns the ids that are not in line, and changes nothing when there is one.
+ */
+export const orderLine = (directory: string, ids: ReadonlyArray<string>, said: string) =>
+  Effect.gen(function* () {
+    const known = (yield* queue(directory)).map(placeId)
+    const unknown = ids.filter((id) => !known.includes(id))
+    if (unknown.length === 0) yield* written(directory, ORDER, { ids, said, at: Date.now() })
+    return unknown
+  })
+
+const keyOf = (text: string) => createHash("sha1").update(text).digest("hex").slice(0, 8)
+const reservedFile = (folder: string) => reservedAs(keyOf(folder))
+
+/**
+ * Keeps a turn for the heavy work that `job.folder` is preparing, until `until`: the others in line
+ * see it as a job that waits, and the next `lease run` from that folder takes it. A folder has one,
+ * so reserving again moves its end and keeps its place.
+ */
+export const reserveTurn = (
+  directory: string,
+  job: Omit<HeavyJob, "since" | "turn"> & { readonly until: number },
+) =>
+  Effect.gen(function* () {
+    const name = reservedFile(job.folder)
+    const held = (yield* reservations(directory)).find((place) => place.name === name)
+    yield* written(directory, name, { ...job, since: held?.job.since ?? Date.now() })
+    return keyOf(job.folder)
+  })
+
+/** Gives back the turn kept for `folder`; false when there was none. */
+export const cancelTurn = (directory: string, folder: string) =>
+  Effect.gen(function* () {
+    const held = (yield* reservations(directory)).some(({ name }) => name === reservedFile(folder))
+    yield* unlinked(join(directory, reservedFile(folder)))
+    return held
+  })
+
+const Took = Schema.Struct({ minutes: Schema.Finite })
+const decodeTook = Schema.decodeUnknownOption(Schema.fromJsonString(Took))
+const tookFile = (job: Pick<HeavyJob, "command" | "folder">) =>
+  `took-${keyOf(`${job.folder}\n${job.command}`)}.json`
+
+/** How many minutes the same command took the last time it succeeded in this folder. */
+export const lastDuration = (directory: string, job: Pick<HeavyJob, "command" | "folder">) =>
+  textOf(join(directory, tookFile(job))).pipe(
+    Effect.map((text) => Option.getOrUndefined(decodeTook(text))?.minutes),
+  )
+
+/** Keeps how long the command took, for {@link lastDuration}. */
+export const recordDuration = (
+  directory: string,
+  job: Pick<HeavyJob, "command" | "folder">,
+  minutes: number,
+) => written(directory, tookFile(job), { minutes }).pipe(Effect.ignore)
 
 /** CPU time summed over every core, in milliseconds since boot: what was idle, and all of it. */
 export interface CpuTimes {
@@ -237,6 +401,19 @@ export const busyCoresBetween = (
   if (!(total > 0)) return undefined
   const idle = Math.min(total, Math.max(0, after.idle - before.idle))
   return cores * (1 - idle / total)
+}
+
+/**
+ * The share of the last ten seconds in which something waited on the disk, in percent, or undefined
+ * where the system does not say (only Linux does).
+ */
+export const diskWaitPercent = (): number | undefined => {
+  try {
+    const some = /^some avg10=([\d.]+)/m.exec(readFileSync("/proc/pressure/io", "utf8"))?.[1]
+    return some === undefined ? undefined : Number(some)
+  } catch {
+    return undefined
+  }
 }
 
 /** How long a reading samples the CPU: long enough for many scheduler ticks, short for a command. */
@@ -400,14 +577,25 @@ const tryAcquire = (directory: string, slots: number, job?: HeavyJob) =>
     return undefined
   })
 
-/** Wakes when the lease folder changes, or after the fallback; events before a wait are kept. */
+/**
+ * Wakes when a lease or a place in line appears or goes, or after the fallback; events before a
+ * wait are kept. The drafts and cleanup locks of an attempt, a waiter's own included, and the
+ * heartbeats change the folder too and wake nobody: a failed attempt would otherwise start the next
+ * one at once.
+ */
 const openWatch = (directory: string) =>
   Effect.sync(() => {
     let fired = false
     let wake: (() => void) | undefined
     let watcher: FSWatcher | undefined
     try {
-      watcher = watch(directory, () => {
+      watcher = watch(directory, (event, name) => {
+        if (
+          name !== null &&
+          (event !== "rename" ||
+            !(FILE.test(name) || WAITING.test(name) || RESERVED.test(name) || name === ORDER))
+        )
+          return
         fired = true
         wake?.()
       })
@@ -447,7 +635,10 @@ export interface LeaseOptions {
   /** The number of slots for a reading of the machine; {@link heavySlots} when absent. */
   readonly slots?: (reading: MachineReading) => number
   /** What the check is, for the other sessions of the machine to see. */
-  readonly job?: Pick<HeavyJob, "command" | "folder">
+  readonly job?: Pick<
+    HeavyJob,
+    "command" | "folder" | "measure" | "card" | "minutes" | "asLastTime"
+  >
   /** Goes before the others in line, for work the user is using or waiting for. */
   readonly first?: boolean
 }
@@ -458,31 +649,62 @@ const MINUTE_MS = 60_000
 export const minutesSince = (since: number): number =>
   Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS))
 
+/** Whether `mine` may not run beside `others`: a measurement runs alone, a card has one job. */
+const clashes = (mine: HeavyJob, others: ReadonlyArray<HeavyJob | undefined>): boolean =>
+  others.some(
+    (other) =>
+      mine.measure === true ||
+      other?.measure === true ||
+      (mine.card === true && other?.card === true),
+  )
+
+/** A running job as the message of a wait names it, with what is left of it where that is known. */
+const describedHolder = (job: HeavyJob): string => {
+  const ran = minutesSince(job.since)
+  const left = job.minutes === undefined ? undefined : Math.ceil(job.minutes - ran)
+  return `${job.command} (${[
+    basename(job.folder),
+    ...(job.measure === true ? ["measuring, so nothing else heavy runs"] : []),
+    `${ran} min`,
+    ...(left === undefined ? [] : [left > 0 ? `about ${left} left` : "longer than expected"]),
+  ].join(", ")})`
+}
+
 let waits = 0
 
 /**
  * Waits for a free slot of the heavy-check lease and takes it. The number of slots is derived from
- * the machine at each attempt (see `heavySlots`). A waiter sleeps until the folder changes, with a
- * timer only to notice a holder that died, so it never polls; `onWait` runs once with the reason
- * when the first attempt fails.
+ * the machine at each attempt (see `heavySlots`). A waiter sleeps until a lease or a place in line
+ * changes, with a timer only to notice a holder that died, so it never polls; `onWait` runs once
+ * with the reason when the first attempt fails.
  *
- * Contenders are served in the order they came, those with `first` before the others: one that has
- * to wait leaves a file in the folder that says so, and a contender with a live one before it does
- * not try for a slot.
+ * Contenders are served as the person ordered them, then those with `first`, then in the order they
+ * came: one that has to wait leaves a file in the folder that says so, and the ones after it start
+ * only when a slot is left over for them. A measurement waits until nothing else runs, and nothing
+ * starts beside it or ahead of its turn; a job for the graphics card waits for the one that has it.
+ * A turn that `job.folder` reserved is taken over with its place.
  */
 export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
   Effect.gen(function* () {
     yield* io(directory, () => mkdir(directory, { recursive: true, mode: 0o700 }))
     const watching = yield* openWatch(directory)
+    const kept =
+      options.job === undefined
+        ? undefined
+        : (yield* reservations(directory)).find(
+            ({ name }) => name === reservedFile(options.job?.folder ?? ""),
+          )
     const described = (since: number): HeavyJob => ({
-      command: options.job?.command ?? "",
-      folder: options.job?.folder ?? "",
+      command: "",
+      folder: "",
+      ...options.job,
       since,
-      first: options.first === true,
+      first: options.first === true || kept?.job.first === true,
+      ...(kept === undefined ? {} : { turn: placeId(kept) }),
     })
     const place = {
       name: `waiting-${process.pid}-${(waits += 1)}.wait`,
-      job: described(Date.now()),
+      job: described(kept?.job.since ?? Date.now()),
     }
     const placeFile = join(directory, place.name)
     const attempts = Effect.gen(function* () {
@@ -491,35 +713,50 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
         // The slot count asks for cores and memory only, so no CPU sample delays the attempt.
         const reading = yield* readMachine(directory, { sampleMs: 0 })
         const slots = (options.slots ?? heavySlots)(reading)
-        const ahead = (yield* queue(directory)).filter((row) => goesBefore(row, place)).length
-        const lease =
-          ahead > 0
-            ? undefined
-            : yield* tryAcquire(
-                directory,
-                slots,
-                options.job === undefined ? undefined : described(Date.now()),
-              )
-        if (lease !== undefined) return lease
+        const line = yield* queue(directory, place)
+        const ahead = line.slice(0, line.indexOf(place)).map(({ job }) => job)
+        const running = yield* liveJobs(directory, FILE)
+        const free =
+          running.length + ahead.length < slots &&
+          !clashes(place.job, [...running.map(({ job }) => job), ...ahead])
+        const lease = free
+          ? yield* tryAcquire(
+              directory,
+              slots,
+              options.job === undefined ? undefined : described(Date.now()),
+            )
+          : undefined
+        if (lease !== undefined) {
+          // One that started at the same moment did not see this one, nor this one it: both step
+          // back, and their places in line then say who goes first.
+          const beside = (yield* liveJobs(directory, FILE)).filter(
+            ({ name }) => name !== basename(lease.path),
+          )
+          if (
+            !clashes(
+              place.job,
+              beside.map(({ job }) => job),
+            )
+          )
+            return lease
+          yield* releaseLease(lease)
+        }
         if (!announced) {
           announced = true
           yield* created(placeFile, place.job)
           // Counted again after the failed attempt: a contender that took a slot in between would
           // otherwise leave the message with the count from before it.
-          const running = yield* heavyWork(directory).pipe(
+          const now = yield* heavyWork(directory).pipe(
             Effect.map((work) => work.running),
-            Effect.orElseSucceed(() => []),
+            Effect.orElseSucceed((): HeavyWork["running"] => []),
           )
-          const holders = running.flatMap((job) =>
-            job === undefined
-              ? []
-              : [`${job.command} (${basename(job.folder)}, ${minutesSince(job.since)} min)`],
-          )
+          const holders = now.flatMap((job) => (job === undefined ? [] : [describedHolder(job)]))
           yield* (options.onWait ?? (() => Effect.void))(
             [
-              `waiting for a heavy-check slot: ${running.length} of ${slots} in use on ${reading.cores} cores`,
+              `waiting for a heavy-check slot: ${now.length} of ${slots} in use on ${reading.cores} cores`,
               ...(holders.length === 0 ? [] : [`running: ${holders.join(", ")}`]),
-              ...(ahead === 0 ? [] : [`${ahead} ahead in line`]),
+              ...(ahead.length === 0 ? [] : [`${ahead.length} ahead in line`]),
+              "light work needs no slot and can go on meanwhile",
             ].join("; "),
           )
         }
@@ -529,6 +766,9 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
     return yield* attempts.pipe(
       Effect.raceFirst(heartbeat(placeFile)),
       Effect.ensuring(Effect.ignore(unlinked(placeFile))),
+      Effect.ensuring(
+        kept === undefined ? Effect.void : Effect.ignore(unlinked(join(directory, kept.name))),
+      ),
       Effect.ensuring(watching.close),
     )
   })

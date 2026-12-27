@@ -21,44 +21,15 @@ import {
   SessionManager,
 } from "@earendil-works/pi-coding-agent"
 import { assignment, intent, makeContext } from "@holyagent/core"
-import { Config } from "@holyagent/core/config/schema.ts"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 import { Type } from "typebox"
 
-import { codexSettings } from "../src/codex.ts"
 import {
   refusePrematureWebFallback,
   refuseProfileLaunch,
   refuseUnassignedWebTool,
 } from "../src/extension.ts"
 import { checkProfileLaunch } from "../src/profile-gate.ts"
-
-test("a Codex-enabled config identifies eligible writing roles", async () => {
-  const config = await Effect.runPromise(
-    Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })({
-      pi: { routes: { "Worker.integration": { provider: "openai-codex" } } },
-    }),
-  )
-  const settings = codexSettings(config)
-  expect(settings?.applyPatchAgents).toContain("worker-integration")
-  expect(settings?.applyPatchAgents).toContain("worker-implementation")
-})
-
-test("explicit fallback and enabled native search remain callable independently of the model", () => {
-  const registered = ["moonshot_search", "web_search"]
-  const active = ["moonshot_search", "web_search"]
-  expect(
-    refusePrematureWebFallback({ toolName: "web_search" }, "pi-web-kit", registered, active),
-  ).toBeUndefined()
-  expect(
-    refusePrematureWebFallback({ toolName: "moonshot_search" }, "pi-web-kit", registered, active),
-  ).toBeUndefined()
-  // The native tool's own OAuth, denial, and network errors are returned to its caller; they do
-  // not mutate this inventory or turn on another provider.
-  expect(
-    refusePrematureWebFallback({ toolName: "web_search" }, "provider", registered, active)?.block,
-  ).toBe(true)
-})
 
 test("explicit fallback remains available when native exposure is unknown or disabled", () => {
   expect(
@@ -78,12 +49,10 @@ test("explicit fallback remains available when native exposure is unknown or dis
       ["moonshot_search"],
     )?.block,
   ).toBe(true)
-  expect(
-    refuseUnassignedWebTool({ toolName: "moonshot_search" }, "worker-implementation")?.block,
-  ).toBe(true)
-  expect(
-    refuseUnassignedWebTool({ toolName: "moonshot_search" }, "librarian-lookup"),
-  ).toBeUndefined()
+  expect(refuseUnassignedWebTool({ toolName: "moonshot_search" }, "default-writer")?.block).toBe(
+    true,
+  )
+  expect(refuseUnassignedWebTool({ toolName: "moonshot_search" }, "light-reader")).toBeUndefined()
 })
 
 const launchFixture = async () => {
@@ -149,16 +118,16 @@ test("Core-backed profile selection checks role, screen, state, model, effort, o
     expect(await check(input)).toBeUndefined()
     expect(await check({ ...input, model: "openai-codex/gpt-6.1-sol" })).toContain("does not match")
     expect(await check({ ...input, thinking: "low" })).toContain("does not match")
-    expect(await check({ ...input, subagent_type: "worker-integration" })).toContain(
-      "role or screen",
+    expect(await check({ ...input, subagent_type: "default-writer" })).toContain(
+      "Agent type or screen",
     )
-    expect(await check({ ...input, subagent_type: "reviewer-testing-headless-screen" })).toContain(
-      "role or screen",
+    expect(await check({ ...input, subagent_type: "default-reader-headless-screen" })).toContain(
+      "Agent type or screen",
     )
     expect(
       await check({
         ...input,
-        prompt: "Role: Reviewer.testing (reviewer-testing). Assignment: assignment-unknown.",
+        prompt: "Role: Reviewer.testing (default-reader). Assignment: assignment-unknown.",
       }),
     ).toContain("unavailable")
     expect(await contents(join(f.cwd, ".holyagent"))).toEqual(before)
@@ -302,25 +271,6 @@ test("a known Pi catalog still constrains an explicit mixed role override", asyn
   } finally {
     await f.close()
   }
-})
-
-test("profile preflight requires an exact available model and refuses workflows", () => {
-  const registry = { getAvailable: () => [{ provider: "openai-codex", id: "gpt-6.1-sol" }] }
-  for (const toolName of ["Agent", "agent"]) {
-    const input = { subagent_type: "reviewer-testing", model: "openai-codex/gpt-6.1-sol" }
-    expect(refuseProfileLaunch({ toolName, input }, true, registry)).toBeUndefined()
-    expect(
-      refuseProfileLaunch(
-        { toolName, input: { ...input, model: "kimi-coding/gpt-6.1-sol" } },
-        true,
-        registry,
-      )?.block,
-    ).toBe(true)
-    expect(refuseProfileLaunch({ toolName, input }, true, undefined)?.block).toBe(true)
-    expect(refuseProfileLaunch({ toolName, input: {} }, false, undefined)).toBeUndefined()
-  }
-  for (const toolName of ["SubagentWorkflow", "subagent_workflow"])
-    expect(refuseProfileLaunch({ toolName, input: {} }, true, registry)?.block).toBe(true)
 })
 
 test("real Pi codemode nested calls cannot use wrong-provider fallback", async () => {

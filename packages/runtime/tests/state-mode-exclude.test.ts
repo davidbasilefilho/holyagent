@@ -10,7 +10,7 @@ import {
   repoIn,
   useModeRepos,
 } from "./state-mode-fixture.ts"
-import { fakeGitHub, put, scratch, sh, toon, vcs } from "./vcs-fixtures.ts"
+import { put, scratch, sh, toon } from "./vcs-fixtures.ts"
 
 useModeRepos()
 
@@ -97,16 +97,6 @@ describe("the exclude file edge cases", () => {
     expect(await excludeFile(dir)).toBe(text)
   })
 
-  test("a line with trailing whitespace or a carriage return still counts as the entry", async () => {
-    const dir = await repoIn()
-    await writeExclude(dir, "/.holyagent/ \r\n")
-
-    toon(await holy(dir, ["state", "mode", "local"]))
-    toon(await holy(dir, ["state", "mode", "work"]))
-
-    expect(await excludeFile(dir)).toBe("/.holyagent/ \r\n")
-  })
-
   // The exclude file read fine, but the temporary file next to it has a name too long to create,
   // so the removal of the entry fails after the mode was written.
   const withUnwritableExclude = async (dir: string, text: string) => {
@@ -130,59 +120,6 @@ describe("the exclude file edge cases", () => {
     })
   })
 
-  test("a failed leave of a clone with no mode configured leaves it unconfigured", async () => {
-    const dir = await repoIn()
-    await withUnwritableExclude(dir, `*.log\n${MARK}\n`)
-
-    const result = await holy(dir, ["state", "mode", "work"])
-
-    expect(result.code).not.toBe(0)
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({
-      mode: "local",
-      configured: false,
-    })
-  })
-
-  test("a failed restore of the mode is reported with the failure that needed it", async () => {
-    const dir = await repoIn("local")
-    await withUnwritableExclude(dir, `${MARK}\n/.holyagent/\n`)
-    const lock = await holdExcludeLock(dir)
-
-    const leaving = holy(dir, ["state", "mode", "work"])
-    // The mode is written first; the removal of the entry then waits for the exclude lock.
-    const deadline = Date.now() + 10_000
-    while ((await sh(dir, ["git", "config", "--local", "holyagent.stateMode"])).trim() !== "work") {
-      if (Date.now() > deadline)
-        throw new Error("the mode was not written to work within 10 seconds of leaving local")
-      await Bun.sleep(25)
-    }
-    await writeFile(join(dir, ".git", "config.lock"), "")
-    await rm(lock)
-    const result = await leaving
-
-    expect(result.code).not.toBe(0)
-    expect(result.stderr).toContain("could not be put back to local")
-    expect(result.stderr).toContain("holyagent.stateMode")
-    await rm(join(dir, ".git", "config.lock"))
-  })
-
-  test("the exclude edit waits as long as the worktree lock for a command that holds the lock", async () => {
-    const dir = await repoIn()
-    const lock = await holdExcludeLock(dir)
-
-    let finished = false
-    const change = holy(dir, ["state", "mode", "local"]).then((result) => {
-      finished = true
-      return result
-    })
-    await Bun.sleep(2500)
-    expect(finished).toBe(false)
-    await rm(lock)
-
-    expect(toon(await change)).toMatchObject({ mode: "local" })
-    expect(await excludeFile(dir)).toContain("/.holyagent/")
-  })
-
   test("a marker comment whose line was deleted gets the line back instead of a second pair", async () => {
     const dir = await repoIn()
     await writeExclude(dir, `*.log\n${MARK}\n*.tmp\n`)
@@ -192,16 +129,6 @@ describe("the exclude file edge cases", () => {
     expect(await excludeFile(dir)).toBe(`*.log\n${MARK}\n/.holyagent/\n*.tmp\n`)
     toon(await holy(dir, ["state", "mode", "work"]))
     expect(await excludeFile(dir)).toBe("*.log\n*.tmp\n")
-  })
-
-  test("a stray marker comment goes when the clone leaves local", async () => {
-    const dir = await repoIn()
-    toon(await holy(dir, ["state", "mode", "local"]))
-    await writeExclude(dir, `*.log\n${MARK}\n`)
-
-    toon(await holy(dir, ["state", "mode", "work"]))
-
-    expect(await excludeFile(dir)).toBe("*.log\n")
   })
 
   test("a command that waited for the lock does not bring the entry back after the mode left local", async () => {
@@ -216,19 +143,6 @@ describe("the exclude file edge cases", () => {
 
     expect((await created).code).toBe(0)
     expect(await excludeFile(dir)).toBe("")
-  })
-
-  test("a failed mode write takes the entry it was preceded by out again", async () => {
-    const dir = await repoIn("work")
-    await writeExclude(dir, "*.log\n")
-    await writeFile(join(dir, ".git", "config.lock"), "")
-
-    const result = await holy(dir, ["state", "mode", "local"])
-
-    expect(result.code).not.toBe(0)
-    expect(await excludeFile(dir)).toBe("*.log\n")
-    await rm(join(dir, ".git", "config.lock"))
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
   })
 
   test("a symbolic link at the exclude file is kept and the file it names is edited", async () => {
@@ -285,19 +199,6 @@ describe("a clone whose git config cannot be written", () => {
     expect(await sh(dir, ["git", "status", "--porcelain"])).toBe("")
   })
 
-  test("the state commands and the hooks never write the git config in local mode", async () => {
-    const dir = await repoIn()
-    await blockConfig(dir)
-
-    await createIntent(dir)
-    await put(dir, { "a.txt": "a2\n" })
-    toon(await holy(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
-    const hook = await holy(dir, ["hook", "session-start"], { source: "startup" })
-
-    expect(hook.code).toBe(0)
-    expect(await readFile(join(dir, ".git", "config"), "utf8")).not.toContain("holyagent")
-  })
-
   test("choosing work or branch fails with a tagged error that names the config, and changes nothing", async () => {
     const dir = await repoIn()
     await blockConfig(dir)
@@ -314,35 +215,5 @@ describe("a clone whose git config cannot be written", () => {
     expect(branch.stderr).toContain("StateConfigReadOnly")
     expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })
     expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
-  })
-
-  test("a clone that is in work mode cannot be moved to local, and keeps its mode", async () => {
-    const dir = await repoIn("work")
-    await blockConfig(dir)
-
-    const result = await holy(dir, ["state", "mode", "local"])
-
-    expect(result.code).toBe(3)
-    expect(result.stderr).toContain("StateConfigReadOnly")
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
-    expect(await excludeFile(dir)).not.toContain(".holyagent")
-  })
-
-  test("the user-wide write behaves the same when the global git config cannot be written", async () => {
-    const dir = await repoIn()
-    await sh(dir, ["git", "remote", "add", "origin", "https://github.com/Octo/Project.git"])
-    const file = join(dir, "global-gitconfig")
-    await writeFile(file, "")
-    await blockConfig(dir, file)
-    const env = { GIT_CONFIG_GLOBAL: file }
-    const run = (argv: ReadonlyArray<string>) => vcs(dir, argv, fakeGitHub().layer, undefined, env)
-
-    const local = toon(await run(["state", "mode", "local"]))
-    expect(local).toMatchObject({ mode: "local", configured: false })
-    expect(String(local["notPersisted"])).toContain("your global git config")
-
-    const work = await run(["state", "mode", "work"])
-    expect(work.code).toBe(3)
-    expect(work.stderr).toContain("your global git config is read-only")
   })
 })

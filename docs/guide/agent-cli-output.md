@@ -136,7 +136,7 @@ holyagent-cli intent update --assumption 'no cold starts'
 
 On `intent update`, `--criterion` always adds one. `--edit-criterion 'c1=<new text>'` replaces the text. With only a marker, as above, it changes the kind, threshold or stretch and leaves the text alone. An edit that changes nothing is refused.
 
-Changing the criteria changes what the work is for, so it needs `--material`. It starts a new revision, makes open work stale and clears the baseline. Without the flag you get `CriterionLocked` when you touch a user's criterion and `CriteriaChangeNotMaterial` for any other change.
+Changing the criteria changes what the work is for, so it needs `--material`. It starts a new revision, makes open work stale and clears the baseline when the text or the kind of a criterion changes, since it no longer measures the same thing. A new criterion, a removed one or another target keeps it. Without the flag you get `CriterionLocked` when you touch a user's criterion and `CriteriaChangeNotMaterial` for any other change.
 
 Assumptions are added without `--material`, and the baseline stays.
 
@@ -190,13 +190,16 @@ On `intent update` the lists are `requirement` and `assumption`. On `assignment 
 
 An Assignment can be edited while it is Ready, its `--objective` and `--role` included. Once it is Running or finished, or when it was planned for an older revision of the Intent, `assignment update` exits 3. Some fields never change, such as `--id`, `--slug`, `--state`, `--role-task` and `--acceptance`. Passing one exits 2 with the reason. [state.md](state.md#editing-records) has the full rules.
 
-### Share the state with other machines
+### Choose and sync the state mode
 
 ```sh
+holyagent-cli state mode --choose
 holyagent-cli state sync
 ```
 
-This fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
+`state mode` reads the mode and its `source`, `state mode <branch|work|local>` sets it (`--scope clone` for this clone only), and `state mode --choose` runs the ordered checks on an unset repository in one call: it records the mode when a signal settles it (`local` for an unowned repository without tracked state, `branch` when `origin` holds the state branch, `work` when `.holyagent/` is tracked), or changes nothing and prints what to check (`CONTRIBUTING*`, `AGENTS.md`, `CLAUDE.md`) and ask.
+
+`holyagent-cli state sync` fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
 
 It never forces. A rejected push, histories that conflict or a missing `origin` exits 3 with the cause. A network failure exits 4. In `work` and `local` mode there is nothing to carry, so it says so and exits 0.
 
@@ -282,7 +285,7 @@ You do not normally set it. Claude's copy always answers as `claude`. The copy t
 
 Codex differs in these ways:
 
-- **Launching.** `assignment dispatch` prints a profile name such as `holyagent-worker-implementation`, to pass as `agent_type` to `spawn_agent`. It prints no model or effort, because the profile fixes both. `setup codex` writes that profile as `agents/<name>.toml` in the Codex home. The prompt tells the specialist to read its brief with the shell.
+- **Launching.** `assignment dispatch` prints a profile name such as `holyagent-default-writer`, to pass as `agent_type` to `spawn_agent`. It prints no model or effort, because the profile fixes both. `setup codex` writes that profile as `agents/<name>.toml` in the Codex home. In a home that only has the profiles of an earlier version, one per role, it prints the old name and a `note` that says to run setup again. The prompt tells the specialist to read its brief with the shell.
 - **Recording.** `assignment record` takes the id that `spawn_agent` returns, and refuses the forms for workflows.
 - **Checking.** `reconcile` confirms that an agent is gone with `wait_agent` or its transcript.
 - **No workflows.** Codex has no workflow tool, so `plan` starts specialists directly, whatever `HOLYAGENT_WORKFLOWS` or Claude's settings say.

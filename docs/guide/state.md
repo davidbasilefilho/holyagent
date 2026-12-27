@@ -44,7 +44,7 @@ Some fields belong to other commands, and an edit that names one is refused with
 
 ### When an Assignment can still change
 
-Only a Ready Assignment can be edited, under an open Intent and planned against its current revision. Once dispatched, it is the brief its agent holds and what its result is judged by. Editing a Running or finished one fails with `InvalidTransition` (exit 3); stop it and plan a follow-up with `followUpOf`.
+Only a Ready Assignment can be edited, under an open Intent and planned against its current revision. Once dispatched, it is the brief its agent holds and what its result is judged by. Editing a Running one fails with `InvalidTransition` (exit 3); stop it and plan a follow-up with `followUpOf`. In a finished one you can only change the wording, with `--objective`, `--replace-scope` and `--replace-constraint`, for example when a record quotes someone or holds something private.
 
 An edited Assignment must still be a valid one. A writer needs an ownership path or an operational one, criteria and evidence labels are unique, there is at least one criterion, everything it refers to exists in the Intent, and it cannot depend on itself, directly or in a circle. A closed Intent cannot be updated, and a change to its goal criteria counts as material.
 
@@ -64,7 +64,7 @@ An Assignment records this in two parts.
 
 **`specialist`** is the launch as it ran: the agent id, the `tier` and `kind` of the base agent when the launch named it, the `model` and the `effort`. When the launch passed no model or effort, you see the agent's default. It also keeps the `dispatchedTier` that dispatch suggested and, when the launch went above it, the `raiseReason` that `assignment raise` recorded.
 
-On Pi and Codex the record also names the `host`, and the model and effort are that host's own, such as `openai-codex/gpt-6.3-astra` at `xhigh`. They come from the launch. Failing that, Pi uses the dispatched route or the `pi.routes` row, and Codex uses the role's installed profile, `agents/holyagent-<agent>.toml`.
+On Pi and Codex the record also names the `host`, and the model and effort are that host's own, such as `openai-codex/gpt-6.3-astra` at `xhigh`. They come from the launch. Failing that, Pi uses the dispatched route or the `pi.routes` row, and Codex uses the installed profile of the agent, `agents/holyagent-<agent>.toml`.
 
 You see `unknown` when nothing says what ran: when `pi.enable` is false, when there is no readable profile, or in a record from before these fields existed. An older Codex record whose agent id has an unusual form may still show a Claude model name.
 
