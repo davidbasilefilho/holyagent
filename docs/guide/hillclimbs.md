@@ -10,7 +10,7 @@ holyagent-cli hillclimb start faster-build            # start a run
 
 A saved hillclimb is a template. `start` makes a run from it, which is an ordinary Intent (HolyAgent's record of what you asked for), and a generated skill tells the model how to loop.
 
-This repository has two, and both stop when the maintainer approves a result:
+This repository has two. In both, each measured goal has a target and a stretch, and the maintainer approves the result:
 
 - **The frontend benchmark**, in [`benchmark/hillclimb.md`](../../benchmark/hillclimb.md). It runs a round, judges it blind, fixes HolyAgent's instructions where the judge found problems, and runs the next round ([benchmark](../maintain/benchmark.md), [more below](#the-benchmark-hillclimb)).
 - **The instructions loop**, in [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md). It changes the instructions and measures the change against the base commit in a registered, blinded ablation, and prunes only by the registered rule ([ablation](../maintain/ablation.md)).
@@ -184,6 +184,12 @@ Save it with `holyagent-cli hillclimb save --from benchmark/hillclimb.md`, and a
 | `mise run benchmark -- view`    | The maintainer's side-by-side look |
 | `mise run verify`               | The change to the instructions     |
 
-The maintainer set two criteria. First, a judge who does not know which run is which, and did not write the changes, gives HolyAgent's runs a higher mean than the baseline's. The scale is 0 to 1000 on the `web-v1` rubric (`scripts/benchmark/rubrics/web-v1.ts`), where the reference sites anchor about 800, and the scores are in each round's `judge/scores.json`. Second, the maintainer approves the round's result.
+Each measured goal has a target, which has to be met, and a stretch to try for after it:
+
+- **The gap.** A judge who does not know which run is which, and did not write the changes, scores HolyAgent's runs above the baseline's.
+- **The weak spots.** HolyAgent's Layout and its worst design of the round reach the level of the reference sites, which sit near 800 of 1000.
+- **The maintainer** approves the round's result. No score replaces that.
+
+Before a new round, the judge also has to agree better with the maintainer's own scores. The rubric and the other versions in use are in [`scripts/benchmark/types/web/spec.ts`](../../scripts/benchmark/types/web/spec.ts), and the scores are in each round's `judge/scores.json`.
 
 Tries are recorded under `benchmark/rounds`, next to the benchmark's other results.
