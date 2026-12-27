@@ -98,7 +98,7 @@ const EXISTING_COVERAGE = {
     },
     "R-TURN": {
       section: "root/task-list.md",
-      phrase: "Fix a bug, warning or stale local state you meet",
+      phrase: "Fix what you meet broken",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
@@ -139,7 +139,7 @@ const EXISTING_COVERAGE = {
     },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate when the work splits into independent pieces",
+      phrase: "Delegate where a specialist does it better or cheaper than you",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
@@ -295,7 +295,7 @@ const EXISTING_COVERAGE = {
     },
     "R-RT": {
       section: "skills/methods/references/code-review.md",
-      phrase: "Map each acceptance criterion",
+      phrase: "Ask which break of the changed behavior would matter",
     },
     "R-RV": {
       section: "skills/methods/references/visual.md",
@@ -498,7 +498,7 @@ const EXISTING_COVERAGE = {
     },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate when the work splits into independent pieces",
+      phrase: "Delegate where a specialist does it better or cheaper than you",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
@@ -533,7 +533,7 @@ const EXISTING_COVERAGE = {
     },
     "R-TURN": {
       section: "root/task-list.md",
-      phrase: "Fix a bug, warning or stale local state you meet",
+      phrase: "Fix what you meet broken",
     },
     "R-DECIDE": {
       section: "root/task-list.md",
@@ -658,7 +658,7 @@ const EXISTING_COVERAGE = {
     },
     "R-RT": {
       section: "skills/methods/references/code-review.md",
-      phrase: "Map each acceptance criterion",
+      phrase: "Ask which break of the changed behavior would matter",
     },
     "R-RV": {
       section: "skills/methods/references/visual.md",
@@ -856,7 +856,7 @@ const EXISTING_COVERAGE = {
     },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate when the work splits into independent pieces",
+      phrase: "Delegate where a specialist does it better or cheaper than you",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
@@ -891,7 +891,7 @@ const EXISTING_COVERAGE = {
     },
     "R-TURN": {
       section: "root/task-list.md",
-      phrase: "Fix a bug, warning or stale local state you meet",
+      phrase: "Fix what you meet broken",
     },
     "R-DECIDE": {
       section: "root/task-list.md",
@@ -1016,7 +1016,7 @@ const EXISTING_COVERAGE = {
     },
     "R-RT": {
       section: "skills/methods/references/code-review.md",
-      phrase: "Map each acceptance criterion",
+      phrase: "Ask which break of the changed behavior would matter",
     },
     "R-RV": {
       section: "skills/methods/references/visual.md",
@@ -1349,16 +1349,15 @@ const QUALITY_AXES_COVERAGE = {
   },
   "R-DESIGN-DIALOG-FIT": {
     section: "design-core/core.md",
-    phrase: "Controls inside a dialog or popover fit inside it at every width",
+    phrase: "Controls fit inside whatever holds them",
   },
   "R-DESIGN-MARKER-CLEAR": {
     section: "design-core/core.md",
-    phrase: "A marker or badge never covers the label beneath it",
+    phrase: "Nothing laid over the content",
   },
   "R-DESIGN-ONE-COMPONENT": {
     section: "design-core/core.md",
-    phrase:
-      "Tables, lists, form fields and controls of the same kind share one component and one style",
+    phrase: "and any other) share one component and one style",
   },
   "R-DESIGN-STATES": {
     section: "design-core/core.md",
@@ -1462,7 +1461,7 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     "R-WEB-PHONE-CHROME": {
       section,
       phrase:
-        "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content",
+        "fixed and sticky chrome (bars, trays, floating buttons) together leave most of it to content",
     },
     "R-WEB-VERTICAL-SPACE": {
       section,
@@ -1524,7 +1523,7 @@ const DESIGN_UX = (() => {
   })
   const scope = "covers UX (task flow, friction and steps) as well as UI"
   const states = "drawn inside the control's bounds"
-  const shared = "along the edges and baselines that elements share"
+  const shared = "wherever elements share an edge or a baseline"
   const oneStep = "sits where it is used and takes one step"
   const pointer = "opens the same actions at the pointer"
   return {
@@ -1534,7 +1533,10 @@ const DESIGN_UX = (() => {
     "R-WEB-DIRECT-TOGGLE": skill("web", "changes state directly on each press"),
     "R-WEB-CONTEXT-MENU": skill("web", pointer),
     "R-WEB-ONE-STEP": skill("web", oneStep),
-    "R-WEB-BUILD-TIME": skill("web", "reads the clock in the browser, after it loads"),
+    "R-WEB-BUILD-TIME": skill(
+      "web",
+      "works out in the browser, after it loads, whatever depends on the visit",
+    ),
     "R-DESKTOP-UX-SCOPE": skill("desktop", scope),
     "R-DESKTOP-CONTROL-STATES": skill("desktop", states),
     "R-DESKTOP-ALIGNMENT": skill("desktop", shared),
@@ -1549,7 +1551,7 @@ const DESIGN_UX = (() => {
     "R-MOBILE-ONE-STEP": skill("mobile", oneStep),
     "R-MOBILE-CAPTURE-FRAMES": skill("mobile", "before and after one tap"),
     "R-TUI-UX-SCOPE": skill("tui", scope),
-    "R-TUI-ALIGNMENT": skill("tui", "along the edges that elements share"),
+    "R-TUI-ALIGNMENT": skill("tui", "along every edge that elements share"),
     "R-TUI-DIRECT-TOGGLE": skill("tui", "changes state directly on each press of its key"),
     "R-TUI-ONE-STEP": skill("tui", "has its own key, shown in the key bar"),
     "R-TUI-CAPTURE-FRAMES": skill("tui", "before and after one press of its key"),
@@ -1664,7 +1666,10 @@ const T3_COVERAGE = {
     carriedBy: T3_FILE,
     phrase: "where they and HolyAgent's differ, follow these rules",
   },
-  "R-T3-SHOW": { carriedBy: T3_FILE, phrase: "a Markdown table does not take its place" },
+  "R-T3-SHOW": {
+    carriedBy: T3_FILE,
+    phrase: "An answer or a closing report normally comes with one",
+  },
   "R-T3-PR": { carriedBy: T3_FILE, phrase: "Make `link_pull_request` your next call" },
   "R-T3-WAIT": {
     carriedBy: T3_FILE,
@@ -1767,7 +1772,7 @@ const ORCHESTRATION_COVERAGE = {
   },
   "R-REPORT-MISSING": {
     section: "root/assignments.md",
-    phrase: "what could make it wrong",
+    phrase: "whatever could make it wrong",
   },
   "R-S-FINDING-BASIS": {
     section: "skills/methods/references/reviewing.md",
@@ -1808,6 +1813,10 @@ const ORCHESTRATION_COVERAGE = {
   "R-NO-FRICTION": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "Length, token and time budgets belong to the harness",
+  },
+  "R-RULE-PURPOSE": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "Say what a rule is for",
   },
   "R-INSTRUCTION-AUDIT": {
     section: "skills/instruction-writing/SKILL.md",
@@ -1879,7 +1888,7 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "select:AskUserQuestion" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate when the work splits into independent pieces",
+      phrase: "Delegate where a specialist does it better or cheaper than you",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
@@ -1920,11 +1929,11 @@ const REVISED: Readonly<
     },
     "R-INTENT-FIRST": {
       section: "root/version-control.md",
-      phrase: "before the first commit, push, PR or deploy of a piece of work",
+      phrase: "as soon as a piece of work has something to keep",
     },
     "R-RECORDS": {
       section: "root/version-control.md",
-      phrase: "Keep Intent and Assignment records current at the transitions another session needs",
+      phrase: "another session could take over at any moment",
     },
     "R-REMIND": {
       carriedBy: "packages/core/src/domain/reminder.ts",
@@ -1953,7 +1962,7 @@ const REVISED: Readonly<
     "R-TURN": { section: "root/task-list.md", phrase: "announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
-      phrase: "Fix a bug, warning or stale local state you meet",
+      phrase: "Fix what you meet broken",
     },
     "R-SOLVE": {
       section: "root/skills.md",
@@ -1987,7 +1996,7 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate when the work splits into independent pieces",
+      phrase: "Delegate where a specialist does it better or cheaper than you",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
@@ -2028,11 +2037,11 @@ const REVISED: Readonly<
     },
     "R-INTENT-FIRST": {
       section: "root/version-control.md",
-      phrase: "before the first commit, push, PR or deploy of a piece of work",
+      phrase: "as soon as a piece of work has something to keep",
     },
     "R-RECORDS": {
       section: "root/version-control.md",
-      phrase: "Keep Intent and Assignment records current at the transitions another session needs",
+      phrase: "another session could take over at any moment",
     },
     "R-REMIND": {
       carriedBy: "packages/core/src/domain/reminder.ts",
@@ -2057,7 +2066,7 @@ const REVISED: Readonly<
     "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
-      phrase: "Fix a bug, warning or stale local state you meet",
+      phrase: "Fix what you meet broken",
     },
     "R-SOLVE": {
       section: "root/task-list.md",
@@ -2085,7 +2094,7 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate when the work splits into independent pieces",
+      phrase: "Delegate where a specialist does it better or cheaper than you",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
@@ -2126,11 +2135,11 @@ const REVISED: Readonly<
     },
     "R-INTENT-FIRST": {
       section: "root/version-control.md",
-      phrase: "before the first commit, push, PR or deploy of a piece of work",
+      phrase: "as soon as a piece of work has something to keep",
     },
     "R-RECORDS": {
       section: "root/version-control.md",
-      phrase: "Keep Intent and Assignment records current at the transitions another session needs",
+      phrase: "another session could take over at any moment",
     },
     "R-REMIND": {
       carriedBy: "packages/core/src/domain/reminder.ts",
@@ -2155,7 +2164,7 @@ const REVISED: Readonly<
     "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
-      phrase: "Fix a bug, warning or stale local state you meet",
+      phrase: "Fix what you meet broken",
     },
     "R-SOLVE": {
       section: "root/task-list.md",
@@ -2187,7 +2196,7 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate when the work splits into independent pieces",
+      phrase: "Delegate where a specialist does it better or cheaper than you",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
@@ -2228,11 +2237,11 @@ const REVISED: Readonly<
     },
     "R-INTENT-FIRST": {
       section: "root/version-control.md",
-      phrase: "before the first commit, push, PR or deploy of a piece of work",
+      phrase: "as soon as a piece of work has something to keep",
     },
     "R-RECORDS": {
       section: "root/version-control.md",
-      phrase: "Keep Intent and Assignment records current at the transitions another session needs",
+      phrase: "another session could take over at any moment",
     },
     "R-REMIND": {
       carriedBy: "packages/core/src/domain/reminder.ts",
@@ -2257,7 +2266,7 @@ const REVISED: Readonly<
     "R-TURN": { section: "root/task-list.md", phrase: "Announcing a doable next step" },
     "R-TURN-FIX": {
       section: "root/task-list.md",
-      phrase: "Fix a bug, warning or stale local state you meet",
+      phrase: "Fix what you meet broken",
     },
     "R-SOLVE": {
       section: "root/task-list.md",
@@ -2399,7 +2408,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CATCHUP-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase: "Use when the user asks to catch up on, resume or check in on earlier work",
+    phrase: "Use when the user comes back to earlier work",
   },
   "R-CATCHUP-BATCH": {
     section: "skills/catch-up/SKILL.md",
@@ -2439,7 +2448,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-DESTRUCTIVE-GIT": {
     section: "root/version-control.md",
-    phrase: "Destructive Git (a hard reset, a forced clean",
+    phrase: "Git that can lose work or history",
   },
   "R-EVIDENCE": {
     section: "skills/orchestration/SKILL.md",
@@ -2532,7 +2541,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-RELAYED": {
     section: "root/asking.md",
-    phrase: "reach you through another agent",
+    phrase: "whatever agent or record passes them on",
   },
   "R-REPORT": {
     section: "skills/orchestration/SKILL.md",
@@ -2596,7 +2605,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-TEST-PROJECT": {
     section: "specialist/merge-ready.md",
-    phrase: "The project decides first: give a change the tests its maintainers expect",
+    phrase: "The project decides first: give a change the tests its maintainers ask for",
   },
   "R-TEST-NEED": {
     section: "specialist/merge-ready.md",
@@ -2612,7 +2621,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-ROOT-TESTS": {
     section: "root/assignments.md",
-    phrase: "Tests follow the project first",
+    phrase: "A test is there to catch a break that would matter",
   },
   "R-TEST-PLACE": {
     section: "specialist/merge-ready.md",
@@ -2641,8 +2650,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-VCS-SKILL-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase:
-      "Use before creating a branch or worktree, committing, pushing, opening or updating a pull request, merging, or planning a stack",
+    phrase: "Use before any step that changes a branch, a worktree, the commits or a pull request",
   },
   "R-WORKFLOW": {
     section: "skills/orchestration/references/workflow-scripts.md",

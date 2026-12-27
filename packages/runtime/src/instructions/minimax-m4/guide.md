@@ -61,6 +61,7 @@ MiniMax gives no prompt-writing advice for M4, so the prompt style of this famil
 - H10: Run independent tool calls together so one failure leaves the other results visible (K34).
 - H11: Treat truncated output as not final (K33).
 - H12: State the reader and shape in place of a size count, and phrase a conflict-avoidance rule or a repeated warning once, as the step to take at the point of action (K7 and the maintainer's observation that a model told to stay under a limit, or to avoid conflicts, rehearses the worry while it works).
+- H13: Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE).
 
 ## Where thinking and tool rules live
 

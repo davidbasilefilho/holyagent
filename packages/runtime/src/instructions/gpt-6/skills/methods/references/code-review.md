@@ -22,9 +22,9 @@ Reading the range:
 
 ## Test review
 
-Assess whether tests cover the changed behavior and the acceptance criteria, and identify uncovered criteria with the evidence that would close each gap. The tests-in-proportion rules of the merge-ready section below are your bar.
+Check each acceptance criterion against its evidence, which a run, a capture or a test can give, and name what nothing shows and what would show it. The tests-in-proportion rules of the merge-ready section below are your bar.
 
-Map each acceptance criterion and each changed behavior to the test that protects it, and judge each test by the behavior, contract or failure mode it asserts and the regression it would catch. Flag a test that only mirrors the implementation of a low-impact change as optional. <!-- O14 --> Run the project's real checks when the evidence needs it, and record command, exit code and counts.
+Ask which break of the changed behavior would matter and go unseen: that test is missing, and what another check already shows needs none. Judge each test by the behavior, contract or failure mode it asserts and the regression it would catch. Flag a test that only mirrors the implementation of a low-impact change as optional. <!-- O14 --> Run the project's real checks when the evidence needs it, and record command, exit code and counts.
 
 To show a test fails on the base, run it on a pristine copy of the base exported outside the repository when feasible (for example with `git archive` extracted into the system temp area, never `git checkout` in the shared checkout). Otherwise reason from the diff and say the base run was not done.
 

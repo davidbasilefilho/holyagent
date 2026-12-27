@@ -9,7 +9,7 @@ This skill reads where earlier work stands, decides whether it still matters, an
 
 ## Does it still matter?
 
-Decide from the repository and the host, not from memory of the task. `holyagent-cli intent show` lists the branches and pull requests this Intent recorded; start there, and fetch before reading any branch. The work has stopped mattering when any of these holds:
+Decide from the repository and the host, not from memory of the task, whether finishing the work would still change anything. The signs below are the usual ones that it would not; tell the user of any other one, with its evidence, and let them decide. `holyagent-cli intent show` lists the branches and pull requests this Intent recorded; start there, and fetch before reading any branch. The work has stopped mattering when any of these holds:
 
 - Its own pull request is merged or closed (`gh pr view <number> --json state,mergedAt,closedAt`).
 - The problem is already fixed on the default branch: the commits or the behavior the task set out to produce are there, and the check that showed the problem now passes.

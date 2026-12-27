@@ -239,7 +239,7 @@ A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It
 
 A model picks a skill by its description, so read that as carefully as the skill. Descriptions are in `packages/runtime/src/instructions/skill-catalog.ts`, one source for every host. A good one says what the skill does and when to choose it, and sets it apart from a neighbor it could be confused with. Keep the procedure in the skill's body.
 
-After a change, build and compare the description in the packages of each host. The tests check that the text arrives, not that a model picks the right skill. To see that, try the description on the smallest model that will read it: a few requests that should load the skill, and a few close ones that should not.
+After a change, build and compare the description in the packages of each host. The tests check that the text arrives, not that a model picks the right skill.
 
 ### Write a skill
 

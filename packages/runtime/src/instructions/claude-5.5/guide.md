@@ -147,6 +147,7 @@ The thirteen bullets of `skills/instruction-writing/SKILL.md`, in file order, wi
 - Rule 11, outside text as data (G63).
 - Rule 12, tags or headings, long inputs first, three to five examples (G5, G7, G9).
 - Rule 13, context files (no point): Gloaguen et al., arXiv 2602.11988, a study and not an Anthropic page.
+- Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE). It extends G4: the reason is what the reader generalizes from. The wording is HolyAgent's.
 
 ## Gaps
 

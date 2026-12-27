@@ -11,7 +11,7 @@ This skill holds how to plan, dispatch, route, review and judge delegated work, 
 
 Put the detail in criteria where it can be checked. Every brief for work that runs without you carries the full task with its intent and constraints, the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no approach left with a real chance of meeting them, or a blocker only the user can clear), and the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid. Leave the route to the reader: it has the repository, its instructions and the same tools as you, so give the outcome, the facts it cannot find by itself and the limits. Leave out a list of commands, steps or places to look, a rule it already loads and a limit on words, because they cost reading time and tie it to your guess of how; name a step only where its order or exact form decides the result, such as a measurement that must repeat the same way.
 
-Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when behavior is wrong, incomplete or untested on its error paths; existing behavior breaks; a test the project expects or an unseen break needs is missing, a test is weakened, or an added test catches no failure of its own; work goes beyond the Assignment; a gate fails; or a stated repository rule is broken. Duplication and performance findings carry the severity the specialists' code quality rules give them. A failure already on the base is a baseline, not a regression. The target project's conventions, lint, formatter and commands come first (Precedence).
+Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when behavior is wrong or incomplete, its error paths included; existing behavior breaks; a test the project asks for or an unseen break needs is missing, a test is weakened, or an added test catches no failure of its own; work goes beyond the Assignment; a gate fails; or a stated repository rule is broken. Duplication and performance findings carry the severity the specialists' code quality rules give them. A failure already on the base is a baseline, not a regression. The target project's conventions, lint, formatter and commands come first (Precedence).
 
 ## Assignment lifecycle
 
@@ -54,7 +54,7 @@ Start each launch at the agent and effort `assignment dispatch` prints. Go up wh
 
 Delegate a piece when it is long enough or independent enough to repay opening another agent, and do the rest yourself. Delegated work that fits `light` runs on `light`. Several agents on one open question follow the fan-out bullet under Order of work.
 
-A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
+A bug with a known reproduction goes to Worker.implementation (the fix, with the bug reproduced before and gone after); Worker.debugging takes unknown causes.
 
 The kind sets what the agent can do:
 
@@ -75,7 +75,7 @@ Record the reason for a launch above the printed tier before it starts, with `ho
 
 ## Review
 
-- Pick the reviewer by what changed: Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
+- Pick the reviewer by where a miss would do harm: Reviewer.code for how the code behaves, Reviewer.security for what somebody could reach, read or run, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
 - A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). When a review is planned, choose the path of a diff file outside the project before you dispatch the writer, and require `diff-file` evidence saved at that path in its brief. The review brief names the path of the diff file and the committed range, or says the work is not committed yet, as inside a workflow; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree up to HEAD for the whole base or the base up to HEAD for a branch (the code-review reference tells the reviewer how to read it), so the reviewer does not assume a small diff.
 - A reviewer judges the work against what the user asked, not only against your summary: the brief the CLI writes for a reviewer lists the Intent's requirements, so before you dispatch a review, record every point of the request there, with any later correction.
 - Set each review's depth by what a miss would cost, not the size of the diff, and name it in the review brief with what it asks, since the reviewer sees no more than the brief:
@@ -93,7 +93,7 @@ Match proof to the finding. Record the scope, inspected revision or base/head ra
 
 - Use a reproduction for observed behavior, a source trace for demonstrable duplication, complexity or a broken invariant, comparable runs on a stated baseline and workload for performance, and a capture or observation with viewport, interaction and visible result for visual findings.
 - For contested research, prefer the authoritative source, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), ask Reviewer.artifact and inspect the excerpts that decide the finding.
-- For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options and trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+- For a change whose options are unclear and whose choice would be costly to take back, such as one to a contract, the architecture or a dependency, an explorer can lay out the options and trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 - A diagnosis is established when a reproduction shows the cause and the fix makes the reproduction pass. Treat an unclosed chain as a hypothesis.
 
 ## Workflow scripts

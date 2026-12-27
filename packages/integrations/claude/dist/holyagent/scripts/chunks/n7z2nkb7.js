@@ -203,7 +203,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./qycd12jw.js";
+} from "./pt6nwew3.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -295,7 +295,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./agnsmwsb.js";
+} from "./z1jc4764.js";
 import {
   HARNESSES,
   harnessOf,
@@ -6411,9 +6411,11 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
   for (const entry of entries)
     for (const key of ownerOf(entry.text, known)?.keys ?? [])
       exactlyNamed.add(key);
-  const candidates = assignment.criteria.map(({ text }) => ({ item: text, forms: forms(text) }));
+  const candidates = keys.map((key) => ({ item: key, forms: forms(key) }));
+  const [onlyLabel, ...moreLabels] = assignment.evidence;
   const byStartOrMeaning = (head) => {
-    const text = matchCriterion(head, candidates);
+    const headed = moreLabels.length === 0 && /^required evidence\b/i.test(head);
+    const text = headed ? onlyLabel : matchCriterion(head, candidates);
     return text === undefined || exactlyNamed.has(text) ? undefined : new Set([text]);
   };
   const unmatched = [];
@@ -10937,7 +10939,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./5wmbz832.js"));
+var setupCommands = () => promise(() => import("./nncyeva8.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
