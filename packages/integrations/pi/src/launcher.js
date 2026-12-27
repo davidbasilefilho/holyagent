@@ -105,18 +105,19 @@ export const launch = (surface) => {
       return runtimeFailure(
         `Without Bun, HolyAgent needs Node ${NODE_FLOOR.join(".")} or later, and this is Node ${process.versions.node}`,
       )
-    const child = spawn(attempt.program, attempt.argv, {
-      stdio: agent ? [hook ? "inherit" : "ignore", "pipe", "ignore"] : "inherit",
-      windowsHide: agent,
-    })
-    let failed = false
-    let wrote = false
+    // Before the bundle starts: a signal that came between the two would end the launcher alone.
     let stopped
     const stop = (signal) => {
       stopped = signal
       child.kill(signal)
     }
     for (const signal of SIGNALS) process.on(signal, stop)
+    const child = spawn(attempt.program, attempt.argv, {
+      stdio: agent ? [hook ? "inherit" : "ignore", "pipe", "ignore"] : "inherit",
+      windowsHide: agent,
+    })
+    let failed = false
+    let wrote = false
     child.stdout?.once("data", () => {
       wrote = true
     })
