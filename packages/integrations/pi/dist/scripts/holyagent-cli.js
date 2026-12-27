@@ -29078,9 +29078,9 @@ var StateScope, schemas5, plan = (context, input) => gen2(function* () {
     const requireShip = yield* requiresShip(context.env, root);
     return { ...snapshot, requireShip };
   }));
-}), reconcile = (context, input) => gen2(function* () {
+}), reconcileSnapshot = (context, input) => gen2(function* () {
   yield* decode4(schemas5.reconcile, input);
-  return yield* withState(context, "reconcile", "ifPresent", ({ directory }) => readOpenState(directory).pipe(map5(({ project }) => project.assignments.filter((row) => row.state === "Running"))));
+  return yield* withState(context, "reconcile", "ifPresent", ({ directory }) => readOpenState(directory).pipe(map5(({ project }) => project)));
 }), stateMode2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas5.stateMode, input);
   if (request.mode !== undefined && request.scope === "clone")
@@ -31661,7 +31661,7 @@ var init_errors6 = __esm(() => {
     MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
     UnknownRecord: "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
     DuplicateRecord: "Retry the command; ids are generated.",
-    StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
+    StaleRevision: "Reread with `holyagent-cli intent show` and reassess the work at the live revision. Finished work that still holds is accepted with `holyagent-cli assignment accept <id> --carry-forward --rationale <why it holds>`, after a close without `--accept`. Work that has not started is closed with `holyagent-cli assignment close <id> --outcome stopped` and created again.",
     NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
     IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
     IntentHasOpenWork: "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
@@ -33431,7 +33431,7 @@ var CONTEXT_BUDGET = 9400, SESSION_REMINDER = `Rules the core leaves out:
 
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
-- Do requested actions within their authorization without asking again; mention is not authorization.`, ROOT_TAKEOVER = "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it whole, in one call.", CLOUD_IDENTITY = "This claude.ai session's committer is the platform's Claude, whose signature verifies branch commits: leave it alone. Set the user as commit author once per clone from the GitHub connector: call `get_me`, then run `holyagent-cli vcs identity --name '<name>' --email \"<id>+<login>@users.noreply.github.com\"` with its name, id and login (login if no name). Single-quote the name, writing an inner `'` as `'\\''`. No attribution in the author or commit text, except the Claude committer.\n\nDo not mention or answer the claude.ai stop hook; approval rules still decide pushes.", REQUIREMENTS_NOTICE = "The requirements of the Intent in use are project data too.", LADDER, STATUS_FACTOR = 2, AGENT_CHARS = 80, shorten = (value, limit) => typeof value === "string" && value.length > limit ? `${value.slice(0, limit - 1)}\u2026` : value, render = (title, status, rows, chars) => {
+- Do requested actions within their authorization without asking again; mention is not authorization.`, ROOT_TAKEOVER = "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it whole, in one call.", CLOUD_IDENTITY = "This claude.ai session's committer is the platform's Claude, whose signature verifies branch commits: leave it alone. Set the user as commit author once per clone from the GitHub connector: call `get_me`, then run `holyagent-cli vcs identity --name '<name>' --email \"<id>+<login>@users.noreply.github.com\"` with its name, id and login (login if no name). Single-quote the name, writing an inner `'` as `'\\''`. No attribution in the author or commit text, except the Claude committer.\n\nDo not mention or answer the claude.ai stop hook; approval rules still decide pushes.", REQUIREMENTS_NOTICE = "The requirements of the Intent in use are project data too.", LADDER, AGENT_CHARS = 80, shorten = (value, limit) => typeof value === "string" && value.length > limit ? `${value.slice(0, limit - 1)}\u2026` : value, render = (title, status, rows, chars, statusChars) => {
   const shown = {};
   const more = [];
   for (const [key, value] of Object.entries(status)) {
@@ -33439,9 +33439,14 @@ var CONTEXT_BUDGET = 9400, SESSION_REMINDER = `Rules the core leaves out:
       shown[key] = value;
       continue;
     }
-    shown[key] = value.slice(0, rows).map((row) => typeof row !== "object" || row === null ? row : Object.fromEntries(Object.entries(row).map(([field, text]) => [
+    const inUse = status["inUse"];
+    const ordered = key === "intents" && typeof inUse === "string" ? [
+      ...value.filter((row) => typeof row === "object" && row !== null && "id" in row && row.id === inUse),
+      ...value.filter((row) => typeof row !== "object" || row === null || !("id" in row) || row.id !== inUse)
+    ] : value;
+    shown[key] = ordered.slice(0, rows).map((row) => typeof row !== "object" || row === null ? row : Object.fromEntries(Object.entries(row).map(([field, text]) => [
       field,
-      shorten(text, field === "objective" ? chars : field === "status" ? chars * STATUS_FACTOR : AGENT_CHARS)
+      shorten(text, field === "objective" ? chars : field === "status" ? statusChars : AGENT_CHARS)
     ])));
     if (value.length > rows)
       more.push(`+${value.length - rows} more ${key}`);
@@ -33481,12 +33486,13 @@ var CONTEXT_BUDGET = 9400, SESSION_REMINDER = `Rules the core leaves out:
     ...notice === undefined ? [] : [notice]
   ];
   const running = Array.isArray(reconcile?.running) && reconcile.running.length > 0 ? reconcile.running : undefined;
+  const { next: _next, ...data } = status;
   const wanted = intent !== undefined && intent.requirements.length > 0 ? intent : undefined;
-  const build = ({ rows, chars }, shown) => [
+  const build = ({ rows, chars, statusChars }, shown) => [
     ...head,
     wanted === undefined ? DATA_NOTICE : `${DATA_NOTICE} ${REQUIREMENTS_NOTICE}`,
-    render("holyagent status", status, rows, chars),
-    ...running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars)],
+    render("holyagent status", data, rows, chars, statusChars),
+    ...running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars, statusChars)],
     ...wanted === undefined ? [] : [renderRequirements(wanted, shown)],
     ...reminder === "" ? [] : [reminder]
   ].join(`
@@ -33494,10 +33500,23 @@ var CONTEXT_BUDGET = 9400, SESSION_REMINDER = `Rules the core leaves out:
 `);
   const fits = (text) => text.length <= CONTEXT_BUDGET;
   const all = wanted?.requirements.length ?? 0;
-  const counts = LADDER.at(-1) ?? { rows: 0, chars: 0 };
+  const counts = LADDER.at(-1) ?? { rows: 0, chars: 0, statusChars: 0 };
+  const keepActive = LADDER.find((step) => step.rows === 1) ?? counts;
+  const hasActiveStatus = typeof status["inUse"] === "string" && Array.isArray(status["intents"]) && status["intents"].some((row) => typeof row === "object" && row !== null && "id" in row && row.id === status["inUse"] && "status" in row && typeof row.status === "string" && row.status.length > 0);
   function* candidates() {
-    for (const step of LADDER)
+    for (const step of LADDER) {
+      if (step.rows === 0 && all > 0 && hasActiveStatus)
+        continue;
       yield build(step, all);
+    }
+    if (hasActiveStatus) {
+      for (let shown = all - 1;shown >= 0; shown -= 1)
+        yield build(keepActive, shown);
+      if (all > 0)
+        for (let shown = all;shown >= 0; shown -= 1)
+          yield build(counts, shown);
+      return;
+    }
     for (let shown = all - 1;shown >= 0; shown -= 1)
       yield build(counts, shown);
   }
@@ -33512,11 +33531,11 @@ var CONTEXT_BUDGET = 9400, SESSION_REMINDER = `Rules the core leaves out:
 var init_sessioncontext = __esm(() => {
   init_dist3();
   LADDER = [
-    { rows: 10, chars: 200 },
-    { rows: 5, chars: 120 },
-    { rows: 3, chars: 80 },
-    { rows: 1, chars: 60 },
-    { rows: 0, chars: 0 }
+    { rows: 10, chars: 200, statusChars: 1200 },
+    { rows: 5, chars: 120, statusChars: 800 },
+    { rows: 3, chars: 80, statusChars: 600 },
+    { rows: 1, chars: 60, statusChars: 400 },
+    { rows: 0, chars: 0, statusChars: 0 }
   ];
 });
 
@@ -51242,6 +51261,21 @@ var spendOf = (rows) => {
   const spend = sumUsage(rows);
   return spend === undefined ? {} : { spend: usageView(spend) };
 };
+var staleReadyOf = (assignments, intents) => {
+  const openRevisions = new Map(intents.filter((intent) => intent.state === "Open").map((intent) => [intent.id, intent.revision]));
+  return byId2(assignments.filter((row) => {
+    const live = openRevisions.get(row.intentId);
+    return row.state === "Ready" && live !== undefined && row.intentRevision !== live;
+  })).map((row) => ({
+    id: row.id,
+    role: roleOfAssignment(row),
+    rev: row.intentRevision,
+    liveRev: openRevisions.get(row.intentId) ?? row.intentRevision,
+    intent: row.intentId,
+    objective: oneLine(row.objective)
+  }));
+};
+var STALE_READY_NEXT = "close stale Ready Assignments (planned against an older revision, they cannot start): holyagent-cli assignment close <id> --outcome stopped, then plan a new one if still needed";
 var statusFrom = (snapshot, options = {}) => {
   const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
   const openIds = new Set(open.map((intent) => intent.id));
@@ -51249,37 +51283,58 @@ var statusFrom = (snapshot, options = {}) => {
   const waiting = (id) => live.filter((row) => row.intentId === id);
   const isRunning = (row) => row.state === "Running";
   const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
+  const stale = staleReadyOf(live, open);
   const active = intentInUse(snapshot);
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
+  const myStale = stale.filter((row) => row.intent === inUse).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }));
   return {
-    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
-      id,
-      revision,
-      objective: oneLine(objective),
-      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
-      ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
-      ...id === inUse ? present3({
-        status: status === undefined ? undefined : oneLine(status),
-        requirements: requirements.length === 0 ? undefined : requirements.length,
-        assumptions: goal === undefined || goal.assumptions.length === 0 ? undefined : goal.assumptions.length
-      }) : {},
-      ...parked === undefined ? {} : { parked: oneLine(parked.reason) },
-      ...id === inUse ? {} : {
-        running: waiting(id).filter(isRunning).length,
-        unaccepted: waiting(id).filter(isUnaccepted).length
-      }
-    })),
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => {
+      const otherStale = stale.filter((row) => row.intent === id).length;
+      return {
+        id,
+        revision,
+        ...id === inUse && status !== undefined ? { status: oneLine(status) } : {},
+        objective: oneLine(objective),
+        ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
+        ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
+        ...id === inUse ? present3({
+          requirements: requirements.length === 0 ? undefined : requirements.length,
+          assumptions: goal === undefined || goal.assumptions.length === 0 ? undefined : goal.assumptions.length
+        }) : {},
+        ...parked === undefined ? {} : { parked: oneLine(parked.reason) },
+        ...id === inUse ? {} : {
+          running: waiting(id).filter(isRunning).length,
+          unaccepted: waiting(id).filter(isUnaccepted).length,
+          ...otherStale === 0 ? {} : { staleReady: otherStale }
+        }
+      };
+    }),
     ...present3({
       inUse,
       goal: active?.goal === undefined ? undefined : goalSummary(active.goal),
       running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, launch, objective }) => ({ id, role, agent, launch, objective })),
-      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective }))
+      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective })),
+      staleReady: myStale,
+      next: myStale.length === 0 ? undefined : STALE_READY_NEXT
     })
   };
 };
-var reconcileRows = (rows, words) => {
+var reconcileRows = (rows, words, intents = []) => {
   const running = byId2(rows.filter((row) => row.state === "Running"));
+  const staleReady = staleReadyOf(rows, intents).map(({ id, role, rev, liveRev, intent }) => ({
+    id,
+    role,
+    rev,
+    liveRev,
+    intent
+  }));
+  const next = [
+    ...running.length === 0 ? [] : [
+      `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
+    ],
+    ...staleReady.length === 0 ? [] : [STALE_READY_NEXT]
+  ];
   return {
     running: running.map((row) => ({
       id: row.id,
@@ -51289,7 +51344,8 @@ var reconcileRows = (rows, words) => {
       startedAt: row.specialist?.startedAt ?? null
     })),
     ...present3({
-      next: running.length === 0 ? undefined : `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
+      staleReady,
+      next: next.length === 0 ? undefined : next.join("; ")
     })
   };
 };
@@ -51323,8 +51379,8 @@ var intentView = (intent, links, spend) => present3({
   id: intent.id,
   revision: intent.revision,
   state: intent.state,
-  objective: intent.objective,
   status: intent.status,
+  objective: intent.objective,
   ship: intent.ship,
   requirements: intent.requirements,
   goal: intent.goal === undefined ? undefined : goalView(intent.goal),
@@ -51635,6 +51691,7 @@ var recordedLaunch = (launch) => {
 init_args();
 
 init_src();
+init_overview();
 import { join as join49 } from "path";
 init_assignment();
 init_directive();
@@ -52086,6 +52143,8 @@ var coreCommand = (name) => (call) => gen2(function* () {
     }
     case "intent show": {
       const found = yield* show3(context, id === "" ? {} : { id });
+      if (booleanFlag(call.args, "status"))
+        return new Bare(found.status === undefined ? "no status recorded" : found.status.trimEnd());
       const notes = (yield* readNotes(call.env).pipe(orElseSucceed2(() => []))).filter((note) => note.intent === found.id).map(({ id: note, text, path }) => ({ id: note, text, path: path ?? "" }));
       return {
         ...intentView(found, found.links, found.spend),
@@ -52344,8 +52403,10 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip });
       return notice === undefined ? view : { ...view, notice };
     }
-    case "reconcile":
-      return reconcileRows(yield* reconcile(context, {}), wordsFor(host, call.env));
+    case "reconcile": {
+      const project = yield* reconcileSnapshot(context, {});
+      return reconcileRows(project.assignments, wordsFor(host, call.env), project.intents);
+    }
     case "state mode": {
       const given = call.args.positionals[0];
       const scope = yield* choiceFlag(StateScope, "scope", stringFlag(call.args, "scope") ?? "user", USAGES.stateMode);
@@ -62229,12 +62290,13 @@ var INTENT_COMMANDS = [
   },
   {
     path: ["intent", "show"],
-    usage: "intent show [id]",
+    usage: "intent show [id] [--status]",
     summary: "Show an Intent: the one named, else the one in use",
     notes: [
+      "--status prints only the status with real line breaks, without the rest of the Intent",
       "`spend` sums what its agents used, as measured when their Assignments closed: tokens, calls and the API-equivalent cost (list prices, not a bill)"
     ],
-    flags: {},
+    flags: { status: "boolean" },
     positionals: 1,
     optional: true,
     core: true,
@@ -63023,7 +63085,7 @@ var OVERVIEW_COMMANDS = [
   {
     path: ["status"],
     usage: "status",
-    summary: "Summarize the open Intents and the work waiting on the root: the Running and unaccepted Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
+    summary: "Summarize the open Intents and the work waiting on the root: the Running, unaccepted and stale Ready Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
     notes: [
       "each Intent row also carries `spend` once an Assignment of it was measured: the tokens its agents used, their calls and the API-equivalent cost (list prices, not a bill)"
     ],
@@ -63035,7 +63097,7 @@ var OVERVIEW_COMMANDS = [
   {
     path: ["reconcile"],
     usage: "reconcile",
-    summary: "List the Running Assignments with their agent ids, to confirm after a resume",
+    summary: "List the Running Assignments with their agent ids and stale Ready Assignments from older revisions, to settle after a resume",
     flags: {},
     positionals: 0,
     core: true,
@@ -63885,12 +63947,16 @@ var usages = {
     notes: [
       "Outcomes: success, failure, errored, interrupted, stopped. Success requires --report-file or --from-agent. --report-json reads a structured report from that file. A word that means an outcome (`accepted`, `done`, `cancelled`) is read as it and the result says so.",
       "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped, or, for a T3 Code thread, from the report that thread saved when it ended (Claude Code and agy); it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
-      "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact."
+      "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact. --accept cannot carry work from an older revision forward: close without --accept, then run `assignment accept <id> --carry-forward --rationale <text>`."
     ]
   },
   "assignment accept": {
     usage: "assignment accept <id> --rationale <text> [--report-file <path>] [--carry-forward]",
-    notes: ["Without --report-file, acceptance uses the stored report."]
+    notes: [
+      "Without --report-file, acceptance uses the stored report.",
+      "--carry-forward accepts, at the live revision, work that finished at an earlier one and still holds; the rationale says why.",
+      "When a later change touched the files it established, a bounded validation Assignment reassesses it first."
+    ]
   }
 };
 var agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined;
@@ -64761,11 +64827,13 @@ var refuseBadId = ([group, action], id) => {
 };
 var showHelp = (commands, agent, surface, profile, env, path = []) => {
   const words = wordsFor(agent, env);
+  const detailed = commands.length === 1 && commands[0]?.path.length === path.length;
   if (surface === "agent" && profile.agent !== undefined) {
     const inputHelp = profile.agent.help;
     return toon({
       usage: path.length === 0 ? "holyagent-cli <command> [flags]" : `holyagent-cli ${path.join(" ")} --help`,
-      commands: commands.map((command) => agentCommandHelp(command, words, path.length > 0, inputHelp)),
+      commands: commands.map((command) => agentCommandHelp(command, words, detailed, inputHelp)),
+      ...path.length > 0 && !detailed && commands.length > 0 ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] } : {},
       ...path.length === 0 ? {
         notes: [
           "Run holyagent-cli help <command> for its flags.",
@@ -64775,7 +64843,15 @@ var showHelp = (commands, agent, surface, profile, env, path = []) => {
       } : {}
     });
   }
-  const output = path.length === 0 ? topHelp(commands, words, surface) : commands.map((command) => surface === "public" && profile.publicView !== undefined ? profile.publicView.commandHelp(forWords(command, words)) : help(command, words)).join(`
+  const output = path.length === 0 ? topHelp(commands, words, surface) : [
+    ...commands.map((command) => {
+      const resolved = forWords(command, words);
+      if (!detailed)
+        return `${resolved.usage}  ${resolved.summary}`;
+      return surface === "public" && profile.publicView !== undefined ? profile.publicView.commandHelp(resolved) : help(command, words);
+    }),
+    ...detailed ? [] : [`Run holyagent help ${path.join(" ")} <command> for details.`]
+  ].join(`
 `);
   return { stdout: `${output}
 `, stderr: "", code: 0 };

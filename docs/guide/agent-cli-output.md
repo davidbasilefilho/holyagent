@@ -158,7 +158,9 @@ holyagent-cli intent update --ship 0.5.2
 holyagent-cli intent update --clear-ship
 ```
 
-**`--status`** holds the current state in one text: the next step, open pull requests, blockers. Each new one replaces the last, so a session that resumes reads what is true now, not a log. `intent show` and `status` print it, and `intent close` removes it.
+**`--status`** holds the current state in one text: the next step, open pull requests, blockers. Each new one replaces the last, so a session that resumes reads what is true now, not a log. `intent show` and `status` print it first (before the objective), `intent show --status` prints only the status with real line breaks, and `intent close` removes it.
+
+`status` and `reconcile` also list `staleReady` Assignments (Ready work planned against an older Intent revision, which can no longer start) with how to settle them.
 
 **`--ship <version|future|whenever>`** says when the Intent should ship. It works on `intent create` too. `--clear-ship`, or `"ship": null` in JSON, removes it. `intent show`, `intent list` and `status` print it, and `status` sorts open Intents by it.
 

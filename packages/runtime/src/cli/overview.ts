@@ -15,7 +15,7 @@ import type { Command } from "./types.ts"
 export const statusOf = (directory: string) => readOpenState(directory).pipe(Effect.map(statusFrom))
 
 const reconcileFrom = ({ project }: Snapshot, words: HostWords) =>
-  reconcileRows(project.assignments, words)
+  reconcileRows(project.assignments, words, project.intents)
 
 /**
  * The status and the reconcile result from one read of the state, for a session that resumes. With
@@ -70,7 +70,7 @@ export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
     path: ["status"],
     usage: "status",
     summary:
-      "Summarize the open Intents and the work waiting on the root: the Running and unaccepted Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
+      "Summarize the open Intents and the work waiting on the root: the Running, unaccepted and stale Ready Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
     notes: [
       "each Intent row also carries `spend` once an Assignment of it was measured: the tokens its agents used, their calls and the API-equivalent cost (list prices, not a bill)",
     ],
@@ -82,7 +82,8 @@ export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["reconcile"],
     usage: "reconcile",
-    summary: "List the Running Assignments with their agent ids, to confirm after a resume",
+    summary:
+      "List the Running Assignments with their agent ids and stale Ready Assignments from older revisions, to settle after a resume",
     flags: {},
     positionals: 0,
     // Reads the host alone, not the whole config: a bad workflows setting must not refuse it.

@@ -110,7 +110,7 @@ const HINTS: Readonly<Record<string, string>> = {
     "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
   StaleRevision:
-    "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
+    "Reread with `holyagent-cli intent show` and reassess the work at the live revision. Finished work that still holds is accepted with `holyagent-cli assignment accept <id> --carry-forward --rationale <why it holds>`, after a close without `--accept`. Work that has not started is closed with `holyagent-cli assignment close <id> --outcome stopped` and created again.",
   NoReopenTarget:
     "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
   IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",

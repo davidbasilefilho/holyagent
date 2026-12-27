@@ -6,12 +6,12 @@ import {
   migrationSchema,
   overviewSchemas,
   plan,
-  reconcile,
   stateBranch,
   stateMode,
   status,
 } from "@holyagent/core"
 import * as hillclimb from "@holyagent/core/api/hillclimb.ts"
+import { reconcileSnapshot } from "@holyagent/core/api/overview.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { Data, Effect, type Schema } from "effect"
@@ -132,8 +132,10 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   reconcile: supported(
     overviewSchemas.reconcile,
     (context, input: typeof overviewSchemas.reconcile.Encoded) =>
-      reconcile(context, input).pipe(
-        Effect.map((rows) => reconcileRows(rows, wordsFor(context.host, context.env))),
+      reconcileSnapshot(context, input).pipe(
+        Effect.map((project) =>
+          reconcileRows(project.assignments, wordsFor(context.host, context.env), project.intents),
+        ),
       ),
   ),
   migrate: supported(migrationSchema, migrate),
