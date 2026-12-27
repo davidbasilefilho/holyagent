@@ -420,7 +420,7 @@ One shared point came from the maintainer: write the habit that gives the result
 
 ### A new request does not stop the work under way
 
-In a real session, the maintainer asked for a disk cleanup while the agent was building something else. The agent dropped the first job for the second, and he learned it only by asking.
+Agents used to drop the job under way for whatever was asked next, and the person learned that it had stopped only by asking.
 
 So a request that comes in the middle joins the work. A quick one is done at once. When both take real time, one goes to a specialist in the background and the root does the other. One waits for the other only when they need the same files or the same resource.
 
