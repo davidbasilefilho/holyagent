@@ -69,18 +69,23 @@ export const t3DispatchedTask = (message: string): DispatchedTask | undefined =>
 /** The `target` of a `delegate_task` call; what it leaves out comes from the calling thread. */
 export interface T3Target {
   readonly driverKind?: string
+  /** The account, where a driver has several. */
+  readonly providerInstanceId?: string
   readonly model?: string
   readonly options?: Readonly<Record<string, string>>
 }
 
-/** What T3 Code calls each agent it runs. */
-const T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" } as const
+/** What T3 Code calls each agent HolyAgent has an integration for there. */
+export const T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" } as const
 
-/** An agent T3 Code can run a specialist on. */
+/** An agent T3 Code runs whose specialists HolyAgent gives a model by tier. */
 export type T3Host = keyof typeof T3_DRIVERS
 
+/** What T3 Code calls the agent of a HolyAgent host. */
+export const driverOf = (host: AgentHost): string => (host === "pi" ? "pi" : T3_DRIVERS[host])
+
 /** The model of each tier as T3 Code's catalog names it. */
-const T3_MODELS: Readonly<Record<"claude" | "agy", Readonly<Record<Tier, string>>>> = {
+export const T3_MODELS: Readonly<Record<"claude" | "agy", Readonly<Record<Tier, string>>>> = {
   claude: {
     light: "claude-sonnet-5-6",
     default: "claude-opus-5-6",

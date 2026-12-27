@@ -126,7 +126,7 @@ Every commit and pull request title reads `<emoji> <type>(<scope>): <summary>`, 
 - The scope is optional and comes from the list in `scripts/commit-title.ts`, which says what each one covers. For example, `designbench` is the rounds and the judge, and `designbench-app` is the site. Leave the scope out when a change spans several parts. For a new part, add its scope to the list first.
 - The summary is short, imperative and lowercase, with no final period. Details go in the pull request's description.
 
-The title matters because every pull request merges by squash, so its title becomes the commit on `dev` or `main`. The `branch-model` check refuses a pull request whose title does not match, and the `commit-msg` hook checks the first line of every commit. Subjects that Git writes itself (merge, revert, fixup, squash, amend) pass. The rule is in `scripts/commit-title.ts` and, because that check runs before any checkout, also in the workflow. `scripts/commit-title.test.ts` fails when the two disagree.
+The title matters because every pull request merges by squash, so its title becomes the commit on `dev` or `main`. The `branch-model` check refuses a pull request whose title does not match, and the `commit-msg` hook checks the first line of every commit. Subjects that Git writes itself (merge, revert, fixup, squash, amend) pass. The rule is in `scripts/commit-title.ts`. The check is the action [`check-pull-request`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/check-pull-request.md), which runs before any checkout, so the workflow gives it a copy of the emojis, types and scopes. `scripts/commit-title.test.ts` fails when the two disagree.
 
 Two titles are fixed:
 
