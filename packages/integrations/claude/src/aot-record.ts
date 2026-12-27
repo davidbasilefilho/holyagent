@@ -19,7 +19,7 @@ const Build = Schema.Struct({
 export type Build = typeof Build.Type
 
 const AotRecord = Schema.Struct({
-  /** Names the JavaScript and the Bun the programs were made from (see `buildId`). */
+  /** Names the JavaScript, the Bun and the options the programs were made from (see `buildId`). */
   id: Schema.String,
   /** The `Bun.revision` that made them, the only one that runs them. */
   bun: Schema.String,

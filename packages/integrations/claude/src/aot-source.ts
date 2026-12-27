@@ -16,6 +16,12 @@ export const programSource = bundleModule(join(REPOSITORY, PROGRAM), {
   note: generatedNote(PROGRAM),
 })
 
-/** The name of the builds of a source: the Bun that compiles it and the hash of its text. */
+/** The options of `bun build` that every system compiles with. */
+export const COMPILE_OPTIONS = ["--compile", "--aot", "--no-compile-runtime"] as const
+
+/**
+ * The name of the builds of a source: the Bun that compiles it and the hash of the options and the
+ * text. A published build cannot be replaced, so a change to either needs a new name.
+ */
 export const buildId = (source: string): string =>
-  `${Bun.version}-${sha256Hex(source).slice(0, 12)}`
+  `${Bun.version}-${sha256Hex([...COMPILE_OPTIONS, source].join("\n")).slice(0, 12)}`

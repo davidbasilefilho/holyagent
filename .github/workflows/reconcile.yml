@@ -24,9 +24,10 @@ permissions:
 # One run per branch, queued behind a running one and never cancelled. A newer pending run replaces an
 # older pending one, which loses nothing: the action reads the current branch heads, not the event.
 # main and dev have separate groups so that a dev run can never replace a pending main run. A push the
-# App made to dev is skipped below, and has a group of its own so that it replaces no pending run.
+# App made to dev is skipped below, and has a group of its own so that it replaces no pending run. The
+# number is the id of the App's bot user, which stays when the App is renamed.
 concurrency:
-  group: reconcile-${{ github.ref }}${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.actor == 'holyagent-reconcile[bot]' && format('-{0}', github.run_id) || '' }}
+  group: reconcile-${{ github.ref }}${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.actor_id == '373959409' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -56,7 +57,7 @@ jobs:
     if: >-
       github.repository == 'davidbasilefilho/holyagent' && github.ref != 'refs/heads/next' &&
       github.ref_protected && !(github.event_name == 'push' && github.ref == 'refs/heads/dev' &&
-      github.actor == 'holyagent-reconcile[bot]')
+      github.actor_id == '373959409')
     # Holds APP_CLIENT_ID and APP_PRIVATE_KEY and restricts them to runs on main and dev; see
     # docs/maintain/development.md.
     environment: reconcile

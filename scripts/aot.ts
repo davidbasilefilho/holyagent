@@ -11,7 +11,11 @@ import {
   programUrl,
   type Site,
 } from "../packages/integrations/claude/src/aot-record.ts"
-import { buildId, programSource } from "../packages/integrations/claude/src/aot-source.ts"
+import {
+  buildId,
+  COMPILE_OPTIONS,
+  programSource,
+} from "../packages/integrations/claude/src/aot-source.ts"
 import { PROBE, SYSTEM } from "../packages/integrations/claude/src/aot.ts"
 import { jsonText } from "../packages/integrations/claude/src/files.ts"
 
@@ -58,7 +62,7 @@ export const compile = (folder: string) =>
     const id = buildId(source)
     const program = `${SYSTEM}.aot`
     yield* step("cannot compile", () =>
-      $`${process.execPath} build --compile --aot --no-compile-runtime ./${SOURCE} --outfile ./${program}`
+      $`${process.execPath} build ${COMPILE_OPTIONS} ./${SOURCE} --outfile ./${program}`
         .cwd(folder)
         .quiet(),
     )

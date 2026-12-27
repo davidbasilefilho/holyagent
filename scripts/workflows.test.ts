@@ -108,7 +108,6 @@ describe("the workflows", () => {
       )
     })
     expect(grants.sort()).toEqual([
-      ".github/workflows/aot.yml#release:contents",
       ".github/workflows/dev.yml#prerelease:contents",
       ".github/workflows/dev.yml#publish:id-token",
       ".github/workflows/pr.yml#reconcile:id-token",
@@ -704,7 +703,7 @@ describe("reconcile.yml", () => {
     // One group per ref: a pending dev run must never replace a pending main run, and the run of the
     // App's own push to dev, which does nothing, must replace none.
     const own =
-      "github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.actor == 'holyagent-reconcile[bot]'"
+      "github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.actor_id == '373959409'"
     expect(workflow.concurrency.group).toBe(
       `reconcile-\${{ github.ref }}\${{ ${own} && format('-{0}', github.run_id) || '' }}`,
     )
@@ -1126,15 +1125,37 @@ describe("validation.yml", () => {
 })
 
 describe("aot.yml", () => {
-  test("publishes only from protected dev or next, in a job that runs no code of the repository", () => {
-    const jobs = parse(".github/workflows/aot.yml")["jobs"] as Record<
+  test("publishes only from protected dev or main as the App, in a job that runs no code of the repository", () => {
+    const workflow = parse(".github/workflows/aot.yml")
+    expect(workflow["on"]).toMatchObject({ push: { branches: ["dev", "main"] } })
+    const jobs = workflow["jobs"] as Record<
       string,
-      { if?: string; needs?: unknown; steps: Array<{ uses?: string; run?: string }> }
+      {
+        if?: string
+        needs?: unknown
+        environment?: string
+        permissions?: unknown
+        steps: Array<{ uses?: string; run?: string; with?: unknown; env?: Record<string, string> }>
+      }
     >
     // The other jobs wait for this one, so its condition holds for them.
     const condition = (jobs["source"]?.if ?? "").replaceAll(/\s+/g, " ")
     expect(condition).toBe(
-      "github.repository == 'davidbasilefilho/holyagent' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') && github.ref_protected",
+      "github.repository == 'davidbasilefilho/holyagent' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.ref_protected",
+    )
+    // The tag rule lets only the App create the tag, and the environment gives its key to these
+    // two branches alone.
+    expect(jobs["release"]).toMatchObject({ environment: "reconcile", permissions: {} })
+    const mint = jobs["release"]?.steps.find(({ uses }) =>
+      uses?.startsWith("actions/create-github-app-token@"),
+    )
+    expect(mint?.with).toEqual({
+      "client-id": "${{ secrets.APP_CLIENT_ID }}",
+      "private-key": "${{ secrets.APP_PRIVATE_KEY }}",
+      "permission-contents": "write",
+    })
+    expect(jobs["release"]?.steps.at(-1)?.env?.["GH_TOKEN"]).toBe(
+      "${{ steps.app-token.outputs.token }}",
     )
     expect(jobs["compile"]?.needs).toBe("source")
     expect(jobs["release"]?.needs).toEqual(["source", "compile"])

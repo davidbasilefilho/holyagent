@@ -433,6 +433,7 @@ An administrator sets these rules on GitHub. No workflow can.
 - Squash is the only merge method. "Allow merge commits" and "Allow rebase merging" stay off in the repository's settings. That setting is what limits the methods, not a ruleset's list.
 - Nobody can bypass the rules on `main`. On `next` and `dev` only the [reconcile App](#reconciling-after-a-squash) can.
 - Tags `refs/tags/holyagent-*` cannot be changed or deleted.
+- Tags `refs/tags/holyagent-aot-*` can be created only by the reconcile App, because the plugin runs [the program they vouch for](aot-builds.md#who-can-publish-a-build-and-what-you-trust).
 
 If you rename a job, update the ruleset. GitHub offers a check there only after it has run recently.
 
@@ -586,7 +587,8 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
    Only this keeps another branch, with its own copy of the workflow, from getting the secrets.
 
 6. **Let the App push to `dev` and `next`** in Settings, Rules, Rulesets, `HolyAgent dev protection` (27644379), Bypass list. Add the App and leave it on "Always allow". `next` needs the same rules: add it to that ruleset's target branches. Change nothing on `main`.
-7. **Leave** "Allow merge commits" and "Allow rebase merging" off.
+7. **Let only the App create the tags of the ahead-of-time builds** in Rulesets, New tag ruleset: target `holyagent-aot-*` and `holyagent-aot-*/**/*`, turn on "Restrict creations", and add the App alone to the bypass list.
+8. **Leave** "Allow merge commits" and "Allow rebase merging" off.
 
 #### What you trust with it
 
@@ -594,7 +596,7 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
 
 For a single owner that adds no risk. Before you give someone else merge access, require an approving review on every pull request into `dev`, or use separate Apps for `dev` and `main`. A review rule for certain paths is not enough, because the workflow is not the only file the job runs: mise reads its configuration from the checkout, and `after-merge.sh` runs the repository's own build. None of this is set up today.
 
-The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the action and is revoked when the job ends. The action merges in a clone of its own, outside the checkout, gives the token only to fetch and push, and does not pass it to `after-merge.sh`.
+The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the action and is revoked when the job ends. `aot.yml` also takes a token of the App, with Contents alone, in a job that runs no code of the repository. The action merges in a clone of its own, outside the checkout, gives the token only to fetch and push, and does not pass it to `after-merge.sh`.
 
 **To replace the key**, when someone leaves or it may have leaked: generate a new one on the App's page, replace the `APP_PRIVATE_KEY` secret, then delete the old one. To stop the App at once, take it off the `dev` bypass list or uninstall it.
 
