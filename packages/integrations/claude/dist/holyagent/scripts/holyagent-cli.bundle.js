@@ -177,7 +177,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/8502hzx9.js";
+} from "./chunks/hk8nprg3.js";
 import {
   DEFAULT_CONFIG,
   AGENT_HOSTS,
@@ -716,7 +716,7 @@ var DRAFT_NOTES = [
 ];
 var SHIP_NOTE = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.";
 var GOAL_NOTES = [
-  "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
+  "Goal criteria: --criterion '<text>' (repeatable) holds what the user asked for, whole and in your words, and is stored as you give it; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
   "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<threshold>]` or `[<kind>|<threshold>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The threshold is the target, which has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
   "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material."
 ];
@@ -1283,7 +1283,7 @@ var t3_code_default = `## In T3 Code
 
 {{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.
 
-- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with \`html_preview\`, then show it with \`html_render\`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, each label beside what it names, text large enough for a phone. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a short list, a draft or code stays text.
+- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with \`html_preview\`, then show it with \`html_render\`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, each label beside what it names, readable on a phone without scrolling sideways. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a short list, a draft or code stays text.
 - **Questions that come while you work.** {{answerNow}}
 - **Before a question.** {{beforeQuestion}}
 - **Secrets.** Ask for a password, token or code with \`request_secret\`, never with a question or in chat.
@@ -2375,7 +2375,7 @@ var EDIT_NOTES = [
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
   "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
-var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
+var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
 var DISPATCH_NOTES = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
@@ -2665,7 +2665,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/z9rdxhpy.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/4ymx49hj.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2688,7 +2688,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/b7bafs2e.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/gek5w9zc.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3086,7 +3086,7 @@ var body = (record) => [
   "",
   "## Criteria",
   "",
-  "Keep these fixed while iterating, and judge every trial against all of them, so a gain on one cannot hide a loss on another. A user criterion is in the user's own words and is never loosened or replaced; an addition only makes a criterion checkable or guards against harm, and the user criterion wins when they pull apart.",
+  "Keep these fixed while iterating, and judge every trial against all of them, so a gain on one cannot hide a loss on another. A user criterion holds all the user asked and is never loosened or replaced; an addition only makes a criterion checkable or guards against harm, and the user criterion wins when they pull apart.",
   "",
   ...record.criteria.map((_, index) => criterionLine(record, index)),
   "",
@@ -3527,8 +3527,8 @@ var userAnswer = (call, name) => gen(function* () {
   const answer = stringFlag(call.args, "user-answer")?.trim();
   if (answer === undefined || answer === "")
     return yield* new Usage({
-      message: "Missing --user-answer: a hillclimb becomes a skill the model follows, so it is approved only with the user's approval, in their words",
-      hint: `Run \`holyagent-cli hillclimb show ${name}\`, show it to the user, ask with your question tool, then pass their answer. Usage: holyagent-cli hillclimb approve <name> --user-answer <the user's words>`
+      message: "Missing --user-answer: a hillclimb becomes a skill the model follows, so it is approved only with the user's approval",
+      hint: `Run \`holyagent-cli hillclimb show ${name}\`, show it to the user, ask with your question tool, then pass their answer. Usage: holyagent-cli hillclimb approve <name> --user-answer <what the user answered>`
     });
   return answer;
 });
@@ -3587,8 +3587,8 @@ var HILLCLIMB_COMMANDS = [
   },
   {
     path: ["hillclimb", "approve"],
-    usage: "hillclimb approve <name> --user-answer <the user's words> [--force]",
-    summary: "Approve a hillclimb that came from another clone, with the user's words, and generate its skill here",
+    usage: "hillclimb approve <name> --user-answer <what the user answered> [--force]",
+    summary: "Approve a hillclimb that came from another clone, with the user's answer, and generate its skill here",
     notes: [
       "the user's answer is recorded with the approval; without it the command refuses, since the record's text becomes instructions the model follows",
       "approving what is approved already only makes sure its skill exists in this work tree, which is also how another work tree of the clone gets it",
@@ -3626,7 +3626,7 @@ var HILLCLIMB_COMMANDS = [
     usage: "hillclimb start <name> [--force]",
     summary: "Start a run of an approved hillclimb: create an Intent from its criteria and name the skill to read",
     notes: [
-      "the Intent is an ordinary one: the objective, the user's criteria verbatim and the additions with their why; enter the starting state with `intent baseline` and close it with `intent close` once each criterion has evidence against the baseline",
+      "the Intent is an ordinary one: the objective, the user's criteria, whole and not quoted, and the additions with their why; enter the starting state with `intent baseline` and close it with `intent close` once each criterion has evidence against the baseline",
       "refuses a hillclimb this clone has not approved (HillclimbPending); makes sure the skill exists in this work tree first",
       "on Codex the output carries `goal`: the persistent goal text, within Codex's 4000-character limit, to paste after /goal; HolyAgent cannot turn the mode on, and no other host gets a goal",
       ...SKILL_NOTES
@@ -3641,15 +3641,15 @@ var HILLCLIMB_COMMANDS = [
 
 var SHIP_VALUES = "<version>|future|whenever";
 var nowIso = currentTimeMillis.pipe(map3((ms) => new Date(ms).toISOString()));
-var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>";
+var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <what the user answered>";
 var COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]";
-var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
-var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
+var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <what the user answered>";
+var PARK_USAGE = "intent park [id] --reason <text> --user-answer <what the user answered>";
 var userAnswer2 = (args, usage) => {
   const answer = userAnswerFlag(args);
   return answer === undefined ? fail3(new Usage({
-    message: "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
-    hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
+    message: "Missing --user-answer: the reminder is silenced only with the user's approval",
+    hint: `Ask the user with your question tool, then pass what they answered, told in your words and not quoted, since the record travels with the state. Usage: holyagent-cli ${usage}`
   })) : succeed3(answer);
 };
 var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map3(Number), filterOrFail((stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS, () => new Usage({
@@ -3657,7 +3657,7 @@ var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map3(Numb
   hint: `Ask the user how many idle stops to skip. Usage: holyagent-cli ${usage}`
 })));
 var REMINDER_NOTES = [
-  "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
+  "the end-of-work reminder lists the running Assignments this session dispatched or used, when nothing runs. An Intent snooze has no effect on it today: use `assignment snooze`, or `intent park` for a whole Intent. Both are for items the user chooses to leave open, and need their answer in --user-answer"
 ];
 var SHIP_NOTE2 = "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first";
 var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?, stretch?}], assumptions?: [text]";
@@ -4735,7 +4735,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/fb115vft.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/03y1rgtp.js"));
+var meterModule = () => promise(() => import("./chunks/3s8vhtzn.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

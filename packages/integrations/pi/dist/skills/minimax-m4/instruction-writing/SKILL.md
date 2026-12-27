@@ -10,7 +10,7 @@ The tag after each rule names where it comes from: a MiniMax page (the Anthropic
 
 ## Principles
 
-- Write model-facing text in US English, terse and direct. (house)
+- Write model-facing text in US English, terse and direct: the information a person would need to do the task alone, presented plainly. Cut the decoration and what the reader already knows, never a fact, a limit or a reason it would then have to guess. (house)
 - Say what you want explicitly: name the action, the format and the threshold, so the reader does not have to guess. (house)
 - Give the full task, intent and constraints, with the reason beside each rule, so the reader can apply it beyond the example. Lead with what to do, and name what to avoid when the context shows the reader would otherwise do it (a known failure, the user's stated dislikes); scope each broad rule. (house; UH)
 - Write calmly in imperative verbs, with no capital-letter emphasis, boosters such as "be extra careful" or "if in doubt" defaults, which push models to overreach. Give a concrete threshold instead of "important" or "minor". (house; UH)

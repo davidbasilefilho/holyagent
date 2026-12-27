@@ -94,7 +94,7 @@ const REFUSED_ERRORS = new Set([
 ])
 
 const insufficientAcceptanceHint = (words: HostWords, id: string) =>
-  `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent-cli assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
+  `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --report-file <path> --accept <rationale>\` with the corrected report. For a succeeded, unaccepted Assignment, run \`holyagent-cli assignment accept ${id} --rationale <text> --report-file <path>\`.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
 
 const HINTS: Readonly<Record<string, string>> = {
   StdinMissing:
@@ -156,7 +156,7 @@ const HINTS: Readonly<Record<string, string>> = {
     "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
   HillclimbPending:
-    "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
+    "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <what they answered>`.",
   HillclimbSkillRefused:
     "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
   CouncilRefused:

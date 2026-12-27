@@ -77,7 +77,7 @@ const body = (record: Hillclimb): string =>
     "",
     "## Criteria",
     "",
-    "Keep these fixed while iterating, and judge every trial against all of them, so a gain on one cannot hide a loss on another. A user criterion is in the user's own words and is never loosened or replaced; an addition only makes a criterion checkable or guards against harm, and the user criterion wins when they pull apart.",
+    "Keep these fixed while iterating, and judge every trial against all of them, so a gain on one cannot hide a loss on another. A user criterion holds all the user asked and is never loosened or replaced; an addition only makes a criterion checkable or guards against harm, and the user criterion wins when they pull apart.",
     "",
     ...record.criteria.map((_, index) => criterionLine(record, index)),
     "",

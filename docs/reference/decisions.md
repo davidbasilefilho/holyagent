@@ -424,6 +424,14 @@ Agents used to drop the job under way for whatever was asked next, and the perso
 
 So a request that comes in the middle joins the work. A quick one is done at once. When both take real time, one goes to a specialist in the background and the root does the other. One waits for the other only when they need the same files or the same resource.
 
+### Records hold what you asked, not how you typed it
+
+The state branch can be public, and the records used to keep requests word for word. Now they hold each request as a list of its points. Numbers, conditions, exceptions and reasons stay, because a summary loses those first and the next session needs them. Records written before this keep their old text until someone rewrites them, and the branch's history keeps it after that.
+
+### People and agents get the same information
+
+Whoever reads a text needs what it takes to understand it and go on alone, and nothing else. Cut too much and the reader guesses, whether it is a person or a model. What changes is the presentation: people get headings, tables and pictures where those help, and agents get plain text. `holyagent` and `holyagent-cli` differ in the same way.
+
 ### Shell commands are written to be approved
 
 Claude Code can approve commands on its own, but only the ones it can read. Steps are joined with `&&` and pipes, without loops or heredocs, and are split into plain commands after a refusal.

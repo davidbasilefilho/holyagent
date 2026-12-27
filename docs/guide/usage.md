@@ -80,7 +80,7 @@ In your terminal, `holyagent doctor` does not read Claude Code's settings. The C
 These flags work on all of them:
 
 - `--dry-run` shows the changes and writes nothing.
-- `--non-interactive` skips the screen, for scripts. It uses your flags and the defaults that `holyagent setup --help` lists.
+- `--non-interactive` skips the screen, for scripts. It uses your flags, and [the defaults](../pi/configuration.md#features) for the rest.
 
 **Pi.** Setup registers your installed package when no registration exists. If another HolyAgent package is already registered, an unattended run keeps it. The interactive one can replace one registration in the scope you chose, and removes the old entry only after the new package is installed. Pi's capabilities use your configured values or their defaults; change them in the [Pi configuration](../pi/configuration.md#capabilities) or with a flag.
 
@@ -127,7 +127,7 @@ In a personal or coursework repository, say that it is yours, that you work on o
 
 The root owns the conversation, the decisions, the acceptance and the version control. Specialists do the building, checking and research, each on a [model and effort that fit](routing.md).
 
-1. **It writes down what you want.** The root records one objective with its requirements. Your constraints go in word for word, and every Assignment carries them as criteria.
+1. **It writes down what you want.** The root records one objective with its requirements. Each of your constraints goes in complete, with its numbers, conditions and reasons, in the root's words and not as a quote. Every Assignment carries them.
 2. **It splits the work.** Each Assignment has an objective, a scope, constraints, the files its writer owns, and acceptance criteria. A criterion is blocking or not, and belongs to one of six dimensions: behavior, regressions, tests, scope, style or repo-standards.
 3. **It runs the work.** Independent pieces run together. Pieces that depend on each other, or that write to the same files, wait their turn.
 4. **It checks the evidence.** A specialist's report has to support each blocking criterion before the root accepts it.
@@ -443,9 +443,9 @@ See the mode with `holyagent-cli state mode`, and set it with `holyagent-cli sta
 
 The root creates an Intent before the first commit, push, pull request or deploy of a piece of work, so what was done, decided and left survives the conversation. A question, a read or one small fix with nothing left after it needs none.
 
-A project that chose nothing behaves as `local`: nothing is created or pushed, even when a `holyagent/state` branch exists. The root asks you once, before the first Intent, whether you want the `holyagent/state` branch, a branch with another name, or no separate branch. It recommends one when [there is a signal](../reference/decisions.md), such as your own words, a repository you do not control, a state branch already on the remote, records already tracked, or a habit of independent pull requests.
+A project that chose nothing behaves as `local`: nothing is created or pushed, even when a `holyagent/state` branch exists. When there is a signal, such as your own words, a repository you do not control, a state branch already on the remote, records already tracked, or a habit of independent pull requests, the root chooses by it and records the choice ([why](../reference/decisions.md)). Otherwise it asks you once, before the first Intent, whether you want the `holyagent/state` branch, a branch with another name, or no separate branch.
 
-In `branch` and `work` mode the records travel with the repository and may be public. Agents are told to write about the task only: paths relative to the repository, no home folders, and no hardware, software or personal details unless the task needs them. The CLI helps: in Intents, reports, evidence and rationales it writes a path inside the repository relative to it, and your home folder as `~`.
+In `branch` and `work` mode the records travel with the repository and may be public. Agents are told to write about the task only: paths relative to the repository, no home folders, and no hardware, software or personal details unless the task needs them. They write what you asked as a list of its points, with every number, condition, exception and reason, and do not quote you. The CLI helps: in Intents, reports, evidence and rationales it writes a path inside the repository relative to it, and your home folder as `~`.
 
 To carry work on in a new session, on any machine, say only that: "continue from the state branch". The records hold what is next, so the agent brings them in, takes the open Intent whose next action can start, and tells you which.
 
@@ -505,7 +505,7 @@ Setup never denies these tools, because a deny would reach the readers and every
 
 ### The root thinks more than most specialists
 
-The root plans, judges and accepts, so its mistakes cost the most. It runs Opus 5.6 at `medium`, which did as well as `high` on our behavior tests for less money and time, Opus 5.5 and Fable at `high`, and Sonnet at `xhigh`. The specialists do the volume at a lower effort: Sonnet at low for bounded work, Opus at low for ordinary work, and Opus at high only where more thought pays off ([the evidence](../reference/routing-evidence.md#claude-code)).
+The root plans, judges and accepts, so its mistakes cost the most. It runs Opus 5.6 at `medium`, which did as well as `high` on our behavior tests for less money and time, Opus 5.5 and Fable at `high`, and Sonnet at `xhigh`. The specialists do the volume at a lower effort: Sonnet at low for bounded work, Opus at low for ordinary work, and Opus at medium only where more thought pays off ([the evidence](../reference/routing-evidence.md#claude-code)).
 
 The trade-off is that more effort costs more, answers more slowly, and uses up a Pro plan's limits faster. Change it with `/effort`, or [run the root on Sonnet](#run-the-root-on-sonnet).
 

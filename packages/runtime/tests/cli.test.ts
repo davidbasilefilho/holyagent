@@ -444,12 +444,12 @@ describe("report and prompt", () => {
     expect(refused.code).toBe(3)
     expect(refused.stderr).toContain("error: InsufficientAcceptance:")
     expect(refused.stderr).toContain(
-      `holyagent-cli assignment close ${id} --outcome success --accept <rationale>`,
+      `holyagent-cli assignment close ${id} --outcome success --report-file <path> --accept <rationale>`,
     )
     expect(refused.stderr).toContain(
-      `holyagent-cli assignment accept ${id} --rationale <text> --report`,
+      `holyagent-cli assignment accept ${id} --rationale <text> --report-file <path>`,
     )
-    expect(refused.stderr).toContain("report on stdin")
+    expect(refused.stderr).toContain("with the corrected report")
     expect(refused.stderr).toContain('evidence label "tests"')
     expect(refused.stderr).not.toContain('criterion "parses"')
     expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({
@@ -468,8 +468,10 @@ describe("report and prompt", () => {
     const gap = await cli(["assignment", "accept", id, "--rationale", "reviewed"])
     expect(gap.code).toBe(3)
     expect(gap.stderr).toContain("error: InsufficientAcceptance:")
-    expect(gap.stderr).toContain(`assignment close ${id} --outcome success --accept`)
-    expect(gap.stderr).toContain(`assignment accept ${id} --rationale <text> --report`)
+    expect(gap.stderr).toContain(
+      `assignment close ${id} --outcome success --report-file <path> --accept`,
+    )
+    expect(gap.stderr).toContain(`assignment accept ${id} --rationale <text> --report-file <path>`)
     // A corrected report still short of the evidence stores nothing.
     const still = await cli(
       ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],

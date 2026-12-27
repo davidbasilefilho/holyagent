@@ -19,12 +19,12 @@ export const MAX_SNOOZE_STOPS = 100
 /**
  * The user's approval to leave an Intent or Assignment out of the Stop reminder for a number of
  * idle stops. The count of stops already passed is per clone (see `state/reminders.ts`); this
- * record holds what the user approved, in their words, so it travels with the state.
+ * record holds what the user approved, told and not quoted, so it travels with the state.
  */
 export const Snooze = Schema.Struct({
   /** How many idle stops pass without the reminder, as the user chose when asked. */
   stops: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_SNOOZE_STOPS })),
-  /** The user's words that approved the snooze. */
+  /** What the user answered to approve the snooze. */
   userAnswer: Text,
   at: Timestamp,
 })
@@ -33,7 +33,7 @@ export type Snooze = typeof Snooze.Type
 
 /**
  * The user's approval to leave an unsolved Intent open with no reminder until it is resumed. The
- * reason is the user's; the answer quotes their approval.
+ * reason is the user's; the answer tells their approval.
  */
 export const Parked = Schema.Struct({
   reason: Text,

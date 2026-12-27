@@ -14,11 +14,11 @@ bunx --no-install mise run verify
 
 After that, a normal change goes like this:
 
-1. Branch from `dev`, as `release/<version>/<type>/<change>`, or as `<type>/<change>` when the change has no release yet.
+1. Branch from `next` for the current version, or from `dev` for the one after it ([branches](#branches-ci-and-releases)), as `release/<version>/<type>/<change>`, or as `<type>/<change>` when the change has no release yet.
 2. While you work, run the tests your change affects: `mise run test:impact -- --base origin/dev`, or `bun test <files>`.
 3. If you changed the sources of a plugin, run `mise run build` and commit what it generates.
 4. **Done means `mise run verify` passes.** It runs every check and the whole test suite, and changes no file.
-5. Open a pull request against `dev`, with a title like `:wrench: fix(setup): keep the recorded answers` ([titles](#titles)).
+5. Open a pull request against the branch you started from, with a title like `:wrench: fix(setup): keep the recorded answers` ([titles](#titles)).
 
 Leave no process running behind you. A test that outlives its task holds memory that other work on the machine needs.
 
@@ -253,7 +253,7 @@ To change an instruction:
 
 The requirements have the same files and paths as a family, except `root-core.ts` and `guide.md`. The tests fail on a file that exists on one side only, on a requirement a family does not cover, and on an inherited file that repeats its base.
 
-`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4`. `claude-5.6` inherits from `claude-5.5` (`FAMILY_BASES`), so its folder has only what differs. The `write-skills` skill in `.claude/skills/write-skills/` holds the part of each guide that concerns skills.
+`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` and `gemini-4`. `claude-5.6` inherits from `claude-5.5` and `gemini-4` from `gpt-6.2` (`FAMILY_BASES`), so their folders have only what differs. The `write-skills` skill in `.claude/skills/write-skills/` holds the part of each guide that concerns skills.
 
 A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The two markers `<!-- materiality -->` and `<!-- design-core -->` stay until the build replaces them with shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
 
@@ -391,7 +391,8 @@ Three branches carry the work. Every pull request merges by squash.
 
 - Send work for the current version to `next`, and work for the version after it to `dev`. What reaches `next` [goes to `dev` by itself](#from-next-to-dev).
 - While `dev` has nothing of its own, both are the same commit. The first change for the version after it goes to `dev` with the new version number, and that is what separates them.
-- When the version on `next` is released, [what is on `dev` moves to `next`](#from-dev-to-next) by itself, and its work goes on there. Stack one on another only when it needs the other's unmerged code.
+- When the version on `next` is released, [what is on `dev` moves to `next`](#from-dev-to-next) by itself, and its work goes on there.
+- Stack one pull request on another only when it needs the other's unmerged code.
 - Only this repository's own `next` can open a release pull request into `main`, with a version newer than the one there.
 - [AGENTS.md](../../AGENTS.md) has the full rules.
 
@@ -615,4 +616,4 @@ This part matters only if you want GitHub itself to enforce that `main` accepts 
 - **A merge queue.** GitHub offers it [only to organizations](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue#who-can-use-this-feature).
 - **A required review.** A person can check the source, but the rule only proves that a review happened. It needs a reviewer other than the author, and a new review after each change ([documentation](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)). Do not require one before you have such a reviewer.
 
-Before you trust any other gate, show on GitHub that it accepts the `dev` pull request and still refuses a work branch and a fork named `dev` at the very same commit, with the good result already there. Moving the head or changing the base must cancel the earlier decision.
+Before you trust any other gate, show on GitHub that it accepts the `next` pull request and still refuses a work branch and a fork named `next` at the very same commit, with the good result already there. Moving the head or changing the base must cancel the earlier decision.

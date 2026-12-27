@@ -9,14 +9,14 @@ holyagent settings set telemetry.enable false      # change it in your file
 holyagent settings unset telemetry.enable          # remove it, so the default applies again
 ```
 
-| Command                                          | Effect                                                                |
-| ------------------------------------------------ | --------------------------------------------------------------------- |
-| `settings`                                       | The groups of settings, with how many keys each has                   |
-| `settings list` or `settings ls [group\|prefix]` | Every key with its value, where the value comes from and what it does |
-| `settings get <key>`                             | One key in full, with any overrides                                   |
-| `settings set <key> <value> [--scope user        | project]`                                                             | Change a key in your file, or in the project's with `--scope project` |
-| `settings unset <key> [--scope user              | project]`                                                             | Remove a key from that file, so the next layer or the default applies |
-| `settings help`                                  | How to use the command, which file wins, and every group and key      |
+| Command                                              | Effect                                                                |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| `settings`                                           | The groups of settings, with how many keys each has                   |
+| `settings list` or `settings ls [group\|prefix]`     | Every key with its value, where the value comes from and what it does |
+| `settings get <key>`                                 | One key in full, with any overrides                                   |
+| `settings set <key> <value> [--scope user\|project]` | Change a key in your file, or in the project's with `--scope project` |
+| `settings unset <key> [--scope user\|project]`       | Remove a key from that file, so the next layer or the default applies |
+| `settings help`                                      | How to use the command, which file wins, and every group and key      |
 
 These commands do not touch the settings of Claude Code, Pi or T3 Code. Those files belong to the tools themselves and to [`holyagent setup`](usage.md#user-settings).
 
