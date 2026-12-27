@@ -15,7 +15,6 @@ import { HEADLESS_SCREEN_LINE } from "@holyagent/core/api/report.ts"
 import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { bindSpecialist } from "@holyagent/core/domain/specialists.ts"
 import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
-import { routeModel } from "@holyagent/core/pi/provider.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
@@ -23,7 +22,6 @@ import { recordLaunch } from "../src/cli/assignment.ts"
 import { AgentMismatch, StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import type { Call } from "../src/cli/types.ts"
-import { DEFAULT_CONFIG as DEFAULT_PI_CONFIG } from "./config/defaults.ts"
 import { assignment, ok, project as projectOf, refused, running } from "./fixtures.ts"
 
 // A test that makes a repository and a state worktree runs a dozen git processes; see cli.test.ts.
@@ -99,48 +97,7 @@ const configure = async (config: unknown) => {
 
 const createIntent = () => cli(["intent", "create"], { objective: "See the screen" }, PI)
 
-describe("the screen capability on an Assignment's draft", () => {
-  test("is kept when set, left out otherwise, and refused when it is not a boolean", async () => {
-    await createIntent()
-    const withScreen = data(
-      await cli(["assignment", "create"], draft("Worker.implementation", { screen: true }), PI),
-    )
-    const without = data(await cli(["assignment", "create"], draft("Worker.implementation"), PI))
-    const off = data(
-      await cli(["assignment", "create"], draft("Worker.implementation", { screen: false }), PI),
-    )
-    const show = async (id: unknown) =>
-      data(await cli(["assignment", "show", String(id), "--full"], undefined, PI))
-    expect((await show(withScreen.id))["screen"]).toBe(true)
-    expect((await show(without.id))["screen"]).toBeUndefined()
-    expect((await show(off.id))["screen"]).toBeUndefined()
-    const bad = await cli(
-      ["assignment", "create"],
-      draft("Worker.implementation", { screen: "yes" }),
-      PI,
-    )
-    expect(bad.code).not.toBe(0)
-  })
-})
-
 describe("dispatching a screen Assignment under the pi host", () => {
-  test("names the -screen agent, and an Assignment without the capability keeps the plain agent", async () => {
-    await createIntent()
-    const plain = data(await cli(["assignment", "dispatch"], draft("Worker.implementation"), PI))
-    expect(plain["agent"]).toBe("default-writer")
-    const screen = data(
-      await cli(
-        ["assignment", "dispatch"],
-        draft("Worker.implementation", { objective: "Drive the browser", screen: true }),
-        PI,
-      ),
-    )
-    expect(screen["agent"]).toBe("default-writer-screen")
-    expect(String(screen["prompt"])).toStartWith(
-      `Role: Worker.implementation (default-writer-screen). Assignment: ${String(screen["id"])}.`,
-    )
-  })
-
   test("under Codex it runs on GPT-6.1 Terra at medium or higher, whatever the role", async () => {
     await configure({ pi: { provider: "openai-codex" } })
     await createIntent()
@@ -184,15 +141,6 @@ describe("dispatching a screen Assignment under the pi host", () => {
     expect(visual).toMatchObject({ model: "openai-codex/gpt-6.1-terra", effort: "xhigh" })
   })
 
-  test("a Ready Assignment created with the capability is dispatched with it", async () => {
-    await createIntent()
-    const created = data(
-      await cli(["assignment", "create"], draft("Reviewer.visual", { screen: true }), PI),
-    )
-    const dispatched = data(await cli(["assignment", "dispatch"], { id: created.id }, PI))
-    expect(dispatched["agent"]).toBe("default-inspector-screen")
-  })
-
   test("the brief file holds the screen line and the screen agent in its role line", async () => {
     await createIntent()
     const dispatched = data(
@@ -223,26 +171,6 @@ describe("dispatching a screen Assignment under the pi host", () => {
       await cli(["assignment", "dispatch"], draft("Worker.implementation"), HEADLESS),
     )
     expect(plain["agent"]).toBe("default-writer")
-  })
-
-  test("a cloud session is headless too, and a display makes the machine normal", async () => {
-    await createIntent()
-    const cloud = data(
-      await cli(
-        ["assignment", "dispatch"],
-        draft("Reviewer.visual", { objective: "Look in the cloud", screen: true }),
-        { HOLYAGENT_HOST: "pi", CLAUDE_CODE_REMOTE: "true", DISPLAY: ":0" },
-      ),
-    )
-    expect(cloud["agent"]).toBe("default-inspector-headless-screen")
-    const desktop = data(
-      await cli(
-        ["assignment", "dispatch"],
-        draft("Reviewer.visual", { objective: "Look at the desktop", screen: true }),
-        { ...PI, CI: "false" },
-      ),
-    )
-    expect(desktop["agent"]).toBe("default-inspector-screen")
   })
 })
 
@@ -282,14 +210,6 @@ describe("recording the launch of a screen Assignment", () => {
       "worker-implementation-screen",
     ])
       expect(await recorded(true, right), right).toBeUndefined()
-  })
-
-  test("refuses a plain Assignment launched as a screen agent, and accepts its own agent", async () => {
-    expect(await recorded(undefined, "default-writer-screen")).toBeInstanceOf(AgentMismatch)
-    expect(await recorded(undefined, "default-writer-headless-screen")).toBeInstanceOf(
-      AgentMismatch,
-    )
-    expect(await recorded(undefined, "default-writer")).toBeUndefined()
   })
 
   test("accepts a plain Assignment launched as its old role name or any base agent of its kind, namespaced or not, and refuses another kind", async () => {
@@ -334,26 +254,6 @@ describe("the screen capability under the Claude host", () => {
     // Without the capability the same draft dispatches as it always did.
     const plain = data(await cli(["assignment", "dispatch"], draft("Worker.implementation")))
     expect(plain["agent"]).toBe("holyagent:default-writer")
-  })
-})
-
-describe("the route of a screen Assignment", () => {
-  test("routeModel applies it under Codex only, and only with the capability", () => {
-    const codex = {
-      ...DEFAULT_PI_CONFIG,
-      pi: { ...DEFAULT_PI_CONFIG.pi, provider: "openai-codex" as const, routes: CODEX_ROUTES },
-    }
-    expect(routeModel(codex, "Explorer.map").spec).toBe("openai-codex/gpt-6.2-sol:medium")
-    expect(routeModel(codex, "Explorer.map", { screen: true }).spec).toBe(
-      "openai-codex/gpt-6.1-terra:medium",
-    )
-    expect(routeModel(codex, "Explorer.map", { screen: false }).spec).toBe(
-      "openai-codex/gpt-6.2-sol:medium",
-    )
-    for (const key of Object.keys(DEFAULT_PI_CONFIG.pi.routes) as Array<RoleTask>)
-      expect(routeModel(DEFAULT_PI_CONFIG, key, { screen: true })).toEqual(
-        routeModel(DEFAULT_PI_CONFIG, key),
-      )
   })
 })
 

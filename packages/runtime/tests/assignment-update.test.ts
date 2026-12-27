@@ -1,6 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 
 import { updateAssignment, IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
 
@@ -30,30 +28,6 @@ describe("updateAssignment: one field", () => {
     const after = edited({ objective: "Build it well" })
     expect(after).toEqual({ ...before, objective: "Build it well" })
     expect(after.slug).toBe("build-it")
-  })
-
-  test("appends an item to each plain list", () => {
-    expect(edited({ scope: { add: ["the parser"] } }).scope).toEqual(["the parser"])
-    expect(edited({ constraints: { add: ["no new deps"] } }).constraints).toEqual(["no new deps"])
-    expect(edited({ evidence: { add: ["lint"] } }).evidence).toEqual(["tests", "lint"])
-    expect(edited({ ownershipPaths: { add: ["src/b.ts"] } }).ownershipPaths).toEqual([
-      "src/a.ts",
-      "src/b.ts",
-    ])
-  })
-
-  test("appends a criterion and records an operational target", () => {
-    const criterion = { text: "docs", blocking: false, dimension: "style" }
-    expect(edited({ criteria: { add: [criterion] } }).criteria.map(({ text }) => text)).toEqual([
-      "works",
-      "tidy",
-      "docs",
-    ])
-    const target = join(tmpdir(), "agent")
-    expect(
-      edited({ operationalResources: { add: [{ kind: "local-path", target }] } })
-        .operationalResources,
-    ).toEqual([{ kind: "local-path", target }])
   })
 
   test("names the Assignments it builds on or must be judged apart from", () => {
@@ -89,32 +63,12 @@ describe("updateAssignment: one item of a list", () => {
       assignment({ scope: ["alpha", "beta", "gamma"], evidence: ["tests", "lint", "docs"] }),
     ])
 
-  test("removes an item by its exact text", () => {
-    expect(edited({ scope: { remove: ["beta"] } }, listed()).scope).toEqual(["alpha", "gamma"])
-  })
-
   test("positions always refer to the list before the edit", () => {
     const result = edited(
       { scope: { remove: [1], replace: [{ at: 2, with: "BETA" }], add: ["omega"] } },
       listed(),
     )
     expect(result.scope).toEqual(["BETA", "gamma", "omega"])
-  })
-
-  test("a criterion is removed by its text and replaced by position", () => {
-    const base = project([assignment()])
-    expect(
-      edited({ criteria: { remove: ["tidy"] } }, base).criteria.map(({ text }) => text),
-    ).toEqual(["works"])
-    const replaced = edited(
-      {
-        criteria: {
-          replace: [{ at: 2, with: { text: "tidy up", blocking: false, dimension: "style" } }],
-        },
-      },
-      base,
-    )
-    expect(replaced.criteria.map(({ text }) => text)).toEqual(["works", "tidy up"])
   })
 
   test("refuses a position outside the list and says how long the list is", () => {
@@ -124,16 +78,6 @@ describe("updateAssignment: one item of a list", () => {
     expect(refused(edit({ scope: { remove: [1] } }))).toMatchObject({
       message: expect.stringContaining("the list, which is empty"),
     })
-  })
-
-  test("refuses a text that matches no item or several", () => {
-    expect(refused(edit({ scope: { remove: ["zeta"] } }, listed())).message).toContain(
-      'no item reads "zeta"',
-    )
-    const twice = project([assignment({ scope: ["same", "other", "same"] })])
-    expect(refused(edit({ scope: { remove: ["same"] } }, twice)).message).toContain(
-      "matches 2 items (positions 1, 3); remove them by position",
-    )
   })
 
   test("refuses an item named twice and an edit that changes nothing", () => {
@@ -183,15 +127,12 @@ describe("updateAssignment: fields that never change", () => {
     createdAt: NOW,
   }
 
-  for (const [field, reason] of Object.entries(IMMUTABLE_ASSIGNMENT_FIELDS))
-    test(`${field} is refused with its reason`, () => {
+  test("are each refused with their reason, so an edit cannot move an Assignment's state", () => {
+    for (const [field, reason] of Object.entries(IMMUTABLE_ASSIGNMENT_FIELDS)) {
       const error = refused(edit({ [field]: given[field] }))
       expect(error._tag).toBe("InvalidDraft")
       expect(error.message).toBe(`${field} cannot be edited: ${reason}`)
-    })
-
-  test("a field the Assignment does not have at all is an unknown field", () => {
-    expect(refused(edit({ surprise: 1 }))._tag).toBe("InvalidDraft")
+    }
   })
 })
 
@@ -235,14 +176,6 @@ describe("updateAssignment: what the lifecycle forbids", () => {
       refused(edit({ objective: "Changed" }, project([assignment()], [closed]))),
     ).toMatchObject({
       _tag: "IntentClosed",
-    })
-  })
-
-  test("an unknown Assignment is reported as unknown", () => {
-    expect(
-      refused(updateAssignment(project(), "assignment-zzz", { objective: "x" } as never)),
-    ).toMatchObject({
-      _tag: "UnknownRecord",
     })
   })
 

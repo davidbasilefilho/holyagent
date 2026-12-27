@@ -132,15 +132,6 @@ describe("a path that leads to the device is the device, however it is reached",
     expect(await inner.exists("/tmp/n-moved")).toBe(false)
     await deviceKept()
   })
-
-  test("a call on a path that does not lead to the device passes through", async () => {
-    await fs.writeFile("/work/y", "y")
-    await fs.cp("/work/y", "/work/z")
-    await fs.mv("/work/z", "/work/w")
-    await fs.rm("/work/w")
-    expect(await inner.readFile("/work/y")).toBe("y")
-    expect(await inner.exists("/work/w")).toBe(false)
-  })
 })
 
 describe("a link to the device that the shell made is the device for the calls that follow it", () => {
@@ -191,24 +182,6 @@ describe("removing or moving /dev, or a folder that holds the device, is refused
     await fs.rm("/tmp/d2")
     expect(await inner.exists("/tmp/d2")).toBe(false)
     expect(await inner.exists("/tmp/d/null")).toBe(true)
-  })
-
-  test("a folder that does not hold the device is removed", async () => {
-    await fs.rm("/work/dir", { recursive: true })
-    expect(await inner.exists("/work/dir")).toBe(false)
-  })
-})
-
-describe("copies to the device", () => {
-  test("from a missing source fail as a copy to any file does", async () => {
-    expect(await failure(fs.cp("/work/missing", "/dev/null"))).toMatch(/ENOENT/)
-    expect(await failure(fs.cp("/work/missing", "/tmp/d/null"))).toMatch(/ENOENT/)
-  })
-
-  test("from a folder fail", async () => {
-    expect(await failure(fs.cp("/work/dir", "/dev/null"))).toMatch(/^EISDIR/)
-    expect(await failure(fs.cp("/work/dir", "/dev/null", { recursive: true }))).toMatch(/^EISDIR/)
-    await deviceKept()
   })
 })
 

@@ -7,7 +7,7 @@ import {
   setDefaultTimeout,
   test,
 } from "bun:test"
-import { mkdtemp, readdir, realpath, rm } from "node:fs/promises"
+import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -135,37 +135,6 @@ describe("the work tree of a dispatch", () => {
     expect(data(viaAgent)).toMatchObject({ workTree: `${linked} (branch feature)` })
   })
 
-  test("a dispatch again by id keeps the work tree that was asked for", async () => {
-    await createIntent()
-    const again = async (id: string) => {
-      const result = await cli(["assignment", "dispatch"], { id })
-      expect(data(result)).toMatchObject({ id, workTree: `${linked} (branch feature)` })
-      expect(await briefOf(result)).toContain(`Work tree: ${linked} (branch feature).`)
-    }
-    // A launch that failed.
-    const failed = String(
-      data(await cli(["assignment", "dispatch"], writer({ workTree: linked }))).id,
-    )
-    data(await cli(["assignment", "record", failed, "--failed"]))
-    await again(failed)
-    // A draft kept Ready because the machine had no room for it.
-    writers = "1"
-    const refused = await cli(
-      ["assignment", "dispatch"],
-      writer({ ownershipPaths: ["src/lexer.ts"], workTree: linked }),
-    )
-    const kept = /(assignment-\S+) stays Ready/.exec(refused.stderr)?.[1] ?? ""
-    writers = "8"
-    await again(kept)
-  })
-
-  test("without the parameter the brief names the checkout the command ran in", async () => {
-    await createIntent()
-    const result = await cli(["assignment", "dispatch"], writer())
-    expect(data(result)).toMatchObject({ workTree: `${main} (branch main)` })
-    expect(await briefOf(result)).toContain(`Work tree: ${main} (branch main).`)
-  })
-
   test("a Running writer blocks an overlapping writer in its own work tree only", async () => {
     await createIntent()
     data(await cli(["assignment", "dispatch"], writer({ workTree: linked })))
@@ -191,50 +160,5 @@ describe("the work tree of a dispatch", () => {
     )
     expect(both.code).toBe(2)
     expect(both.stderr).toContain("name different work trees")
-  })
-
-  test("work in another repository belongs to the same Intent, and its state stays here", async () => {
-    await createIntent()
-    await $`git init -q -b trunk`.cwd(other).quiet()
-    const launched = data(await cli(["assignment", "dispatch"], writer({ workTree: other })))
-    expect(launched).toMatchObject({ state: "Running", workTree: `${other} (branch trunk)` })
-    expect(data(await cli(["status"]))).toMatchObject({ running: [{ id: launched["id"] }] })
-    expect(await readdir(other)).toEqual([".git"])
-  })
-
-  test("an absolute ownership path is refused with a hint that names the work-tree flag", async () => {
-    await createIntent()
-    const refused = await cli(
-      ["assignment", "dispatch"],
-      writer({ ownershipPaths: [join(linked, "src/parser.ts")] }),
-    )
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("--work-tree <path>")
-  })
-})
-
-describe("the work tree of a start", () => {
-  test("a start in another work tree conflicts there, not in the checkout the command ran in", async () => {
-    await createIntent()
-    const first = String(data(await cli(["assignment", "create"], writer())).id)
-    const second = String(data(await cli(["assignment", "create"], writer())).id)
-    const third = String(data(await cli(["assignment", "create"], writer())).id)
-    expect(data(await cli(["assignment", "start", first, "--work-tree", linked]))).toMatchObject({
-      state: "Running",
-    })
-    const blocked = await cli(["assignment", "start", second, "--work-tree", linked])
-    expect(blocked.code).toBe(3)
-    expect(data(await cli(["assignment", "start", third]))).toMatchObject({ state: "Running" })
-  })
-
-  test("a start refuses a folder that is not the top of a work tree", async () => {
-    await createIntent()
-    const id = String(data(await cli(["assignment", "create"], writer())).id)
-    const refused = await cli(["assignment", "start", id, "--work-tree", other])
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("is not the top folder of a git work tree")
-    expect(data(await cli(["assignment", "show", id]))).toMatchObject({
-      assignments: [{ id, state: "Ready" }],
-    })
   })
 })

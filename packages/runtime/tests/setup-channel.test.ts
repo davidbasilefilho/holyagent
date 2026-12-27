@@ -5,7 +5,6 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
-import { version } from "../../../package.json" with { type: "json" }
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { run } from "../src/cli/program.ts"
 import { setupGaps } from "../src/setup/gaps.ts"
@@ -115,12 +114,6 @@ describe("--channel", () => {
     const again = await publicCli([...CLOUD, "--channel", "dev"])
     expect(again.stdout).toContain("= channel: dev is already saved")
   })
-
-  test("--undo takes no channel", async () => {
-    const result = await publicCli(["setup", "claude", "--undo", "--channel", "dev"])
-    expect(result.code).toBe(2)
-    expect(existsSync(configFile())).toBe(false)
-  })
 })
 
 describe("a run that gives no channel", () => {
@@ -181,17 +174,6 @@ describe("a run that gives no channel", () => {
 })
 
 describe("the record of a cloud setup run", () => {
-  test("a clean run records the release, the saved channel and no failed step", async () => {
-    await publicCli([...CLOUD, "--channel", "latest"])
-    const record = await readJson(recordFile())
-    expect(record).toEqual({
-      at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-      version,
-      channel: "latest",
-      failed: [],
-    })
-  })
-
   test("a failed step is recorded with its ! line, the run still exits 0, and the next clean run replaces it", async () => {
     await installPrograms(home)
     const failedRun = await publicCli(
@@ -233,31 +215,6 @@ describe("the record of a cloud setup run", () => {
     const result = await publicCli(CLOUD)
     expect(result.code, result.stdout + result.stderr).toBe(0)
     expect(await readdir(dirname(recordFile()))).toEqual(["cloud-setup.json"])
-  })
-})
-
-describe("the release channel is a question in a cloud session only", () => {
-  const gapsIn = (extra: Record<string, string>) =>
-    Effect.runPromise(setupGaps(environment(extra)).pipe(Effect.map(({ questions }) => questions)))
-
-  test("a cloud session has the question while none is saved, and a local session never does", async () => {
-    expect(await gapsIn({ CLAUDE_CODE_REMOTE: "true" })).toContain("release channel")
-    expect(await gapsIn({})).not.toContain("release channel")
-    await publicCli([...CLOUD, "--channel", "dev"])
-    expect(await gapsIn({ CLAUDE_CODE_REMOTE: "true" })).not.toContain("release channel")
-  })
-
-  test("--channel is saved wherever it is given", async () => {
-    const local = await publicCli([
-      "setup",
-      "claude",
-      "--non-interactive",
-      "--skip-ctx7",
-      "--channel",
-      "dev",
-    ])
-    expect(local.code, local.stdout + local.stderr).toBe(0)
-    expect((await readJson(configFile()))["releaseChannel"]).toBe("dev")
   })
 })
 

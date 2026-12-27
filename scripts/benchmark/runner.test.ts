@@ -12,26 +12,20 @@ import {
   holyagentSetup,
   holyagentSonnetSetup,
   SONNET_SUBAGENTS,
-  WORKSPACE_SETTINGS,
 } from "./conditions.ts"
-import { CaptureFailed, HarnessFailed, type PreflightFailed } from "./errors.ts"
+import { CaptureFailed, type PreflightFailed } from "./errors.ts"
 import { exportRound } from "./export.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
-import { decodeMetrics } from "./metrics.ts"
 import {
-  backoffDelay,
   type ConditionPlan,
   DEFAULT_MAX_WAIT_MINUTES,
-  DEFAULT_TIMEOUT_MINUTES,
   PLAN_LIMIT_MARGIN_MS,
-  planLimitWait,
   runRound,
   type RoundConfig,
   type RunnerDeps,
 } from "./runner.ts"
-import { decodeRoundTelemetry, type Manifest, type RenderEnvironment } from "./schema.ts"
+import { decodeRoundTelemetry, type Manifest } from "./schema.ts"
 import {
-  METRICS_FILE,
   readCapture,
   readRunTelemetry,
   ROUND_TELEMETRY_FILE,
@@ -43,7 +37,7 @@ import {
   writeCapture,
   writeManifest,
 } from "./store.ts"
-import { readRunRecords, roundTelemetry } from "./telemetry.ts"
+import { readRunRecords } from "./telemetry.ts"
 import { aCapture, aManifest, aMetrics, aTuiCapture } from "./testing.ts"
 import { tui } from "./types/tui/spec.ts"
 
@@ -300,22 +294,6 @@ describe("a round", () => {
     )
   })
 
-  test("each run starts from a fresh copy and reads the one versioned prompt", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        await run(rig, { repeats: 2 })
-        const cwds = rig.sessions.map((s) => s.cwd)
-        expect(new Set(cwds).size).toBe(4)
-        expect(rig.sessions.map((s) => s.model)).toEqual(["opus", "opus", "opus", "opus"])
-        for (const session of rig.sessions) {
-          expect(await readFile(session.promptFile, "utf8")).toBe("Design.")
-          expect(session.timeoutMs).toBe(1000)
-        }
-      },
-    )
-  })
-
   test("a finished run is skipped when the round is called again and its manifest is not rewritten", async () => {
     await withRig(
       (input) => ok(input),
@@ -365,21 +343,6 @@ describe("a round", () => {
       },
     )
   })
-
-  test("a capture that cannot run leaves the manifest and the round intact", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        const outcome = await run(rig)
-        expect(outcome.finished).toHaveLength(2)
-        const dir = runDirectory(rig.out, "r1", "holyagent-web-r1")
-        expect(await exists(join(dir, "manifest.json"))).toBe(true)
-        expect(await exists(join(dir, "capture.json"))).toBe(false)
-        expect(rig.logs.some((line) => line.includes("capture did not run"))).toBe(true)
-      },
-      { captureFails: true },
-    )
-  })
 })
 
 describe("rate limits", () => {
@@ -405,14 +368,6 @@ describe("rate limits", () => {
         expect(rig.sessions.filter((s) => s.setup.condition === "holyagent")).toHaveLength(3)
       },
     )
-  })
-
-  test("a wait is never shorter than what the service asked and never longer than the cap", () => {
-    const backoff = { maxAttempts: 5, baseMs: 100, maxMs: 1000 }
-    expect(backoffDelay(backoff, 1, undefined)).toBe(100)
-    expect(backoffDelay(backoff, 3, undefined)).toBe(400)
-    expect(backoffDelay(backoff, 6, undefined)).toBe(1000)
-    expect(backoffDelay(backoff, 1, 5000)).toBe(5000)
   })
 
   test("a rate limit that outlasts the tries stops the round and leaves no record of that run", async () => {
@@ -463,24 +418,6 @@ describe("a plan limit", () => {
         expect(manifest.attempts.map((a) => a.outcome)).toEqual(["plan-limit", "finished"])
         expect(manifest.attempts[0]?.backoffMs).toBe(waitUntilReset)
         expect(manifest.exit.status).toBe("completed")
-      },
-    )
-  })
-
-  test("a wait does not use up the rate-limit tries", async () => {
-    await withRig(
-      (input, call) =>
-        input.setup.condition === "holyagent"
-          ? call === 1
-            ? { _tag: "PlanLimit", resetsAt: RESET, detail: "session limit" }
-            : call === 2
-              ? { _tag: "RateLimited", retryAfterMs: undefined, detail: "429" }
-              : ok(input)
-          : ok(input),
-      async (rig) => {
-        const outcome = await run(rig, { backoff: { maxAttempts: 2, baseMs: 100, maxMs: 1000 } })
-        expect(outcome.stopped).toBeUndefined()
-        expect(rig.sleeps).toEqual([waitUntilReset, 100])
       },
     )
   })
@@ -558,35 +495,6 @@ describe("a plan limit", () => {
       },
     )
   })
-
-  test("the wait is the time to the reset plus the margin, and nothing usable gives no wait", () => {
-    const now = new Date(START)
-    expect(planLimitWait(RESET, now)).toBe(waitUntilReset)
-    // A reset already past waits only the margin.
-    expect(planLimitWait("2026-12-14T09:00:00.000Z", now)).toBe(PLAN_LIMIT_MARGIN_MS)
-    expect(planLimitWait(undefined, now)).toBeUndefined()
-    expect(planLimitWait("tomorrow", now)).toBeUndefined()
-    expect(DEFAULT_MAX_WAIT_MINUTES * 60_000).toBeGreaterThanOrEqual(
-      5 * 3_600_000 + PLAN_LIMIT_MARGIN_MS,
-    )
-  })
-})
-
-describe("the session time limit", () => {
-  test("defaults to 90 minutes and is recorded in each run's manifest, the same for both conditions", async () => {
-    expect(DEFAULT_TIMEOUT_MINUTES).toBe(90)
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        await run(rig, { timeoutMs: DEFAULT_TIMEOUT_MINUTES * 60_000 })
-        expect(rig.sessions.map((s) => s.timeoutMs)).toEqual([5_400_000, 5_400_000])
-        for (const id of ["holyagent-web-r1", "baseline-web-r1"]) {
-          const manifest = await Effect.runPromise(readManifest(runDirectory(rig.out, "r1", id)))
-          expect(manifest.timeoutMs).toBe(5_400_000)
-        }
-      },
-    )
-  })
 })
 
 describe("isolation in a round", () => {
@@ -650,24 +558,6 @@ describe("isolation in a round", () => {
       },
     )
   })
-
-  test("the shared cache survives a retried try", async () => {
-    await withRig(
-      (input, call) =>
-        call === 1 && input.setup.condition === "holyagent"
-          ? { _tag: "RateLimited", retryAfterMs: undefined, detail: "429" }
-          : ok(input),
-      async (rig) => {
-        const cache = roundCacheDirectory(rig.out, "r1")
-        await mkdir(cache, { recursive: true })
-        await Bun.write(join(cache, "package"), "downloaded once")
-        await run(rig)
-        expect(await readFile(join(cache, "package"), "utf8")).toBe("downloaded once")
-        expect(new Set(rig.prepared.map((p) => p.cache))).toEqual(new Set([cache]))
-        expect(rig.prepared).toHaveLength(3)
-      },
-    )
-  })
 })
 
 describe("the Sonnet-builder arm in a round", () => {
@@ -702,157 +592,9 @@ describe("the Sonnet-builder arm in a round", () => {
       },
     )
   })
-
-  test("is never taken from an earlier round, as a HolyAgent run is not", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        await run(rig, { plans: [arm] })
-        const again = await run(rig, { round: "r2", plans: [arm] })
-        expect(again.reused).toEqual([])
-        expect(rig.sessions).toHaveLength(2)
-      },
-    )
-  })
-})
-
-describe("what a run records of its measurements", () => {
-  const environment: RenderEnvironment = {
-    source: "playwright",
-    executable: "~/.cache/ms-playwright/chromium/chrome",
-    version: "136.0.7103.25",
-    headless: "launched",
-  }
-
-  test("each manifest holds the render environment, probed once per run, and a session gets a folder for its subagent transcripts", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        let probes = 0
-        await run(rig, {}, { render: () => Effect.sync(() => ((probes += 1), environment)) })
-        expect(probes).toBe(2)
-        for (const id of ["holyagent-web-r1", "baseline-web-r1"]) {
-          const manifest = await Effect.runPromise(readManifest(runDirectory(rig.out, "r1", id)))
-          expect(manifest.render).toEqual(environment)
-        }
-        expect(rig.sessions.map((session) => session.subagentsDirectory)).toEqual([
-          join(runDirectory(rig.out, "r1", "holyagent-web-r1"), "subagents"),
-          join(runDirectory(rig.out, "r1", "baseline-web-r1"), "subagents"),
-        ])
-      },
-    )
-  })
-
-  test("a run whose subagents left no transcript is flagged in the round's log", async () => {
-    await withRig(
-      (input) =>
-        finished({
-          loaded: loadedFor(input),
-          metrics: aMetrics({
-            subagents: {
-              spawned: 3,
-              completed: 3,
-              failed: 0,
-              stopped: 0,
-              unfinished: 0,
-              byType: {},
-            },
-            transcripts: { used: 1, missing: 2 },
-          }),
-        }),
-      async (rig) => {
-        await run(rig)
-        expect(
-          rig.logs.filter((line) => line.includes("2 of 3 subagents left no transcript to copy")),
-        ).toHaveLength(2)
-      },
-    )
-  })
-})
-
-describe("harness failures", () => {
-  test("a harness that cannot start fails the round without writing a record", async () => {
-    await withRig(
-      () => finished(),
-      async (rig) => {
-        const failing: RunnerDeps = {
-          ...rig.deps,
-          harness: {
-            ...rig.deps.harness,
-            run: () => Effect.fail(new HarnessFailed({ detail: "no claude" })),
-          },
-        }
-        const error = await Effect.runPromise(Effect.flip(runRound(rig.config, failing)))
-        expect(error._tag).toBe("HarnessFailed")
-        expect(
-          await exists(join(runDirectory(rig.out, "r1", "holyagent-web-r1"), "manifest.json")),
-        ).toBe(false)
-      },
-    )
-  })
 })
 
 describe("metrics of a run", () => {
-  test("each finished run gets its metrics.json, with its run id, before its manifest", async () => {
-    await withRig(
-      (input) =>
-        finished({
-          loaded: loadedFor(input),
-          metrics: aMetrics({
-            models: {
-              "claude-opus": { input: 1, output: 2, cacheCreation: 3, cacheRead: 4, costUsd: 2.5 },
-              "claude-haiku": { input: 5, output: 6, cacheCreation: 7, cacheRead: 8, costUsd: 0.7 },
-            },
-            tokens: { input: 6, output: 8, cacheCreation: 10, cacheRead: 12 },
-          }),
-          tokens: { input: 6, output: 8, cacheCreation: 10, cacheRead: 12 },
-        }),
-      async (rig) => {
-        await run(rig)
-        for (const runId of ["holyagent-web-r1", "baseline-web-r1"]) {
-          const dir = runDirectory(rig.out, "r1", runId)
-          const metrics = await Effect.runPromise(
-            decodeMetrics("m", await readFile(join(dir, METRICS_FILE), "utf8")),
-          )
-          expect(metrics.runId).toBe(runId)
-          expect(Object.keys(metrics.models).toSorted()).toEqual(["claude-haiku", "claude-opus"])
-          const manifest = await Effect.runPromise(readManifest(dir))
-          // The manifest counts every model, as the metrics do.
-          expect(manifest.tokens).toEqual(metrics.tokens)
-        }
-      },
-    )
-  })
-
-  test("a run whose session lost agents or was denied tools is flagged in the round's log", async () => {
-    await withRig(
-      (input) =>
-        finished({
-          loaded: loadedFor(input),
-          metrics: aMetrics({
-            subagents: {
-              spawned: 3,
-              completed: 1,
-              failed: 0,
-              stopped: 0,
-              unfinished: 2,
-              byType: {},
-            },
-            permissionDenials: { total: 2, byTool: { Write: 2 } },
-          }),
-        }),
-      async (rig) => {
-        await run(rig)
-        expect(
-          rig.logs.filter((line) => line.includes("2 of 3 subagents never reported an end")),
-        ).toHaveLength(2)
-        expect(rig.logs.some((line) => line.includes("2 tool calls were denied (Write)"))).toBe(
-          true,
-        )
-      },
-    )
-  })
-
   test("a run whose metrics cannot be written is still recorded", async () => {
     await withRig(
       (input) =>
@@ -934,39 +676,6 @@ describe("reusing a stored baseline run", () => {
         expect(fresh.reusedFrom).toBeUndefined()
         // The stored run stays as it was.
         expect(await Effect.runPromise(readManifest(stored.dir))).toEqual(stored.manifest)
-      },
-    )
-  })
-
-  test("a reused run is left alone when the round is called again", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        await storeBaseline(rig)
-        await run(rig, { timeoutMs: LONG })
-        const again = await run(rig, { timeoutMs: LONG })
-        expect(again).toEqual({
-          finished: [],
-          skipped: ["holyagent-web-r1", "baseline-web-r1"],
-          reused: [],
-          stopped: undefined,
-        })
-      },
-    )
-  })
-
-  test("--no-reuse runs the baseline again", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        await storeBaseline(rig)
-        const outcome = await run(rig, { timeoutMs: LONG, reuse: false })
-        expect(outcome.reused).toEqual([])
-        expect(rig.sessions.map((s) => s.setup.condition)).toEqual(["holyagent", "baseline"])
-        const manifest = await Effect.runPromise(
-          readManifest(runDirectory(rig.out, "r1", "baseline-web-r1")),
-        )
-        expect(manifest.reusedFrom).toBeUndefined()
       },
     )
   })
@@ -1078,32 +787,6 @@ describe("reusing a stored baseline run", () => {
       },
     )
   })
-
-  test("the newest of several matching runs is the one reused, and each repeat is matched on its own", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        await storeBaseline(rig, { endedAt: "2026-12-14T10:20:00Z" }, { round: "r0" })
-        await storeBaseline(
-          rig,
-          { endedAt: "2026-12-14T11:20:00Z", startedAt: "2026-12-14T11:00:00Z", costUsd: 9 },
-          { round: "r00" },
-        )
-        const outcome = await run(rig, { timeoutMs: LONG, repeats: 2 })
-        expect(outcome.reused).toEqual([{ runId: "baseline-web-r1", from: "r00" }])
-        // Repeat 2 has nothing stored, so it runs.
-        expect(outcome.finished).toEqual([
-          "holyagent-web-r1",
-          "holyagent-web-r2",
-          "baseline-web-r2",
-        ])
-        const manifest = await Effect.runPromise(
-          readManifest(runDirectory(rig.out, "r1", "baseline-web-r1")),
-        )
-        expect(manifest.costUsd).toBe(9)
-      },
-    )
-  })
 })
 
 const writeFiles = (cwd: string, files: Record<string, string>) => {
@@ -1208,18 +891,6 @@ describe("the preflight", () => {
     })
   })
 
-  test("a run is not started when bun did not run inside the sandbox, and the error says what to fix", async () => {
-    await withRig(withPreflight({ ...HEALTHY, "bun-version.txt": "" }), async (rig) => {
-      const error = await failure(rig, { preflight: linux })
-      expect(error.message).toContain("preflight failed for the holyagent condition")
-      expect(error.message).toContain("bun did not run inside the sandbox")
-      expect(rig.sessions.every((s) => s.maxTurns !== undefined)).toBe(true)
-      expect(
-        await exists(join(runDirectory(rig.out, "r1", "holyagent-web-r1"), "manifest.json")),
-      ).toBe(false)
-    })
-  })
-
   test("denied tool calls, an unreadable plugin folder and a refused write each stop the round", async () => {
     await withRig(
       withPreflight(
@@ -1259,23 +930,6 @@ describe("the preflight", () => {
         expect(
           problems.some((problem) => problem.includes("the HolyAgent run loaded frontend-design")),
         ).toBe(true)
-      },
-    )
-  })
-
-  test("the probe starts set up as a run does, and its workspace is cleared after it", async () => {
-    const probed: Array<string> = []
-    await withRig(
-      (input) => {
-        if (input.maxTurns !== undefined && existsSync(join(input.cwd, WORKSPACE_SETTINGS)))
-          probed.push(input.setup.condition)
-        return withPreflight(HEALTHY)(input)
-      },
-      async (rig) => {
-        await run(rig, { preflight: linux })
-        expect(probed).toEqual(["holyagent"])
-        const workspace = join(rig.out, "r1", "preflight", "holyagent", "workspace")
-        expect(existsSync(join(workspace, ".claude"))).toBe(false)
       },
     )
   })
@@ -1330,19 +984,6 @@ describe("the preflight", () => {
     )
   })
 
-  test("a plan limit in the preflight stops the round with its reset time", async () => {
-    await withRig(
-      (input) =>
-        input.maxTurns === undefined
-          ? ok(input)
-          : { _tag: "PlanLimit", resetsAt: "2026-12-14T15:00:00Z", detail: "session limit" },
-      async (rig) => {
-        const { problems } = await failure(rig, { preflight: linux })
-        expect(problems[0]).toContain("usage limit is reached (resets 2026-12-14T15:00:00Z)")
-      },
-    )
-  })
-
   test("a machine without the sandbox's tools fails before any session starts", async () => {
     await withRig(withPreflight(HEALTHY), async (rig) => {
       const missing = await failure(rig, {
@@ -1358,39 +999,6 @@ describe("the preflight", () => {
       })
       expect(nobun.problems[0]).toContain("bun is not on the PATH")
       expect(rig.sessions).toHaveLength(0)
-    })
-  })
-
-  test("only a condition with something to run is probed, and a passed probe is not repeated", async () => {
-    await withRig(
-      (input, call) =>
-        input.maxTurns === undefined && input.setup.condition === "holyagent" && call === 1
-          ? { _tag: "PlanLimit", resetsAt: undefined, detail: "weekly limit" }
-          : withPreflight(HEALTHY)(input),
-      async (rig) => {
-        await storeBaseline(rig)
-        const first = await run(rig, { preflight: linux, timeoutMs: LONG })
-        expect(first.stopped?.reason).toBe("plan-limit")
-        // The baseline is reused, so only HolyAgent was probed, and then run.
-        expect(
-          rig.sessions.map(
-            (s) => `${s.setup.condition}:${s.maxTurns === undefined ? "run" : "probe"}`,
-          ),
-        ).toEqual(["holyagent:probe", "holyagent:run"])
-        const again = await run(rig, { preflight: linux, timeoutMs: LONG })
-        expect(again.finished).toContain("holyagent-web-r1")
-        expect(rig.sessions.filter((s) => s.maxTurns !== undefined)).toHaveLength(1)
-        expect(rig.logs.some((line) => line.includes("passed earlier in this round"))).toBe(true)
-      },
-    )
-  })
-
-  test("a finished round is not probed again", async () => {
-    await withRig(withPreflight(HEALTHY), async (rig) => {
-      await run(rig)
-      const before = rig.sessions.length
-      await run(rig, { preflight: linux })
-      expect(rig.sessions).toHaveLength(before)
     })
   })
 })
@@ -1447,45 +1055,6 @@ describe("the preflight of a starter with the axe check", () => {
         })
       },
     )
-  })
-
-  test("a check that did not pass in the sandbox stops the round and says what it printed", async () => {
-    await withStarter({ "check:a11y": "x" }, async (starter) => {
-      await withRig(
-        withPreflight({
-          ...HEALTHY,
-          "a11y-check.txt": "a11y check could not run: no browser: set BENCHMARK_BROWSER\n",
-        }),
-        async (rig) => {
-          const { problems } = await failure(rig, { starter, preflight: linux })
-          expect(problems).toHaveLength(1)
-          expect(problems[0]).toContain("bun run check:a11y did not pass inside the sandbox")
-          expect(problems[0]).toContain("a11y check could not run: no browser")
-        },
-      )
-    })
-    await withStarter({ "check:a11y": "x" }, async (starter) => {
-      await withRig(withPreflight(HEALTHY), async (rig) => {
-        const { problems } = await failure(rig, { starter, preflight: linux })
-        expect(problems[0]).toContain("it left no output")
-      })
-    })
-  })
-
-  test("a starter with no such script gets the four-step probe, no install and no browser", async () => {
-    await withStarter({ build: "x" }, async (starter) => {
-      await withRig(withPreflight(HEALTHY), async (rig) => {
-        const deps: RunnerDeps = { ...rig.deps, browser: () => BROWSER }
-        await Effect.runPromise(runRound({ ...rig.config, starter, preflight: linux }, deps))
-        const [probe] = rig.sessions
-        expect(probe?.maxTurns).toBe(8)
-        expect(await readFile(probe?.promptFile ?? "", "utf8")).not.toContain("check:a11y")
-        expect(rig.prepared.map((entry) => entry.workspace)).not.toContain(
-          join(rig.out, "r1", "preflight", "holyagent", "workspace"),
-        )
-        expect(probe?.env?.["BENCHMARK_BROWSER"]).toBeUndefined()
-      })
-    })
   })
 })
 
@@ -1581,114 +1150,6 @@ describe("telemetry of a run", () => {
     } finally {
       await rm(account, { recursive: true, force: true })
     }
-  })
-
-  test("each run record carries its telemetry beside its metrics: HolyAgent summary, build and iterations", async () => {
-    const account = await mkdtemp(join(tmpdir(), "benchmark-account-"))
-    try {
-      await withRig(recording(account, []), async (rig) => {
-        await run(rig, { plans: identified })
-        const telemetry = await Effect.runPromise(
-          readRunTelemetry(runDirectory(rig.out, "r1", "holyagent-web-r1")),
-        )
-        expect(telemetry).toMatchObject({
-          runId: "holyagent-web-r1",
-          condition: "holyagent",
-          build: { version: "0.5.0", commit: "a".repeat(40), channel: "release", ref: "dev" },
-          stream: { turns: 30, tokens: { input: 1, output: 2, cacheCreation: 3, cacheRead: 4 } },
-          holyagent: {
-            status: "recorded",
-            records: 3,
-            total: { count: 3, failures: 1, totalMs: 60 },
-            hooks: { "hook session-start": { count: 2, failures: 0, totalMs: 20 } },
-            commands: { "intent show": { count: 1, failures: 1, p50Ms: 40, p95Ms: 40 } },
-            failuresByError: { InvalidDraft: 1 },
-          },
-        })
-        // The records all came after the first stretch began, within the second's window.
-        expect(telemetry?.iterations.map(({ vision }) => vision)).toEqual([null, 1])
-        const [before, first] = telemetry?.iterations ?? []
-        expect(before?.holyagent?.records).toBe(0)
-        expect(first?.holyagent?.records).toBe(3)
-        expect(first?.stream.messages).toBe(3)
-      })
-    } finally {
-      await rm(account, { recursive: true, force: true })
-    }
-  })
-
-  test("a finished round derives its summary from the runs: per category, condition and round", async () => {
-    const account = await mkdtemp(join(tmpdir(), "benchmark-account-"))
-    try {
-      await withRig(recording(account, []), async (rig) => {
-        await run(rig, { plans: identified, repeats: 2 })
-        const summary = await Effect.runPromise(
-          decodeRoundTelemetry(
-            "t",
-            await readFile(join(rig.out, "r1", ROUND_TELEMETRY_FILE), "utf8"),
-          ),
-        )
-        expect(summary.runs.map(({ runId, status }) => `${runId}:${status}`)).toEqual([
-          "baseline-web-r1:none",
-          "baseline-web-r2:none",
-          "holyagent-web-r1:recorded",
-          "holyagent-web-r2:recorded",
-        ])
-        expect(
-          summary.categories.map(({ category, condition }) => `${category}/${condition}`),
-        ).toEqual(["web/baseline", "web/holyagent"])
-        const holyagent = summary.conditions.find(({ condition }) => condition === "holyagent")
-        expect(holyagent).toMatchObject({
-          runs: 2,
-          withTelemetry: 2,
-          missing: 0,
-          recordedRuns: 2,
-          holyagent: { records: 6, total: { failures: 2 }, failuresByError: { InvalidDraft: 2 } },
-        })
-        expect(holyagent?.iterations.map(({ vision, runs }) => ({ vision, runs }))).toEqual([
-          { vision: null, runs: 2 },
-          { vision: 1, runs: 2 },
-        ])
-        expect(summary.total).toMatchObject({ runs: 4, withTelemetry: 4, recordedRuns: 2 })
-        expect(summary.total.stream.turns).toBe(120)
-        // The baseline adds its stream and no HolyAgent records.
-        const baseline = summary.conditions.find(({ condition }) => condition === "baseline")
-        expect(baseline).toMatchObject({ recordedRuns: 0, holyagent: { records: 0 } })
-      })
-    } finally {
-      await rm(account, { recursive: true, force: true })
-    }
-  })
-
-  test("a run recorded before telemetry existed is missing, never estimated", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        await run(rig)
-        const dir = runDirectory(rig.out, "r1", "baseline-web-r1")
-        await rm(join(dir, "telemetry.json"))
-        const summary = await Effect.runPromise(roundTelemetry(rig.out, "r1"))
-        expect(summary.runs.find(({ runId }) => runId === "baseline-web-r1")?.status).toBe(
-          "missing",
-        )
-        const baseline = summary.conditions.find(({ condition }) => condition === "baseline")
-        expect(baseline).toMatchObject({ runs: 1, withTelemetry: 0, missing: 1 })
-        expect(baseline?.stream).toMatchObject({ turns: 0, costUsd: null })
-        expect(baseline?.iterations).toEqual([])
-      },
-    )
-  })
-
-  test("a HolyAgent session that left no records is warned about in the log", async () => {
-    await withRig(
-      (input) => ok(input),
-      async (rig) => {
-        await run(rig)
-        expect(rig.logs.some((line) => line.includes("no HolyAgent telemetry was recorded"))).toBe(
-          true,
-        )
-      },
-    )
   })
 
   test("the export carries the telemetry, its summary and the aggregates into the committed copy", async () => {

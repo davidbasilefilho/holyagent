@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { Config } from "@holyagent/core/config/schema.ts"
-import { isSyncInterval, syncCron } from "@holyagent/core/config/sync-interval.ts"
+import { syncCron } from "@holyagent/core/config/sync-interval.ts"
 import { Effect, Schema } from "effect"
 
 /** The accepted periods, written out so a change to the rule shows in this file. */
@@ -23,16 +23,15 @@ const fires = (pattern: string, count: number): ReadonlyArray<number> => {
 }
 
 describe("syncCron", () => {
-  for (const minutes of ACCEPTED)
-    test(`every ${minutes} minutes: a pattern Bun.cron accepts that fires at exactly that period`, () => {
-      const pattern = syncCron(minutes)
-      expect(pattern).toBeDefined()
+  test("gives each accepted period a pattern Bun.cron fires at exactly that period", () => {
+    for (const minutes of ACCEPTED) {
       // Enough firings to cross an hour and a UTC midnight, where an uneven step would show.
       const count = Math.min(Math.ceil((3 * 24 * 60) / minutes), 400)
-      const times = fires(pattern ?? "", count)
+      const times = fires(syncCron(minutes) ?? "", count)
       const gaps = new Set(times.slice(1).map((time, index) => time - (times[index] ?? 0)))
-      expect([...gaps]).toEqual([minutes * 60_000])
-    })
+      expect({ minutes, gaps: [...gaps] }).toEqual({ minutes, gaps: [minutes * 60_000] })
+    }
+  })
 
   test("keeps every pattern within the 48 triggers a Windows task takes", () => {
     for (const minutes of ACCEPTED) {
@@ -45,45 +44,6 @@ describe("syncCron", () => {
     }
   })
 
-  test("refuses a period no scheduler repeats evenly", () => {
-    for (const minutes of [
-      0,
-      -1,
-      -30,
-      7,
-      8,
-      9,
-      11,
-      13,
-      14,
-      16,
-      25,
-      45,
-      59,
-      61,
-      90,
-      100,
-      121,
-      150,
-      300,
-      420,
-      600,
-      960,
-      1000,
-      1441,
-      2880,
-      1.5,
-      0.5,
-      Number.NaN,
-      Number.POSITIVE_INFINITY,
-    ]) {
-      expect({ minutes, pattern: syncCron(minutes) }).toEqual({ minutes, pattern: undefined })
-      expect(isSyncInterval(minutes)).toBe(false)
-    }
-    expect(isSyncInterval("30")).toBe(false)
-    expect(isSyncInterval(undefined)).toBe(false)
-  })
-
   test("the telemetry.syncInterval setting takes the accepted periods and no other", async () => {
     const decodeConfig = (input: unknown) =>
       Effect.runPromise(
@@ -94,7 +54,7 @@ describe("syncCron", () => {
     const decode = (syncInterval: unknown) => decodeConfig({ telemetry: { syncInterval } })
     expect(await decodeConfig({})).toBe(30)
     for (const minutes of ACCEPTED) expect(await decode(minutes)).toBe(minutes)
-    for (const minutes of [0, 7, 45, 90, 1441, 1.5, "30", null])
+    for (const minutes of [0, -30, 7, 45, 90, 300, 1441, 1.5, "30", null])
       await expect(decode(minutes)).rejects.toBeDefined()
   })
 })

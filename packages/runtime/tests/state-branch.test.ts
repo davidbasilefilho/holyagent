@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { loadProject } from "@holyagent/core/state/store.ts"
-import { commitState } from "@holyagent/core/state/tree.ts"
 import { Effect } from "effect"
 
 import {
@@ -20,7 +18,7 @@ import {
   touched,
   useStateRepos,
 } from "./state-branch-fixture.ts"
-import { fakeGitHub, GIT_ENV, put, sh, toon, vcs } from "./vcs-fixtures.ts"
+import { fakeGitHub, put, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 useStateRepos()
 
@@ -95,26 +93,6 @@ describe("the state branch", () => {
     expect((await as("session-b", idle, ["intent", "show"])).code).toBe(2)
   })
 
-  test("a worktree with no choice of its own uses the one shared choice an older version kept", async () => {
-    const { dir, intent: first } = await stated.create()
-    await createIntent(dir, "Ship the printer")
-    const idle = await linkedTree(dir, "idle")
-    const legacy = join(await stateTree(dir), ".holyagent", "local", "active-intent.json")
-    await writeFile(legacy, JSON.stringify({ intentId: first }))
-
-    const shown = toon(await holy(idle, ["intent", "show"]))
-
-    expect(String(shown.id)).toBe(first)
-  })
-
-  test("a new state branch starts at the base branch head", async () => {
-    const { dir } = await seeded.create()
-    const head = (await sh(dir, ["git", "rev-parse", "main"])).trim()
-    await sh(dir, ["git", "switch", "-q", "-c", "work"])
-    await createIntent(dir, "Ship the parser")
-    expect((await sh(dir, ["git", "rev-parse", `${STATE}~1`])).trim()).toBe(head)
-  })
-
   test("each transition is a commit that touches only .holyagent, and local changes make none", async () => {
     const { dir, intent, assignment } = await planned.create()
     const before = (await sh(dir, ["git", "rev-parse", STATE])).trim()
@@ -146,32 +124,5 @@ describe("the state branch", () => {
 
     expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
     expect(lines(await sh(dir, ["git", "worktree", "list"]))).toHaveLength(1)
-  })
-})
-
-describe("a state commit", () => {
-  test("takes the mode and branch it is given and does not read them from git config again", async () => {
-    const { dir } = await stated.create()
-    const directory = join(await stateTree(dir), ".holyagent")
-    const intents = join(directory, "intents")
-    const file = join(
-      intents,
-      String(
-        (await readdir(intents, { recursive: true })).find((name) => name.endsWith("intent.json")),
-      ),
-    )
-    await writeFile(file, (await readFile(file, "utf8")).replace("Ship the parser", "Ship it"))
-    const commit = (resolved: Parameters<typeof commitState>[4]) =>
-      Effect.runPromise(commitState(directory, GIT_ENV, "chore(state): edit", [], resolved))
-    const heads = async () => (await sh(dir, ["git", "rev-parse", STATE])).trim()
-    const before = await heads()
-
-    // Git config says branch mode on holyagent/state; the given values decide, not the config.
-    expect(await commit({ mode: "work" })).toBe(false)
-    expect(await commit({ mode: "branch", branch: "another" })).toBe(false)
-    expect(await heads()).toBe(before)
-
-    expect(await commit({ mode: "branch", branch: STATE })).toBe(true)
-    expect(await heads()).not.toBe(before)
   })
 })

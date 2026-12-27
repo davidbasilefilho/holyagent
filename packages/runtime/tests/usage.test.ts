@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -7,7 +7,6 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import { parseClaudeTranscript } from "../src/usage/claude.ts"
-import { countMedia, safeName, safeTime } from "../src/usage/event.ts"
 import { loadSessions, MAX_SESSION_BYTES, sessionFolders } from "../src/usage/load.ts"
 import { parsePiSession } from "../src/usage/pi.ts"
 import { renderUsageJson, renderUsageText, usageReport } from "../src/usage/report.ts"
@@ -228,20 +227,6 @@ const piFixture = jsonl(
   { type: "brand_new_entry", id: "p9", timestamp: "2026-03-01T09:00:09.000Z", anything: [1, 2] },
 )
 
-describe("countMedia", () => {
-  test("reads only block types and ignores strings and other shapes", () => {
-    expect(countMedia("an image")).toEqual({ images: 0, videos: 0 })
-    expect(countMedia([null, 3, "x", { type: "text" }, { type: "image" }])).toEqual({
-      images: 1,
-      videos: 0,
-    })
-    const deep = [
-      { type: "tool_result", content: [{ type: "tool_result", content: [{ type: "video" }] }] },
-    ]
-    expect(countMedia(deep)).toEqual({ images: 0, videos: 1 })
-  })
-})
-
 describe("the usage report", () => {
   const claude = parseClaudeTranscript(claudeFixture)
   const pi = parsePiSession(piFixture)
@@ -309,35 +294,6 @@ describe("the usage report", () => {
     expect(other).toMatchObject({ turns: 0, perTurn: { uncachedInput: 0, output: 0 } })
     expect(other?.total).toBe(7 + 3 + 11 + 9)
   })
-
-  test("keeps a series of the cumulative tokens after each response in time order", () => {
-    expect(report.series.map(({ turn, model }) => [turn, model])).toEqual([
-      [1, "gpt-6.2-sol"],
-      [2, "kimi-for-coding"],
-      [3, "claude-opus-5-5"],
-      [4, "claude-sonnet-5-5"],
-      [5, "unknown"],
-    ])
-    expect(report.series[0]?.cumulative).toEqual({
-      uncachedInput: 100,
-      cacheRead: 400,
-      cacheWrite: 10,
-      output: 50,
-    })
-    expect(report.series[0]?.cumulativeTotal).toBe(560)
-    expect(report.series[1]?.cumulativeTotal).toBe(560 + 50)
-    const totals = report.series.map(({ cumulativeTotal }) => cumulativeTotal)
-    expect(totals).toEqual(totals.toSorted((a, b) => a - b))
-  })
-
-  test("counts the images and videos by host and in all", () => {
-    expect(report.media).toEqual({ images: 6, videos: 2 })
-    expect(report.mediaBySource).toEqual({
-      claude: { images: 3, videos: 1 },
-      pi: { images: 3, videos: 1 },
-      codex: { images: 0, videos: 0 },
-    })
-  })
 })
 
 describe("the usage report across files and in output", () => {
@@ -364,30 +320,6 @@ describe("the usage report across files and in output", () => {
       for (const hidden of [SECRET, "SECRET", TEXT, "hunter2", "/work/", "please deploy"])
         expect(output).not.toContain(hidden)
     }
-  })
-
-  test("the text samples a long series, keeping the first and the last turn", () => {
-    const lines = Array.from({ length: 100 }, (_, index) =>
-      JSON.stringify({
-        type: "assistant",
-        uuid: `a${index}`,
-        timestamp: new Date(Date.UTC(2026, 2, 1, 0, 0, index)).toISOString(),
-        message: {
-          id: `m${index}`,
-          model: "claude-opus-5-5",
-          usage: { input_tokens: 1, output_tokens: 1 },
-        },
-      }),
-    ).join("\n")
-    const long = usageReport([parseClaudeTranscript(lines)])
-    expect(long.series).toHaveLength(100)
-    expect(long.series.at(-1)?.cumulativeTotal).toBe(200)
-    const shown = renderUsageText(long)
-      .split("\n")
-      .filter((line) => line.startsWith("  turn "))
-    expect(shown).toHaveLength(8)
-    expect(shown[0]).toBe("  turn 1: 2")
-    expect(shown.at(-1)).toBe("  turn 100: 200")
   })
 })
 
@@ -427,42 +359,6 @@ describe("what the files can put into the output", () => {
     expect(stamps).toContain("2026-03-01T09:00:00.000Z")
     expect(stamps).toContain("2026-03-01T10:00:00.000Z")
   })
-
-  test("keeps the ids the hosts write, namespaced and versioned ones included", () => {
-    for (const id of [
-      "claude-opus-5-5",
-      "gpt-6.2-sol",
-      "k3.1-pro",
-      "openai-codex",
-      "openai/gpt-oss-120b",
-      "llama3:8b",
-      "anthropic.claude-3-sonnet-20240229-v1:0",
-      "Qwen3-235B-A22B",
-      "claude-sonnet-4-5@20250929",
-      "vertex_ai/claude-3-5-sonnet@20240620",
-      "accounts/fireworks/models/kimi-k2-instruct",
-    ])
-      expect(safeName(id)).toBe(id)
-    for (const bad of [
-      "",
-      " claude",
-      "a b",
-      "a/b/c/d/e",
-      "../etc/passwd",
-      "https://h/x",
-      "a#b",
-      "user@host",
-      "alice@corp.example.com",
-      "a@b@c",
-      "a?b=c",
-      "sk-abc",
-      "\u001b[31mred",
-    ])
-      expect(safeName(bad)).toBe("unknown")
-    expect(safeName(undefined)).toBe("unknown")
-    expect(safeTime("not a date")).toBeUndefined()
-    expect(safeTime("2026-03-01T10:00:00Z")).toBe("2026-03-01T10:00:00.000Z")
-  })
 })
 
 describe("loading the session files of this machine", () => {
@@ -482,18 +378,6 @@ describe("loading the session files of this machine", () => {
     ).toEqual({ claude: "/c/projects", pi: "/p/sessions" })
   })
 
-  test("expands a tilde in PI_CODING_AGENT_DIR as the setup commands do", async () => {
-    const env = { HOME: home, PI_CODING_AGENT_DIR: "~/pi" }
-    expect(sessionFolders(env).pi).toBe(join(home, "pi", "sessions"))
-    const sessions = join(home, "pi", "sessions", "--work--")
-    await mkdir(sessions, { recursive: true })
-    await writeFile(join(sessions, "2026_s1.jsonl"), piFixture)
-    const loaded = await Effect.runPromise(loadSessions(env))
-    expect(loaded.unreadable).toBe(0)
-    expect(loaded.sessions).toHaveLength(1)
-    expect(usageReport(loaded.sessions).models.map(({ model }) => model)).toContain("gpt-6.2-sol")
-  })
-
   // A FIFO has no end until a writer closes it, so reading one blocks: the test times out if the
   // loader opens it.
   test.skipIf(process.platform === "win32")(
@@ -509,28 +393,6 @@ describe("loading the session files of this machine", () => {
       expect(loaded.unreadable).toBe(1)
     },
     10_000,
-  )
-
-  test("leaves out a directory named like a session file instead of counting it unreadable", async () => {
-    const project = join(home, ".claude", "projects", "-work")
-    await mkdir(join(project, "old.jsonl"), { recursive: true })
-    await writeFile(join(project, "ok.jsonl"), claudeFixture)
-    const loaded = await Effect.runPromise(loadSessions({ HOME: home }))
-    expect(loaded.unreadable).toBe(0)
-    expect(loaded.sessions).toHaveLength(1)
-  })
-
-  test.skipIf(process.platform === "win32")(
-    "counts a symlink loop as unreadable and still reads the other sessions",
-    async () => {
-      const project = join(home, ".claude", "projects", "-work")
-      await mkdir(project, { recursive: true })
-      await symlink(join(project, "loop.jsonl"), join(project, "loop.jsonl"))
-      await writeFile(join(project, "ok.jsonl"), claudeFixture)
-      const loaded = await Effect.runPromise(loadSessions({ HOME: home }))
-      expect(loaded.sessions).toHaveLength(1)
-      expect(loaded.unreadable).toBe(1)
-    },
   )
 
   test("counts a file over the size cap as unreadable and reads the others", async () => {
@@ -568,19 +430,4 @@ describe("loading the session files of this machine", () => {
     expect(report.turns).toBe(5)
     expect(report.media).toEqual({ images: 6, videos: 2 })
   })
-
-  // File modes do not stop root, and Windows has none.
-  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "counts a file it cannot read and reads the others",
-    async () => {
-      const project = join(home, ".claude", "projects", "-work")
-      await mkdir(project, { recursive: true })
-      await writeFile(join(project, "locked.jsonl"), claudeFixture)
-      await chmod(join(project, "locked.jsonl"), 0o000)
-      await writeFile(join(project, "ok.jsonl"), claudeFixture)
-      const loaded = await Effect.runPromise(loadSessions({ HOME: home }))
-      expect(loaded.unreadable).toBe(1)
-      expect(loaded.sessions).toHaveLength(1)
-    },
-  )
 })

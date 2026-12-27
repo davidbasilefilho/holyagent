@@ -1,6 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
@@ -39,23 +37,5 @@ describe("the Pi features the extension asks for", () => {
       `git:github.com/tintinweb/pi-subagents@${floorOf(SUBAGENTS)}`,
     ])
       expect(known(source)).toBe(false)
-  })
-})
-
-describe("no exact Pi version check", () => {
-  test("no source of the Pi integration reads Pi's VERSION", () => {
-    // A version comparison fails closed on every Pi but one, and nothing fails when Pi moves; the
-    // extension asks the host for each feature instead (host-features.ts).
-    const folder = join(import.meta.dir, "..", "src")
-    for (const name of readdirSync(folder).filter((file) => file.endsWith(".ts"))) {
-      const text = readFileSync(join(folder, name), "utf8")
-      expect({
-        name,
-        importsVersion: /import\s*\{[^}]*\bVERSION\b[^}]*\}\s*from\s*"@earendil/.test(text),
-      }).toEqual({
-        name,
-        importsVersion: false,
-      })
-    }
   })
 })

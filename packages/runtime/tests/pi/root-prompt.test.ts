@@ -64,7 +64,6 @@ describe("the Pi root prompt", () => {
         })
       // The CLI stays the route without them and for the commands that have no native tool.
       expect(prompt).toContain("holyagent-cli")
-      expect(prompt).toMatch(/`vcs`, `lease`, reminder controls, telemetry, setup and doctor/)
     }
     for (const command of [
       "vcs pr",

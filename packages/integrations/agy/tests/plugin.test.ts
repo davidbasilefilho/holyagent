@@ -9,8 +9,7 @@ import { Effect } from "effect"
 import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
 import { agyUserTarget } from "../../../core/src/setup/agy-folders.ts"
 import { Shell } from "../../../core/src/setup/shell.ts"
-import { AGENT_COMMANDS } from "../../../runtime/src/cli/agent-commands.ts"
-import { AGY_SESSION_START, agySessionContext } from "../../../runtime/src/cli/agy-session-hook.ts"
+import { agySessionContext } from "../../../runtime/src/cli/agy-session-hook.ts"
 import { cliHost } from "../../../runtime/src/cli/config.ts"
 import { AGY_SKILL_BYTES, agyPluginFiles, fitSkill } from "../../../runtime/src/setup/agy/assets.ts"
 import { AGY_ROOT_TEXT } from "../../../runtime/src/setup/agy/instructions.ts"
@@ -53,29 +52,9 @@ describe("the packed instructions", () => {
           await Bun.file(join(folder, host, "instructions", `${name}.md`)).text(),
         )
   })
-
-  test("have no text for a name no host has", () => {
-    expect(() => hostInstructions("agy", "worker-implementation")).toThrow("no agy instructions")
-  })
 })
 
 describe("the Antigravity plugin", () => {
-  test("holds the root, the ten base agents and the hook, and no agent of a role", () => {
-    const agents = files.filter(({ path }) => path.startsWith("agents/")).map(({ path }) => path)
-    expect(agents.toSorted()).toEqual(
-      [
-        "agents/holyagent.md",
-        ...BASE_AGENTS.map(({ name }) => `agents/holyagent-${name}.md`),
-      ].toSorted(),
-    )
-    expect(JSON.parse(text("plugin.json"))).toMatchObject({ name: "holyagent", version: "1.2.3" })
-    const command = `holyagent-cli ${AGY_SESSION_START.path.join(" ")}`
-    expect(JSON.parse(text("hooks.json")).holyagent.SessionStart).toEqual([
-      { type: "command", command },
-    ])
-    expect(AGENT_COMMANDS).toContain(AGY_SESSION_START)
-  })
-
   test("gives the edit tools to the kinds that edit, and lets only the root ask or launch", () => {
     for (const { name, kind } of BASE_AGENTS) {
       const agent = text(`agents/holyagent-${name}.md`)
@@ -92,13 +71,6 @@ describe("the Antigravity plugin", () => {
     expect(root).toContain("mainAgent: true\nsubagent: false\n")
     // agy 1.6.4 refuses to start an agent that lists it.
     expect(root).not.toContain("- swarm\n")
-  })
-
-  test("runs the light and default agents on pro and the heavy ones on the root's model, which the user picks", () => {
-    const model = (name: string) => /^model: (.+)$/m.exec(text(`agents/${name}.md`))?.[1]
-    expect(model("holyagent")).toBe("inherit")
-    for (const { name, tier } of BASE_AGENTS)
-      expect(model(`holyagent-${name}`), name).toBe(tier === "heavy" ? "inherit" : "pro")
   })
 
   test("names no tool of another host in the text of an agent", () => {

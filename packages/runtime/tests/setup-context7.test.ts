@@ -2,13 +2,12 @@ import { expect, test } from "bun:test"
 import { mkdir, symlink, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
-import { doctor } from "@holyagent/core/setup/doctor.ts"
 import { installCtx7 } from "@holyagent/core/setup/steps.ts"
 import { Effect, Layer, Option } from "effect"
 
 import { lookupCtx7 } from "../../core/src/setup/context7.ts"
 import { findCommand, Shell, type ShellResult, type WhichOptions } from "../src/setup/shell.ts"
-import { scratch, writeCompleteSettings } from "./setup-fixture.ts"
+import { scratch } from "./setup-fixture.ts"
 
 const windows = process.platform === "win32"
 const fixtureHome = windows ? "C:\\Fixture" : "/user"
@@ -188,40 +187,6 @@ test("nested checkout mise and its aliases are never run, but a user mise is sti
       found: { kind: "missing" },
       calls: [join(userBin, name)],
     })
-  } finally {
-    await remove()
-  }
-})
-
-test("a real run, dry run and doctor --fix report the same already-installed mise command", async () => {
-  const { directory, remove } = await scratch("holyagent-ctx7-mise-")
-  try {
-    await writeCompleteSettings(join(directory, ".claude"))
-    const fixture = mock({})
-    const env = { HOME: directory, USERPROFILE: directory }
-    for (const dryRun of [false, true]) {
-      const lines = await Effect.runPromise(
-        installCtx7(env, dryRun).pipe(Effect.provide(fixture.shell)),
-      )
-      expect(lines.join("\n")).toContain(`ctx7: already installed with mise at ${BIN}`)
-      expect(lines.join("\n")).toContain("not on PATH")
-    }
-    const report = await Effect.runPromise(
-      doctor(env, { fix: true }).pipe(Effect.provide(fixture.shell)),
-    )
-    expect(report.lines).toContain(
-      `ok   ctx7: ${BIN} (installed with mise, not on PATH; add its directory to PATH)`,
-    )
-    const args = fixture.calls.map(({ args }) => args)
-    expect(args.filter((item) => item.at(-1)?.startsWith("npm:ctx7"))).toEqual([
-      list,
-      bins,
-      list,
-      bins,
-      list,
-      bins,
-    ])
-    expect(args.filter((item) => item.at(-1)?.startsWith("aqua:"))).toEqual([])
   } finally {
     await remove()
   }

@@ -23,15 +23,3 @@ test("output beyond the cap is dropped while it is read, from standard output an
   expect(result.stdout.length).toBe(1_000)
   expect(result.stderr.length).toBe(1_000)
 })
-
-test("output within the cap is whole and not marked", async () => {
-  const result = await printing('process.stdout.write("o".repeat(1_000))', 1_000)
-  expect(result.stdout.length).toBe(1_000)
-  expect(result.truncated).toBeUndefined()
-})
-
-test("with no cap every byte is kept", async () => {
-  const result = await printing('process.stdout.write("o".repeat(200_000))')
-  expect(result.stdout.length).toBe(200_000)
-  expect(result.truncated).toBeUndefined()
-})

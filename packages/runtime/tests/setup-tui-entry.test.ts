@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { createTestRenderer } from "@opentui/core/testing"
 import { Effect } from "effect"
 
+import { BACKGROUND_TIMEOUT_MS } from "../src/setup/tui/background.ts"
 import { reviewOf } from "../src/setup/tui/session.ts"
 import type { Review, TuiInput, TuiOutcome } from "../src/setup/tui/types.ts"
 import { PREVIEW } from "./setup-tui-harness.ts"
@@ -56,5 +57,29 @@ describe("showSetup when the renderer is destroyed", () => {
     renderer.destroy()
     expect(await outcomeOf(run)).toEqual({ _tag: "Interrupted" })
     expect(signals[0]?.aborted).toBe(true)
+  })
+})
+
+describe("showSetup on a terminal that is silent about its background", () => {
+  test("shows the screen in the dark palette once the wait is over", async () => {
+    const { renderer, captureCharFrame, renderOnce } = await createTestRenderer({
+      width: 80,
+      height: 24,
+      exitOnCtrlC: false,
+    })
+    const input = {
+      env: { TERM: "xterm-256color" },
+      offer: { t3: true, device: undefined, worktrees: true, capabilities: [], form: "normal" },
+      initial: { worktrees: true, deviceAccess: false, capabilities: {} },
+      dryRun: false,
+      review: () => Promise.reject(new Error("unused")),
+      apply: () => new Promise<never>(() => undefined),
+    }
+    const run = Effect.runPromise(showSetup(Effect.succeed(renderer), input))
+    await Bun.sleep(BACKGROUND_TIMEOUT_MS + 250)
+    await renderOnce()
+    expect(captureCharFrame()).toContain("HolyAgent  ·  setup")
+    renderer.destroy()
+    expect(await run).toEqual({ _tag: "Interrupted" })
   })
 })

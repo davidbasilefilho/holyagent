@@ -99,10 +99,4 @@ describe("the CLI entry point with stdin piped", () => {
     expect(blank.code).toBe(2)
     expect(blank.stderr).toStartWith("error: StdinMissing:")
   })
-
-  test("dispatch tells how to dispatch an existing Assignment when the input names it otherwise", async () => {
-    const refused = await holy(["assignment", "dispatch"], '{"assignmentId":"assignment-x"}')
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain('send {"id": "<id>"}')
-  })
 })

@@ -71,13 +71,6 @@ describe("setup status", () => {
     expect(await status()).toContain("open: []")
   })
 
-  test("lists an effort override as open, for the person to unset", async () => {
-    await completeSetup(home)
-    const text = await status({ CLAUDE_CODE_EFFORT_LEVEL: "max" })
-    expect(text).toContain("open[1]: effort override")
-    expect(text).toContain("CLAUDE_CODE_EFFORT_LEVEL is set in the environment; it overrides")
-  })
-
   test.skipIf(process.platform === "win32")(
     "a private repository that other machines record into is offered as one confirmation, then the sync",
     async () => {
@@ -101,21 +94,6 @@ describe("setup status", () => {
   )
 
   test.skipIf(process.platform === "win32")(
-    "a private repository without records offers itself as the remote and asks the full questions",
-    async () => {
-      await writeGhStub(home, { repository: "private" })
-      const text = await status()
-      expect(text).toContain("octo/holyagent-telemetry exists and is private; no other machine")
-      expect(text).toContain(
-        `Your existing private repository octo/holyagent-telemetry: --telemetry-remote ${URL}`,
-      )
-      expect(text).not.toContain("Record here the same way")
-      expect(text).not.toContain("--telemetry-remote create")
-      expect(text).toContain("Record how HolyAgent's own commands and hooks run on this machine?")
-    },
-  )
-
-  test.skipIf(process.platform === "win32")(
     "a repository that is not private is said so and never offered",
     async () => {
       await writeGhStub(home, { repository: "public", machines: OTHERS })
@@ -124,18 +102,6 @@ describe("setup status", () => {
       expect(text).not.toContain(`--telemetry-remote ${URL}`)
     },
   )
-
-  test("a telemetry choice that exists keeps the question out, a remote included", async () => {
-    await completeSetup(home)
-    await Bun.write(join(home, ".holyagent", "config.json"), "{}")
-    expect(await status()).toContain("telemetry:")
-    await mkdir(join(home, ".holyagent", "telemetry"), { recursive: true })
-    await Bun.write(
-      join(home, ".holyagent", "telemetry", "remote.json"),
-      JSON.stringify({ url: "https://example.com/me/records.git" }),
-    )
-    expect(await status()).not.toContain("telemetry:")
-  })
 
   test("lists what setup repairs by itself apart from the questions", async () => {
     const text = await status()

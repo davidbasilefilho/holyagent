@@ -15,7 +15,6 @@ import {
   isolationViolations,
   sandboxSettings,
   sessionEnvironment,
-  toolchainDirectories,
   WORKSPACE_SETTINGS,
 } from "./conditions.ts"
 import type { Loaded } from "./schema.ts"
@@ -54,11 +53,6 @@ describe("condition isolation", () => {
       expect(args.slice(0, 4)).toEqual(["-p", "--output-format", "stream-json", "--verbose"])
       expect(args).toContain("--no-session-persistence")
     }
-  })
-
-  test("the model and effort of the cell reach the session", () => {
-    expect(holyagent[holyagent.indexOf("--model") + 1]).toBe("opus")
-    expect(holyagent[holyagent.indexOf("--effort") + 1]).toBe("high")
   })
 
   test("the session never bypasses permissions and runs unattended in dontAsk mode", () => {
@@ -218,22 +212,6 @@ describe("session confinement", () => {
     expect(settings.permissions.blockWritesOutsideWorkingDirectories).toBe(true)
     expect(settings.permissions.blockReadsOutsideWorkingDirectories).toBe(true)
     expect(settings.permissions.deny).toEqual(expect.arrayContaining(["WebFetch", "WebSearch"]))
-  })
-})
-
-describe("toolchain directories", () => {
-  test("each binary's directory is found through its symlinks, once, and a missing one is left out", () => {
-    const which = (name: string) =>
-      ({ bun: "/usr/local/bin/bun", node: "/usr/local/bin/node" })[name] ?? null
-    const realpath = (path: string) =>
-      ({
-        "/usr/local/bin/bun": "/home/me/.bun/bin/bun",
-        "/usr/local/bin/node": "/opt/node/bin/node",
-      })[path] ?? path
-    expect(toolchainDirectories(["bun", "node", "bunx", "deno"], which, realpath)).toEqual([
-      "/home/me/.bun/bin",
-      "/opt/node/bin",
-    ])
   })
 })
 

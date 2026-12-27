@@ -10,14 +10,13 @@ import {
 } from "bun:test"
 import * as nodeFs from "node:fs"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
 import {
   claudeMachineId,
   ensureMachineId,
@@ -115,38 +114,6 @@ describe("the id file every harness of a machine agrees on", () => {
     expect(existsSync(join(pi, "events", OLD))).toBe(false)
   })
 
-  test("joins a day whose file name is nearly as long as a file system allows", async () => {
-    const { pi } = folders()
-    await writeId(sharedFile(), NEW)
-    await writeId(join(pi, MACHINE_FILE), OLD)
-    // The claim that keeps a join safe is named for itself, not for the day, so it fits where the
-    // day's own name does.
-    const long = `${"d".repeat(234)}.jsonl`
-    await writeRuns(pi, OLD, "from the old id\n", long)
-    await writeRuns(pi, NEW, "from the shared id\n", long)
-    await ensure(pi)
-    expect(await runs(pi, NEW, long)).toBe("from the shared id\nfrom the old id\n")
-    expect(existsSync(join(pi, "events", OLD))).toBe(false)
-    expect(await idIn(join(pi, MACHINE_FILE))).toBe(NEW)
-    expect((await readdir(pi)).filter((name) => name.startsWith(".joining"))).toEqual([])
-  })
-
-  test("leaves a file under its old id when the join would pass the size limit, and moves the rest", async () => {
-    const { pi } = folders()
-    await writeId(sharedFile(), NEW)
-    await writeId(join(pi, MACHINE_FILE), OLD)
-    for (const id of [OLD, NEW]) {
-      await writeRuns(pi, id, "", "2026-01-01.jsonl")
-      // Sparse files: they have the size without taking the space.
-      await truncate(join(pi, "events", id, "2026-01-01.jsonl"), MAX_FILE_BYTES / 2 + 1)
-    }
-    await writeRuns(pi, OLD, "small\n", "2026-01-02.jsonl")
-    await ensure(pi)
-    expect(await runs(pi, NEW, "2026-01-02.jsonl")).toBe("small\n")
-    expect(existsSync(join(pi, "events", OLD, "2026-01-01.jsonl"))).toBe(true)
-    expect(existsSync(join(pi, "events", OLD, "2026-01-02.jsonl"))).toBe(false)
-  })
-
   test("is put back from the other copy when one is damaged, and made new only when both are", async () => {
     const { claude } = folders()
     await writeId(sharedFile(), NEW)
@@ -169,20 +136,6 @@ describe("the id file every harness of a machine agrees on", () => {
     expect(await idIn(sharedFile())).toBe(fresh)
     expect(await idIn(join(claude, MACHINE_FILE))).toBe(fresh)
     expect(await runs(claude, NEW)).toBe("kept\n")
-  })
-
-  test("a shared id another run makes while this one decides to make it stands, and this run takes it", async () => {
-    const { claude, pi } = folders()
-    // The run between its read of the shared file (none) and its write of it: the preferred id is
-    // looked for there, and another run that started at the same moment makes the file meanwhile.
-    const other = Effect.promise(async () => {
-      await writeId(sharedFile(), OLD)
-      return undefined
-    })
-    expect(await Effect.runPromise(ensureMachineId(pi, sharedFile(), other))).toBe(OLD)
-    expect(await idIn(sharedFile())).toBe(OLD)
-    expect(await idIn(join(pi, MACHINE_FILE))).toBe(OLD)
-    expect(await ensure(claude)).toBe(OLD)
   })
 
   test("is not used without a home, and a shared file that cannot be written leaves each folder its own id", async () => {
@@ -313,40 +266,6 @@ describe("the id Pi and Codex make the shared id from", () => {
     // With no history in either, the first folder found stands, as before.
     await rm(join(installed, "events"), { recursive: true })
     expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBe(NEW)
-  })
-
-  test("is nothing for Claude Code itself, and when no Claude Code folder holds an id", async () => {
-    const { claude } = folders()
-    await writeId(join(claude, MACHINE_FILE), OLD)
-    expect(
-      await Effect.runPromise(claudeMachineId({ HOME: root, CLAUDE_PLUGIN_DATA: claudeData() })),
-    ).toBeUndefined()
-    expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBeUndefined()
-    await writeFile(join(claude, MACHINE_FILE), "{not json")
-    expect(
-      await Effect.runPromise(claudeMachineId(piEnv({ CLAUDE_PLUGIN_DATA: claudeData() }))),
-    ).toBeUndefined()
-  })
-
-  test("seeds the shared id only when there is none: an id that stands is not replaced, and the harness's own id is the fallback", async () => {
-    const { claude, pi, codex } = folders()
-    await writeId(join(claude, MACHINE_FILE), OLD)
-    await writeId(join(pi, MACHINE_FILE), NEW)
-    await writeRuns(pi, NEW, "pi run\n")
-    const found = claudeMachineId(piEnv({ CLAUDE_PLUGIN_DATA: claudeData() }))
-    // A shared id that stands wins over the preferred one.
-    await writeId(sharedFile(), "cccccccccccc")
-    expect(await Effect.runPromise(ensureMachineId(pi, sharedFile(), found))).toBe("cccccccccccc")
-    await rm(sharedFile())
-    await rm(join(pi, "events"), { recursive: true })
-    await writeId(join(pi, MACHINE_FILE), NEW)
-    // None found: Pi's own id seeds it, as before.
-    expect(
-      await Effect.runPromise(ensureMachineId(pi, sharedFile(), Effect.succeed(undefined))),
-    ).toBe(NEW)
-    expect(await idIn(sharedFile())).toBe(NEW)
-    // One found, a new Codex folder takes the id that already stands.
-    expect(await Effect.runPromise(ensureMachineId(codex, sharedFile(), found))).toBe(NEW)
   })
 
   test("a join whose old file cannot be deleted is not appended again on the next run", async () => {

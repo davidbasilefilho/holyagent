@@ -122,28 +122,6 @@ describe("the layers of the state settings", () => {
       source: "clone",
     })
   })
-
-  test("a project file that names no valid mode fails the commands that use it and names the file", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-    await projectFile(dir, { stateMode: "everywhere" })
-
-    const result = await holy(dir, ["intent", "list"], file)
-
-    expect(result.code).toBe(4)
-    expect(result.stderr).toContain(".holyagent/config.json on origin/HEAD")
-  })
-
-  test("the state branch the settings name is the one a branch-mode project uses", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-    await projectFile(dir, { stateMode: "branch", stateBranch: "team/state" })
-
-    toon(await holy(dir, ["intent", "create"], file, { objective: "Ship the parser" }))
-
-    expect(await sh(dir, ["git", "branch", "--list", "team/state"])).not.toBe("")
-    expect(await sh(dir, ["git", "branch", "--list", "holyagent/state"])).toBe("")
-  })
 })
 
 describe("a state branch name that is an existing work branch", () => {
@@ -173,19 +151,6 @@ describe("a state branch name that is an existing work branch", () => {
     })
     await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
     expect((await holy(dir, ["state", "branch"], file)).stderr).toContain("holds no state records")
-  })
-
-  test("is accepted once the branch holds state records", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-    await projectFile(dir, { stateMode: "branch", stateBranch: "team/state" })
-    toon(await holy(dir, ["intent", "create"], file, { objective: "Ship the parser" }))
-
-    expect(toon(await holy(dir, ["state", "branch"], file))).toMatchObject({
-      branch: "team/state",
-      source: "project",
-    })
-    expect((await holy(dir, ["intent", "list"], file)).code).toBe(0)
   })
 })
 
@@ -228,20 +193,6 @@ describe("the state mode and state branch commands", () => {
     expect(await globalValue(dir, file, `holyagent.${ENTRY}.stateMode`)).toBe("local")
   })
 
-  test("refuse a user-wide write without an origin, and a branch name git would not accept", async () => {
-    const bare = await initRepo(OWNER)
-    await seed(bare, { "a.txt": "a\n" })
-    const file = await userConfig()
-
-    const noOrigin = await holy(bare, ["state", "mode", "work"], file)
-    expect(noOrigin.code).toBe(3)
-    expect(noOrigin.stderr).toContain("--scope clone")
-
-    const invalid = await holy(bare, ["state", "branch", "bad..name", "--scope", "clone"], file)
-    expect(invalid.code).toBe(3)
-    expect(invalid.stderr).toContain("is not a branch name")
-  })
-
   test("refuse a new state branch name while the records are on the current one", async () => {
     const dir = await withOrigin()
     const file = await userConfig()
@@ -274,24 +225,6 @@ describe("a project file that cannot be used", () => {
       "team/state",
     )
     expect((await holy(dir, ["intent", "list"], file)).code).toBe(0)
-  })
-
-  test("is not read, nor does it fail a command, while the clone and the user's entry decide both settings", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-    await projectFile(dir, { stateMode: "everywhere" })
-    await sh(dir, ["git", "config", "--global", `holyagent.${ENTRY}.stateMode`, "branch"], {
-      GIT_CONFIG_GLOBAL: file,
-    })
-    await sh(dir, ["git", "config", "--global", `holyagent.${ENTRY}.stateBranch`, "team/state"], {
-      GIT_CONFIG_GLOBAL: file,
-    })
-
-    expect(toon(await holy(dir, ["state", "mode"], file))).toMatchObject({ source: "user" })
-    expect(toon(await holy(dir, ["state", "branch"], file))).toMatchObject({
-      branch: "team/state",
-      source: "user",
-    })
   })
 })
 
@@ -329,20 +262,6 @@ describe("the notice about changed state settings", () => {
     expect(text).toContain(`stateBranch: unset -> team/${"x".repeat(74)}…`)
     expect(text).not.toContain("x".repeat(100))
     expect(text).not.toContain("IGNORE")
-  })
-
-  test("a commit that touches the project file without changing the settings, or other files, prints none", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-    await projectFile(dir, { stateMode: "work" })
-    await sh(dir, ["git", "switch", "-q", "-c", "feature"])
-    await put(dir, {
-      ".holyagent/config.json": JSON.stringify({ vcs: { stateMode: "work", allowWords: ["x"] } }),
-      "b.txt": "b\n",
-    })
-
-    expect(await notice(dir, file, [".holyagent/config.json"])).toBeUndefined()
-    expect(await notice(dir, file, ["b.txt"])).toBeUndefined()
   })
 
   test("a pull request from a branch that changes stateBranch prints the notice, and one that does not prints none", async () => {

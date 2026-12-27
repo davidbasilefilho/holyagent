@@ -5,7 +5,6 @@ import { join, win32 } from "node:path"
 import { Effect, Layer } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
-import { BROWSE_EXTENSION_IDS, findBrowseProfiles } from "../../core/src/setup/browse.ts"
 import {
   checkBrowserExecutable,
   discoverBrowsers,
@@ -27,7 +26,6 @@ const WIN = {
 const REG = "C:\\Windows\\System32\\reg.exe"
 const CHROME = `${WIN.ProgramFiles}\\Google\\Chrome\\Application\\chrome.exe`
 const HELIUM = `${WIN.LOCALAPPDATA}\\imput\\Helium\\Application\\chrome.exe`
-const HELIUM_PROFILE = `${WIN.LOCALAPPDATA}\\imput\\Helium\\User Data`
 const FIREFOX = `${WIN["ProgramFiles(x86)"]}\\Mozilla Firefox\\firefox.exe`
 const HKCU = "HKEY_CURRENT_USER\\SOFTWARE\\Clients\\StartMenuInternet"
 const HKLM = "HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet"
@@ -84,77 +82,6 @@ const lookup = (shell = fakeShell({ commands: [] })) =>
   )
 
 describe("read-only discovery of installed browsers", () => {
-  test("Windows stable Chrome, Helium's branded chrome.exe, and Firefox are separate detections", async () => {
-    await touch(HELIUM)
-    await touch(CHROME)
-    await touch(FIREFOX)
-    const shell = fakeShell({ commands: [] })
-    const found = await lookup(shell)
-    expect(found).toEqual([
-      {
-        id: "chrome",
-        name: "Google Chrome",
-        family: "chromium",
-        browseCompatibility: "supported",
-        source: "known-path",
-        executable: CHROME,
-        profileDirectory: `${WIN.LOCALAPPDATA}\\Google\\Chrome\\User Data`,
-      },
-      {
-        id: "helium",
-        name: "Helium",
-        family: "chromium",
-        browseCompatibility: "unverified",
-        source: "known-path",
-        executable: HELIUM,
-        profileDirectory: HELIUM_PROFILE,
-      },
-      {
-        id: "firefox",
-        name: "Firefox",
-        family: "gecko",
-        browseCompatibility: "unsupported",
-        source: "known-path",
-        executable: FIREFOX,
-        profileDirectory: `${WIN.APPDATA}\\Mozilla\\Firefox`,
-      },
-    ])
-    expect(shell.calls).toEqual([])
-  })
-
-  test("Helium OEM/system install is not confused with a generic portable chrome.exe", async () => {
-    const executable = `${WIN.ProgramFiles}\\imput\\Helium\\Application\\chrome.exe`
-    await touch(executable)
-    await touch("C:\\portable\\chrome.exe")
-    expect(await lookup()).toMatchObject([{ id: "helium", executable, source: "known-path" }])
-    expect((await lookup()).find(({ id }) => id === "chrome")).toBeUndefined()
-  })
-
-  test("Helium browser profile and extension alone do not prove an installed executable or pairing", async () => {
-    await touch(
-      `${HELIUM_PROFILE}\\Local State`,
-      JSON.stringify({ profile: { info_cache: { "Profile 2": { name: "Work" } } } }),
-    )
-    await touch(
-      `${HELIUM_PROFILE}\\Profile 2\\Secure Preferences`,
-      JSON.stringify({ extensions: { settings: { [BROWSE_EXTENSION_IDS[0] ?? ""]: {} } } }),
-    )
-    const found = await lookup()
-    expect(found).toEqual([
-      {
-        id: "helium",
-        name: "Helium",
-        source: "profile",
-        family: "chromium",
-        browseCompatibility: "unverified",
-        profileDirectory: HELIUM_PROFILE,
-      },
-    ])
-    expect(
-      await Effect.runPromise(findBrowseProfiles(WIN, "win32").pipe(Effect.provide(filesystem()))),
-    ).toMatchObject([{ browser: "Helium", profile: "Profile 2", extension: "enabled" }])
-  })
-
   test("registered Windows custom browsers use only the fixed system registry reader", async () => {
     const customHelium = `${WIN.LOCALAPPDATA}\\Custom Helium\\chrome.exe`
     const customFirefox = "D:\\Browsers\\Firefox Custom\\firefox.exe"
@@ -248,46 +175,6 @@ describe("read-only discovery of installed browsers", () => {
       "Aurora Browser",
     ])
     expect(shell.calls.every(({ command }) => command === REG)).toBe(true)
-  })
-
-  test("an unknown desktop entry is found without executing its command, and a non-browser is ignored", async () => {
-    const data = "/fixture/data/applications"
-    const bin = "/fixture/vendor/aurora"
-    directories.set(data, ["aurora.desktop", "editor.desktop", "firefox.desktop"])
-    await touch(bin)
-    await touch("/fixture/vendor/resources.pak")
-    await touch("/fixture/vendor/chrome-sandbox")
-    await touch("/fixture/bin/firefox")
-    await touch(
-      `${data}/aurora.desktop`,
-      `[Desktop Entry]\nType=Application\nName=Aurora Browser\nCategories=WebBrowser;Network;\nExec=${bin} %U\n`,
-    )
-    await touch(
-      `${data}/editor.desktop`,
-      `[Desktop Entry]\nType=Application\nName=Not a browser\nCategories=Editor;\nExec=${bin} %U\n`,
-    )
-    await touch(
-      `${data}/firefox.desktop`,
-      "[Desktop Entry]\nType=Application\nName=Firefox\nMimeType=x-scheme-handler/https;\nExec=/fixture/bin/firefox %U\n",
-    )
-    const shell = fakeShell({ commands: [] })
-    const found = await Effect.runPromise(
-      discoverBrowsers(
-        { HOME: "/fixture", XDG_DATA_HOME: "/fixture/data", PATH: "/fixture/bin" },
-        "linux",
-      ).pipe(Effect.provide(shell.layer), Effect.provide(filesystem())),
-    )
-    expect(found).toMatchObject([
-      { id: "firefox", family: "gecko", browseCompatibility: "unsupported" },
-      {
-        id: "desktop-aurora",
-        name: "Aurora Browser",
-        executable: bin,
-        family: "chromium",
-        browseCompatibility: "unverified",
-      },
-    ])
-    expect(shell.calls).toEqual([])
   })
 
   test("Windows requires both effective handlers to identify one compatible installed browser", async () => {

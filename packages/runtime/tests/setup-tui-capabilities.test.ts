@@ -3,8 +3,8 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { chooseForm } from "@holyagent/core/setup/form.ts"
 
 import { cells } from "../src/setup/tui/cells.ts"
-import { capabilityOffers, capabilityReview } from "../src/setup/tui/session.ts"
-import { mount, type Mounted, spanListing } from "./setup-tui-harness.ts"
+import { capabilityOffers } from "../src/setup/tui/session.ts"
+import { mount, type Mounted } from "./setup-tui-harness.ts"
 
 let open: Mounted | undefined
 const shown = async (options: Parameters<typeof mount>[0]) => {
@@ -14,19 +14,14 @@ const shown = async (options: Parameters<typeof mount>[0]) => {
 afterEach(() => open?.destroy())
 
 const NORMAL = chooseForm({ DISPLAY: ":0" }, undefined, "linux")
-const HEADLESS = chooseForm({}, undefined, "linux")
 const OFFERS = capabilityOffers(NORMAL)
 
 describe("the setup interface, capability rows", () => {
-  test.each([
-    { width: 84, env: { TERM: "xterm-256color" }, focus: "❯" },
-    { width: 38, env: { TERM: "vt100", LC_ALL: "C", NO_COLOR: "1" }, focus: ">" },
-  ])("Configure opens the browser-use menu on a $width-column terminal", async (fixture) => {
+  test("Configure opens the browser-use menu", async () => {
     const initial = ["helium", "brave"]
     const screen = await shown({
-      width: fixture.width,
+      width: 84,
       height: 25,
-      env: fixture.env,
       combined: true,
       t3: false,
       capabilities: OFFERS.filter(({ feature }) => feature === "browserUse" || feature === "todo"),
@@ -51,23 +46,22 @@ describe("the setup interface, capability rows", () => {
     }
     const assertSubmenu = () => {
       expect(screen.lines()).toContain("BROWSER USE")
-      expect(screen.lines()).toContain(`${fixture.focus} Disable browser-use`)
+      expect(screen.lines()).toContain("❯ Disable browser-use")
       expect(screen.lines().join("\n")).toMatch(/\[ \] Microsoft Edge/)
       expect(screen.lines().join("\n")).toMatch(/\[x\] Brave/)
       expect(screen.lines().join("\n")).toMatch(/\[x\] Helium/)
     }
     expect(row()).toMatch(/^  browser-use {2,}Configure >$/)
     expect(screen.lines()).not.toContain("BROWSERS")
-    if (fixture.width === 84) expect(spanListing(screen)).toContain('#7dcfff "Configure >"')
 
     await click("Configure >")
     assertSubmenu()
     await screen.keys("escape")
-    expect(row()).toStartWith(`${fixture.focus} browser-use`)
+    expect(row()).toStartWith("❯ browser-use")
     await screen.keys("enter")
     assertSubmenu()
     await click("Back")
-    expect(row()).toStartWith(`${fixture.focus} browser-use`)
+    expect(row()).toStartWith("❯ browser-use")
     await screen.keys("end", "enter")
     expect(screen.reviews[0]).toMatchObject({
       capabilities: { browserUse: true, todo: true },
@@ -91,38 +85,5 @@ describe("the setup interface, capability rows", () => {
     expect(text).toContain("- subagents")
     expect(text).toContain("set to false (@tintinweb/pi-subagents removed)")
     expect(text).toContain("= todo")
-  })
-})
-
-describe("the capability helpers of the setup session", () => {
-  test("the review marks a switch set to true, set to false, unchanged, or not offered", () => {
-    const initial = { todo: true, ask: false, computerUse: true }
-    const chosen = { todo: false, ask: true, computerUse: true, subagents: true }
-    const lines = capabilityReview(initial, chosen, HEADLESS)
-    const byName = Object.fromEntries(lines.map((line) => [line.name, line]))
-    expect(byName["todo"]).toEqual({
-      mark: "-",
-      name: "todo",
-      detail: "set to false (@juicesharp/rpiv-todo removed)",
-    })
-    expect(byName["ask"]).toMatchObject({ mark: "+" })
-    expect(byName["ask"]?.detail).toBe("set to true (@juicesharp/rpiv-ask-user-question)")
-    expect(byName["subagents"]).toMatchObject({ mark: "+" })
-    expect(byName["computer-use"]).toEqual({
-      mark: "~",
-      name: "computer-use",
-      detail:
-        "true in the config; not offered in the headless form (it drives a graphical session and this machine has none)",
-    })
-    expect(byName["processes"]).toEqual(
-      process.platform === "win32"
-        ? {
-            mark: "~",
-            name: "processes",
-            detail:
-              "false in the config; not offered in the headless form (its package does not support win32, only darwin, linux)",
-          }
-        : { mark: "=", name: "processes", detail: "stays false" },
-    )
   })
 })

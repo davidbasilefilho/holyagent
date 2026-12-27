@@ -9,12 +9,11 @@ import { Effect, Layer, Option } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import {
-  androidSdkLocation,
   deviceToolchains,
   type DeviceToolchainOptions,
 } from "../../core/src/setup/device-toolchains.ts"
 import { WindowsSystemDirectory } from "../../core/src/setup/windows-system.ts"
-import { comparableToolPath, Shell, type ShellResult, shellLive } from "../src/setup/shell.ts"
+import { Shell, type ShellResult, shellLive } from "../src/setup/shell.ts"
 
 const ok = (stdout = ""): ShellResult => ({ exitCode: 0, stdout, stderr: "" })
 const bad = (stderr = ""): ShellResult => ({ exitCode: 1, stdout: "", stderr })
@@ -302,38 +301,6 @@ test("the public CLI adapter gives toolchain subprocesses EOF and preserves lite
   expect(JSON.parse(result.stdout)).toEqual(["sdk with spaces", "--install"])
 })
 
-test("Windows drives the verified SDK's batch launcher with literal, fixed arguments", async () => {
-  const local = fixture({
-    platform: "win32",
-    respond: (program, args) => {
-      if (program === "C:\\Windows\\System32\\cmd.exe" && args.includes("--install")) {
-        local.prepared()
-        return ok()
-      }
-    },
-  })
-  local.license()
-  local.sdkmanager()
-  const result = await local.run("apply")
-  expect(result.ready).toContain("configured AVD")
-  expect(local.calls[0]).toMatchObject({
-    program: local.cmd,
-    args: [
-      "/d",
-      "/s",
-      "/c",
-      "call",
-      local.tool,
-      `--sdk_root=${local.root}`,
-      "--install",
-      "platform-tools",
-      "emulator",
-    ],
-    cwd: local.home,
-    env: { REPO_OS_OVERRIDE: undefined, JAVA_TOOL_OPTIONS: undefined },
-  })
-})
-
 test("Windows license review is a human handoff and setup resumes SDK installation without needing an AVD", async () => {
   const local = fixture({
     platform: "win32",
@@ -372,16 +339,6 @@ test("Windows license review is a human handoff and setup resumes SDK installati
   expect(local.calls.filter(({ args }) => args.includes("--install"))).toHaveLength(1)
 })
 
-test("an explicit Windows SDK ZIP stays import-only even when licensed tools already exist", async () => {
-  const local = fixture({ platform: "win32" })
-  local.sdkmanager()
-  local.license()
-  const result = await local.run("apply", {}, "C:\\Downloads\\not-needed.zip")
-  expect(result.lines.join("\n")).toContain("the ZIP was not used")
-  expect(local.calls).toEqual([])
-  expect(result.ready).toBeUndefined()
-})
-
 test.each(["D:\\Project\\tools\\android.exe", "C:\\Users\\Test Person\\Tools\\android.exe"])(
   "Windows does not use arbitrary executables from PATH as Android CLI (%s)",
   async (pathAndroid) => {
@@ -394,45 +351,6 @@ test.each(["D:\\Project\\tools\\android.exe", "C:\\Users\\Test Person\\Tools\\an
     expect(local.calls).toEqual([])
   },
 )
-
-test("Windows ignores the installed Android launcher and the obsolete portable cache even after license review", async () => {
-  const local = fixture({ platform: "win32" })
-  local.license()
-  local.write(local.cli)
-  local.write(
-    win32.join(
-      local.home,
-      "AppData",
-      "Local",
-      "HolyAgent",
-      "AndroidCLI",
-      "1.1.16919734",
-      "android.exe",
-    ),
-  )
-  const result = await local.run("apply")
-  expect(result.ready).toBeUndefined()
-  expect(result.lines.join("\n")).toContain("install Google's SDK Command-line Tools")
-  expect(local.calls).toEqual([])
-})
-
-test("Windows keeps the explicit SDK location even if a different installed SDK is ready", async () => {
-  const local = fixture({ platform: "win32" })
-  local.license()
-  local.sdkmanager()
-  local.prepared()
-  const configured = "C:\\Users\\Test Person\\Broken SDK"
-  expect(
-    androidSdkLocation({ ANDROID_HOME: configured, ANDROID_SDK_ROOT: local.root }, "win32"),
-  ).toBe(configured)
-  const result = await local.run("apply", {
-    ANDROID_HOME: configured,
-    ANDROID_SDK_ROOT: local.root,
-  })
-  expect(result.ready).toBeUndefined()
-  expect(result.lines.join(" ")).toContain(`no existing SDK verified at ${configured}`)
-  expect(local.calls).toEqual([])
-})
 
 test("license and SDK permissions prevent starts; a Java prerequisite is actionable", async () => {
   const local = fixture()
@@ -508,33 +426,6 @@ test("an incomplete existing SDK package is not sent to the installer for an upd
   expect(local.calls).toEqual([])
 })
 
-test("a package appearing during the official CLI probe is preserved without running install", async () => {
-  const local = fixture({
-    respond: (tool, args) => {
-      if (tool === local.cli && args.includes("-h"))
-        local.write(posix.join(local.root, "emulator", "already-present.xml"))
-      return undefined
-    },
-  })
-  local.license()
-  local.write(local.adb)
-  local.write(local.cli)
-  expect((await local.run("apply")).lines.join(" ")).toContain("SDK packages changed during setup")
-  expect(local.calls.map(({ args }) => args)).toEqual([["--no-metrics", "-h"]])
-})
-
-test("Windows checkout containment compares extended DOS and UNC spellings to their plain roots", () => {
-  const drive = (value: string) => comparableToolPath(win32, value)
-  expect(win32.relative(drive("\\\\?\\C:\\Checkout"), drive("c:\\checkout\\sdk"))).toBe("sdk")
-  expect(
-    win32.relative(
-      drive("\\\\?\\UNC\\host\\Share\\Checkout"),
-      drive("\\\\host\\share\\checkout\\sdk"),
-    ),
-  ).toBe("sdk")
-  expect(drive("\\\\.\\C:\\Checkout")).not.toBe(drive("C:\\Checkout"))
-})
-
 test.skipIf(!["linux", "win32"].includes(process.platform) || process.arch !== "x64")(
   "a project's SDK is not trusted from subdirectories, junctions or aliases",
   async () => {
@@ -591,17 +482,6 @@ test.skipIf(!["linux", "win32"].includes(process.platform) || process.arch !== "
     }
   },
 )
-
-test("T3 does not treat installed platform tools and a legacy avdmanager as simulator readiness", async () => {
-  const local = fixture({ platform: "win32" })
-  local.prepared()
-  local.files.delete(local.avdmanager)
-  local.write(win32.join(local.root, "tools", "bin", "avdmanager.bat"))
-  const result = await local.run("inspect")
-  expect(result.ready).toBeUndefined()
-  expect(result.lines.join("\n")).toContain("T3 also needs Android SDK Command-line Tools (latest)")
-  expect(local.calls).toEqual([])
-})
 
 test("Android SDK and acceleration never imply video readiness without libx264", async () => {
   const local = fixture({

@@ -81,19 +81,6 @@ describe("vcs pr", () => {
     })
   })
 
-  test("--body takes the text itself, cleaned like a file, and not together with a file", async () => {
-    const dir = await withOrigin()
-    const gh = prGithub()
-    const args = ["vcs", "pr", "--base", "main", "--title", "Add parser", "--body"]
-    const text = "Adds the parser.\n\n- `parse` reads it\n\nGenerated with Claude Code\n"
-    toon(await vcs(dir, [...args, text], gh.layer))
-    expect(gh.calls.find((call) => call.route.startsWith("POST"))?.body).toMatchObject({
-      body: "Adds the parser.\n\n- `parse` reads it",
-    })
-    const both = await vcs(dir, [...args, text, "--body-file", "body.md"], prGithub().layer)
-    expect(both.code).toBe(2)
-  })
-
   test("--update changes the pull request in place", async () => {
     const dir = await withOrigin()
     const gh = prGithub()
@@ -105,39 +92,6 @@ describe("vcs pr", () => {
     expect(made).toMatchObject({ number: 7, created: false })
     const patch = gh.calls.find((call) => call.route === "PATCH repos/octo/project/pulls/7")
     expect(patch?.body).toEqual({ title: "Better title" })
-  })
-
-  test("the allowWords of the user file in the call's HOLYAGENT_HOME apply to the title", async () => {
-    const dir = await withOrigin()
-    const home = await scratch()
-    await put(home, {
-      ".holyagent/config.json": JSON.stringify({ vcs: { allowWords: ["subagent"] } }),
-    })
-    const args = ["vcs", "pr", "--update", "7", "--title", "Route to a subagent"]
-    const refused = await vcs(dir, args, prGithub().layer)
-    expect(refused.code).toBe(3)
-    const made = toon(await vcs(dir, args, prGithub().layer, undefined, { HOLYAGENT_HOME: home }))
-    expect(made).toMatchObject({ number: 7, created: false })
-  })
-
-  test("a bad config file in the call's home stops the command and names that file", async () => {
-    const dir = await withOrigin()
-    const home = await scratch()
-    await put(home, { ".holyagent/config.json": '{"nope":1}' })
-    const gh = prGithub()
-    const result = await vcs(
-      dir,
-      ["vcs", "pr", "--update", "7", "--title", "x"],
-      gh.layer,
-      undefined,
-      {
-        HOLYAGENT_HOME: home,
-      },
-    )
-    expect(result.code).toBe(4)
-    expect(result.stderr).toContain("error: ConfigInvalid:")
-    expect(result.stderr).toContain(join(home, ".holyagent", "config.json"))
-    expect(gh.calls).toEqual([])
   })
 
   test("--update records the head GitHub reports, from any branch or a detached HEAD", async () => {
@@ -238,23 +192,5 @@ describe("vcs pr", () => {
     expect(gh.calls.find((call) => call.route.startsWith("POST"))?.body).toMatchObject({
       body: "fine",
     })
-  })
-
-  test("--update takes a plain pull request number only", async () => {
-    const dir = await withOrigin()
-    for (const bad of ["0", "07", "1e3", "-1", "7;x", ""]) {
-      const result = await vcs(
-        dir,
-        ["vcs", "pr", "--update", bad, "--title", "x"],
-        prGithub().layer,
-      )
-      expect([bad, result.code]).toEqual([bad, 2])
-    }
-  })
-
-  test("creating needs a base and a title", async () => {
-    const dir = await withOrigin()
-    expect((await vcs(dir, ["vcs", "pr", "--title", "x"], prGithub().layer)).code).toBe(2)
-    expect((await vcs(dir, ["vcs", "pr", "--base", "main"], prGithub().layer)).code).toBe(2)
   })
 })

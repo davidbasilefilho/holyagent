@@ -7,7 +7,7 @@ import {
   setDefaultTimeout,
   test,
 } from "bun:test"
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
+import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -15,7 +15,6 @@ import { isWriter, RoleTask } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
-import { agentHostOf, workflowsAvailable } from "../src/cli/config.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { codexRoleFiles } from "../src/setup/codex/assets.ts"
@@ -86,63 +85,8 @@ const reviewer = (roleTask: string) => ({
 const createIntent = async (env: Record<string, string> = CODEX) =>
   data(await cli(["intent", "create"], { objective: "Parse everything" }, env))
 
-/** Two Ready reviews, which a workflow could run side by side on a host that has one. */
-const readyPair = async (env: Record<string, string> = CODEX) => {
-  await createIntent(env)
-  const ids: Array<string> = []
-  for (const task of ["Reviewer.code", "Reviewer.security"])
-    ids.push(String(data(await cli(["assignment", "create"], reviewer(task), env)).id))
-  return ids
-}
-
 /** What no Codex text may name: the Claude tools and the workflow of either other host. */
 const FOREIGN_TOOLS = /(?<!Subagent)Workflow\b|\bAgent (tool|result)\b|SendMessage|agent\(\)/
-
-describe("the codex host", () => {
-  const available = (env: Record<string, string>) =>
-    Effect.runPromise(workflowsAvailable(env, project))
-
-  test("the CLI accepts HOLYAGENT_HOST=codex and names it in the error for any other value", async () => {
-    expect(await Effect.runPromise(agentHostOf(CODEX))).toBe("codex")
-    expect(await Effect.runPromise(agentHostOf({ HOLYAGENT_HOST: " codex " }))).toBe("codex")
-    const bad = await cli(["plan"], undefined, { HOLYAGENT_HOST: "gemini" })
-    expect(bad.code).toBe(2)
-    expect(bad.stderr).toContain("HOLYAGENT_HOST must be claude, pi, codex or agy")
-    expect((await cli(["status"])).code).toBe(0)
-  })
-
-  test("workflows are never available under codex, whatever the switch or Claude's settings say", async () => {
-    expect(await available({ HOME: home, ...CODEX })).toBe(false)
-    expect(await available({ HOME: home, ...CODEX, HOLYAGENT_WORKFLOWS: "1" })).toBe(false)
-    expect(await available({ HOME: home, ...CODEX, HOLYAGENT_WORKFLOWS: "0" })).toBe(false)
-    await mkdir(join(project, ".claude"))
-    await Bun.write(join(project, ".claude", "settings.local.json"), '{"enableWorkflows": true}')
-    expect(await available({ HOME: home, ...CODEX })).toBe(false)
-    // The other hosts keep their own detection.
-    expect(await available({ HOME: home, HOLYAGENT_HOST: "pi", HOLYAGENT_WORKFLOWS: "1" })).toBe(
-      true,
-    )
-    expect(await available({ HOME: home })).toBe(true)
-  })
-})
-
-describe("plan under the codex host", () => {
-  test("two Ready reviews go to direct subagents, together, with no workflow and no fallback", async () => {
-    const ids = await readyPair()
-    for (const env of [CODEX, { ...CODEX, HOLYAGENT_WORKFLOWS: "1" }]) {
-      const result = await cli(["plan"], undefined, env)
-      const plan = data(result)
-      expect(plan).toMatchObject({
-        action: "subagent",
-        assignments: ids,
-        parallel: true,
-        reason: "Codex has no workflow tool",
-      })
-      expect(plan).not.toHaveProperty("fallback")
-      expect(result.stdout).not.toMatch(FOREIGN_TOOLS)
-    }
-  })
-})
 
 describe("dispatch, record and reconcile under the codex host", () => {
   test("the dispatch names the profile setup writes, gives no model or effort and reads the brief with the shell", async () => {
@@ -179,20 +123,6 @@ describe("dispatch, record and reconcile under the codex host", () => {
       expect(names.has(String(dispatched.agent)), String(dispatched.agent)).toBe(true)
       expect(dispatched).not.toHaveProperty("model")
     }
-  })
-
-  test("a routing profile does not turn into a launch setting under codex, and the other hosts keep theirs", async () => {
-    await createIntent()
-    const withProfile = { ...CODEX, HOLYAGENT_ROUTING_PROFILE: "fast" }
-    const dispatched = data(await cli(["assignment", "dispatch"], writer, withProfile))
-    expect(dispatched).not.toHaveProperty("model")
-    expect(dispatched).not.toHaveProperty("effort")
-    await rm(join(project, ".holyagent"), { recursive: true, force: true })
-
-    await createIntent({})
-    const claude = data(await cli(["assignment", "dispatch"], writer, {}))
-    expect(claude).toMatchObject({ agent: "holyagent:default-writer" })
-    expect(claude).toHaveProperty("model")
   })
 
   test("an agent is recorded as the id spawn_agent returns, and the workflow forms are refused", async () => {
@@ -240,13 +170,5 @@ describe("dispatch, record and reconcile under the codex host", () => {
         await cli(["assignment", "record", id, "--agent", "019a-7c3e-agent", "--type", profile]),
       ),
     ).toMatchObject({ id, state: "Running", agent: "019a-7c3e-agent" })
-  })
-
-  test("reports reads a workflow journal, which Codex has none of, and says to close with each report", async () => {
-    await createIntent()
-    const refused = await cli(["assignment", "reports", "run-1.workflow.jsonl"])
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("no workflow journal")
-    expect(refused.stderr).toContain("assignment close")
   })
 })

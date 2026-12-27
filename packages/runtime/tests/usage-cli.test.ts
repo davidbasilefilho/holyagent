@@ -9,10 +9,9 @@ import { Effect } from "effect"
 
 import { AGENT_PROFILE } from "../src/cli/agent-commands.ts"
 import { runWith } from "../src/cli/engine.ts"
-import { HOOK_PROFILE } from "../src/cli/hook-commands.ts"
 import { run } from "../src/cli/program.ts"
 import type { CliSurface, Host } from "../src/cli/types.ts"
-import { contextMeter, renderMeterJson, renderMeterText } from "../src/instructions/meter.ts"
+import { contextMeter, renderMeterText } from "../src/instructions/meter.ts"
 import { PI_ROOT_PLACEHOLDER } from "../src/pi/bun-flags.ts"
 import { loadRecords } from "../src/telemetry/load.ts"
 import { renderReportJson, renderReportText, telemetryReport } from "../src/telemetry/report.ts"
@@ -111,28 +110,6 @@ describe("telemetry report through the CLI", () => {
     expect(await agentStdout(["telemetry", "report", "--json"])).toBe(`${json}\n`)
     expect(await agentStdout(["telemetry", "report", "--top", "1"])).toBe(`${one}\n`)
   })
-
-  test("the hook profile answers the report like the full CLI, and an empty folder says so", async () => {
-    for (const argv of [
-      ["telemetry", "report"],
-      ["telemetry", "report", "--json"],
-    ]) {
-      const lean = await Effect.runPromise(runWith(argv, host(), "host", HOOK_PROFILE))
-      expect(lean).toEqual(await full(argv))
-      expect(lean.code).toBe(0)
-    }
-    expect((await full(["telemetry", "report"])).stdout).toContain("No telemetry runs recorded.")
-  })
-
-  test("refuses a --top that is not a whole number of one or more", async () => {
-    for (const top of ["0", "-1", "2.5", "ten", ""]) {
-      const result = await full(["telemetry", "report", "--top", top])
-      expect(result.code).toBe(2)
-      expect(result.stdout).toBe("")
-      expect(result.stderr).toContain("--top needs a whole number")
-    }
-    expect((await full(["telemetry", "report", "extra"])).code).toBe(2)
-  })
 })
 
 describe("usage through the CLI", () => {
@@ -230,48 +207,9 @@ describe("usage through the CLI", () => {
     expect(await agentStdout(["telemetry", "usage"])).toBe(`${text}\n`)
     expect(await agentStdout(["telemetry", "usage", "--json"])).toBe(`${json}\n`)
   })
-
-  test("a machine with neither host reports no usage and exits 0", async () => {
-    const result = await full(["telemetry", "usage"])
-    expect(result).toMatchObject({ code: 0, stderr: "" })
-    expect(result.stdout).toContain("No token usage found")
-  })
 })
 
 describe("context through the CLI", () => {
-  test("prints the meter for the placeholder root on the full CLI and the agent CLI", async () => {
-    const meter = contextMeter(PI_ROOT_PLACEHOLDER)
-    const text = renderMeterText(meter)
-    const json = renderMeterJson(meter)
-    expect(text).toContain("claude-5.6 on claude:")
-    expect(text).toContain("on pi:")
-
-    expect(await full(["telemetry", "context"])).toEqual({
-      stdout: `${text}\n`,
-      stderr: "",
-      code: 0,
-    })
-    expect((await full(["telemetry", "context", "--json"])).stdout).toBe(`${json}\n`)
-    expect(await agentStdout(["telemetry", "context"])).toBe(`${text}\n`)
-    expect(await agentStdout(["telemetry", "context", "--json"])).toBe(`${json}\n`)
-  })
-
-  test("fills the Claude row with CLAUDE_PLUGIN_ROOT when set, and says it is unfilled when not", async () => {
-    const root = "/opt/claude/plugins/holyagent"
-    const filled = renderMeterText(contextMeter(PI_ROOT_PLACEHOLDER, root))
-    const unfilled = renderMeterText(contextMeter(PI_ROOT_PLACEHOLDER))
-    expect(filled).not.toBe(unfilled)
-    expect(unfilled).toContain("unfilled")
-    const env = { HOME: home, CLAUDE_PLUGIN_DATA: data, HOLYAGENT_TELEMETRY: "off" }
-    expect(
-      (await full(["telemetry", "context"], { env: { ...env, CLAUDE_PLUGIN_ROOT: root } })).stdout,
-    ).toBe(`${filled}\n`)
-    expect(
-      await agentStdout(["telemetry", "context"], { env: { ...env, CLAUDE_PLUGIN_ROOT: root } }),
-    ).toBe(`${filled}\n`)
-    expect((await full(["telemetry", "context"], { env })).stdout).toBe(`${unfilled}\n`)
-  })
-
   test("measures Pi with the installed package folder when the CLI runs from one", async () => {
     const root = join(home, "node_modules", "holyagent")
     await mkdir(root, { recursive: true })

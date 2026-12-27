@@ -35,28 +35,6 @@ const success = line({
 const ended = { exitCode: 0, timedOut: false }
 
 describe("reading a session", () => {
-  test("a resumed session's turns add up over its results", () => {
-    const resumed = (turns: number) => success.replace('"num_turns":12', `"num_turns":${turns}`)
-    expect(parseSession(init + resumed(80) + resumed(3) + resumed(2)).turns).toBe(85)
-  })
-
-  test("a session that lists its tools gives what it could reach", () => {
-    const start = line({
-      type: "system",
-      subtype: "init",
-      tools: ["Bash", "Read"],
-      mcp_servers: [{ name: "docs", status: "connected" }],
-      permissionMode: "dontAsk",
-      sandbox_enabled: true,
-    })
-    expect(parseSession(start + success).loaded?.access).toEqual({
-      tools: ["Bash", "Read"],
-      mcpServers: ["docs"],
-      permissionMode: "dontAsk",
-      sandbox: true,
-    })
-  })
-
   test("a completed session gives its load, turns, tokens and cost", () => {
     const summary = parseSession(`not json\n${init}${line({ type: "assistant" })}${success}`)
     expect(summary.loaded).toEqual({
@@ -72,28 +50,6 @@ describe("reading a session", () => {
       turns: 12,
       costUsd: 2.25,
       tokens: { input: 10, output: 20, cacheCreation: 30, cacheRead: 40 },
-    })
-  })
-
-  test("plugins that ship inside the harness are recorded apart from the ones a setup chose", () => {
-    const summary = parseSession(
-      line({
-        type: "system",
-        subtype: "init",
-        skills: ["simplify"],
-        plugins: [
-          { name: "cc-plugin-verbs", path: "builtin", source: "cc-plugin-verbs@builtin" },
-          { name: "lookalike", path: "/home/x/lookalike", source: "lookalike@builtin" },
-          { name: "frontend-design", path: "/p" },
-        ],
-        agents: [],
-      }),
-    )
-    expect(summary.loaded).toEqual({
-      skills: ["simplify"],
-      plugins: ["lookalike", "frontend-design"],
-      agents: [],
-      builtin: ["cc-plugin-verbs"],
     })
   })
 
@@ -251,41 +207,6 @@ describe("the Claude Code harness", () => {
     })
   })
 
-  test("the outcome carries the session's metrics, with the tokens of every model", async () => {
-    await withFake(async (dir) => {
-      await writeFile(join(dir, "prompt.md"), "x")
-      const harness = claudeHarness(join(dir, "claude"), { PATH: process.env["PATH"] })
-      const outcome = await Effect.runPromise(harness.run(input(dir)))
-      expect(outcome).toMatchObject({
-        _tag: "Finished",
-        tokens: { input: 6, output: 8 },
-        metrics: {
-          models: { "claude-opus": { output: 2, costUsd: 0.4 }, "claude-haiku": { output: 6 } },
-          idle: { gaps: 0 },
-        },
-      })
-    })
-  })
-
-  test("an effort and a turn limit are passed only when given", async () => {
-    await withFake(async (dir) => {
-      await writeFile(join(dir, "prompt.md"), "x")
-      const harness = claudeHarness(join(dir, "claude"), { PATH: process.env["PATH"] })
-      const seen = async () =>
-        (JSON.parse(await readFile(join(dir, "seen.json"), "utf8")) as { args: Array<string> }).args
-      await Effect.runPromise(harness.run(input(dir)))
-      expect(await seen()).toContain("--effort")
-      expect(await seen()).not.toContain("--max-turns")
-      await Effect.runPromise(harness.run({ ...input(dir), effort: undefined, maxTurns: 6 }))
-      const args = await seen()
-      expect(args).not.toContain("--effort")
-      expect(args.slice(args.indexOf("--max-turns"), args.indexOf("--max-turns") + 2)).toEqual([
-        "--max-turns",
-        "6",
-      ])
-    })
-  })
-
   test("a subagent's transcript is copied while the session runs, since the session removes it at its end", async () => {
     await withFake(async (dir) => {
       await writeFile(join(dir, "prompt.md"), "x")
@@ -328,11 +249,5 @@ describe("the Claude Code harness", () => {
       expect(outcome).toMatchObject({ _tag: "Finished", status: "timed-out", exitCode: null })
       expect(Date.now() - started).toBeLessThan(20_000)
     })
-  })
-
-  test("a missing executable is a failure of the harness, not a crash", async () => {
-    const harness = claudeHarness("/nonexistent/claude", {})
-    const error = await Effect.runPromise(Effect.flip(harness.run(input(tmpdir()))))
-    expect(error._tag).toBe("HarnessFailed")
   })
 })

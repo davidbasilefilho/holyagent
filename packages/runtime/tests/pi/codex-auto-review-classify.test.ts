@@ -93,6 +93,11 @@ describe("shell commands", () => {
       "sed -n 1p file -f script",
       "FOO=1 ls",
       "unknown-program",
+      "tee out",
+      "sort -o out a",
+      "cp a b",
+      "dd of=out",
+      "truncate -s0 a",
     ])
       expect([command, bash(command)?.kind]).toEqual([command, "command"])
   })
@@ -140,17 +145,14 @@ describe("shell commands", () => {
 })
 
 describe("writes", () => {
-  test("a write or edit inside the project root runs", () => {
-    expect(classify({ toolName: "write", input: { path: "src/a.ts", content: "x" } }, ROOT)).toBe(
-      undefined,
-    )
-    expect(classify({ toolName: "edit", input: { path: `${ROOT}/a.ts`, edits: [] } }, ROOT)).toBe(
-      undefined,
-    )
-  })
-
   test("a write or edit outside the project root goes to review", () => {
-    for (const path of ["../other/a.ts", "/etc/passwd", "~/.ssh/config", "src/../../x"]) {
+    for (const path of [
+      "../other/a.ts",
+      "/work/project-other/a",
+      "/etc/passwd",
+      "~/.ssh/config",
+      "src/../../x",
+    ]) {
       expect(classify({ toolName: "write", input: { path, content: "x" } }, ROOT)).toMatchObject({
         kind: "write-outside-root",
       })
@@ -161,12 +163,6 @@ describe("writes", () => {
     expect(classify({ toolName: "write", input: { content: "x" } }, ROOT)?.kind).toBe(
       "write-outside-root",
     )
-  })
-
-  test("the root itself and its children are inside; a sibling with the same prefix is not", () => {
-    expect(writeTrigger(".", ROOT)).toBeUndefined()
-    expect(writeTrigger("a/b", ROOT)).toBeUndefined()
-    expect(writeTrigger("/work/project-other/a", ROOT)?.kind).toBe("write-outside-root")
   })
 })
 
@@ -395,13 +391,6 @@ describe("paths on Windows, read as Pi reads them there", () => {
       expect([path, win(path)]).toEqual([path, undefined])
   })
 
-  test("the aliases are Windows names: another system keeps its names exact", () => {
-    const linux: PathHost = { platform: "linux", home: "/home/me" }
-    expect(writeTrigger(".git./config", "/work/project", linux)).toBeUndefined()
-    expect(writeTrigger("GIT~1/config", "/work/project", linux)).toBeUndefined()
-    expect(writeTrigger(".git/config", "/work/project", linux)?.kind).toBe("protected-path")
-  })
-
   test("a call is judged on the host it is given", () => {
     const patch = {
       toolName: "apply_patch",
@@ -488,31 +477,6 @@ describe("commands that run other programs or write files", () => {
       expect(review(command)).toEqual([command, false])
     for (const command of ["rg -in pat src", "rg -e zebra src", "rg --glob '*.zig' pat"])
       expect(review(command)).toEqual([command, true])
-  })
-
-  test("every program of the safe set is read-only whatever its operands", () => {
-    for (const command of [
-      "cat a b",
-      "head -n 5 a",
-      "tail -n 5 a",
-      "wc -l a",
-      "cut -d, -f1 a",
-      "nl a",
-      "paste a b",
-      "rev a",
-      "tr a b",
-      "stat a",
-      "ls -la src",
-      "grep -rn foo src",
-      "find . -type f -newer a",
-      "git rev-parse --show-toplevel",
-      "git ls-files",
-      "sed -n 3,9p a",
-    ])
-      expect(review(command)).toEqual([command, true])
-    // Safe programs alone, none of them one that writes through an operand.
-    for (const command of ["tee out", "sort -o out a", "cp a b", "dd of=out", "truncate -s0 a"])
-      expect(review(command)).toEqual([command, false])
   })
 })
 

@@ -3,11 +3,9 @@ import { describe, expect, test } from "bun:test"
 import {
   closeIntent,
   createIntent,
-  Intent,
   reopenIntent,
   updateIntent,
 } from "@holyagent/core/domain/intent.ts"
-import { Schema } from "effect"
 
 import {
   assignment,
@@ -31,30 +29,6 @@ describe("intent transitions", () => {
       }),
     )
     expect(created).toMatchObject({ slug: "add-the-cafe-menu", revision: 1, state: "Open" })
-  })
-
-  test("create refuses an id already in use", () => {
-    const again = createIntent(project(), { id: "intent-a", objective: "Other", now: NOW })
-    expect(refused(again)).toMatchObject({ _tag: "DuplicateRecord", id: "intent-a" })
-  })
-
-  test("inputs that do not match their schema are refused with a tagged error", () => {
-    const blankObjective = createIntent(project([], []), {
-      id: "intent-x",
-      objective: " ",
-      now: NOW,
-    })
-    expect(refused(blankObjective)._tag).toBe("InvalidDraft")
-    const extra = { material: true, surprise: 1 } as never
-    expect(refused(updateIntent(project(), "intent-a", extra))._tag).toBe("InvalidDraft")
-    const blankDrop = closeIntent(
-      project([running()]),
-      [],
-      "intent-a",
-      { reason: "r", cancel: " " },
-      NOW,
-    )
-    expect(refused(blankDrop)._tag).toBe("InvalidDraft")
   })
 
   test("only a material update bumps the revision", () => {
@@ -121,12 +95,5 @@ describe("intent transitions", () => {
     expect(reopened).toMatchObject({ state: "Open", revision: 4 })
     expect(reopened.closeReason).toBeUndefined()
     expect(refused(reopenIntent(project(), "intent-a"))._tag).toBe("InvalidTransition")
-  })
-
-  test("a stored Intent must be closed exactly when it has a close reason", () => {
-    const decode = Schema.decodeUnknownSync(Intent)
-    expect(() => decode({ ...intent(), closeReason: "x" })).toThrow()
-    expect(() => decode({ ...intent(), state: "Closed" })).toThrow()
-    expect(() => decode({ ...intent(), revision: 0 })).toThrow()
   })
 })

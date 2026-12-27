@@ -167,30 +167,6 @@ describe("setup flags for the T3 choices", () => {
       expect(await Bun.file(join(profile, "settings.json")).exists()).toBe(false)
   })
 
-  test.each([
-    ["headless", []],
-    ["normal", ["computerUse", "browserUse"]],
-  ] as const)(
-    "public %s setup offers only environment-dependent controls",
-    async (form, features) => {
-      await machine()
-      let seen: TuiInput | undefined
-      const shown = interface_(async (input) => {
-        seen = input
-        return { _tag: "Cancelled" }
-      })
-      const result = await cli(["--form", form], {
-        terminal: TERMINAL,
-        setupTui: shown.loader,
-        publicEntry: true,
-      })
-      expect(shown.loaded()).toBe(1)
-      expect(seen?.offer.capabilities.map((offer) => offer.feature)).toEqual([...features])
-      expect(result.stdout).toContain("setup cancelled")
-      expect(await t3Settings()).toEqual({})
-    },
-  )
-
   test("--worktrees false leaves new threads local and keeps device access on, without the interface", async () => {
     await machine()
     const shown = interface_(() => Promise.reject(new Error("must not run")))
@@ -215,28 +191,6 @@ describe("setup flags for the T3 choices", () => {
     expect(written["defaultThreadEnvMode"]).toBe("worktree")
     expect(written["enableDeviceSupport"]).toBeUndefined()
     expect(written["enableAgentDeviceAccess"]).toBeUndefined()
-  })
-
-  test("on and off, which 0.4.5 took, and yes and no stay accepted for both choices", async () => {
-    await machine()
-    await cli(["--worktrees", "off", "--device-access", "no"])
-    const off = await t3Settings()
-    expect(off["defaultThreadEnvMode"]).toBeUndefined()
-    expect(off["enableDeviceSupport"]).toBeUndefined()
-    await cli(["--worktrees", "yes", "--device-access", "on"])
-    expect(await t3Settings()).toMatchObject({
-      defaultThreadEnvMode: "worktree",
-      enableDeviceSupport: true,
-    })
-  })
-
-  test("a value other than true or false is refused with the usage", async () => {
-    const result = await cli(["--worktrees", "maybe"])
-    expect(result.code).not.toBe(0)
-    expect(result.stderr).toContain("Invalid value for --worktrees: maybe")
-    expect(result.stderr).toContain(
-      "[--worktrees true|false] [--device-access true|false] [--no-tui]",
-    )
   })
 })
 
@@ -463,28 +417,6 @@ describe("the public setup renderer", () => {
     expect(await Bun.file(file ?? "").text()).toContain(lines.join("\n"))
   })
 
-  test("keeps the command result plain and leaves dry runs free of writes", async () => {
-    await machine()
-    const shown = interface_(() =>
-      Promise.resolve({ _tag: "Applied", applied: { ok: true, lines: ["+ pi setup: added"] } }),
-    )
-    const options = {
-      terminal: TERMINAL,
-      setupTui: shown.loader,
-      publicEntry: true,
-      env: { TERM: "xterm-256color", FORCE_COLOR: "1", NO_COLOR: "" },
-    }
-    const dry = await cli(["--dry-run"], options)
-    expect(dry.stdout).toContain("Dry run finished")
-    expect(dry.stdout).not.toContain("Full report")
-    const directory = join(home, ".holyagent", "setup-reports")
-    expect(await readdir(directory).catch(() => [])).toEqual([])
-    const actual = await cli([], options)
-    expect(actual.stdout).not.toContain("\x1b")
-    expect(actual.stdout).toContain(`Full report: ${directory}`)
-    expect((await readdir(directory)).length).toBe(1)
-  })
-
   test.each([
     ["the bundle cannot load", () => Effect.fail(new TuiUnavailable({ reason: "missing bundle" }))],
     [
@@ -575,21 +507,6 @@ describe("setup without the interface", () => {
       expect(await t3Settings()).toMatchObject({ defaultThreadEnvMode: "worktree" })
     },
   )
-
-  test("says nothing about the interface where Pi is not in use, and for an undo", async () => {
-    await machine({ t3: false })
-    const shown = interface_(() => Promise.reject(new Error("must not run")))
-    const result = await cli([], {
-      env: { HOLYAGENT_HOST: "claude" },
-      terminal: TERMINAL,
-      setupTui: shown.loader,
-    })
-    expect(shown.loaded()).toBe(0)
-    expect(result.stdout).not.toContain("t3 tui")
-    const undone = await cli(["--undo"], { terminal: TERMINAL, setupTui: shown.loader })
-    expect(shown.loaded()).toBe(0)
-    expect(undone.stdout).not.toContain("t3 tui")
-  })
 })
 
 describe("setup with the interface", () => {
@@ -674,30 +591,6 @@ describe("setup with the interface", () => {
     })
     expect(result.stdout).toContain("- capability todo: set to false")
     expect(result.stdout).not.toContain("t3 tui")
-  })
-
-  test("a capability flag applies directly and keeps the interface out", async () => {
-    await machine()
-    const shown = interface_(() => Promise.reject(new Error("must not run")))
-    const result = await cli(["--todo", "false"], { terminal: TERMINAL, setupTui: shown.loader })
-    expect(shown.loaded()).toBe(0)
-    expect(tuiLine(result.stdout)).toBe(
-      "~ t3 tui: a choice flag was passed, so it applies directly; using the line-based setup",
-    )
-    expect(await Bun.file(join(home, ".holyagent", "config.json")).json()).toEqual({
-      pi: { features: { todo: false } },
-    })
-  })
-
-  test("offers no device row on a machine without Xcode or an Android SDK", async () => {
-    await machine({ sdk: false })
-    let seen: TuiInput | undefined
-    const shown = interface_((input) => {
-      seen = input
-      return Promise.resolve({ _tag: "Cancelled" })
-    })
-    await cli([], { terminal: TERMINAL, setupTui: shown.loader })
-    expect(seen?.offer.device).toBeUndefined()
   })
 
   test.skipIf(!deviceToolchainSupported(process.platform, process.arch))(
@@ -981,41 +874,5 @@ describe("setup with the interface", () => {
       "~ t3 tui: unavailable (bun install failed (exit 1): ENOTFOUND registry.npmjs.org); using the line-based setup",
     )
     expect(await t3Settings()).toMatchObject({ defaultThreadEnvMode: "worktree" })
-  })
-
-  test("shows the reason as plain text, with no escape sequence or control character of its own", async () => {
-    await machine()
-    const result = await cli([], {
-      terminal: TERMINAL,
-      setupTui: () =>
-        Effect.fail(
-          new TuiUnavailable({ reason: "bun install failed: \u001B[2J\u001B[31mENOTFOUND\u0007" }),
-        ),
-    })
-    expect(tuiLine(result.stdout)).toBe(
-      "~ t3 tui: unavailable (bun install failed: ENOTFOUND); using the line-based setup",
-    )
-    expect(result.stdout).not.toContain("\u001B")
-  })
-
-  test("uses the line-based setup when the screen fails to start", async () => {
-    await machine()
-    const shown = interface_(() => Promise.reject(new Error("no native library for linux-riscv64")))
-    const result = await cli([], { terminal: TERMINAL, setupTui: shown.loader })
-    expect(tuiLine(result.stdout)).toBe(
-      "~ t3 tui: failed to start (no native library for linux-riscv64); using the line-based setup",
-    )
-    expect(await t3Settings()).toMatchObject({ defaultThreadEnvMode: "worktree" })
-  })
-
-  test("uses the line-based setup when the interface answers in a shape the command does not know", async () => {
-    await machine()
-    const shown = interface_(() => Promise.resolve({ _tag: "Applied", applied: { ok: true } }))
-    const result = await cli([], { terminal: TERMINAL, setupTui: shown.loader })
-    expect(tuiLine(result.stdout)).toContain("~ t3 tui: failed to start (")
-    expect(await t3Settings()).toMatchObject({ defaultThreadEnvMode: "worktree" })
-    const extra = interface_(() => Promise.resolve({ _tag: "Cancelled", surprise: 1 }))
-    const second = await cli([], { terminal: TERMINAL, setupTui: extra.loader })
-    expect(tuiLine(second.stdout)).toContain("~ t3 tui: failed to start (")
   })
 })

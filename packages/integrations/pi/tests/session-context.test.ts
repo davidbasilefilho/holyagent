@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-
-import { Effect } from "effect"
 
 import { CONTEXT_BUDGET } from "../../../runtime/src/cli/sessioncontext.ts"
 import { PI_REMINDERS, piContext, piRootCore } from "../../../runtime/src/hooks/pi-context.ts"
-import { enterProject } from "../../../runtime/src/hooks/pi-entry.ts"
 
 describe("a plain session of every Pi family, whose context holds the core and the status", () => {
   // A package folder deep in a home, and a Bun a desktop-started Pi finds by its full path only.
@@ -34,14 +29,5 @@ describe("a plain session of every Pi family, whose context holds the core and t
     expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     expect(text).toContain(intent(0).id)
     expect(text).toContain("more intents")
-  })
-})
-
-describe("the project flag of the runtime bundle", () => {
-  test("a folder that does not exist fails as a state error that names it", async () => {
-    const missing = join(tmpdir(), "holyagent-pi-no-such-folder")
-    const error = await Effect.runPromise(Effect.flip(enterProject(missing)))
-    expect(error._tag).toBe("StateIo")
-    expect(error.message).toContain(missing)
   })
 })

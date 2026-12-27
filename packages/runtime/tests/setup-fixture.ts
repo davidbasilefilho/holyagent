@@ -1,14 +1,30 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { applyDefaults } from "@holyagent/core/setup/json-file.ts"
 import { userSettingsDefaults } from "@holyagent/core/setup/settings.ts"
 import { Effect, Layer, Option } from "effect"
 
 import { PiProbeTransport, type PiProbeRequest } from "../../core/src/setup/pi-host.ts"
-import { installedPiVersion } from "../../integrations/pi/tests/fixtures/record.ts"
 import { Shell, type ShellResult } from "../src/setup/shell.ts"
+
+const PI_PACKAGE = "@earendil-works/pi-coding-agent"
+
+/** The version of the installed Pi host, read from its `package.json`. */
+const installedPiVersion = async (): Promise<string> => {
+  const entry = Bun.resolveSync(PI_PACKAGE, import.meta.dir)
+  let directory = dirname(entry)
+  while (!(await Bun.file(join(directory, "package.json")).exists())) {
+    const parent = dirname(directory)
+    if (parent === directory) throw new Error(`no package.json above ${entry}`)
+    directory = parent
+  }
+  const { version } = (await Bun.file(join(directory, "package.json")).json()) as {
+    version: string
+  }
+  return version
+}
 
 /**
  * The reproducible Pi host in bun.lock, read from the installed package so that an update of the

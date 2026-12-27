@@ -345,37 +345,35 @@ export const appears = async (file: string) => {
 
 /**
  * A stand-in `git` for the path of a sync that appends `line` to `file` just before the first run
- * of the git command `before` (before every run when `always`), the moment a command that records a
- * run can land in the middle of a sync, which no real command can be made to hit the same way
- * twice. `@N@` in `line` is the number of the append. The first `skip` runs of the command pass
- * without one, to reach a later run of a command the sync starts more than once. It then runs the
- * real git. Gives the options that put it first on the path.
+ * of the git command `before`, the moment a command that records a run can land in the middle of a
+ * sync, which no real command can be made to hit the same way twice. The first `skip` runs of the
+ * command pass without one, to reach a later run of a command the sync starts more than once. It
+ * then runs the real git. Gives the options that put it first on the path.
  */
 export const gitThatRecords = async (recording: {
   readonly before: string
   readonly file: string
   readonly line: string
-  readonly always?: boolean
   readonly skip?: number
 }): Promise<Options> => {
   const dir = join(root, `recording-git-${recording.before}`)
   await mkdir(dir, { recursive: true })
-  const [line, count, done, seen] = ["line", "count", "done", "seen"].map((name) =>
-    join(dir, name),
-  ) as [string, string, string, string]
+  const [line, done, seen] = ["line", "done", "seen"].map((name) => join(dir, name)) as [
+    string,
+    string,
+    string,
+  ]
   await writeFile(line, `${recording.line}\n`)
   await writeFile(
     join(dir, "git"),
     `#!/bin/sh
 for a; do
-  if [ "$a" = "${recording.before}" ]${recording.always === true ? "" : ` && [ ! -e "${done}" ]`}; then
+  if [ "$a" = "${recording.before}" ] && [ ! -e "${done}" ]; then
     passed=$(( $(cat "${seen}" 2>/dev/null || echo 0) + 1 ))
     echo "$passed" > "${seen}"
     [ "$passed" -le ${recording.skip ?? 0} ] && continue
     touch "${done}"
-    n=$(( $(cat "${count}" 2>/dev/null || echo 0) + 1 ))
-    echo "$n" > "${count}"
-    sed "s/@N@/$n/" "${line}" >> "${recording.file}"
+    cat "${line}" >> "${recording.file}"
   fi
 done
 exec "${GIT}" "$@"
@@ -424,13 +422,10 @@ exec "${GIT}" "$@"
 
 /**
  * A stand-in `git` for the path of a sync that fails, as git does when it cannot do what it is
- * asked, every run of a command that has one of `words` among its arguments (while the file `when`
- * exists, if one is given). Gives the options that put it first on the path.
+ * asked, every run of a command that has one of `words` among its arguments. Gives the options that
+ * put it first on the path.
  */
-export const gitThatFails = async (
-  words: ReadonlyArray<string>,
-  when?: string,
-): Promise<Options> => {
+export const gitThatFails = async (words: ReadonlyArray<string>): Promise<Options> => {
   const dir = join(root, `failing-git-${words.join("-")}`)
   await mkdir(dir, { recursive: true })
   const asked = words.map((word) => `[ "$a" = "${word}" ]`).join(" || ")
@@ -438,7 +433,7 @@ export const gitThatFails = async (
     join(dir, "git"),
     `#!/bin/sh
 for a; do
-  if { ${asked}; }${when === undefined ? "" : ` && [ -e "${when}" ]`}; then
+  if ${asked}; then
     echo "fatal: simulated failure" >&2
     exit 128
   fi
