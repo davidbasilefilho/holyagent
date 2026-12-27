@@ -213,8 +213,8 @@ export interface SetupOptions {
  * nothing is installed or written, and the lines say what would be. In a claude.ai cloud session
  * (or with `cloud`) ctx7 is installed like anywhere else and the settings are merged with the
  * marketplace and plugin entries of the saved release channel: none for `latest` or no channel,
- * which claude.ai syncs itself, the channel's plugin for `dev` or an exact version; a `~` line says
- * which (see {@link cloudPluginNote}), and that plugin is installed at once
+ * which claude.ai syncs itself, the channel's plugin for `next`, `dev` or an exact version; a `~`
+ * line says which (see {@link cloudPluginNote}), and that plugin is installed at once
  * ({@link
  * installCloudPlugin}). With `undo` only settings change: the values setup recorded adding
  * are removed from the chosen scope's file and from the Pi tool settings files

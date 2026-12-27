@@ -277,7 +277,7 @@ describe("publication authority", () => {
       expect(jobs["publish"]?.if).toBe(
         name === "stable"
           ? "github.ref == 'refs/heads/main' && github.ref_protected"
-          : "github.ref == 'refs/heads/dev' && github.ref_protected",
+          : "(github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') && github.ref_protected",
       )
     },
   )
@@ -296,11 +296,13 @@ describe("publication authority", () => {
         }
       >
     }
-    expect(dev.on).toEqual({ push: { branches: ["dev"] } })
+    expect(dev.on).toEqual({ push: { branches: ["dev", "next"] } })
     const release = dev.jobs["prerelease"]
     expect(release?.if).toContain("!cancelled()")
     expect(release?.if).toContain("github.event_name == 'push'")
-    expect(release?.if).toContain("github.ref == 'refs/heads/dev' && github.ref_protected")
+    expect(release?.if).toContain(
+      "(github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') && github.ref_protected",
+    )
     // The write token never reaches code that failed validation: `!cancelled()` alone would run
     // this job after a failed validation, when `publish` is skipped.
     expect(release?.needs).toEqual(["validation", "publish"])
@@ -308,14 +310,14 @@ describe("publication authority", () => {
     expect(release?.environment).toBeUndefined()
     expect(release?.permissions).toEqual({ contents: "write", actions: "read" })
     const previous = release?.steps?.find(
-      ({ name }) => name === "Reconcile the previous protected dev prerelease",
+      ({ name }) => name === "Reconcile the previous protected prerelease",
     )
     expect(previous?.env?.PREVIOUS_DEV).toBe("${{ github.event.before }}")
     expect(previous?.run).toBe('bun scripts/dev-prerelease-recovery.ts previous "$PREVIOUS_DEV"')
     // A superseded run published nothing, and the newer head's run reconciles its own predecessor.
     expect(previous?.if).toBe("${{ needs.publish.outputs.superseded != 'true' }}")
     const current = release?.steps?.find(
-      ({ name }) => name === "Reconcile the current protected dev prerelease",
+      ({ name }) => name === "Reconcile the current protected prerelease",
     )
     const download = release?.steps?.find(({ name }) => name === "Download published package")
     expect(download?.if).toBe(
@@ -352,9 +354,9 @@ describe("publication authority", () => {
     // step's output file, which the first command records only when it ran npm publish itself. An
     // argument that claimed a write would let a rerun that wrote nothing move dev back.
     expect(lines).toEqual([
-      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"',
+      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" "$GITHUB_REF_NAME" "$tag"',
       "if grep -qx 'superseded=true' \"$GITHUB_OUTPUT\"; then exit 0; fi",
-      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag"',
+      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" "$GITHUB_REF_NAME" "$tag"',
     ])
   })
 
@@ -503,11 +505,11 @@ describe("the publishing workflows", () => {
   }
 
   test.each([
-    ["stable", "main", "latest"],
-    ["dev", "dev", "dev"],
+    ["stable", ["main"]],
+    ["dev", ["dev", "next"]],
   ])(
     "%s.yml runs on pushes to %s only, queues pushes and validates before it publishes",
-    (name, branch) => {
+    (name, branches) => {
       const workflow = parse(`.github/workflows/${name}.yml`) as {
         on: Record<string, unknown>
         concurrency: { group: string; "cancel-in-progress": boolean }
@@ -516,7 +518,7 @@ describe("the publishing workflows", () => {
           { uses?: string; needs?: string; permissions?: Record<string, string> }
         >
       }
-      expect(workflow.on).toEqual({ push: { branches: [branch] } })
+      expect(workflow.on).toEqual({ push: { branches } })
       expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
       expect(workflow.concurrency.group).toContain("${{ github.ref }}")
       expect(workflow.jobs["validation"]?.uses).toBe("./.github/workflows/validation.yml")
@@ -559,7 +561,7 @@ describe("the publishing workflows", () => {
 
   test.each([
     ["stable", "latest"],
-    ["dev", "dev"],
+    ["dev", '"$GITHUB_REF_NAME"'],
   ])("%s.yml publishes every public package, and only under %s", (name, channel) => {
     const published = publications(`.github/workflows/${name}.yml`)
     expect(published.map(({ tag }) => tag)).toEqual(published.map(() => channel))
@@ -570,7 +572,7 @@ describe("the publishing workflows", () => {
     expect(published.map(({ name: pkg }) => pkg)).toEqual(["pi-holyagent-skills", "holyagent"])
   })
 
-  test("only stable.yml writes latest and only dev.yml writes dev; no other workflow publishes", () => {
+  test("only stable.yml writes latest and only dev.yml writes next and dev; no other workflow publishes", () => {
     for (const file of files().filter((path) => path.includes("/workflows/"))) {
       const text = JSON.stringify(parse(file)["jobs"] ?? {})
       const publishes = text.includes("scripts/npm-publishing.ts")

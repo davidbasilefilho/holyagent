@@ -95,7 +95,9 @@ const installedPackage = Effect.fn("installedPiPackage")(function* (path: string
     (manifest.version !== release.version &&
       !(
         typeof manifest.version === "string" &&
-        manifest.version.startsWith(`${release.version}-dev.`)
+        ["next", "dev"].some((channel) =>
+          String(manifest.version).startsWith(`${release.version}-${channel}.`),
+        )
       )) ||
     manifest.private === true ||
     !isJsonObject(manifest.pi) ||

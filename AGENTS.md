@@ -67,7 +67,7 @@ This repository's release convention and CI checks go beyond HolyAgent's default
 - Group related gains for one goal into one PR as separate commits, and let mechanical changes ride with the PR that needs them. Stack PRs only when the upper PR requires the lower one unmerged (using `gh stack` so retargeting is automatic); open independent changes as sibling PRs against the version's branch.
 - A publication failure alone does not require a new version: diagnose and recover that exact artifact without downgrading or overwriting an immutable version. Any source or artifact change after publication requires a new version through `dev`.
 - Protect `main`, `next`, and `dev` (PRs only, no force push, no deletion; only the reconcile App bypasses `next` and `dev`) and `holyagent-*` tags (no update or deletion). `scripts/workflows.test.ts` pins the required check job ids and enforces full-SHA pins on external actions plus `contents: write` only on tagging/release jobs; renaming a required job drops it from protection until the ruleset is updated.
-- Work branches validate on PRs; pushes to `main` and `dev` validate before publishing (which requires a protected branch). Development versions use the commit UTC time and short SHA. Tags never trigger publication.
+- Work branches validate on PRs; pushes to `main`, `next` and `dev` validate before publishing (which requires a protected branch). Development versions use the commit UTC time and short SHA. Tags never trigger publication.
 
 ## The version
 

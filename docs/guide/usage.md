@@ -186,20 +186,20 @@ To do it yourself, use either of these. They take the same flags:
 
 Setup adds what is missing and keeps every value you already set, with one exception: [the root's effort](#the-roots-effort-and-window). Each line of the report starts with a mark: `+` added, `=` already right, `~` kept or needs you, `-` removed, `!` failed.
 
-| Key                                                                                          | Value                                                                                     |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `attribution.commit`, `attribution.pr`                                                       | `""`                                                                                      |
-| `attribution.sessionUrl`                                                                     | `false`                                                                                   |
-| `agent`                                                                                      | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))       |
-| `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                |
-| `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                |
-| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                    |
-| `env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT`                                              | `"1"` ([the context left](#the-context-left-and-the-time))                                |
-| `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window)) |
-| `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel`    | `high`; a plain run replaces another value                                                |
-| `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel` | `xhigh`; a plain run replaces another value                                               |
-| `extraKnownMarketplaces.holyagent`                                                           | GitHub `davidbasilefilho/holyagent` (in a cloud session, only on `dev` or exact version)  |
-| `enabledPlugins["holyagent@holyagent"]`                                                      | `true` (in a cloud session, only on `dev` or exact version)                               |
+| Key                                                                                          | Value                                                                                            |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `attribution.commit`, `attribution.pr`                                                       | `""`                                                                                             |
+| `attribution.sessionUrl`                                                                     | `false`                                                                                          |
+| `agent`                                                                                      | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))              |
+| `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                       |
+| `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                       |
+| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                           |
+| `env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT`                                              | `"1"` ([the context left](#the-context-left-and-the-time))                                       |
+| `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window))        |
+| `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel`    | `high`; a plain run replaces another value                                                       |
+| `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel` | `xhigh`; a plain run replaces another value                                                      |
+| `extraKnownMarketplaces.holyagent`                                                           | GitHub `davidbasilefilho/holyagent` (in a cloud session, only on `next`, `dev` or exact version) |
+| `enabledPlugins["holyagent@holyagent"]`                                                      | `true` (in a cloud session, only on `next`, `dev` or exact version)                              |
 
 The keys go to your user settings, `~/.claude/settings.json` or the file in `CLAUDE_CONFIG_DIR`, unless you choose another [scope](#scope-and-undo). Setup also keeps a private record of what it added, `holyagent/setup-records.json` in the same folder (mode 600), so it can undo exactly that.
 
@@ -589,7 +589,7 @@ Add this line as the setup script of your claude.ai environment:
 
 It runs as root before Claude Code starts, so every new session reads the settings it writes. A session that is already running does not. `latest` is the default [release channel](../install/claude-code.md#the-release-channel). If you chose another, use the line the session-start notice prints.
 
-On `latest` the line writes no plugin entries, because claude.ai syncs the plugin itself. On `dev` or an exact version it does, so the session loads that release. `--cloud` is implied when `CLAUDE_CODE_REMOTE=true`.
+On `latest` the line writes no plugin entries, because claude.ai syncs the plugin itself. On `next`, `dev` or an exact version it does, so the session loads that release. `--cloud` is implied when `CLAUDE_CODE_REMOTE=true`.
 
 Until the script is in place, the session-start notice and the plugin's doctor say so and name the line. If nothing sets a compaction window, the notice adds that the session compacts at the model's default, and the same script fixes it. The details, including what a failed run looks like, are in [the environment's setup script](../install/claude-code.md#the-environments-setup-script). Codex Cloud has [its own line](setup-surfaces.md#cloud-setup-by-harness).
 

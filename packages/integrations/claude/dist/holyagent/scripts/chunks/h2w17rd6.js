@@ -1215,8 +1215,8 @@ var managedCapabilityPackages = (definitions = CAPABILITIES) => [
 
 var DEFAULT_RELEASE_CHANNEL = "latest";
 var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value);
-var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
+var isReleaseChannel = (value) => value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value);
+var RELEASE_CHANNEL_RULE = "a release channel is latest, next, dev or an exact version such as 0.5.0";
 var ReleaseChannel = String2.check(makeFilter((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
 
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed3(value)));
@@ -1743,7 +1743,7 @@ var savedChannel = (env) => try_(() => readFileSync(userConfigFile(env), "utf8")
 }), orElseSucceed(() => {
   return;
 }));
-var pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "dev" ? "dev" : `holyagent-${channel}`;
+var pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "next" || channel === "dev" ? channel : `holyagent-${channel}`;
 var releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
 
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
