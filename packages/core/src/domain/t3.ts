@@ -81,6 +81,9 @@ export const T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigra
 /** An agent T3 Code runs whose specialists HolyAgent gives a model by tier. */
 export type T3Host = keyof typeof T3_DRIVERS
 
+/** What T3 Code calls the agent of a HolyAgent host. */
+export const driverOf = (host: AgentHost): string => (host === "pi" ? "pi" : T3_DRIVERS[host])
+
 /** The model of each tier as T3 Code's catalog names it. */
 export const T3_MODELS: Readonly<Record<"claude" | "agy", Readonly<Record<Tier, string>>>> = {
   claude: {

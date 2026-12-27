@@ -79,15 +79,15 @@ const publicCli = (argv: ReadonlyArray<string>, options: Options = {}) => {
 const CLOUD = ["setup", "claude", "--cloud", "--non-interactive", "--skip-ctx7"] as const
 
 describe("--channel", () => {
-  test("saves latest, dev or an exact version as releaseChannel, and says what each runs", async () => {
-    for (const channel of ["latest", "dev", "0.5.0", "0.5.1-dev.20261212.ab12cd3"]) {
+  test("saves latest, next, dev or an exact version as releaseChannel, and says what each runs", async () => {
+    for (const channel of ["latest", "next", "dev", "0.5.0", "0.5.1-dev.20261212.ab12cd3"]) {
       const result = await publicCli([...CLOUD, "--channel", channel])
       expect(result.code, result.stdout + result.stderr).toBe(0)
       expect((await readJson(configFile()))["releaseChannel"]).toBe(channel)
       const line = result.stdout.split("\n").find((text) => text.startsWith("+ channel:"))
       expect(line).toContain(`saved ${channel}`)
       expect(line).toContain(
-        channel === "latest" || channel === "dev"
+        ["latest", "next", "dev"].includes(channel)
           ? `holyagent@${channel} is then`
           : "never changes",
       )
@@ -95,10 +95,10 @@ describe("--channel", () => {
   })
 
   test("is a usage error that writes nothing when the value is no channel", async () => {
-    for (const bad of ["next", "^0.5.0", "0.5", "v0.5.0", "0.5.0;id", "$(id)", ""]) {
+    for (const bad of ["beta", "^0.5.0", "0.5", "v0.5.0", "0.5.0;id", "$(id)", ""]) {
       const result = await publicCli([...CLOUD, "--channel", bad])
       expect({ bad, code: result.code }).toEqual({ bad, code: 2 })
-      expect(result.stderr).toContain("a release channel is latest, dev or an exact version")
+      expect(result.stderr).toContain("a release channel is latest, next, dev or an exact version")
       expect(existsSync(configFile())).toBe(false)
       expect(existsSync(recordFile())).toBe(false)
     }

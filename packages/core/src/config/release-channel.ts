@@ -8,17 +8,17 @@ const EXACT_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
 
 /**
- * Whether a value names a release channel: the dist-tag `latest` (stable releases) or `dev`
- * (prereleases), or an exact version. The value goes into the command a cloud environment runs as
- * root (`bunx holyagent@<channel> ...`), so it takes nothing a shell reads as more than a word: no
- * range, no URL, no path.
+ * Whether a value names a release channel: the dist-tag `latest` (stable releases), `next` (the
+ * release being finished) or `dev` (the one after it), or an exact version. The value goes into the
+ * command a cloud environment runs as root (`bunx holyagent@<channel> ...`), so it takes nothing a
+ * shell reads as more than a word: no range, no URL, no path.
  */
 export const isReleaseChannel = (value: string): boolean =>
-  value === "latest" || value === "dev" || EXACT_VERSION.test(value)
+  value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value)
 
 /** The reason a value is no release channel, for a usage error or a schema failure. */
 export const RELEASE_CHANNEL_RULE =
-  "a release channel is latest, dev or an exact version such as 0.5.0"
+  "a release channel is latest, next, dev or an exact version such as 0.5.0"
 
 /**
  * The release channel as a schema: the setting `releaseChannel` and the `--channel` flag decode

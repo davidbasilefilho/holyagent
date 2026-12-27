@@ -30,7 +30,7 @@ import { Effect, Schema } from "effect"
 
 import { memberStatuses } from "../council/eligibility.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
-import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
+import { cliPiModelCatalog, signedInPiModels } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { shellLive } from "../setup/shell.ts"
 import { booleanFlag, choiceFlag, requiredFlag, stringFlag } from "./args.ts"
@@ -121,7 +121,7 @@ const roomOutput = (
   room:
     | {
         readonly places: ReadonlyArray<T3Place>
-        readonly chosen: string | undefined
+        readonly chosen: string
         readonly reason: string
       }
     | undefined,
@@ -170,6 +170,9 @@ export const coreCommand = (name: string) => (call: Call) =>
           firstPass,
           ...(methods === undefined ? {} : { methods }),
           ...(root === undefined ? {} : { agents: join(root, "agents") }),
+          ...(name === "assignment dispatch"
+            ? { signedInPiModels: signedInPiModels(call.cwd, call.env) }
+            : {}),
           ...(host === "pi" && name === "assignment dispatch"
             ? { piModels: cliPiModelCatalog(call.cwd, call.env) }
             : {}),

@@ -67,7 +67,9 @@ providers[2]{name,left,takes,limits}:
   claude,64%,any work,"Session 80% left, resets 2026-12-28T03:00Z; Weekly 64% left, resets 2027-01-02T14:00Z"
 ```
 
-The figures are the ones T3 Code shows you, read from `caches` in its folder (`~/.t3`, or `T3CODE_HOME`). HolyAgent reads only whether a provider is on, its models and its limits, never the account. A reading that is missing or over an hour old counts as `unknown`, which comes after a plan with known room.
+The figures are the ones T3 Code shows you, read from `caches` in its folder (`~/.t3`, or `T3CODE_HOME`). HolyAgent reads only the limits there, never the account. Whether a provider is on comes from T3 Code's settings, and the plans Pi can use from Pi itself. A provider you turned off for one project only is still listed, because a thread is not told which project it is in.
+
+A reading that is missing or over an hour old counts as `unknown`. A plan with known room comes before it, except that work that needs judgment stays on the provider of the thread when that one does it best.
 
 Claude Code, `agy` and Codex have HolyAgent's own integration. A specialist on another provider is sent to its rules by its first message, and no hook refuses a tool there. The root copies its report from the thread.
 

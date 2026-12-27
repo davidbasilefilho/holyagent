@@ -40,7 +40,7 @@ import {
   routeFor,
 } from "../domain/route.ts"
 import { recommendedPlace, type T3Place, t3Places } from "../domain/t3-room.ts"
-import { inT3Thread, isT3Child, T3_DRIVERS, type T3Host } from "../domain/t3.ts"
+import { driverOf, inT3Thread, isT3Child, T3_DRIVERS, type T3Host } from "../domain/t3.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
@@ -268,7 +268,8 @@ const launchPlace = (
   InvalidDraft
 > => {
   if (asked === undefined) {
-    const best = role === undefined ? undefined : recommendedPlace(places, role)
+    const best =
+      role === undefined ? undefined : recommendedPlace(places, role, driverOf(context.host))
     return Effect.succeed(
       best === undefined
         ? { launchHost: context.host, reason: "no plan has room for this work" }
@@ -385,18 +386,21 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   Effect.orElseSucceed(() => undefined),
                 )
               : request.roleTask
-          const places =
+          const providers =
             inThread && roleTask !== undefined
-              ? t3Places(
-                  yield* readyForSpecialists(
-                    yield* t3Providers(context.env),
-                    routeFor(roleTask),
-                    context.env,
-                  ),
-                  roleTask,
-                  new Date(at),
+              ? yield* readyForSpecialists(
+                  yield* t3Providers(context.env),
+                  routeFor(roleTask),
+                  context.env,
                 )
               : []
+          const piModels =
+            context.signedInPiModels !== undefined &&
+            providers.some(({ driver }) => driver === driverOf("pi"))
+              ? yield* context.signedInPiModels
+              : []
+          const places =
+            roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at))
           const { launchHost, place, reason } = yield* launchPlace(
             context,
             places,
@@ -564,7 +568,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                       ...place?.target,
                     }
                   : undefined,
-                ...(places.length === 0 ? {} : { room: { places, chosen: place?.name, reason } }),
+                ...(places.length === 0
+                  ? {}
+                  : { room: { places, chosen: place?.name ?? launchHost, reason } }),
                 launch:
                   inThread ||
                   pinsAgents(context.host) ||

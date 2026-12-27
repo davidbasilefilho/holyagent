@@ -175,9 +175,10 @@ describe("render detect", () => {
   test.skipIf(process.platform === "win32")(
     "prints the launch that works and the attempt before it that did not",
     async () => {
-      const aborts = await install("aborts")
-      await Bun.write(aborts, "#!/bin/sh\necho 'FATAL: no sandbox' >&2\nkill -ABRT $$\n")
-      await chmod(aborts, 0o755)
+      // SIGTERM leaves no core dump, so the desktop of whoever runs this reports no crash.
+      const killed = await install("killed")
+      await Bun.write(killed, "#!/bin/sh\necho 'FATAL: no sandbox' >&2\nkill -TERM $$\n")
+      await chmod(killed, 0o755)
       const good = await install("good")
       await Bun.write(good, `#!/bin/sh\necho '${PAGE.trim()}'\n`)
       await chmod(good, 0o755)
@@ -190,7 +191,7 @@ describe("render detect", () => {
             env: {
               HOME: folder,
               PATH: "/usr/bin:/bin",
-              CHROME_BIN: aborts,
+              CHROME_BIN: killed,
               PUPPETEER_EXECUTABLE_PATH: good,
             },
             stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
@@ -208,9 +209,9 @@ describe("render detect", () => {
       expect(output["attempts"]).toEqual([
         {
           source: "$CHROME_BIN",
-          target: aborts,
+          target: killed,
           ok: false,
-          reason: expect.stringContaining("ended by SIGABRT"),
+          reason: expect.stringContaining("ended by SIGTERM"),
         },
         { source: "$PUPPETEER_EXECUTABLE_PATH", target: good, ok: true },
       ])

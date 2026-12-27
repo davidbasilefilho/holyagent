@@ -21,7 +21,6 @@ export interface T3Provider {
   /** The id of the account or setup, which is the driver's own for the first one. */
   readonly instanceId: string
   readonly driver: string
-  readonly models: ReadonlyArray<string>
   readonly limits?: { readonly checkedAt: string; readonly windows: ReadonlyArray<T3Window> }
 }
 
@@ -118,12 +117,14 @@ const rankOf = (role: RoleTask, key: string): number => {
 
 /**
  * Every place a specialist of `role` can run on the providers that are on, with what is left there.
- * Pi has one for each model provider it is signed in to that serves the role; a driver HolyAgent
- * does not know runs on its own default model.
+ * Pi has one for each model provider that serves the role with one of `piModels`, the
+ * `provider/model` ids it is signed in to; a driver HolyAgent does not know runs on its own default
+ * model.
  */
 export const t3Places = (
   providers: ReadonlyArray<T3Provider>,
   role: RoleTask,
+  piModels: ReadonlyArray<string>,
   now: Date,
 ): ReadonlyArray<T3Place> => {
   const tier: Tier = routeFor(role).tier
@@ -137,7 +138,7 @@ export const t3Places = (
       return (Object.keys(PROVIDERS) as Array<PiProvider>).flatMap((id) => {
         const route = PROVIDER_ROUTES[id][role]
         const model = `${PROVIDERS[id].id}/${route.model}`
-        return provider.models.includes(model)
+        return piModels.includes(model)
           ? [
               {
                 name: `${name}/${PROVIDERS[id].id}`,
@@ -172,17 +173,25 @@ export const t3Places = (
 /**
  * The place to run a specialist of `role`, with the reason; undefined when none has room. Light
  * work goes where the most is left, and work that needs judgment to who does it best with room for
- * it. An unknown room comes after a known one and before a provider that is near its limit.
+ * it. An unknown room comes after a known one and before a provider that is near its limit, because
+ * T3 Code may not be signed in there; `own`, the driver of the session, is known to be.
  */
 export const recommendedPlace = (
   places: ReadonlyArray<T3Place>,
   role: RoleTask,
+  own: string,
 ): { readonly place: T3Place; readonly reason: string } | undefined => {
   const light = routeFor(role).tier === "light"
   const room = ({ left }: T3Place) => left ?? NEAR - 1
+  const unsure = ({ left, driver }: T3Place) => Number(left === undefined && driver !== own)
   const [place] = places
     .filter(({ use }) => use === "any" || (light && use === "small"))
-    .toSorted((a, b) => (light ? 0 : a.rank - b.rank) || room(b) - room(a) || a.rank - b.rank)
+    .toSorted(
+      (a, b) =>
+        (light ? 0 : unsure(a) - unsure(b) || a.rank - b.rank) ||
+        room(b) - room(a) ||
+        a.rank - b.rank,
+    )
   return place === undefined
     ? undefined
     : {

@@ -178,7 +178,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./2xb6nz8f.js";
+} from "./7b63rqwr.js";
 import {
   Text,
   Revision,
@@ -194,6 +194,7 @@ import {
   inT3Thread,
   isT3Child,
   T3_DRIVERS,
+  driverOf,
   T3_MODELS,
   t3Target,
   CLAUDE_WORDS,
@@ -210,7 +211,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./b5vtsd9f.js";
+} from "./50gpefmy.js";
 import {
   PROVIDERS2,
   providerProfile,
@@ -224,7 +225,7 @@ import {
   looksLikeAgent,
   inCloudSession,
   parseIdent
-} from "./ns35p4c0.js";
+} from "./z0q6qdqv.js";
 import {
   parseToml,
   readTextPrefix,
@@ -272,7 +273,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./5dmpsnwp.js";
+} from "./rx9fmspj.js";
 import {
   SetupFailure,
   errorMessage
@@ -290,12 +291,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./7sm1tnm8.js";
+} from "./av0thrhn.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./3161ay95.js";
+} from "./nw7vvhnk.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -304,7 +305,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./v2mvn6ea.js";
+} from "./0dj3bpj1.js";
 import {
   HARNESSES,
   harnessOf,
@@ -1777,7 +1778,7 @@ var rankOf = (role, key) => {
   const place = order.indexOf(key);
   return place === -1 ? order.length : place;
 };
-var t3Places = (providers, role, now) => {
+var t3Places = (providers, role, piModels, now) => {
   const tier = routeFor(role).tier;
   return providers.flatMap((provider) => {
     const { driver, instanceId } = provider;
@@ -1789,7 +1790,7 @@ var t3Places = (providers, role, now) => {
       return Object.keys(PROVIDERS2).flatMap((id) => {
         const route = PROVIDER_ROUTES[id][role];
         const model = `${PROVIDERS2[id].id}/${route.model}`;
-        return provider.models.includes(model) ? [
+        return piModels.includes(model) ? [
           {
             name: `${name}/${PROVIDERS2[id].id}`,
             host: "pi",
@@ -1818,10 +1819,11 @@ var t3Places = (providers, role, now) => {
     ];
   });
 };
-var recommendedPlace = (places, role) => {
+var recommendedPlace = (places, role, own) => {
   const light = routeFor(role).tier === "light";
   const room = ({ left }) => left ?? NEAR - 1;
-  const [place] = places.filter(({ use }) => use === "any" || light && use === "small").toSorted((a, b) => (light ? 0 : a.rank - b.rank) || room(b) - room(a) || a.rank - b.rank);
+  const unsure = ({ left, driver }) => Number(left === undefined && driver !== own);
+  const [place] = places.filter(({ use }) => use === "any" || light && use === "small").toSorted((a, b) => (light ? 0 : unsure(a) - unsure(b) || a.rank - b.rank) || room(b) - room(a) || a.rank - b.rank);
   return place === undefined ? undefined : {
     place,
     reason: light ? "small work goes where the most is left" : "this work goes to who does it best among those with room"
@@ -5113,45 +5115,43 @@ var activeQuotas = (directory, now) => gen(function* () {
   return found.filter((entry) => entry !== undefined);
 });
 
-import { readdir as readdir8 } from "fs/promises";
 import { join as join13 } from "path";
-var Window = Struct({
-  label: String2,
-  usedPercent: Finite,
-  resetsAt: optionalKey(String2),
-  modelIds: optionalKey(ArraySchema(String2)),
-  providerIds: optionalKey(ArraySchema(String2))
-});
-var CachedProvider = fromJsonString(Struct({
-  instanceId: String2,
+var Instance = Struct({
   driver: String2,
-  enabled: Boolean2,
-  installed: Boolean2,
-  status: String2,
-  models: ArraySchema(Struct({ slug: String2 })),
-  usageLimits: optionalKey(Unknown)
+  enabled: optionalKey(Boolean2),
+  config: optionalKey(Struct({ enabled: optionalKey(Boolean2) }))
+});
+var Settings = fromJsonString(Struct({
+  providerInstances: optionalKey(Record(String2, Unknown))
 }));
-var Limits = Struct({ checkedAt: String2, windows: ArraySchema(Window) });
-var t3Providers = (env) => {
-  const folder = join13(t3Home(env), "caches");
-  return io(folder, () => readdir8(folder)).pipe(orElseSucceed(() => []), flatMap((names) => forEach(names.filter((name) => name.endsWith(".json")).toSorted(), (name) => readText(join13(folder, name)).pipe(flatMap(decodeUnknownEffect(CachedProvider)), orElseSucceed(() => {
-    return;
-  })))), map3((found) => found.flatMap((provider) => {
-    if (provider === undefined || !provider.enabled || !provider.installed || !["ready", "warning"].includes(provider.status))
+var Cached = fromJsonString(Struct({
+  usageLimits: Struct({
+    checkedAt: String2,
+    windows: ArraySchema(Struct({
+      label: String2,
+      usedPercent: Finite,
+      resetsAt: optionalKey(String2),
+      modelIds: optionalKey(ArraySchema(String2)),
+      providerIds: optionalKey(ArraySchema(String2))
+    }))
+  })
+}));
+var ON_BY_DEFAULT = [T3_DRIVERS.claude, T3_DRIVERS.codex];
+var turnedOn = (env) => readText(t3SettingsFile(env)).pipe(flatMap((text) => decodeUnknownEffect(Settings)(text ?? "{}")), map3(({ providerInstances = {} }) => {
+  const untouched = Object.fromEntries(ON_BY_DEFAULT.map((driver) => [driver, { driver }]));
+  return Object.entries({ ...untouched, ...providerInstances }).flatMap(([instanceId, raw]) => {
+    const instance = getOrUndefined(decodeUnknownOption(Instance)(raw));
+    if (instance === undefined)
       return [];
-    const limits = getOrUndefined(decodeUnknownOption(Limits)(provider.usageLimits));
-    return [
-      {
-        instanceId: provider.instanceId,
-        driver: provider.driver,
-        models: provider.models.map(({ slug }) => slug),
-        ...limits === undefined ? {} : { limits }
-      }
-    ];
-  })));
-};
+    const { driver, enabled, config } = instance;
+    const off = enabled === false || config?.enabled === false;
+    const on = enabled ?? config?.enabled ?? ON_BY_DEFAULT.includes(driver);
+    return !off && on ? [{ instanceId, driver }] : [];
+  });
+}), orElseSucceed(() => []));
+var t3Providers = (env) => turnedOn(env).pipe(flatMap((providers) => forEach(providers, (provider) => readText(join13(t3Home(env), "caches", `${provider.instanceId}.json`)).pipe(flatMap(decodeUnknownEffect(Cached)), map3(({ usageLimits }) => ({ ...provider, limits: usageLimits })), orElseSucceed(() => provider)))));
 
-import { readdir as readdir9, readFile as readFile4, stat as stat4 } from "fs/promises";
+import { readdir as readdir8, readFile as readFile4, stat as stat4 } from "fs/promises";
 import { join as join14 } from "path";
 var Tokens = optional(NullOr(Number2));
 var Name = optional(NullOr(String2));
@@ -5306,7 +5306,7 @@ var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 var MAX_SEARCHED_SESSIONS = 5000;
 var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 var isFile = (path) => tryPromise(() => stat4(path)).pipe(map3((found) => found.isFile()), orElseSucceed(() => false));
-var names = (folder) => tryPromise(() => readdir9(folder)).pipe(orElseSucceed(() => []));
+var names = (folder) => tryPromise(() => readdir8(folder)).pipe(orElseSucceed(() => []));
 var claudeAgentTranscript = (env, agentId) => gen(function* () {
   if (!SAFE_ID.test(agentId))
     return;
@@ -5360,7 +5360,7 @@ var claudeAgentReport = (env, agentId) => gen(function* () {
   return report === undefined ? { missing: "unfinished" } : { report };
 }).pipe(catchCause(() => succeed3({ missing: "unavailable" })));
 
-import { readdir as readdir10, rm as rm10, stat as stat5 } from "fs/promises";
+import { readdir as readdir9, rm as rm10, stat as stat5 } from "fs/promises";
 import { join as join16 } from "path";
 
 import { createHash as createHash7 } from "crypto";
@@ -5413,7 +5413,7 @@ var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
 var STALE_MS2 = 30 * 24 * 60 * 60 * 1000;
 var prune = (directory, now) => forEach(["touched", "fired", "children"], (name) => {
   const where = join16(folder(directory), name);
-  return io(where, () => readdir10(where)).pipe(flatMap((names) => forEach(names, (file) => io(file, () => stat5(join16(where, file))).pipe(filterOrFail((found) => now - found.mtimeMs > STALE_MS2), flatMap(() => io(file, () => rm10(join16(where, file), { force: true, recursive: true }))), ignore), { discard: true })), ignore);
+  return io(where, () => readdir9(where)).pipe(flatMap((names) => forEach(names, (file) => io(file, () => stat5(join16(where, file))).pipe(filterOrFail((found) => now - found.mtimeMs > STALE_MS2), flatMap(() => io(file, () => rm10(join16(where, file), { force: true, recursive: true }))), ignore), { discard: true })), ignore);
 }, { discard: true });
 var readTouched = (directory, sessionId) => readJson(TouchedFile, touchedFile(directory, sessionId)).pipe(map3((found) => found ?? { intents: [], assignments: [] }));
 var recordTouched = (directory, env, change) => {
@@ -5628,9 +5628,9 @@ var pullsOf = (links, intentId) => {
   return [...latest.values()].toSorted((a, b) => a.number - b.number);
 };
 
-import { mkdir as mkdir7, readdir as readdir11, readFile as readFile5, rename as rename6, rm as rm11, rmdir as rmdir2 } from "fs/promises";
+import { mkdir as mkdir7, readdir as readdir10, readFile as readFile5, rename as rename6, rm as rm11, rmdir as rmdir2 } from "fs/promises";
 import { dirname as dirname7, join as join17 } from "path";
-var entriesOf = (path) => io(path, () => readdir11(path, { withFileTypes: true })).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed3([])));
+var entriesOf = (path) => io(path, () => readdir10(path, { withFileTypes: true })).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed3([])));
 var moveFile = (from, to) => gen(function* () {
   if (!(yield* exists(to))) {
     yield* io(to, () => mkdir7(dirname7(to), { recursive: true }));
@@ -6110,7 +6110,7 @@ var councilFor = (context, root, assignments) => gen(function* () {
 
 import { join as join20 } from "path";
 
-import { readdir as readdir12 } from "fs/promises";
+import { readdir as readdir11 } from "fs/promises";
 import { dirname as dirname8, join as join19 } from "path";
 var AGY_PLUGIN = "holyagent";
 var agyUserTarget = (env) => ({
@@ -6119,7 +6119,7 @@ var agyUserTarget = (env) => ({
 });
 var agyT3Targets = (env) => {
   const root = join19(dirname8(t3SettingsFile(env)), "providers", "antigravity");
-  return io(root, () => readdir12(root, { withFileTypes: true })).pipe(catchIf(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed3([])), map3((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => ({
+  return io(root, () => readdir11(root, { withFileTypes: true })).pipe(catchIf(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed3([])), map3((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => ({
     label: `Antigravity plugin in T3 Code (${name.slice(0, 8)})`,
     folder: join19(root, name, "config", "plugins", AGY_PLUGIN)
   })).toSorted((a, b) => a.folder.localeCompare(b.folder))));
@@ -6905,7 +6905,7 @@ var update = (context, input) => gen(function* () {
 });
 var launchPlace = (context, places, role, asked) => {
   if (asked === undefined) {
-    const best = role === undefined ? undefined : recommendedPlace(places, role);
+    const best = role === undefined ? undefined : recommendedPlace(places, role, driverOf(context.host));
     return succeed3(best === undefined ? { launchHost: context.host, reason: "no plan has room for this work" } : { launchHost: best.place.host, ...best });
   }
   const place = places.find(({ name }) => name === asked);
@@ -6952,7 +6952,9 @@ var dispatch = (context, input) => gen(function* () {
     const roleTask = "id" in request ? yield* read(directory).pipe(map3(({ project }) => project.assignments.find(({ id }) => id === request.id)?.roleTask), orElseSucceed(() => {
       return;
     })) : request.roleTask;
-    const places = inThread && roleTask !== undefined ? t3Places(yield* readyForSpecialists(yield* t3Providers(context.env), routeFor(roleTask), context.env), roleTask, new Date(at)) : [];
+    const providers = inThread && roleTask !== undefined ? yield* readyForSpecialists(yield* t3Providers(context.env), routeFor(roleTask), context.env) : [];
+    const piModels = context.signedInPiModels !== undefined && providers.some(({ driver }) => driver === driverOf("pi")) ? yield* context.signedInPiModels : [];
+    const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at));
     const { launchHost, place, reason } = yield* launchPlace(context, places, roleTask, request.provider);
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir3()))));
     const asked = "workTree" in request ? request.workTree : undefined;
@@ -7034,7 +7036,7 @@ ${rules}`,
           ...launchHost === "pi" ? {} : yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env),
           ...place?.target
         } : undefined,
-        ...places.length === 0 ? {} : { room: { places, chosen: place?.name, reason } },
+        ...places.length === 0 ? {} : { room: { places, chosen: place?.name ?? launchHost, reason } },
         launch: inThread || pinsAgents(context.host) || context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
         ...note === undefined ? {} : { note }
       };
@@ -7523,7 +7525,7 @@ import { sep as sep4 } from "path";
 var CONFIG_PATH = `${STATE_DIRECTORY}/${CONFIG_FILE}`;
 var DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
 var WATCHED = ["stateMode", "stateBranch"];
-var Settings = fromJsonString(Struct({
+var Settings2 = fromJsonString(Struct({
   vcs: optionalKey(Struct({
     stateMode: optionalKey(Unknown),
     stateBranch: optionalKey(Unknown)
@@ -7532,7 +7534,7 @@ var Settings = fromJsonString(Struct({
 var QUOTED_CHARS = 80;
 var quoted = (value) => value !== undefined && value.length > QUOTED_CHARS ? `${value.slice(0, QUOTED_CHARS - 1)}\u2026` : value;
 var valuesOf = (text) => {
-  const file = text === undefined ? none() : decodeUnknownOption(Settings)(text);
+  const file = text === undefined ? none() : decodeUnknownOption(Settings2)(text);
   const vcs = isSome(file) ? file.value.vcs : undefined;
   return Object.fromEntries(WATCHED.map((key) => {
     const value = vcs?.[key];
@@ -8329,7 +8331,7 @@ var bunxReleaseChannel = (env, roots) => {
     return match === null ? [] : [match[1]];
   });
   const [selector] = requests;
-  return (selector === "dev" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
+  return (selector === "dev" || selector === "next" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
 };
 var isNpmExecPackageRoot = (root) => /\/_npx\/[^/]+\/node_modules\/holyagent$/i.test(portable(root));
 var packageRunner = (root, env) => {
@@ -8770,7 +8772,7 @@ var installedPackage = fn("installedPiPackage")(function* (path) {
   if (physical === undefined || !installedLayout(physical))
     return yield* invalid;
   const manifest = yield* readJsonObject(join29(root, "package.json"));
-  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists(join29(root, "extensions", "holyagent.js"))))
+  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists(join29(root, "extensions", "holyagent.js"))))
     return yield* invalid;
   return { root, physical, version: String(manifest.version) };
 });
@@ -9909,7 +9911,7 @@ var stateBranch = (context, input) => gen(function* () {
     return yield* setStateBranch(context.cwd, context.env, request.branch, request.scope);
   }));
 });
-import { copyFile as copyFile2, mkdir as mkdir9, readdir as readdir13 } from "fs/promises";
+import { copyFile as copyFile2, mkdir as mkdir9, readdir as readdir12 } from "fs/promises";
 import { dirname as dirname11, join as join31, relative as relative6 } from "path";
 
 import { join as join30 } from "path";
@@ -10477,7 +10479,7 @@ var mentionsOf = (root, folders) => gen(function* () {
   if (output.code === 0 || output.code === 1)
     return new TextDecoder().decode(output.stdout).split(`
 `).filter((line) => line !== "").toSorted();
-  const names = yield* io(root, () => readdir13(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
+  const names = yield* io(root, () => readdir12(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
   const hits = [];
   for (const name of names.toSorted()) {
     const text = yield* readText(join31(root, name));
@@ -10591,7 +10593,8 @@ var makeContext = (options) => gen(function* () {
     ...options.council === undefined ? {} : { council: options.council },
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass },
     ...options.methods === undefined ? {} : { methods: options.methods },
-    ...options.agents === undefined ? {} : { agents: options.agents }
+    ...options.agents === undefined ? {} : { agents: options.agents },
+    ...options.signedInPiModels === undefined ? {} : { signedInPiModels: options.signedInPiModels }
   };
 });
 class StdinMissing extends TaggedError("StdinMissing") {
@@ -10906,7 +10909,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join35 } from "path";
 
-var loadSettings = () => promise(() => import("./7fpjw6e9.js"));
+var loadSettings = () => promise(() => import("./js8bv0qw.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -11162,7 +11165,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./n3cq3adq.js"));
+var setupCommands = () => promise(() => import("./545kdgfn.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

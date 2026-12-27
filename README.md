@@ -19,8 +19,8 @@ Paste this into your agent. It installs the release you choose from this reposit
 ```text
 Install HolyAgent from https://github.com/davidbasilefilho/holyagent.
 
-Use the release channel or version I asked for: latest, dev or an
-exact version. If I gave none, ask me and recommend latest. In
+Use the release channel or version I asked for: latest, next, dev or
+an exact version. If I gave none, ask me and recommend latest. In
 managed Codex Cloud, ask nothing and use latest.
 
 A channel is followed, not frozen: install and configure the

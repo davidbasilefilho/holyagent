@@ -13736,7 +13736,7 @@ var init_machine_name = __esm(() => {
   MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
 });
 
-var DEFAULT_RELEASE_CHANNEL = "latest", EXACT_VERSION, isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value), RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0", ReleaseChannel;
+var DEFAULT_RELEASE_CHANNEL = "latest", EXACT_VERSION, isReleaseChannel = (value) => value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value), RELEASE_CHANNEL_RULE = "a release channel is latest, next, dev or an exact version such as 0.5.0", ReleaseChannel;
 var init_release_channel = __esm(() => {
   init_dist();
   EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -14355,7 +14355,7 @@ var decodeConfig, savedChannel = (env) => try_2(() => readFileSync(userConfigFil
   return value !== undefined && isReleaseChannel(value) ? value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "dev" ? "dev" : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
+})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "next" || channel === "dev" ? channel : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
 var init_channel = __esm(() => {
   init_dist();
   init_release_channel();
@@ -19272,6 +19272,7 @@ var dispatchedTask = (prompt) => {
 };
 var BEFORE_TASK = /^(?:\s*(?:<user_request>|\[T3 Code: [^\n]*\]|Act as the \w+ sub-agent for this task\.)[ \t]*\n)*\s*/i;
 var t3DispatchedTask = (message) => dispatchedTask(message.replace(BEFORE_TASK, ""));
+var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
 var EDIT_TOOLS = /^(?:Edit|Write|NotebookEdit|write_file|edit_file)$/;
 var LAUNCH_TOOLS = /^(?:Agent|Workflow|invoke_subagent|define_subagent|run_workflow)$|(?:^|_)(?:delegate_task|create_threads|t3_thread_launch)$/;
 var QUESTION_TOOLS = /^(?:AskUserQuestion|ask_question)$/;
@@ -26656,23 +26657,27 @@ var checkT3Settings = (env, cwd, options = {}) => gen2(function* () {
 });
 
 init_files2();
-var Window = Struct({
-  label: String6,
-  usedPercent: Finite,
-  resetsAt: optionalKey2(String6),
-  modelIds: optionalKey2(ArraySchema(String6)),
-  providerIds: optionalKey2(ArraySchema(String6))
-});
-var CachedProvider = fromJsonString2(Struct({
-  instanceId: String6,
+var Instance = Struct({
   driver: String6,
-  enabled: Boolean3,
-  installed: Boolean3,
-  status: String6,
-  models: ArraySchema(Struct({ slug: String6 })),
-  usageLimits: optionalKey2(Unknown2)
+  enabled: optionalKey2(Boolean3),
+  config: optionalKey2(Struct({ enabled: optionalKey2(Boolean3) }))
+});
+var Settings = fromJsonString2(Struct({
+  providerInstances: optionalKey2(Record(String6, Unknown2))
 }));
-var Limits = Struct({ checkedAt: String6, windows: ArraySchema(Window) });
+var Cached = fromJsonString2(Struct({
+  usageLimits: Struct({
+    checkedAt: String6,
+    windows: ArraySchema(Struct({
+      label: String6,
+      usedPercent: Finite,
+      resetsAt: optionalKey2(String6),
+      modelIds: optionalKey2(ArraySchema(String6)),
+      providerIds: optionalKey2(ArraySchema(String6))
+    }))
+  })
+}));
+var ON_BY_DEFAULT = [T3_DRIVERS.claude, T3_DRIVERS.codex];
 
 init_dist();
 init_environment();
@@ -27006,7 +27011,7 @@ init_dist();
 init_layout();
 var CONFIG_PATH = `${STATE_DIRECTORY}/${CONFIG_FILE}`;
 var DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
-var Settings = fromJsonString2(Struct({
+var Settings2 = fromJsonString2(Struct({
   vcs: optionalKey2(Struct({
     stateMode: optionalKey2(Unknown2),
     stateBranch: optionalKey2(Unknown2)
@@ -27612,7 +27617,7 @@ var bunxReleaseChannel = (env, roots) => {
     return match === null ? [] : [match[1]];
   });
   const [selector] = requests;
-  return (selector === "dev" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
+  return (selector === "dev" || selector === "next" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
 };
 var isNpmExecPackageRoot = (root) => /\/_npx\/[^/]+\/node_modules\/holyagent$/i.test(portable(root));
 var packageRunner = (root, env) => {
@@ -28087,7 +28092,7 @@ var installedPackage = fn2("installedPiPackage")(function* (path) {
   if (physical === undefined || !installedLayout(physical))
     return yield* invalid;
   const manifest = yield* readJsonObject(join30(root, "package.json"));
-  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject2(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join30(root, "extensions", "holyagent.js"))))
+  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject2(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join30(root, "extensions", "holyagent.js"))))
     return yield* invalid;
   return { root, physical, version: String(manifest.version) };
 });

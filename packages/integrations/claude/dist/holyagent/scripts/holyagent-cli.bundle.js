@@ -48,7 +48,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/2xb6nz8f.js";
+} from "./chunks/7b63rqwr.js";
 import {
   Text,
   Revision,
@@ -198,7 +198,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/9ss0w23d.js";
+} from "./chunks/wj0vd9e0.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -210,11 +210,11 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/b5vtsd9f.js";
+} from "./chunks/50gpefmy.js";
 import {
   providerEnv,
   inCloudSession
-} from "./chunks/ns35p4c0.js";
+} from "./chunks/z0q6qdqv.js";
 import {
   isSemver,
   readJson2,
@@ -225,7 +225,7 @@ import {
 } from "./chunks/5zrpadf7.js";
 import {
   detectForm
-} from "./chunks/5dmpsnwp.js";
+} from "./chunks/rx9fmspj.js";
 import"./chunks/efj2xzqa.js";
 import {
   Usage
@@ -241,12 +241,12 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/7sm1tnm8.js";
-import"./chunks/3161ay95.js";
+} from "./chunks/av0thrhn.js";
+import"./chunks/nw7vvhnk.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/v2mvn6ea.js";
+} from "./chunks/0dj3bpj1.js";
 import"./chunks/w8cysp3n.js";
 import {
   savedRemoteProblem,
@@ -259,7 +259,7 @@ import"./chunks/d21v5eec.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/c8xf5kd0.js";
+} from "./chunks/tcvhyk9p.js";
 import {
   shellLive
 } from "./chunks/g86eyxd6.js";
@@ -1560,15 +1560,13 @@ var listModelCatalog = (run) => run("pi", ["--list-models"]).pipe(flatMap((resul
   }));
 }));
 
-var cliPiModelCatalog = (cwd, env) => (config) => gen(function* () {
-  if ((config.pi.providers?.length ?? 0) < 2 || !config.pi.enable)
-    return;
+var catalog = (cwd, env, more) => gen(function* () {
   const executable = findCommand(env, "pi", { includeBunBin: true, strict: { cwd } });
   if (isNone(executable))
     return;
   return yield* listModelCatalog((_command, args) => spawn(executable.value, args, {
     cwd: homeDirectory(env),
-    env: definedEnv({ ...env, ...providerEnv(config), PI_OFFLINE: "1" })
+    env: definedEnv({ ...env, ...more, PI_OFFLINE: "1" })
   }).pipe(map3(({ code, stdout, stderr }) => ({
     exitCode: code,
     stdout: new TextDecoder().decode(stdout),
@@ -1577,6 +1575,8 @@ var cliPiModelCatalog = (cwd, env) => (config) => gen(function* () {
     return;
   }), timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }));
 });
+var cliPiModelCatalog = (cwd, env) => (config) => (config.pi.providers?.length ?? 0) < 2 || !config.pi.enable ? succeed3(undefined) : catalog(cwd, env, providerEnv(config));
+var signedInPiModels = (cwd, env) => catalog(cwd, env, {}).pipe(map3((entries) => (entries ?? []).map(({ provider, id }) => `${provider}/${id}`)));
 
 var code_review_default = `---
 description: First-pass code review of a committed range, each finding traced to a realistic failure and labeled
@@ -1780,6 +1780,7 @@ var coreCommand = (name) => (call) => gen(function* () {
     firstPass,
     ...methods === undefined ? {} : { methods },
     ...root === undefined ? {} : { agents: join4(root, "agents") },
+    ...name === "assignment dispatch" ? { signedInPiModels: signedInPiModels(call.cwd, call.env) } : {},
     ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {},
     council: (config) => memberStatuses({ config, env: call.env, root: host }).pipe(provide(shellLive(call.env)))
   }) : {
@@ -2820,7 +2821,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/b5pbe9sr.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/4pp9sfz8.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2843,7 +2844,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/n3cq3adq.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/545kdgfn.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4639,7 +4640,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/ypbqx2b9.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/e0098cqf.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5355,10 +5356,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/fd03krg6.js")),
+  promise(() => import("./chunks/r9exxtjs.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/23wg0dr3.js"));
+var meterModule = () => promise(() => import("./chunks/adh3mtbq.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

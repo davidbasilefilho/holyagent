@@ -46,7 +46,7 @@ concurrency:
 
 jobs:
   # Looks for a pull request run of this repository that already validated the tree under test (see
-  # scripts/validated-tree.ts): on a push to protected dev or main, on the release pull request from
+  # scripts/validated-tree.ts): on a push to protected dev, next or main, on the release pull request from
   # next into main, and on an edit of a same-repository pull request that did not change the base,
   # which would otherwise report passed jobs it never ran. It holds no write permission, and a
   # lookup that fails or cannot decide leaves `reuse` unset, which makes the jobs below validate in
@@ -54,7 +54,8 @@ jobs:
   reuse:
     if: >-
       ${{ (github.event_name == 'push' &&
-      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.ref_protected) ||
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next' ||
+      github.ref == 'refs/heads/main') && github.ref_protected) ||
       (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event.action == 'edited' && github.event.changes.base.ref.from == null) ||
