@@ -20,6 +20,7 @@ import {
   screenAgent,
   type ScreenForm,
 } from "../domain/route.ts"
+import { dispatchedTask } from "../domain/t3.ts"
 import {
   decodePiJournal,
   type ExpectedCall,
@@ -312,15 +313,13 @@ const section = (heading: string, items: ReadonlyArray<string>): ReadonlyArray<s
 const REQUESTED =
   "What the user asked for, as recorded (judge the work against it too; report what it asks and the work leaves out, and what the work adds that it does not ask for)"
 
-const PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/
-
 /**
  * The Assignment a specialist prompt came from, read from the first line {@link renderPrompt}
  * writes; undefined for any other text. Only that line counts, so a prompt that merely mentions an
  * Assignment is not taken for a dispatched one.
  */
 export const dispatchedAssignment = (prompt: string): string | undefined =>
-  PROMPT_LINE.exec(prompt.split("\n", 1)[0] ?? "")?.[1]
+  dispatchedTask(prompt)?.assignmentId
 
 const SCREEN_LINE =
   "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it."

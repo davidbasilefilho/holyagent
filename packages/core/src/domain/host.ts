@@ -1,5 +1,6 @@
 import { INTEGRATIONS } from "../config/integrations.ts"
 import { PI_WORKFLOW_AGENT_PREFIX, WORKFLOW_AGENT_PREFIX } from "./directive.ts"
+import { inT3Thread } from "./t3.ts"
 
 /**
  * The agent hosts the runtime serves: Claude Code, pi with the `@tintinweb/pi-subagents` launcher,
@@ -164,8 +165,29 @@ const WORDS: Readonly<Record<AgentHost, HostWords>> = {
   agy: AGY_WORDS,
 }
 
-/** The words of a host. */
-export const wordsFor = (host: AgentHost): HostWords => WORDS[host]
+/**
+ * What a T3 Code thread changes in the words of its host: a specialist is a thread of its own
+ * there, which `delegate_task` opens, so no workflow, workflow agent or journal is described.
+ */
+const T3_WORDS: Omit<HostWords, "readTool"> = {
+  workflowsUnavailable:
+    "in a T3 Code thread each specialist is a thread the user can follow, which a workflow's agents are not",
+  agentTool: "delegate_task",
+  confirmGone: "task_status",
+  recordNote:
+    "in Claude Code a hook records a thread started from a dispatch prompt and says so in its note; record it yourself when no note says so",
+  agentIdNote:
+    "in a T3 Code thread an agent is recorded as the childThreadId delegate_task returns",
+  launchNote:
+    "In a T3 Code thread target is delegate_task's own target and the prompt its task; target names a provider only when it is not this thread's, and its model and options are where a launch starts",
+}
+
+/** The words of a host, as they are in the thread or terminal `env` describes. */
+export const wordsFor = (
+  host: AgentHost,
+  env: Readonly<Record<string, string | undefined>> = {},
+): HostWords =>
+  inT3Thread(host, env) ? { ...T3_WORDS, readTool: WORDS[host].readTool } : WORDS[host]
 
 /**
  * Whether a host's own agent files set what a specialist runs on (a Codex profile, a plugin agent

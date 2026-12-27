@@ -1,5 +1,5 @@
 import type { Assignment } from "./assignment.ts"
-import type { AgentHost } from "./host.ts"
+import type { AgentHost, HostWords } from "./host.ts"
 import {
   agentFor,
   type AgentModel,
@@ -15,6 +15,8 @@ export interface ExecutionConfig {
   readonly workflowsAvailable: boolean
   /** The host the commands run under, which decides the tool names the output uses. */
   readonly host: AgentHost
+  /** The words of the host where the command runs; absent, the host's own (see `wordsFor`). */
+  readonly words?: HostWords
   /**
    * The form of the machine, which picks the agent file a screen Assignment is launched as; absent
    * means `normal`.

@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test"
 
 import { AGENT_PROFILE } from "../src/cli/agent-commands.ts"
-import { AGY_SESSION_START } from "../src/cli/agy-session-hook.ts"
+import { AGY_SESSION_START, AGY_STOP, AGY_TOOL_GATE } from "../src/cli/agy-session-hook.ts"
 import { CODEX_CLOUD_SETUP } from "../src/cli/codex-cloud.ts"
 import { COMMANDS } from "../src/cli/commands.ts"
 import { HOOK_PROFILE } from "../src/cli/hook-commands.ts"
 import { SETUP_STATUS } from "../src/cli/setup-status.ts"
 
 describe("the entries that load only the commands of their surface", () => {
-  test("the agent profile is the full command set without setup, doctor, hook and browser-server, and then the Codex cloud setup, setup status and the hook of agy", () => {
+  test("the agent profile is the full command set without setup, doctor, hook and browser-server, and then the Codex cloud setup, setup status and the hooks of agy", () => {
     const expected = [
       ...COMMANDS.filter(
         ({ path: [group] }) =>
@@ -17,6 +17,8 @@ describe("the entries that load only the commands of their surface", () => {
       CODEX_CLOUD_SETUP,
       SETUP_STATUS,
       AGY_SESSION_START,
+      AGY_TOOL_GATE,
+      AGY_STOP,
     ]
     expect(AGENT_PROFILE.commands.map(({ path }) => path.join(" "))).toEqual(
       expected.map(({ path }) => path.join(" ")),

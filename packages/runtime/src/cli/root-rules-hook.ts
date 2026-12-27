@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path"
 
+import { t3ChildThread } from "@holyagent/core/domain/t3.ts"
 import { fileExists, fileSize, readByteRange } from "@holyagent/core/platform/index.ts"
 import {
   cachePlace,
@@ -19,8 +20,10 @@ import { Clock, Effect, Option, Schema } from "effect"
 import { pauseLine } from "../hooks/elapsed.ts"
 import { versionChangeNotice } from "../hooks/version-notice.ts"
 import { ROOT_CORE } from "../instructions/claude-5.6/root-core.ts"
+import { CLAUDE_T3_WORDS, t3Rules } from "../instructions/t3-code.ts"
 import type { Payload } from "./hook-payload.ts"
 import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
+import { claudeSpecialistLead, takeThreadTask, threadDenial, threadTask } from "./t3-child.ts"
 
 /** The agent types of the root: the plugin's `agent` setting applied, with or without namespace. */
 export const ROOT_AGENTS: ReadonlySet<string | undefined> = new Set([
@@ -146,6 +149,41 @@ export const pauseNoticeFor = (transcript: unknown): Effect.Effect<string | unde
       }).pipe(Effect.orElseSucceed(() => undefined))
 
 /**
+ * {@link rootRulesReply} for a thread `delegate_task` opened. The prompt of a dispatched Assignment
+ * makes it that specialist, and then each tool a specialist has no use for is denied, since T3 Code
+ * starts the thread with every one. A thread opened with a request of another kind works as a root:
+ * it gets the T3 Code rules with its first prompt, as only the prompt tells the two apart.
+ */
+const threadReply = (
+  payload: typeof Payload.Type,
+  env: Readonly<Record<string, string | undefined>>,
+): Effect.Effect<string> =>
+  Effect.gen(function* () {
+    if (payload.hook_event_name === "PreToolUse") {
+      const reason = yield* threadDenial(env, payload.tool_name)
+      return reason === undefined
+        ? ""
+        : `${JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              permissionDecision: "deny",
+              permissionDecisionReason: reason,
+            },
+          })}\n`
+    }
+    if (payload.hook_event_name !== "UserPromptSubmit") return ""
+    const folder = env.CLAUDE_PLUGIN_ROOT
+    const task = yield* takeThreadTask(env, payload.prompt)
+    if (task !== undefined && folder !== undefined)
+      return reply("UserPromptSubmit", claudeSpecialistLead(task, folder))
+    if ((yield* threadTask(env)) !== undefined || !isSessionId(payload.session_id)) return ""
+    const first = yield* claimRulesDelivery(`${payload.session_id}.t3`).pipe(
+      Effect.orElseSucceed(() => true),
+    )
+    return first ? reply("UserPromptSubmit", t3Rules(CLAUDE_T3_WORDS)) : ""
+  })
+
+/**
  * The stdout of the `root-rules` hook for a payload: on the first event of a main thread that is
  * not the root and has not been given the rules (UserPromptSubmit, or PreToolUse in a claude.ai
  * cloud session), the core root rules as context, once per session; on a UserPromptSubmit of any
@@ -153,13 +191,15 @@ export const pauseNoticeFor = (transcript: unknown): Effect.Effect<string | unde
  * once per update (see {@link versionNoticeFor}), and one when the prompt comes a while after the
  * last reply (see {@link pauseNoticeFor}); the empty text, which says nothing, for later events, a
  * subagent, a PreToolUse outside a cloud session, a payload with no usable session id and a root
- * with neither line to add. Both the CLI's `hook root-rules` and the plugin's small entry
+ * with neither line to add. A thread `delegate_task` opened in T3 Code is answered by
+ * {@link threadReply} instead. Both the CLI's `hook root-rules` and the plugin's small entry
  * (`cloud-gate.ts`) answer through here, so they cannot differ.
  */
 export const rootRulesReply = (
   payload: typeof Payload.Type,
   env: Readonly<Record<string, string | undefined>>,
 ): Effect.Effect<string> => {
+  if (t3ChildThread(env) !== undefined && isMainThread(payload)) return threadReply(payload, env)
   const core = rootCore(payload, env)
   const event = payload.hook_event_name
   const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined

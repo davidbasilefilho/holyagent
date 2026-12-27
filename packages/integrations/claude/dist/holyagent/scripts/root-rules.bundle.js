@@ -7392,6 +7392,11 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
   model: TIER_MODELS[tier],
   effort: TIER_EFFORTS[tier]
 })));
+var baseAgentNamed = (name) => {
+  const plain = name.replace(/(?:-headless)?-screen$/, "");
+  const current = BASE_AGENT_ALIASES[plain] ?? plain;
+  return BASE_AGENTS.find((agent) => agent.name === current);
+};
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
   host: Literals(COUNCIL_INTEGRATIONS),
@@ -8144,6 +8149,36 @@ class Usage extends TaggedError2("Usage") {
 
 var WORKFLOW_AGENT_PREFIX = "workflow:";
 
+var CHILD_THREAD = "thread:delegated-task:";
+var isT3Child = (agentId) => agentId?.startsWith(CHILD_THREAD) === true;
+var t3ChildThread = (env) => {
+  const thread = env["T3CODE_THREAD_ID"];
+  return isT3Child(thread) ? thread : undefined;
+};
+var DISPATCH_LINE = /^Role: \S+ \((\S+)\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
+var dispatchedTask = (prompt) => {
+  const [, agent, assignmentId] = DISPATCH_LINE.exec(prompt.split(`
+`, 1)[0] ?? "") ?? [];
+  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
+};
+var BEFORE_TASK = /^(?:\s*(?:<user_request>|\[T3 Code: [^\n]*\]|Act as the \w+ sub-agent for this task\.)[ \t]*\n)*\s*/i;
+var t3DispatchedTask = (message) => dispatchedTask(message.replace(BEFORE_TASK, ""));
+var EDIT_TOOLS = /^(?:Edit|Write|NotebookEdit|write_file|edit_file)$/;
+var LAUNCH_TOOLS = /^(?:Agent|Workflow|invoke_subagent|define_subagent|run_workflow)$|(?:^|_)(?:delegate_task|create_threads|t3_thread_launch)$/;
+var QUESTION_TOOLS = /^(?:AskUserQuestion|ask_question)$/;
+var specialistDenial = (agent, tool) => {
+  const kind = baseAgentNamed(agent.replace(/^holyagent[:-]/, ""))?.kind;
+  if (LAUNCH_TOOLS.test(tool))
+    return "This thread is a specialist, which starts no other agent: do the work here, and name in your report what needs another one.";
+  if (QUESTION_TOOLS.test(tool))
+    return "This thread is a specialist, and nobody waits here to answer: take the reading the brief supports, and put the question in your report.";
+  if (EDIT_TOOLS.test(tool) && (kind === "reader" || kind === "inspector"))
+    return `This thread is a ${kind}, which changes no file: put what should change in your report.`;
+  if (tool === "Bash" && kind === "inspector")
+    return "This thread is an inspector, which runs no commands: judge the render with the browser and screen tools, and name in your report what needs a command.";
+  return;
+};
+
 var CLAUDE_WORDS = {
   workflowTool: "Workflow",
   workflowsUnavailable: "the Workflow tool is disabled or unavailable",
@@ -8374,6 +8409,8 @@ var Payload = Struct({
   transcript_path: optionalKey2(Unknown2),
   hook_event_name: optionalKey2(String5),
   source: optionalKey2(String5),
+  prompt: optionalKey2(String5),
+  last_assistant_message: optionalKey2(Unknown2),
   permission_mode: optionalKey2(Unknown2),
   tool_response: optionalKey2(Unknown2),
   stop_hook_active: optionalKey2(Unknown2),
@@ -8414,7 +8451,7 @@ var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(de
   env: process.env
 }))));
 
-import { dirname as dirname9, join as join12 } from "path";
+import { dirname as dirname9, join as join13 } from "path";
 
 import { existsSync as existsSync8, readdirSync as readdirSync6, readFileSync as readFileSync5, statSync as statSync5 } from "fs";
 import { basename as basename3, dirname as dirname8, join as join10 } from "path";
@@ -8466,6 +8503,7 @@ var installedCopy = (root) => {
   }));
 };
 
+import { createHash } from "crypto";
 import { lstat as lstat2, mkdir as mkdir3, open as open3, rm as rm2, writeFile as writeFile2 } from "fs/promises";
 import { tmpdir, userInfo as userInfo2 } from "os";
 import { join as join11 } from "path";
@@ -8517,14 +8555,20 @@ var ensureMarkers = () => {
 };
 var create = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open3(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false)));
 var claimRulesDelivery = create;
+var writeMarker = (file, text) => ensureMarkers().pipe(andThen2(io(file, () => rm2(file, { force: true }).then(() => writeFile2(file, text, { flag: "wx" })))), asVoid2);
+var readMarker = (file, bytes) => ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, bytes))), map4((text) => text.trim() || undefined), orElseSucceed2(() => {
+  return;
+}));
 var startedOf = (sessionId) => markerOf(`${sessionId}.started`);
 var STARTED_BYTES = 80;
-var readStartedVersion = (sessionId) => {
-  const file = startedOf(sessionId);
-  return ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, STARTED_BYTES))), map4((text) => text.trim() || undefined), orElseSucceed2(() => {
-    return;
-  }));
-};
+var readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES);
+var threadOf = (threadId) => markerOf(`${createHash("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
+var THREAD_BYTES = 200;
+var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), `${task.agent} ${task.assignmentId}`);
+var readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map4((text) => {
+  const [agent, assignmentId] = text?.split(" ") ?? [];
+  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
+}));
 
 var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
 
@@ -8556,7 +8600,7 @@ var versionChangeNotice = (running, installed) => `this session runs HolyAgent $
 
 var ROOT_CORE = `# HolyAgent root
 
-You are the root. It is every session's default user-facing agent, whatever it started as.
+You are the root. It is every session's default user-facing agent, whatever it started as, unless a HolyAgent hook makes it a specialist.
 
 Own the user relationship, material decisions, acceptance, version control and completion. Write the task list and text to the user in the user's latest language.
 
@@ -8605,6 +8649,20 @@ Put every question for the user (a closing offer included) through AskUserQuesti
 
 The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision about this work in the report, under what needs the user, as a statement (the options and your recommendation), say no question tool was available, and do no work that depends on the answer.`;
 
+var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. A specialist runs on this thread's provider unless you dispatch it with `--provider`; the user's word on which to use comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+
+var CLAUDE_T3_WORDS = {
+  scope: "This session is a T3 Code thread.",
+  answerNow: "Answer one you can answer as soon as you read it, in full with `send_to_user`, and go on. When it needs a check, say so the same way and send the answer once you have it. What you sent there needs no repeat in the final message.",
+  beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with AskUserQuestion. Text before a tool call may reach the user as one line.",
+  recorded: "A hook binds the thread to its Assignment and says so."
+};
+var t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, name) => {
+  if (!Object.hasOwn(words, name))
+    throw new Error(`t3-code.md: no word for {{${name}}}`);
+  return words[name];
+});
+
 var SESSION_REMINDER = `Rules the core leaves out:
 
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
@@ -8620,6 +8678,21 @@ var bareContext = (core, cloud, notice) => [
 ].join(`
 
 `);
+
+import { join as join12 } from "path";
+var threadTask = (env) => {
+  const thread = t3ChildThread(env);
+  return thread === undefined ? succeed6(undefined) : readThreadTask(thread);
+};
+var takeThreadTask = (env, message) => {
+  const thread = t3ChildThread(env);
+  const task = message === undefined ? undefined : t3DispatchedTask(message);
+  return thread === undefined || task === undefined ? succeed6(undefined) : recordThreadTask(thread, task).pipe(ignore2, as2(task));
+};
+var agentFile = (folder, { agent }) => join12(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
+var CONDUCT = "The root and the user both read your last message, which is your report. The user can also write here: do what they ask, and say in the report what it changed.";
+var claudeSpecialistLead = (task, folder) => `holyagent: another thread, the root, opened this one to work as its specialist ${task.agent} on ${task.assignmentId}, so here you are that specialist and not the root. The rules of the holyagent root in your instructions are for the thread that opened this one: leave its planning, delegating, version control and records to it. Yours are in \`${agentFile(folder, task)}\` (\`\${CLAUDE_PLUGIN_ROOT}\` in it is \`${folder}\`): read that file whole and the brief, both in your first message. ${CONDUCT}`;
+var threadDenial = (env, tool) => tool === undefined ? succeed6(undefined) : threadTask(env).pipe(map4((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
 
 var ROOT_AGENTS = new Set([
   "holyagent",
@@ -8671,7 +8744,32 @@ var pauseNoticeFor = (transcript) => typeof transcript !== "string" || transcrip
 }).pipe(orElseSucceed2(() => {
   return;
 }));
+var threadReply = (payload, env) => gen2(function* () {
+  if (payload.hook_event_name === "PreToolUse") {
+    const reason = yield* threadDenial(env, payload.tool_name);
+    return reason === undefined ? "" : `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason: reason
+      }
+    })}
+`;
+  }
+  if (payload.hook_event_name !== "UserPromptSubmit")
+    return "";
+  const folder = env.CLAUDE_PLUGIN_ROOT;
+  const task = yield* takeThreadTask(env, payload.prompt);
+  if (task !== undefined && folder !== undefined)
+    return reply("UserPromptSubmit", claudeSpecialistLead(task, folder));
+  if ((yield* threadTask(env)) !== undefined || !isSessionId(payload.session_id))
+    return "";
+  const first = yield* claimRulesDelivery(`${payload.session_id}.t3`).pipe(orElseSucceed2(() => true));
+  return first ? reply("UserPromptSubmit", t3Rules(CLAUDE_T3_WORDS)) : "";
+});
 var rootRulesReply = (payload, env) => {
+  if (t3ChildThread(env) !== undefined && isMainThread(payload))
+    return threadReply(payload, env);
   const core = rootCore(payload, env);
   const event = payload.hook_event_name;
   const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined;

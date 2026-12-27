@@ -125,7 +125,7 @@ export interface LaunchFacts {
   readonly effort?: unknown
   /** The host the launch ran on, which decides its agent type's prefix and whose model it ran on. */
   readonly host?: AgentHost | undefined
-  /** The model the launch call passed; read on Pi and Codex only. */
+  /** The model the launch passed: an alias or a full name on Claude Code, else the host's own. */
   readonly model?: unknown
   /** What Pi or Codex runs the role on when the launch passes nothing (see `hostRoute`). */
   readonly route?: Pick<LaunchedModel, "model" | "effort"> | undefined
@@ -136,6 +136,12 @@ export const passedEffort = (value: unknown): LaunchEffort | undefined => {
   const level = typeof value === "string" ? value.trim().toLowerCase() : value
   return Schema.is(LaunchEffort)(level) ? level : undefined
 }
+
+/** The alias of the Claude model a launch passed (`claude-opus-5-6` is `opus`), or undefined. */
+const passedAlias = (value: unknown): AgentModel | undefined =>
+  typeof value === "string"
+    ? AgentModel.literals.find((alias) => value.toLowerCase().includes(alias))
+    : undefined
 
 /** Pi and Codex can also run a model with less thought than any {@link LaunchEffort}. */
 const HostEffort = Schema.Literals(["off", "minimal", ...LaunchEffort.literals])
@@ -196,7 +202,7 @@ export const launchProfile = (
     ...(kind === undefined ? {} : { kind }),
     ...(host === undefined
       ? {
-          model: tier === undefined ? route.model : TIER_MODELS[tier],
+          model: passedAlias(facts.model) ?? (tier === undefined ? route.model : TIER_MODELS[tier]),
           effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier]),
         }
       : hostModel(host, facts, known)),

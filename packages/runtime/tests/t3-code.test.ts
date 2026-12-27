@@ -14,12 +14,12 @@ const T3_TOOLS = new Set(
   html_preview html_render link_pull_request link_pull_requests preview_act preview_dialog
   preview_evaluate preview_navigate preview_open preview_recording_start preview_recording_stop
   preview_resize preview_set_appearance preview_snapshot preview_status preview_wait_for
-  request_secret send_to_user t3_thread_send t3_worktree_handoff unwatch_pull_request
+  request_secret send_to_user t3_thread_send t3_worktree_handoff task_cancel unwatch_pull_request
   watch_pull_request`.split(/\s+/),
 )
 
 const T3_NAME =
-  /`(?:mcp__t3-code__)?((?:preview|device|html|ci|t3|link|unlink|watch|unwatch|pull_request|delegate|send_to)_[a-z_0-9]+|request_secret)`/g
+  /`(?:mcp__t3-code__)?((?:preview|device|html|ci|t3|link|unlink|watch|unwatch|pull_request|delegate|send_to|task)_[a-z_0-9]+|request_secret)`/g
 
 /** The T3 Code tools a text names in code marks; a trailing `_*` names a group, not a tool. */
 const named = (text: string) => [...text.matchAll(T3_NAME)].map(([, name]) => name!)
