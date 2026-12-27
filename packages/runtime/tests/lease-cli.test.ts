@@ -64,18 +64,18 @@ describe("lease run", () => {
   })
 
   const runtime = process.env.XDG_RUNTIME_DIR ?? ""
-  test.skipIf(process.platform !== "linux" || !existsSync(join(runtime, "systemd/private")))(
-    "a command that runs away meets a ceiling of its own",
-    async () => {
-      const group = "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)"
-      const result = await lease(
-        ["--", "sh", "-c", `cat ${group}/pids.max ${group}/memory.swap.max; exit 7`],
-        "agent",
-        { PATH: process.env.PATH ?? "", XDG_RUNTIME_DIR: runtime },
-      )
-      expect(decode(result.stdout)).toMatchObject({ exitCode: 7, stdout: "4096\n0\n" })
-    },
-  )
+  const userSystemd =
+    existsSync(join(runtime, "systemd/private")) &&
+    /\/user@\d+\.service\//.test(readFileSync("/proc/self/cgroup", "utf8"))
+  test.skipIf(!userSystemd)("a command that runs away meets a ceiling of its own", async () => {
+    const group = "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)"
+    const result = await lease(
+      ["--", "sh", "-c", `cat ${group}/pids.max ${group}/memory.swap.max; exit 7`],
+      "agent",
+      { PATH: process.env.PATH ?? "", XDG_RUNTIME_DIR: runtime },
+    )
+    expect(decode(result.stdout)).toMatchObject({ exitCode: 7, stdout: "4096\n0\n" })
+  })
 
   test("waits for a free slot, says why, and runs when it frees", async () => {
     await mkdir(leases, { recursive: true })

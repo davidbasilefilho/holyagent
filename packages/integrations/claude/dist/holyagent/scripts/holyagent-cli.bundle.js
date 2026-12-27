@@ -4034,15 +4034,16 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 import { tmpdir as tmpdir2 } from "os";
 import { dirname as dirname4, resolve as resolve2 } from "path";
 
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { join as join8 } from "path";
 var LIMITS = ["TasksMax=4096", "MemoryMax=75%", "MemorySwapMax=0"];
+var underUserSystemd = () => existsSync("/proc/self/cgroup") && /\/user@\d+\.service\//.test(readFileSync("/proc/self/cgroup", "utf8"));
 var withCeiling = (argv, call) => {
   const [program = ""] = argv;
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
   if (process.platform !== "linux" || XDG_RUNTIME_DIR === "")
     return argv;
-  if (!existsSync(join8(XDG_RUNTIME_DIR, "systemd", "private")))
+  if (!existsSync(join8(XDG_RUNTIME_DIR, "systemd", "private")) || !underUserSystemd())
     return argv;
   const systemd = which("systemd-run", { PATH });
   if (systemd === null || which(program, { PATH, cwd: call.cwd }) === null)
@@ -4327,7 +4328,7 @@ var leaseRun = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
-    "on Linux with systemd the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
+    "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],

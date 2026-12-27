@@ -45243,7 +45243,7 @@ if (import.meta.main) await main(process.argv.slice(2), account())
 `;
 var init_launcher = () => {};
 
-import { existsSync as existsSync13, readdirSync as readdirSync9, readFileSync as readFileSync10, realpathSync as realpathSync5, statSync as statSync6 } from "fs";
+import { existsSync as existsSync13, readdirSync as readdirSync9, readFileSync as readFileSync11, realpathSync as realpathSync5, statSync as statSync6 } from "fs";
 import { dirname as dirname38, isAbsolute as isAbsolute22, join as join76, relative as relative10, sep as sep10 } from "path";
 var below = (path, home) => {
   const windows = process.platform === "win32";
@@ -45254,7 +45254,7 @@ var below = (path, home) => {
   return done.exitCode === 0 ? done.stdout.toString().trim().split(`
 `)[0]?.split(":") : undefined;
 }, databaseEntry = (database, id) => {
-  const inFile = try_2(() => readFileSync10(`/etc/${database}`, "utf8").split(`
+  const inFile = try_2(() => readFileSync11(`/etc/${database}`, "utf8").split(`
 `).map((line) => line.split(":")).find((entry) => entry[2] === id)).pipe(orElseSucceed2(() => {
     return;
   }));
@@ -45346,7 +45346,7 @@ __export(exports_schedule2, {
   loopRefusal: () => loopRefusal,
   reconcileSchedule: () => reconcileSchedule
 });
-import { existsSync as existsSync14, readFileSync as readFileSync11, rmSync as rmSync6 } from "fs";
+import { existsSync as existsSync14, readFileSync as readFileSync12, rmSync as rmSync6 } from "fs";
 import { dirname as dirname39, join as join77 } from "path";
 var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launcher, minutes, cli, env) => {
   const config = cli === undefined ? undefined : join77(dirname39(cli), "empty-bunfig.toml");
@@ -45362,12 +45362,12 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
     ],
     cwd: homeDirectory2(env)
   };
-}, liveLoop, Registered, decodeRegistered, readRegistered = (folder) => try_2(() => readFileSync11(join77(folder, SCHEDULE_FILE), "utf8")).pipe(map5((text) => {
+}, liveLoop, Registered, decodeRegistered, readRegistered = (folder) => try_2(() => readFileSync12(join77(folder, SCHEDULE_FILE), "utf8")).pipe(map5((text) => {
   const decoded = decodeRegistered(text);
   return isSome2(decoded) ? decoded.value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron && bunRuns(left.bun), launcherText = (folder) => try_2(() => readFileSync11(join77(folder, LAUNCHER_FILE), "utf8")).pipe(orElseSucceed2(() => {
+})), sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron && bunRuns(left.bun), launcherText = (folder) => try_2(() => readFileSync12(join77(folder, LAUNCHER_FILE), "utf8")).pipe(orElseSucceed2(() => {
   return;
 })), launcherHeader = (by) => `// HolyAgent ${by} launcher
 `, LAUNCHER_TEXT, HEADER2, launcherState = (folder) => map5(launcherText(folder), (text) => {
@@ -45480,7 +45480,7 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
 }), noticeFor = (folder, env, outcome) => outcome.kind === "failed" ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory2(env))}
 `).pipe(ignore2) : try_2(() => {
   const file = join77(folder, NOTICE_FILE);
-  if (!readFileSync11(file, "utf8").startsWith(LAUNCHER_REFUSED))
+  if (!readFileSync12(file, "utf8").startsWith(LAUNCHER_REFUSED))
     rmSync6(file, { force: true });
 }).pipe(ignore2), reconcileSchedule = (env, options) => reconcile2(env, options).pipe(tap2((outcome) => options.dryRun === true ? void_3 : keepNotice(env, outcome))), describeSchedule = (env) => gen2(function* () {
   if (!(yield* telemetryAutosyncAny(env)))
@@ -45594,7 +45594,7 @@ import {
   existsSync as existsSync15,
   mkdirSync as mkdirSync6,
   readdirSync as readdirSync10,
-  readFileSync as readFileSync12,
+  readFileSync as readFileSync13,
   renameSync as renameSync4,
   rmSync as rmSync7,
   statSync as statSync7,
@@ -45637,7 +45637,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     mkdirSync6(info, { recursive: true });
     for (const [name, body] of Object.entries(INFO_FILES)) {
       const file = join78(info, name);
-      if (!existsSync15(file) || readFileSync12(file, "utf8") !== body)
+      if (!existsSync15(file) || readFileSync13(file, "utf8") !== body)
         writeFileSync5(file, body);
     }
   },
@@ -45735,7 +45735,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       ...small.warnings
     ]
   };
-}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome2, readOutcome2 = (folder) => try_2(() => readFileSync12(join78(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
+}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome2, readOutcome2 = (folder) => try_2(() => readFileSync13(join78(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
   const decoded = decodeOutcome2(text);
   return decoded._tag === "Some" ? decoded.value : undefined;
 }), orElseSucceed2(() => {
@@ -45751,7 +45751,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }, countLines = (path) => {
   let count = 0;
   let last = "";
-  for (const line of readFileSync12(path, "utf8").split(`
+  for (const line of readFileSync13(path, "utf8").split(`
 `)) {
     if (line === "" || line.length > MAX_LINE_CHARS)
       continue;
@@ -45805,7 +45805,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
             continue;
           mkdirSync6(own, { recursive: true });
           if (existsSync15(target)) {
-            appendFileSync3(target, readFileSync12(source));
+            appendFileSync3(target, readFileSync13(source));
             rmSync7(source);
           } else
             renameSync4(source, target);
@@ -45819,7 +45819,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     const file = join78(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
     const body = `${JSON.stringify({ id: machine, name })}
 `;
-    if (existsSync15(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync12(file, "utf8") === body)
+    if (existsSync15(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync13(file, "utf8") === body)
       return;
     mkdirSync6(dirname40(file), { recursive: true });
     writeFileSync5(file, body);
@@ -45874,7 +45874,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     yield* try_2({
       try: () => {
         const file = join78(folder, path);
-        const appended = existsSync15(file) ? withoutMarkers(readFileSync12(file, "utf8")) : "";
+        const appended = existsSync15(file) ? withoutMarkers(readFileSync13(file, "utf8")) : "";
         writeFileSync5(file, unionOfLines(ours, theirs, appended));
       },
       catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) })
@@ -45946,7 +45946,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
         known.add(line);
     }
     const working = yield* try_2({
-      try: () => withoutMarkers(readFileSync12(file, "utf8")),
+      try: () => withoutMarkers(readFileSync13(file, "utf8")),
       catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) })
     });
     const lines = working.split(`
@@ -45959,7 +45959,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   try: () => {
     const file = join78(folder, path);
     mkdirSync6(dirname40(file), { recursive: true });
-    const text = existsSync15(file) ? readFileSync12(file, "utf8") : "";
+    const text = existsSync15(file) ? readFileSync13(file, "utf8") : "";
     const present = new Set(text.split(`
 `));
     const missing = [...new Set(lines)].filter((line) => !present.has(line));
@@ -46071,7 +46071,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       continue;
     dropped += yield* try_2({
       try: () => {
-        const text = readFileSync12(file, "utf8");
+        const text = readFileSync13(file, "utf8");
         const kept = withoutMarkers(text);
         if (kept === text)
           return 0;
@@ -48240,8 +48240,8 @@ var init_settings7 = __esm(() => {
   ];
 });
 
-import { readFileSync as readFileSync13 } from "fs";
-var decodeConfig2, councilDecided = (env) => try_2(() => readFileSync13(userConfigFile(env), "utf8")).pipe(map5((text) => getOrUndefined(decodeConfig2(text))?.council?.enable !== undefined), orElseSucceed2(() => false));
+import { readFileSync as readFileSync14 } from "fs";
+var decodeConfig2, councilDecided = (env) => try_2(() => readFileSync14(userConfigFile(env), "utf8")).pipe(map5((text) => getOrUndefined(decodeConfig2(text))?.council?.enable !== undefined), orElseSucceed2(() => false));
 var init_council3 = __esm(() => {
   init_dist();
   init_user_file();
@@ -62220,15 +62220,16 @@ import { tmpdir as tmpdir8 } from "os";
 import { dirname as dirname31, resolve as resolve18 } from "path";
 
 init_platform();
-import { existsSync as existsSync11 } from "fs";
+import { existsSync as existsSync11, readFileSync as readFileSync10 } from "fs";
 import { join as join64 } from "path";
 var LIMITS = ["TasksMax=4096", "MemoryMax=75%", "MemorySwapMax=0"];
+var underUserSystemd = () => existsSync11("/proc/self/cgroup") && /\/user@\d+\.service\//.test(readFileSync10("/proc/self/cgroup", "utf8"));
 var withCeiling = (argv, call) => {
   const [program = ""] = argv;
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
   if (process.platform !== "linux" || XDG_RUNTIME_DIR === "")
     return argv;
-  if (!existsSync11(join64(XDG_RUNTIME_DIR, "systemd", "private")))
+  if (!existsSync11(join64(XDG_RUNTIME_DIR, "systemd", "private")) || !underUserSystemd())
     return argv;
   const systemd = which2("systemd-run", { PATH });
   if (systemd === null || which2(program, { PATH, cwd: call.cwd }) === null)
@@ -62522,7 +62523,7 @@ var leaseRun = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
-    "on Linux with systemd the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
+    "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
