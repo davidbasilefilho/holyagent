@@ -93,6 +93,23 @@ describe("heavy-check lease", () => {
     expect(await files()).toEqual([])
   })
 
+  test("sleeps while the slot is held, with others in line, and does not wake itself", async () => {
+    const lease = await run(acquireLease(directory, { slots: () => 1 }))
+    let attempts = 0
+    const slots = () => {
+      attempts += 1
+      return 1
+    }
+    const waiting = [run(withLease(directory, () => Effect.void, { slots }))]
+    await Bun.sleep(100)
+    waiting.push(run(withLease(directory, () => Effect.void, { slots })))
+    await Bun.sleep(1_000)
+    // Each one tries once on arrival and again when a place in line appears.
+    expect(attempts).toBeLessThanOrEqual(6)
+    await run(releaseLease(lease))
+    await Promise.all(waiting)
+  })
+
   test("more slots let that many heavy checks hold the lease together", async () => {
     const two = { slots: () => 2 }
     const a = await run(acquireLease(directory, two))

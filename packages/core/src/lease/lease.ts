@@ -400,14 +400,21 @@ const tryAcquire = (directory: string, slots: number, job?: HeavyJob) =>
     return undefined
   })
 
-/** Wakes when the lease folder changes, or after the fallback; events before a wait are kept. */
+/**
+ * Wakes when a lease or a place in line appears or goes, or after the fallback; events before a
+ * wait are kept. The drafts and cleanup locks of an attempt, a waiter's own included, and the
+ * heartbeats change the folder too and wake nobody: a failed attempt would otherwise start the next
+ * one at once.
+ */
 const openWatch = (directory: string) =>
   Effect.sync(() => {
     let fired = false
     let wake: (() => void) | undefined
     let watcher: FSWatcher | undefined
     try {
-      watcher = watch(directory, () => {
+      watcher = watch(directory, (event, name) => {
+        if (name !== null && (event !== "rename" || !(FILE.test(name) || WAITING.test(name))))
+          return
         fired = true
         wake?.()
       })
@@ -462,9 +469,9 @@ let waits = 0
 
 /**
  * Waits for a free slot of the heavy-check lease and takes it. The number of slots is derived from
- * the machine at each attempt (see `heavySlots`). A waiter sleeps until the folder changes, with a
- * timer only to notice a holder that died, so it never polls; `onWait` runs once with the reason
- * when the first attempt fails.
+ * the machine at each attempt (see `heavySlots`). A waiter sleeps until a lease or a place in line
+ * changes, with a timer only to notice a holder that died, so it never polls; `onWait` runs once
+ * with the reason when the first attempt fails.
  *
  * Contenders are served in the order they came, those with `first` before the others: one that has
  * to wait leaves a file in the folder that says so, and a contender with a live one before it does

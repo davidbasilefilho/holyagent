@@ -16268,7 +16268,9 @@ ${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).
   let wake;
   let watcher;
   try {
-    watcher = watch(directory, () => {
+    watcher = watch(directory, (event, name) => {
+      if (name !== null && (event !== "rename" || !(FILE.test(name) || WAITING.test(name))))
+        return;
       fired = true;
       wake?.();
     });

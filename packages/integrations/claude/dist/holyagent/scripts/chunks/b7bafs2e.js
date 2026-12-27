@@ -90,7 +90,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./sc3nfrre.js";
+} from "./8502hzx9.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
