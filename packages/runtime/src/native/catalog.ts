@@ -258,6 +258,26 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     kind: "unsupported",
     reason: "It is read beside `lease run`, which runs from the host's shell.",
   },
+  "lease reserve": {
+    kind: "unsupported",
+    reason: "It keeps a turn for `lease run`, which runs from the host's shell.",
+  },
+  "lease order": {
+    kind: "unsupported",
+    reason: "It sets the line of `lease run`, which runs from the host's shell.",
+  },
+  "note add": {
+    kind: "unsupported",
+    reason: "Notes of this machine are kept from the host's shell, and `intent show` lists them.",
+  },
+  "note list": {
+    kind: "unsupported",
+    reason: "Notes of this machine are kept from the host's shell, and `intent show` lists them.",
+  },
+  "note remove": {
+    kind: "unsupported",
+    reason: "Notes of this machine are kept from the host's shell, and `intent show` lists them.",
+  },
   "vcs commit": {
     kind: "unsupported",
     reason: "Writing repository history lacks a proven equivalent native approval contract.",

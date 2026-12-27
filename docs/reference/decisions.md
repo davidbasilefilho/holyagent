@@ -414,7 +414,7 @@ Its plugin is called `iteration`. The old name, `optimization`, suggested only s
 
 ### One writing guide for each model family
 
-`write-skills` has the points all families share, a table of where they differ and one sourced file for each. A single shared file had writers for one family reading the rules of another. GPT-6.3 has a guide but no instructions of its own, because the `gpt-6.2` text serves it.
+Each family has its own `guide.md`, with its vendor's sources. A single shared file had writers for one family reading the rules of another. Two repository skills, `requirements` and `write-skills`, used to repeat parts of this, and an agent that opened one of them missed the `instruction-writing` skill, which asks first whether a rule is needed. They are gone, and [development.md](../maintain/development.md#instruction-text) has the steps. GPT-6.3 has a guide but no instructions of its own, because the `gpt-6.2` text serves it.
 
 One shared point came from the maintainer: write the habit that gives the result, not a limit or a repeated warning. A model told to stay under a count spends its attention on the count, and trims what earned its place.
 

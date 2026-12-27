@@ -81,8 +81,9 @@ export const BUILTIN_TOOLS: ReadonlyArray<string> = [
 ]
 
 /**
- * Claude Code's own web tools, granted only to the readers: web work is delegated to them, so the
- * root and every writer keep the tools out of their context and prompt cache.
+ * Claude Code's own web tools, for every agent but the inspectors, which judge a render: an agent
+ * that lacks them tries them anyway, or goes on from memory, when a fact it needs is one search
+ * away.
  */
 export const NATIVE_WEB_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"]
 
@@ -117,8 +118,8 @@ export const CLAUDE_SKILLS: SkillAccess = {
 
 /**
  * The built-in tools of the root: dispatch, ask, tasks (TaskStop stops a running agent or workflow
- * when new information conflicts with it), reading, searching with Grep and Glob, and ordinary file
- * edits.
+ * when new information conflicts with it), reading, searching with Grep and Glob, ordinary file
+ * edits and the web.
  */
 const ROOT_BUILTINS = [
   "Agent",
@@ -138,6 +139,7 @@ const ROOT_BUILTINS = [
   "Bash",
   "Grep",
   "Glob",
+  ...NATIVE_WEB_TOOLS,
 ]
 
 /** The `disallowedTools` value of an agent that is granted `granted`: every built-in tool left over. */
@@ -271,7 +273,7 @@ const readSections = async (
 /**
  * The built-in tools of a base agent: reading and searching for all, then what its kind calls for.
  * A reader runs commands (git reads, search, and checks that write only build output, caches and
- * temporary files) and uses the web, and has no edit tool. A writer edits files and runs commands.
+ * temporary files) and has no edit tool. A writer edits files and runs commands. Both use the web.
  * An inspector only reads and searches: it has neither an edit tool nor a shell, so a read-only
  * visual role cannot change the tree it judges. Every agent gets Skill, for the skills its work
  * enters, and an agent with Bash gets Monitor for its long commands. Every agent searches with the
@@ -284,7 +286,7 @@ const builtinsOf = (kind: AgentKind): ReadonlyArray<string> =>
         "Read",
         ...(kind === "reader" ? [] : ["Write", "Edit"]),
         "Bash",
-        ...(kind === "reader" ? NATIVE_WEB_TOOLS : []),
+        ...NATIVE_WEB_TOOLS,
         "Skill",
         "Monitor",
         "Grep",

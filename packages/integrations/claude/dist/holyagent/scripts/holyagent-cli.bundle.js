@@ -189,7 +189,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/303ym6zw.js";
+} from "./chunks/ggy09192.js";
 import {
   DEFAULT_CONFIG,
   AGENT_HOSTS,
@@ -1302,7 +1302,7 @@ var t3_code_default = `## In T3 Code
 - **Pull requests.** Create and reword them with \`holyagent-cli vcs pr\`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make \`link_pull_request\` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.
 - **Waiting on checks.** When only checks or a review remain, finish your other work, call \`watch_pull_request\`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call \`unwatch_pull_request\` before you hand the work back. Specialists never watch.
 - **Specialists.** {{launch}} A \`delegate_task\` child gets neither the role's instructions and tools nor its Assignment record, so use it {{delegate}}, or for another provider's model.
-- **Other threads.** Name a thread by its \`link\`, exactly as T3 Code gives it, every time you mention it. Write to one with \`t3_thread_send\` and leave \`mode\` out: the default reaches a thread that is working now, and \`queue\` makes it wait for the turn to end.
+- **Other threads.** Name a thread by its \`link\`, exactly as T3 Code gives it, every time you mention it. Write to one with \`t3_thread_send\` and leave \`mode\` out: the default reaches a thread that is working now, and \`queue\` makes it wait for the turn to end. Archive a thread you opened as a test once the test ends, so the sidebar keeps only the user's work.
 - **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the \`dev-server\` skill says. \`preview_*\` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.
 - **Worktrees.** \`git worktree add\` leaves this thread on its old checkout. When the thread itself has to move, call \`t3_worktree_handoff\` last in the turn; when T3 Code already gave it a worktree, work there.
 `;
@@ -2718,7 +2718,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/mw5vqmzn.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/549qt7vd.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2741,7 +2741,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/c5mab2hh.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/ygyt7kw5.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -5003,7 +5003,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/7tp1r220.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/w5vv5sz4.js"));
+var meterModule = () => promise(() => import("./chunks/jr47vs83.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

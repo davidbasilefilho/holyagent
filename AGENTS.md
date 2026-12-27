@@ -35,6 +35,7 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
   - Give a module one concern and a short plain name for the noun a reader would search, with no `Manager`, `Helper` or `Util` suffix. Return early on a guard, and let a comment give the reason.
   - Name a test as a short behavior phrase, call the public entry with real objects (a tiny helper beats a mock) and assert what a caller sees; a bug fix gets the one test that reproduces the bug.
   - Elysia's `try/catch`, `any`, `@ts-ignore`, namespaces and fixed test ports do not carry over: lint and `scripts/source-policy.test.ts` fail on them, because a failure is a value and a test takes a free port. Where a cast is unavoidable, `@ts-expect-error` carries its reason.
+- Before you change the text HolyAgent gives a model, load the `instruction-writing` skill and read `packages/runtime/AGENTS.md`.
 - For each published skill, review what its description says the skill does and the concrete situations where the model should load it. Distinguish neighboring skills when useful, with no required opening formula. Edit the canonical description and compare the generated integrations.
 
 ## Done
