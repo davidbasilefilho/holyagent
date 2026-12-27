@@ -115,7 +115,6 @@ test("npm's package whitelist ships every family's skills and the manifest leave
     for (const family of ["gpt-6", "gpt-6.2", "kimi-k3.1"]) {
       expect(paths).toContain(`skills/${family}/hillclimb/SKILL.md`)
       for (const removed of [
-        "documentation-lookup",
         "evidence-judging",
         "holyagent-workflow",
         "performance-iteration",
