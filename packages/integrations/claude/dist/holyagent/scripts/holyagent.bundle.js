@@ -32994,7 +32994,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     mkdirSync4(directory, { recursive: true });
     appendFileSync2(file, line);
   })), as2({ directory, line: line.trimEnd() }));
-}, append2 = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => write2(context, folder, machine)), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_3), ignore2), Sent, decodeLine2, TAIL_BYTES, hasUnsent = (folder, directory, own) => gen2(function* () {
+}, append2 = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => write2(context, folder, machine)), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_3), ignore2), Sent, decodeLine3, TAIL_BYTES2, hasUnsent = (folder, directory, own) => gen2(function* () {
   let ownSeen = false;
   const sent = yield* try_2(() => statSync5(join61(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
   const files = yield* try_2(() => readdirSync8(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join61(directory, name))).pipe(orElseSucceed2(() => []));
@@ -33005,14 +33005,14 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     }).pipe(orElseSucceed2(() => 0));
     if (size === 0)
       continue;
-    const tail = yield* tryPromise2(() => readByteRange(file, Math.max(0, size - TAIL_BYTES), size).then((bytes) => new TextDecoder().decode(bytes))).pipe(orElseSucceed2(() => ""));
+    const tail = yield* tryPromise2(() => readByteRange(file, Math.max(0, size - TAIL_BYTES2), size).then((bytes) => new TextDecoder().decode(bytes))).pipe(orElseSucceed2(() => ""));
     const found = tail.split(`
 `).some((text) => {
       if (text === own && !ownSeen) {
         ownSeen = true;
         return false;
       }
-      const decoded = decodeLine2(text);
+      const decoded = decodeLine3(text);
       return decoded._tag === "Some" && decoded.value.command !== SYNC_COMMAND && Date.parse(decoded.value.at) > sent;
     });
     if (found)
@@ -33035,8 +33035,8 @@ var init_record3 = __esm(() => {
   CLOUD_COOLDOWN_MS = 60 * 1000;
   ADOPT_RETRY_MS = 5 * 60 * 1000;
   Sent = Struct({ at: String6, command: String6 });
-  decodeLine2 = decodeUnknownOption2(fromJsonString2(Sent));
-  TAIL_BYTES = 64 * 1024;
+  decodeLine3 = decodeUnknownOption2(fromJsonString2(Sent));
+  TAIL_BYTES2 = 64 * 1024;
 });
 
 var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", HISTORY_QUESTION = "conversation history", COUNCIL_QUESTION = "council", EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL", settingsFiles = (env, cwd) => (cwd === undefined ? succeed6([]) : projectSettingsFiles(cwd)).pipe(map5((files) => [userFiles(env).settings, ...files])), historySet = (env, cwd) => settingsFiles(env, cwd).pipe(flatMap2(forEach2((file) => readJsonObject(file).pipe(map5((settings) => settings[HISTORY_KEY] !== undefined), orElseSucceed2(() => true)))), map5((found) => found.some(Boolean))), setupGaps = (env, cwd) => gen2(function* () {
@@ -33232,10 +33232,10 @@ __export(exports_detect, {
   LAUNCH_SECONDS: () => LAUNCH_SECONDS,
   detectRender: () => detectRender
 });
-import { readdir as readdir15, stat as stat12 } from "fs/promises";
+import { readdir as readdir15, stat as stat13 } from "fs/promises";
 import { constants as constants11 } from "os";
 import { join as join64 } from "path";
-var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, PLAYWRIGHT_EXECUTABLES, SYSTEM_PATHS, isFile2 = (path) => tryPromise2(() => stat12(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names3 = (folder) => tryPromise2(() => readdir15(folder)).pipe(orElseSucceed2(() => [])), platformOf = (platform) => platform === "darwin" || platform === "win32" ? platform : "linux", playwrightFolders = (env, platform) => {
+var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, PLAYWRIGHT_EXECUTABLES, SYSTEM_PATHS, isFile2 = (path) => tryPromise2(() => stat13(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names3 = (folder) => tryPromise2(() => readdir15(folder)).pipe(orElseSucceed2(() => [])), platformOf = (platform) => platform === "darwin" || platform === "win32" ? platform : "linux", playwrightFolders = (env, platform) => {
   const home = homeDirectory2(env);
   const named = env.PLAYWRIGHT_BROWSERS_PATH?.trim();
   const fallback = platform === "win32" ? join64(env.LOCALAPPDATA ?? join64(home, "AppData", "Local"), "ms-playwright") : platform === "darwin" ? join64(home, "Library", "Caches", "ms-playwright") : join64(home, ".cache", "ms-playwright");
@@ -41467,7 +41467,7 @@ var init_text = __esm(() => {
   FORMAT_CHARACTERS = /\p{Cf}/gu;
 });
 
-import { lstat as lstat13, mkdir as mkdir14, mkdtemp as mkdtemp6, readdir as readdir16, rename as rename8, rm as rm22, stat as stat13, writeFile as writeFile7 } from "fs/promises";
+import { lstat as lstat13, mkdir as mkdir14, mkdtemp as mkdtemp6, readdir as readdir16, rename as rename8, rm as rm22, stat as stat14, writeFile as writeFile7 } from "fs/promises";
 import { userInfo as userInfo3 } from "os";
 import { basename as basename14, dirname as dirname33, join as join68, posix as posix12, win32 as win3218 } from "path";
 import { pathToFileURL } from "url";
@@ -41549,7 +41549,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   const refuse = (why) => new TuiUnavailable({
     reason: home !== undefined ? `the cache home ${folder} ${why}; fix it, or point XDG_CACHE_HOME at a folder of yours` : `the cache folder ${folder} ${why}; run chmod 700 on it, or remove it`
   });
-  const target = home !== undefined && found.isSymbolicLink() ? yield* tryPromise2(() => stat13(folder)).pipe(catch_2(() => fail5(refuse("is not a plain directory")))) : found;
+  const target = home !== undefined && found.isSymbolicLink() ? yield* tryPromise2(() => stat14(folder)).pipe(catch_2(() => fail5(refuse("is not a plain directory")))) : found;
   if (target.isSymbolicLink() || !target.isDirectory())
     return yield* refuse("is not a plain directory");
   if (target.uid !== uid)
@@ -41887,7 +41887,7 @@ var init_browser_preferences = __esm(() => {
   });
 });
 
-import { realpath as realpath9, stat as stat14 } from "fs/promises";
+import { realpath as realpath9, stat as stat15 } from "fs/promises";
 import { release as release3 } from "os";
 import { isAbsolute as isAbsolute19, win32 as win3219 } from "path";
 var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure2 = (message) => new SetupFailure({ message }), failed4 = (detail) => ({ ok: false, lines: [`! ${NAME3}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME3}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
@@ -41978,7 +41978,7 @@ var init_browse_handoff = __esm(() => {
       return yield* failure2(`browser "${id}" has no compatible detected executable (choices: ${choices})`);
     const { executable } = browser;
     const inspect = (path) => tryPromise2({
-      try: () => stat14(path),
+      try: () => stat15(path),
       catch: () => failure2("the detected browser executable changed or is unavailable")
     });
     const actual = yield* tryPromise2({
@@ -42241,7 +42241,7 @@ import {
   lstat as lstat14,
   mkdir as mkdir15,
   mkdtemp as mkdtemp8,
-  open as open9,
+  open as open10,
   readdir as readdir17,
   readFile as readFile12,
   realpath as realpath10,
@@ -42878,7 +42878,7 @@ var init_setup3 = __esm(() => {
     const lockPath = yield* inside3(home, delegationLock);
     const path = yield* inside3(home, name);
     yield* io3(lockPath, () => mkdir15(dirname36(lockPath), { recursive: true, mode: 448 }));
-    yield* acquireUseRelease2(io3(lockPath, () => open9(lockPath, "wx", 384)).pipe(mapError2(() => fail12(lockedText(lockPath)))), () => gen2(function* () {
+    yield* acquireUseRelease2(io3(lockPath, () => open10(lockPath, "wx", 384)).pipe(mapError2(() => fail12(lockedText(lockPath)))), () => gen2(function* () {
       const original = yield* statOptional(path);
       const windows = process.platform === "win32";
       if (original === undefined || !original.isFile() || original.isSymbolicLink() || original.nlink !== 1 || !windows && (process.getuid?.() !== original.uid || name === "config.toml" && (original.mode & 63) !== 0))
@@ -42895,7 +42895,7 @@ var init_setup3 = __esm(() => {
         return yield* fail12("Codex config changed; kept the newer settings.");
       yield* gen2(function* () {
         if (!windows) {
-          yield* acquireUseRelease2(io3(next, () => open9(next, "wx", 384)), (file) => gen2(function* () {
+          yield* acquireUseRelease2(io3(next, () => open10(next, "wx", 384)), (file) => gen2(function* () {
             created = true;
             yield* io3(next, () => file.writeFile(content));
           }), (file) => io3(next, () => file.close()).pipe(ignore2));
@@ -48374,7 +48374,7 @@ __export(exports_report, {
   renderReportText: () => renderReportText,
   telemetryReport: () => telemetryReport
 });
-var RecordFields, decodeLine3, matchMachines = (machines, wanted) => machines.filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase()).map(({ id }) => id), UNKNOWN2 = "unknown", SAFE_LABEL, labelOf2 = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN2, decodeRecords = (lines) => {
+var RecordFields, decodeLine4, matchMachines = (machines, wanted) => machines.filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase()).map(({ id }) => id), UNKNOWN2 = "unknown", SAFE_LABEL, labelOf2 = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN2, decodeRecords = (lines) => {
   const records = [];
   let skipped = 0;
   for (const line of lines) {
@@ -48384,7 +48384,7 @@ var RecordFields, decodeLine3, matchMachines = (machines, wanted) => machines.fi
       skipped += 1;
       continue;
     }
-    const decoded = decodeLine3(line);
+    const decoded = decodeLine4(line);
     if (decoded._tag === "None") {
       skipped += 1;
       continue;
@@ -48581,7 +48581,7 @@ var init_report2 = __esm(() => {
     machine: optionalKey2(String6),
     error: optionalKey2(String6)
   });
-  decodeLine3 = decodeUnknownOption2(fromJsonString2(RecordFields));
+  decodeLine4 = decodeUnknownOption2(fromJsonString2(RecordFields));
   SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/;
   WRAPPING_COMMANDS = new Set(["lease run"]);
 });
@@ -48739,7 +48739,7 @@ var init_event = __esm(() => {
   MEDIA = new Set(["image", "video"]);
 });
 
-var Tokens2, Line4, decodeLine4, SYNTHETIC2 = "<synthetic>", CLAUDE_PROVIDER = "anthropic", parseClaudeTranscript = (text) => {
+var Tokens2, Line5, decodeLine5, SYNTHETIC2 = "<synthetic>", CLAUDE_PROVIDER = "anthropic", parseClaudeTranscript = (text) => {
   const usage = new Map;
   const media = [];
   let skipped = 0;
@@ -48747,7 +48747,7 @@ var Tokens2, Line4, decodeLine4, SYNTHETIC2 = "<synthetic>", CLAUDE_PROVIDER = "
 `)) {
     if (line.trim() === "")
       continue;
-    const decoded = decodeLine4(line);
+    const decoded = decodeLine5(line);
     if (decoded._tag === "None") {
       skipped += 1;
       continue;
@@ -48787,7 +48787,7 @@ var init_claude = __esm(() => {
   init_dist();
   init_event();
   Tokens2 = optional2(NullOr(Number6));
-  Line4 = Struct({
+  Line5 = Struct({
     type: String6,
     uuid: optional2(String6),
     timestamp: optional2(String6),
@@ -48803,7 +48803,7 @@ var init_claude = __esm(() => {
       }))
     }))
   });
-  decodeLine4 = decodeUnknownOption2(fromJsonString2(Line4));
+  decodeLine5 = decodeUnknownOption2(fromJsonString2(Line5));
 });
 
 var Tokens3, Usage2, Entry, decodeEntry, tokensOf = (usage) => ({
@@ -50729,7 +50729,7 @@ var exports_cloud = {};
 __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
-import { lstat as lstat16, realpath as realpath11, stat as stat15, writeFile as writeFile10 } from "fs/promises";
+import { lstat as lstat16, realpath as realpath11, stat as stat16, writeFile as writeFile10 } from "fs/promises";
 import { basename as basename17, dirname as dirname42, extname, isAbsolute as isAbsolute24, join as join82, relative as relative11, resolve as resolve23, sep as sep12 } from "path";
 var failed6 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
@@ -50822,7 +50822,7 @@ var init_cloud2 = __esm(() => {
       catch: () => failed6("The output directory must already exist.")
     });
     const metadata = yield* tryPromise2({
-      try: () => stat15(directory),
+      try: () => stat16(directory),
       catch: () => failed6("The output directory could not be inspected.")
     });
     if (!metadata.isDirectory())
@@ -53779,7 +53779,7 @@ init_store();
 init_dist();
 init_errors();
 init_files();
-import { stat as stat11 } from "fs/promises";
+import { stat as stat12 } from "fs/promises";
 import { dirname as dirname23 } from "path";
 
 init_dist();
@@ -53811,6 +53811,58 @@ init_lock();
 init_reminders();
 init_tree();
 
+init_dist();
+init_files();
+init_reminders();
+import { open as open9, stat as stat11 } from "fs/promises";
+var TOLD_GAP_MS = 30 * 60000;
+var TAIL_BYTES = 8 * 1024 * 1024;
+var Queued = Struct({
+  type: Literal2("queued_command"),
+  commandMode: optionalKey2(String6)
+});
+var Line4 = Struct({
+  type: Literals(["user", "attachment"]),
+  timestamp: String6,
+  promptSource: optionalKey2(String6),
+  isSidechain: optionalKey2(Boolean3),
+  attachment: optionalKey2(Unknown2)
+});
+var decodeLine2 = decodeUnknownOption2(fromJsonString2(Line4));
+var decodeQueued = decodeUnknownOption2(Queued);
+var messageTime = (text) => {
+  if (!text.includes('"queued_command"') && !text.includes('"promptSource"'))
+    return;
+  const line = getOrUndefined(decodeLine2(text));
+  if (line === undefined || line.isSidechain === true)
+    return;
+  const sent = line.type === "user" ? line.promptSource !== undefined && line.promptSource !== "system" : getOrUndefined(decodeQueued(line.attachment))?.commandMode === "prompt";
+  return sent ? Date.parse(line.timestamp) : undefined;
+};
+var readTail = (file) => acquireUseRelease2(io(file, () => open9(file)), (handle) => gen2(function* () {
+  const { size } = yield* io(file, () => handle.stat());
+  const length = Math.min(size, TAIL_BYTES);
+  const { buffer } = yield* io(file, () => handle.read(Buffer.alloc(length), 0, length, size - length));
+  return buffer.toString("utf8");
+}), (handle) => promise2(() => handle.close()));
+var unrecordedReminder = (directory, sessionId, transcript) => gen2(function* () {
+  if (transcript === undefined)
+    return;
+  const told = `${sessionId}-unrecorded`;
+  if (yield* firedWithin(directory, told, TOLD_GAP_MS))
+    return;
+  if ((yield* readTouched(directory, sessionId)).intents.length === 0)
+    return;
+  const file = touchedFile(directory, sessionId);
+  const recorded = (yield* io(file, () => stat11(file))).mtimeMs;
+  const count = (yield* readTail(transcript)).split(`
+`).filter((line) => (messageTime(line) ?? 0) > recorded).length;
+  if (count === 0)
+    return;
+  yield* markFired(directory, told).pipe(ignore2);
+  return `holyagent: ${count} message${count === 1 ? "" : "s"} came after this session last changed its Intent. Record what a later session needs from ${count === 1 ? "it" : "them"}: a request, a limit, a correction, an order to stop, and what it replaces in the status. When there is nothing to record, go on and say nothing about it.`;
+});
+
 class StateSyncRefused extends TaggedError2("StateSyncRefused") {
   get message() {
     return `The state branch was not synced: ${this.reason}`;
@@ -53834,7 +53886,7 @@ var overNetwork = (worktree, env, args, timeout) => git2(worktree, env, ["config
 }))));
 var stateWorktree = (tree, env, branch) => gen2(function* () {
   const worktree = dirname23(tree.directory);
-  const present = yield* io(worktree, () => stat11(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  const present = yield* io(worktree, () => stat12(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (!present)
     return;
   const head = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -53876,8 +53928,11 @@ var unsentReminder = (tree, env, sessionId) => gen2(function* () {
   return `holyagent: records of this clone are on this machine only, the oldest since ${unsent.split(`
 `).at(-1)}. Run \`holyagent-cli state sync\` now. If something holds them back, check now whether it still does; hold only the record it names, and tell the user that it is not on the remote.`;
 });
-var stopReminder = (tree, env, sessionId, gapMs) => all2([
+var stopReminder = (tree, env, sessionId, gapMs, transcript) => all2([
   idleReminder(tree.directory, sessionId, gapMs),
+  unrecordedReminder(tree.directory, sessionId, transcript).pipe(orElseSucceed2(() => {
+    return;
+  })),
   unsentReminder(tree, env, sessionId).pipe(orElseSucceed2(() => {
     return;
   }))
@@ -61649,7 +61704,7 @@ var HOOK_COMMANDS = [
       return NOTHING;
     }).pipe(catchCause2(() => succeed6(NOTHING)));
   }, true),
-  hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read", (payload, call) => {
+  hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read", (payload, call) => {
     const sessionId = payload.session_id;
     if (!isIdleStop(payload) || !isSessionId(sessionId))
       return succeed6(NOTHING);
@@ -61657,7 +61712,7 @@ var HOOK_COMMANDS = [
       const tree = yield* resolveState(call.cwd, call.env, "peek", false, yield* deadlineIn(HOOK_WAIT_MS));
       if (!(yield* hasStateFolder(tree.directory)))
         return NOTHING;
-      const text = yield* stopReminder(tree, call.env, sessionId, REMINDER_GAP_MS);
+      const text = yield* stopReminder(tree, call.env, sessionId, REMINDER_GAP_MS, typeof payload.transcript_path === "string" ? payload.transcript_path : undefined);
       return text === undefined ? NOTHING : output2({ hookEventName: "Stop", additionalContext: text });
     }).pipe(catchCause2(() => succeed6(NOTHING)));
   }, true),
@@ -63796,7 +63851,7 @@ init_store();
 init_tree();
 init_dist();
 import { constants as constants14, fstatSync as fstatSync2 } from "fs";
-import { open as open10, stat as stat16 } from "fs/promises";
+import { open as open11, stat as stat17 } from "fs/promises";
 import { resolve as resolve24 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
@@ -63994,11 +64049,11 @@ var aliasesStdin = (file) => try_2({ try: () => fstatSync2(0), catch: () => {
 } }).pipe(map5((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed2(() => false));
 var readAgentReport = (path, flag) => gen2(function* () {
   const fail = () => agentReportError(path, flag);
-  const file = yield* tryPromise2({ try: () => stat16(path), catch: fail });
+  const file = yield* tryPromise2({ try: () => stat17(path), catch: fail });
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease2(tryPromise2({
-    try: () => open10(path, constants14.O_RDONLY | constants14.O_NONBLOCK),
+    try: () => open11(path, constants14.O_RDONLY | constants14.O_NONBLOCK),
     catch: fail
   }), (handle) => gen2(function* () {
     const opened = yield* tryPromise2({ try: () => handle.stat(), catch: fail });
@@ -64074,7 +64129,7 @@ var projectContext = (given, host, surface) => gen2(function* () {
     });
   const cwd = resolve24(host.cwd, directory);
   const location = yield* tryPromise2({
-    try: () => stat16(cwd),
+    try: () => stat17(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
   });
   if (!location.isDirectory())
@@ -64179,7 +64234,7 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve24(host.cwd, adapted.reportFile), adapted.fileFlag);
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
     const path = resolve24(host.cwd, args.positionals[0] ?? "");
-    const source = yield* tryPromise2(() => stat16(path)).pipe(orElseSucceed2(() => {
+    const source = yield* tryPromise2(() => stat17(path)).pipe(orElseSucceed2(() => {
       return;
     }));
     if (source !== undefined && (yield* aliasesStdin(source)))

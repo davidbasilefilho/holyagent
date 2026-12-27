@@ -147,6 +147,31 @@ describe("the Stop hook reminds only when nothing runs", () => {
       expect({ mandate, found: text?.includes(mandate) }).toEqual({ mandate, found: false })
   })
 
+  test("messages newer than the session's last record are pointed out once", async () => {
+    await openIntent("session-a")
+    const transcript = join(project, "transcript.jsonl")
+    const line = (minutes: number, over: Record<string, unknown>) =>
+      JSON.stringify({ timestamp: new Date(Date.now() + minutes * 60_000).toISOString(), ...over })
+    const queued = (commandMode: string) => ({
+      type: "attachment",
+      attachment: { type: "queued_command", commandMode },
+    })
+    const payload = idle("session-a", { transcript_path: transcript })
+    // Recorded since, or sent by the host and not by a person.
+    const nothingNew = [
+      line(-5, queued("prompt")),
+      line(5, queued("task-notification")),
+      line(5, { type: "user", promptSource: "system" }),
+      line(5, { type: "user", message: { content: "a tool result" } }),
+    ]
+    await writeFile(transcript, nothingNew.join("\n"))
+    expect(await reminder(payload)).toBeUndefined()
+    const sent = [line(5, queued("prompt")), line(6, { type: "user", promptSource: "sdk" })]
+    await writeFile(transcript, [...nothingNew, ...sent].join("\n"))
+    expect(await reminder(payload)).toContain("2 messages came after")
+    expect(await reminder(payload)).toBeUndefined()
+  })
+
   test("a background task that still runs keeps the hook silent", async () => {
     await runningAssignment("session-a")
     const task = { id: "t1", type: "shell", status: "running", command: "tail -f log" }
