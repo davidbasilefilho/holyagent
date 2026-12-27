@@ -38,6 +38,7 @@ import {
 } from "../../../runtime/src/instructions/skills.ts"
 import { familyPaths, readFamily } from "../../../runtime/tests/family-files.ts"
 import {
+  GUI_REFERENCES,
   HILLCLIMB_REFERENCES,
   METHODS_REFERENCES,
   ORCHESTRATION_REFERENCES,
@@ -127,9 +128,6 @@ const shapeOf = (name: string) => ({
 
 const generated = await generate()
 const agent = (name: string) => generated.find((file) => file.path.endsWith(`agents/${name}.md`))
-/** An owned skill as the plugin ships it: a native skill below the plugin's `skills/` folder. */
-const ownedSkill = (name: string) =>
-  generated.find((file) => file.path === `${ROOT_PLUGIN_DIRECTORY}/skills/${name}/SKILL.md`)
 const frontmatter = (text: string) => text.split("\n---\n")[0] ?? ""
 /** The tools an agent's frontmatter lists under `key`, found by the agent file's path. */
 const toolList = (path: string, key: "tools" | "disallowedTools"): ReadonlyArray<string> =>
@@ -551,7 +549,7 @@ describe("agents", () => {
       ...SPECIALIST_SECTIONS.map((name) => toPosix(normalize(`specialist/${name}`))),
       ...CONDITIONAL_SECTIONS.map(({ file }) => `specialist/${file}`),
       "shared/materiality.md",
-      "design-core/core.md",
+      ...GUI_REFERENCES.map((platform) => `skills/gui-design/references/${platform}.md`),
     ]
     for (const [id, entry] of Object.entries(coverage)) {
       // A requirement that code or documentation carries has no section to reach agents; the
@@ -561,17 +559,6 @@ describe("agents", () => {
       expect({ id, assembled: assembled.includes(section) }).toEqual({ id, assembled: true })
       expect({ id, holds: sourceText(section).includes(phrase) }).toEqual({ id, holds: true })
       const conditional = CONDITIONAL_SECTIONS.find(({ file }) => section === `specialist/${file}`)
-      if (section === "design-core/core.md") {
-        for (const name of DESIGN_SKILLS) {
-          const skill = ownedSkill(name)
-          expect({ id, name, reaches: skill?.content.includes(phrase) }).toEqual({
-            id,
-            name,
-            reaches: true,
-          })
-        }
-        continue
-      }
       if (section.startsWith("skills/")) {
         const skill = generated.find((file) => file.path === `${ROOT_PLUGIN_DIRECTORY}/${section}`)
         expect({ id, skill: skill?.content.includes(phrase) }).toEqual({ id, skill: true })
@@ -853,7 +840,8 @@ test("Claude agents name owned skills for the Skill tool and the host lists them
       ...ORCHESTRATION_REFERENCES.map(
         (reference) => `skills/orchestration/references/${reference}.md`,
       ),
-      "skills/web-design/scripts/capture.mjs",
+      ...GUI_REFERENCES.map((platform) => `skills/gui-design/references/${platform}.md`),
+      "skills/gui-design/scripts/capture.mjs",
     ]
       .toSorted()
       .map((path) => `${ROOT_PLUGIN_DIRECTORY}/${path}`),

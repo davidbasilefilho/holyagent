@@ -19,7 +19,7 @@ import {
 } from "../../../runtime/src/instructions/skills.ts"
 import { CODEX_T3_WORDS, t3Rules } from "../../../runtime/src/instructions/t3-code.ts"
 import { codexSpecialistInstructions } from "../../../runtime/src/setup/codex/instructions.ts"
-import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
+import { GUI_REFERENCES, HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
@@ -319,6 +319,9 @@ test("the local marketplace lists a standalone plugin for each category beside t
           `${skill}/SKILL.md`,
           ...(skill === "hillclimb"
             ? HILLCLIMB_REFERENCES.map((reference) => `${skill}/references/${reference}.md`)
+            : []),
+          ...(skill === "gui-design"
+            ? GUI_REFERENCES.map((platform) => `${skill}/references/${platform}.md`)
             : []),
         ])
         .sort(),

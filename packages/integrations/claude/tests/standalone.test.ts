@@ -14,7 +14,7 @@ import {
   skillCategories,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
-import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
+import { GUI_REFERENCES, HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import { layoutProblems, verifyClaudeDistribution } from "../src/distribution.ts"
 import { DIST_DIRECTORY, generatedNote, PLUGIN_NAME, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { generate, MARKETPLACE_PATH, pluginDirectory } from "../src/generate.ts"
@@ -31,7 +31,7 @@ const pluginFiles = (name: string) =>
 
 /** Each category plugin and the skills it publishes. */
 const CATEGORIES = {
-  design: ["dev-server", "web-design", "mobile-design", "desktop-design", "tui-design"],
+  design: ["dev-server", "common-design", "gui-design", "tui-design"],
   iteration: ["hillclimb"],
   delivery: ["delivery"],
   prompting: ["instruction-writing"],
@@ -51,7 +51,12 @@ describe("standalone skills", () => {
                   (reference) => `skills/${skill}/references/${reference}.md`,
                 )
               : []),
-            ...(skill === "web-design" ? [`skills/${skill}/scripts/capture.mjs`] : []),
+            ...(skill === "gui-design"
+              ? [
+                  ...GUI_REFERENCES.map((platform) => `skills/${skill}/references/${platform}.md`),
+                  `skills/${skill}/scripts/capture.mjs`,
+                ]
+              : []),
           ]),
         ].toSorted(),
       })
@@ -115,7 +120,7 @@ describe("standaloneSkillFiles", () => {
   test("lets a skill name a skill of its own plugin", async () => {
     const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.6", generatedNote))
     const files = standalone.map((file) =>
-      file.path === "web-design/SKILL.md"
+      file.path === "gui-design/SKILL.md"
         ? { ...file, content: `${file.content}\nStart the target with \`dev-server\`.\n` }
         : file,
     )
@@ -131,16 +136,16 @@ describe("the plugin layout", () => {
       layoutProblems(
         [
           "holyagent/.claude-plugin/plugin.json",
-          "holyagent/standalone/web-design/.claude-plugin/plugin.json",
-          "design/skills/web-design/.claude-plugin/plugin.json",
+          "holyagent/standalone/gui-design/.claude-plugin/plugin.json",
+          "design/skills/gui-design/.claude-plugin/plugin.json",
           "stray.json",
           "other/file.md",
         ],
         plugins,
       ),
     ).toEqual([
-      "nested plugin: design/skills/web-design/.claude-plugin/plugin.json",
-      "nested plugin: holyagent/standalone/web-design/.claude-plugin/plugin.json",
+      "nested plugin: design/skills/gui-design/.claude-plugin/plugin.json",
+      "nested plugin: holyagent/standalone/gui-design/.claude-plugin/plugin.json",
       "outside a plugin: other/file.md",
       "outside a plugin: stray.json",
     ])

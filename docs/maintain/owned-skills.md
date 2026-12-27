@@ -10,7 +10,7 @@ Every instruction HolyAgent ships has one source, `packages/runtime/src/instruct
 2. To change when a skill loads, edit its description in `packages/runtime/src/instructions/skill-catalog.ts`. The description says what the skill does and the situation that loads it. Its `when` in `OWNED_SKILLS` states the same situation in the list each agent gets.
 3. Run `mise run build` and read the generated copies.
 
-A skill can also carry `references/` (text read only in some cases) and `scripts/` (code the agent runs instead of writing its own). The build copies both. `web-design` ships `scripts/capture.mjs`, only in the Claude 5.6 family while the design benchmark measures whether it pays.
+A skill can also carry `references/` (text read only in some cases) and `scripts/` (code the agent runs instead of writing its own). The build copies both. `gui-design` ships `scripts/capture.mjs`, only in the Claude 5.6 family while the design benchmark measures whether it pays.
 
 The build fails when what a host gets differs from the sources: a skill file that is missing, sits in another place or was left over from an older layout. `packages/runtime/src/instructions/distribution.ts` does that check for Claude, Pi and Codex. Nothing else in a host's output may carry skill text.
 
@@ -18,17 +18,17 @@ The build fails when what a host gets differs from the sources: a skill file tha
 
 Some skills are **standalone**: they work without the root, the CLI or HolyAgent's state, so you can install them on their own. The others are **root-internal**: they need HolyAgent's state, or serve only the root (the main agent) and its specialists.
 
-| Skill                                                         | Kind                    | What it is for                                                                                                                                |
-| ------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web-design`, `mobile-design`, `desktop-design`, `tui-design` | standalone, `design`    | Designing and judging an interface on each platform                                                                                           |
-| `dev-server`                                                  | standalone, `design`    | Something running to look at while designing                                                                                                  |
-| `hillclimb`                                                   | standalone, `iteration` | Improving something against a baseline, over several trials                                                                                   |
-| `delivery`                                                    | standalone, `delivery`  | Taking a change from its first branch through its commits, pull request, CI and review to a verified merge                                    |
-| `instruction-writing`                                         | standalone, `prompting` | Writing and reviewing text that a model reads                                                                                                 |
-| `orchestration`                                               | root-internal           | What an Assignment and its brief carry, dispatch, routes and agents, the order of work, review rounds, weighing evidence and workflow scripts |
-| `catch-up`                                                    | root-internal           | Picking up earlier work                                                                                                                       |
-| `state-mode`                                                  | root-internal           | Where HolyAgent's state lives and how it is kept                                                                                              |
-| `methods`                                                     | root-internal           | How each kind of Assignment is done well, one reference file for each kind                                                                    |
+| Skill                                       | Kind                    | What it is for                                                                                                                                |
+| ------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `common-design`, `gui-design`, `tui-design` | standalone, `design`    | Designing and judging an interface: what all share, then the platform                                                                         |
+| `dev-server`                                | standalone, `design`    | Something running to look at while designing                                                                                                  |
+| `hillclimb`                                 | standalone, `iteration` | Improving something against a baseline, over several trials                                                                                   |
+| `delivery`                                  | standalone, `delivery`  | Taking a change from its first branch through its commits, pull request, CI and review to a verified merge                                    |
+| `instruction-writing`                       | standalone, `prompting` | Writing and reviewing text that a model reads                                                                                                 |
+| `orchestration`                             | root-internal           | What an Assignment and its brief carry, dispatch, routes and agents, the order of work, review rounds, weighing evidence and workflow scripts |
+| `catch-up`                                  | root-internal           | Picking up earlier work                                                                                                                       |
+| `state-mode`                                | root-internal           | Where HolyAgent's state lives and how it is kept                                                                                              |
+| `methods`                                   | root-internal           | How each kind of Assignment is done well, one reference file for each kind                                                                    |
 
 A new skill is root-internal until someone gives it a category, so it stays private until it has been checked.
 
@@ -62,7 +62,7 @@ The rules every turn needs are not a skill. How to steer, ask for approval, ask 
 | Pi and T3   | `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` | `skills/<family>/<name>/SKILL.md` of the package, native Pi skills | The extension adds the folder of the active model's family when Pi looks for resources. Agents read the path |
 | Codex       | `gpt-6.2`                                                | `skills/<name>/SKILL.md` of the native plugin                      | The host's own skill discovery                                                                               |
 
-The root gives a visual specialist the native name of the platform design skill, or its absolute path on a host that exposes files.
+The root gives a visual specialist the native names of `common-design` and of the platform's skill, or the absolute paths of their files on a host that exposes files.
 
 A file in a package does not prove that a running session loaded it. No test here starts a live Claude, Pi or model session, and what a session finds is up to the host.
 

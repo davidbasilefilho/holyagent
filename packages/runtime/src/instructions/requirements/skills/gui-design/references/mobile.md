@@ -1,0 +1,2 @@
+- R-MOBILE-TARGET-SIZE: Touch targets meet the OS figure, 44 by 44 pt on iOS and iPadOS and 48 by 48 dp on Android, with the hit area grown around the drawing rather than the drawing enlarged. Rationale: Apple's Human Interface Guidelines and Material Design set these figures for a fingertip.
+- R-MOBILE-CAPTURE-FRAMES: The capture checklist asks for each size class the brief targets, in light and dark, at the largest standard and an accessibility text size and with reduced motion on, a refresh in progress, the keyboard open, and both OSes when the app ships on both.

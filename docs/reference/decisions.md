@@ -388,12 +388,12 @@ Each section of a prompt is a file, and a test notices one left out. Skills load
 
 You can take one guide without the plugin, which would make the root your main agent. They come as four plugins:
 
-| Plugin      | Skills                                                                      |
-| ----------- | --------------------------------------------------------------------------- |
-| `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
-| `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `delivery`                                                                  |
-| `prompting` | `instruction-writing`                                                       |
+| Plugin      | Skills                                                    |
+| ----------- | --------------------------------------------------------- |
+| `design`    | `common-design`, `gui-design`, `tui-design`, `dev-server` |
+| `iteration` | `hillclimb`                                               |
+| `delivery`  | `delivery`                                                |
+| `prompting` | `instruction-writing`                                     |
 
 A plugin for each skill would mean five installs for design work. One for all would load every description into your session. Pi has one package with all ten, because a package cannot be split by theme there. `state-mode` stays inside, because it is about HolyAgent's own records.
 

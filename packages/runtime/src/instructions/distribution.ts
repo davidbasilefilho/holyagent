@@ -17,7 +17,7 @@ export class DistributionError extends Data.TaggedError("DistributionError")<{
 
 /**
  * A file a harness's output must hold, as a path relative to the output. `skill` is the path of the
- * file below its skill folder (`web-design/SKILL.md`) for a file that comes from the instruction
+ * file below its skill folder (`tui-design/SKILL.md`) for a file that comes from the instruction
  * sources, which is how a copy in the wrong place is recognized; a file the harness makes itself,
  * such as a manifest, has none.
  */

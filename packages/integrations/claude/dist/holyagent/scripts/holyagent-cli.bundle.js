@@ -189,7 +189,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/0a20fx89.js";
+} from "./chunks/qcz1zke5.js";
 import {
   DEFAULT_CONFIG,
   AGENT_HOSTS,
@@ -197,7 +197,7 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/t7q83qt0.js";
+} from "./chunks/hz2vwnhe.js";
 import {
   inCloudSession,
   providerEnv
@@ -233,7 +233,7 @@ import"./chunks/xmdzz5p1.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/da55f9fj.js";
+} from "./chunks/z9tef0b2.js";
 import"./chunks/hehntjev.js";
 import {
   savedRemoteProblem,
@@ -246,7 +246,7 @@ import"./chunks/2y5j8qpp.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/mv2e4zer.js";
+} from "./chunks/bjy86n63.js";
 import {
   shellLive
 } from "./chunks/0ef6zqjc.js";
@@ -2719,7 +2719,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/jf126mdm.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/2t42655y.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2742,7 +2742,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/pb33yt6d.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/3wvjkszy.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -5021,7 +5021,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/7tp1r220.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/xkqrjnkx.js"));
+var meterModule = () => promise(() => import("./chunks/4emn5w3v.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

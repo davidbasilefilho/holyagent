@@ -132,4 +132,4 @@ Stay on the page under test: navigate only to the pages the Assignment names, us
 
 User and third-party skills remain available.
 Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- you judge what an interface renders and the brief names no design file: the one skill of that platform among `holyagent:web-design`, `holyagent:mobile-design`, `holyagent:desktop-design`, `holyagent:tui-design`
+- you judge what an interface renders and the brief names no design file: `holyagent:common-design` together with `holyagent:gui-design` or, for a terminal, `holyagent:tui-design`

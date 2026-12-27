@@ -81,7 +81,7 @@ packages/
     src/telemetry/              telemetry and its sync
     src/instructions/
       requirements/             what each instruction file must say
-      claude-5.5/               a model family: root/, specialist/, shared/, design-core/, skills/, root-core.ts, guide.md
+      claude-5.5/               a model family: root/, specialist/, shared/, skills/, root-core.ts, guide.md
       claude-5.6/               only the files that differ from claude-5.5/, and its own guide.md
       kimi-k3.1/ gpt-6/ gpt-6.2/ minimax-m4/ glm-5.4/   the same layout, written to each vendor's guidance
       gemini-4/                 only the files that differ from gpt-6.2/, and its own guide.md; serves agy
@@ -257,7 +257,7 @@ The requirements have the same files and paths as a family, except `root-core.ts
 
 `families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` and `gemini-4`. `claude-5.6` inherits from `claude-5.5` and `gemini-4` from `gpt-6.2` (`FAMILY_BASES`), so their folders have only what differs.
 
-A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The two markers `<!-- materiality -->` and `<!-- design-core -->` stay until the build replaces them with shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
+A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The marker `<!-- materiality -->` stays until the build replaces it with the shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
 
 ### Review skill discovery
 

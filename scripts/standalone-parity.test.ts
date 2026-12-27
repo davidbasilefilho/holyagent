@@ -67,7 +67,7 @@ const shippedSkills = (shipped: ReadonlyArray<Shipped>) =>
   ].toSorted()
 // A file one family's skill ships and the others lack on purpose: the capture script is on trial in
 // the family the design benchmark measures, and reaches the others when a round shows it pays.
-const FAMILY_FILES: ReadonlyArray<string> = ["web-design/scripts/capture.mjs"]
+const FAMILY_FILES: ReadonlyArray<string> = ["gui-design/scripts/capture.mjs"]
 const shippedPaths = (shipped: ReadonlyArray<Shipped>) =>
   shipped
     .flatMap(({ files }) => files.map(({ path }) => path))

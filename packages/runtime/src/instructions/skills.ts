@@ -35,13 +35,6 @@ export const MATERIALITY_PATH = "shared/materiality.md"
 /** The line of an instruction source that a generator replaces with the materiality definition. */
 export const MATERIALITY_MARKER = "<!-- materiality -->"
 
-/**
- * The one source of the shared design core, relative to a family folder. A generator embeds its
- * text into each of the {@link DESIGN_SKILLS}, so every one of them is self-contained and the core
- * still has a single source. The core itself embeds the materiality definition first.
- */
-export const DESIGN_CORE_PATH = "design-core/core.md"
-
 /** The family file that holds the rules every role works by, relative to a family folder. */
 const RECORDS_PATH = "shared/records.md"
 
@@ -52,14 +45,11 @@ const RECORDS_PATH = "shared/records.md"
  */
 export const TEXT_HEADING = "## Text and consistency"
 
-/** The line of a design skill's source that a generator replaces with the shared design core. */
-export const DESIGN_CORE_MARKER = "<!-- design-core -->"
-
 /**
- * The instruction comments a generator keeps: the lines that mark where a generator embeds shared
+ * The instruction comments a generator keeps: the line that marks where a generator embeds shared
  * text. Every other HTML comment is a maintainer's note.
  */
-const MARKERS: ReadonlySet<string> = new Set([MATERIALITY_MARKER, DESIGN_CORE_MARKER])
+const MARKERS: ReadonlySet<string> = new Set([MATERIALITY_MARKER])
 
 // Code stays as written, so a `<!--` in a code span, a fenced block or an indented block never pairs
 // with a later `-->`. The alternatives are an indented code block (lines of four or more spaces or a
@@ -91,14 +81,14 @@ const isRemoved = (line: string | undefined) =>
 
 /**
  * The text with its maintainers' notes removed: every HTML comment in prose except the marker lines
- * of {@link MATERIALITY_MARKER} and {@link DESIGN_CORE_MARKER}. A source cites the guide point a
- * rule follows in such a comment, for the people who edit it; the comment says nothing to the model
- * that reads the generated text, so every family's generator strips it. Code is not prose, so a
- * comment inside an inline code span, a fenced code block or an indented code block stays. A
- * comment on a line of its own is removed with the line, and the blank line after the removed lines
- * goes too when the lines before them are blank or start the text, so the removal never leaves a
- * run of blank lines that was not there. A comment after text takes the spaces before it. Lines end
- * in LF or CRLF. Text without a comment is returned as it is.
+ * of {@link MATERIALITY_MARKER}. A source cites the guide point a rule follows in such a comment,
+ * for the people who edit it; the comment says nothing to the model that reads the generated text,
+ * so every family's generator strips it. Code is not prose, so a comment inside an inline code
+ * span, a fenced code block or an indented code block stays. A comment on a line of its own is
+ * removed with the line, and the blank line after the removed lines goes too when the lines before
+ * them are blank or start the text, so the removal never leaves a run of blank lines that was not
+ * there. A comment after text takes the spaces before it. Lines end in LF or CRLF. Text without a
+ * comment is returned as it is.
  */
 export const stripCitations = (text: string): string => {
   const marked = text.replace(
@@ -176,13 +166,8 @@ export const forVariant = (
   return Effect.succeed(output)
 }
 
-/** The platform design skills, which carry the shared design core. */
-export const DESIGN_SKILLS: ReadonlyArray<string> = [
-  "web-design",
-  "mobile-design",
-  "desktop-design",
-  "tui-design",
-]
+/** The design skills: what every interface shares, then the two kinds of platform. */
+export const DESIGN_SKILLS: ReadonlyArray<string> = ["common-design", "gui-design", "tui-design"]
 
 /** The folder of a family that holds its skills, relative to the family folder. */
 export const SKILLS_PATH = "skills"
@@ -211,33 +196,6 @@ export const embedMateriality = (
   )
 }
 
-/** Replace a required single marker with its shared section. Missing or duplicate markers fail. */
-const withSection = (text: string, marker: string, section: string, source: string) => {
-  const lines = text.split("\n")
-  const at = lines.indexOf(marker)
-  if (at === -1 || lines.indexOf(marker, at + 1) !== -1)
-    return sourceProblem(source, `must hold the line ${marker} exactly once`)
-  return Effect.succeed([...lines.slice(0, at), section.trim(), ...lines.slice(at + 1)].join("\n"))
-}
-
-/**
- * A skill's generated body, from its path below the skills folder. A design skill gets the shared
- * core; any other skill holding the marker line fails, because the marker would ship as literal
- * text with no core.
- */
-export const skillBody = (
-  path: string,
-  text: string,
-  core: string,
-  source: string,
-): Effect.Effect<string, InstructionsError> => {
-  if (DESIGN_SKILLS.includes(path.split("/")[0] ?? ""))
-    return withSection(text, DESIGN_CORE_MARKER, core, source)
-  if (text.split("\n").includes(DESIGN_CORE_MARKER))
-    return sourceProblem(source, `holds ${DESIGN_CORE_MARKER} but is not listed in DESIGN_SKILLS`)
-  return Effect.succeed(text)
-}
-
 /**
  * Puts a note into Markdown that starts with frontmatter as a YAML comment on the line after the
  * opening `---`, so the body, which is the prompt, stays as it was.
@@ -255,14 +213,14 @@ export interface SkillFile {
 
 /**
  * The files below a family's `skills/` folder, inherited ones included, in path order, ready to
- * write below a harness's skills folder. Each `SKILL.md` gets the materiality definition and, for a
- * design skill, the shared design core. `note(source)` uses the file's path from the repository
- * root and becomes a frontmatter comment after {@link stripCitations} drops maintainer notes. The
- * `variant` picks the HolyAgent copy (the default) or the standalone copy (see {@link forVariant}).
- * Other Markdown files, such as a skill's `references/`, get the same variant and citation handling
- * without a catalog description or note; a script gets the note as its first line; every other file
- * is carried as it is, except dotfiles and symbolic links. `root` is the folder of the family
- * folders. A failed read or an invalid marker is an `InstructionsError`.
+ * write below a harness's skills folder. A `SKILL.md` with the marker line gets the materiality
+ * definition. `note(source)` uses the file's path from the repository root and becomes a
+ * frontmatter comment after {@link stripCitations} drops maintainer notes. The `variant` picks the
+ * HolyAgent copy (the default) or the standalone copy (see {@link forVariant}). Other Markdown
+ * files, such as a skill's `references/`, get the same variant and citation handling without a
+ * catalog description or note; a script gets the note as its first line; every other file is
+ * carried as it is, except dotfiles and symbolic links. `root` is the folder of the family folders.
+ * A failed read or an invalid marker is an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -281,11 +239,6 @@ export const skillFiles = (
           new InstructionsError({ path: instructionsFile(family, path, root), cause }),
       })
     const materiality = yield* read(MATERIALITY_PATH)
-    const core = yield* embedMateriality(
-      yield* read(DESIGN_CORE_PATH),
-      materiality,
-      instructionsFile(family, DESIGN_CORE_PATH, root),
-    )
     const files = yield* listFamily(family, SKILLS_PATH, root, { plain: true })
     return yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
@@ -300,12 +253,7 @@ export const skillFiles = (
           }
         if (path.endsWith(".mjs")) return { path, content: `// ${note(source)}\n${text}` }
         if (!path.endsWith("SKILL.md")) return { path, content: text }
-        const body = yield* skillBody(
-          path,
-          yield* embedMateriality(text, materiality, source),
-          core,
-          source,
-        )
+        const body = yield* embedMateriality(text, materiality, source)
         const prose = stripCitations(yield* forVariant(body, variant, source))
         return {
           path,
@@ -409,21 +357,15 @@ export const OWNED_SKILLS: ReadonlyArray<{
     kinds: [],
   },
   {
-    name: "web-design",
+    name: "common-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a website or web app",
+    when: "the work builds, changes or reviews any interface, together with the skill of its platform",
     kinds: [],
   },
   {
-    name: "mobile-design",
+    name: "gui-design",
     standalone: "design",
-    when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    kinds: [],
-  },
-  {
-    name: "desktop-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+    when: "the work builds, changes or reviews a website, a web app, a desktop app or a phone or tablet app",
     kinds: [],
   },
   {
@@ -521,10 +463,11 @@ export const checkStandaloneSkills = (
 
 /**
  * The standalone skills whose work leaves text that people read: an interface, a commit, a pull
- * request, a report or an instruction. `dev-server` writes none.
+ * request, a report or an instruction. `dev-server` writes none, and a platform's design skill
+ * opens with `common-design`.
  */
 export const WRITING_SKILLS: ReadonlyArray<string> = [
-  ...DESIGN_SKILLS,
+  "common-design",
   "delivery",
   "hillclimb",
   "instruction-writing",

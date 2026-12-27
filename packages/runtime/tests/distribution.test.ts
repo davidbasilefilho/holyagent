@@ -145,17 +145,17 @@ describe("a built output that drifts from its sources fails the check", () => {
       await Effect.runPromise(verifyClaudeDistribution(root))
       const dist = join(root, CLAUDE_DIST, "holyagent")
       await rm(join(dist, "skills/state-mode/SKILL.md"))
-      await mkdir(join(dist, "guidance/claude-5.5/web-design"), { recursive: true })
+      await mkdir(join(dist, "guidance/claude-5.5/tui-design"), { recursive: true })
       await rename(
-        join(dist, "skills/web-design/SKILL.md"),
-        join(dist, "guidance/claude-5.5/web-design/SKILL.md"),
+        join(dist, "skills/tui-design/SKILL.md"),
+        join(dist, "guidance/claude-5.5/tui-design/SKILL.md"),
       )
       await Bun.write(join(dist, "skills/retired-skill/SKILL.md"), "old")
       expect(await problemsOf(verifyClaudeDistribution(root))).toEqual([
         "left over: holyagent/skills/retired-skill/SKILL.md",
-        "misplaced: holyagent/guidance/claude-5.5/web-design/SKILL.md (a copy of web-design/SKILL.md)",
+        "misplaced: holyagent/guidance/claude-5.5/tui-design/SKILL.md (a copy of tui-design/SKILL.md)",
         "missing: holyagent/skills/state-mode/SKILL.md",
-        "missing: holyagent/skills/web-design/SKILL.md",
+        "missing: holyagent/skills/tui-design/SKILL.md",
       ])
     } finally {
       await rm(root, { recursive: true, force: true })

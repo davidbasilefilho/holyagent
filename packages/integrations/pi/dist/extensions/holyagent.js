@@ -39305,8 +39305,7 @@ class InstructionsError extends TaggedError2("InstructionsError") {
 }
 
 var MATERIALITY_MARKER = "<!-- materiality -->";
-var DESIGN_CORE_MARKER = "<!-- design-core -->";
-var MARKERS = new Set([MATERIALITY_MARKER, DESIGN_CORE_MARKER]);
+var MARKERS = new Set([MATERIALITY_MARKER]);
 var LIST_ITEM_START = String.raw`\n[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?(?:\n|$))`;
 var CODE_OR_COMMENT = new RegExp([
   String.raw`(?:(?<![\s\S])|(?<=\n[ \t]*\r?\n))(?: {4}|\t)[ \t]*[^\s][^\n]*(?:\n(?:[ \t]*\r?\n)*(?: {4}|\t)[ \t]*[^\s][^\n]*)*`,
@@ -39345,12 +39344,6 @@ var stripCitations = (text) => {
   return kept.join(`
 `);
 };
-var DESIGN_SKILLS = [
-  "web-design",
-  "mobile-design",
-  "desktop-design",
-  "tui-design"
-];
 var OWNED_SKILLS = [
   {
     name: "catch-up",
@@ -39397,21 +39390,15 @@ var OWNED_SKILLS = [
     kinds: []
   },
   {
-    name: "web-design",
+    name: "common-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a website or web app",
+    when: "the work builds, changes or reviews any interface, together with the skill of its platform",
     kinds: []
   },
   {
-    name: "mobile-design",
+    name: "gui-design",
     standalone: "design",
-    when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    kinds: []
-  },
-  {
-    name: "desktop-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+    when: "the work builds, changes or reviews a website, a web app, a desktop app or a phone or tablet app",
     kinds: []
   },
   {
@@ -39422,12 +39409,6 @@ var OWNED_SKILLS = [
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
-var WRITING_SKILLS = [
-  ...DESIGN_SKILLS,
-  "delivery",
-  "hillclimb",
-  "instruction-writing"
-];
 
 import { sep as sep6 } from "node:path";
 var PI_ROOT_PLACEHOLDER = "${HOLYAGENT_PI_ROOT}";
@@ -39561,7 +39542,7 @@ Before changing anything, load \`hillclimb\` when what counts is how much better
 
 ## Visual work
 
-Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the platform design skill: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
+Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the design skills, \`common-design\` with \`gui-design\` or, for a terminal, \`tui-design\`: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
 `;
 
 var task_list_default = `## Task list and messages
@@ -39788,7 +39769,7 @@ When a skill's line makes you pause or conflicts with a rule here, say which \`S
 
 ## Visual work
 
-Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the platform design skill: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
+Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the design skills, \`common-design\` with \`gui-design\` or, for a terminal, \`tui-design\`: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
 `;
 
 var task_list_default2 = `## Task list and messages
@@ -40023,7 +40004,7 @@ When a skill's line makes you pause or conflicts with a rule here, say which \`S
 
 ## Visual work
 
-Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the platform design skill: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
+Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the design skills, \`common-design\` with \`gui-design\` or, for a terminal, \`tui-design\`: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
 `;
 
 var task_list_default3 = `## Task list and messages
@@ -40268,7 +40249,7 @@ Before changing anything, load \`hillclimb\` when what counts is how much better
 
 ## Visual work
 
-Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the platform design skill: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
+Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the design skills, \`common-design\` with \`gui-design\` or, for a terminal, \`tui-design\`: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
 `;
 
 var task_list_default4 = `## Task list and messages
@@ -40497,7 +40478,7 @@ Before changing anything, load \`hillclimb\` when what counts is how much better
 
 ## Visual work
 
-Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the platform design skill: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
+Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent \`dev-server\` skill and the design skills, \`common-design\` with \`gui-design\` or, for a terminal, \`tui-design\`: \`dev-server\` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
 `;
 
 var task_list_default5 = `## Task list and messages

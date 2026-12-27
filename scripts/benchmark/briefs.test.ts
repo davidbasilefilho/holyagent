@@ -320,7 +320,7 @@ describe("the neutral step's isolation", () => {
     for (const loaded of [
       { ...NEUTRAL_LOADED, plugins: ["holyagent"] },
       { ...NEUTRAL_LOADED, plugins: ["frontend-design"] },
-      { ...NEUTRAL_LOADED, skills: ["holyagent:web-design"] },
+      { ...NEUTRAL_LOADED, skills: ["holyagent:gui-design"] },
       { ...NEUTRAL_LOADED, skills: ["frontend-design:frontend-design"] },
       { ...NEUTRAL_LOADED, agents: ["holyagent:reviewer"] },
       { ...NEUTRAL_LOADED, builtin: ["holyagent"] },

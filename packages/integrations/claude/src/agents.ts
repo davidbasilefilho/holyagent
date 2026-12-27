@@ -394,18 +394,18 @@ const sharedOf = async (family: Family): Promise<Shared> => {
 }
 
 /**
- * Where a base agent finds the platform design skill for a change that renders, for the few briefs
- * that name no design file: a visual brief names it in its criteria and the method files repeat it.
- * The light writer gets no such line, since specified mechanical work judges no design.
+ * Where a base agent finds the design skills for a change that renders, for the few briefs that
+ * name no design file: a visual brief names it in its criteria and the method files repeat it. The
+ * light writer gets no such line, since specified mechanical work judges no design.
  */
 const designSkills = (
   { kind, tier }: BaseAgent,
   { reference }: SkillAccess,
 ): ReadonlyArray<string> => {
   if (kind === "reader" || (kind === "writer" && tier === "light")) return []
-  const skills = DESIGN_SKILLS.map(reference).join(", ")
+  const [common = "", ...platforms] = DESIGN_SKILLS.map(reference)
   return [
-    `- ${kind === "inspector" ? "you judge" : "your change alters"} what an interface renders and the brief names no design file: the one skill of that platform among ${skills}`,
+    `- ${kind === "inspector" ? "you judge" : "your change alters"} what an interface renders and the brief names no design file: ${common} together with ${platforms.join(" or, for a terminal, ")}`,
   ]
 }
 

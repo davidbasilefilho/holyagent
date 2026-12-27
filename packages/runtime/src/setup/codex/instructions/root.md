@@ -301,7 +301,7 @@ When a skill's line makes you pause or conflicts with a rule here, say which `SK
 
 ## Visual work
 
-Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill and the platform design skill: `dev-server` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
+Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill and the design skills, `common-design` with `gui-design` or, for a terminal, `tui-design`: `dev-server` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.
 
 ## In T3 Code
 

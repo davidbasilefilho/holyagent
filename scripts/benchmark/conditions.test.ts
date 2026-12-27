@@ -149,7 +149,7 @@ describe("condition isolation", () => {
       expect(
         isolationViolations(
           condition,
-          loaded({ skills: ["holyagent:web-design"], plugins: ["holyagent"] }),
+          loaded({ skills: ["holyagent:gui-design"], plugins: ["holyagent"] }),
         ),
       ).toEqual([])
       expect(

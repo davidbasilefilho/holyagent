@@ -162,6 +162,6 @@ User and third-party skills remain available.
 Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
 - you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: `holyagent:hillclimb`
 - writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs): `holyagent:instruction-writing`
-- your change alters what an interface renders and the brief names no design file: the one skill of that platform among `holyagent:web-design`, `holyagent:mobile-design`, `holyagent:desktop-design`, `holyagent:tui-design`
+- your change alters what an interface renders and the brief names no design file: `holyagent:common-design` together with `holyagent:gui-design` or, for a terminal, `holyagent:tui-design`
 
 When your work turns on a library fact that may have changed, read `${CLAUDE_PLUGIN_ROOT}/skills/methods/references/library-documentation.md` before relying on it.

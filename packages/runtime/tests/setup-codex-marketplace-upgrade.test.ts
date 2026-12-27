@@ -565,15 +565,29 @@ test.each(["current", "0.5.1", "two-category", "dev-build", "three-skill", "prev
       const old = await profile(root, "previous profile")
       await old.apply()
       if (catalog === "0.5.1") {
-        // The release that still had the skills `delivery` replaced.
+        // The release that still had the skills `delivery` and `gui-design` replaced.
         const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
           files: Record<string, string>
         }
-        for (const plugin of ["holyagent", "delivery"]) {
+        const changes = [
+          { added: ["delivery"], dropped: ["babysit", "version-control"], plugin: "delivery" },
+          {
+            added: ["common-design", "gui-design"],
+            dropped: ["desktop-design", "mobile-design", "web-design"],
+            plugin: "design",
+          },
+        ]
+        for (const { added, dropped, plugin } of changes.flatMap((change) => [
+          change,
+          { ...change, plugin: "holyagent" },
+        ])) {
           const skills = join(CODEX_STARTUP_MARKETPLACE, "plugins", plugin, "skills")
-          await rm(join(old.home, skills, "delivery"), { recursive: true })
-          delete receipt.files[join(skills, "delivery", "SKILL.md")]
-          for (const name of ["babysit", "version-control"]) {
+          for (const name of added) {
+            await rm(join(old.home, skills, name), { recursive: true })
+            for (const path of Object.keys(receipt.files))
+              if (path.startsWith(`${join(skills, name)}${sep}`)) delete receipt.files[path]
+          }
+          for (const name of dropped) {
             const path = join(skills, name, "SKILL.md")
             await Bun.write(join(old.home, path), "earlier\n")
             receipt.files[path] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")

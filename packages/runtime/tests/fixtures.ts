@@ -142,6 +142,9 @@ export const HILLCLIMB_REFERENCES = [
  */
 export const ORCHESTRATION_REFERENCES = ["council", "workflow-scripts"]
 
+/** The platforms the `gui-design` skill has a reference for. */
+export const GUI_REFERENCES = ["desktop", "mobile", "web"]
+
 /** The reference files of `methods`, which hold how each kind of Assignment is done well. */
 export const METHODS_REFERENCES = [
   "changes",

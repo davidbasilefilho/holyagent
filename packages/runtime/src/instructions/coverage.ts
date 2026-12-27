@@ -21,28 +21,28 @@ export type Coverage =
 const EXISTING_COVERAGE = {
   "claude-5.5": {
     "R-DESIGN-QUALITY": {
-      section: "design-core/core.md",
-      phrase: "fluid component and route animation",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the axis in every finding, so the next pass knows what to change",
     },
     "R-DESIGN-AUDIT": {
-      section: "design-core/core.md",
-      phrase: "name the component and state",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the component and state behind each finding",
     },
     "R-DESIGN-SIGNATURE": {
-      section: "design-core/core.md",
-      phrase: "recurring detail that belongs",
+      section: "skills/common-design/SKILL.md",
+      phrase: "one or two focal points or one recurring detail that belongs to the subject",
     },
     "R-DESIGN-DEPENDENCIES": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "after layout and states are stable",
     },
     "R-DESIGN-SCALE": {
-      section: "design-core/core.md",
-      phrase: "A local change to an existing design needs no plan",
+      section: "skills/common-design/SKILL.md",
+      phrase: "local change to an existing design needs no",
     },
     "R-DESIGN-RECORD": {
-      section: "design-core/core.md",
-      phrase: "Create one only when the brief or the project's conventions ask for it",
+      section: "skills/common-design/SKILL.md",
+      phrase: "create one only when the brief or the project asks for it",
     },
     "R-SKILLS": {
       section: "skills/dev-server/SKILL.md",
@@ -340,7 +340,8 @@ const EXISTING_COVERAGE = {
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file first, then build and inspect against its checklist and capture list",
+      phrase:
+        "read those files first, then build and inspect against their checklist and capture list",
     },
 
     "R-CACHE-STATIC": {
@@ -373,28 +374,28 @@ const EXISTING_COVERAGE = {
   },
   "kimi-k3.1": {
     "R-DESIGN-QUALITY": {
-      section: "design-core/core.md",
-      phrase: "fluid component and route animation",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the axis in every finding, so the next pass knows what to change",
     },
     "R-DESIGN-AUDIT": {
-      section: "design-core/core.md",
-      phrase: "choose the scope from",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the component and state behind each finding",
     },
     "R-DESIGN-SIGNATURE": {
-      section: "design-core/core.md",
-      phrase: "repeated detail drawn",
+      section: "skills/common-design/SKILL.md",
+      phrase: "one or two focal points or one recurring detail that belongs to the subject",
     },
     "R-DESIGN-DEPENDENCIES": {
-      section: "design-core/core.md",
-      phrase: "stabilize layout and states before tuning motion",
+      section: "skills/common-design/SKILL.md",
+      phrase: "after layout and states are stable",
     },
     "R-DESIGN-SCALE": {
-      section: "design-core/core.md",
-      phrase: "a local change to an existing design needs none",
+      section: "skills/common-design/SKILL.md",
+      phrase: "local change to an existing design needs no",
     },
     "R-DESIGN-RECORD": {
-      section: "design-core/core.md",
-      phrase: "Create one only when the brief or the project's conventions ask for it",
+      section: "skills/common-design/SKILL.md",
+      phrase: "create one only when the brief or the project asks for it",
     },
     "R-SKILLS": {
       section: "skills/dev-server/SKILL.md",
@@ -698,7 +699,8 @@ const EXISTING_COVERAGE = {
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file first, then build and inspect against its checklist and capture list",
+      phrase:
+        "read those files first, then build and inspect against their checklist and capture list",
     },
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
@@ -731,28 +733,28 @@ const EXISTING_COVERAGE = {
   },
   "gpt-6": {
     "R-DESIGN-QUALITY": {
-      section: "design-core/core.md",
-      phrase: "fluid component and route animation",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the axis in every finding, so the next pass knows what to change",
     },
     "R-DESIGN-AUDIT": {
-      section: "design-core/core.md",
-      phrase: "Name the component and state",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the component and state behind each finding",
     },
     "R-DESIGN-SIGNATURE": {
-      section: "design-core/core.md",
-      phrase: "surrounding chrome supporting",
+      section: "skills/common-design/SKILL.md",
+      phrase: "one or two focal points or one recurring detail that belongs to the subject",
     },
     "R-DESIGN-DEPENDENCIES": {
-      section: "design-core/core.md",
-      phrase: "motion follows stable layout and states",
+      section: "skills/common-design/SKILL.md",
+      phrase: "after layout and states are stable",
     },
     "R-DESIGN-SCALE": {
-      section: "design-core/core.md",
-      phrase: "a local change to an existing design needs none",
+      section: "skills/common-design/SKILL.md",
+      phrase: "local change to an existing design needs no",
     },
     "R-DESIGN-RECORD": {
-      section: "design-core/core.md",
-      phrase: "Create one only when the brief or the project's conventions ask for it",
+      section: "skills/common-design/SKILL.md",
+      phrase: "create one only when the brief or the project asks for it",
     },
     "R-SKILLS": {
       section: "skills/dev-server/SKILL.md",
@@ -1056,7 +1058,8 @@ const EXISTING_COVERAGE = {
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file first, then build and inspect against its checklist and capture list",
+      phrase:
+        "read those files first, then build and inspect against their checklist and capture list",
     },
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
@@ -1279,149 +1282,150 @@ const CONSOLIDATED = {
 } as const satisfies Record<string, Coverage>
 
 /**
- * The design core's named quality axes, the mobile touch-target figure and the hillclimb rules that
- * judge and expand them.
+ * The shared design skill's named quality axes, the mobile touch-target figure and the hillclimb
+ * rules that judge and expand them.
  */
 const QUALITY_AXES_COVERAGE = {
   "R-DESIGN-BOXES": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "not the default way to lay out an interface",
   },
   "R-DESIGN-REGION": {
-    section: "design-core/core.md",
-    phrase: "a region that goes on past its edge shows it",
+    section: "skills/common-design/SKILL.md",
+    phrase: "A region that goes on past its edge shows it",
   },
   "R-DESIGN-WEIGHT": {
-    section: "design-core/core.md",
-    phrase: "enough weight to read as solid",
+    section: "skills/common-design/SKILL.md",
+    phrase: "Text and drawn lines read as solid",
   },
   "R-DESIGN-MOTION-LAYOUT": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "what stays slides to its new place",
   },
   "R-DESIGN-COMPOSITION": {
-    section: "design-core/core.md",
-    phrase: "visual weight spread across the view on purpose",
+    section: "skills/common-design/SKILL.md",
+    phrase: "a reading order that follows the task, and visual weight spread on purpose",
   },
   "R-DESIGN-REACTIVE": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "rolls back with an inline error and a way to retry",
   },
   "R-DESIGN-ACCESS": {
-    section: "design-core/core.md",
-    phrase: "by pointer alone where the platform has one, and with a screen reader",
+    section: "skills/common-design/SKILL.md",
+    phrase: "by pointer alone where there is one, and with a screen reader",
   },
   "R-DESIGN-MOTION-ORIGIN": {
-    section: "design-core/core.md",
-    phrase: "Transitions are origin-aware",
+    section: "skills/common-design/SKILL.md",
+    phrase: "what opens from a trigger grows from it and returns to it",
   },
   "R-DESIGN-MOTION-EXIT": {
-    section: "design-core/core.md",
-    phrase: "Every enter has a matching exit",
+    section: "skills/common-design/SKILL.md",
+    phrase: "every enter has a matching exit that suits the element",
   },
   "R-DESIGN-MOTION-RESIZE": {
-    section: "design-core/core.md",
-    phrase: "lay the content out once at its final size, and reveal it as the element grows",
+    section: "skills/common-design/SKILL.md",
+    phrase: "a resize is animated with the content laid out once at its final size and revealed",
   },
   "R-DESIGN-MOTION-SPRING": {
-    section: "design-core/core.md",
-    phrase: "arrives with a light spring",
+    section: "skills/common-design/SKILL.md",
+    phrase: "settles with a light spring",
   },
   "R-DESIGN-MOTION-PRINCIPLES": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "a vocabulary, not a checklist",
   },
   "R-DESIGN-WORK-OBJECT": {
-    section: "design-core/core.md",
-    phrase: "is the largest element at its real readable scale",
+    section: "skills/common-design/SKILL.md",
+    phrase: "is the largest element, at its real readable scale",
   },
   "R-DESIGN-COLUMNS": {
-    section: "design-core/core.md",
-    phrase: "stays in view while that area scrolls and shares its top edge",
+    section: "skills/common-design/SKILL.md",
+    phrase:
+      "A side column is no taller than the area it serves and stays in view while that area scrolls",
   },
   "R-DESIGN-PRIMARY-ACTION": {
-    section: "design-core/core.md",
-    phrase: "One primary action per view",
+    section: "skills/common-design/SKILL.md",
+    phrase: "**One primary action** per view",
   },
   "R-DESIGN-SUMMARY-AGREES": {
-    section: "design-core/core.md",
-    phrase: "A summary count or total agrees with what the view shows",
+    section: "skills/common-design/SKILL.md",
+    phrase: "A count or total agrees with what the view shows",
   },
   "R-DESIGN-DIALOG-FIT": {
-    section: "design-core/core.md",
-    phrase: "Controls fit inside whatever holds them",
+    section: "skills/common-design/SKILL.md",
+    phrase: "controls fit inside what holds them at every width",
   },
   "R-DESIGN-MARKER-CLEAR": {
-    section: "design-core/core.md",
-    phrase: "Nothing laid over the content",
+    section: "skills/common-design/SKILL.md",
+    phrase: "A badge covers no label",
   },
   "R-DESIGN-ONE-COMPONENT": {
-    section: "design-core/core.md",
-    phrase: "and any other) share one component and one style",
+    section: "skills/common-design/SKILL.md",
+    phrase: "of one kind share one component and one style",
   },
   "R-DESIGN-STATES": {
-    section: "design-core/core.md",
-    phrase: "report every element whose captures match",
+    section: "skills/common-design/SKILL.md",
+    phrase: "report every one whose captures match",
   },
   "R-DESIGN-OVERVIEW": {
-    section: "design-core/core.md",
-    phrase: "gives the count and the next item instead of a control for every item",
+    section: "skills/common-design/SKILL.md",
+    phrase: "An overview gives the count and the next item",
   },
   "R-DESIGN-TYPE-ROLES": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "display, section heading, body and label differ clearly in size or weight",
   },
   "R-DESIGN-ICONS": {
-    section: "design-core/core.md",
-    phrase: "one icon per meaning, used the same way everywhere",
+    section: "skills/common-design/SKILL.md",
+    phrase: "One icon has one meaning everywhere",
   },
   "R-DESIGN-AFFORDANCE": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "only what acts looks like a button",
   },
   "R-DESIGN-ONE-SCALE": {
-    section: "design-core/core.md",
-    phrase: "one value shows on one scale, never two at once",
+    section: "skills/common-design/SKILL.md",
+    phrase: "One value shows on one scale",
   },
   "R-DESIGN-ACCENT": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "every accent comes from the palette and means one thing",
   },
   "R-DESIGN-INFER": {
-    section: "design-core/core.md",
-    phrase: "the gesture decides the target",
+    section: "skills/common-design/SKILL.md",
+    phrase: "selects it, with no mode to pick first",
   },
   "R-DESIGN-SELF-EXPLAINING": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "at most one short hint where a gesture starts",
   },
   "R-DESIGN-FOLLOWS-USE": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "a required sequence cannot be skipped",
   },
   "R-DESIGN-CRITIQUE": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "with each popover, menu, sheet and dialog open",
   },
   "R-DESIGN-STABLE": {
-    section: "design-core/core.md",
-    phrase: "overlays the content, anchors to what it acts on or opens into space reserved for it",
+    section: "skills/common-design/SKILL.md",
+    phrase: "overlays the content or opens in space kept for it",
   },
   "R-DESIGN-REACH": {
-    section: "design-core/core.md",
-    phrase: "a time-based view opens at the relevant time, usually now, with content in view",
+    section: "skills/common-design/SKILL.md",
+    phrase: "a view of time opens at the relevant time, usually now",
   },
   "R-DESIGN-LABEL-IN-NAME": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "a name that contains its visible label",
   },
   "R-DESIGN-PASSES": {
-    section: "design-core/core.md",
-    phrase: "recapture only what those fixes can affect",
+    section: "skills/common-design/SKILL.md",
+    phrase: "Recapture only what the repairs can affect",
   },
   "R-MOBILE-TARGET-SIZE": {
-    section: "skills/mobile-design/SKILL.md",
-    phrase: "with the hit area grown around the drawing rather than the drawing enlarged",
+    section: "skills/gui-design/references/mobile.md",
+    phrase: "with the hit area grown around the drawing",
   },
   "R-HILLCLIMB-QUALITIES": {
     section: HILLCLIMB,
@@ -1445,13 +1449,9 @@ const QUALITY_AXES_COVERAGE = {
   },
 } as const satisfies Record<string, Coverage>
 
-/**
- * The web-design skill's rules for defects that a render shows, worded the same way in every family
- * except for the capture items, which the Claude text sets in a sentence and the other families in
- * a list.
- */
-const webDesign = (family: Family): Record<string, Coverage> => {
-  const section = "skills/web-design/SKILL.md"
+/** The web rules for defects that a render shows, worded the same way in every family. */
+const WEB_DESIGN = (() => {
+  const section = "skills/gui-design/references/web.md"
   return {
     "R-WEB-BRIEF-FEATURES": {
       section,
@@ -1469,15 +1469,15 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     },
     "R-WEB-DESKTOP-WIDTH": {
       section,
-      phrase: "measure the main content's width against the viewport",
+      phrase: "measure the main content's width and where it ends",
     },
     "R-WEB-DESKTOP-FILL": {
       section,
-      phrase: "the work also fills the viewport's height",
+      phrase: "fills the height, with no large empty band",
     },
     "R-WEB-DESKTOP-LAYOUT": {
-      section: "skills/web-design/SKILL.md",
-      phrase: "Give the desktop a layout of its own",
+      section: "skills/gui-design/references/web.md",
+      phrase: "The desktop has a layout of its own, not the phone's stretched",
     },
     "R-WEB-SYSTEM-CHARACTER": {
       section,
@@ -1485,7 +1485,7 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     },
     "R-WEB-ROUTE-ENTRY": {
       section,
-      phrase: "A page or route has a short entry transition when it loads or the route changes",
+      phrase: "has a short entry when the page loads or a route brings in a new main view",
     },
     "R-WEB-KEYBOARD-DRAG": {
       section,
@@ -1494,67 +1494,51 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     },
     "R-WEB-TARGET-SIZE": {
       section,
-      phrase: "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
+      phrase: "Pointer targets are at least 24 by 24 px, shapes on charts and dials included",
     },
     "R-WEB-TOUCH-TARGET": {
       section,
       phrase:
-        "where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
+        "at least 44 by 44 px where touch is the input (any phone width, or a coarse pointer)",
     },
     "R-WEB-CAPTURE-FRAMES": {
       section,
-      phrase:
-        family === "claude-5.5"
-          ? "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame"
-          : "- a phone capture mid-scroll with the fixed chrome in place;",
+      phrase: "a phone capture mid-scroll with the fixed chrome in place",
     },
-  }
-}
+  } as const satisfies Record<string, Coverage>
+})()
 
 /**
- * The design skills' UI and UX rules, worded the same way in every family: the UX scope, the
- * control states, alignment, the direct toggle, the context menu and the one-step action of each
- * platform skill that has them, with the capture frames that show them.
+ * The UI and UX rules every family's design skills word the same way: the scope they share, and the
+ * alignment, control states, context menu and captures of each kind of interface.
  */
 const DESIGN_UX = (() => {
-  const skill = (name: string, phrase: string): Coverage => ({
-    section: `skills/${name}-design/SKILL.md`,
-    phrase,
-  })
-  const scope = "covers UX (task flow, friction and steps) as well as UI"
-  const states = "drawn inside the control's bounds"
-  const shared = "wherever elements share an edge or a baseline"
-  const oneStep = "sits where it is used and takes one step"
-  const pointer = "opens the same actions at the pointer"
+  const skill = (path: string, phrase: string): Coverage => ({ section: `skills/${path}`, phrase })
+  const common = (phrase: string) => skill("common-design/SKILL.md", phrase)
+  const gui = (phrase: string) => skill("gui-design/SKILL.md", phrase)
+  const reference = (platform: string, phrase: string) =>
+    skill(`gui-design/references/${platform}.md`, phrase)
+  const tui = (phrase: string) => skill("tui-design/SKILL.md", phrase)
   return {
-    "R-WEB-UX-SCOPE": skill("web", scope),
-    "R-WEB-CONTROL-STATES": skill("web", states),
-    "R-WEB-ALIGNMENT": skill("web", shared),
-    "R-WEB-DIRECT-TOGGLE": skill("web", "changes state directly on each press"),
-    "R-WEB-CONTEXT-MENU": skill("web", pointer),
-    "R-WEB-ONE-STEP": skill("web", oneStep),
-    "R-WEB-BUILD-TIME": skill(
+    "R-COMMON-DESIGN": common("Load it with `gui-design` for a web, desktop or mobile interface"),
+    "R-DESIGN-UX-SCOPE": common("(its flow, friction and steps) as much as the look"),
+    "R-DESIGN-DIRECT-TOGGLE": common("changes on each press and shows the new state on itself"),
+    "R-DESIGN-ONE-STEP": common("a frequent action takes one step"),
+    "R-GUI-PLATFORM": gui("Read the reference of the platform you work on and no other"),
+    "R-GUI-ALIGNMENT": gui("wherever elements share an edge, a baseline or a center"),
+    "R-GUI-CONTROL-STATES": gui("inside the control's bounds"),
+    "R-GUI-CONTEXT-MENU": gui("opens the same actions at the pointer"),
+    "R-GUI-CAPTURE-FRAMES": gui("a control with few states before and after one press"),
+    "R-WEB-BUILD-TIME": reference(
       "web",
       "works out in the browser, after it loads, whatever depends on the visit",
     ),
-    "R-DESKTOP-UX-SCOPE": skill("desktop", scope),
-    "R-DESKTOP-CONTROL-STATES": skill("desktop", states),
-    "R-DESKTOP-ALIGNMENT": skill("desktop", shared),
-    "R-DESKTOP-DIRECT-TOGGLE": skill("desktop", "changes state directly on each activation"),
-    "R-DESKTOP-CONTEXT-MENU": skill("desktop", pointer),
-    "R-DESKTOP-ONE-STEP": skill("desktop", oneStep),
-    "R-DESKTOP-CAPTURE-FRAMES": skill("desktop", "before and after one activation"),
-    "R-MOBILE-UX-SCOPE": skill("mobile", scope),
-    "R-MOBILE-ALIGNMENT": skill("mobile", shared),
-    "R-MOBILE-DIRECT-TOGGLE": skill("mobile", "changes state directly on each tap"),
-    "R-MOBILE-CONTEXT-MENU": skill("mobile", "anchored at the pressed item"),
-    "R-MOBILE-ONE-STEP": skill("mobile", oneStep),
-    "R-MOBILE-CAPTURE-FRAMES": skill("mobile", "before and after one tap"),
-    "R-TUI-UX-SCOPE": skill("tui", scope),
-    "R-TUI-ALIGNMENT": skill("tui", "along every edge that elements share"),
-    "R-TUI-DIRECT-TOGGLE": skill("tui", "changes state directly on each press of its key"),
-    "R-TUI-ONE-STEP": skill("tui", "has its own key, shown in the key bar"),
-    "R-TUI-CAPTURE-FRAMES": skill("tui", "before and after one press of its key"),
+    "R-MOBILE-CAPTURE-FRAMES": reference("mobile", "a refresh in progress"),
+    "R-DESKTOP-CONVENTIONS": reference("desktop", "keep the native window chrome in every capture"),
+    "R-DESKTOP-CAPTURE-FRAMES": reference("desktop", "Add an inactive window"),
+    "R-TUI-ALIGNMENT": tui("along every edge that elements share"),
+    "R-TUI-ONE-STEP": tui("has its own key, shown in the key bar"),
+    "R-TUI-CAPTURE-FRAMES": tui("before and after one press of its key"),
   } as const satisfies Record<string, Coverage>
 })()
 
@@ -1779,15 +1763,15 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "concrete list of patterns to avoid in each of those briefs",
   },
   "R-DESIGN-AVOID": {
-    section: "design-core/core.md",
-    phrase: "concrete list of patterns to avoid, stated for this brief",
+    section: "skills/common-design/SKILL.md",
+    phrase: "concrete list of patterns to avoid for this brief",
   },
   "R-DESIGN-LOOK-AROUND": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "study a few real products that do the same job",
   },
   "R-DESIGN-TRIED": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "Note in the plan the directions this work already tried",
   },
   "R-STATE-DURABILITY": {
@@ -1891,7 +1875,7 @@ const REVISED: Readonly<
       phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
@@ -1999,7 +1983,7 @@ const REVISED: Readonly<
       phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
@@ -2097,7 +2081,7 @@ const REVISED: Readonly<
       phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
@@ -2199,7 +2183,7 @@ const REVISED: Readonly<
       phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
@@ -2900,7 +2884,7 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
   ...PI_NATIVE_TOOLS_CARRIED,
   ...LIBRARIAN_WEB["claude-5.5"],
   ...methodsAndTiers("claude-5.5"),
-  ...webDesign("claude-5.5"),
+  ...WEB_DESIGN,
   ...DESIGN_UX,
   ...reminder("claude-5.5"),
   ...SMALL_MACHINE_COVERAGE,
@@ -2933,7 +2917,7 @@ const GPT_6_2_COVERAGE: Readonly<Record<string, Coverage>> = {
   ...PI_NATIVE_TOOLS,
   ...LIBRARIAN_WEB["gpt-6.2"],
   ...methodsAndTiers("gpt-6.2"),
-  ...webDesign("gpt-6.2"),
+  ...WEB_DESIGN,
   ...DESIGN_UX,
   ...reminder("gpt-6.2"),
   ...SMALL_MACHINE_COVERAGE,
@@ -3026,7 +3010,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       phrase: "a reproduction that fails before the repair and passes after it",
     },
     "R-DESIGN-CRITIQUE": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "an entry for each axis the change can affect",
     },
     "R-CATCHUP-CONTINUE": {
@@ -3070,7 +3054,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["gpt-6"],
     ...methodsAndTiers("gpt-6"),
-    ...webDesign("gpt-6"),
+    ...WEB_DESIGN,
     ...DESIGN_UX,
     ...reminder("gpt-6"),
     ...SMALL_MACHINE_COVERAGE,
@@ -3123,7 +3107,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...methodsAndTiers("kimi-k3.1"),
-    ...webDesign("kimi-k3.1"),
+    ...WEB_DESIGN,
     ...DESIGN_UX,
     ...reminder("kimi-k3.1"),
     ...SMALL_MACHINE_COVERAGE,
@@ -3140,7 +3124,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...standaloneSkills("minimax-m4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("minimax-m4"),
-    ...webDesign("minimax-m4"),
+    ...WEB_DESIGN,
     ...DESIGN_UX,
     ...reminder("minimax-m4"),
     ...SMALL_MACHINE_COVERAGE,
@@ -3157,7 +3141,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...standaloneSkills("glm-5.4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("glm-5.4"),
-    ...webDesign("glm-5.4"),
+    ...WEB_DESIGN,
     ...DESIGN_UX,
     ...reminder("glm-5.4"),
     ...SMALL_MACHINE_COVERAGE,

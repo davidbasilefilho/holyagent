@@ -14,7 +14,7 @@ test("state-mode stays root-internal because it needs HolyAgent state", async ()
   expect(
     Object.fromEntries(categories.map(({ name, skills }) => [name, [...skills].toSorted()])),
   ).toEqual({
-    design: ["desktop-design", "dev-server", "mobile-design", "tui-design", "web-design"],
+    design: ["common-design", "dev-server", "gui-design", "tui-design"],
     iteration: ["hillclimb"],
     delivery: ["delivery"],
     prompting: ["instruction-writing"],

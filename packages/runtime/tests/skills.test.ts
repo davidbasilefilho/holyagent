@@ -6,12 +6,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { FAMILIES } from "../src/instructions/families.ts"
-import {
-  DESIGN_CORE_MARKER,
-  MATERIALITY_MARKER,
-  skillFiles,
-  stripCitations,
-} from "../src/instructions/skills.ts"
+import { MATERIALITY_MARKER, skillFiles, stripCitations } from "../src/instructions/skills.ts"
 
 const roots: string[] = []
 
@@ -21,9 +16,7 @@ const makeRoot = async (): Promise<string> => {
   roots.push(root)
   const family = join(root, "claude-5.5")
   await mkdir(join(family, "shared"), { recursive: true })
-  await mkdir(join(family, "design-core"), { recursive: true })
   await writeFile(join(family, "shared", "materiality.md"), "definition\n")
-  await writeFile(join(family, "design-core", "core.md"), "core\n")
   return root
 }
 
@@ -140,9 +133,9 @@ describe("stripCitations", () => {
     expect(stripCitations(open)).toBe("````\n<!-- keep -->\n```\n<!-- keep too -->\n")
   })
 
-  test("keeps the marker lines that a generator embeds shared text at", () => {
-    const text = `one\n${MATERIALITY_MARKER}\n  ${DESIGN_CORE_MARKER}\ntwo <!-- K1 -->\n`
-    expect(stripCitations(text)).toBe(`one\n${MATERIALITY_MARKER}\n  ${DESIGN_CORE_MARKER}\ntwo\n`)
+  test("keeps the marker line that a generator embeds shared text at", () => {
+    const text = `one\n${MATERIALITY_MARKER}\ntwo <!-- K1 -->\n`
+    expect(stripCitations(text)).toBe(`one\n${MATERIALITY_MARKER}\ntwo\n`)
   })
 
   test("returns text without a comment as it is", () => {

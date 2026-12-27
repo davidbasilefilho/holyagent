@@ -136,11 +136,29 @@ const pluginOf = (path: string) => relative(pluginsRoot, path).split(sep)[0]
 // How the marketplace of 0.5.1 differs from the one shipped now, so that setup recognizes it as
 // HolyAgent's when a profile moves to another folder.
 const since051 = {
-  added: inPlugins(["holyagent", "delivery"], [join("delivery", "SKILL.md")]),
-  dropped: inPlugins(
-    ["holyagent", "delivery"],
-    [join("babysit", "SKILL.md"), join("version-control", "SKILL.md")],
-  ),
+  added: [
+    ...inPlugins(["holyagent", "delivery"], [join("delivery", "SKILL.md")]),
+    ...inPlugins(
+      ["holyagent", "design"],
+      [
+        join("common-design", "SKILL.md"),
+        join("gui-design", "SKILL.md"),
+        ...["desktop", "mobile", "web"].map((platform) =>
+          join("gui-design", "references", `${platform}.md`),
+        ),
+      ],
+    ),
+  ],
+  dropped: [
+    ...inPlugins(
+      ["holyagent", "delivery"],
+      [join("babysit", "SKILL.md"), join("version-control", "SKILL.md")],
+    ),
+    ...inPlugins(
+      ["holyagent", "design"],
+      ["desktop", "mobile", "web"].map((platform) => join(`${platform}-design`, "SKILL.md")),
+    ),
+  ],
 }
 const fail = (detail: string) => new StartupStageError({ detail })
 const installCodex =

@@ -72,7 +72,7 @@ Each specialist's file is put together from the same parts as in Claude Code: th
 - **Skills.** A specialist can use all of the package's skills, and its instructions name the ones its kind needs.
 - **`Reviewer.code`** starts every review with the `code-review` prompt, over `<base>...<head>` first and `<reviewed>...<repaired>` after a repair. **`Reviewer.security`** does the same with `security-review`.
 - **`Reviewer.audit` and `Reviewer.artifact`** also read the diff that the writer saved.
-- **The visual roles** follow the design skill for their platform (`web-design`, `mobile-design`, `desktop-design` or `tui-design`), and use T3's browser in T3 Code.
+- **The visual roles** follow `common-design` with the skill of their platform (`gui-design` or `tui-design`), and use T3's browser in T3 Code.
 - **`Worker.debugging`** reproduces, explains, fixes, cleans up, and stops after three failed fixes.
 
 ## Workflows
@@ -86,7 +86,7 @@ A workflow is a script the root writes to run several specialists. It has the sa
 
 ## Skills
 
-Pi reads the same `SKILL.md` format ([skills.md L7][skills-spec]), so the Pi package carries the plugin's skills, in the wording for each model family: `catch-up`, `delivery`, `desktop-design`, `dev-server`, `hillclimb`, `instruction-writing`, `methods`, `mobile-design`, `orchestration`, `state-mode`, `tui-design` and `web-design`. The plugin's `setup` skill is for Claude Code only.
+Pi reads the same `SKILL.md` format ([skills.md L7][skills-spec]), so the Pi package carries the plugin's skills, in the wording for each model family: `catch-up`, `common-design`, `delivery`, `dev-server`, `gui-design`, `hillclimb`, `instruction-writing`, `methods`, `orchestration`, `state-mode` and `tui-design`. The plugin's `setup` skill is for Claude Code only.
 
 ## Hooks
 

@@ -182,7 +182,7 @@ Stay on the page under test: navigate only to the pages the Assignment names, ev
 User and third-party skills remain available.
 Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/methods/SKILL.md`
-- you judge what an interface renders and the brief names no design file: the one skill of that platform among `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/web-design/SKILL.md`, `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/mobile-design/SKILL.md`, `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/desktop-design/SKILL.md`, `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/tui-design/SKILL.md`
+- you judge what an interface renders and the brief names no design file: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/common-design/SKILL.md` together with `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/gui-design/SKILL.md` or, for a terminal, `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/tui-design/SKILL.md`
 
 ## Headless screen
 
