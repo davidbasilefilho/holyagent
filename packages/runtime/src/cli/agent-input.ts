@@ -109,11 +109,12 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     ],
   },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
+    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <claude|codex|agy>]`,
     notes: [
-      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree. Repeat --id to start several in one call.",
-      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
+      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
+      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
+      "--provider <claude|codex|agy> runs the specialist on another provider's model, in a T3 Code thread only, where each specialist is a thread of its own; without it the specialist runs on the provider of this thread.",
       ...DRAFT_NOTES,
     ],
   },
@@ -122,7 +123,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
       "assignment close <id> --outcome <outcome> [--accept <rationale>] (--report-file <path> | --from-agent) [--report-json]",
     notes: [
       "Outcomes: success, failure, errored, interrupted, stopped. Success requires --report-file or --from-agent. --report-json reads a structured report from that file. A word that means an outcome (`accepted`, `done`, `cancelled`) is read as it and the result says so.",
-      "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped; it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
+      "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped, or, for a T3 Code thread, from the report that thread saved when it ended (Claude Code and agy); it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
       "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact.",
     ],
   },
@@ -458,7 +459,9 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const dispatching = command === "assignment dispatch"
     const { problems: misread, ...args } = scanFlags(argv, {
       ...draftFlags,
-      ...(dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }),
+      ...(dispatching
+        ? { id: many, file: one, "work-tree": one, provider: one }
+        : { "id-only": toggle }),
     })
     // Every problem of a draft is told in one refusal, so it takes one correction and not one each.
     const problems = [
@@ -470,12 +473,18 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const ids = args.values["id"]
     const file = value(args, "file")
     const workTree = value(args, "work-tree")
-    const withTree = (input: object) => (workTree === undefined ? input : { ...input, workTree })
+    const provider = value(args, "provider")
+    const placed = (input: object) => ({
+      ...input,
+      ...(workTree === undefined ? {} : { workTree }),
+      ...(provider === undefined ? {} : { provider }),
+    })
     if (ids !== undefined || file !== undefined) {
       if (problems.length > 0) return yield* invalid(usage, problems.join("; "))
       const named = file === undefined ? "id" : "file"
       const others = Object.keys(args.values).filter(
-        (name) => name !== "work-tree" && name !== named,
+        (name) =>
+          name !== "work-tree" && name !== named && (name !== "provider" || file !== undefined),
       )
       if (
         others.length > 0 ||
@@ -484,7 +493,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       )
         return yield* invalid(
           usage,
-          "Use --id (repeatable) or --file on its own (with --work-tree if needed) to dispatch existing Assignments",
+          "Use --id (repeatable, with --work-tree or --provider if needed) or --file on its own (with --work-tree; a provider goes in the file's items) to dispatch existing Assignments",
         )
       if (file !== undefined) {
         if (file.trim() === "" || file === "-" || file.includes("\0"))
@@ -498,7 +507,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
         }
       }
       const found = yield* Effect.forEach(ids ?? [], (given) =>
-        decode(AssignmentId, given, usage).pipe(Effect.map((id) => withTree({ id }))),
+        decode(AssignmentId, given, usage).pipe(Effect.map((id) => placed({ id }))),
       )
       // One id stays the single dispatch it always was; several are one call that dispatches all.
       return { argv: [], input: found.length === 1 ? found[0] : found }
@@ -563,7 +572,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint
     return {
       argv: args.switches.has("id-only") ? ["--id-only"] : [],
-      input: withTree(input),
+      input: placed(input),
       ...(hint === undefined ? {} : { hints: [hint] }),
     }
   })

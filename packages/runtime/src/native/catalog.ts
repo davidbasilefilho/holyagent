@@ -133,7 +133,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     overviewSchemas.reconcile,
     (context, input: typeof overviewSchemas.reconcile.Encoded) =>
       reconcile(context, input).pipe(
-        Effect.map((rows) => reconcileRows(rows, wordsFor(context.host))),
+        Effect.map((rows) => reconcileRows(rows, wordsFor(context.host, context.env))),
       ),
   ),
   migrate: supported(migrationSchema, migrate),

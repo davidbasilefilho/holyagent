@@ -249,13 +249,15 @@ export const coreCommand = (name: string) => (call: Call) =>
             // sees it here and can dispatch again from the writer's own worktree when it is wrong.
             const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`
             const directive = present({
+              tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
               agent: started.agent,
+              target: started.target,
               model: "model" in started.launch ? started.launch.model : undefined,
               effort: "effort" in started.launch ? started.launch.effort : undefined,
               workTree,
               note: started.note,
               ...("kind" in started.launch ? { routing: started.launch } : {}),
-              ...councilOutput("council" in started ? started.council : undefined),
+              ...councilOutput(started.council),
             })
             return {
               fields: { id: started.assignment.id, state: started.assignment.state, ...directive },
@@ -315,7 +317,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             continue
           }
           firstFailure ??= done.failure
-          const { tag, message } = describeFailure(done.failure, wordsFor(host))
+          const { tag, message } = describeFailure(done.failure, wordsFor(host, call.env))
           failed.push({
             item: index + 1,
             ...("id" in decoded ? { id: decoded.id } : {}),
@@ -498,7 +500,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             result.action === "workflow"
               ? present({
                   action: "subagent",
-                  when: `only if ${wordsFor(host).workflowsUnavailable}`,
+                  when: `only if ${wordsFor(host, call.env).workflowsUnavailable}`,
                   assignments: result.fallback.assignmentIds,
                   parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
                   afterwards: result.fallback.afterwards,
@@ -515,7 +517,7 @@ export const coreCommand = (name: string) => (call: Call) =>
         return notice === undefined ? view : { ...view, notice }
       }
       case "reconcile":
-        return reconcileRows(yield* reconcile(context, {}), wordsFor(host))
+        return reconcileRows(yield* reconcile(context, {}), wordsFor(host, call.env))
       case "state mode": {
         const given = call.args.positionals[0]
         const scope = yield* choiceFlag(

@@ -20,9 +20,9 @@ import {
 import { asRecordText } from "../domain/portable-text.ts"
 import { findIntent, requireOpen } from "../domain/project.ts"
 import { sumUsage } from "../domain/usage.ts"
+import { artifactFile } from "../state/artifacts.ts"
 import { io } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
-import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, resolveIntent, withState } from "./context.ts"
 
 /** Strict operation inputs for the Intent API. */
@@ -230,7 +230,7 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
             (closed) =>
               Effect.forEach(closed.owned, (id) =>
                 Effect.forEach(["briefs", "reports"] as const, (kind) =>
-                  artifactFile(context, root, directory, kind, id).pipe(
+                  artifactFile(context.env, root, directory, kind, id).pipe(
                     Effect.flatMap((path) =>
                       io(path, () => rm(path, { force: true })).pipe(
                         Effect.catch((error) =>

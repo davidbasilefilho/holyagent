@@ -14487,7 +14487,7 @@ import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { Text as Text2 } from "@earendil-works/pi-tui";
 
 init_dist();
-import { readFile as readFile9, realpath as realpath6, stat as stat8 } from "node:fs/promises";
+import { readFile as readFile9, realpath as realpath6, rm as rm13, stat as stat8 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
 import { basename as basename8, resolve as resolve11 } from "node:path";
 
@@ -16634,6 +16634,34 @@ var directiveFor = (assignment, config) => {
   };
 };
 
+var inT3Thread = (host, env) => Boolean(env["T3CODE_THREAD_ID"]) && (host === "claude" ? env["CLAUDE_CODE_ENTRYPOINT"] === "t3-code" : host === "agy" ? Boolean(env["T3_ACP_MCP_ENDPOINT"]) : host === "codex");
+var CHILD_THREAD = "thread:delegated-task:";
+var isT3Child = (agentId) => agentId?.startsWith(CHILD_THREAD) === true;
+var DISPATCH_LINE = /^Role: \S+ \((\S+)\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
+var dispatchedTask = (prompt) => {
+  const [, agent, assignmentId] = DISPATCH_LINE.exec(prompt.split(`
+`, 1)[0] ?? "") ?? [];
+  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId };
+};
+var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
+var T3_MODELS = {
+  claude: {
+    light: "claude-sonnet-5-6",
+    default: "claude-opus-5-6",
+    heavy: "claude-opus-5-6"
+  },
+  agy: { light: "gemini-helium", default: "gemini-helium", heavy: "gemini-4-neon" }
+};
+var t3Target = (host, caller, tier, profile = {}) => {
+  const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
+  const options = host === "claude" ? { effort: TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
+  return {
+    ...host === caller ? {} : { driverKind: T3_DRIVERS[host] },
+    ...model === undefined ? {} : { model },
+    ...options === undefined ? {} : { options }
+  };
+};
+
 var PI_TOOL_ALIASES = {
   agent: "Agent",
   subagent_workflow: "SubagentWorkflow",
@@ -16688,7 +16716,15 @@ var WORDS = {
   codex: CODEX_WORDS,
   agy: AGY_WORDS
 };
-var wordsFor = (host) => WORDS[host];
+var T3_WORDS = {
+  workflowsUnavailable: "in a T3 Code thread each specialist is a thread the user can follow, which a workflow's agents are not",
+  agentTool: "delegate_task",
+  confirmGone: "task_status",
+  recordNote: "in Claude Code a hook records a thread started from a dispatch prompt and says so in its note; record it yourself when no note says so",
+  agentIdNote: "in a T3 Code thread an agent is recorded as the childThreadId delegate_task returns",
+  launchNote: "In a T3 Code thread target is delegate_task's own target and the prompt its task; target names a provider only when it is not this thread's, and its model and options are where a launch starts"
+};
+var wordsFor = (host, env = {}) => inT3Thread(host, env) ? { ...T3_WORDS, readTool: WORDS[host].readTool } : WORDS[host];
 var pinsAgents = (host) => host === "codex" || host === "agy";
 var launchedAgent = (host, agentName) => host === "pi" ? agentName : pinsAgents(host) ? `holyagent-${agentName}` : `holyagent:${agentName}`;
 
@@ -16735,6 +16771,7 @@ var passedEffort = (value) => {
   const level = typeof value === "string" ? value.trim().toLowerCase() : value;
   return is2(LaunchEffort)(level) ? level : undefined;
 };
+var passedAlias = (value) => typeof value === "string" ? AgentModel.literals.find((alias) => value.toLowerCase().includes(alias)) : undefined;
 var HostEffort = Literals(["off", "minimal", ...LaunchEffort.literals]);
 var hostModel = (host, facts, known) => {
   const model = typeof facts.model === "string" ? facts.model.trim() : "";
@@ -16763,7 +16800,7 @@ var launchProfile = (route, facts, known) => {
     ...tier === undefined ? {} : { tier },
     ...kind === undefined ? {} : { kind },
     ...host === undefined ? {
-      model: tier === undefined ? route.model : TIER_MODELS[tier],
+      model: passedAlias(facts.model) ?? (tier === undefined ? route.model : TIER_MODELS[tier]),
       effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier])
     } : hostModel(host, facts, known)
   };
@@ -20822,8 +20859,18 @@ var recordThreadRun = (directory, thread, route, effort, now, reason) => gen2(fu
 });
 
 init_dist();
+import { isAbsolute as isAbsolute5, join as join12, resolve as resolve6 } from "node:path";
+var artifactFile = (env, root, directory, kind, id) => spawn("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+  cwd: root,
+  env: gitEnvironment(env)
+}).pipe(catchDefect2(() => succeed6({ code: -1, stdout: new Uint8Array, stderr: "" })), map5(({ code, stdout }) => {
+  const common = new TextDecoder().decode(stdout).trim();
+  return code === 0 && isAbsolute5(common) ? join12(resolve6(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
+}));
+
+init_dist();
 import { readdir as readdir5, rm as rm7 } from "node:fs/promises";
-import { join as join12 } from "node:path";
+import { join as join13 } from "node:path";
 var ProviderCooldown = Struct({
   provider: String6,
   at: String6,
@@ -20859,7 +20906,7 @@ var classifyProviderFailure = (provider, response, now) => {
   };
 };
 var cooldownsFolder = (directory) => localFile(directory, "cooldowns");
-var cooldownFile = (directory, provider) => join12(cooldownsFolder(directory), `${provider.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
+var cooldownFile = (directory, provider) => join13(cooldownsFolder(directory), `${provider.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
 var writeProviderCooldown = (directory, cooldown) => gen2(function* () {
   const file = cooldownFile(directory, cooldown.provider);
   const earlier = yield* readText(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderCooldown), {
@@ -20876,7 +20923,7 @@ var activeCooldowns = (directory, now) => gen2(function* () {
   const folder = cooldownsFolder(directory);
   const names = yield* io(folder, () => readdir5(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
   const found = yield* forEach2(names.filter((name) => name.endsWith(".json")), (name) => {
-    const file = join12(folder, name);
+    const file = join13(folder, name);
     return readText(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderCooldown), {
       onExcessProperty: "error"
     })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.until) > now.getTime() ? succeed6(entry) : io(file, () => rm7(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
@@ -20888,7 +20935,7 @@ var activeCooldowns = (directory, now) => gen2(function* () {
 
 init_dist();
 import { readdir as readdir6, rm as rm8 } from "node:fs/promises";
-import { join as join13 } from "node:path";
+import { join as join14 } from "node:path";
 var LaunchNote = Struct({
   assignmentId: AssignmentId,
   agentId: AgentId,
@@ -20897,14 +20944,14 @@ var LaunchNote = Struct({
   kind: optionalKey2(AgentKind)
 }).check(claudeLaunchCheck);
 var launchesFolder = (directory) => localFile(directory, "launches");
-var noteFile = (directory, assignmentId) => join13(launchesFolder(directory), `${assignmentId}.json`);
+var noteFile = (directory, assignmentId) => join14(launchesFolder(directory), `${assignmentId}.json`);
 var writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 }))));
 var pendingLaunches = (directory) => gen2(function* () {
   const folder = launchesFolder(directory);
   const names = yield* io(folder, () => readdir6(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
   const read = [];
   for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
-    const text = yield* readText(join13(folder, name)).pipe(orElseSucceed2(() => {
+    const text = yield* readText(join14(folder, name)).pipe(orElseSucceed2(() => {
       return;
     }));
     if (text === undefined)
@@ -20954,7 +21001,7 @@ var discardLaunchNotes = (directory, seen) => forEach2(seen, ({ note, text }) =>
 
 init_dist();
 import { lstat as lstat8, realpath as realpath5 } from "node:fs/promises";
-import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute5, join as join14, resolve as resolve6, sep as sep3 } from "node:path";
+import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute6, join as join15, resolve as resolve7, sep as sep3 } from "node:path";
 var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) => {
   if (!hasCode(error.cause, "ENOENT"))
     return fail5(new InvalidDraft({
@@ -20969,10 +21016,10 @@ var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) 
       return fail5(new InvalidDraft({
         message: `Cannot inspect operational target ${path}: ${problem.message}`
       }));
-    return canonical2(dirname7(path)).pipe(map5((parent) => join14(parent, basename4(path))));
+    return canonical2(dirname7(path)).pipe(map5((parent) => join15(parent, basename4(path))));
   }));
 }));
-var comparable2 = (path) => resolve6(path).split(sep3).join("/").toLowerCase();
+var comparable2 = (path) => resolve7(path).split(sep3).join("/").toLowerCase();
 var contains = (parent, child) => child === parent || child.startsWith(parent.endsWith("/") ? parent : `${parent}/`);
 var overlaps = (a, b) => contains(a, b) || contains(b, a);
 var worksIn = (root, target) => contains(root, target) && !target.slice(root.length).split("/").some((part) => part === ".git" || part === ".holyagent");
@@ -20982,7 +21029,7 @@ var respelled = (root, target, resolved) => gen2(function* () {
   if (!worksIn(real, there))
     return false;
   const tail = there.slice(real.length).split("/").filter(Boolean);
-  const parts = resolve6(target).split(sep3);
+  const parts = resolve7(target).split(sep3);
   const written = parts.slice(parts.length - tail.length);
   if (written.length !== tail.length || written.some((part, at) => part.toLowerCase() !== tail[at]))
     return false;
@@ -20997,7 +21044,7 @@ var validateOperationalResources = (resources, worktrees, gitDirectory) => gen2(
   const git = gitDirectory === undefined ? undefined : [gitDirectory, yield* canonical2(gitDirectory)];
   for (const resource of resources) {
     const { target } = resource;
-    if (!isAbsolute5(target) || target.split(/[\\/]/).some((part) => part === "." || part === ".."))
+    if (!isAbsolute6(target) || target.split(/[\\/]/).some((part) => part === "." || part === ".."))
       return yield* new InvalidDraft({
         message: `Operational target must be an absolute path without . or .. segments: ${target}`
       });
@@ -21016,7 +21063,7 @@ var validateOperationalResources = (resources, worktrees, gitDirectory) => gen2(
 
 init_dist();
 import { readdir as readdir7, rm as rm9 } from "node:fs/promises";
-import { join as join15 } from "node:path";
+import { join as join16 } from "node:path";
 var ProviderQuota = Struct({
   provider: String6,
   at: String6,
@@ -21087,13 +21134,13 @@ var parseQuotaReset = (provider, headers, now) => {
   };
 };
 var quotaFolder = (directory) => localFile(directory, "quota");
-var quotaFile = (directory, provider) => join15(quotaFolder(directory), `${provider.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
+var quotaFile = (directory, provider) => join16(quotaFolder(directory), `${provider.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
 var writeProviderQuota = (directory, quota) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(ProviderQuota, quota)), flatMap2((text) => commitFile(quotaFile(directory, quota.provider), text)));
 var activeQuotas = (directory, now) => gen2(function* () {
   const folder = quotaFolder(directory);
   const names = yield* io(folder, () => readdir7(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
   const found = yield* forEach2(names.filter((name) => name.endsWith(".json")).toSorted(), (name) => {
-    const file = join15(folder, name);
+    const file = join16(folder, name);
     return readText(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderQuota), {
       onExcessProperty: "error"
     })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed6(entry) : io(file, () => rm9(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
@@ -21105,23 +21152,23 @@ var activeQuotas = (directory, now) => gen2(function* () {
 
 init_dist();
 import { readdir as readdir8, readFile as readFile6, stat as stat5 } from "node:fs/promises";
-import { join as join17 } from "node:path";
+import { join as join18 } from "node:path";
 
 import { homedir as homedir2 } from "node:os";
-import { join as join16 } from "node:path";
+import { join as join17 } from "node:path";
 var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
 var nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined);
 var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
 var nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback();
-var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join16(nativeUserHome(env, home), ".claude");
+var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join17(nativeUserHome(env, home), ".claude");
 var userFiles = (env) => {
   const home = homeDirectory2(env);
   const claudeDir = claudeConfigDirectory(env);
   return {
     claudeDir,
-    settings: join16(claudeDir, "settings.json"),
-    ctx7Credentials: join16(home, ".config", "context7", "credentials.json")
+    settings: join17(claudeDir, "settings.json"),
+    ctx7Credentials: join17(home, ".config", "context7", "credentials.json")
   };
 };
 
@@ -21282,24 +21329,24 @@ var names = (folder) => tryPromise2(() => readdir8(folder)).pipe(orElseSucceed2(
 var claudeAgentTranscript = (env, agentId) => gen2(function* () {
   if (!SAFE_ID.test(agentId))
     return;
-  const projects = join17(claudeConfigDirectory(env), "projects");
+  const projects = join18(claudeConfigDirectory(env), "projects");
   const file = `agent-${agentId}.jsonl`;
   const folders = yield* names(projects);
   const current = env.CLAUDE_CODE_SESSION_ID?.trim();
   if (current !== undefined && SAFE_ID.test(current))
     for (const folder of folders) {
-      const path = join17(projects, folder, current, "subagents", file);
+      const path = join18(projects, folder, current, "subagents", file);
       if (yield* isFile(path))
         return path;
     }
   let searched = 0;
   for (const folder of folders) {
-    const sessions = (yield* names(join17(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
+    const sessions = (yield* names(join18(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
     searched += sessions.length;
     if (searched > MAX_SEARCHED_SESSIONS)
       return;
     const found = yield* forEach2(sessions, (session) => {
-      const path = join17(projects, folder, session, "subagents", file);
+      const path = join18(projects, folder, session, "subagents", file);
       return isFile(path).pipe(map5((there) => there ? path : undefined));
     }, { concurrency: 16 });
     const hit = found.find((path) => path !== undefined);
@@ -21331,16 +21378,6 @@ var claudeAgentReport = (env, agentId) => gen2(function* () {
   const report = finalClaudeReport(yield* tryPromise2(() => readFile6(path, "utf8")));
   return report === undefined ? { missing: "unfinished" } : { report };
 }).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
-
-init_dist();
-import { isAbsolute as isAbsolute6, join as join18, resolve as resolve7 } from "node:path";
-var artifactFile = (context, root, directory, kind, id) => spawn("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
-  cwd: root,
-  env: gitEnvironment(context.env)
-}).pipe(catchDefect2(() => succeed6({ code: -1, stdout: new Uint8Array, stderr: "" })), map5(({ code, stdout }) => {
-  const common = new TextDecoder().decode(stdout).trim();
-  return code === 0 && isAbsolute6(common) ? join18(resolve7(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
-}));
 
 init_dist();
 
@@ -25634,7 +25671,8 @@ var CodexProfile = Struct({
   model: optionalKey2(Text),
   model_reasoning_effort: optionalKey2(Text)
 });
-var codexProfile = (launched, env) => readText(join30(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join30(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`));
+var codexProfileFile = (launched, env) => join30(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join30(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`);
+var codexProfile = (launched, env) => readText(codexProfileFile(launched, env));
 var codexAgent = (route, env) => {
   const agent = launchedAgent("codex", route.baseAgent);
   const earlier = launchedAgent("codex", route.agent);
@@ -25688,6 +25726,7 @@ var hostRoute = (host, assignment, root, env, type) => {
     return { model: subagentModel(route), effort: route.thinking };
   }), orElseSucceed2(() => ({})));
 };
+var t3TargetFor = (host, caller, agent, tier, env) => (host === "codex" ? codexRoute(agent, env).pipe(orElseSucceed2(() => ({}))) : succeed6({})).pipe(map5((profile) => t3Target(host, caller, tier, profile)));
 
 init_dist();
 var oneLine3 = (text) => text.replace(/\s+/g, " ").trim();
@@ -26161,9 +26200,7 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
 };
 var section2 = (heading, items) => items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)];
 var REQUESTED = "What the user asked for, as recorded (judge the work against it too; report what it asks and the work leaves out, and what the work adds that it does not ask for)";
-var PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
-var dispatchedAssignment = (prompt) => PROMPT_LINE.exec(prompt.split(`
-`, 1)[0] ?? "")?.[1];
+var dispatchedAssignment = (prompt) => dispatchedTask(prompt)?.assignmentId;
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.";
 var CI_RULE_LINE = "Standing rule: run here the checks that answer quickly for your change (type-check, lint, format, the build and the tests of what changed), and show that a fix fails before and passes after. Where the repository has CI, leave the full test suite, and any check that is slow or needs another platform, to CI and report it as left to CI. The user may be working on this machine: run checks one at a time at low priority, and leave to CI one that would load it for long. With no CI, run the full suite only when this Assignment asks for it: the root has it run once per branch. The user's limit or a project instruction on what runs locally outranks this rule.";
@@ -26311,12 +26348,15 @@ var Draft = Struct({
 });
 var Reference2 = Struct({ id: AssignmentId });
 var WorkTreeField = { workTree: optionalKey2(String6) };
+var ProviderField = {
+  provider: optionalKey2(Literals(["claude", "codex", "agy"]))
+};
 var schemas = {
   create: Draft,
   update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Union2([
-    Struct({ ...Reference2.fields, ...WorkTreeField }),
-    Struct({ ...Draft.fields, ...WorkTreeField })
+    Struct({ ...Reference2.fields, ...WorkTreeField, ...ProviderField }),
+    Struct({ ...Draft.fields, ...WorkTreeField, ...ProviderField })
   ]),
   start: Struct({ ...Reference2.fields, ...WorkTreeField }),
   record: Union2([
@@ -26360,7 +26400,7 @@ var servedGoal = (project, assignment) => gen2(function* () {
   return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
 });
 var complete = (snapshot, input) => gen2(function* () {
-  const { intentId, intentRevision, workTree: _workTree, ...rest } = input;
+  const { intentId, intentRevision, workTree: _workTree, provider: _provider, ...rest } = input;
   if (intentId !== undefined && intentRevision !== undefined)
     return { ...rest, intentId, intentRevision };
   const intent = intentId === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, intentId);
@@ -26407,11 +26447,17 @@ var update2 = (context, input) => gen2(function* () {
 });
 var dispatch2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.dispatch, input);
+  const inThread = inT3Thread(context.host, context.env);
+  if (request.provider !== undefined && !inThread)
+    return yield* new InvalidDraft({
+      message: `provider picks where T3 Code runs the specialist, and this is no T3 Code thread. Dispatch the Assignment without provider`
+    });
+  const launchHost = request.provider ?? context.host;
   const generated = yield* newId("assignment");
   const at = yield* now;
   return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, read, update }) => gen2(function* () {
     const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
-    const requested = pinsAgents(context.host) || rawProfile === undefined || rawProfile === "" ? undefined : yield* decode4(Literals(["normal", "fast"]), rawProfile);
+    const requested = pinsAgents(context.host) || inThread || rawProfile === undefined || rawProfile === "" ? undefined : yield* decode4(Literals(["normal", "fast"]), rawProfile);
     const source = context.host === "pi" || requested !== undefined ? yield* loadConfigWithSource({
       projectDirectories: [stateDirectory(root)],
       env: context.env
@@ -26472,30 +26518,37 @@ var dispatch2 = (context, input) => gen2(function* () {
       };
       if (asked !== undefined)
         yield* keepAskedWorkTree(directory, id, workTree);
-      const attempt = yield* dispatch(project, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map5((started) => ({ started })), catchTag2("OverBudget", (over) => "id" in request ? fail5(over) : succeed6({ over })));
+      const attempt = yield* dispatch(project, id, at, { ...execution, host: launchHost }, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map5((started) => ({ started })), catchTag2("OverBudget", (over) => "id" in request ? fail5(over) : succeed6({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
       const role = routeFor(assignment.roleTask);
-      const { agent, note } = context.host === "codex" ? yield* codexAgent(role, context.env) : context.host === "agy" ? yield* agyAgent(role, context.env) : {
-        agent: launchedAgent(context.host, agentFor(role, assignment.screen, context.execution.screenForm)),
+      const { agent, note } = launchHost === "codex" ? yield* codexAgent(role, context.env) : launchHost === "agy" ? yield* agyAgent(role, context.env) : {
+        agent: launchedAgent(launchHost, agentFor(role, assignment.screen, context.execution.screenForm)),
         note: undefined
       };
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch }, context.methods, (yield* findIntent(project, started.assignment.intentId)).requirements);
-      const path = yield* artifactFile(context, root, directory, "briefs", id);
+      const brief = briefText(started.assignment, agent, launchHost, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch }, launchHost === context.host ? context.methods : undefined, (yield* findIntent(project, started.assignment.intentId)).requirements);
+      const path = yield* artifactFile(context.env, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
 `);
+      if (inThread) {
+        const saved = yield* artifactFile(context.env, root, directory, "reports", id);
+        yield* io(saved, () => rm13(saved, { force: true }));
+      }
+      const prompt = dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost));
       return {
         ...started,
         briefPath: path,
         workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
-        prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
+        prompt: inThread && launchHost === "codex" ? `${prompt}
+Before it, read ${codexProfileFile(agent, context.env)}: its developer_instructions are your rules here.` : prompt,
         agent,
-        launch: pinsAgents(context.host) || context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
+        target: inThread && launchHost !== "pi" ? yield* t3TargetFor(launchHost, context.host, agent, role.tier, context.env) : undefined,
+        launch: inThread || pinsAgents(context.host) || context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
         ...note === undefined ? {} : { note }
       };
     }));
@@ -26513,7 +26566,8 @@ var dispatch2 = (context, input) => gen2(function* () {
         provider: chosen.provider,
         model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
       }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore2);
-    return council === undefined ? result : { ...result, council };
+    const dispatched = council === undefined ? result : { ...result, council };
+    return dispatched;
   }));
 });
 var start = (context, input) => gen2(function* () {
@@ -26532,11 +26586,13 @@ var record3 = (context, input) => gen2(function* () {
   return yield* withState(context, "assignment.record", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
     const found = yield* findAssignment(snapshot.project, request.id);
     const route = routeFor(found.roleTask);
+    const inThread = "agent" in request && isT3Child(request.agent);
+    const host = inThread ? found.specialist?.host ?? "claude" : context.host;
     if ("agent" in request) {
       const agent = request.agent;
-      if (request.type !== undefined && !isAgentFor(route, found.screen, agentTypeName(request.type, context.host)))
+      if (request.type !== undefined && !isAgentFor(route, found.screen, agentTypeName(request.type, host)))
         return yield* new InvalidDraft({
-          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).map((name) => launchedAgent(context.host, name)).join(" or ")}`
+          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).map((name) => launchedAgent(host, name)).join(" or ")}`
         });
       const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value));
       const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/");
@@ -26551,21 +26607,23 @@ var record3 = (context, input) => gen2(function* () {
       ...launchProfile(route, {
         type: request.type,
         effort: request.effort,
-        host: context.host,
-        route: yield* hostRoute(context.host, found, root, context.env, request.type)
+        host,
+        route: inThread && host !== "pi" ? yield* t3TargetFor(host, host, launchedAgent(host, route.baseAgent), route.tier, context.env).pipe(map5(({ model, options }) => launchedModel({ model, effort: Object.values(options ?? {})[0] }))) : yield* hostRoute(host, found, root, context.env, request.type)
       }, snapshot.specialists.find((entry) => entry.agentId === request.agent))
     } : { launched: false });
   })).pipe(map5(({ assignment }) => assignment)));
 });
 var spentBy = (context, found) => context.host !== "claude" || found.usage !== undefined || found.specialist?.agentId === undefined ? succeed6(undefined) : measureClaudeAgent(context.env, found.specialist.agentId);
-var agentsReport = (context, id, required) => withState(context, "assignment.show", "ifPresent", ({ directory, read }) => gen2(function* () {
+var agentsReport = (context, id, required) => withState(context, "assignment.show", "ifPresent", ({ root, directory, read }) => gen2(function* () {
   const found = yield* read(directory).pipe(flatMap2(({ project }) => findAssignment(project, id)));
   const refuse = (reason) => required ? fail5(new InvalidDraft({
     message: `--from-agent cannot read the report of ${id}: ${reason}. Pass the report with --report-file`
   })) : succeed6(undefined);
+  const agentId = found.specialist?.agentId;
+  if (isT3Child(agentId))
+    return (yield* readText(yield* artifactFile(context.env, root, directory, "reports", id))) ?? (yield* refuse("its T3 Code thread has saved none (it has not finished, or it runs without HolyAgent's hooks, as Codex does; task_status gives its last message)"));
   if (context.host !== "claude")
     return yield* refuse(`only a Claude Code agent's transcript is read, and this is the ${context.host} host`);
-  const agentId = found.specialist?.agentId;
   if (agentId === undefined)
     return yield* refuse(found.specialist?.direct === true ? "it ran as the root's direct work, which has no agent" : "no agent is recorded for it (the launch hook or `assignment record` records one)");
   const returned = yield* claudeAgentReport(context.env, agentId);
@@ -26683,7 +26741,7 @@ var reports = (context, input) => gen2(function* () {
         });
         const selected = item.specialist?.intendedLaunch;
         const launch = selected === undefined ? settings.config.pi.enable ? { model: subagentModel(route), effort: route.thinking } : {} : { model: selected.model, effort: selected.effort };
-        const path = yield* artifactFile(context, root, directory, "briefs", item.id);
+        const path = yield* artifactFile(context.env, root, directory, "briefs", item.id);
         return dispatchedCalls(item, path, launch, context.execution.screenForm);
       }))).flat();
       found = yield* piJournalReports(text, source, calls);
@@ -26691,7 +26749,7 @@ var reports = (context, input) => gen2(function* () {
     yield* requireCapability(context, "assignment.reports");
     return yield* uninterruptible2(gen2(function* () {
       const reports = yield* forEach2(found.reports, ({ id, report }) => gen2(function* () {
-        const path = yield* artifactFile(context, root, directory, "reports", id);
+        const path = yield* artifactFile(context.env, root, directory, "reports", id);
         yield* commitFile(path, `${report}
 `);
         return { id, path, words: report.split(/\s+/).filter(Boolean).length };
@@ -26701,7 +26759,7 @@ var reports = (context, input) => gen2(function* () {
   }));
 });
 init_dist();
-import { rm as rm13 } from "node:fs/promises";
+import { rm as rm14 } from "node:fs/promises";
 init_dist();
 var schemas2 = {
   create: Struct({
@@ -26800,7 +26858,7 @@ var close3 = (context, input) => gen2(function* () {
     const change = yield* apply((snapshot) => resolveIntent(snapshot).pipe(flatMap2((current) => closeIntent(snapshot.project, snapshot.specialists, current.id, asRecordText(request, context.env, root), at).pipe(map5((closed) => ({
       ...closed,
       owned: snapshot.project.assignments.filter((row) => row.intentId === current.id).map((row) => row.id)
-    }))))), (closed) => forEach2(closed.owned, (id) => forEach2(["briefs", "reports"], (kind) => artifactFile(context, root, directory, kind, id).pipe(flatMap2((path) => io(path, () => rm13(path, { force: true })).pipe(catch_2((error) => sync2(() => {
+    }))))), (closed) => forEach2(closed.owned, (id) => forEach2(["briefs", "reports"], (kind) => artifactFile(context.env, root, directory, kind, id).pipe(flatMap2((path) => io(path, () => rm14(path, { force: true })).pipe(catch_2((error) => sync2(() => {
       unremoved.push(error.message);
     }))))))).pipe(asVoid2));
     return { ...change, unremoved };
@@ -27889,7 +27947,7 @@ var installCloudPlugin = fn2("installCloudPlugin")(function* (env, channel, dryR
 });
 
 init_dist();
-import { lstat as lstat9, mkdir as mkdir9, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm14 } from "node:fs/promises";
+import { lstat as lstat9, mkdir as mkdir9, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm15 } from "node:fs/promises";
 import { tmpdir as tmpdir4 } from "node:os";
 import { delimiter as delimiter2, dirname as dirname15, isAbsolute as isAbsolute11, join as join38, posix as posix8, relative as relative4, win32 as win3212 } from "node:path";
 var fail10 = (message) => new SetupFailure({ message });
@@ -27997,7 +28055,7 @@ var smokeEnvironment = (env, directory, search) => {
     ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
   };
 };
-var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join38(tmpdir4(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm14(directory, { recursive: true, force: true })).pipe(ignore2));
+var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join38(tmpdir4(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm15(directory, { recursive: true, force: true })).pipe(ignore2));
 var createManagedPrefix = async (prefix) => {
   const tools = dirname15(prefix);
   const state = dirname15(tools);
@@ -28048,7 +28106,7 @@ var installCtx7Anonymously = fn2("installCtx7Anonymously")(function* (env, bunCo
   if (isSome2(transport))
     return yield* install;
   yield* tryPromise2(() => createManagedPrefix(prefix)).pipe(mapError2(() => fail10("could not create a fresh user-owned ctx7 install directory; check the setup destination")));
-  return yield* install.pipe(onError2(() => tryPromise2(() => rm14(prefix, { recursive: true, force: true })).pipe(ignore2)));
+  return yield* install.pipe(onError2(() => tryPromise2(() => rm15(prefix, { recursive: true, force: true })).pipe(ignore2)));
 });
 var refusalReason = (diagnostic) => {
   if (/\bquota\b/i.test(diagnostic))
@@ -29177,7 +29235,7 @@ var recommend = (project, config, workTree) => {
   return {
     action: "subagent",
     assignmentIds: chosen.map((row) => row.id),
-    reason: chosen.length > 1 ? wordsFor(config.host).workflowsUnavailable : "one Assignment can start"
+    reason: chosen.length > 1 ? (config.words ?? wordsFor(config.host)).workflowsUnavailable : "one Assignment can start"
   };
 };
 
@@ -31634,6 +31692,8 @@ var workflowAvailability = (options, root) => gen2(function* () {
     return false;
   if (workflowSetting !== undefined)
     return workflowSetting === "1";
+  if (inT3Thread(host, env))
+    return false;
   if (options.workflowsAvailable !== undefined)
     return options.workflowsAvailable;
   if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1")
@@ -31659,6 +31719,7 @@ var executionConfig = (options, root) => gen2(function* () {
   const profileRouting = pinsAgents(host) || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
   return {
     host,
+    words: wordsFor(host, env),
     screenForm: screenForm(env),
     workflowsAvailable: available && !(host === "pi" && profileRouting),
     ...profileRouting ? { profileRouting: true } : {}
@@ -31772,7 +31833,9 @@ import { stat as stat10 } from "node:fs/promises";
 import { dirname as dirname18 } from "node:path";
 
 init_dist();
-var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
+var waitsOnThread = (tree, env, { id, specialist }) => isT3Child(specialist?.agentId) ? artifactFile(env, tree.root, tree.directory, "reports", id).pipe(flatMap2(exists), map5((saved) => !saved)) : succeed6(false);
+var idleReminder = (tree, env, sessionId, gapMs) => gen2(function* () {
+  const { directory } = tree;
   if (gapMs > 0 && (yield* firedWithin(directory, sessionId, gapMs)))
     return;
   if ((yield* runningChildren(directory, sessionId)).length > 0)
@@ -31784,10 +31847,11 @@ var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
   const counts = yield* readCounts(directory).pipe(orElseSucceed2(() => ({})));
   const reminder = remind(project, touched, counts);
   yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(ignore2);
-  if (reminder.assignments.length === 0)
+  const left = yield* filter2(reminder.assignments, (row) => waitsOnThread(tree, env, row).pipe(map5((waits) => !waits)));
+  if (left.length === 0)
     return;
   yield* markFired(directory, sessionId).pipe(ignore2);
-  return reminderText(reminder);
+  return reminderText({ ...reminder, assignments: left });
 }).pipe(orElseSucceed2(() => {
   return;
 }));
@@ -31897,7 +31961,7 @@ var unsentReminder = (tree, env, sessionId) => gen2(function* () {
 `).at(-1)}. Run \`holyagent-cli state sync\` now. If something holds them back, check now whether it still does; hold only the record it names, and tell the user that it is not on the remote.`;
 });
 var stopReminder = (tree, env, sessionId, gapMs, transcript) => all2([
-  idleReminder(tree.directory, sessionId, gapMs),
+  idleReminder(tree, env, sessionId, gapMs),
   unrecordedReminder(tree.directory, sessionId, transcript).pipe(orElseSucceed2(() => {
     return;
   })),
@@ -39616,7 +39680,7 @@ var identity_default = `# HolyAgent root
 
 ## Role
 
-You are the root, the default, user-facing agent of every session, whatever it started as. Follow these rules unprompted. Respond tersely.
+You are the root, the default, user-facing agent of every session, whatever it started as, unless a HolyAgent hook makes it a specialist. Follow these rules unprompted. Respond tersely.
 
 You own the user relationship, material decisions, acceptance, version control and completion. Record accepted work according to the Version control rules. Write the task list and text to the user in the user's latest language.
 
@@ -39843,7 +39907,7 @@ var evidence_and_steering_default2 = `## Evidence and steering
 
 var identity_default2 = `# HolyAgent root
 
-You are the root, every session's default user-facing agent, whatever it started as. Follow these rules unprompted. Respond tersely.
+You are the root, every session's default user-facing agent, whatever it started as, unless a HolyAgent hook makes it a specialist. Follow these rules unprompted. Respond tersely.
 
 You own the user relationship, material decisions, acceptance, version control and completion. Record accepted work according to the Version control rules. Write the task list and text to the user in the user's latest language.
 
@@ -40076,7 +40140,7 @@ var evidence_and_steering_default3 = `## Evidence and steering
 
 var identity_default3 = `# HolyAgent root
 
-You are the root, every session's default user-facing agent, whatever it started as. Follow these rules unprompted. Respond tersely.
+You are the root, every session's default user-facing agent, whatever it started as, unless a HolyAgent hook makes it a specialist. Follow these rules unprompted. Respond tersely.
 
 You own the user relationship, material decisions, acceptance, version control and completion. Record accepted work according to the Version control rules. Write the task list and text to the user in the user's latest language.
 
@@ -40323,7 +40387,7 @@ var identity_default4 = `# HolyAgent root
 
 ## Role
 
-You are the root, the default, user-facing agent of every session, whatever it started as. Respond tersely.
+You are the root, the default, user-facing agent of every session, whatever it started as, unless a HolyAgent hook makes it a specialist. Respond tersely.
 
 You own the user relationship, material decisions, acceptance, version control and completion. Record accepted work according to the Version control rules. Write the task list and text to the user in the user's latest language.
 
@@ -40552,7 +40616,7 @@ var identity_default5 = `# HolyAgent root
 
 ## Role
 
-You are the root, the default, user-facing agent of every session, whatever it started as. Follow these rules unprompted. Respond tersely.
+You are the root, the default, user-facing agent of every session, whatever it started as, unless a HolyAgent hook makes it a specialist. Follow these rules unprompted. Respond tersely.
 
 You own the user relationship, material decisions, acceptance, version control and completion. Record accepted work according to the Version control rules. Write the task list and text to the user in the user's latest language.
 
@@ -43017,7 +43081,7 @@ var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () 
   const profile = launchProfile(route, launchedAs ?? {});
   return yield* record2(snapshot.project, snapshot.specialists, id, agentId === undefined ? { launched: false } : { launched: true, agentId, ...profile });
 });
-var SAFE_ID2 = /^[\w.:-]{1,80}$/;
+var SAFE_ID2 = /^[\w.:%-]{1,240}$/;
 var safeAgentId = (value) => typeof value === "string" && SAFE_ID2.test(value) ? value : undefined;
 var HAND_BACK = {
   AgentMismatch: "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
@@ -43039,12 +43103,13 @@ var recordedLaunch = (launch) => {
     const type = launch.type;
     const { assignment } = yield* readOpenState(directory).pipe(flatMap2((snapshot) => gen2(function* () {
       const found = yield* findAssignment(snapshot.project, id);
+      const host = launch.host ?? found.specialist?.host;
       return yield* launchTransition(snapshot, id, agentId, {
         type: typeof type === "string" ? type : undefined,
         effort: launch.effort,
         model: launch.model,
-        host: launch.host,
-        route: yield* hostRoute(launch.host, found, root, launch.env, typeof type === "string" ? type : undefined)
+        host,
+        route: yield* hostRoute(host, found, root, launch.env, typeof type === "string" ? type : undefined)
       });
     })));
     const { specialist } = assignment;
@@ -43575,7 +43640,7 @@ var skillFileState = (text, rendered) => {
 };
 
 init_dist();
-import { lstat as lstat11, realpath as realpath9, rm as rm15, rmdir as rmdir3 } from "node:fs/promises";
+import { lstat as lstat11, realpath as realpath9, rm as rm16, rmdir as rmdir3 } from "node:fs/promises";
 import { basename as basename12, dirname as dirname21, isAbsolute as isAbsolute14, join as join46, relative as relative8 } from "node:path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
@@ -43645,7 +43710,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
       continue;
     }
     const path = join46(root, file.path);
-    yield* io(path, () => rm15(path, { force: true }));
+    yield* io(path, () => rm16(path, { force: true }));
     yield* io(dirname21(path), () => rmdir3(dirname21(path))).pipe(ignore2);
     removed.push(file.path);
   }
@@ -43653,7 +43718,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
 });
 
 init_dist();
-import { rm as rm16 } from "node:fs/promises";
+import { rm as rm17 } from "node:fs/promises";
 import { join as join47 } from "node:path";
 var APPROVALS = "hillclimb-approvals.json";
 var Approval = Struct({
@@ -43725,7 +43790,7 @@ var updateHillclimbs = (place, transition, options = {}) => {
       for (const file of files)
         yield* commitFile(file.path, file.content);
       for (const name of change.remove ?? [])
-        yield* io(hillclimbFile(directory, name), () => rm16(hillclimbFile(directory, name), { force: true }));
+        yield* io(hillclimbFile(directory, name), () => rm17(hillclimbFile(directory, name), { force: true }));
       if (changesApprovals) {
         if (approvalsPath === localFile(directory, APPROVALS))
           yield* ensureLocalDirectory(directory);
@@ -43983,7 +44048,7 @@ var CAPABILITIES2 = {
   },
   plan: supported(schemas5.plan, plan),
   status: supported(schemas5.status, (context, input) => status(context, input).pipe(map5((snapshot) => statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip })))),
-  reconcile: supported(schemas5.reconcile, (context, input) => reconcile(context, input).pipe(map5((rows) => reconcileRows(rows, wordsFor(context.host))))),
+  reconcile: supported(schemas5.reconcile, (context, input) => reconcile(context, input).pipe(map5((rows) => reconcileRows(rows, wordsFor(context.host, context.env))))),
   migrate: supported(schema, migrate),
   "state mode": supported(schemas5.stateMode, stateMode2),
   "state branch": supported(schemas5.stateBranch, stateBranch2),

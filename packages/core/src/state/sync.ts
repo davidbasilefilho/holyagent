@@ -200,7 +200,7 @@ export const stopReminder = (
   transcript?: string,
 ) =>
   Effect.all([
-    idleReminder(tree.directory, sessionId, gapMs),
+    idleReminder(tree, env, sessionId, gapMs),
     unrecordedReminder(tree.directory, sessionId, transcript).pipe(
       Effect.orElseSucceed(() => undefined),
     ),

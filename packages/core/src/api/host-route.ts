@@ -7,7 +7,8 @@ import type { Assignment } from "../domain/assignment.ts"
 import { type AgentHost, launchedAgent } from "../domain/host.ts"
 import { agentTypeName, type LaunchedModel } from "../domain/launch.ts"
 import { Text } from "../domain/primitives.ts"
-import { type Route, routeFor } from "../domain/route.ts"
+import { type Route, routeFor, type Tier } from "../domain/route.ts"
+import { type T3Host, type T3Target, t3Target } from "../domain/t3.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
 import { parseToml } from "../platform/index.ts"
 import { agyT3Targets, agyUserTarget } from "../setup/agy-folders.ts"
@@ -24,15 +25,16 @@ const CodexProfile = Schema.Struct({
   model_reasoning_effort: Schema.optionalKey(Text),
 })
 
-/** The text of the profile a Codex home has under a launched name; undefined when it has none. */
-const codexProfile = (launched: string, env: Env) =>
-  readText(
-    join(
-      firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join(nativeUserHome(env), ".codex"),
-      "agents",
-      `${launched}.toml`,
-    ),
+/** The file of the profile a Codex home has under a launched name. */
+export const codexProfileFile = (launched: string, env: Env): string =>
+  join(
+    firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join(nativeUserHome(env), ".codex"),
+    "agents",
+    `${launched}.toml`,
   )
+
+/** The text of {@link codexProfileFile}; undefined when there is none. */
+const codexProfile = (launched: string, env: Env) => readText(codexProfileFile(launched, env))
 
 /**
  * The profile Codex runs a role on, by the name `spawn_agent` takes: the role's base agent. A Codex
@@ -140,3 +142,20 @@ export const hostRoute = (
     Effect.orElseSucceed((): HostRoute => ({})),
   )
 }
+
+/**
+ * The `target` a T3 Code thread of `caller` launches an agent on `host` with: the model and effort
+ * of its tier, which for Codex are those of the installed profile. It never fails; what is not
+ * known is left out, and T3 Code then takes the provider's own.
+ */
+export const t3TargetFor = (
+  host: T3Host,
+  caller: AgentHost,
+  agent: string,
+  tier: Tier,
+  env: Env,
+): Effect.Effect<T3Target> =>
+  (host === "codex"
+    ? codexRoute(agent, env).pipe(Effect.orElseSucceed((): HostRoute => ({})))
+    : Effect.succeed<HostRoute>({})
+  ).pipe(Effect.map((profile) => t3Target(host, caller, tier, profile)))

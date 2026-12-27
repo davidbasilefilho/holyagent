@@ -102,8 +102,8 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "packages/designbench-app/src/server/evaluations.ts": { count: 1, reason: CALLER },
   "packages/integrations/pi/src/extension.ts": { count: 1, reason: LEAF },
   "packages/runtime/src/cli/agy-session-hook.ts": {
-    count: 1,
-    reason: "reads a hook payload, to which the host adds fields between versions",
+    count: 2,
+    reason: "reads a hook payload and a transcript, to which the host adds fields between versions",
   },
   "packages/runtime/src/cli/args.ts": { count: 1, reason: CALLER },
   "packages/runtime/src/cli/cloud-children.ts": { count: 1, reason: LEAF },
@@ -115,8 +115,9 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
     reason: "reads a hook payload, to which the host adds fields between versions",
   },
   "packages/runtime/src/cli/hook.ts": {
-    count: 1,
-    reason: "reads a hook payload, to which the host adds fields between versions",
+    count: 3,
+    reason:
+      "reads a hook payload and what a tool of T3 Code answered, to which each adds fields between versions",
   },
   "packages/runtime/src/cli/public-maintenance.ts": { count: 1, reason: TOOL_OUTPUT },
   "packages/runtime/src/cli/root-rules-hook.ts": {
