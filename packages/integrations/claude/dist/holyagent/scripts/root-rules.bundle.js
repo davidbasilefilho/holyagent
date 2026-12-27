@@ -1392,6 +1392,7 @@ var isNone2 = isNone;
 var isSome2 = isSome;
 var getOrElse = /* @__PURE__ */ dual(2, (self, onNone) => isNone2(self) ? onNone() : self.value);
 var fromNullishOr = (a) => a == null ? none2() : some2(a);
+var getOrUndefined = /* @__PURE__ */ getOrElse(constUndefined);
 
 var ServiceTypeId = "~effect/Context/Service";
 var Service = function() {
@@ -3651,6 +3652,7 @@ var wallTimeNanos = /* @__PURE__ */ function() {
 }();
 var clockWith = (f) => withFiber((fiber) => f(fiber.getRef(ClockRef)));
 var sleep = (duration) => clockWith((clock) => clock.sleep(fromInputUnsafe(duration)));
+var currentTimeMillis = /* @__PURE__ */ clockWith((clock) => clock.currentTimeMillis);
 var AsyncFiberErrorTypeId = "~effect/Cause/AsyncFiberError";
 class AsyncFiberError extends (/* @__PURE__ */ TaggedError("AsyncFiberError")) {
   [AsyncFiberErrorTypeId] = AsyncFiberErrorTypeId;
@@ -3865,6 +3867,8 @@ var succeed5 = function() {
   return succeedContext(make2(arguments[0], arguments[1]));
 };
 var succeedContext = (context) => fromBuildUnsafe(constant(succeed3(context)));
+
+var currentTimeMillis2 = currentTimeMillis;
 
 var String2 = globalThis.String;
 var loneSurrogate = /[\uD800-\uDFFF]/u;
@@ -8367,6 +8371,7 @@ var Payload = Struct({
   agent_id: optionalKey2(String5),
   cwd: optionalKey2(String5),
   session_id: optionalKey2(String5),
+  transcript_path: optionalKey2(Unknown2),
   hook_event_name: optionalKey2(String5),
   source: optionalKey2(String5),
   permission_mode: optionalKey2(Unknown2),
@@ -8523,6 +8528,29 @@ var readStartedVersion = (sessionId) => {
 
 var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
 
+var ELAPSED_MS = 5 * 60000;
+var MINUTE = 60000;
+var counted = (count, unit) => `${count} ${unit}${count === 1 ? "" : "s"}`;
+var spanText = (ms) => {
+  const minutes = Math.floor(ms / MINUTE);
+  const units = [
+    counted(Math.floor(minutes / 1440), "day"),
+    counted(Math.floor(minutes / 60) % 24, "hour"),
+    counted(minutes % 60, "minute")
+  ];
+  const first = units.findIndex((text) => !text.startsWith("0 "));
+  return first === -1 ? units[2] : units.slice(first, first + 2).filter((text) => !text.startsWith("0 ")).join(" ");
+};
+var two = (value) => String(value).padStart(2, "0");
+var clockText = (at) => {
+  const date = new Date(at);
+  const offset = -date.getTimezoneOffset();
+  const from = Math.abs(offset);
+  const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  return `${day} ${two(date.getHours())}:${two(date.getMinutes())} (UTC${offset < 0 ? "-" : "+"}${two(Math.floor(from / 60))}:${two(from % 60)})`;
+};
+var pauseLine = (repliedAt, now) => repliedAt === undefined || !(now - repliedAt >= ELAPSED_MS) ? undefined : `it is ${clockText(now)}, ${spanText(now - repliedAt)} after your last reply. What you saw before then may have changed.`;
+
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String5 });
 var versionChangeNotice = (running, installed) => `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`;
 
@@ -8622,6 +8650,27 @@ var versionNoticeFor = (sessionId, env) => gen2(function* () {
 }).pipe(orElseSucceed2(() => {
   return;
 }));
+var TRANSCRIPT_TAIL = 256 * 1024;
+var Reply = fromJsonString2(Struct({ type: Literal2("assistant"), timestamp: String5 }));
+var lastReply = (tail) => {
+  for (const line of tail.split(`
+`).toReversed()) {
+    if (!line.includes('"assistant"'))
+      continue;
+    const entry = getOrUndefined(decodeUnknownOption2(Reply)(line));
+    if (entry !== undefined)
+      return Date.parse(entry.timestamp);
+  }
+  return;
+};
+var pauseNoticeFor = (transcript) => typeof transcript !== "string" || transcript === "" ? succeed6(undefined) : gen2(function* () {
+  const size = yield* sync2(() => fileSize(transcript));
+  const bytes = yield* tryPromise2(() => readByteRange(transcript, Math.max(0, size - TRANSCRIPT_TAIL), size));
+  const line = pauseLine(lastReply(new TextDecoder().decode(bytes)), yield* currentTimeMillis2);
+  return line === undefined ? undefined : `holyagent: ${line}`;
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
 var rootRulesReply = (payload, env) => {
   const core = rootCore(payload, env);
   const event = payload.hook_event_name;
@@ -8631,8 +8680,11 @@ var rootRulesReply = (payload, env) => {
     return succeed6("");
   return gen2(function* () {
     const rules = core !== undefined && (yield* claimRulesDelivery(sessionId).pipe(orElseSucceed2(() => false))) ? core : undefined;
-    const update = event === "UserPromptSubmit" ? yield* versionNoticeFor(sessionId, env) : undefined;
-    return rules !== undefined ? reply(event, bareContext(rules, cloud, update)) : update === undefined ? "" : reply(event, update);
+    const notices = event === "UserPromptSubmit" ? [yield* pauseNoticeFor(payload.transcript_path), yield* versionNoticeFor(sessionId, env)] : [];
+    const notice = notices.filter((text) => text !== undefined).join(`
+
+`) || undefined;
+    return rules !== undefined ? reply(event, bareContext(rules, cloud, notice)) : notice === undefined ? "" : reply(event, notice);
   });
 };
 

@@ -194,7 +194,7 @@ Setup adds what is missing and keeps every value you already set, with one excep
 | `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                |
 | `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                |
 | `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                    |
-| `env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT`                                              | `"1"` ([the context left](#the-context-left))                                             |
+| `env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT`                                              | `"1"` ([the context left](#the-context-left-and-the-time))                                |
 | `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window)) |
 | `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel`    | `high`; a plain run replaces another value                                                |
 | `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel` | `xhigh`; a plain run replaces another value                                               |
@@ -211,13 +211,15 @@ HolyAgent's root becomes the main agent of the session through `agent: "holyagen
 
 The plugin does not set the agent by itself, because Claude Code is retiring that ([decisions](../reference/decisions.md#setup-writes-the-root-agent-into-your-settings)). In your first session, before setup wrote the key, the session-start hook sends the main agent to read the root's rules first.
 
-### The context left
+### The context left and the time
 
-Claude Code can tell the agent how much context is used and how much is left before it compacts, for example `Token usage: 42458/380000; 337542 remaining`. That is off by default, so setup turns it on. The agent uses it to decide how much to read and when to save what a summary could lose, and its rules say that it is no reason to stop early. The time that passed needs no setting, because Claude Code already says it.
+Claude Code can tell the agent how much context is used and how much is left before it compacts, for example `Token usage: 42458/380000; 337542 remaining`. That is off by default, so setup turns it on. The agent uses it to decide how much to read and when to save what a summary could lose, and its rules say that it is no reason to stop early.
 
 It costs a few tokens per call. Anthropic found that agents plan better when they see their real limits, and that a countdown smaller than the work makes them stop early ([Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses)). So the number is always the real one. Claude Code does not document this variable. If a version drops it, the number disappears and nothing else changes.
 
 To turn it off, set the variable to `"0"`. Setup keeps a value of yours, and never writes this key to a project's shared settings.
+
+The agent also learns how much time passed, with no setting. Claude Code tells it when a command took minutes, but not when you came back after a while, so HolyAgent adds that: a message five minutes or more after the last reply arrives with the time and the length of the pause ([root-rules](hooks.md#when-you-come-back-after-a-while)). On Pi, HolyAgent gives all three: the pause, the slow calls and the context. Codex says how long each command took. On Codex and `agy`, the agent does not learn of a pause from HolyAgent.
 
 ### The root's effort and window
 

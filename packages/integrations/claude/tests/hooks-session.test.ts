@@ -960,6 +960,40 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       return additionalOf(result.stdout)
     }
 
+    test("tells the root how long the person was away, and nothing after a short wait or without a transcript", async () => {
+      const folder = await mkdtemp(join(tmpdir(), "holyagent-transcript-"))
+      try {
+        const env = { XDG_RUNTIME_DIR: folder }
+        const transcript = join(folder, "session.jsonl")
+        const line = (type: string, minutesAgo: number) =>
+          JSON.stringify({
+            type,
+            timestamp: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+            message: { content: 'quotes "assistant"' },
+          })
+        const asked = async (...lines: ReadonlyArray<string>) => {
+          await writeFile(transcript, `${lines.join("\n")}\n`)
+          return await root(
+            "root-rules",
+            prompt("p1", { ...ROOT_AGENT, transcript_path: transcript }),
+            env,
+          )
+        }
+        const padding = "x".repeat(300_000)
+        expect(
+          said(
+            await asked(padding, line("assistant", 190), line("assistant", 185), line("user", 0)),
+          ),
+        ).toContain("3 hours 5 minutes after your last reply")
+        expect(await asked(line("assistant", 60), line("assistant", 1))).toEqual(nothing)
+        expect(await asked(line("user", 60))).toEqual(nothing)
+        const missing = prompt("p1", { ...ROOT_AGENT, transcript_path: join(folder, "none") })
+        expect(await root("root-rules", missing, env)).toEqual(nothing)
+      } finally {
+        await rm(folder, { recursive: true, force: true })
+      }
+    })
+
     test("tells the root once after an update, and once more for a still newer version, never while the version is the same", async () => {
       await withCache(async ({ env, install }) => {
         expect(await startRoot("u1", env)).toEqual(nothing)

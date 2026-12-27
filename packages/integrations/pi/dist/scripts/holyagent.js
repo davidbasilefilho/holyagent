@@ -35832,6 +35832,7 @@ var init_hook_payload = __esm(() => {
     agent_id: optionalKey2(String6),
     cwd: optionalKey2(String6),
     session_id: optionalKey2(String6),
+    transcript_path: optionalKey2(Unknown2),
     hook_event_name: optionalKey2(String6),
     source: optionalKey2(String6),
     permission_mode: optionalKey2(Unknown2),
@@ -35840,6 +35841,26 @@ var init_hook_payload = __esm(() => {
     background_tasks: optionalKey2(Unknown2),
     session_crons: optionalKey2(Unknown2)
   });
+});
+
+var ELAPSED_MS, MINUTE = 60000, counted = (count, unit) => `${count} ${unit}${count === 1 ? "" : "s"}`, spanText = (ms) => {
+  const minutes = Math.floor(ms / MINUTE);
+  const units = [
+    counted(Math.floor(minutes / 1440), "day"),
+    counted(Math.floor(minutes / 60) % 24, "hour"),
+    counted(minutes % 60, "minute")
+  ];
+  const first = units.findIndex((text) => !text.startsWith("0 "));
+  return first === -1 ? units[2] : units.slice(first, first + 2).filter((text) => !text.startsWith("0 ")).join(" ");
+}, two = (value) => String(value).padStart(2, "0"), clockText = (at) => {
+  const date = new Date(at);
+  const offset = -date.getTimezoneOffset();
+  const from = Math.abs(offset);
+  const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  return `${day} ${two(date.getHours())}:${two(date.getMinutes())} (UTC${offset < 0 ? "-" : "+"}${two(Math.floor(from / 60))}:${two(from % 60)})`;
+}, pauseLine = (repliedAt, now) => repliedAt === undefined || !(now - repliedAt >= ELAPSED_MS) ? undefined : `it is ${clockText(now)}, ${spanText(now - repliedAt)} after your last reply. What you saw before then may have changed.`;
+var init_elapsed = __esm(() => {
+  ELAPSED_MS = 5 * 60000;
 });
 
 var PackageIdentity, versionChangeNotice = (running, installed) => `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`;
@@ -36020,6 +36041,23 @@ var ROOT_AGENTS, isSpecialist = (type) => type !== undefined && type.startsWith(
   return `holyagent: ${versionChangeNotice(copyName(old), copyName(installed))} Tell the user this in one sentence.`;
 }).pipe(orElseSucceed2(() => {
   return;
+})), TRANSCRIPT_TAIL, Reply, lastReply = (tail) => {
+  for (const line of tail.split(`
+`).toReversed()) {
+    if (!line.includes('"assistant"'))
+      continue;
+    const entry = getOrUndefined(decodeUnknownOption2(Reply)(line));
+    if (entry !== undefined)
+      return Date.parse(entry.timestamp);
+  }
+  return;
+}, pauseNoticeFor = (transcript) => typeof transcript !== "string" || transcript === "" ? succeed6(undefined) : gen2(function* () {
+  const size = yield* sync2(() => fileSize(transcript));
+  const bytes = yield* tryPromise2(() => readByteRange(transcript, Math.max(0, size - TRANSCRIPT_TAIL), size));
+  const line = pauseLine(lastReply(new TextDecoder().decode(bytes)), yield* currentTimeMillis2);
+  return line === undefined ? undefined : `holyagent: ${line}`;
+}).pipe(orElseSucceed2(() => {
+  return;
 })), rootRulesReply = (payload, env) => {
   const core = rootCore(payload, env);
   const event = payload.hook_event_name;
@@ -36029,8 +36067,11 @@ var ROOT_AGENTS, isSpecialist = (type) => type !== undefined && type.startsWith(
     return succeed6("");
   return gen2(function* () {
     const rules = core !== undefined && (yield* claimRulesDelivery(sessionId).pipe(orElseSucceed2(() => false))) ? core : undefined;
-    const update = event === "UserPromptSubmit" ? yield* versionNoticeFor(sessionId, env) : undefined;
-    return rules !== undefined ? reply(event, bareContext(rules, cloud, update)) : update === undefined ? "" : reply(event, update);
+    const notices = event === "UserPromptSubmit" ? [yield* pauseNoticeFor(payload.transcript_path), yield* versionNoticeFor(sessionId, env)] : [];
+    const notice = notices.filter((text) => text !== undefined).join(`
+
+`) || undefined;
+    return rules !== undefined ? reply(event, bareContext(rules, cloud, notice)) : notice === undefined ? "" : reply(event, notice);
   });
 };
 var init_root_rules_hook = __esm(() => {
@@ -36039,12 +36080,15 @@ var init_root_rules_hook = __esm(() => {
   init_delivery();
   init_identity();
   init_dist2();
+  init_elapsed();
   init_version_notice();
   init_sessioncontext();
   ROOT_AGENTS = new Set([
     "holyagent",
     "holyagent:holyagent"
   ]);
+  TRANSCRIPT_TAIL = 256 * 1024;
+  Reply = fromJsonString2(Struct({ type: Literal2("assistant"), timestamp: String6 }));
 });
 
 import { dirname as dirname28 } from "path";
@@ -43358,7 +43402,7 @@ var init_hook = __esm(() => {
       const recordStarted = isSessionId(payload.session_id) ? recordStartedVersion(payload.session_id, cachePlace(call.env.CLAUDE_PLUGIN_ROOT)?.folder ?? BUNDLED_VERSION).pipe(ignore2) : void_3;
       return recordStarted.pipe(andThen2(rootFileReadable(call.env)), flatMap2((readable) => start(rootCore(payload, call.env, !readable), readable)));
     }),
-    hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root whose plugin did not change", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
+    hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
     hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
       prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
       type: payload.tool_input?.subagent_type,
@@ -46877,6 +46921,7 @@ var init_instructions_generated = __esm(() => {
 - Treat a request as an instruction to act: infer the intent and carry the work to a finished, checked result without stopping at a plan or an offer, proceeding with reversible work within the approval rules.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - Finish authorized work first, so that an approval the rules reserve is the last step, asked on a concrete result. An approval holds for the action it names across later turns.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it.
@@ -60579,6 +60624,7 @@ Answer first. <!-- H6: keep every reply to a few sentences or bullets. -->
 - When the user asks for something (a list, a result, an explanation, a status, a comparison, a check), the final message delivers that thing itself, in the requested turn, not talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them. A reminder they already have (a pending step, a warning, a list) comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.
@@ -60827,6 +60873,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - Treat a request as an instruction to act: infer the intent and carry the work to a finished, checked result without stopping at a plan or an offer, proceeding with reversible work within the approval rules. <!-- O4, O5 -->
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - Finish authorized work first, so that an approval the rules reserve is the last step, asked on a concrete result. An approval holds for the action it names across later turns. <!-- O6 -->
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
@@ -61080,6 +61127,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - Treat a request as an instruction to act: infer the intent and carry the work to a finished, checked result without stopping at a plan or an offer, proceeding with reversible work within the approval rules. <!-- O4, O5 -->
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - Finish authorized work first, so that an approval the rules reserve is the last step, asked on a concrete result. An approval holds for the action it names across later turns. <!-- O6 -->
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
@@ -61340,6 +61388,7 @@ Answer first. <!-- K7: keep every reply to a few sentences or bullets. -->
 - When the user asks for something (a list, a result, an explanation, a status, a comparison, a check), the final message delivers that thing itself, in the requested turn, not talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them. A reminder they already have (a pending step, a warning, a list) comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.
@@ -61587,6 +61636,7 @@ Answer first. <!-- H6: keep every reply to a few sentences or bullets. -->
 - When the user asks for something (a list, a result, an explanation, a status, a comparison, a check), the final message delivers that thing itself, in the requested turn, not talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them. A reminder they already have (a pending step, a warning, a list) comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.

@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path"
 
-import { fileExists } from "@holyagent/core/platform/index.ts"
+import { fileExists, fileSize, readByteRange } from "@holyagent/core/platform/index.ts"
 import {
   cachePlace,
   copyName,
@@ -14,8 +14,9 @@ import {
   readStartedVersion,
 } from "@holyagent/core/state/delivery.ts"
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
-import { Effect } from "effect"
+import { Clock, Effect, Option, Schema } from "effect"
 
+import { pauseLine } from "../hooks/elapsed.ts"
 import { versionChangeNotice } from "../hooks/version-notice.ts"
 import { ROOT_CORE } from "../instructions/claude-5.6/root-core.ts"
 import type { Payload } from "./hook-payload.ts"
@@ -104,13 +105,55 @@ export const versionNoticeFor = (
   }).pipe(Effect.orElseSucceed(() => undefined))
 
 /**
+ * How much of the end of a transcript is read for the last reply. The reply ends a turn, so only a
+ * few short lines follow it, and a long session costs no more than a short one.
+ */
+const TRANSCRIPT_TAIL = 256 * 1024
+
+const Reply = Schema.fromJsonString(
+  Schema.Struct({ type: Schema.Literal("assistant"), timestamp: Schema.String }),
+)
+
+/** When the last reply of a transcript was written, in milliseconds, or undefined with none. */
+const lastReply = (tail: string): number | undefined => {
+  for (const line of tail.split("\n").toReversed()) {
+    if (!line.includes('"assistant"')) continue
+    const entry = Option.getOrUndefined(Schema.decodeUnknownOption(Reply)(line))
+    if (entry !== undefined) return Date.parse(entry.timestamp)
+  }
+  return undefined
+}
+
+/**
+ * The line that says how long after the last reply this message came, when it was a while (see
+ * {@link pauseLine}). Claude Code tells the model how long a slow call took, but not how long the
+ * person was away. The time comes from the transcript the host names, so nothing is stored. Every
+ * failure reads as nothing to say.
+ */
+export const pauseNoticeFor = (transcript: unknown): Effect.Effect<string | undefined> =>
+  typeof transcript !== "string" || transcript === ""
+    ? Effect.succeed(undefined)
+    : Effect.gen(function* () {
+        const size = yield* Effect.sync(() => fileSize(transcript))
+        const bytes = yield* Effect.tryPromise(() =>
+          readByteRange(transcript, Math.max(0, size - TRANSCRIPT_TAIL), size),
+        )
+        const line = pauseLine(
+          lastReply(new TextDecoder().decode(bytes)),
+          yield* Clock.currentTimeMillis,
+        )
+        return line === undefined ? undefined : `holyagent: ${line}`
+      }).pipe(Effect.orElseSucceed(() => undefined))
+
+/**
  * The stdout of the `root-rules` hook for a payload: on the first event of a main thread that is
  * not the root and has not been given the rules (UserPromptSubmit, or PreToolUse in a claude.ai
  * cloud session), the core root rules as context, once per session; on a UserPromptSubmit of any
  * main thread, the root included, one line when the plugin was updated since the session started,
- * once per update (see {@link versionNoticeFor}); the empty text, which says nothing, for later
- * events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id and
- * a root whose plugin did not change. Both the CLI's `hook root-rules` and the plugin's small entry
+ * once per update (see {@link versionNoticeFor}), and one when the prompt comes a while after the
+ * last reply (see {@link pauseNoticeFor}); the empty text, which says nothing, for later events, a
+ * subagent, a PreToolUse outside a cloud session, a payload with no usable session id and a root
+ * with neither line to add. Both the CLI's `hook root-rules` and the plugin's small entry
  * (`cloud-gate.ts`) answer through here, so they cannot differ.
  */
 export const rootRulesReply = (
@@ -136,12 +179,15 @@ export const rootRulesReply = (
       (yield* claimRulesDelivery(sessionId).pipe(Effect.orElseSucceed(() => false)))
         ? core
         : undefined
-    const update =
-      event === "UserPromptSubmit" ? yield* versionNoticeFor(sessionId, env) : undefined
+    const notices =
+      event === "UserPromptSubmit"
+        ? [yield* pauseNoticeFor(payload.transcript_path), yield* versionNoticeFor(sessionId, env)]
+        : []
+    const notice = notices.filter((text) => text !== undefined).join("\n\n") || undefined
     return rules !== undefined
-      ? reply(event, bareContext(rules, cloud, update))
-      : update === undefined
+      ? reply(event, bareContext(rules, cloud, notice))
+      : notice === undefined
         ? ""
-        : reply(event, update)
+        : reply(event, notice)
   })
 }

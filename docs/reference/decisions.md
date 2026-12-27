@@ -418,6 +418,12 @@ Its plugin is called `iteration`. The old name, `optimization`, suggested only s
 
 One shared point came from the maintainer: write the habit that gives the result, not a limit or a repeated warning. A model told to stay under a count spends its attention on the count, and trims what earned its place.
 
+### A new request does not stop the work under way
+
+Agents used to drop the job under way for whatever was asked next, and the person learned that it had stopped only by asking.
+
+So a request that comes in the middle joins the work. A quick one is done at once. When both take real time, one goes to a specialist in the background and the root does the other. One waits for the other only when they need the same files or the same resource.
+
 ### Shell commands are written to be approved
 
 Claude Code can approve commands on its own, but only the ones it can read. Steps are joined with `&&` and pipes, without loops or heredocs, and are split into plain commands after a refusal.

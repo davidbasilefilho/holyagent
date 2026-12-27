@@ -6,15 +6,16 @@ In short: you get the same root, the same ten specialists, the same CLI and the 
 
 ## What differs when you use it
 
-| In Claude Code                                     | On Pi                                                                                                         |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Claude Code asks before some tool calls            | Pi never asks on its own. HolyAgent can add a [review of risky calls](providers.md#auto-review)               |
-| The plugin makes HolyAgent the main agent          | After `pi install`, plain `pi` starts as the HolyAgent root                                                   |
-| The models are Claude's, chosen by tier            | The models come from your provider's [route table](providers.md#routing)                                      |
-| `html_render` shows a page in the reply            | Only in T3 Code. Pi's terminal cannot show one                                                                |
-| Computer use is Claude's own                       | [Cua Driver](t3-code.md#computer-use-through-cua-driver), for the two visual roles                            |
-| `/code-review` and `/security-review` are built in | The Pi package brings its own prompts of those names ([extensions.md](extensions.md#review-prompt-templates)) |
-| The task list shows in the app                     | It shows in Pi's terminal, but not in T3 Code ([t3-code.md](t3-code.md#dialogs-and-status-only))              |
+| In Claude Code                                      | On Pi                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Claude Code asks before some tool calls             | Pi never asks on its own. HolyAgent can add a [review of risky calls](providers.md#auto-review)               |
+| The plugin makes HolyAgent the main agent           | After `pi install`, plain `pi` starts as the HolyAgent root                                                   |
+| The models are Claude's, chosen by tier             | The models come from your provider's [route table](providers.md#routing)                                      |
+| `html_render` shows a page in the reply             | Only in T3 Code. Pi's terminal cannot show one                                                                |
+| Computer use is Claude's own                        | [Cua Driver](t3-code.md#computer-use-through-cua-driver), for the two visual roles                            |
+| `/code-review` and `/security-review` are built in  | The Pi package brings its own prompts of those names ([extensions.md](extensions.md#review-prompt-templates)) |
+| Claude Code counts the context used after each call | HolyAgent says it each time another 10% fills ([extensions.md](extensions.md#what-it-tells-the-model))        |
+| The task list shows in the app                      | It shows in Pi's terminal, but not in T3 Code ([t3-code.md](t3-code.md#dialogs-and-status-only))              |
 
 ## The tools, one by one
 

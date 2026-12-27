@@ -39468,6 +39468,7 @@ Answer first. <!-- H6: keep every reply to a few sentences or bullets. -->
 - When the user asks for something (a list, a result, an explanation, a status, a comparison, a check), the final message delivers that thing itself, in the requested turn, not talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them. A reminder they already have (a pending step, a warning, a list) comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.
@@ -39697,6 +39698,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - Treat a request as an instruction to act: infer the intent and carry the work to a finished, checked result without stopping at a plan or an offer, proceeding with reversible work within the approval rules. <!-- O4, O5 -->
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - Finish authorized work first, so that an approval the rules reserve is the last step, asked on a concrete result. An approval holds for the action it names across later turns. <!-- O6 -->
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
@@ -39931,6 +39933,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - Treat a request as an instruction to act: infer the intent and carry the work to a finished, checked result without stopping at a plan or an offer, proceeding with reversible work within the approval rules. <!-- O4, O5 -->
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - Finish authorized work first, so that an approval the rules reserve is the last step, asked on a concrete result. An approval holds for the action it names across later turns. <!-- O6 -->
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
@@ -40172,6 +40175,7 @@ Answer first. <!-- K7: keep every reply to a few sentences or bullets. -->
 - When the user asks for something (a list, a result, an explanation, a status, a comparison, a check), the final message delivers that thing itself, in the requested turn, not talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them. A reminder they already have (a pending step, a warning, a list) comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.
@@ -40400,6 +40404,7 @@ Answer first. <!-- H6: keep every reply to a few sentences or bullets. -->
 - When the user asks for something (a list, a result, an explanation, a status, a comparison, a check), the final message delivers that thing itself, in the requested turn, not talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a mention, suggestion or capability question is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
+- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them. A reminder they already have (a pending step, a warning, a list) comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.
@@ -44409,6 +44414,75 @@ var registerScreenServers = (register, agent, servers, neutralDirectory, launch)
   };
 };
 
+init_dist();
+
+var ELAPSED_MS = 5 * 60000;
+var MINUTE = 60000;
+var counted = (count, unit) => `${count} ${unit}${count === 1 ? "" : "s"}`;
+var spanText = (ms) => {
+  const minutes = Math.floor(ms / MINUTE);
+  const units = [
+    counted(Math.floor(minutes / 1440), "day"),
+    counted(Math.floor(minutes / 60) % 24, "hour"),
+    counted(minutes % 60, "minute")
+  ];
+  const first = units.findIndex((text) => !text.startsWith("0 "));
+  return first === -1 ? units[2] : units.slice(first, first + 2).filter((text) => !text.startsWith("0 ")).join(" ");
+};
+var two = (value) => String(value).padStart(2, "0");
+var clockText = (at) => {
+  const date = new Date(at);
+  const offset = -date.getTimezoneOffset();
+  const from = Math.abs(offset);
+  const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  return `${day} ${two(date.getHours())}:${two(date.getMinutes())} (UTC${offset < 0 ? "-" : "+"}${two(Math.floor(from / 60))}:${two(from % 60)})`;
+};
+var pauseLine = (repliedAt, now) => repliedAt === undefined || !(now - repliedAt >= ELAPSED_MS) ? undefined : `it is ${clockText(now)}, ${spanText(now - repliedAt)} after your last reply. What you saw before then may have changed.`;
+var longCallLine = (startedAt, now) => startedAt === undefined || !(now - startedAt >= ELAPSED_MS) ? undefined : `this call took ${spanText(now - startedAt)}, and it is now ${clockText(now)}.`;
+
+var CONTEXT_STEP = 10;
+var lastReply = (ctx) => {
+  const entry = ctx.sessionManager.getBranch().findLast((item) => item.type === "message" && item.message.role === "assistant");
+  return entry === undefined ? undefined : Date.parse(entry.timestamp);
+};
+var thousands = (tokens) => `${Math.round(tokens / 1000)}k`;
+var registerSessionClock = (pi, options) => {
+  const started = new Map;
+  let said = 0;
+  const quiet = (effect) => options.off() ? undefined : runSync2(effect.pipe(catchCause2(() => succeed6(undefined))));
+  pi.on("before_agent_start", (_event, ctx) => quiet(gen2(function* () {
+    const repliedAt = yield* try_2(() => lastReply(ctx));
+    const line = pauseLine(repliedAt, yield* currentTimeMillis2);
+    return line === undefined ? undefined : { message: options.notice(line) };
+  })));
+  pi.on("tool_execution_start", (event) => {
+    if (event.parentToolCallId !== undefined)
+      return;
+    started.set(event.toolCallId, runSync2(currentTimeMillis2));
+  });
+  pi.on("tool_result", (event, ctx) => {
+    const startedAt = started.get(event.toolCallId);
+    if (startedAt === undefined)
+      return;
+    started.delete(event.toolCallId);
+    return quiet(gen2(function* () {
+      const slow = longCallLine(startedAt, yield* currentTimeMillis2);
+      const usage = yield* try_2(() => ctx.getContextUsage());
+      const percent = usage?.percent ?? undefined;
+      const step = percent === undefined ? said : Math.floor(percent / CONTEXT_STEP);
+      const context = step > said && typeof usage?.tokens === "number" ? `${thousands(usage.tokens)} of the ${thousands(usage.contextWindow)} tokens of context are used. When it is nearly full, Pi compacts it and the work goes on.` : undefined;
+      said = step;
+      const lines = [slow, context].filter((text) => text !== undefined);
+      return lines.length === 0 ? undefined : {
+        content: [
+          ...event.content,
+          ...lines.map((text) => ({ type: "text", text: `holyagent: ${text}` }))
+        ]
+      };
+    }));
+  });
+};
+
 var ALIAS_PACKAGES = {
   Agent: "@tintinweb/pi-subagents",
   SubagentWorkflow: "@tintinweb/pi-subagents",
@@ -45727,6 +45801,7 @@ ${note}`;
     off: () => held?.gatesOff === true,
     fill
   });
+  registerSessionClock(pi, { off: () => held?.gatesOff === true, notice });
   registerCodex(pi, {
     settings: () => held?.codex,
     notify: (text) => {

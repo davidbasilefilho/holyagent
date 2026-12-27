@@ -119,6 +119,7 @@ import {
   screenServersFor,
   withoutBrowserUseInT3,
 } from "./screen.ts"
+import { registerSessionClock } from "./session-clock.ts"
 import {
   AGENT_TYPES,
   isResume,
@@ -2411,6 +2412,9 @@ export const createExtension =
       off: () => held?.gatesOff === true,
       fill,
     })
+
+    // The time that passed and the context used, which Pi does not tell the model.
+    registerSessionClock(pi, { off: () => held?.gatesOff === true, notice })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own
     // handlers see the state they leave. The Codex provider's module is inert while the config

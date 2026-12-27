@@ -8358,6 +8358,7 @@ var Payload = Struct({
   agent_id: optionalKey2(String5),
   cwd: optionalKey2(String5),
   session_id: optionalKey2(String5),
+  transcript_path: optionalKey2(Unknown2),
   hook_event_name: optionalKey2(String5),
   source: optionalKey2(String5),
   permission_mode: optionalKey2(Unknown2),

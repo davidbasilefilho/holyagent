@@ -421,6 +421,8 @@ const fakeApi = (
         if (key === "thinkingLevel") return undefined
         if (typeof key === "string" && session.members !== undefined && key in session.members)
           return session.members[key]
+        // The time of the last reply is read before each run; these sessions have none.
+        if (key === "sessionManager") return { getBranch: () => [] }
         touched.push(String(key))
         throw new Error(`the extension used ctx.${String(key)}`)
       },
@@ -587,6 +589,7 @@ describe("the factory", () => {
       "session_start",
       "session_tree",
       "tool_call",
+      "tool_execution_start",
       "tool_result",
     ])
     // The Codex module's one tool is registered inactive, so no other provider has it.

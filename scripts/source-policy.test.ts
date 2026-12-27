@@ -115,6 +115,10 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
     reason: "reads a hook payload, to which the host adds fields between versions",
   },
   "packages/runtime/src/cli/public-maintenance.ts": { count: 1, reason: TOOL_OUTPUT },
+  "packages/runtime/src/cli/root-rules-hook.ts": {
+    count: 1,
+    reason: "reads a line of the host's transcript, whose other fields are the host's own",
+  },
   "packages/runtime/src/cli/setup.ts": {
     count: 3,
     reason: `${PACKAGE_JSON}, and a channel name and a number of days with no fields`,
