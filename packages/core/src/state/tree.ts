@@ -1907,7 +1907,11 @@ const USER_CONFIG = "your global git config"
 /** Where a setting is written: the user's global git config entry for the project, or this clone. */
 export type SettingScope = "user" | "clone"
 
-const requireRepository = (cwd: string, env: Environment) =>
+/**
+ * Locates the git repository `cwd` is in and fails with {@link StateIo} outside one, where the state
+ * modes do not apply.
+ */
+export const requireRepository = (cwd: string, env: Environment) =>
   locate(cwd, env).pipe(
     Effect.flatMap((repository) =>
       repository === undefined

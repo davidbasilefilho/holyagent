@@ -48588,22 +48588,22 @@ __export(exports_load, {
   loadRecords: () => loadRecords
 });
 import { existsSync as existsSync15 } from "fs";
-import { readdir as readdir18 } from "fs/promises";
-import { basename as basename16, join as join79 } from "path";
+import { readdir as readdir19 } from "fs/promises";
+import { basename as basename16, join as join80 } from "path";
 var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", detail: String(cause) }), entries3 = (folder) => tryPromise2({
-  try: () => readdir18(folder, { withFileTypes: true }),
+  try: () => readdir19(folder, { withFileTypes: true }),
   catch: unreadable
 }), text2 = (file) => tryPromise2({ try: () => readText3(file), catch: unreadable }), loadRecords = (folder, self) => gen2(function* () {
-  const events = join79(folder, EVENTS_FOLDER);
+  const events = join80(folder, EVENTS_FOLDER);
   if (!existsSync15(events))
     return { records: [], skipped: 0, warnings: [], machines: [] };
   const top = yield* entries3(events);
   const days = top.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"));
   const machineFolders = top.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
   const folders = machineFolders.slice(0, MAX_MACHINES);
-  const owned = yield* forEach2(folders, ({ name }) => entries3(join79(events, name)).pipe(map5((files) => files.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({ machine: name, file: join79(events, name, entry.name) })))));
+  const owned = yield* forEach2(folders, ({ name }) => entries3(join80(events, name)).pipe(map5((files) => files.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({ machine: name, file: join80(events, name, entry.name) })))));
   const listed = [
-    ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join79(events, name) })),
+    ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join80(events, name) })),
     ...owned.flat()
   ].toSorted((a, b) => a.file.localeCompare(b.file));
   const kept = listed.slice(0, MAX_RUN_FILES);
@@ -48622,7 +48622,7 @@ var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", deta
     return { records: records.map((record) => ({ ...record, machine })), skipped };
   })));
   const present = [...new Set(decoded.flatMap(({ records }) => records.map((r) => r.machine)))];
-  const machines = yield* forEach2(present.toSorted(), (id) => id === LEGACY_MACHINE ? succeed6({ id, name: LEGACY_MACHINE }) : self !== undefined && id === self.id ? succeed6(self) : sizeOf(join79(events, id, MACHINE_META_FILE)) > MAX_META_BYTES ? succeed6({ id, name: id }) : text2(join79(events, id, MACHINE_META_FILE)).pipe(map5((body) => {
+  const machines = yield* forEach2(present.toSorted(), (id) => id === LEGACY_MACHINE ? succeed6({ id, name: LEGACY_MACHINE }) : self !== undefined && id === self.id ? succeed6(self) : sizeOf(join80(events, id, MACHINE_META_FILE)) > MAX_META_BYTES ? succeed6({ id, name: id }) : text2(join80(events, id, MACHINE_META_FILE)).pipe(map5((body) => {
     const meta = decodeMeta(body);
     const name = meta._tag === "Some" ? meta.value.name : id;
     return { id, name: isMachineName(name) ? name : id };
@@ -48895,10 +48895,10 @@ __export(exports_load2, {
   sessionFolders: () => sessionFolders
 });
 import { existsSync as existsSync17, statSync as statSync8 } from "fs";
-import { join as join80 } from "path";
+import { join as join81 } from "path";
 var sessionFolders = (env) => ({
-  claude: join80(claudeConfigDirectory(env), "projects"),
-  pi: join80(piAgentDirectory(env), "sessions")
+  claude: join81(claudeConfigDirectory(env), "projects"),
+  pi: join81(piAgentDirectory(env), "sessions")
 }), MAX_SESSION_BYTES, files = (folder) => existsSync17(folder) ? try_2(() => globPaths("**/*.jsonl", folder)).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync8(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText4 = (file, maxBytes) => gen2(function* () {
   const stat = yield* tryPromise2(() => fileStat(file));
   if (!stat.isFile() || stat.size > maxBytes)
@@ -50727,7 +50727,7 @@ __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
 import { lstat as lstat16, realpath as realpath11, stat as stat16, writeFile as writeFile10 } from "fs/promises";
-import { basename as basename17, dirname as dirname42, extname, isAbsolute as isAbsolute24, join as join82, relative as relative11, resolve as resolve23, sep as sep12 } from "path";
+import { basename as basename17, dirname as dirname42, extname, isAbsolute as isAbsolute24, join as join83, relative as relative11, resolve as resolve23, sep as sep12 } from "path";
 var failed6 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -50798,7 +50798,7 @@ var init_cloud2 = __esm(() => {
         catch: (cause) => cause
       }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(failed6(failure))));
       if (canonical !== undefined)
-        return join82(canonical, ...missing);
+        return join83(canonical, ...missing);
       if (yield* existsAt(ancestor, failure))
         return yield* failed6(failure);
       const parent = dirname42(ancestor);
@@ -50826,12 +50826,12 @@ var init_cloud2 = __esm(() => {
       return yield* failed6("The output parent must be a directory.");
     if (process.platform === "win32" && directory.startsWith("\\\\"))
       return yield* failed6("Choose a local directory for the plugin ZIP.");
-    const target = join82(directory, basename17(requested));
+    const target = join83(directory, basename17(requested));
     const configuredHome = firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME"));
     const homes = new Set([
-      join82(homeDirectory2(env), ".codex"),
-      join82(nativeUserHome(env), ".codex"),
-      resolve23(env["HOLYAGENT_HOME"] || join82(homeDirectory2(env), ".holyagent"), "codex"),
+      join83(homeDirectory2(env), ".codex"),
+      join83(nativeUserHome(env), ".codex"),
+      resolve23(env["HOLYAGENT_HOME"] || join83(homeDirectory2(env), ".holyagent"), "codex"),
       ...configuredHome === undefined ? [] : [resolve23(cwd, configuredHome)]
     ]);
     for (const home of homes) {
@@ -51702,7 +51702,7 @@ var readRoleTask = (given) => {
   return reading !== undefined && "name" in reading ? { value: reading.name, hint: `--role-task ${given} was read as ${reading.name}` } : undefined;
 };
 var USAGES = {
-  stateMode: "state mode [branch|work|local] [--scope user|clone]",
+  stateMode: "state mode [branch|work|local] [--choose] [--scope user|clone]",
   stateBranch: "state branch [name] [--scope user|clone]",
   intentClose: "intent close --reason <text> [--cancel <reason>]",
   record: "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort low|medium|high|xhigh|max] | --failed)",
@@ -62643,26 +62643,272 @@ var SETUP_STATUS = {
 
 init_setup4();
 
+init_src();
+
 init_dist();
+init_git();
+init_github();
+init_identity();
+init_layout();
+init_tree();
+import { readdir as readdir18 } from "fs/promises";
+import { join as join79 } from "path";
+var RepoInfo = Struct({
+  fork: Boolean3,
+  permissions: optionalKey2(Struct({ admin: optionalKey2(Boolean3) }))
+});
+var NONINTERACTIVE = {
+  GIT_TERMINAL_PROMPT: "0",
+  GIT_ASKPASS: "",
+  GCM_INTERACTIVE: "never",
+  SSH_ASKPASS_REQUIRE: "never"
+};
+var LOCAL_HOSTS = new Set(["github.com", "127.0.0.1", "localhost"]);
+var classifyOrigin = (raw) => {
+  const text = raw?.trim() ?? "";
+  if (text === "")
+    return { kind: "none" };
+  if (/^file:\/\//i.test(text) || /^[a-z]:[\\/]/i.test(text) || /^[./\\]/.test(text))
+    return { kind: "local" };
+  const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?([^/:]+)(?::\d*)?(?:\/.*)?$/i.exec(text);
+  const scp = scheme === null ? /^(?:[^/@:]+@)?([^/:]+):(?!\/\/)/.exec(text) : null;
+  if (scheme === null && scp === null)
+    return { kind: "local" };
+  const host = (scheme?.[1] ?? scp?.[1] ?? "").toLowerCase();
+  const slug = LOCAL_HOSTS.has(host) ? repoSlug(text) : undefined;
+  return slug === undefined ? { kind: "remote", host } : { kind: "github", slug };
+};
+var checkOwnership = (origin) => {
+  if (origin.kind === "none")
+    return succeed6({ status: "owned", detail: "no origin remote" });
+  if (origin.kind === "local")
+    return succeed6({ status: "owned", detail: "origin is a local path" });
+  if (origin.kind === "remote")
+    return succeed6({
+      status: "unknown",
+      detail: `origin is on ${origin.host}; ownership cannot be verified automatically`
+    });
+  const { slug } = origin;
+  return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(flatMap2((answer) => decodeAnswer(RepoInfo, `GET repos/${slug}`, answer)), match4({
+    onFailure: (error) => ({
+      status: "unknown",
+      detail: `could not verify ownership of ${slug} (${error.reason})`
+    }),
+    onSuccess: (repo) => {
+      if (repo.fork)
+        return { status: "unowned", detail: `${slug} is a fork` };
+      if (repo.permissions?.admin === true)
+        return { status: "owned", detail: `you administer ${slug}` };
+      if (repo.permissions?.admin === false)
+        return { status: "unowned", detail: `you do not own ${slug}` };
+      return {
+        status: "unknown",
+        detail: `could not verify ownership of ${slug} (no permissions in answer)`
+      };
+    }
+  }));
+};
+var hasRemoteStateBranch = (top, env, origin, branch) => {
+  if (origin.kind === "none")
+    return succeed6(false);
+  return gen2(function* () {
+    const fetched = yield* git2(top, env, [
+      "show-ref",
+      "--verify",
+      "--quiet",
+      `refs/remotes/origin/${branch}`
+    ]);
+    if (fetched.code === 0)
+      return true;
+    const remote = yield* git2(top, { ...NONINTERACTIVE, ...env }, [
+      "ls-remote",
+      "--exit-code",
+      "origin",
+      `refs/heads/${branch}`
+    ]);
+    return remote.code === 0;
+  });
+};
+var isGuidance = (name, root) => {
+  const lower = name.toLowerCase();
+  return root && (lower === "agents.md" || lower === "claude.md") || lower === "contributing" || lower.startsWith("contributing.");
+};
+var scanDir = (dir, prefix, root) => tryPromise2({
+  try: () => readdir18(dir, { withFileTypes: true }),
+  catch: () => {
+    return;
+  }
+}).pipe(map5((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed2(() => []));
+var findGuidanceFiles = (top) => all2([scanDir(top, "", true), scanDir(join79(top, ".github"), ".github/", false)]).pipe(map5(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
+var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
+var unsettledOptions = (branch, cloud, flag) => [
+  {
+    option: `Separate branch (${branch})`,
+    leadsTo: `Shared state worktree on ${branch}, synced with \`state sync\` from every session (cloud included); never on work branches.`,
+    command: `holyagent-cli state mode branch${flag}`
+  },
+  {
+    option: "Separate branch (other name)",
+    leadsTo: "Same as above on a branch name the user chooses.",
+    command: `holyagent-cli state branch <name>${flag} && holyagent-cli state mode branch${flag}`
+  },
+  {
+    option: "Committed with the work (work)",
+    leadsTo: "Lives in .holyagent/ and `vcs commit` stages changes with work commits.",
+    command: `holyagent-cli state mode work${flag}`
+  },
+  ...cloud ? [] : [
+    {
+      option: "Local only (local)",
+      leadsTo: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed.",
+      command: `holyagent-cli state mode local${flag}`
+    }
+  ]
+];
+var chooseStateMode = (cwd, env, explicitScope) => gen2(function* () {
+  const { top } = yield* requireRepository(cwd, env);
+  const view = yield* readStateMode(top, env);
+  const { branch } = yield* readStateBranch(top, env);
+  if (view.configured)
+    return {
+      kind: "configured",
+      view,
+      signal: `already configured in ${view.source}`,
+      ...view.mode === "branch" ? { next: "Run `holyagent-cli state sync` to bring in any remote records." } : {}
+    };
+  const originRan = yield* git2(top, env, ["remote", "get-url", "origin"]);
+  const origin = classifyOrigin(originRan.code === 0 ? originRan.stdout : undefined);
+  const scope = explicitScope ?? (origin.kind === "none" ? "clone" : "user");
+  const flag = flagFor(explicitScope, origin);
+  const cloud = inCloudSession(env);
+  const [ownership, trackedRan] = yield* all2([
+    checkOwnership(origin),
+    git2(top, env, ["ls-files", "-z", "--", ...TRACKED_STATE_PATHSPEC])
+  ]);
+  const tracked = trackedRan.code === 0 && trackedRan.stdout.length > 0;
+  if (ownership.status === "unowned") {
+    if (!tracked)
+      return { kind: "record", mode: "local", scope, signal: ownership.detail };
+    return {
+      kind: "ask",
+      view,
+      signal: `${ownership.detail} and git already tracks .holyagent/ state, so local mode is refused`,
+      ask: "This repository is not yours and git already tracks .holyagent/ state, so local mode cannot hide it. How should we proceed?",
+      recommend: "first",
+      options: [
+        {
+          option: "Work in a fork (recommended)",
+          leadsTo: "Work in your own fork where local mode applies once tracked .holyagent/ files are removed."
+        },
+        {
+          option: "Ask the repository owner",
+          leadsTo: "Wait for the owner to untrack .holyagent/ or confirm they want records committed (`holyagent-cli state mode work`)."
+        }
+      ],
+      next: "The user's words come first; otherwise ask once recommending a fork."
+    };
+  }
+  const remoteBranch = yield* hasRemoteStateBranch(top, env, origin, branch);
+  if (ownership.status === "owned") {
+    if (remoteBranch)
+      return {
+        kind: "record",
+        mode: "branch",
+        scope,
+        signal: `origin already holds refs/heads/${branch}`,
+        next: "Run `holyagent-cli state sync` to bring in its records and take up a matching open Intent."
+      };
+    if (tracked)
+      return {
+        kind: "record",
+        mode: "work",
+        scope,
+        signal: "git already tracks state under .holyagent/"
+      };
+  }
+  const guidance = remoteBranch || tracked ? [] : yield* findGuidanceFiles(top);
+  const unknown = ownership.status === "unknown";
+  const extra = remoteBranch ? `; origin holds refs/heads/${branch}` : tracked ? "; git tracks .holyagent/ state" : "";
+  const signal = unknown ? `${ownership.detail}${extra}` : guidance.length > 0 ? "no automatic signal settled the mode; check guidance files for an independent-PR rule" : "no signal settled the mode";
+  const nextParts = [
+    ...unknown ? [
+      `Confirm whether the user controls this repository; if not, run \`holyagent-cli state mode local${flag}\` (unless .holyagent/ is tracked)${remoteBranch ? `, and if they do, run \`holyagent-cli state mode branch${flag}\` then \`state sync\`` : tracked ? `, and if they do, run \`holyagent-cli state mode work${flag}\`` : ""}.`
+    ] : [],
+    "The user's words come first; otherwise ask once with no recommendation and run the command for their choice.",
+    ...cloud ? [
+      "In a claude.ai cloud session local records vanish with the container, so local is omitted."
+    ] : []
+  ];
+  return {
+    kind: "ask",
+    view,
+    signal,
+    ...guidance.length === 0 ? {} : {
+      guidanceFiles: guidance,
+      checkBeforeAsking: cloud ? "Read these if not already read; in a cloud session local records vanish, so still ask below." : `Read these if not already read; if the project asks for independent PRs from the base, run \`holyagent-cli state mode local${flag}\` with no question.`
+    },
+    ask: "Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)",
+    options: unsettledOptions(branch, cloud, flag),
+    ...origin.kind === "none" ? {} : {
+      projectFile: unknown ? "Only if the user controls this repository, ask in the same question whether to also save it in .holyagent/config.json on the default branch through a PR." : "In the same question, ask whether to also save it in .holyagent/config.json on the default branch through a PR so it holds everywhere."
+    },
+    next: nextParts.join(" ")
+  };
+});
+
+init_dist();
+init_args();
+init_errors6();
+var runStateMode = (call) => {
+  if (!booleanFlag(call.args, "choose"))
+    return coreCommand("state mode")(call);
+  return gen2(function* () {
+    if (call.args.positionals[0] !== undefined)
+      return yield* new Usage({
+        message: "Pass either a state mode or --choose, not both",
+        hint: `Usage: holyagent-cli ${USAGES.stateMode}`
+      });
+    const rawScope = stringFlag(call.args, "scope");
+    const scope = rawScope === undefined ? undefined : yield* choiceFlag(StateScope, "scope", rawScope, USAGES.stateMode);
+    const choice = yield* chooseStateMode(call.cwd, call.env, scope).pipe(provide4(call.vcs));
+    if (choice.kind === "configured")
+      return present3({ ...choice.view, recorded: false, signal: choice.signal, next: choice.next });
+    if (choice.kind === "record") {
+      const recorded = yield* coreCommand("state mode")({
+        ...call,
+        args: { positionals: [choice.mode], flags: { scope: choice.scope } }
+      });
+      return present3({
+        ...recorded,
+        recorded: !("notPersisted" in recorded),
+        signal: choice.signal,
+        next: choice.next
+      });
+    }
+    const { kind: _kind, view, ...rest } = choice;
+    return present3({ ...view, recorded: false, ...rest });
+  });
+};
 var STATE_COMMANDS2 = [
   {
     path: ["state", "mode"],
     usage: USAGES.stateMode,
-    summary: "Show where the project keeps Intent, Assignment and state records, or set it: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
+    summary: "Show where the project keeps Intent, Assignment and state records, set it, or choose and record it from the repository's signals with --choose: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
     notes: [
-      "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
-      "a set writes your global git config for this project by default and this clone's with --scope clone; the output says how to set the project file, which is a change to the default branch through a PR",
+      "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; bare `state mode` discovers nothing, and when none names a mode the state stays local and nothing is created",
+      "--choose inspects an unset repository in one call and records the mode when a signal settles it (unowned -> local, remote state branch -> branch, tracked .holyagent/ -> work); when the user already named a mode, run `state mode <mode>` directly. Otherwise it changes nothing, lists any CONTRIBUTING*, AGENTS.md or CLAUDE.md files to check for independent-PR wording, and returns what to ask",
+      "a set writes your global git config for this project by default and this clone's with --scope clone (a repo with no origin falls back to clone under --choose unless --scope user was passed); the output says how to set the project file, which is a change to the default branch through a PR",
       "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "the records go with the mode, at any time: onto branch, those of every work tree move to the state branch; away from it, they are copied into this work tree's .holyagent/ and the branch stays as it is, on the remote too. local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
-    flags: { scope: "string" },
+    flags: { scope: "string", choose: "boolean" },
     renamedFlags: { clone: "--scope clone" },
     stateless: true,
     positionals: 1,
     optional: true,
     core: true,
-    run: coreCommand("state mode")
+    run: runStateMode
   },
   {
     path: ["state", "branch"],
@@ -63676,7 +63922,7 @@ var adaptAgentInput = (path, argv) => {
 
 init_dist();
 import { readFile as readFile13 } from "fs/promises";
-import { join as join81 } from "path";
+import { join as join82 } from "path";
 init_instructions3();
 var Conversation = Struct({
   conversationId: optionalKey2(String6),
@@ -63684,7 +63930,7 @@ var Conversation = Struct({
 });
 var decodeConversation = decodeUnknownOption2(fromJsonString2(Conversation));
 var isSubagent = (payload) => exists(decodeConversation(payload), ({ conversationId, rootConversationId }) => rootConversationId !== undefined && rootConversationId !== conversationId);
-var rootFile = (folder) => join81(folder, "agents", "holyagent.md");
+var rootFile = (folder) => join82(folder, "agents", "holyagent.md");
 var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules and is longer than one call returns: read on from the line where the first call stopped until you have the whole file, and follow it in place of this line.`;
 var messages = (text) => text.split(/\n+(?=## )/).reduce((parts, section) => {
   const joined = [...parts.slice(-1), section].join(`
@@ -64485,7 +64731,7 @@ init_dist();
 init_package();
 init_shell2();
 init_args();
-import { isAbsolute as isAbsolute26, join as join83, relative as relative12 } from "path";
+import { isAbsolute as isAbsolute26, join as join84, relative as relative12 } from "path";
 var RELEASE3 = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
 var VERSION_RESPONSE = fromJsonString2(RELEASE3);
 var REGISTRY = "https://registry.npmjs.org/";
@@ -64532,7 +64778,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     if (root.exitCode !== 0)
       return failure3("Could not verify npm's global installation path.", root);
     const location = root.stdout.trim();
-    if (!isAbsolute26(location) || relative12(registeredRoot, join83(location, "holyagent")) !== "")
+    if (!isAbsolute26(location) || relative12(registeredRoot, join84(location, "holyagent")) !== "")
       return failure3("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
   }
   const selected = yield* shell.run("npm", ["view", `holyagent@${target ?? "latest"}`, "version", "--json", "--registry", REGISTRY], { cwd });
@@ -64570,7 +64816,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     source
   ], { cwd });
   if (registeredRoot !== undefined) {
-    const manifest = yield* readJsonObject(join83(registeredRoot, "package.json")).pipe(option2);
+    const manifest = yield* readJsonObject(join84(registeredRoot, "package.json")).pipe(option2);
     if (npm.exitCode !== 0 || isNone2(manifest) || manifest.value.name !== "holyagent" || manifest.value.version !== version2)
       return failure3(`Could not verify HolyAgent ${version2} at the registered npm path. Reinstall that release in the same npm global prefix and check holyagent --version.`, npm);
   } else if (npm.exitCode !== 0)

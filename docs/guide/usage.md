@@ -439,7 +439,7 @@ HolyAgent keeps Intents and Assignments in a `.holyagent/` folder, created by th
 | `branch` | On a branch of their own, `holyagent/state`, in one worktree that every worktree of the clone shares       |
 | `work`   | In your work tree, committed with the work. Choose it only when the repository's owner wants records there |
 
-See the mode with `holyagent-cli state mode`, and set it with `holyagent-cli state mode branch` (or `work`, `local`). In `branch` mode, `holyagent-cli state sync` carries the records to and from the remote ([state files](state.md#carrying-the-state-branch)).
+See the mode with `holyagent-cli state mode`, set it with `holyagent-cli state mode branch` (or `work`, `local`), or run `holyagent-cli state mode --choose` on an unset repository to record a settled mode or report what to ask. In `branch` mode, `holyagent-cli state sync` carries the records to and from the remote ([state files](state.md#carrying-the-state-branch)).
 
 The root creates an Intent before the first commit, push, pull request or deploy of a piece of work, so what was done, decided and left survives the conversation. A question, a read or one small fix with nothing left after it needs none.
 
@@ -457,7 +457,7 @@ Two settings hold it, `stateMode` and `stateBranch` (default `holyagent/state`, 
 2. Your global git config, under the project's address: `holyagent."github.com/owner/repo".stateMode`. The address is the origin URL in lower case, without credentials, port or `.git`.
 3. `vcs.stateMode` and `vcs.stateBranch` in `.holyagent/config.json`, as the default branch has them on `origin/HEAD`. Your checkout's copy is never read, so a branch cannot redirect the records by editing its own file. `~/.holyagent/config.json` is not read for these two, so `settings set` refuses to write them there and names `holyagent-cli state mode`.
 
-`holyagent-cli state mode [mode]` and `state branch [name]` print the value and its `source`. When they write, they write to your global git config for this project, or to the clone's with `--scope clone`. A global write in a clone without an origin is refused. Because the clone's own setting outranks yours, a global write may change nothing, and the output says so. To set the project file, change it on the default branch through a pull request.
+`holyagent-cli state mode [mode] [--choose]` and `state branch [name]` print the value and its `source`. When they write, they write to your global git config for this project, or to the clone's with `--scope clone` (`--choose` falls back to `clone` in a clone without an origin unless `--scope user` was passed). A global write in a clone without an origin is refused. Because the clone's own setting outranks yours, a global write may change nothing, and the output says so. To set the project file, change it on the default branch through a pull request.
 
 ### Changing the mode
 

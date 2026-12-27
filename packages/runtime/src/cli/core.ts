@@ -52,7 +52,7 @@ import {
  * same line, so the two cannot differ.
  */
 export const USAGES = {
-  stateMode: "state mode [branch|work|local] [--scope user|clone]",
+  stateMode: "state mode [branch|work|local] [--choose] [--scope user|clone]",
   stateBranch: "state branch [name] [--scope user|clone]",
   intentClose: "intent close --reason <text> [--cancel <reason>]",
   record:

@@ -190,13 +190,16 @@ On `intent update` the lists are `requirement` and `assumption`. On `assignment 
 
 An Assignment can be edited while it is Ready, its `--objective` and `--role` included. Once it is Running or finished, or when it was planned for an older revision of the Intent, `assignment update` exits 3. Some fields never change, such as `--id`, `--slug`, `--state`, `--role-task` and `--acceptance`. Passing one exits 2 with the reason. [state.md](state.md#editing-records) has the full rules.
 
-### Share the state with other machines
+### Choose and sync the state mode
 
 ```sh
+holyagent-cli state mode --choose
 holyagent-cli state sync
 ```
 
-This fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
+`state mode` reads the mode and its `source`, `state mode <branch|work|local>` sets it (`--scope clone` for this clone only), and `state mode --choose` runs the ordered checks on an unset repository in one call: it records the mode when a signal settles it (`local` for an unowned repository without tracked state, `branch` when `origin` holds the state branch, `work` when `.holyagent/` is tracked), or changes nothing and prints what to check (`CONTRIBUTING*`, `AGENTS.md`, `CLAUDE.md`) and ask.
+
+`holyagent-cli state sync` fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
 
 It never forces. A rejected push, histories that conflict or a missing `origin` exits 3 with the cause. A network failure exits 4. In `work` and `local` mode there is nothing to carry, so it says so and exits 0.
 
