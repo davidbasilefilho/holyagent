@@ -4543,6 +4543,23 @@ var SETUP_STATUS = {
 
 import { stat as stat2 } from "fs/promises";
 import { dirname as dirname5 } from "path";
+
+var TOLD_GAP_MS = 30 * 60000;
+var TAIL_BYTES = 8 * 1024 * 1024;
+var Queued = Struct({
+  type: Literal("queued_command"),
+  commandMode: optionalKey(String2)
+});
+var Line3 = Struct({
+  type: Literals(["user", "attachment"]),
+  timestamp: String2,
+  promptSource: optionalKey(String2),
+  isSidechain: optionalKey(Boolean2),
+  attachment: optionalKey(Unknown)
+});
+var decodeLine = decodeUnknownOption(fromJsonString(Line3));
+var decodeQueued = decodeUnknownOption(Queued);
+
 class StateSyncRefused extends TaggedError("StateSyncRefused") {
   get message() {
     return `The state branch was not synced: ${this.reason}`;

@@ -18937,7 +18937,7 @@ __export(exports_report, {
   renderReportText: () => renderReportText,
   telemetryReport: () => telemetryReport
 });
-var RecordFields, decodeLine3, matchMachines = (machines, wanted) => machines.filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase()).map(({ id }) => id), UNKNOWN2 = "unknown", SAFE_LABEL, labelOf = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN2, decodeRecords = (lines) => {
+var RecordFields, decodeLine4, matchMachines = (machines, wanted) => machines.filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase()).map(({ id }) => id), UNKNOWN2 = "unknown", SAFE_LABEL, labelOf = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN2, decodeRecords = (lines) => {
   const records = [];
   let skipped = 0;
   for (const line of lines) {
@@ -18947,7 +18947,7 @@ var RecordFields, decodeLine3, matchMachines = (machines, wanted) => machines.fi
       skipped += 1;
       continue;
     }
-    const decoded = decodeLine3(line);
+    const decoded = decodeLine4(line);
     if (decoded._tag === "None") {
       skipped += 1;
       continue;
@@ -19144,7 +19144,7 @@ var init_report = __esm(() => {
     machine: optionalKey2(String6),
     error: optionalKey2(String6)
   });
-  decodeLine3 = decodeUnknownOption2(fromJsonString2(RecordFields));
+  decodeLine4 = decodeUnknownOption2(fromJsonString2(RecordFields));
   SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/;
   WRAPPING_COMMANDS = new Set(["lease run"]);
 });
@@ -30167,7 +30167,7 @@ init_layout();
 init_dist();
 init_errors2();
 init_files2();
-import { stat as stat7 } from "fs/promises";
+import { stat as stat8 } from "fs/promises";
 import { dirname as dirname22 } from "path";
 
 init_dist();
@@ -30192,6 +30192,58 @@ var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
 }));
 
 init_layout();
+
+init_dist();
+init_files2();
+import { open as open10, stat as stat7 } from "fs/promises";
+var TOLD_GAP_MS = 30 * 60000;
+var TAIL_BYTES2 = 8 * 1024 * 1024;
+var Queued = Struct({
+  type: Literal2("queued_command"),
+  commandMode: optionalKey2(String6)
+});
+var Line2 = Struct({
+  type: Literals(["user", "attachment"]),
+  timestamp: String6,
+  promptSource: optionalKey2(String6),
+  isSidechain: optionalKey2(Boolean3),
+  attachment: optionalKey2(Unknown2)
+});
+var decodeLine3 = decodeUnknownOption2(fromJsonString2(Line2));
+var decodeQueued = decodeUnknownOption2(Queued);
+var messageTime = (text) => {
+  if (!text.includes('"queued_command"') && !text.includes('"promptSource"'))
+    return;
+  const line = getOrUndefined(decodeLine3(text));
+  if (line === undefined || line.isSidechain === true)
+    return;
+  const sent = line.type === "user" ? line.promptSource !== undefined && line.promptSource !== "system" : getOrUndefined(decodeQueued(line.attachment))?.commandMode === "prompt";
+  return sent ? Date.parse(line.timestamp) : undefined;
+};
+var readTail = (file) => acquireUseRelease2(io(file, () => open10(file)), (handle) => gen2(function* () {
+  const { size } = yield* io(file, () => handle.stat());
+  const length = Math.min(size, TAIL_BYTES2);
+  const { buffer } = yield* io(file, () => handle.read(Buffer.alloc(length), 0, length, size - length));
+  return buffer.toString("utf8");
+}), (handle) => promise2(() => handle.close()));
+var unrecordedReminder = (directory, sessionId, transcript) => gen2(function* () {
+  if (transcript === undefined)
+    return;
+  const told = `${sessionId}-unrecorded`;
+  if (yield* firedWithin(directory, told, TOLD_GAP_MS))
+    return;
+  if ((yield* readTouched(directory, sessionId)).intents.length === 0)
+    return;
+  const file = touchedFile(directory, sessionId);
+  const recorded = (yield* io(file, () => stat7(file))).mtimeMs;
+  const count = (yield* readTail(transcript)).split(`
+`).filter((line) => (messageTime(line) ?? 0) > recorded).length;
+  if (count === 0)
+    return;
+  yield* markFired(directory, told).pipe(ignore2);
+  return `holyagent: ${count} message${count === 1 ? "" : "s"} came after this session last changed its Intent. Record what a later session needs from ${count === 1 ? "it" : "them"}: a request, a limit, a correction, an order to stop, and what it replaces in the status. When there is nothing to record, go on and say nothing about it.`;
+});
+
 class StateSyncRefused extends TaggedError2("StateSyncRefused") {
   get message() {
     return `The state branch was not synced: ${this.reason}`;
@@ -30208,7 +30260,7 @@ var gitOut = (worktree, env, args) => git2(worktree, env, args).pipe(flatMap2((r
 }))));
 var stateWorktree = (tree, env, branch) => gen2(function* () {
   const worktree = dirname22(tree.directory);
-  const present = yield* io(worktree, () => stat7(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  const present = yield* io(worktree, () => stat8(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (!present)
     return;
   const head = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -30246,8 +30298,11 @@ var unsentReminder = (tree, env, sessionId) => gen2(function* () {
   return `holyagent: records of this clone are on this machine only, the oldest since ${unsent.split(`
 `).at(-1)}. Run \`holyagent-cli state sync\` now. If something holds them back, check now whether it still does; hold only the record it names, and tell the user that it is not on the remote.`;
 });
-var stopReminder = (tree, env, sessionId, gapMs) => all2([
+var stopReminder = (tree, env, sessionId, gapMs, transcript) => all2([
   idleReminder(tree.directory, sessionId, gapMs),
+  unrecordedReminder(tree.directory, sessionId, transcript).pipe(orElseSucceed2(() => {
+    return;
+  })),
   unsentReminder(tree, env, sessionId).pipe(orElseSucceed2(() => {
     return;
   }))
@@ -30259,8 +30314,8 @@ init_dist();
 
 init_files2();
 init_dist();
-import { stat as stat8 } from "fs/promises";
-var hasStateFolder = (directory) => io(directory, () => stat8(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+import { stat as stat9 } from "fs/promises";
+var hasStateFolder = (directory) => io(directory, () => stat9(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 init_dist();
 var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Before the work's first commit, push, pull request or deploy, load the holyagent:state-mode skill and run `intent create`; a question or a read needs neither. Load the skill also when asked to continue earlier work: its records may be on a state branch of origin that this clone has not fetched.";
@@ -38223,7 +38278,7 @@ var HOOK_COMMANDS = [
       return NOTHING;
     }).pipe(catchCause2(() => succeed6(NOTHING)));
   }, true),
-  hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read", (payload, call) => {
+  hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read", (payload, call) => {
     const sessionId = payload.session_id;
     if (!isIdleStop(payload) || !isSessionId(sessionId))
       return succeed6(NOTHING);
@@ -38231,7 +38286,7 @@ var HOOK_COMMANDS = [
       const tree = yield* resolveState(call.cwd, call.env, "peek", false, yield* deadlineIn(HOOK_WAIT_MS));
       if (!(yield* hasStateFolder(tree.directory)))
         return NOTHING;
-      const text = yield* stopReminder(tree, call.env, sessionId, REMINDER_GAP_MS);
+      const text = yield* stopReminder(tree, call.env, sessionId, REMINDER_GAP_MS, typeof payload.transcript_path === "string" ? payload.transcript_path : undefined);
       return text === undefined ? NOTHING : output2({ hookEventName: "Stop", additionalContext: text });
     }).pipe(catchCause2(() => succeed6(NOTHING)));
   }, true),

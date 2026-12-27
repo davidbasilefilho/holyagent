@@ -401,7 +401,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "stop-reminder",
-    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
     (payload, call) => {
       const sessionId = payload.session_id
       if (!isIdleStop(payload) || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
@@ -415,7 +415,13 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           yield* deadlineIn(HOOK_WAIT_MS),
         )
         if (!(yield* hasStateFolder(tree.directory))) return NOTHING
-        const text = yield* stopReminder(tree, call.env, sessionId, REMINDER_GAP_MS)
+        const text = yield* stopReminder(
+          tree,
+          call.env,
+          sessionId,
+          REMINDER_GAP_MS,
+          typeof payload.transcript_path === "string" ? payload.transcript_path : undefined,
+        )
         return text === undefined
           ? NOTHING
           : output({ hookEventName: "Stop", additionalContext: text })

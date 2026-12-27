@@ -31768,7 +31768,7 @@ var reconcileRows = (rows, words) => {
 };
 
 init_dist();
-import { stat as stat9 } from "node:fs/promises";
+import { stat as stat10 } from "node:fs/promises";
 import { dirname as dirname18 } from "node:path";
 
 init_dist();
@@ -31792,6 +31792,56 @@ var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
   return;
 }));
 
+init_dist();
+import { open as open8, stat as stat9 } from "node:fs/promises";
+var TOLD_GAP_MS = 30 * 60000;
+var TAIL_BYTES = 8 * 1024 * 1024;
+var Queued = Struct({
+  type: Literal2("queued_command"),
+  commandMode: optionalKey2(String6)
+});
+var Line2 = Struct({
+  type: Literals(["user", "attachment"]),
+  timestamp: String6,
+  promptSource: optionalKey2(String6),
+  isSidechain: optionalKey2(Boolean3),
+  attachment: optionalKey2(Unknown2)
+});
+var decodeLine2 = decodeUnknownOption2(fromJsonString2(Line2));
+var decodeQueued = decodeUnknownOption2(Queued);
+var messageTime = (text) => {
+  if (!text.includes('"queued_command"') && !text.includes('"promptSource"'))
+    return;
+  const line = getOrUndefined(decodeLine2(text));
+  if (line === undefined || line.isSidechain === true)
+    return;
+  const sent = line.type === "user" ? line.promptSource !== undefined && line.promptSource !== "system" : getOrUndefined(decodeQueued(line.attachment))?.commandMode === "prompt";
+  return sent ? Date.parse(line.timestamp) : undefined;
+};
+var readTail = (file) => acquireUseRelease2(io(file, () => open8(file)), (handle) => gen2(function* () {
+  const { size } = yield* io(file, () => handle.stat());
+  const length = Math.min(size, TAIL_BYTES);
+  const { buffer } = yield* io(file, () => handle.read(Buffer.alloc(length), 0, length, size - length));
+  return buffer.toString("utf8");
+}), (handle) => promise2(() => handle.close()));
+var unrecordedReminder = (directory, sessionId, transcript) => gen2(function* () {
+  if (transcript === undefined)
+    return;
+  const told = `${sessionId}-unrecorded`;
+  if (yield* firedWithin(directory, told, TOLD_GAP_MS))
+    return;
+  if ((yield* readTouched(directory, sessionId)).intents.length === 0)
+    return;
+  const file = touchedFile(directory, sessionId);
+  const recorded = (yield* io(file, () => stat9(file))).mtimeMs;
+  const count = (yield* readTail(transcript)).split(`
+`).filter((line) => (messageTime(line) ?? 0) > recorded).length;
+  if (count === 0)
+    return;
+  yield* markFired(directory, told).pipe(ignore2);
+  return `holyagent: ${count} message${count === 1 ? "" : "s"} came after this session last changed its Intent. Record what a later session needs from ${count === 1 ? "it" : "them"}: a request, a limit, a correction, an order to stop, and what it replaces in the status. When there is nothing to record, go on and say nothing about it.`;
+});
+
 class StateSyncRefused extends TaggedError2("StateSyncRefused") {
   get message() {
     return `The state branch was not synced: ${this.reason}`;
@@ -31808,7 +31858,7 @@ var gitOut = (worktree, env, args) => git2(worktree, env, args).pipe(flatMap2((r
 }))));
 var stateWorktree = (tree, env, branch) => gen2(function* () {
   const worktree = dirname18(tree.directory);
-  const present = yield* io(worktree, () => stat9(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  const present = yield* io(worktree, () => stat10(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (!present)
     return;
   const head = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -31846,8 +31896,11 @@ var unsentReminder = (tree, env, sessionId) => gen2(function* () {
   return `holyagent: records of this clone are on this machine only, the oldest since ${unsent.split(`
 `).at(-1)}. Run \`holyagent-cli state sync\` now. If something holds them back, check now whether it still does; hold only the record it names, and tell the user that it is not on the remote.`;
 });
-var stopReminder = (tree, env, sessionId, gapMs) => all2([
+var stopReminder = (tree, env, sessionId, gapMs, transcript) => all2([
   idleReminder(tree.directory, sessionId, gapMs),
+  unrecordedReminder(tree.directory, sessionId, transcript).pipe(orElseSucceed2(() => {
+    return;
+  })),
   unsentReminder(tree, env, sessionId).pipe(orElseSucceed2(() => {
     return;
   }))
@@ -40853,9 +40906,9 @@ var piContext = (role, piRoot, state, family = defaultFamily, legacy = [], runti
   return text.length > CONTEXT_BUDGET && requirements !== undefined ? build(undefined) : text;
 };
 
-import { stat as stat10 } from "node:fs/promises";
+import { stat as stat11 } from "node:fs/promises";
 init_dist();
-var hasStateFolder = (directory) => io(directory, () => stat10(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+var hasStateFolder = (directory) => io(directory, () => stat11(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 import { readFile as readFile10 } from "node:fs/promises";
 import { join as join43 } from "node:path";
@@ -43079,31 +43132,31 @@ var MAX_NAME = 64 - HILLCLIMB_PREFIX.length;
 var line = (max) => Text.check(isMaxLength(max), isPattern2(/^[^\r\n]*$/)).annotate({
   description: `one line of at most ${max} characters`
 });
-var Line2 = line(1000);
-var Lines = (most) => ArraySchema(Line2).check(isMaxLength(most));
+var Line3 = line(1000);
+var Lines = (most) => ArraySchema(Line3).check(isMaxLength(most));
 var HillclimbName = String6.check(isPattern2(/^[a-z0-9]+(?:-[a-z0-9]+)*$/), isMaxLength(MAX_NAME), makeFilter2((name) => /claude|anthropic/.test(name) ? "a name without claude or anthropic, which a skills client may refuse" : undefined));
 var CheckId = String6.check(isPattern2(/^k[1-9]\d*$/));
 var HillclimbCheck = Struct({
   id: CheckId,
-  judges: Line2,
+  judges: Line3,
   how: Literals(["command", "rubric", "observation"]),
-  command: optionalKey2(Line2),
+  command: optionalKey2(Line3),
   repeat: optionalKey2(Int.check(isBetween2({ minimum: 1, maximum: 50 }))),
-  cost: optionalKey2(Line2)
+  cost: optionalKey2(Line3)
 }).check(makeFilter2((check) => check.how === "command" === (check.command !== undefined) ? undefined : "a command check names its command, and a rubric or observation check names none"));
 var HillclimbCriterion = Struct({
-  text: Line2,
+  text: Line3,
   source: Literals(["user", "addition"]),
   why: optionalKey2(AdditionWhy),
   kind: CriterionKind,
-  threshold: optionalKey2(Line2),
-  stretch: optionalKey2(Line2),
+  threshold: optionalKey2(Line3),
+  stretch: optionalKey2(Line3),
   checks: ArraySchema(CheckId).check(isMinLength(1), isMaxLength(20))
 }).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
 var HillclimbStop = Struct({
-  target: optionalKey2(Line2),
+  target: optionalKey2(Line3),
   noGain: optionalKey2(Int.check(isBetween2({ minimum: 1, maximum: 50 }))),
-  ceiling: optionalKey2(Line2)
+  ceiling: optionalKey2(Line3)
 }).check(makeFilter2((stop) => stop.target !== undefined || stop.noGain !== undefined ? undefined : "a stop rule names a target, a number of trials with no gain, or both"));
 var RecordPath = String6.check(isMaxLength(200), makeFilter2((path) => pathProblem(path) ?? undefined));
 var HillclimbDraftFields = {
