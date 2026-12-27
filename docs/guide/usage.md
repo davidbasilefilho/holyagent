@@ -439,7 +439,7 @@ HolyAgent keeps Intents and Assignments in a `.holyagent/` folder, created by th
 | `branch` | On a branch of their own, `holyagent/state`, in one worktree that every worktree of the clone shares       |
 | `work`   | In your work tree, committed with the work. Choose it only when the repository's owner wants records there |
 
-See the mode with `holyagent-cli state mode`, set it with `holyagent-cli state mode branch` (or `work`, `local`), or let `holyagent-cli state mode --choose` inspect an unset repository, record the mode when a signal settles it, and report what to check or ask otherwise. In `branch` mode, `holyagent-cli state sync` carries the records to and from the remote ([state files](state.md#carrying-the-state-branch)).
+See the mode with `holyagent-cli state mode`, set it with `holyagent-cli state mode branch` (or `work`, `local`), or run `holyagent-cli state mode --choose` on an unset repository to record a settled mode or report what to ask. In `branch` mode, `holyagent-cli state sync` carries the records to and from the remote ([state files](state.md#carrying-the-state-branch)).
 
 The root creates an Intent before the first commit, push, pull request or deploy of a piece of work, so what was done, decided and left survives the conversation. A question, a read or one small fix with nothing left after it needs none.
 

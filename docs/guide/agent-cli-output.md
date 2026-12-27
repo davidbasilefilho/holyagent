@@ -197,7 +197,7 @@ holyagent-cli state mode --choose
 holyagent-cli state sync
 ```
 
-Bare `holyagent-cli state mode` reads the current mode and its `source` without changing anything, and `state mode <branch|work|local>` records one (`--scope clone` for this clone only). `--choose` runs the ordered checks on an unset repository in one call: it records `local` for a repository the account owner does not control (unless git already tracks state under `.holyagent/`), `branch` when `origin` already holds the state branch, and `work` when git tracks `.holyagent/` files other than `config.json`. When no signal settles it, ownership cannot be verified, or `local` is refused because state is tracked, it changes nothing and prints what to ask and what each option leads to — listing any `CONTRIBUTING*`, `AGENTS.md` or `CLAUDE.md` files for the agent to check for an independent-PR rule first. If the user already named a mode, run `state mode <mode>` directly.
+`state mode` reads the mode and its `source`, `state mode <branch|work|local>` sets it (`--scope clone` for this clone only), and `state mode --choose` runs the ordered checks on an unset repository in one call: it records the mode when a signal settles it (`local` for an unowned repository without tracked state, `branch` when `origin` holds the state branch, `work` when `.holyagent/` is tracked), or changes nothing and prints what to check (`CONTRIBUTING*`, `AGENTS.md`, `CLAUDE.md`) and ask.
 
 `holyagent-cli state sync` fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
 
