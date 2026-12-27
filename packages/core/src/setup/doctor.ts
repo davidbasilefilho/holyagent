@@ -166,8 +166,8 @@ const checks = (env: Env, target: ClaudeTarget | undefined, channel: string | un
  * steps behind a failing check run first, their lines come before the checks, and the checks then
  * run again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once
  * and name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
- * session the plugin entries are required only for a saved `dev` or exact-version channel (see
- * `cloudPluginDefaults`), and a failing user settings or ctx7 line names the environment setup
+ * session the plugin entries are required only for a saved `next`, `dev` or exact-version channel
+ * (see `cloudPluginDefaults`), and a failing user settings or ctx7 line names the environment setup
  * script that fixes it from the next new session ({@link cloudFix}); `--fix` still repairs the
  * files, which a running session does not reread. An integration that is off (`claude.enable`,
  * `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included (Claude Code's

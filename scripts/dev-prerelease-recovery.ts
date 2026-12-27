@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
-import { COMMIT_SHA, Comparison, isAhead, movedDevHead } from "./dev-head.ts"
+import { COMMIT_SHA, Comparison, isAhead, movedDevHead, PrereleaseChannel } from "./dev-head.ts"
 import { requestGitHub } from "./github-request.ts"
 import { readDevChannel } from "./npm-publishing.ts"
 import {
@@ -15,6 +15,7 @@ import {
 } from "./verify-dev-publication.ts"
 
 const repository = "davidbasilefilho/holyagent"
+const isPrereleaseChannel = Schema.is(PrereleaseChannel)
 const open = <Fields extends Schema.Struct.Fields>(fields: Fields) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)])
 const object = open({ sha: Schema.String, type: Schema.String })
@@ -101,6 +102,7 @@ export const planDevRelease = (
 
 /** Require the official protected-push run and its original validation, even after readback failed. */
 export const verifyOriginalDevRun = (
+  branch: PrereleaseChannel,
   commit: string,
   identity: Pick<DevPublicationEvidence, "runId" | "attempt">,
   run: typeof Run.Type,
@@ -111,7 +113,7 @@ export const verifyOriginalDevRun = (
       run.id !== identity.runId ||
       run.run_attempt !== identity.attempt ||
       run.head_sha !== commit ||
-      run.head_branch !== "dev" ||
+      run.head_branch !== branch ||
       run.path !== ".github/workflows/dev.yml" ||
       run.event !== "push" ||
       run.repository.full_name !== repository ||
@@ -287,14 +289,18 @@ const github = (token: string) => {
  * Confirm the protected dev head with GitHub reads: the run's commit as the head of `dev`, or a
  * head that GitHub's `compare/<commit>...<head>` reports as "ahead" of it, which is a descendant.
  */
-export const confirmProtectedDev = (current: string, read: ReturnType<typeof github>["read"]) =>
+export const confirmProtectedDev = (
+  branch: PrereleaseChannel,
+  current: string,
+  read: ReturnType<typeof github>["read"],
+) =>
   confirmDevHead(
     current,
-    read("branches/dev", Dev).pipe(Effect.map(({ commit }) => commit.sha)),
+    read(`branches/${branch}`, Dev).pipe(Effect.map(({ commit }) => commit.sha)),
     (head) => read(`compare/${current}...${head}`, Comparison).pipe(Effect.map(isAhead)),
   )
 
-const exactVersion = (commit: string) =>
+const exactVersion = (branch: PrereleaseChannel, commit: string) =>
   Effect.gen(function* () {
     const raw = yield* local(
       $`git show ${`${commit}:package.json`}`,
@@ -314,7 +320,7 @@ const exactVersion = (commit: string) =>
     const stamp = sourceDate.trim()
     if (!/^\d{4}-\d{2}-\d{2}\.\d{2}-\d{2}-\d{2}$/.test(stamp))
       return yield* fail("Invalid source date")
-    return `${parts[1]}-dev.${stamp}.g${commit.slice(0, 7)}`
+    return `${parts[1]}-${branch}.${stamp}.g${commit.slice(0, 7)}`
   })
 
 const rebuild = (directory: string, commit: string, version: string) =>
@@ -364,16 +370,18 @@ const main = (kind: string, input: string, dryRun: boolean) =>
   Effect.gen(function* () {
     const current = process.env.GITHUB_SHA ?? ""
     const token = process.env.GH_TOKEN ?? ""
+    const branch = process.env.GITHUB_REF_NAME
     if (
       process.env.GITHUB_REPOSITORY !== repository ||
-      process.env.GITHUB_REF !== "refs/heads/dev" ||
+      !isPrereleaseChannel(branch) ||
+      process.env.GITHUB_REF !== `refs/heads/${branch}` ||
       !COMMIT_SHA.test(current) ||
       !token ||
       (kind !== "previous" && kind !== "current")
     )
       return yield* fail("Recovery runs only in the official protected dev workflow")
     const gh = github(token)
-    const confirmCurrentDev = confirmProtectedDev(current, gh.read)
+    const confirmCurrentDev = confirmProtectedDev(branch, current, gh.read)
     yield* confirmCurrentDev
     const seen = yield* local($`git rev-parse HEAD`, "Cannot read the checked-out SHA")
     if (seen.trim() !== current)
@@ -386,10 +394,14 @@ const main = (kind: string, input: string, dryRun: boolean) =>
         $`git rev-parse ${`${current}^`}`,
         "Cannot read the previous protected dev commit",
       )
+      // The reconcile moves next to the head of dev, many commits on; the run of each commit it
+      // passed has already recorded that commit's own prerelease on dev.
+      if (parent.trim() !== commit && branch === "next")
+        return yield* Console.log("next moved forward by more than one commit; nothing to recover")
       if (parent.trim() !== commit)
         return yield* fail("The push before SHA is not the current first parent")
     }
-    const version = yield* exactVersion(commit)
+    const version = yield* exactVersion(branch, commit)
     const scratch = yield* Effect.acquireRelease(
       Effect.tryPromise({
         try: () => mkdtemp(join(tmpdir(), "holyagent-dev-recovery-")),
@@ -413,14 +425,14 @@ const main = (kind: string, input: string, dryRun: boolean) =>
     const confirmReleaseTarget =
       kind === "current"
         ? confirmCurrentDev.pipe(
-            Effect.andThen(readDevChannel("holyagent", fetch)),
+            Effect.andThen(readDevChannel("holyagent", branch, fetch)),
             Effect.mapError(
-              () => new RecoveryError({ detail: "Cannot confirm the current npm dev channel" }),
+              () => new RecoveryError({ detail: "Cannot confirm the current npm channel" }),
             ),
             Effect.flatMap((visible) =>
               visible === version
                 ? Effect.void
-                : fail("The current npm dev channel points at another version"),
+                : fail("The current npm channel points at another version"),
             ),
           )
         : confirmCurrentDev
@@ -448,7 +460,7 @@ const main = (kind: string, input: string, dryRun: boolean) =>
         [gh.read(attemptPath, Run), gh.read(`${attemptPath}/jobs?per_page=100`, Jobs)],
         { concurrency: 2 },
       )
-      yield* verifyOriginalDevRun(commit, evidence, run, jobs)
+      yield* verifyOriginalDevRun(branch, commit, evidence, run, jobs)
     }
     if (dryRun) {
       yield* confirmReleaseTarget

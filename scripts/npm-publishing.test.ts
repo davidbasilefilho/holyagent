@@ -40,14 +40,14 @@ const commit = "a".repeat(40)
 const other = "b".repeat(40)
 const context = {
   repository: "owner/repo",
-  tag: "holyagent-1.2.3-dev-0123456",
+  tag: "holyagent-0.4.0-dev.0123456",
   commit,
   token: "test",
 }
 const object = (type: string, sha: string) => Response.json({ object: { type, sha } })
 const devHead = (sha = commit, isProtected = true) =>
   Response.json({ name: "dev", protected: isProtected, commit: { sha } })
-const devTag = (dev = "1.2.3-dev-0123456") => Response.json({ dev })
+const devTag = (dev = "0.4.0-dev.0123456") => Response.json({ dev })
 
 describe("packed npm publication", () => {
   test("rejects absent or mismatched repository metadata before network or npm operations", async () => {
@@ -102,7 +102,7 @@ describe("packed npm publication", () => {
         join(dir, "package.json"),
         JSON.stringify({
           name: "test-publish-artifact",
-          version: "1.2.3-dev-0123456",
+          version: "0.4.0-dev.0123456",
           repository: {
             type: "git",
             url: "https://github.com/owner/repo",
@@ -113,12 +113,12 @@ describe("packed npm publication", () => {
       expect(
         Bun.spawnSync(["bun", "pm", "pack", "--destination", dir], { cwd: dir }).exitCode,
       ).toBe(0)
-      const path = join(dir, "test-publish-artifact-1.2.3-dev-0123456.tgz")
+      const path = join(dir, "test-publish-artifact-0.4.0-dev.0123456.tgz")
       const integrity = `sha512-${new Bun.CryptoHasher("sha512").update(await Bun.file(path).arrayBuffer()).digest("base64")}`
       const existing = ok(
         JSON.stringify({
           name: "test-publish-artifact",
-          version: "1.2.3-dev-0123456",
+          version: "0.4.0-dev.0123456",
           dist: { integrity },
         }),
       )
@@ -176,7 +176,7 @@ describe("packed npm publication", () => {
         expect(result.result).toMatchObject({ _tag: "Success", value: true })
         expect(result.urls[1]).toEndWith(`/git/ref/tags/${context.tag}`)
         expect(result.calls).toEqual([
-          ["view", "test-publish-artifact@1.2.3-dev-0123456", "--json"],
+          ["view", "test-publish-artifact@0.4.0-dev.0123456", "--json"],
           ["publish", path, "--tag", "dev", "--provenance", "--ignore-scripts"],
         ])
         expect(result.urls.at(-3)).toEndWith("/branches/dev")
@@ -191,7 +191,7 @@ describe("packed npm publication", () => {
         const result = await exercise([...absent(), stale], [missing, ok()])
         expect(Exit.isFailure(result.result)).toBe(true)
         expect(result.calls).toEqual([
-          ["view", "test-publish-artifact@1.2.3-dev-0123456", "--json"],
+          ["view", "test-publish-artifact@0.4.0-dev.0123456", "--json"],
         ])
       }
       // A newer push to dev supersedes the run before it writes: it publishes nothing and is not an
@@ -219,7 +219,7 @@ describe("packed npm publication", () => {
               {
                 error: {
                   _tag: "PublishError",
-                  detail: expect.stringContaining("The dev head moved"),
+                  detail: expect.stringContaining("The branch head moved"),
                 },
               },
             ],
@@ -282,7 +282,7 @@ describe("packed npm publication", () => {
               {
                 error: {
                   _tag: "PublishError",
-                  detail: expect.stringContaining("protected dev head could not be reconfirmed"),
+                  detail: expect.stringContaining("protected branch head could not be reconfirmed"),
                 },
               },
             ],
@@ -315,7 +315,7 @@ describe("packed npm publication", () => {
               {
                 error: {
                   _tag: "PublishError",
-                  detail: expect.stringContaining("The dev head moved"),
+                  detail: expect.stringContaining("The branch head moved"),
                 },
               },
             ],
@@ -371,7 +371,7 @@ describe("packed npm publication", () => {
             expect(error.detail).toContain("trusted provenance cannot currently be established")
         }
         expect(result.calls).toEqual([
-          ["view", "test-publish-artifact@1.2.3-dev-0123456", "--json"],
+          ["view", "test-publish-artifact@0.4.0-dev.0123456", "--json"],
         ])
       }
       for (const response of [
@@ -678,7 +678,7 @@ describe("protected dev publication recovery", () => {
       for (const scenario of [
         { tag: "latest" },
         { tag: "custom" },
-        { context: { ...devContext, tag: "holyagent-other-version" } },
+        { context: { ...devContext, tag: "holyagent-0.4.0-dev.2026-11-27.20-54-33.gbbbbbbb" } },
         { context: { ...devContext, commit: other } },
       ]) {
         const result = await exercise(scenario)
@@ -769,7 +769,7 @@ describe("protected dev publication recovery", () => {
         {
           branches: [devHead(devCommit), devHead(other)],
           comparisons: [diverged()],
-          detail: "The dev head moved",
+          detail: "The branch head moved",
         },
         {
           refs: [object("commit", devCommit), object("commit", other)],
@@ -789,7 +789,9 @@ describe("protected dev publication recovery", () => {
         branches: [devHead(devCommit), devHead(devCommit), devHead(other)],
         comparisons: [diverged()],
       })
-      expect(drift.error).toMatchObject({ detail: expect.stringContaining("The dev head moved") })
+      expect(drift.error).toMatchObject({
+        detail: expect.stringContaining("The branch head moved"),
+      })
       expect(drift.calls).toEqual([view, publish])
       expect(drift.verified).toEqual([])
       expect(drift.waits).toBe(1)
@@ -841,7 +843,7 @@ describe("protected dev publication recovery", () => {
 })
 
 describe("the dev publication step across its two packages", () => {
-  const version = "1.2.3-dev-0123456"
+  const version = "0.4.0-dev.0123456"
   const missing = fail(JSON.stringify({ error: { code: "E404" } }))
   const staged = fail(
     "",
@@ -994,7 +996,7 @@ describe("the dev publication step across its two packages", () => {
       comparisons: [],
       channels: (name) => (name === "pi-holyagent-skills" ? "previous" : version),
     }))
-    expect(absent.exits[1]).toMatchObject(failure("dev was not confirmed"))
+    expect(absent.exits[1]).toMatchObject(failure("the channel was not confirmed"))
   })
 
   test("a run that wrote the first package finishes the second although a descendant head landed", async () => {
@@ -1021,7 +1023,7 @@ describe("the dev publication step across its two packages", () => {
         comparisons: [comparison],
       }))
       expect(result.exits.map(Exit.isSuccess)).toEqual([true, false])
-      expect(result.exits[1]).toMatchObject(failure("The dev head moved"))
+      expect(result.exits[1]).toMatchObject(failure("The branch head moved"))
       expect(result.commands).toEqual(["view", "publish", "view"])
       expect(result.output).toBe("written=true\n")
     }

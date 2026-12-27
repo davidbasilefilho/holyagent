@@ -12493,7 +12493,7 @@ var init_machine_name = __esm(() => {
   MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
 });
 
-var DEFAULT_RELEASE_CHANNEL = "latest", EXACT_VERSION, isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value), RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0", ReleaseChannel;
+var DEFAULT_RELEASE_CHANNEL = "latest", EXACT_VERSION, isReleaseChannel = (value) => value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value), RELEASE_CHANNEL_RULE = "a release channel is latest, next, dev or an exact version such as 0.5.0", ReleaseChannel;
 var init_release_channel = __esm(() => {
   init_dist();
   EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -23871,7 +23871,7 @@ var decodeConfig, savedChannel = (env) => try_2(() => readFileSync2(userConfigFi
   return value !== undefined && isReleaseChannel(value) ? value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "dev" ? "dev" : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
+})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "next" || channel === "dev" ? channel : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
 var init_channel = __esm(() => {
   init_dist();
   init_release_channel();
@@ -27243,7 +27243,7 @@ var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, ""), bunxR
     return match === null ? [] : [match[1]];
   });
   const [selector] = requests;
-  return (selector === "dev" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
+  return (selector === "dev" || selector === "next" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
 }, isNpmExecPackageRoot = (root) => /\/_npx\/[^/]+\/node_modules\/holyagent$/i.test(portable(root)), packageRunner = (root, env) => {
   const path = portable(root);
   if (isBunxPackageRoot(root))
@@ -27750,7 +27750,7 @@ var init_pi_install = __esm(() => {
     if (physical === undefined || !installedLayout(physical))
       return yield* invalid;
     const manifest = yield* readJsonObject(join41(root, "package.json"));
-    if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join41(root, "extensions", "holyagent.js"))))
+    if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join41(root, "extensions", "holyagent.js"))))
       return yield* invalid;
     return { root, physical, version: String(manifest.version) };
   });
@@ -46692,7 +46692,7 @@ Record how HolyAgent runs on this machine?`, ["Yes, record it (recommended)", "N
 });
 
 import { realpathSync as realpathSync6 } from "fs";
-var implication = (channel) => channel === "latest" || channel === "dev" ? `each start of a cloud environment runs what holyagent@${channel} is then` : `each start of a cloud environment runs ${channel}, which never changes`, notChosen = (started) => hint(`channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|dev|<version>`), channelStep;
+var implication = (channel) => channel === "latest" || channel === "next" || channel === "dev" ? `each start of a cloud environment runs what holyagent@${channel} is then` : `each start of a cloud environment runs ${channel}, which never changes`, notChosen = (started) => hint(`channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|next|dev|<version>`), channelStep;
 var init_setup_channel = __esm(() => {
   init_settings_lazy();
   init_channel();
@@ -46818,7 +46818,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
   return new Verbatim(`${lines.join(`
 `)}
 `, "", report.ok || cloud !== undefined ? 0 : 1);
-}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--history-days <days>] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => readJson2(join78(installedPackageRoot, "package.json"))).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => isSemver(version) ? version : undefined), orElseSucceed2(() => {
+}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--history-days <days>] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|next|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => readJson2(join78(installedPackageRoot, "package.json"))).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => isSemver(version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -47397,7 +47397,7 @@ var init_setup4 = __esm(() => {
   TELEMETRY_NOTES = [
     "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
     "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
-    "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
+    "--channel latest|next|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest, next and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, next, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest`, `@next` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
   ];
   SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE + COUNCIL_USAGE2;
   INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");

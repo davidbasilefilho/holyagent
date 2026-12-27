@@ -1,6 +1,6 @@
 # npm publishing
 
-Merging publishes. A merge into `main` puts a stable release on npm, and a merge into `dev` puts a development version there. You never run a publish command. This page is for setting that up, for knowing what to do when a publication fails, and for turning on previews of open pull requests.
+Merging publishes. A merge into `main` puts a stable release on npm, and a merge into `next` or `dev` puts a development version there. You never run a publish command. This page is for setting that up, for knowing what to do when a publication fails, and for turning on previews of open pull requests.
 
 Two packages are public, always at the same version:
 
@@ -9,32 +9,33 @@ Two packages are public, always at the same version:
 
 The workspace root is private, and the internal packages are never published.
 
-## The three channels
+## The channels
 
 | Channel     | Workflow     | Environment  | Runs on                                                  | Writes npm tags                        |
 | ----------- | ------------ | ------------ | -------------------------------------------------------- | -------------------------------------- |
 | stable      | `stable.yml` | `npm-stable` | push to protected `main`                                 | `latest`                               |
+| next        | `dev.yml`    | `npm-dev`    | push to protected `next`                                 | `next`                                 |
 | development | `dev.yml`    | `npm-dev`    | push to protected `dev`                                  | `dev`                                  |
 | PR previews | `pr.yml`     | `npm-pr`     | push to protected `dev`, a schedule, or by hand on `dev` | `pr-<number>`, temporary `pr-staged-*` |
 
-`bunx holyagent setup` uses `latest`, and `bunx holyagent@dev setup` uses the newest development version. While a new commit on `dev` is still being checked and published, npm shows the previous one, so compare the Git SHA in the version before you test a change.
+`bunx holyagent setup` uses `latest`, and `bunx holyagent@next setup` uses the coming release while it is being finished, and `bunx holyagent@dev setup` uses the one after it. While both branches are the same commit, each still gets a version of its own. `next` and `dev` share one workflow and one environment, because npm knows a publisher by those two names, so a new branch needs no change on npm. While a new commit is still being checked and published, npm shows the previous one, so compare the Git SHA in the version before you test a change.
 
-A development version carries the commit's UTC time and short SHA. Other branches run validation but publish nothing, pull requests have no permission to publish, and a pushed tag starts none of these workflows.
+A version of `next` or `dev` carries the commit's UTC time and short SHA. Other branches run validation but publish nothing, pull requests have no permission to publish, and a pushed tag starts none of these workflows.
 
 ## Set it up
 
-An administrator of the repository and of the npm packages does this once. The repository's code cannot. Do it before these workflows reach `dev` or `main`, because the first push there already publishes through them.
+An administrator of the repository and of the npm packages does this once. The repository's code cannot. Do it before these workflows reach `next`, `dev` or `main`, because the first push there already publishes through them.
 
 1. **Create the three GitHub environments** and limit the branches that may deploy to them, with no tags. Naming an environment in a workflow does not limit its branches.
 
    | Environment  | Allowed branches           |
    | ------------ | -------------------------- |
    | `npm-stable` | protected `main`           |
-   | `npm-dev`    | protected `dev`            |
+   | `npm-dev`    | protected `dev` and `next` |
    | `npm-pr`     | protected `dev` and `main` |
 
-2. **Check the branch rulesets** of `main` and `dev`, and who may bypass them.
-3. **Add six trusted publishers on npm**: one per channel for each of the two packages. Use owner `davidbasilefilho`, repository `holyagent`, and the channel's workflow file and environment. A package can have up to 10.
+2. **Check the branch rulesets** of `main`, `next` and `dev`, and who may bypass them.
+3. **Add six trusted publishers on npm**: one per workflow for each of the two packages. Use owner `davidbasilefilho`, repository `holyagent`, and the channel's workflow file and environment. A package can have up to 10.
 4. **Set what each publisher may do.** Give `stable.yml` and `dev.yml` only **Allow npm publish**. `pr.yml` also needs **Allow npm dist-tag**.
 5. **Check the real settings** on GitHub and npm before you publish. Passing tests do not prove that the registry grants the writes. Do not use `npm whoami` or a real change to find out.
 
@@ -68,7 +69,7 @@ A published version can never be replaced. Find out what reached npm before you 
 
 The two packages go out one right after the other, `holyagent` last, and the run then waits once until npm shows both on `dev`. npm takes a few minutes to show a new version, so waiting after each would double the time.
 
-**A missing development release repairs itself.** The next push to `dev` also looks at the version right before it. If that one is on npm but its GitHub release is incomplete, the run rebuilds the package from the same Git tree, with no lifecycle scripts or credentials. It checks the bytes against npm and the original validation runs, then creates only the missing tag, prerelease or file. It never replaces a tag or a file that differs, never touches npm or `dev`, and cannot make a stable release. A version that was never published and has no tag is left alone.
+**A missing development release repairs itself.** What follows says `dev` and holds for `next` in the same way. The next push to `dev` also looks at the version right before it. If that one is on npm but its GitHub release is incomplete, the run rebuilds the package from the same Git tree, with no lifecycle scripts or credentials. It checks the bytes against npm and the original validation runs, then creates only the missing tag, prerelease or file. It never replaces a tag or a file that differs, never touches npm or `dev`, and cannot make a stable release. A version that was never published and has no tag is left alone.
 
 A failure in that repair is reported and does not stop the current publication. The repair needs byte-identical packages, so it refuses to act after a change to the packaging tool. It also refuses a version published by the old `publish.yml`, so the last one of those must have its tag, prerelease and file before you switch.
 

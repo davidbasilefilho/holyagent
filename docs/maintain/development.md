@@ -392,7 +392,7 @@ Three branches carry the work. Every pull request merges by squash.
 - Only this repository's own `next` can open a release pull request into `main`, with a version newer than the one there.
 - [AGENTS.md](../../AGENTS.md) has the full rules.
 
-A merge also publishes: `dev` to the npm channel `dev`, and `main` to `latest`. A development version is `<version>-dev.<commit UTC date>.<commit UTC time>.g<seven-character SHA>`. [npm publishing](npm-publishing.md) has the details. `next` publishes nothing yet: it needs its own environment and npm publisher, which the owner sets up first.
+A merge also publishes: `next` to the npm channel `next`, `dev` to `dev`, and `main` to `latest`. A version published from `next` or `dev` is `<version>-<channel>.<commit UTC date>.<commit UTC time>.g<seven-character SHA>`. [npm publishing](npm-publishing.md) has the details.
 
 ### What CI runs
 
@@ -480,7 +480,7 @@ A squash usually gives `dev` or `main` exactly the files that the pull request a
 
 After a green suite in which every part ran in full, `check` uploads an artifact called `validated-tree-<tree>`, named after the Git tree it tested. A run that chose its tests, or fell back, leaves none, so a push after it tests in full.
 
-Later, `reuse` looks for an artifact with the tree of its own commit. It looks on a push to `dev` or `main`, on a release pull request, and on an edit that did not change the base. An edit of the title or description waits for the run of the last push, and also accepts one that chose its tests, when it tested the same two commits merged (`validated-merge-<base>-<head>`). It looks at the ten newest at most, and accepts a run only when all of this is true:
+Later, `reuse` looks for an artifact with the tree of its own commit. It looks on a push to `dev`, `next` or `main`, on a release pull request, and on an edit that did not change the base. An edit of the title or description waits for the run of the last push, and also accepts one that chose its tests, when it tested the same two commits merged (`validated-merge-<base>-<head>`). It looks at the ten newest at most, and accepts a run only when all of this is true:
 
 - it is a pull request run of `.github/workflows/validation.yml` in this repository, and not from a fork;
 - it finished with `success`;

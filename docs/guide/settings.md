@@ -28,7 +28,7 @@ A key is a path with dots, and its first word is the group. The list comes from 
 
 | Group       | Holds                                                                                                                                                                                               |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `general`   | `releaseChannel` (unset): the release the cloud setup lines run, `latest` (the default), `dev` or an exact version ([release channel](../install/claude-code.md#the-release-channel))               |
+| `general`   | `releaseChannel` (unset): the release the cloud setup lines run, `latest` (the default), `next`, `dev` or an exact version ([release channel](../install/claude-code.md#the-release-channel))       |
 | `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (`false`), `telemetry.syncInterval` (`30` minutes) and `telemetry.machineName` (unset), shared by every integration                       |
 | `claude`    | `claude.enable` (default `true`) and Claude Code's own values for the telemetry keys                                                                                                                |
 | `pi`        | `pi.enable` (default `true`), `pi.provider`, `pi.providers`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's own values for the telemetry keys |

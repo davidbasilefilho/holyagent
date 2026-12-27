@@ -67,6 +67,9 @@ describe("npm publication", () => {
     expect(version).toMatch(/-dev\.\d{4}-\d\d-\d\d\.\d\d-\d\d-\d\d\.g[0-9a-f]{7}$/)
 
     expect(Bun.semver.satisfies(version, version)).toBe(true)
+    expect(run("UTC", "refs/heads/next").stdout.toString().trim()).toBe(
+      version.replace("-dev.", "-next."),
+    )
     expect(run("UTC", "refs/heads/main").exitCode).not.toBe(0)
   })
 
@@ -229,6 +232,7 @@ ${attach.run}
           ...process.env,
           GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
           GITHUB_REF: "refs/heads/dev",
+          GITHUB_REF_NAME: "dev",
           // Actions sets it for every step; the dev publish step reads it between its packages.
           GITHUB_OUTPUT: join(dir, "github-output"),
         },

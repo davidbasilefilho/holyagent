@@ -13736,7 +13736,7 @@ var init_machine_name = __esm(() => {
   MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
 });
 
-var DEFAULT_RELEASE_CHANNEL = "latest", EXACT_VERSION, isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value), RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0", ReleaseChannel;
+var DEFAULT_RELEASE_CHANNEL = "latest", EXACT_VERSION, isReleaseChannel = (value) => value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value), RELEASE_CHANNEL_RULE = "a release channel is latest, next, dev or an exact version such as 0.5.0", ReleaseChannel;
 var init_release_channel = __esm(() => {
   init_dist();
   EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -15694,7 +15694,7 @@ var decodeConfig, savedChannel = (env) => try_2(() => readFileSync(userConfigFil
   return value !== undefined && isReleaseChannel(value) ? value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "dev" ? "dev" : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
+})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "next" || channel === "dev" ? channel : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
 var init_channel = __esm(() => {
   init_dist();
   init_release_channel();
@@ -27585,7 +27585,7 @@ var bunxReleaseChannel = (env, roots) => {
     return match === null ? [] : [match[1]];
   });
   const [selector] = requests;
-  return (selector === "dev" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
+  return (selector === "dev" || selector === "next" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
 };
 var isNpmExecPackageRoot = (root) => /\/_npx\/[^/]+\/node_modules\/holyagent$/i.test(portable(root));
 var packageRunner = (root, env) => {
@@ -28060,7 +28060,7 @@ var installedPackage = fn2("installedPiPackage")(function* (path) {
   if (physical === undefined || !installedLayout(physical))
     return yield* invalid;
   const manifest = yield* readJsonObject(join30(root, "package.json"));
-  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject2(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join30(root, "extensions", "holyagent.js"))))
+  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject2(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join30(root, "extensions", "holyagent.js"))))
     return yield* invalid;
   return { root, physical, version: String(manifest.version) };
 });

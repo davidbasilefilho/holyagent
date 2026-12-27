@@ -8458,8 +8458,8 @@ import { existsSync as existsSync8, readdirSync as readdirSync6, readFileSync as
 import { basename as basename3, dirname as dirname8, join as join10 } from "path";
 
 var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value);
-var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
+var isReleaseChannel = (value) => value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value);
+var RELEASE_CHANNEL_RULE = "a release channel is latest, next, dev or an exact version such as 0.5.0";
 var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
 
 var decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String5) })));

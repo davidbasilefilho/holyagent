@@ -176,7 +176,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./sg5et6v5.js";
+} from "./5zr03z0z.js";
 import {
   Text,
   Revision,
@@ -220,7 +220,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./bqmd0dj3.js";
+} from "./wreee4p8.js";
 import {
   parseToml,
   readTextPrefix,
@@ -267,7 +267,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./7y4fa070.js";
+} from "./jh937r4b.js";
 import {
   SetupFailure,
   errorMessage
@@ -285,12 +285,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./srs97505.js";
+} from "./bf8fny5n.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./q5dvny20.js";
+} from "./zdwvw4tk.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -8171,7 +8171,7 @@ var bunxReleaseChannel = (env, roots) => {
     return match === null ? [] : [match[1]];
   });
   const [selector] = requests;
-  return (selector === "dev" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
+  return (selector === "dev" || selector === "next" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
 };
 var isNpmExecPackageRoot = (root) => /\/_npx\/[^/]+\/node_modules\/holyagent$/i.test(portable(root));
 var packageRunner = (root, env) => {
@@ -8612,7 +8612,7 @@ var installedPackage = fn("installedPiPackage")(function* (path) {
   if (physical === undefined || !installedLayout(physical))
     return yield* invalid;
   const manifest = yield* readJsonObject(join27(root, "package.json"));
-  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists(join27(root, "extensions", "holyagent.js"))))
+  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists(join27(root, "extensions", "holyagent.js"))))
     return yield* invalid;
   return { root, physical, version: String(manifest.version) };
 });
@@ -10747,7 +10747,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join33 } from "path";
 
-var loadSettings = () => promise(() => import("./gq4n99by.js"));
+var loadSettings = () => promise(() => import("./kp0kg4rk.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -11003,7 +11003,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./7htjyx0n.js"));
+var setupCommands = () => promise(() => import("./c4fzsje1.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

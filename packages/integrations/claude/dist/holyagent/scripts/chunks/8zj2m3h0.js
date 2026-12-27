@@ -8,7 +8,7 @@ import {
   COMPACTION_KEYS,
   compactionAnswered,
   missingSettingKeys
-} from "./sg5et6v5.js";
+} from "./5zr03z0z.js";
 import {
   homeDirectory,
   userFiles,
@@ -18,10 +18,10 @@ import {
 import {
   managedCtx7Bin,
   integrationEnabled
-} from "./srs97505.js";
+} from "./bf8fny5n.js";
 import {
   projectSettingsFiles
-} from "./q5dvny20.js";
+} from "./zdwvw4tk.js";
 import {
   mainScript
 } from "./7bsqvv30.js";
@@ -40,7 +40,7 @@ import {
 } from "./dvkkw7d9.js";
 import {
   inCloudSession
-} from "./bqmd0dj3.js";
+} from "./wreee4p8.js";
 import {
   HARNESSES,
   telemetryFolder,
