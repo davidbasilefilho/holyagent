@@ -141,19 +141,20 @@ const labelOf = (text: string): string => {
  * label that two criteria share names none of them, or by its number in the brief (`1`, `#1`,
  * `criterion 1`). A line that names no key exactly belongs to the one criterion whose text it
  * starts or continues, or that holds clearly more of its content words than any other (see
- * {@link matchCriterion}); an ambiguous line belongs to none, and a criterion some line names
- * exactly keeps that line. A line supports every key its text names, so a criterion label equal to
- * an evidence label (or to another criterion's full text) is supported by one line. A line for any
- * other text belongs to nothing. A key line with nothing after its colon takes the list items
- * (bullets or numbers) and indented lines directly below it as its support, up to a blank line, the
- * next key line or any other unindented line. Every blocking criterion and every evidence label
- * needs support; the failure lists the ones that have none, the numbers of the blocking criteria
- * among them and the lines of the report that matched nothing. Each goal criterion the Assignment
- * serves (`goal`, with the Intent's live text) is named the same way by its id or its full text,
- * and needs support too; where its text is also an Assignment criterion or label, only its id names
- * it, so a line never supports both. Each declared text (criterion, label or goal text) is named
- * both as declared and as `fold` rewrites it, the way the report was rewritten, so a key names what
- * it named whether or not the rewrite changed it; the acceptance keeps the declared texts.
+ * {@link matchCriterion}), an evidence label included; an ambiguous line belongs to none, and a
+ * criterion some line names exactly keeps that line. A line supports every key its text names, so a
+ * criterion label equal to an evidence label (or to another criterion's full text) is supported by
+ * one line. A line for any other text belongs to nothing. A key line with nothing after its colon
+ * takes the list items (bullets or numbers) and indented lines directly below it as its support, up
+ * to a blank line, the next key line or any other unindented line. Every blocking criterion and
+ * every evidence label needs support; the failure lists the ones that have none, the numbers of the
+ * blocking criteria among them and the lines of the report that matched nothing. Each goal
+ * criterion the Assignment serves (`goal`, with the Intent's live text) is named the same way by
+ * its id or its full text, and needs support too; where its text is also an Assignment criterion or
+ * label, only its id names it, so a line never supports both. Each declared text (criterion, label
+ * or goal text) is named both as declared and as `fold` rewrites it, the way the report was
+ * rewritten, so a key names what it named whether or not the rewrite changed it; the acceptance
+ * keeps the declared texts.
  */
 export const acceptanceFrom = (
   assignment: Assignment,
@@ -209,9 +210,12 @@ export const acceptanceFrom = (
   const exactlyNamed = new Set<string>()
   for (const entry of entries)
     for (const key of ownerOf(entry.text, known)?.keys ?? []) exactlyNamed.add(key)
-  const candidates = assignment.criteria.map(({ text }) => ({ item: text, forms: forms(text) }))
+  const candidates = keys.map((key) => ({ item: key, forms: forms(key) }))
+  const [onlyLabel, ...moreLabels] = assignment.evidence
   const byStartOrMeaning = (head: string): ReadonlySet<string> | undefined => {
-    const text = matchCriterion(head, candidates)
+    // The brief lists the labels under this heading, and a report often answers with the heading.
+    const headed = moreLabels.length === 0 && /^required evidence\b/i.test(head)
+    const text = headed ? onlyLabel : matchCriterion(head, candidates)
     return text === undefined || exactlyNamed.has(text) ? undefined : new Set([text])
   }
   const unmatched: Array<string> = []

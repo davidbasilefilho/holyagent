@@ -33,7 +33,7 @@ History, code, and docs stay human-first so a person can read, search, and revie
 - Apply Elysia/Eden habits only to code a change touches (no sweeping rewrites, keep `.oxfmtrc.json`):
   - Define validation once as a `Schema` and export its matching type (`export type X = typeof X.Type`). Keep tagged errors small, with only fields callers branch on.
   - Give each module one concern and a short noun name without `Manager`, `Helper`, or `Util` suffixes. Return early on guards and comment why when non-obvious.
-  - Name a test as a short behavior phrase, call the public entry with real objects (a tiny helper beats a mock) and assert what a caller sees; a bug fix gets the one test that reproduces the bug.
+  - Name a test as a short behavior phrase, and call the public entry with real objects (a tiny helper beats a mock).
   - Use `@ts-expect-error` with a reason where a cast is unavoidable. Never bind fixed ports in tests because another run or process may hold them (`scripts/source-policy.test.ts` checks this).
 - Before editing text HolyAgent gives a model, load `instruction-writing` and read `packages/runtime/AGENTS.md`.
 - Edit published skill descriptions from their canonical source (`packages/runtime/src/instructions/skill-catalog.ts`), stating what each skill does and when to load it (distinguishing neighbors when useful, with no required opening formula), then compare the generated integrations.
@@ -43,7 +43,7 @@ History, code, and docs stay human-first so a person can read, search, and revie
 `mise.toml` is the source of commands; run tasks as `bunx --no-install mise run <task>` so they use the locked Bun and tools (see `docs/maintain/development.md`). `package.json` scripts and git hooks delegate to mise.
 
 - Done means `mise run verify` passes (`check`, `lint`, `lint:workflows`, `fmt:check`, `test:node`, and `test`). On pull requests into any branch other than `main`, CI runs only the tests the change can affect (`scripts/test-impact.ts`); pushes and PRs into `main` run the full suite. Before pushing, run type-check, lint, and tests for what changed without overloading the machine, and leave the full suite to CI.
-- A test earns its place by catching a failure that matters and that no other test, the type-check or the build would. Extend the test that already covers a case, put the cases of one behavior in one table, and remove the tests your change left without a purpose. A change of text, names or configuration gets none, and no test pins wording: that a requirement reached every model family is checked by the coverage table (`packages/runtime/src/instructions/coverage.ts`) alone. How deep a test goes follows the damage its failure would do. Every test costs its time on each later change, so call the code in the test's own process and start a new one only where the process itself is what is tested (`packages/runtime/tests/run-cli.ts` runs the CLI both ways). The build step of CI compares the generated files, so no test repeats that.
+- Call the code in the test's own process, and start a new one only where the process itself is what is tested (`packages/runtime/tests/run-cli.ts` runs the CLI both ways). The build step of CI compares the generated files, and the coverage table (`packages/runtime/src/instructions/coverage.ts`) checks that a requirement reached every model family.
 - After changing plugin or integration sources, run `mise run build` (the `pre-commit` hook in `hk.pkl` also rebuilds and stages generated outputs).
 
 ## Commits and pull requests

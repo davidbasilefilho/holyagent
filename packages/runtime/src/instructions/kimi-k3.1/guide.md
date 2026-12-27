@@ -77,6 +77,10 @@ Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writin
 - K44 (P4, PARAM): Declarations are per request and not retained by the server. Keep the original declaration in later requests to keep the tool callable and the prefix cache reusable. If it is dropped, the model cannot call the tool and the cache may miss. Section "Inject tool definitions on demand".
 - K45 (P4, PARAM): `reasoning_effort` is `low`, `high` or `max` (default `max`). Decide it before the conversation starts. Appending a tool declaration at the end of `messages` does not affect the cached prefix. Removing or changing an earlier declaration may break cache hits after that point. Section "Pick the reasoning effort for the task".
 
+## HolyAgent's own choices
+
+- H1: Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE).
+
 ## Related pages
 
 Cited by the four pages and read for their facts; the facts are not numbered points.
