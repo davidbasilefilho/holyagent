@@ -210,7 +210,7 @@ describe("settings set and unset", () => {
     expect(await read(userFile())).toEqual({ telemetry: { autosync: false } })
   })
 
-  test("releaseChannel is listed unset, set as latest, dev or an exact version, refused as anything else, and only the user decides it", async () => {
+  test("releaseChannel is listed unset, set as latest, next, dev or an exact version, refused as anything else, and only the user decides it", async () => {
     expect(settingNamed("releaseChannel")).toMatchObject({
       type: { kind: "string" },
       userOnly: true,
@@ -220,7 +220,7 @@ describe("settings set and unset", () => {
     expect(listed.data["settings"]).toContainEqual(
       expect.objectContaining({ key: "releaseChannel", source: "default" }),
     )
-    for (const good of ["latest", "dev", "0.5.0", "0.5.1-dev.20261212.ab12cd3"]) {
+    for (const good of ["latest", "next", "dev", "0.5.0", "0.5.1-dev.20261212.ab12cd3"]) {
       const set = await agent(["settings", "set", "releaseChannel", good])
       expect({ good, code: set.code }).toEqual({ good, code: 0 })
       expect(await read(userFile())).toEqual({ releaseChannel: good })
@@ -229,7 +229,7 @@ describe("settings set and unset", () => {
     // more than a word, and no range or tag but the two.
     for (const bad of [
       "",
-      "next",
+      "beta",
       "^0.5.0",
       "0.5",
       "v0.5.0",

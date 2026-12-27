@@ -30,16 +30,16 @@ export const savedChannel = (
   )
 
 /**
- * The git ref of the HolyAgent repository a cloud session loads its plugin from for `channel`:
- * `dev` for the dev channel, the release tag `holyagent-<version>` for an exact version. `latest`,
- * and no channel at all, have none: claude.ai syncs the plugin itself, from the repository's main
- * branch, which is what `latest` follows.
+ * The git ref of the HolyAgent repository a cloud session loads its plugin from for `channel`: the
+ * branch of the same name for `next` and `dev`, the release tag `holyagent-<version>` for an exact
+ * version. `latest`, and no channel at all, have none: claude.ai syncs the plugin itself, from the
+ * repository's main branch, which is what `latest` follows.
  */
 export const pluginRef = (channel: string | undefined): string | undefined =>
   channel === undefined || channel === "latest"
     ? undefined
-    : channel === "dev"
-      ? "dev"
+    : channel === "next" || channel === "dev"
+      ? channel
       : `holyagent-${channel}`
 
 /**

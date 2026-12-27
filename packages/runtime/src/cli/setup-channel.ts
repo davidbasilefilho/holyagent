@@ -26,14 +26,14 @@ export interface ChannelStep {
 
 /** What each channel does to the environment's setup line, in a few words. */
 const implication = (channel: string) =>
-  channel === "latest" || channel === "dev"
+  channel === "latest" || channel === "next" || channel === "dev"
     ? `each start of a cloud environment runs what holyagent@${channel} is then`
     : `each start of a cloud environment runs ${channel}, which never changes`
 
 /** The line of a run that has no answer: it is open, and the cloud setup line runs `latest`. */
 const notChosen = (started: string | undefined) =>
   hint(
-    `channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|dev|<version>`,
+    `channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|next|dev|<version>`,
   )
 
 /**
@@ -43,9 +43,9 @@ const notChosen = (started: string | undefined) =>
  *    channel picks the line of a cloud environment, so only a cloud session is asked (by the setup
  *    skill, which `setup status` tells to);
  * 2. With no flag and none saved, a run that `remind`s says in one `~` line that the answer is open
- *    and that the cloud setup line runs `latest`. The release a `bunx holyagent@latest` or `@dev`
- *    run was started as (see `bunxReleaseChannel`) is named in that line but never saved: it is
- *    where the run came from, not an answer, so nothing is written unasked;
+ *    and that the cloud setup line runs `latest`. The release a `bunx holyagent@latest`, `@next` or
+ *    `@dev` run was started as (see `bunxReleaseChannel`) is named in that line but never saved: it
+ *    is where the run came from, not an answer, so nothing is written unasked;
  * 3. A saved answer is never replaced except by `--channel`.
  *
  * A dry run reports what it would save and writes nothing. A failure to save an answer given on

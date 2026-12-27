@@ -99,8 +99,8 @@ const versionMatches = (selection, version) => {
   if (prerelease?.some((part) => /^0\d+$/.test(part))) return false
   return selection === "latest"
     ? prerelease === undefined
-    : selection === "dev"
-      ? prerelease?.[0] === "dev"
+    : selection === "next" || selection === "dev"
+      ? prerelease?.[0] === selection
       : selection === version
 }
 
@@ -439,8 +439,8 @@ export function installCloud(env = process.env, localCandidate, annotate = () =>
   if (localCandidate !== undefined && env.HOLYAGENT_CLOUD_VERSION !== undefined)
     fail("A candidate uses its own exact release, not a registry version override.")
   const selection = localCandidate?.version ?? env.HOLYAGENT_CLOUD_VERSION ?? "latest"
-  if (!versionMatches(selection, selection) && selection !== "latest" && selection !== "dev")
-    fail("Set HOLYAGENT_CLOUD_VERSION to latest, dev, or one exact npm version.")
+  if (!versionMatches(selection, selection) && !["latest", "next", "dev"].includes(selection))
+    fail("Set HOLYAGENT_CLOUD_VERSION to latest, next, dev, or one exact npm version.")
   const checkouts = checkoutRoots(realpathSync(process.cwd()))
   const npm = onPath(env.PATH ?? "", "npm", checkouts)
   const bun = onPath(env.PATH ?? "", "bun", checkouts)
@@ -552,7 +552,7 @@ export function installCloud(env = process.env, localCandidate, annotate = () =>
       return JSON.parse(answer)
     }
     // Resolve a moving tag once and pin both package managers to its verified exact version.
-    const requested = selection === "latest" || selection === "dev"
+    const requested = ["latest", "next", "dev"].includes(selection)
     const version = requested ? metadata(`holyagent@${selection}`) : selection
     if (!versionMatches(selection, version))
       fail(
