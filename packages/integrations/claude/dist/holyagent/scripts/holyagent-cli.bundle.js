@@ -177,7 +177,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/5ayqdhf5.js";
+} from "./chunks/8502hzx9.js";
 import {
   DEFAULT_CONFIG,
   AGENT_HOSTS,
@@ -1279,13 +1279,29 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join } from "path";
 
-var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Show an answer that compares options, follows a trend or explains a structure as an inline visual: check it with `html_preview`, then show it with `html_render`. Keep a one-line answer or a short list as text.\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it only when the user asks for it or for another provider's model.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+var t3_code_default = `## In T3 Code
+
+{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.
+
+- **Visuals.** When an answer or a closing report compares things, follows a change, gives several numbers or statuses, or explains how parts fit, show it as a picture: check an HTML page with \`html_preview\`, then show it with \`html_render\`. That is the normal way to answer here, for comparisons in words too, and a Markdown table does not take its place. Keep the picture easy to read: one point, few words in the user's language, each label beside what it names, text large enough for a phone. The text gives the conclusion and what the picture leaves out, without repeating it. One fact, a short list, a draft or code stays text.
+- **Questions that come while you work.** {{answerNow}}
+- **Before a question.** {{beforeQuestion}}
+- **Secrets.** Ask for a password, token or code with \`request_secret\`, never with a question or in chat.
+- **Pull requests.** Create and reword them with \`holyagent-cli vcs pr\`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make \`link_pull_request\` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.
+- **Waiting on checks.** When only checks or a review remain, finish your other work, call \`watch_pull_request\`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call \`unwatch_pull_request\` before you hand the work back. Specialists never watch.
+- **Specialists.** {{launch}} A \`delegate_task\` child gets neither the role's instructions and tools nor its Assignment record, so use it {{delegate}}, or for another provider's model.
+- **Other threads.** Name a thread by its \`link\`, exactly as T3 Code gives it, every time you mention it. Write to one with \`t3_thread_send\` and leave \`mode\` out: the default reaches a thread that is working now, and \`queue\` makes it wait for the turn to end.
+- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the \`dev-server\` skill says. \`preview_*\` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.
+- **Worktrees.** \`git worktree add\` leaves this thread on its old checkout. When the thread itself has to move, call \`t3_worktree_handoff\` last in the turn; when T3 Code already gave it a worktree, work there.
+`;
 
 var inT3AgyThread = (env) => Boolean(env["T3_ACP_MCP_ENDPOINT"]) && Boolean(env["T3CODE_THREAD_ID"]);
 var AGY_T3_WORDS = {
   scope: "This session is a T3 Code thread.",
+  answerNow: "Answer one you can answer as soon as you read it, in full with `send_to_user`, and go on. When it needs a check, say so the same way and send the answer once you have it. What you sent there needs no repeat in the final message.",
   beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with `ask_question`. Text before a tool call may reach the user as one line.",
-  launch: "Launch them with `invoke_subagent`, independent ones in one message, so they run together. They always run in the background: say what you wait for and end the turn, and their messages wake the thread."
+  launch: "Launch them with `invoke_subagent`, independent ones in one message, so they run together. They always run in the background: say what you wait for and end the turn, and their messages wake the thread.",
+  delegate: "only when the user asks for it"
 };
 var t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, name) => {
   if (!Object.hasOwn(words, name))
@@ -2649,7 +2665,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/xatvqqbq.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/z9rdxhpy.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2672,7 +2688,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/b0qn0qs7.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/b7bafs2e.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4719,7 +4735,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/fb115vft.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/93z1n8af.js"));
+var meterModule = () => promise(() => import("./chunks/03y1rgtp.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
