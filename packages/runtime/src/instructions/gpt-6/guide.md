@@ -74,6 +74,7 @@ The URL of P1 without its `/gpt-6-astra` segment now serves the GPT-6.3 page (se
 - A requirement outranks a point of this guide: where they differ, the requirement stands and the file carries the point as far as the requirement allows. R-ASK keeps one decision at a time against O21's bundling, and R-TASKLIST and R-ACK keep progress narration out of replies against O23's commentary updates.
 - Several points correct habits of the earlier model (O14, O15, the bias to action of O4). They are carried only where a requirement leaves room, so a rule is not repeated for a habit this family lacks.
 - O3 and O6 show strong ask-first and warning language being taken too seriously. A limit, a conflict-avoidance rule or a repeated warning is therefore phrased as the habit that gives the result, at the point of action and once, and most rules carry no such risk and stay plain. This is an inference from O3 and O6 and the maintainer's observation, not an OpenAI statement.
+- Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE). It is HolyAgent's own rule.
 
 ## Gaps
 

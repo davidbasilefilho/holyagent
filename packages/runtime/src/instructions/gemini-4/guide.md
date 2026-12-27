@@ -34,6 +34,7 @@ Translate the shared `requirements/` into this family's instructions. This set a
 13. **Give the brief all it needs** (G5, "Thinking levels, thought summaries, and thought signatures"). What one model reasoned does not reach another, so a brief from Neon to a Helium specialist states the facts and decisions it depends on.
 14. **Name four things in a brief** (H2, "Four parts of an effective prompt"): the goal, the files in scope, the limits and a check to run. H2 traces edits to unrelated files to a brief that never said what to leave alone, so `root/dispatch.md` asks for that line too.
 15. **Ground an API in the project** (H2, "Prompt failure modes", and H3). A guessed flag or signature is a failure Google names for these models, and a mocked test does not catch it. `specialist/working.md` sends the writer to the manifest, the installed source or the documentation. H3's other two habits, keeping tests honest and looking at what renders, are already rules of the inherited text.
+16. **Say what a rule is for** (HolyAgent's own rule, R-RULE-PURPOSE). Never give the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE).
 
 ## Models by tier
 
