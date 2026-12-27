@@ -66,7 +66,7 @@ const hostRun = async (stdin: string, cwd: string) => {
     >
   }
   const registered = file.hooks.PostToolUse?.find((entry) =>
-    entry.matcher.startsWith("Agent"),
+    entry.matcher?.startsWith("Agent"),
   )?.hooks.find((candidate) => candidate.args.includes("agent-launch"))
   if (registered === undefined) throw new Error("hooks.json registers no agent-launch hook")
   const started = Date.now()

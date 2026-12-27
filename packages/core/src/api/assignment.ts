@@ -503,7 +503,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               chosen.thread?.reason ??
                 "the configured providers no longer include its earlier route",
             ).pipe(Effect.ignore)
-          return council === undefined ? result : { ...result, council }
+          const dispatched: typeof result & { readonly council?: NonNullable<typeof council> } =
+            council === undefined ? result : { ...result, council }
+          return dispatched
         }),
     )
   })

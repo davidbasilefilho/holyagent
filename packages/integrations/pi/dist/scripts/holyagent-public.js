@@ -25541,7 +25541,8 @@ Before it, read ${codexProfileFile(agent, context.env)}: its developer_instructi
         provider: chosen.provider,
         model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
       }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore2);
-    return council === undefined ? result : { ...result, council };
+    const dispatched = council === undefined ? result : { ...result, council };
+    return dispatched;
   }));
 }), start = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.start, input);

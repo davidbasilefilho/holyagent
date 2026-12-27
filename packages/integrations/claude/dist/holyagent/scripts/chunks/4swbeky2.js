@@ -6895,7 +6895,8 @@ Before it, read ${codexProfileFile(agent, context.env)}: its developer_instructi
         provider: chosen.provider,
         model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
       }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore);
-    return council === undefined ? result : { ...result, council };
+    const dispatched = council === undefined ? result : { ...result, council };
+    return dispatched;
   }));
 });
 var start = (context, input) => gen(function* () {
@@ -11002,7 +11003,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./r3f0w1f1.js"));
+var setupCommands = () => promise(() => import("./w9eq4gd4.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
