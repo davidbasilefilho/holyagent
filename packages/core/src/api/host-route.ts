@@ -8,7 +8,8 @@ import { type AgentHost, launchedAgent } from "../domain/host.ts"
 import { agentTypeName, type LaunchedModel } from "../domain/launch.ts"
 import { Text } from "../domain/primitives.ts"
 import { type Route, routeFor, type Tier } from "../domain/route.ts"
-import { type T3Host, type T3Target, t3Target } from "../domain/t3.ts"
+import type { T3Provider } from "../domain/t3-room.ts"
+import { T3_DRIVERS, type T3Host, type T3Target, t3Target } from "../domain/t3.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
 import { parseToml } from "../platform/index.ts"
 import { agyT3Targets, agyUserTarget } from "../setup/agy-folders.ts"
@@ -83,6 +84,34 @@ export const agyAgent = (
       note: `This Antigravity plugin still has the agents of an earlier HolyAgent version, one per role. ${agent} replaced ${earlier}: run \`holyagent setup agy\` and start a new conversation to get it.`,
     }
   }).pipe(Effect.orElseSucceed(() => ({ agent })))
+}
+
+/**
+ * The providers of `providers` a specialist finds its rules on. `agy` reads no file outside its
+ * project and Codex runs on the profile's text, so each needs HolyAgent set up there; another
+ * provider reads the rules of the session's own host.
+ */
+export const readyForSpecialists = (
+  providers: ReadonlyArray<T3Provider>,
+  route: Route,
+  env: Env,
+): Effect.Effect<ReadonlyArray<T3Provider>> => {
+  const present = (path: string) => readText(path).pipe(Effect.map((text) => text !== undefined))
+  return Effect.filter(providers, ({ driver }) =>
+    (driver === T3_DRIVERS.agy
+      ? agyT3Targets(env).pipe(
+          Effect.flatMap((targets) =>
+            Effect.forEach(targets, ({ folder }) =>
+              present(join(folder, "agents", `${launchedAgent("agy", route.baseAgent)}.md`)),
+            ),
+          ),
+          Effect.map((found) => found.includes(true)),
+        )
+      : driver === T3_DRIVERS.codex
+        ? present(codexProfileFile(launchedAgent("codex", route.baseAgent), env))
+        : Effect.succeed(true)
+    ).pipe(Effect.orElseSucceed(() => false)),
+  )
 }
 
 /**

@@ -79,6 +79,13 @@ export interface Context {
    * brief names none.
    */
   readonly methods?: string
+  /**
+   * The folder of the host's agent files, which a specialist that runs on another provider's model
+   * is sent to for its rules.
+   */
+  readonly agents?: string
+  /** The `provider/model` ids Pi is signed in to, asked only when Pi is on in T3 Code. */
+  readonly signedInPiModels?: Effect.Effect<ReadonlyArray<string>>
 }
 
 /** A host did not establish authority for an operation. */

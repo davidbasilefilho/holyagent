@@ -8,7 +8,7 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/75yshbhm.js";
+} from "./chunks/nf2mydy2.js";
 import"./chunks/y72j2gte.js";
 import {
   StateIo,
@@ -48,7 +48,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/5zr03z0z.js";
+} from "./chunks/7b63rqwr.js";
 import {
   Text,
   Revision,
@@ -198,7 +198,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/dk8fgtt5.js";
+} from "./chunks/qy5f1nzg.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -210,11 +210,11 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/bt0gp9tx.js";
+} from "./chunks/573k58xy.js";
 import {
-  inCloudSession,
-  providerEnv
-} from "./chunks/wreee4p8.js";
+  providerEnv,
+  inCloudSession
+} from "./chunks/z0q6qdqv.js";
 import {
   isSemver,
   readJson2,
@@ -222,10 +222,10 @@ import {
   readStdin,
   spawnProcess,
   mainScript
-} from "./chunks/7bsqvv30.js";
+} from "./chunks/5zrpadf7.js";
 import {
   detectForm
-} from "./chunks/jh937r4b.js";
+} from "./chunks/rx9fmspj.js";
 import"./chunks/efj2xzqa.js";
 import {
   Usage
@@ -241,28 +241,28 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/bf8fny5n.js";
-import"./chunks/zdwvw4tk.js";
+} from "./chunks/av0thrhn.js";
+import"./chunks/nw7vvhnk.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/svankvq8.js";
+} from "./chunks/7p4p2gb9.js";
 import"./chunks/w8cysp3n.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/dvkkw7d9.js";
-import"./chunks/phbvth25.js";
+} from "./chunks/6axe18c3.js";
+import"./chunks/sn89rdee.js";
 import"./chunks/d21v5eec.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/e5fqjkc7.js";
+} from "./chunks/ggc8ea2v.js";
 import {
   shellLive
-} from "./chunks/p55s6dbx.js";
+} from "./chunks/g86eyxd6.js";
 import {
   harnessOf,
   telemetryFolder
@@ -804,12 +804,12 @@ var usages = {
     ]
   },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <claude|codex|agy>]`,
+    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <name>]`,
     notes: [
       "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
       '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
-      "--provider <claude|codex|agy> runs the specialist on another provider's model, in a T3 Code thread only, where each specialist is a thread of its own; without it the specialist runs on the provider of this thread.",
+      "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch weighs each plan's use against how much of its period has passed (keeping the 20% and 5% floors so work does not hit a limit before reset): small work goes to the plan with the most room for its pace, work that needs judgment to who does it best unless it is more than 10 points ahead of pace and another plan has room, a limit of hours counts before a weekly one, and `why` says which. `providers` has what is left, its pace and when each limit resets; unknown means T3 Code has no recent reading (or no period or reset for pace).",
       ...DRAFT_NOTES
     ]
   },
@@ -1311,7 +1311,7 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join as join2 } from "path";
 
-var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. A specialist runs on this thread's provider unless you dispatch it with `--provider`; the user's word on which to use comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Keep the visual easy to read: one point, few words in the user's language, letters of 16 pixels or more, each label beside what it names, and on a phone short, with no scrolling sideways. Give a bar or a shape a size only when a real number sets it. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
 
 var AGY_T3_WORDS = {
   scope: "This session is a T3 Code thread.",
@@ -1452,6 +1452,8 @@ var AGY_STOP = agyHook("agy-stop", "Stop of the Antigravity CLI: in a T3 Code th
     yield* saveReport(cwd, env, task.assignmentId, report);
 }).pipe(ignore, as({})));
 
+import { join as join4 } from "path";
+
 import { mkdir, readdir, rm } from "fs/promises";
 import { dirname, join as join3 } from "path";
 var Note = Struct({
@@ -1558,15 +1560,13 @@ var listModelCatalog = (run) => run("pi", ["--list-models"]).pipe(flatMap((resul
   }));
 }));
 
-var cliPiModelCatalog = (cwd, env) => (config) => gen(function* () {
-  if ((config.pi.providers?.length ?? 0) < 2 || !config.pi.enable)
-    return;
+var catalog = (cwd, env, more) => gen(function* () {
   const executable = findCommand(env, "pi", { includeBunBin: true, strict: { cwd } });
   if (isNone(executable))
     return;
   return yield* listModelCatalog((_command, args) => spawn(executable.value, args, {
     cwd: homeDirectory(env),
-    env: definedEnv({ ...env, ...providerEnv(config), PI_OFFLINE: "1" })
+    env: definedEnv({ ...env, ...more, PI_OFFLINE: "1" })
   }).pipe(map3(({ code, stdout, stderr }) => ({
     exitCode: code,
     stdout: new TextDecoder().decode(stdout),
@@ -1575,6 +1575,8 @@ var cliPiModelCatalog = (cwd, env) => (config) => gen(function* () {
     return;
   }), timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }));
 });
+var cliPiModelCatalog = (cwd, env) => (config) => (config.pi.providers?.length ?? 0) < 2 || !config.pi.enable ? succeed3(undefined) : catalog(cwd, env, providerEnv(config));
+var signedInPiModels = (cwd, env) => catalog(cwd, env, {}).pipe(map3((entries) => (entries ?? []).map(({ provider, id }) => `${provider}/${id}`)));
 
 var code_review_default = `---
 description: First-pass code review of a committed range, each finding traced to a realistic failure and labeled
@@ -1745,6 +1747,24 @@ var workTreeOf = (call, fromInput) => {
   })) : succeed3(fromFlag ?? fromInput);
 };
 var councilOutput = (report) => report === undefined ? {} : { council: report.members, councilSkipped: report.skipped };
+var formatPace = (pace) => {
+  if (pace === undefined)
+    return "unknown";
+  if (pace === 0)
+    return "on pace";
+  return pace > 0 ? `${pace}% spare` : `${-pace}% ahead`;
+};
+var roomOutput = (room) => ({
+  provider: room?.chosen,
+  why: room?.reason,
+  providers: room?.places.map(({ name, left, pace, limits, use: use2 }) => ({
+    name,
+    left: left === undefined ? "unknown" : `${left}%`,
+    pace: formatPace(pace),
+    takes: { any: "any work", small: "small work only", none: "nothing until it resets" }[use2],
+    limits: limits.map((limit) => `${limit.label} ${limit.left}% left${limit.gone === undefined ? "" : ` (${limit.gone}% gone)`}${limit.resetsAt === undefined ? "" : `, resets ${limit.resetsAt.slice(0, 16)}Z`}`).join("; ")
+  }))
+});
 var coreCommand = (name) => (call) => gen(function* () {
   const needsHost = [
     "assignment dispatch",
@@ -1759,6 +1779,7 @@ var coreCommand = (name) => (call) => gen(function* () {
     "Reviewer.security": firstPassPrompt("Reviewer.security") ?? ""
   };
   const methods = host === "claude" && name === "assignment dispatch" ? yield* methodsFolder(call) : undefined;
+  const root = name === "assignment dispatch" ? yield* claudeRootOf(call) : undefined;
   const context = ["assignment dispatch", "plan"].includes(name) ? yield* makeContext({
     cwd: call.cwd,
     env: call.env,
@@ -1766,6 +1787,8 @@ var coreCommand = (name) => (call) => gen(function* () {
     authorize: () => true,
     firstPass,
     ...methods === undefined ? {} : { methods },
+    ...root === undefined ? {} : { agents: join4(root, "agents") },
+    ...name === "assignment dispatch" ? { signedInPiModels: signedInPiModels(call.cwd, call.env) } : {},
     ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {},
     council: (config) => memberStatuses({ config, env: call.env, root: host }).pipe(provide(shellLive(call.env)))
   }) : {
@@ -1858,6 +1881,7 @@ var coreCommand = (name) => (call) => gen(function* () {
           tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
           agent: started.agent,
           target: started.target,
+          ...roomOutput(started.room),
           model: "model" in started.launch ? started.launch.model : undefined,
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
@@ -2203,7 +2227,7 @@ var opinePrompt = (intent, question) => [
 
 import { mkdtemp, rm as rm2 } from "fs/promises";
 import { tmpdir } from "os";
-import { join as join4 } from "path";
+import { join as join5 } from "path";
 class CouncilRefused extends TaggedError("CouncilRefused") {
   get message() {
     return this.reason;
@@ -2307,7 +2331,7 @@ var createWorkTree = (options) => gen(function* () {
     });
   const commit = resolved.stdout.trim();
   const path = yield* tryPromise({
-    try: () => mkdtemp(join4(tmpdir(), `holyagent-council-${label}-`)),
+    try: () => mkdtemp(join5(tmpdir(), `holyagent-council-${label}-`)),
     catch: (cause) => new CouncilRefused({
       reason: `a folder for the work tree cannot be made: ${String(cause)}`
     })
@@ -2518,7 +2542,7 @@ var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's wo
 var DISPATCH_NOTES = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
-  "provider: claude, codex or agy, in a T3 Code thread only: the specialist then runs on that provider's model, in a thread of its own as every specialist does there; absent, on the provider of this thread",
+  "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and each plan's use against its reset",
   COUNCIL_OUTPUT_NOTE,
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
@@ -2589,7 +2613,7 @@ var ASSIGNMENT_COMMANDS = [
     path: ["assignment", "dispatch"],
     usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary: "Start an Assignment, or several in one call, and print the agent, model and effort to launch each with, and its prompt. A new draft is created and started in one step",
-    input: `{id, workTree?: path, provider?: claude|codex|agy} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
+    input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [
@@ -2805,7 +2829,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/38x1dyzw.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/5rxpkw14.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2828,7 +2852,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/c4fzsje1.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/qgepkv8d.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2848,7 +2872,7 @@ var CODEX_CLOUD_SETUP = {
   })
 };
 
-import { isAbsolute as isAbsolute3, join as join7 } from "path";
+import { isAbsolute as isAbsolute3, join as join8 } from "path";
 
 var HILLCLIMB_PREFIX = "hillclimb-";
 var HILLCLIMB_SOFT_LIMIT = 20;
@@ -3299,7 +3323,7 @@ var skillFileState = (text, rendered) => {
 };
 
 import { lstat, realpath, rm as rm3, rmdir } from "fs/promises";
-import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join5, relative } from "path";
+import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join6, relative } from "path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -3310,7 +3334,7 @@ var harnessOf2 = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat(path)).pipe(as(undefined), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
   const parent = dirname3(path);
-  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join5(real, basename(path))));
+  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join6(real, basename(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -3320,8 +3344,8 @@ var under = (base, real) => {
 };
 var staysInside = (root, path) => gen(function* () {
   const realRoot = yield* io(root, () => realpath(root));
-  const real = yield* realPathOf(join5(root, path));
-  return SKILL_TARGETS.some(({ folder }) => under(join5(realRoot, folder), real));
+  const real = yield* realPathOf(join6(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join6(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,
@@ -3332,7 +3356,7 @@ var skillFiles = (root, record) => forEach(SKILL_TARGETS, ({ harness, folder }) 
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText(join5(root, path));
+  const text = yield* readText(join6(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
@@ -3353,7 +3377,7 @@ var materializeSkills = (root, env, record, force) => gen(function* () {
   yield* requireWritable(before, force);
   yield* excludeGenerated(root, env, EXCLUDE_MARK, EXCLUDE_ENTRIES);
   const text = renderSkill(record);
-  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join5(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
+  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join6(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
   return { files, changed: files.some((file) => file.written) };
 });
 var removeSkills = (root, record, force) => gen(function* () {
@@ -3367,7 +3391,7 @@ var removeSkills = (root, record, force) => gen(function* () {
       kept.push({ path: file.path, reason: file.status });
       continue;
     }
-    const path = join5(root, file.path);
+    const path = join6(root, file.path);
     yield* io(path, () => rm3(path, { force: true }));
     yield* io(dirname3(path), () => rmdir(dirname3(path))).pipe(ignore);
     removed.push(file.path);
@@ -3376,7 +3400,7 @@ var removeSkills = (root, record, force) => gen(function* () {
 });
 
 import { rm as rm4 } from "fs/promises";
-import { join as join6 } from "path";
+import { join as join7 } from "path";
 var APPROVALS = "hillclimb-approvals.json";
 var Approval = Struct({
   hash: String2.check(isPattern(/^[0-9a-f]{64}$/)),
@@ -3385,13 +3409,13 @@ var Approval = Struct({
   answer: optionalKey(Text)
 });
 var ApprovalsFile = Struct({ approved: Record(HillclimbName, Approval) });
-var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join6(folder, APPROVALS)));
+var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join7(folder, APPROVALS)));
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(map3((paths) => paths.map((path) => toPosix(path))), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
   const read = yield* forEach(files, (file) => gen(function* () {
-    const path = join6(directory, file);
+    const path = join7(directory, file);
     const text = yield* readText(path);
     if (text === undefined)
       return [];
@@ -3415,7 +3439,7 @@ var describe = (change) => {
   ];
   return `chore(state): record ${names.length === 0 ? "hillclimbs" : names.slice(0, MAX_LISTED).join(", ")}`;
 };
-var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join6(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
+var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join7(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
 var updateHillclimbs = (place, transition, options = {}) => {
   const { directory, env } = place;
   const patience = options.patience ?? STATE_PATIENCE;
@@ -3492,7 +3516,7 @@ var view = (file) => ({ harness: file.harness, path: file.path, status: file.sta
 var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past ${HILLCLIMB_SOFT_LIMIT}. Remove the ones no longer used with \`holyagent-cli hillclimb remove <name>\`.` : undefined;
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen(function* () {
-  const file = isAbsolute3(path) ? path : join7(root, path);
+  const file = isAbsolute3(path) ? path : join8(root, path);
   const text = yield* readText(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
@@ -4034,7 +4058,7 @@ import { tmpdir as tmpdir2 } from "os";
 import { dirname as dirname4, resolve as resolve2 } from "path";
 
 import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
-import { join as join8, win32 } from "path";
+import { join as join9, win32 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -4059,7 +4083,7 @@ var VENDORS = {
 };
 var kernelCards = (folder) => gen(function* () {
   const entries = yield* tryPromise(() => readdir2(folder)).pipe(orElseSucceed(() => []));
-  const read = (entry, file) => tryPromise(() => readFile3(join8(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const read = (entry, file) => tryPromise(() => readFile3(join9(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
   const figure = (text) => text === "" ? undefined : Number(text);
   const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
     const vendor = yield* read(entry, "vendor");
@@ -4585,7 +4609,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/am0empn7.js"));
+var detectModule = () => promise(() => import("./chunks/v11058pq.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4624,11 +4648,11 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/2e111n6j.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/e0098cqf.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
-import { join as join9 } from "path";
+import { join as join10 } from "path";
 var RepoInfo = Struct({
   fork: Boolean2,
   permissions: optionalKey(Struct({ admin: optionalKey(Boolean2) }))
@@ -4715,7 +4739,7 @@ var scanDir = (dir, prefix, root) => tryPromise({
     return;
   }
 }).pipe(map3((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed(() => []));
-var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join9(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
+var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join10(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
 var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
 var unsettledOptions = (branch, cloud, flag) => [
   {
@@ -5098,12 +5122,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/xywtnasp.js"));
-var scheduler = () => promise(() => import("./chunks/pmy41qp2.js"));
+var repository = () => promise(() => import("./chunks/j4bn4bxv.js"));
+var scheduler = () => promise(() => import("./chunks/pvcb60n9.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/0ydsf611.js")),
-  promise(() => import("./chunks/7zb9qert.js"))
+  promise(() => import("./chunks/dqjgvsh3.js")),
+  promise(() => import("./chunks/7w1kj9e0.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -5169,7 +5193,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/sc1kxkp5.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/btm5q4d9.js"));
       const { telemetryMachineName } = yield* promise(() => import("./chunks/89vfmb38.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
@@ -5309,7 +5333,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/ps7s8ffg.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/mfk8p0s5.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5340,10 +5364,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/qj39c8s9.js")),
+  promise(() => import("./chunks/r9exxtjs.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/b89k9ssw.js"));
+var meterModule = () => promise(() => import("./chunks/dtvkcrgn.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

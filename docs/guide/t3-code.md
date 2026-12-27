@@ -33,7 +33,7 @@ A `claude` or `agy` you type in T3 Code's own terminal is not a thread. It has n
 
 ## Specialists as threads
 
-When the root hands out a piece of work, `holyagent-cli assignment dispatch` prints the call that opens a thread for it, with the model and effort of the specialist. Say which provider you want, and the root adds `--provider claude`, `codex` or `agy`. Otherwise the specialist runs on the provider of the thread that starts it.
+When the root hands out a piece of work, `holyagent-cli assignment dispatch` prints the call that opens a thread for it, with the model and effort of the specialist. It also chooses the provider, [by what is left of your plans](#which-provider-a-specialist-uses), unless you name one.
 
 T3 Code starts every thread the same way, so HolyAgent makes this one the specialist:
 
@@ -46,6 +46,32 @@ T3 Code starts every thread the same way, so HolyAgent makes this one the specia
 You can write to it while it works. It does what you ask and says so in its report. A thread the root opens for another request of yours, with no Assignment, works as a root.
 
 In Claude Code the root's text stays in the thread's instructions, because T3 Code gives no way to start one thread with others. The hook sets it aside instead. `assignment show` has no token figures for these threads.
+
+## Which provider a specialist uses
+
+Any provider that is on in T3 Code can take a specialist: Claude, Codex, Antigravity, a GLM plan in Pi and the others. Each dispatch weighs what each plan has used against how much of its period has passed (`pace = % gone - % used`):
+
+- **Small work** (a lookup, a check, a mechanical edit) goes to the plan with the most room for its pace, preferring plans with at least 20% left so work sent before a reset does not hit a limit.
+- **Work that needs judgment** (code, debugging, reviews, visual work) goes to the provider that does that kind of work best among those with room, except that a plan more than 10 percentage points ahead of its pace gives way to one within pace (or the one least ahead when all are). A limit of hours that runs out early counts before a weekly one, for small work too, because it stops the work half done. The order is the one of [the routing on Pi](../pi/providers.md), after Claude, and a provider with no evidence comes last.
+- **A provider with less than 20% left** on any active limit gets small work only, and with less than 5%, none until it resets, even if the reset is minutes away. When none has room, the specialist runs on the provider of the thread that starts it.
+
+What you say comes first. Ask for a provider and the root dispatches with `--provider claude`, `codex`, `agy` or another name from the list, such as `pi/zai`. A provider that is off in T3 Code is never chosen, nor is `agy` or Codex before HolyAgent is [set up there](#set-it-up).
+
+The dispatch prints the choice, its reason, and a line for each provider with what is left, its worst pace and when each limit resets:
+
+```yaml
+provider: agy
+why: small work goes to the plan with the most room for its pace
+providers[2]{name,left,pace,takes,limits}:
+  agy,59%,8% spare,any work,"Session 59% left (94% gone), resets 2026-12-27T23:35Z; Weekly 64% left (44% gone), resets 2026-12-31T21:27Z"
+  claude,63%,17% ahead,any work,"Session 70% left (25% gone), resets 2026-12-28T03:00Z; Weekly 63% left (20% gone), resets 2027-01-02T14:00Z"
+```
+
+The figures are the ones T3 Code shows you, read from `caches` in its folder (`~/.t3`, or `T3CODE_HOME`). HolyAgent reads only the limits there, never the account. The period length comes from T3 Code's `windowDurationMins` when present, or else from the limit's kind or label (5 hours for session, 7 days for weekly). When a limit's period or reset is unknown, its pace prints as `unknown` and comparisons assume half the period has passed. Whether a provider is on comes from T3 Code's settings, and the plans Pi can use from Pi itself. A provider you turned off for one project only is still listed, because a thread is not told which project it is in.
+
+A reading that is missing or over an hour old counts as `unknown`. A plan with known room comes before it, except that work that needs judgment stays on the provider of the thread when that one does it best.
+
+Claude Code, `agy` and Codex have HolyAgent's own integration. A specialist on another provider is sent to its rules by its first message, and no hook refuses a tool there. The root copies its report from the thread.
 
 ## Set it up
 
