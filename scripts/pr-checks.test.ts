@@ -43,6 +43,8 @@ describe("checkBranchModel", () => {
     ["release/0.2.1/fix/x", "next", "0.2.1"],
     ["release/0.3.4/fix/install", "release/0.3.4/integration", "0.3.4"],
 
+    ["release/0.2.1/fix/x", "dev", "0.2.2"],
+    ["release/0.2.2/chore/version", "dev", "0.2.2"],
     ["feature/x", "dev", "0.2.1"],
     ["feature/x", "feature/y", "0.2.1"],
   ])("accepts %s into %s at version %s", (head, base, version) => {
@@ -62,6 +64,12 @@ describe("checkBranchModel", () => {
     ["DEV", "a differently cased branch"],
   ])("rejects a pull request into main from %s (%s)", (head) => {
     expect(rule({ base: "main", head, version: "0.2.1" })).toBe("main-base")
+  })
+
+  test("rejects work named for a version its base does not have yet", () => {
+    expect(rule({ base: "dev", head: "release/0.2.2/feat/x", version: "0.2.1" })).toBe(
+      "branch-version",
+    )
   })
 
   test("the transition is limited to the exact branch and version", () => {
