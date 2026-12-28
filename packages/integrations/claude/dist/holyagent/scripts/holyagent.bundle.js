@@ -34918,13 +34918,15 @@ description: "Craft standards, layout geometry, theme contrast, and preview chec
 
 # Thread visuals in T3 Code
 
-A visual inside a thread deserves the same taste and care as a product screen, following the same way of seeing as \`common-design\`. Let the form grow from the subject of the answer: draw the actual relationship rather than prose tucked into generic containers, welcome color and character where they carry meaning, keep every mark true and useful, make the main answer the largest and clearest thing, and judge the result with your eyes on the rendered preview.
+A visual inside a thread deserves the same taste and care as a product screen, following the same way of seeing as \`common-design\`. Start from the person's questions: give each distinct question its own drawn form ordered by what it answers rather than tucking a second question into loose numbers or generic containers. Make the takeaway visible at a glance, draw any reference point or threshold that gives the measure meaning, and use color deliberately to separate kinds or states instead of draining the frame to near-monochrome\u2014keeping every mark true and useful, and judging the result with your eyes on the rendered preview.
+
+The visual and the text beside it form one answer, each carrying what it does best. Let the visual carry the figures and comparison while the text states the conclusion, what changes how to read the visual, and what the person would not see in it. Include a table only for values they need to look up that the visual omits, and keep from the method only what would change their conclusion.
 
 Pair this skill with \`common-design\` whenever the visual includes interactive controls or multiple states.
 
 ## Match the form to the relationship
 
-Choose the form that expresses the relationship directly:
+Choose the form that expresses each relationship directly:
 
 - Order or process \u2192 a single clear axis
 - Quantities \u2192 lengths on a shared scale
