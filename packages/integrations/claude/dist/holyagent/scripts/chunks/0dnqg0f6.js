@@ -25,7 +25,7 @@ import {
 import {
   PROVIDERS2,
   providerProfile
-} from "./45a2ttxy.js";
+} from "./g9r3tf2z.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,

@@ -90,15 +90,14 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./264ss113.js";
+} from "./06ps4p63.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
 } from "./epmsdz1j.js";
 import {
-  enabledPiProviders,
-  inCloudSession
-} from "./45a2ttxy.js";
+  enabledPiProviders
+} from "./g9r3tf2z.js";
 import {
   sha256Hex,
   stripAnsi,
@@ -150,7 +149,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./wfn8pyn3.js";
+} from "./f23w0n86.js";
 import {
   SetupFailure,
   errorMessage,
@@ -166,7 +165,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./sy6wzpbt.js";
+} from "./0dnqg0f6.js";
 import {
   SCOPES,
   installedScope,
@@ -213,10 +212,13 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./kj56662b.js";
+} from "./47s822ny.js";
 import {
   shellLive
 } from "./g86eyxd6.js";
+import {
+  inCloudSession
+} from "./t89eyzan.js";
 import {
   HARNESSES,
   harnessOf,
@@ -5799,7 +5801,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./j4bn4bxv.js"));
+var repository = () => promise(() => import("./5kc48j5n.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

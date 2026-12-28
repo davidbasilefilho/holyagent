@@ -12,7 +12,7 @@ The work is split into eight steps, V1 to V8. **Nothing writes a v2 record yet.*
 | ---- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | V1   | The session record, the histograms, the session key, building a session and adding sessions up | Built, in `packages/runtime/src/telemetry/v2/`           |
 | V2   | The cost of a session at API list prices                                                       | Built, in `v2/price.ts`                                  |
-| V3   | Sync commits under your own name                                                               | Not built                                                |
+| V3   | Sync commits under your own name                                                               | Built, in `packages/runtime/src/telemetry/author.ts`     |
 | V4   | The new folder layout, merging, migration and the README pages                                 | The paths and the README text are built, the sync is not |
 | V5   | Reading Claude Code sessions, and the `telemetry collect` command                              | Not built                                                |
 | V6   | Reading Pi sessions                                                                            | Not built                                                |
@@ -234,7 +234,7 @@ Collection reads the same session files as `telemetry usage`. It follows `teleme
 
 ### Who the commits are from
 
-Today the sync commits as `HolyAgent telemetry <telemetry@holyagent.invalid>`. With V3 it uses your own `user.name` and `user.email`, read once per sync from your global and system Git configuration, never from the telemetry repository. In a cloud container it uses the author of the project's clone, the two keys `holyagent-cli vcs identity` writes. If there is no identity, or it is an agent's own (`looksLikeAgent` in `packages/core/src/vcs/identity.ts`), the sync falls back to the fixed one, so it never fails for that reason and never commits as an agent.
+The sync uses your own `user.name` and `user.email`, read once per sync from your global and system Git configuration, never from the telemetry repository. An `author.name` or `author.email` there comes first, as it does in Git. In a cloud container it uses the author of the project's clone, the two keys `holyagent-cli vcs identity` writes. If there is no identity, or it is an agent's own (`looksLikeAgent` in `packages/core/src/vcs/identity.ts`), the sync falls back to `HolyAgent telemetry <telemetry@holyagent.invalid>`, so it never fails for that reason and never commits as an agent.
 
 ### Reading each harness
 
@@ -274,10 +274,7 @@ Build them in order, unless a step says it can move. Each is one change that pas
 
 **V2, cost, built.** `loadPricer` in `src/telemetry/v2/price.ts` wraps `requestCost` for `buildSession` and loads the price table only when it is called. Its test is `telemetry-v2-price.test.ts`. Only `mise run pricing:refresh` changes the table. That a `final` record keeps its price date depends on the collector not making it again, so V5 tests it.
 
-**V3, the commit author.** Can be built now.
-
-- Change `IDENTITY`, `commitRuns` and the merge commit in `src/telemetry/repository.ts`, add a file that reads the identity, and pass the project's folder from the Stop hook in `src/telemetry/record.ts`. Do not change how a remote is checked, or which environment variables Git gets beyond what this needs.
-- Test your global identity, the fallback with none, an agent's identity refused, the project's author in the cloud, the scheduled job with its bare environment, and that no file holds the identity.
+**V3, the commit author, built.** `commitAuthor` in `src/telemetry/author.ts` finds the identity once per sync, and its tests are in `telemetry-sync.test.ts`. The loop of a cloud container knows no project, so what it commits between two turns has the fixed identity, unless the container's own Git configuration names you.
 
 **V4, the layout.** Needs V1. It is the only step that changes what is on the remote.
 
