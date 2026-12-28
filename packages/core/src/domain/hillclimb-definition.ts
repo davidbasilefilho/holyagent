@@ -13,12 +13,12 @@ import { decodeDraft } from "./hillclimb.ts"
  *   ## Name         one line
  *   ## Use when     a paragraph
  *   ## Objective    a paragraph
- *   ## Criteria     a list: `- <text>` with nested `- kind:`, `- threshold:`, `- stretch:`, `- checks:`
+ *   ## Criteria     a list: `- <text>` with nested `- kind:`, `- checks:`
  *   ## Additions    the same list, with `- why: checkable|guardrail`
  *   ## Checks       a list: `- k1: <what it judges>` with nested `- how:`, `- command:`,
  *                   `- repeat:`, `- cost:`
  *   ## Levers       a list     ## Frozen    a list
- *   ## Stop         a list of `- target:`, `- no gain:`, `- ceiling:`
+ *   ## Stop         a list of `- no gain:`, `- ceiling:`
  *   ## Record       one line, a path inside the repository
  *
  * A heading it does not know, a field a section does not take and a section given twice are refused
@@ -125,11 +125,17 @@ const items = (section: string, block: Block | undefined) =>
     return found
   })
 
+/** The fields that held a goal of one run, up to 0.5.1. */
+const GOALS: ReadonlyArray<string> = ["threshold", "stretch", "target"]
+const NO_GOALS =
+  "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`"
+
 /** The fields of an item, refusing a key the section does not take and a key given twice. */
 const fieldsOf = (item: Item, allowed: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const values = new Map<string, string>()
     for (const { line, key, value } of item.fields) {
+      if (GOALS.includes(key)) return yield* fail(line, NO_GOALS)
       if (!allowed.includes(key))
         return yield* fail(
           line,
@@ -160,17 +166,13 @@ const criteria = (section: "criteria" | "additions", entries: ReadonlyArray<Item
     Effect.gen(function* () {
       const values = yield* fieldsOf(
         item,
-        section === "criteria"
-          ? ["kind", "threshold", "stretch", "checks"]
-          : ["why", "kind", "threshold", "stretch", "checks"],
+        section === "criteria" ? ["kind", "checks"] : ["why", "kind", "checks"],
       )
       return {
         text: item.head,
         source: section === "criteria" ? ("user" as const) : ("addition" as const),
         ...(values.has("why") ? { why: values.get("why") } : {}),
         kind: values.get("kind") ?? "check",
-        ...(values.has("threshold") ? { threshold: values.get("threshold") } : {}),
-        ...(values.has("stretch") ? { stretch: values.get("stretch") } : {}),
         checks: list(values.get("checks")),
       }
     }),
@@ -210,12 +212,10 @@ const stop = (entries: ReadonlyArray<Item>) =>
   Effect.gen(function* () {
     const values = new Map<string, string>()
     for (const item of entries) {
-      const match = /^(target|no gain|ceiling):\s*(.+)$/i.exec(item.head)
+      if (/^target:/i.test(item.head)) return yield* fail(item.line, NO_GOALS)
+      const match = /^(no gain|ceiling):\s*(.+)$/i.exec(item.head)
       if (match === null)
-        return yield* fail(
-          item.line,
-          'a stop entry is "- target: ...", "- no gain: <trials>" or "- ceiling: ..."',
-        )
+        return yield* fail(item.line, 'a stop entry is "- no gain: <trials>" or "- ceiling: ..."')
       const key = (match[1] ?? "").toLowerCase()
       if (values.has(key)) return yield* fail(item.line, `"${key}" is given twice`)
       values.set(key, match[2] ?? "")
@@ -224,7 +224,6 @@ const stop = (entries: ReadonlyArray<Item>) =>
     if (noGain !== undefined && !/^\d+$/.test(noGain))
       return yield* fail(entries[0]?.line ?? 1, "no gain is a whole number of trials")
     return {
-      ...(values.has("target") ? { target: values.get("target") } : {}),
       ...(noGain === undefined ? {} : { noGain: Number(noGain) }),
       ...(values.has("ceiling") ? { ceiling: values.get("ceiling") } : {}),
     }

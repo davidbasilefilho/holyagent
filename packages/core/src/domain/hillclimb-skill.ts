@@ -36,8 +36,6 @@ const criterionLine = (record: Hillclimb, index: number): string => {
   const kind = [
     criterion.source === "user" ? "user" : `addition: ${criterion.why ?? "guardrail"}`,
     criterion.kind,
-    ...(criterion.threshold === undefined ? [] : [`threshold: ${flat(criterion.threshold)}`]),
-    ...(criterion.stretch === undefined ? [] : [`stretch: ${flat(criterion.stretch)}`]),
   ].join(", ")
   return `- c${index + 1} (${kind}): ${flat(criterion.text)} Judged by ${criterion.checks.join(", ")}.`
 }
@@ -53,9 +51,7 @@ const checkLines = (record: Hillclimb): ReadonlyArray<string> =>
   ])
 
 const stopLines = (record: Hillclimb): ReadonlyArray<string> => [
-  ...(record.stop.target === undefined
-    ? []
-    : [`- The target is reached: ${flat(record.stop.target)}`]),
+  "- Every criterion holds and every target and stretch goal of this run is reached.",
   ...(record.stop.noGain === undefined
     ? []
     : [`- ${record.stop.noGain} trials in a row bring no gain.`]),
@@ -90,6 +86,10 @@ const body = (record: Hillclimb): string =>
     "## Baseline",
     "",
     `Before any change, run every check once and write the result to \`${record.record}\`. Compare every later candidate with the best verified result there, not with the baseline alone.`,
+    "",
+    "## Goals of this run",
+    "",
+    "Right after recording the baseline, set two goals—a target and a stretch—on each measured or observed criterion with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`, which keeps the criterion text and baseline intact (yes/no checks need neither, and a stretch requires a target). Make the target a clear, realistic gain over the baseline that already makes the run worthwhile, and push the stretch further on the same measure and scope toward the best result achievable without putting the ideal in the target or widening scope. If the person gave only a direction, state how you will judge it in a line or two, record it with the goals, and proceed without waiting—adjusting a self-set goal only if the first real comparison proves it too easy or unreachable, and never changing or loosening a goal the person stated. Reaching the targets does not end the run: keep pushing toward the stretches while a change still has a real chance.",
     "",
     "## What a trial may change",
     "",

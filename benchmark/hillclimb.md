@@ -18,18 +18,12 @@ Raise the quality of the front ends a HolyAgent-loaded session designs, as the f
 
 - The judge mean of the HolyAgent runs of a round is well above the judge mean of the baseline runs of the same round, from a judge who is not told the conditions. The last seven rounds on this rubric (`2026-12-web-15` to `-21`) were ahead by 115 to 139 points.
   - kind: rubric
-  - threshold: ahead by 130 points or more
-  - stretch: ahead by 160 points or more
   - checks: k3
 - The Layout group of the HolyAgent runs, their weakest in each of the last four rounds (760 to 795), reaches the level of the reference sites, which anchor about 800.
   - kind: rubric
-  - threshold: a mean of 800 or more
-  - stretch: a mean of 850 or more
   - checks: k3
 - No vision of a HolyAgent run falls behind the others: the lowest vision mean of the round is high too. It was 780 in three of the last four rounds and 800 in the other.
   - kind: rubric
-  - threshold: 800 or more
-  - stretch: 830 or more
   - checks: k3
 - The maintainer approves the result of a round as a good one.
   - kind: observation
@@ -40,7 +34,6 @@ Raise the quality of the front ends a HolyAgent-loaded session designs, as the f
 - The judge sees what the maintainer sees: before a new round, the judge scores round `2026-12-web-21` again, blind, and parts strongly from the maintainer's scores in fewer cells than the 6 of 40 it did, most of them on layout. A new judge prompt or rubric gets a new version, and the maintainer approves it before a round is compared on it.
   - why: checkable
   - kind: rubric
-  - threshold: 3 cells of 40 or fewer
   - checks: k6
 
 - Both conditions of a round finish inside the runner's isolation, on the same prompt and starter versions, with the automatic capture gates recorded; a round that does not is run again, not judged.
@@ -91,7 +84,6 @@ Raise the quality of the front ends a HolyAgent-loaded session designs, as the f
 
 ## Stop
 
-- target: every target is met and the maintainer approves the result of a round as a good one; then the stretch goals, for as long as a change still has a real chance
 - no gain: 3
 - ceiling: a round the runner stopped with exit code 2 that the same command cannot finish after the limit resets needs the maintainer before another try
 

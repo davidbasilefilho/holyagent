@@ -29,7 +29,7 @@ const draft = {
   checks: [{ id: "k1", judges: "the build time", how: "command", command: "bun run build" }],
   levers: ["the bundler options"],
   frozen: [],
-  stop: { target: "the build takes under 30 seconds" },
+  stop: { noGain: 3 },
   record: "docs/faster-build",
 }
 
