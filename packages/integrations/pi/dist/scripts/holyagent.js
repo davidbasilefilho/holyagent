@@ -36833,7 +36833,7 @@ Keep throwaway files and extra git worktrees outside the project tree, in the sc
 
 ## Delegating
 
-Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. Every piece carries the reading a specialist starts with, so how many you use, none included, follows from how much of the work is independent. Verify what comes back and what you do yourself. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. An independent review runs on a holyagent specialist; a built-in agent has no such role.
 
@@ -47545,7 +47545,7 @@ var init_instructions_generated = __esm(() => {
       "Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner. Give a command plain paths and one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.",
       "Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below).",
       "## Delegating",
-      "Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. Every piece carries the reading a specialist starts with, so how many you use, none included, follows from how much of the work is independent. Verify what comes back and what you do yourself. Record direct work as an Assignment (`assignment start <id>`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.",
+      "Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (`assignment start <id>`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.",
       "If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.",
       "## Calling tools",
       "Before an action that changes something, weigh what it leads to and what has to happen first; reading and searching need no such pause, so make the call with what you have instead of asking. Retry a call that failed for a passing reason. When it fails for any other reason, find the cause and change the call or the approach; the same call again gives the same result.",
@@ -60831,7 +60831,7 @@ var init_context2 = () => {};
 
 var delegating_default = `## Delegating
 
-Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. Every piece carries the reading a specialist starts with, so how many you use, none included, follows from how much of the work is independent. Verify what comes back and what you do yourself. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -61081,7 +61081,7 @@ var init_context3 = () => {};
 
 var delegating_default2 = `## Delegating
 
-Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. Every piece carries the reading a specialist starts with, so how many you use, none included, follows from how much of the work is independent. Verify what comes back and what you do yourself. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.
 
@@ -61333,7 +61333,7 @@ var init_context4 = () => {};
 
 var delegating_default3 = `## Delegating
 
-Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. Every piece carries the reading a specialist starts with, so how many you use, none included, follows from how much of the work is independent. Verify what comes back and what you do yourself. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.
 
@@ -61595,7 +61595,7 @@ var init_context5 = () => {};
 
 var delegating_default4 = `## Delegating
 
-Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. Every piece carries the reading a specialist starts with, so how many you use, none included, follows from how much of the work is independent. Verify what comes back and what you do yourself. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -61843,7 +61843,7 @@ var init_context6 = () => {};
 
 var delegating_default5 = `## Delegating
 
-Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. Every piece carries the reading a specialist starts with, so how many you use, none included, follows from how much of the work is independent. Verify what comes back and what you do yourself. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
