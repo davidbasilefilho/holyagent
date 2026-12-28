@@ -39725,6 +39725,11 @@ var OWNED_SKILLS = [
     standalone: "design",
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
     kinds: []
+  },
+  {
+    name: "t3code-design",
+    when: "you are about to draw a visual for the user inside a T3 Code thread, a simple one included",
+    kinds: []
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);

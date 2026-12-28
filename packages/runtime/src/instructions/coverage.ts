@@ -1523,6 +1523,14 @@ const T3_COVERAGE = {
     carriedBy: T3_FILE,
     phrase: "An answer or a closing report normally comes with one",
   },
+  "R-T3-DESIGN": {
+    section: "skills/t3code-design/SKILL.md",
+    phrase: "find the relation between the items and draw that",
+  },
+  "R-T3-DESIGN-CHECK": {
+    section: "skills/t3code-design/SKILL.md",
+    phrase: "only the thread that calls `html_render` shows it",
+  },
   "R-T3-PR": { carriedBy: T3_FILE, phrase: "Make `link_pull_request` your next call" },
   "R-T3-WAIT": {
     carriedBy: T3_FILE,
@@ -1532,6 +1540,7 @@ const T3_COVERAGE = {
     carriedBy: T3_FILE,
     phrase: "Each one is a thread of its own, started with `delegate_task`",
   },
+  "R-T3-THREADS": { carriedBy: T3_FILE, phrase: "settle a thread whose work is over" },
   "R-T3-RENDERS": { carriedBy: T3_FILE, phrase: "A visual change still needs its captures" },
 } as const satisfies Record<string, Coverage>
 
