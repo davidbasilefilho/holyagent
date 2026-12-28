@@ -6689,6 +6689,23 @@ function isBase64(annotations) {
     ...annotations
   });
 }
+var Finite = /* @__PURE__ */ make6(finite);
+function makeIsGreaterThan(options) {
+  const gt = isGreaterThan(options.order);
+  const formatter = options.formatter ?? format;
+  return (exclusiveMinimum, annotations) => {
+    return makeFilter2((input) => gt(input, exclusiveMinimum), {
+      expected: `a value greater than ${formatter(exclusiveMinimum)}`,
+      arbitraryConstraint: {
+        order: options.order,
+        minimum: exclusiveMinimum,
+        exclusiveMinimum: true
+      },
+      ...options.annotate?.(exclusiveMinimum),
+      ...annotations
+    });
+  };
+}
 function makeIsGreaterThanOrEqualTo(options) {
   const gte = isGreaterThanOrEqualTo(options.order);
   const formatter = options.formatter ?? format;
@@ -6737,6 +6754,20 @@ function encodeNumberPayload(number) {
   }
   return number;
 }
+var isGreaterThan2 = /* @__PURE__ */ makeIsGreaterThan({
+  order: Number2,
+  annotate: (exclusiveMinimum) => ({
+    representation: {
+      id: "effect/schema/isGreaterThan",
+      payload: {
+        exclusiveMinimum: encodeNumberPayload(exclusiveMinimum)
+      }
+    },
+    toJsonSchema: () => ({
+      exclusiveMinimum
+    })
+  })
+});
 var isGreaterThanOrEqualTo2 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
   order: Number2,
   annotate: (minimum) => ({
@@ -8115,6 +8146,9 @@ var VcsSettings = Struct({
 var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false)
 });
+var T3Settings = Struct({
+  plans: defaulted(Record(String5, Finite.check(isGreaterThan2(0))), {})
+});
 var CouncilMember = Struct({
   integration: Literals(COUNCIL_INTEGRATIONS),
   roles: optionalKey2(NonEmptyArray(CouncilRole).check(makeFilter2((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
@@ -8286,6 +8320,7 @@ var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
   council: defaulted(CouncilSettings, {}),
+  t3: defaulted(T3Settings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,

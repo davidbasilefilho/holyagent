@@ -359,6 +359,28 @@ test("dispatch weighs use against reset for small and judged work", async () => 
   // An explicit choice still wins.
   expect((await dispatch(...judged, "--provider", "claude")).provider).toBe("claude")
 
+  // 40% of a plan a fifth of the size is too little to finish judged work there.
+  await cachedWindows("antigravity", [{ id: "g", label: "Weekly", usedPercent: 60 }])
+  expect((await dispatch(...judged)).provider).toBe("agy")
+  const config = join(folder, ".holyagent/config.json")
+  await Bun.write(config, JSON.stringify({ t3: { plans: { claude: 100, agy: 20 } } }))
+  expect((await dispatch(...judged)).provider).toBe("claude")
+  await rm(config)
+
+  // A limit apart for other models of the same provider is a place of its own, with its own room.
+  const week = { kind: "weekly", windowDurationMins: weekMins, resetsAt: at(0.5 * weekMins * min) }
+  await cachedWindows("antigravity", [
+    { ...week, id: "gemini-weekly", label: "Weekly", usedPercent: 97 },
+    { ...week, id: "3p-weekly", label: "Claude and GPT weekly", usedPercent: 10 },
+  ])
+  const apart = await dispatch(...judged)
+  expect(apart).toMatchObject({ provider: "agy/claude", target: { model: "claude-opus-5-5" } })
+  expect(apart.providers?.map(({ name, left }) => [name, left])).toEqual([
+    ["claude", "64%"],
+    ["agy", "3%"],
+    ["agy/claude", "90%"],
+  ])
+
   // Both plans running out early: judged work goes to the one least ahead of pace.
   await cachedWindows("claudeAgent", [
     {

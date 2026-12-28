@@ -4,7 +4,7 @@ import { basename, join, resolve } from "node:path"
 
 import { Clock, Data, Effect, Schema } from "effect"
 
-import { loadConfigWithSource } from "../config/load.ts"
+import { loadConfig, loadConfigWithSource } from "../config/load.ts"
 import { accept as acceptDomain } from "../domain/acceptance.ts"
 import {
   type Assignment,
@@ -407,7 +407,24 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               ? yield* context.signedInPiModels
               : []
           const places =
-            roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at))
+            roleTask === undefined
+              ? []
+              : t3Places(
+                  providers,
+                  roleTask,
+                  piModels,
+                  new Date(at),
+                  // A config that cannot be read leaves the plans the same size: it stops no work.
+                  providers.length < 2
+                    ? {}
+                    : yield* loadConfig({
+                        projectDirectories: [stateDirectory(root)],
+                        env: context.env,
+                      }).pipe(
+                        Effect.map(({ t3 }) => t3.plans),
+                        Effect.orElseSucceed(() => ({})),
+                      ),
+                )
           const { launchHost, place, reason } = yield* launchPlace(
             context,
             places,
