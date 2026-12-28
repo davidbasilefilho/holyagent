@@ -28,7 +28,7 @@ const goalIntent = () =>
       id: "intent-a",
       objective: "Make search faster",
       criteria: [
-        { text: "p95 latency of /search drops", kind: "metric", threshold: "p95 -10%" },
+        { text: "p95 latency of /search drops", kind: "metric", target: "p95 -10%" },
         { text: "no new test failures" },
       ],
       additions: [{ text: "bundle size stays flat", why: "guardrail", kind: "metric" }],
@@ -60,7 +60,7 @@ describe("createIntent with a goal", () => {
           text: "p95 latency of /search drops",
           source: "user",
           kind: "metric",
-          threshold: "p95 -10%",
+          target: "p95 -10%",
         },
         { id: "c2", text: "no new test failures", source: "user", kind: "check" },
         {
@@ -90,7 +90,7 @@ describe("updateIntent with a goal", () => {
     for (const edit of [
       {},
       { text: "p95 latency of /search drops" },
-      { kind: "metric", threshold: "p95 -10%" },
+      { kind: "metric", target: "p95 -10%" },
       { text: "p95 latency of /search drops", kind: "metric" },
     ]) {
       const error = refused(update({ material: true, editCriteria: [{ id: "c1", ...edit }] }, base))
@@ -100,7 +100,7 @@ describe("updateIntent with a goal", () => {
     expect(
       ok(update({ material: true, editCriteria: [{ id: "c1", kind: "check" }] }, base)).intent.goal
         ?.criteria[0],
-    ).toMatchObject({ kind: "check", threshold: "p95 -10%", text: "p95 latency of /search drops" })
+    ).toMatchObject({ kind: "check", target: "p95 -10%", text: "p95 latency of /search drops" })
   })
 
   test("any other criteria change without material is refused, not silently bumped", () => {
@@ -120,7 +120,7 @@ describe("updateIntent with a goal", () => {
       update(
         {
           material: true,
-          editCriteria: [{ id: "c1", text: "p95 drops 20%", threshold: "p95 -20%" }],
+          editCriteria: [{ id: "c1", text: "p95 drops 20%", target: "p95 -20%" }],
         },
         base,
       ),
@@ -132,7 +132,7 @@ describe("updateIntent with a goal", () => {
       text: "p95 drops 20%",
       source: "user",
       kind: "metric",
-      threshold: "p95 -20%",
+      target: "p95 -20%",
     })
   })
 
@@ -225,6 +225,16 @@ describe("stored goals", () => {
       )._tag,
     ).toBe("Failure")
     expect(decode(goal([{ ...criterion, id: "c3", source: "user" }]))._tag).toBe("Failure")
+  })
+
+  test("a target saved under its old name is read and written as the target", () => {
+    const criterion = { id: "c1", text: "t", kind: "metric", source: "user" }
+    const old = [{ ...criterion, threshold: "30 s", stretch: "15 s" }]
+    const goal = Schema.decodeUnknownSync(Goal)({ criteria: old, issued: 1, assumptions: [] })
+
+    expect(Schema.encodeSync(Goal)(goal).criteria).toEqual([
+      { ...criterion, target: "30 s", stretch: "15 s" },
+    ] as never)
   })
 })
 

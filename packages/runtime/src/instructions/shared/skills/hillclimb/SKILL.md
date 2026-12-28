@@ -13,7 +13,7 @@ Put criteria on <!-- holyagent-only -->the Intent<!-- /holyagent-only --><!-- st
 
 <!-- holyagent-only -->
 
-Criteria accept an optional `[<kind>|<threshold>|<stretch>]` prefix (`metric`, `check`, `rubric`, or `observation`, defaulting to `check`; `stretch` needs `threshold`), and ids (`c1`, `c2`, …) are never reused. Any criterion change requires `--material` so revisions track the shift; assumptions are non-material.
+Criteria accept an optional `[<kind>|<target>|<stretch>]` prefix (`metric`, `check`, `rubric`, or `observation`, defaulting to `check`; `stretch` needs `target`), and ids (`c1`, `c2`, …) are never reused. Any criterion change requires `--material` so revisions track the shift; assumptions are non-material.
 
 <!-- /holyagent-only -->
 

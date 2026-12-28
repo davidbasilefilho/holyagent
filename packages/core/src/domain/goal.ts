@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Effect, Schema, SchemaGetter } from "effect"
 
 import {
   AdditionWithoutWhy,
@@ -27,8 +27,8 @@ export type AdditionWhy = typeof AdditionWhy.Type
 
 /**
  * One criterion of an Intent's goal. A `user` criterion is the user's own; an `addition` is one the
- * root added and must say why (`why` is present exactly when the source is `addition`). `threshold`
- * is its target, which has to be met, and `stretch` what is tried for once the target is met.
+ * root added and must say why (`why` is present exactly when the source is `addition`). `target` is
+ * its goal that has to be met, and `stretch` the one tried for once the target is met.
  */
 export const GoalCriterion = Schema.Struct({
   id: CriterionId,
@@ -36,7 +36,7 @@ export const GoalCriterion = Schema.Struct({
   source: Schema.Literals(["user", "addition"]),
   why: Schema.optionalKey(AdditionWhy),
   kind: CriterionKind,
-  threshold: Schema.optionalKey(Text),
+  target: Schema.optionalKey(Text),
   stretch: Schema.optionalKey(Text),
 }).check(
   Schema.makeFilter((criterion) =>
@@ -45,13 +45,28 @@ export const GoalCriterion = Schema.Struct({
       : "an addition says why it was added, and a user criterion does not",
   ),
   Schema.makeFilter((criterion) =>
-    criterion.stretch === undefined || criterion.threshold !== undefined
+    criterion.stretch === undefined || criterion.target !== undefined
       ? undefined
       : "a stretch goes with a target",
   ),
 )
 /** One goal criterion. */
 export type GoalCriterion = typeof GoalCriterion.Type
+
+/** A criterion as a record holds it: up to 0.5.1 the target was called `threshold`. */
+const StoredCriterion = Schema.Struct({
+  ...GoalCriterion.fields,
+  threshold: Schema.optionalKey(Text),
+}).pipe(
+  Schema.decodeTo(GoalCriterion, {
+    decode: SchemaGetter.transform(({ threshold, stretch, ...criterion }) => ({
+      ...(threshold === undefined ? {} : { target: threshold }),
+      ...criterion,
+      ...(stretch === undefined ? {} : { stretch }),
+    })),
+    encode: SchemaGetter.transform((criterion) => criterion),
+  }),
+)
 
 /** Where the work stood before it began, recorded once per revision against the criteria. */
 export const Baseline = Schema.Struct({
@@ -71,7 +86,7 @@ export type Baseline = typeof Baseline.Type
  * so an id is never reused after its criterion is removed.
  */
 export const Goal = Schema.Struct({
-  criteria: Schema.Array(GoalCriterion),
+  criteria: Schema.Array(StoredCriterion),
   issued: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   assumptions: TextList,
   baseline: Schema.optionalKey(Baseline),
@@ -91,7 +106,7 @@ export type Goal = typeof Goal.Type
 export const CriterionInput = Schema.Struct({
   text: Text,
   kind: Schema.optionalKey(CriterionKind),
-  threshold: Schema.optionalKey(Text),
+  target: Schema.optionalKey(Text),
   stretch: Schema.optionalKey(Text),
 })
 /** A decoded user criterion input. */
@@ -105,15 +120,12 @@ export const AdditionInput = Schema.Struct({
 /** A decoded addition input. */
 export type AdditionInput = typeof AdditionInput.Type
 
-/**
- * A change to one criterion, which at least one of `text`, `kind`, `threshold` and `stretch`
- * carries.
- */
+/** A change to one criterion, which at least one of `text`, `kind`, `target` and `stretch` carries. */
 export const CriterionEdit = Schema.Struct({
   id: CriterionId,
   text: Schema.optionalKey(Text),
   kind: Schema.optionalKey(CriterionKind),
-  threshold: Schema.optionalKey(Text),
+  target: Schema.optionalKey(Text),
   stretch: Schema.optionalKey(Text),
 })
 /** A decoded criterion edit. */
@@ -153,7 +165,7 @@ const criterionOf = (
   source,
   ...(source === "addition" && input.why !== undefined ? { why: input.why } : {}),
   kind: input.kind ?? "check",
-  ...(input.threshold === undefined ? {} : { threshold: input.threshold }),
+  ...(input.target === undefined ? {} : { target: input.target }),
   ...(input.stretch === undefined ? {} : { stretch: input.stretch }),
 })
 
@@ -203,13 +215,13 @@ export const changeGoal = (
       return (
         (edit.text === undefined || edit.text === criterion?.text) &&
         (edit.kind === undefined || edit.kind === criterion?.kind) &&
-        (edit.threshold === undefined || edit.threshold === criterion?.threshold) &&
+        (edit.target === undefined || edit.target === criterion?.target) &&
         (edit.stretch === undefined || edit.stretch === criterion?.stretch)
       )
     })
     if (idle !== undefined)
       return yield* new InvalidDraft({
-        message: `The edit of criterion ${idle.id} changes nothing: give a text, kind, threshold or stretch that differs from its own`,
+        message: `The edit of criterion ${idle.id} changes nothing: give a text, kind, target or stretch that differs from its own`,
       })
     const added = [...(change.criteria ?? []), ...additions]
     const changesCriteria = added.length + edits.length + removals.length > 0
@@ -234,7 +246,7 @@ export const changeGoal = (
               ...criterion,
               text: edit.text ?? criterion.text,
               kind: edit.kind ?? criterion.kind,
-              ...(edit.threshold === undefined ? {} : { threshold: edit.threshold }),
+              ...(edit.target === undefined ? {} : { target: edit.target }),
               ...(edit.stretch === undefined ? {} : { stretch: edit.stretch }),
             }
       })
@@ -250,11 +262,11 @@ export const changeGoal = (
     ]
     const criteria = [...kept, ...created]
     const loose = criteria.find(
-      ({ threshold, stretch }) => stretch !== undefined && threshold === undefined,
+      ({ target, stretch }) => stretch !== undefined && target === undefined,
     )
     if (loose !== undefined)
       return yield* new InvalidDraft({
-        message: `Criterion ${loose.id} has a stretch and no target: give the threshold that has to be met first`,
+        message: `Criterion ${loose.id} has a stretch and no target: give the target, which has to be met first`,
       })
     const texts = criteria.map((criterion) => criterion.text)
     const keys = texts.map(normalizedKey)
