@@ -730,8 +730,24 @@ describe("validation.yml", () => {
   })
 
   test("the required checks report under their job ids, which the rulesets name", () => {
-    for (const id of ["check", "windows", "installers", "branch-model", "version"])
+    const { rulesets } = JSON.parse(read(".github/settings.json")) as {
+      rulesets: Array<{
+        rules: Array<{
+          type: string
+          parameters?: { required_status_checks?: Array<{ context: string }> }
+        }>
+      }>
+    }
+    const required = rulesets
+      .flatMap(({ rules }) => rules)
+      .flatMap(({ parameters }) => parameters?.required_status_checks ?? [])
+      .map(({ context }) => context)
+    const ids = ["check", "windows", "installers", "branch-model", "version"]
+    expect([...new Set(required)].sort()).toEqual(ids.sort())
+    for (const id of ids) {
+      expect(validation.jobs[id], id).toBeDefined()
       expect(validation.jobs[id]?.name, id).toBeUndefined()
+    }
   })
 
   /** Runs the first step of a job that waits for parts, with the results and modes given. */

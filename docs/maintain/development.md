@@ -413,7 +413,11 @@ A skipped job counts as passed on GitHub, so `version` can be required on `main`
 
 ### Branch protection
 
-An administrator sets these rules on GitHub. No workflow can.
+The rules and the merge settings are in `.github/settings.json`, with GitHub's own field names. To change one, change that file in a pull request, never the settings on GitHub.
+
+`.github/workflows/settings.yml` compares the file with GitHub after every push to `main` and once a week, with the action [`apply-settings`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/apply-settings.md). The summary of its run lists each difference. Where there is one, the run waits until the owner approves it in the `settings` environment, and only then writes to GitHub. A ruleset that is only on GitHub is named there and never deleted.
+
+The summary cannot show who may bypass a ruleset today, only who the file says. A change to nothing but a bypass list starts no approval, so for that one set `always-ask: true` in the `plan` job.
 
 - `main`, `next` and `dev` accept pull requests only, with no force push and no deletion.
 - `main` requires `check`, `windows`, `installers`, `branch-model` and `version`, with the branch up to date. `next` and `dev` require the first four. Until `next` is protected, `branch-model` refuses a release from it.
@@ -422,7 +426,7 @@ An administrator sets these rules on GitHub. No workflow can.
 - Tags `refs/tags/holyagent-*` cannot be changed or deleted.
 - Tags `refs/tags/holyagent-aot-*` can be created only by the reconcile App, because the plugin runs [the program they vouch for](aot-builds.md#who-can-publish-a-build-and-what-you-trust).
 
-If you rename a job, update the ruleset. GitHub offers a check there only after it has run recently.
+If you rename a required job, change its name in `.github/settings.json` too. Its check protects nothing until the new name is applied.
 
 ### Testing what a change affects
 
@@ -577,6 +581,8 @@ The owner does this once. `dev` accepts only pull requests, and a push made with
 6. **Let the App push to `dev` and `next`** in Settings, Rules, Rulesets, `HolyAgent dev protection` (27644379), Bypass list. Add the App and leave it on "Always allow". `next` needs the same rules: add it to that ruleset's target branches. Change nothing on `main`.
 7. **Let only the App create the tags of the ahead-of-time builds** in Rulesets, New tag ruleset: target `holyagent-aot-*` and `holyagent-aot-*/**/*`, turn on "Restrict creations", and add the App alone to the bypass list.
 8. **Leave** "Allow merge commits" and "Allow rebase merging" off.
+
+Steps 6 to 8 are in [`.github/settings.json`](#branch-protection) now. A new App needs its id there, in `bypass_actors`.
 
 #### What you trust with it
 
