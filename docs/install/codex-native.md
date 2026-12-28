@@ -39,7 +39,7 @@ Ask Codex to finish, repair or review HolyAgent's setup. The plugin has a `setup
 
 ## Codex in T3 Code
 
-T3 Code runs the Codex you have, on the profile its provider names. If yours is not `~/.codex`, set **CODEX_HOME path** under Settings, Providers. In a thread the root also follows [the T3 Code rules](../guide/t3-code.md). They are always in its text, and it skips them anywhere else. `holyagent setup t3-code` lists the T3 Code settings you can let HolyAgent write.
+T3 Code runs the Codex you have, on the profile its provider names. If yours is not `~/.codex`, set **CODEX_HOME path** under Settings, Providers. In a thread the root also follows [the T3 Code rules](../guide/t3-code.md). `holyagent-cli status` prints them there, and nowhere else. `holyagent setup t3-code` lists the T3 Code settings you can let HolyAgent write.
 
 **Not verified:** a Codex thread in T3 Code with these rules.
 

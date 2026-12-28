@@ -30527,6 +30527,16 @@ var t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, na
     throw new Error(`t3-code.md: no word for {{${name}}}`);
   return words[name];
 });
+var PI_RULES = ["Visuals", "Rendered checks"];
+var PI_T3_RULES = [
+  "## In T3 Code",
+  "This session is a T3 Code thread. Of T3 Code's tools you have the ones that show something: its visuals, the browser the user shares and the devices. The rest are off, so do that work the way HolyAgent's other rules say.",
+  t3_code_default.trim().split(`
+`).filter((line) => PI_RULES.some((name) => line.startsWith(`- **${name}.**`))).join(`
+`)
+].join(`
+
+`);
 
 init_channel();
 init_environment();

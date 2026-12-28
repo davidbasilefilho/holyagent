@@ -41161,6 +41161,19 @@ var installedPackageVersion = (folder) => tryPromise2(() => readFile10(join45(fo
 }));
 var versionChangeNotice = (running, installed) => `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`;
 
+var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Before you draw one, load the `t3code-design` skill, which holds what makes it show the answer instead of laying out text in boxes. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. What another session and you settle between you, such as whose turn the machine is, stays between you: tell the user what changes for them or needs them. A subject that another thread owns and still works on stays that thread's: send it what you found, and neither do that work nor propose it to the user in its place. Keep the sidebar to what is live: with `t3_thread_organize`, settle a thread whose work is over and snooze one whose work you paused, and release it when it goes on. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+
+var PI_RULES = ["Visuals", "Rendered checks"];
+var PI_T3_RULES = [
+  "## In T3 Code",
+  "This session is a T3 Code thread. Of T3 Code's tools you have the ones that show something: its visuals, the browser the user shares and the devices. The rest are off, so do that work the way HolyAgent's other rules say.",
+  t3_code_default.trim().split(`
+`).filter((line) => PI_RULES.some((name) => line.startsWith(`- **${name}.**`))).join(`
+`)
+].join(`
+
+`);
+
 init_dist();
 var SHELL_BUNDLE = "just-bash.js";
 var ShellRequest = Struct({
@@ -46146,7 +46159,12 @@ var createExtension = ({
       const family = activePiFamily(ctx.model, taken?.uniformCodex === true ? child ? "gpt-6" : taken.codex?.rootFamily : undefined);
       const own = child ? family === undefined ? event.systemPrompt : familyAgentPrompt(event.systemPrompt, childAgent(pi.getSessionName()) ?? "", family, packageRoot) : undefined;
       const filled = own === undefined ? undefined : fill(own);
-      const rootText = !child && taken?.rootPrompt === true ? fill(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family]) : undefined;
+      const rootText = !child && taken?.rootPrompt === true ? [
+        fill(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family]),
+        ...taken.t3 ? [PI_T3_RULES] : []
+      ].join(`
+
+`) : undefined;
       const rooted = rootText === undefined ? undefined : `${rootText}
 
 ${event.systemPrompt}`;

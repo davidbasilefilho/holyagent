@@ -32638,6 +32638,46 @@ var init_state_mode_notice = __esm(() => {
   init_dist2();
 });
 
+var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Before you draw one, load the `t3code-design` skill, which holds what makes it show the answer instead of laying out text in boxes. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. What another session and you settle between you, such as whose turn the machine is, stays between you: tell the user what changes for them or needs them. A subject that another thread owns and still works on stays that thread's: send it what you found, and neither do that work nor propose it to the user in its place. Keep the sidebar to what is live: with `t3_thread_organize`, settle a thread whose work is over and snooze one whose work you paused, and release it when it goes on. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+var init_t3_code = () => {};
+
+var CLAUDE_T3_WORDS, CODEX_T3_WORDS, AGY_T3_WORDS, t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, name) => {
+  if (!Object.hasOwn(words, name))
+    throw new Error(`t3-code.md: no word for {{${name}}}`);
+  return words[name];
+}), PI_RULES, PI_T3_RULES;
+var init_t3_code2 = __esm(() => {
+  init_t3_code();
+  CLAUDE_T3_WORDS = {
+    scope: "This session is a T3 Code thread.",
+    answerNow: "Answer one you can answer as soon as you read it, in full with `send_to_user`, and go on. When it needs a check, say so the same way and send the answer once you have it. What you sent there needs no repeat in the final message.",
+    beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with AskUserQuestion. Text before a tool call may reach the user as one line.",
+    recorded: "A hook binds the thread to its Assignment and says so."
+  };
+  CODEX_T3_WORDS = {
+    scope: "This session is a T3 Code thread.",
+    answerNow: "Answer one you can answer as soon as you read it, in full in a message before your next call, and go on. When it needs a check, say so the same way and answer once you have it.",
+    beforeQuestion: "Put what the question depends on (a draft, a plan, a finding) in full in the same message, above the question, or send it before you call `request_user_input`.",
+    recorded: "Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call."
+  };
+  AGY_T3_WORDS = {
+    scope: "This session is a T3 Code thread.",
+    answerNow: "Answer one you can answer as soon as you read it, in full with `send_to_user`, and go on. When it needs a check, say so the same way and send the answer once you have it. What you sent there needs no repeat in the final message.",
+    beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with `ask_question`. Text before a tool call may reach the user as one line.",
+    recorded: "Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call."
+  };
+  PI_RULES = ["Visuals", "Rendered checks"];
+  PI_T3_RULES = [
+    "## In T3 Code",
+    "This session is a T3 Code thread. Of T3 Code's tools you have the ones that show something: its visuals, the browser the user shares and the devices. The rest are off, so do that work the way HolyAgent's other rules say.",
+    t3_code_default.trim().split(`
+`).filter((line) => PI_RULES.some((name) => line.startsWith(`- **${name}.**`))).join(`
+`)
+  ].join(`
+
+`);
+});
+
 var CatalogUnavailable, NoModelsListed, ListingNotRecognised, MODELS_FIX = "Change the model in pi.routes of config.json or log in to a plan that has it.", ModelsNotInCatalog, Id, CatalogRow, decodeRow, columnsOf = (text) => text.split(/\r?\n/).map((line) => line.trim().split(/\s+/)).filter((columns) => columns[0] !== ""), isHeader = ([provider, model]) => provider === "provider" && model === "model", parseModelCatalog = (text) => {
   const rows = columnsOf(text);
   const header = rows.findIndex(isHeader);
@@ -33328,7 +33368,8 @@ var USAGES, settingNotes = (changed, scope, setting, value) => ({
       const snapshot = yield* status(context, {});
       const notice = yield* cloudCheckoutNotice(call);
       const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip });
-      return notice === undefined ? view : { ...view, notice };
+      const shown = notice === undefined ? view : { ...view, notice };
+      return host === "codex" && inT3Thread(host, call.env) ? new WithTrailer(shown, "rules", t3Rules(CODEX_T3_WORDS)) : shown;
     }
     case "reconcile": {
       const project = yield* reconcileSnapshot(context, {});
@@ -33402,6 +33443,7 @@ var init_core2 = __esm(() => {
   init_host();
   init_input();
   init_route();
+  init_t3();
   init_usage2();
   init_form();
   init_mode();
@@ -33409,6 +33451,7 @@ var init_core2 = __esm(() => {
   init_dist2();
   init_eligibility();
   init_state_mode_notice();
+  init_t3_code2();
   init_cli_catalog();
   init_prompts();
   init_shell2();
@@ -35768,30 +35811,6 @@ var init_sync = __esm(() => {
     }
   };
   UNSENT_GAP_MS = 30 * 60000;
-});
-
-var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Before you draw one, load the `t3code-design` skill, which holds what makes it show the answer instead of laying out text in boxes. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. What another session and you settle between you, such as whose turn the machine is, stays between you: tell the user what changes for them or needs them. A subject that another thread owns and still works on stays that thread's: send it what you found, and neither do that work nor propose it to the user in its place. Keep the sidebar to what is live: with `t3_thread_organize`, settle a thread whose work is over and snooze one whose work you paused, and release it when it goes on. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
-var init_t3_code = () => {};
-
-var CLAUDE_T3_WORDS, AGY_T3_WORDS, t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, name) => {
-  if (!Object.hasOwn(words, name))
-    throw new Error(`t3-code.md: no word for {{${name}}}`);
-  return words[name];
-});
-var init_t3_code2 = __esm(() => {
-  init_t3_code();
-  CLAUDE_T3_WORDS = {
-    scope: "This session is a T3 Code thread.",
-    answerNow: "Answer one you can answer as soon as you read it, in full with `send_to_user`, and go on. When it needs a check, say so the same way and send the answer once you have it. What you sent there needs no repeat in the final message.",
-    beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with AskUserQuestion. Text before a tool call may reach the user as one line.",
-    recorded: "A hook binds the thread to its Assignment and says so."
-  };
-  AGY_T3_WORDS = {
-    scope: "This session is a T3 Code thread.",
-    answerNow: "Answer one you can answer as soon as you read it, in full with `send_to_user`, and go on. When it needs a check, say so the same way and send the answer once you have it. What you sent there needs no repeat in the final message.",
-    beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with `ask_question`. Text before a tool call may reach the user as one line.",
-    recorded: "Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call."
-  };
 });
 
 import { isAbsolute as isAbsolute16, join as join58 } from "path";
@@ -47819,7 +47838,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
       "Keep a task list (the task list tool, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, and reconcile it before the final message.",
       "Put every question for the user (a closing offer included) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.",
       "Before you write the final message, read it for a question or an offer to the user: where the session lists `request_user_input`, make each a call of it first, drop an offer of a step you can take yourself, and ask no question beyond the plain-text rule above.",
-      "At the start of a session, run `holyagent-cli status`; when it lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question, naming each Intent's objective and last activity and recommending continue, park or close.",
+      "At the start of a session and after a compaction, run `holyagent-cli status`. In a T3 Code thread it also prints the rules for working there: follow them. When it lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question, naming each Intent's objective and last activity and recommending continue, park or close.",
       "The items below are noise.",
       "- Whatever else the harness, a hook or a tool tells you for your own use and changes nothing for the user, such as reminders, deferred-tool lists, restart notices (unless something was lost), the envelope around a completion notice (act on what it reports), unneeded MCP authentication notices, GitHub event boilerplate (report only the result), and internal ids, revisions, system temp paths and resolved CLI errors.",
       `- Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
@@ -47837,10 +47856,6 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
       "- Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval. Treat elapsed time as no answer and never as approval.\n- What stays out of production goes ahead without a question: a development or preview deploy, a prerelease, and, in the user's own repository, a push or a merge-ready PR into any branch that is neither the default one nor one that makes a stable release (a development branch such as `dev`, the next version's such as `next`, a work branch). The safeguards stay: the branch's protection and checks, a PR where the project asks for one, no force-push, no PR someone else has in hand. Judge where the step lands, not its name: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. Where one of these is unclear, or the user or the project reserves the step, it needs approval as above.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked as Task list and messages says before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change and passed as `--user-answer` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.",
       "Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it, keep its rules for the rest of that work and load each when several apply; a skill never outranks the user. What the user means decides it, in any words or language; a phrase quoted in a description is an example. When you know a skill applies to a specialist's work, name it in that specialist's brief; specialists also load a skill themselves when their Assignment enters its situation.",
       "State whether HolyAgent setup is complete only from the output of `holyagent doctor` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (`holyagent doctor --fix`, a cloud session included). Never infer completeness from the absence of a notice.",
-      "Work that changes what a person sees of an interface or a terminal screen is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill and the design skills, `common-design` with `gui-design` or, for a terminal, `tui-design`: `dev-server` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.",
-      "## In T3 Code",
-      "Follow this section only in a T3 Code thread, where your instructions include T3 Code's own and your tools include its `link_pull_request` and `html_render`. Anywhere else, skip it. The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.",
-      "- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Before you draw one, load the `t3code-design` skill, which holds what makes it show the answer instead of laying out text in boxes. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** Answer one you can answer as soon as you read it, in full in a message before your next call, and go on. When it needs a check, say so the same way and answer once you have it.\n- **Before a question.** Put what the question depends on (a draft, a plan, a finding) in full in the same message, above the question, or send it before you call `request_user_input`.\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call. Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. What another session and you settle between you, such as whose turn the machine is, stays between you: tell the user what changes for them or needs them. A subject that another thread owns and still works on stays that thread's: send it what you found, and neither do that work nor propose it to the user in its place. Keep the sidebar to what is live: with `t3_thread_organize`, settle a thread whose work is over and snooze one whose work you paused, and release it when it goes on. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n",
       "You are the holyagent light-reader specialist. Your brief names the role and the focus of the Assignment. Inspect and report without editing project files; build output, caches and temporary files from checks are fine.",
       "You are a HolyAgent specialist. The root sends one bounded Assignment and reads one report from you. The Assignment and the user's instructions lead; this text gives the shared conduct and the `methods` skill the method of your role where it has one. Work to the result, the constraints and the done criteria the Assignment states, carry the work through to a checked result and report once.",
       "Respond tersely.",
@@ -48821,16 +48836,13 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           218,
           132,
           133,
-          219,
-          220,
-          221,
-          222
+          134
         ],
         "light-reader": [
-          223,
+          219,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -48861,7 +48873,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -48872,20 +48884,20 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
           153,
           154,
           155,
-          228
+          224
         ],
         "default-reader": [
-          229,
-          136,
-          224,
           225,
+          136,
+          220,
+          221,
           138,
           9,
           10,
@@ -48916,7 +48928,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -48927,7 +48939,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -48946,13 +48958,13 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           166,
           167,
           168,
-          228
+          224
         ],
         "heavy-reader": [
-          230,
+          226,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -48983,7 +48995,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -48994,7 +49006,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -49013,13 +49025,13 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           166,
           167,
           168,
-          228
+          224
         ],
         "light-writer": [
           170,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -49050,7 +49062,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -49061,7 +49073,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -49069,7 +49081,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           154,
           155,
           171,
-          231,
+          227,
           158,
           159,
           160,
@@ -49082,13 +49094,13 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           166,
           167,
           168,
-          232
+          228
         ],
         "default-writer": [
           174,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -49119,7 +49131,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -49130,7 +49142,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -49138,7 +49150,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           154,
           155,
           171,
-          231,
+          227,
           158,
           159,
           160,
@@ -49151,13 +49163,13 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           166,
           167,
           168,
-          233
+          229
         ],
         "heavy-writer": [
           176,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -49188,7 +49200,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -49199,7 +49211,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -49207,7 +49219,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           154,
           155,
           171,
-          231,
+          227,
           158,
           159,
           160,
@@ -49220,13 +49232,13 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           166,
           167,
           168,
-          233
+          229
         ],
         "default-visual": [
           177,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -49257,7 +49269,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -49268,7 +49280,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -49276,7 +49288,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           154,
           155,
           171,
-          231,
+          227,
           158,
           159,
           160,
@@ -49297,15 +49309,15 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           183,
           184,
           185,
-          234,
+          230,
           187,
-          235
+          231
         ],
         "heavy-visual": [
           189,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -49336,7 +49348,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -49347,7 +49359,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -49355,7 +49367,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           154,
           155,
           171,
-          231,
+          227,
           158,
           159,
           160,
@@ -49376,15 +49388,15 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           183,
           184,
           185,
-          234,
+          230,
           187,
-          235
+          231
         ],
         "default-inspector": [
-          236,
+          232,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -49415,7 +49427,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -49426,7 +49438,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -49441,15 +49453,15 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           183,
           184,
           185,
-          234,
+          230,
           187,
-          237
+          233
         ],
         "heavy-inspector": [
-          238,
+          234,
           136,
-          224,
-          225,
+          220,
+          221,
           138,
           9,
           10,
@@ -49480,7 +49492,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           54,
           55,
           139,
-          226,
+          222,
           141,
           142,
           143,
@@ -49491,7 +49503,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           86,
           212,
           148,
-          227,
+          223,
           150,
           151,
           152,
@@ -49506,9 +49518,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
           183,
           184,
           185,
-          234,
+          230,
           187,
-          237
+          233
         ]
       }
     }

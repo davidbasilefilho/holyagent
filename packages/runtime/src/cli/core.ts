@@ -22,6 +22,7 @@ import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { problemsOf } from "@holyagent/core/domain/input.ts"
 import { AgentKind, LaunchEffort } from "@holyagent/core/domain/route.ts"
 import type { T3Place } from "@holyagent/core/domain/t3-room.ts"
+import { inT3Thread } from "@holyagent/core/domain/t3.ts"
 import { usageView } from "@holyagent/core/domain/usage.ts"
 import { detectForm } from "@holyagent/core/setup/form.ts"
 import { StateMode } from "@holyagent/core/state/mode.ts"
@@ -30,6 +31,7 @@ import { Effect, Schema } from "effect"
 
 import { memberStatuses } from "../council/eligibility.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
+import { CODEX_T3_WORDS, t3Rules } from "../instructions/t3-code.ts"
 import { cliPiModelCatalog, signedInPiModels } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { shellLive } from "../setup/shell.ts"
@@ -560,7 +562,11 @@ export const coreCommand = (name: string) => (call: Call) =>
         const snapshot = yield* status(context, {})
         const notice = yield* cloudCheckoutNotice(call)
         const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip })
-        return notice === undefined ? view : { ...view, notice }
+        const shown = notice === undefined ? view : { ...view, notice }
+        // Codex runs no hook of HolyAgent, and its root asks for the status when a session starts.
+        return host === "codex" && inT3Thread(host, call.env)
+          ? new WithTrailer(shown, "rules", t3Rules(CODEX_T3_WORDS))
+          : shown
       }
       case "reconcile": {
         const project = yield* reconcileSnapshot(context, {})

@@ -4,7 +4,6 @@ import {
   SPECIALIST_SKILL_TIMING,
   type SkillAccess,
 } from "../../../runtime/src/instructions/skills.ts"
-import { CODEX_T3_WORDS, t3Rules } from "../../../runtime/src/instructions/t3-code.ts"
 import {
   joinRootSections,
   PI_ROOT_SECTIONS,
@@ -172,7 +171,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   "recover-work.md": [
     replace(
       "When the SessionStart notice lists open Intents not in use by this session,",
-      "At the start of a session, run `holyagent-cli status`; when it lists open Intents not in use by this session,",
+      "At the start of a session and after a compaction, run `holyagent-cli status`. In a T3 Code thread it also prints the rules for working there: follow them. When it lists open Intents not in use by this session,",
     ),
     replace(
       "Ask about the rest in one question through the host's question tool, naming",
@@ -296,16 +295,16 @@ export const CODEX_SPECIALIST_LEAD =
 /**
  * The root text of a Codex profile, for its `AGENTS.md`: the lead-in for a specialist that reads
  * the file too, then the sections of the Pi root prompt of the GPT-6.2 family, in the same order,
- * with the Codex edits of each, then the T3 Code rules, which state when they apply because Codex
- * runs no HolyAgent hook that could add them only there. The family files are the one source of the
- * rules; only the words that name a host's controls differ.
+ * with the Codex edits of each. The family files are the one source of the rules; only the words
+ * that name a host's controls differ. The T3 Code rules are not here: `holyagent-cli status` prints
+ * them in a T3 Code thread.
  */
 export const codexRootText = (): string => {
   checkEditKeys(ROOT_EDITS, PI_ROOT_SECTIONS, "root files")
   const sections = PI_ROOT_SECTIONS.map((file) =>
     apply(rootSection(CODEX_FAMILY, file), `root/${file}`, ROOT_EDITS[file] ?? []),
   )
-  return `${CODEX_SPECIALIST_LEAD}\n\n${joinRootSections(PI_ROOT_SECTIONS, sections)}\n\n${t3Rules(CODEX_T3_WORDS)}\n`
+  return `${CODEX_SPECIALIST_LEAD}\n\n${joinRootSections(PI_ROOT_SECTIONS, sections)}\n`
 }
 
 /**
