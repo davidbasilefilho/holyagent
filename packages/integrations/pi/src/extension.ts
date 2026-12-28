@@ -1,5 +1,5 @@
-import { statSync } from "node:fs"
-import nodePath, { join, resolve } from "node:path"
+import { lstatSync, statSync } from "node:fs"
+import nodePath, { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import {
@@ -1058,6 +1058,20 @@ const joinOptional = (
 // What `git rev-parse` says, with exit 128, outside a repository.
 const NOT_A_REPOSITORY = /not a git repository/i
 
+// Whether an existing folder has no repository in it or above it, not even a bare one (`HEAD`). What
+// cannot be read counts as a repository.
+const outsideRepositories = (project: string): boolean =>
+  Effect.runSync(
+    Effect.try(() => {
+      if (!statSync(project).isDirectory()) return false
+      for (let folder = resolve(project); ; folder = dirname(folder)) {
+        for (const name of [".git", "HEAD"])
+          if (lstatSync(join(folder, name), { throwIfNoEntry: false }) !== undefined) return false
+        if (dirname(folder) === folder) return true
+      }
+    }).pipe(Effect.orElseSucceed(() => false)),
+  )
+
 // What Node says when a program cannot be started, which Pi's exec passes on as exit 1.
 const SPAWN_FAILURE = /^spawn \S+ E[A-Z0-9]+$/
 
@@ -1399,15 +1413,18 @@ export const createExtension =
     // so does its state. Only git's own answer that the folder is not in a repository means "not
     // git": a timeout, a refusal over ownership or a missing git would otherwise put a project in a
     // work tree under the wrong config, so those fail closed as the notice. Git exits 128 for every
-    // fatal error and says which in English unless its locale is set otherwise, so a localized git
-    // fails closed too.
+    // fatal error and says which in the person's language, and Pi's exec takes no environment to ask
+    // for English, so where the text is not known the folders say whether there is a repository.
     const topOf = (signal: AbortSignal, project: string) =>
       exec(signal, "git", ["-C", project, "rev-parse", "--show-toplevel"]).pipe(
         Effect.flatMap((result) => {
           const top = result.stdout.trim()
           if (result.code === 0 && !result.killed && top !== "")
             return Effect.succeed({ top, git: true })
-          return !result.killed && result.code === 128 && NOT_A_REPOSITORY.test(result.stderr)
+          return !result.killed &&
+            result.code === 128 &&
+            (NOT_A_REPOSITORY.test(result.stderr) ||
+              (env["GIT_DIR"] === undefined && outsideRepositories(project)))
             ? Effect.succeed({ top: project, git: false })
             : Effect.fail(
                 new CommandFailed({
