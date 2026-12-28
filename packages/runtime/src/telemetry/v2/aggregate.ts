@@ -382,6 +382,19 @@ export const addSummaries = (a: Summary, b: Summary): Summary => {
   }
 }
 
+/**
+ * Any number of summaries added up. They are added in halves, because each addition copies the keys
+ * of both sides, and adding one by one would copy the first ones again for every other.
+ */
+const addAll = (summaries: ReadonlyArray<Summary>, none: Summary): Summary => {
+  if (summaries.length <= 1) return summaries[0] ?? none
+  const middle = Math.ceil(summaries.length / 2)
+  return addSummaries(
+    addAll(summaries.slice(0, middle), none),
+    addAll(summaries.slice(middle), none),
+  )
+}
+
 /** The session keys two summaries both count, sorted. */
 export const sharedKeys = (a: Summary, b: Summary): ReadonlyArray<string> => {
   const left = new Set(a.keys.map((entry) => entry.key))
@@ -441,13 +454,15 @@ export const mergeAll = <E>(
       ? Effect.succeed(summary)
       : rebuild(machine, without)
   }).pipe(
-    Effect.flatMap((parts) =>
-      Effect.reduce(
-        parts,
-        () => emptySummary("all"),
-        (total, part) => merge(total, part),
-      ),
-    ),
+    Effect.flatMap((parts) => {
+      const seen = new Set<string>()
+      const twice = parts
+        .flatMap((part) => part.keys.map(({ key }) => key))
+        .filter((key) => seen.has(key) || !seen.add(key))
+      return twice.length > 0
+        ? Effect.fail(new OverlappingSessions({ keys: [...new Set(twice)].toSorted() }))
+        : Effect.succeed(addAll(parts, emptySummary("all")))
+    }),
     Effect.map((total) => ({ ...total, scope: "all" as const })),
   )
 }
@@ -471,10 +486,8 @@ export const aggregate = (
   sessions: ReadonlyArray<Session>,
   options: { readonly scope: Summary["scope"]; readonly machines?: ReadonlyArray<string> },
 ): Summary => {
-  const total = dedupeSessions(sessions).reduce(
-    (sum, session) => addSummaries(sum, summaryOfSession(session)),
-    emptySummary(options.scope, options.machines),
-  )
+  const none = emptySummary(options.scope, options.machines)
+  const total = addSummaries(none, addAll(dedupeSessions(sessions).map(summaryOfSession), none))
   return { ...total, scope: options.scope }
 }
 

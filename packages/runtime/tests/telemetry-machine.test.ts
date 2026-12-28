@@ -10,13 +10,14 @@ import {
 } from "bun:test"
 import * as nodeFs from "node:fs"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { $ } from "bun"
 import { Effect } from "effect"
 
+import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
 import {
   claudeMachineId,
   ensureMachineId,
@@ -60,10 +61,10 @@ const writeId = async (file: string, id: string) => {
 }
 const idIn = async (file: string) => (JSON.parse(await readFile(file, "utf8")) as { id: string }).id
 const runs = async (folder: string, id: string, file = DAY) =>
-  readFile(join(folder, "events", id, file), "utf8")
+  readFile(join(folder, id, file), "utf8")
 const writeRuns = async (folder: string, id: string, text: string, file = DAY) => {
-  await mkdir(join(folder, "events", id), { recursive: true })
-  await writeFile(join(folder, "events", id, file), text)
+  await mkdir(join(folder, id), { recursive: true })
+  await writeFile(join(folder, id, file), text)
 }
 const ensure = (folder: string, shared: string = sharedFile()) =>
   Effect.runPromise(ensureMachineId(folder, shared))
@@ -88,7 +89,8 @@ describe("the id file every harness of a machine agrees on", () => {
     await writeId(sharedFile(), NEW)
     await writeId(join(pi, MACHINE_FILE), OLD)
     await writeRuns(pi, OLD, "one\ntwo\n", "2026-01-01.jsonl")
-    await writeRuns(pi, OLD, "three\n", "2026-01-02.jsonl")
+    // Where a version before 0.5.3 wrote.
+    await writeRuns(join(pi, "events"), OLD, "three\n", "2026-01-02.jsonl")
     await writeRuns(pi, OLD, `${JSON.stringify({ id: OLD, name: "pi box" })}\n`, "meta.json")
     // A harness that already used the shared id has nothing to move.
     await writeId(join(claude, MACHINE_FILE), NEW)
@@ -98,9 +100,9 @@ describe("the id file every harness of a machine agrees on", () => {
     expect(await idIn(join(pi, MACHINE_FILE))).toBe(NEW)
     expect(await runs(pi, NEW, "2026-01-01.jsonl")).toBe("one\ntwo\n")
     expect(await runs(pi, NEW, "2026-01-02.jsonl")).toBe("three\n")
-    expect(await readdir(join(pi, "events"))).toEqual([NEW])
+    expect([existsSync(join(pi, OLD)), existsSync(join(pi, "events", OLD))]).toEqual([false, false])
     // The old meta.json is not carried over: the sync writes the shared id's.
-    expect(existsSync(join(pi, "events", NEW, "meta.json"))).toBe(false)
+    expect(existsSync(join(pi, NEW, "meta.json"))).toBe(false)
   })
 
   test("joins a day that both ids hold without losing a line of either", async () => {
@@ -111,7 +113,7 @@ describe("the id file every harness of a machine agrees on", () => {
     await writeRuns(pi, NEW, "from the shared id\n")
     await ensure(pi)
     expect(await runs(pi, NEW)).toBe("from the shared id\nfrom the old id\n")
-    expect(existsSync(join(pi, "events", OLD))).toBe(false)
+    expect(existsSync(join(pi, OLD))).toBe(false)
   })
 
   test("is put back from the other copy when one is damaged, and made new only when both are", async () => {
@@ -170,11 +172,10 @@ describe("Claude Code, Pi and Codex on one machine", () => {
     runCli(args, { cwd: root, env: environmentOf(harness) })
 
   const recordsOf = async (folder: string) => {
-    const events = join(folder, "events")
-    const files = (await readdir(events, { recursive: true })).filter((name) =>
-      name.endsWith(".jsonl"),
-    )
-    return (await Promise.all(files.map((name) => readFile(join(events, name), "utf8"))))
+    const files = (
+      await Array.fromAsync(new Bun.Glob("**/*.jsonl").scan({ cwd: folder }))
+    ).toSorted()
+    return (await Promise.all(files.map((name) => readFile(join(folder, name), "utf8"))))
       .flatMap((text) => text.split("\n").filter(Boolean))
       .map((line) => JSON.parse(line) as { machine: string; harness: string; command: string })
   }
@@ -195,7 +196,7 @@ describe("Claude Code, Pi and Codex on one machine", () => {
     expect(id).toMatch(/^[0-9a-f]{12}$/)
     for (const [harness, folder] of Object.entries(all)) {
       expect(await idIn(join(folder, MACHINE_FILE))).toBe(id)
-      expect(await readdir(join(folder, "events"))).toEqual([id])
+      expect((await readdir(folder)).toSorted()).toEqual([id, MACHINE_FILE].toSorted())
       const records = await recordsOf(folder)
       expect(records.length).toBeGreaterThanOrEqual(2)
       for (const record of records) expect([record.machine, record.harness]).toEqual([id, harness])
@@ -214,13 +215,13 @@ describe("Claude Code, Pi and Codex on one machine", () => {
     expect(await idIn(sharedFile())).toBe(OLD)
     await cli("claude")
 
-    // Claude Code's id, its folder under events and so its branch on a remote are unchanged.
+    // Claude Code's id, its folder and so its branch on a remote are unchanged.
     expect(await idIn(join(claude, MACHINE_FILE))).toBe(OLD)
-    expect(await readdir(join(claude, "events"))).toEqual([OLD])
+    expect(await readdir(claude)).not.toContain(NEW)
     expect(await runs(claude, OLD)).toContain("claude run\n")
     // Pi's records move under it.
     expect(await idIn(join(pi, MACHINE_FILE))).toBe(OLD)
-    expect(await readdir(join(pi, "events"))).toEqual([OLD])
+    expect(await readdir(pi)).not.toContain(NEW)
     expect(await runs(pi, OLD)).toContain("pi run\n")
   })
 })
@@ -264,7 +265,7 @@ describe("the id Pi and Codex make the shared id from", () => {
     await writeRuns(installed, OLD, "claude run\n")
     expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBe(OLD)
     // With no history in either, the first folder found stands, as before.
-    await rm(join(installed, "events"), { recursive: true })
+    await rm(join(installed, OLD), { recursive: true })
     expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBe(NEW)
   })
 
@@ -282,7 +283,7 @@ describe("the id Pi and Codex make the shared id from", () => {
       options?: nodeFs.RmOptions,
     ) => {
       const name = String(path)
-      if (name === join(pi, "events", OLD, DAY) || name.includes(".joining-"))
+      if (name === join(pi, OLD, DAY) || name.endsWith(".moving"))
         throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" })
       return real(path, options)
     }) as typeof nodeFs.rmSync)
@@ -296,6 +297,35 @@ describe("the id Pi and Codex make the shared id from", () => {
     expect(await runs(pi, NEW)).toBe("from the shared id\nfrom the old id\n")
   })
 
+  test("a move that was cut short is finished under the new id, and a day too large to join stays", async () => {
+    const { pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    await writeRuns(pi, join("events", OLD), "taken\n", `${DAY}.moving-0-ab`)
+    await writeRuns(pi, NEW, "already there\n")
+    const large = "2026-01-02.jsonl"
+    for (const id of [OLD, NEW])
+      await writeFile(join(pi, id === OLD ? join("events", OLD) : NEW, large), `${id}\n`)
+    await truncate(join(pi, "events", OLD, large), MAX_FILE_BYTES)
+    await ensure(pi)
+    expect(await runs(pi, NEW)).toBe("already there\ntaken\n")
+    expect(await readdir(join(pi, "events", OLD))).toEqual([large])
+    expect(await readFile(join(pi, NEW, large), "utf8")).toBe(`${NEW}\n`)
+  })
+
+  test("a day that another process is moving is left to it, and looked at again by a later run", async () => {
+    const { pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    const taken = `${DAY}.moving-${Date.now()}-ab`
+    await writeRuns(pi, OLD, "taken\n", taken)
+    await writeRuns(pi, OLD, "since\n")
+    await ensure(pi)
+    expect(await runs(pi, NEW)).toBe("since\n")
+    expect(await readdir(join(pi, OLD))).toEqual([taken])
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(OLD)
+  })
+
   test("a join that cannot append puts the old file back where it was", async () => {
     const { pi } = folders()
     await writeId(sharedFile(), NEW)
@@ -306,7 +336,7 @@ describe("the id Pi and Codex make the shared id from", () => {
     await writeRuns(pi, join(NEW, DAY), "")
     await ensure(pi)
     expect(await runs(pi, OLD)).toBe("from the old id\n")
-    expect((await readdir(pi)).filter((name) => name.startsWith(".joining-"))).toEqual([])
+    expect((await readdir(pi)).filter((name) => name === "events")).toEqual([])
     // The copy is still the old id's, so the next run tries again.
     expect(await idIn(join(pi, MACHINE_FILE))).toBe(OLD)
   })

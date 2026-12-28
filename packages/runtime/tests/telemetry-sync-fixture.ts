@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout } from "bun:test"
 import { existsSync } from "node:fs"
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -251,6 +251,27 @@ done
   await chmod(hook, 0o755)
 }
 
+/**
+ * What a squash or rebase merge does on the host: a new commit on main with the branch's tree and
+ * not one commit of the branch's history in it.
+ */
+export const squash = async (branch: string) => {
+  const parent = await git(remote, "rev-parse", "--verify", "-q", "main")
+  const commit = await git(
+    remote,
+    "-c",
+    "user.name=x",
+    "-c",
+    "user.email=x@x",
+    "commit-tree",
+    `${branch}^{tree}`,
+    "-m",
+    "squash",
+    ...(parent === "" ? [] : ["-p", parent]),
+  )
+  await git(remote, "update-ref", "refs/heads/main", commit)
+}
+
 /** Makes a machine record some runs and point at the shared remote. */
 export const connect = async (on: Machine, runs = 2) => {
   expect((await cli(on, ["telemetry", "remote", sshUrl(remote)])).code).toBe(0)
@@ -280,18 +301,18 @@ export const syncs = async (on: Machine, options?: Options) => {
   return result
 }
 
-/** The run files of a telemetry folder, as paths below its events. */
+/** The run files of a telemetry folder, as paths from it. */
 export const runFiles = async (folder: string) =>
-  existsSync(join(folder, "events"))
-    ? (await readdir(join(folder, "events"), { recursive: true }))
-        .filter((name) => name.endsWith(".jsonl"))
+  existsSync(folder)
+    ? (await Array.fromAsync(new Bun.Glob("**/*.jsonl").scan({ cwd: folder })))
+        .map((name) => name.replaceAll("\\", "/"))
         .toSorted()
     : []
 
 /** The runs a repository holds for one machine at a ref, as parsed records. */
 export const runsOf = async (folder: string, ref: string, id: string) => {
   const files = (await filesAt(folder, ref)).filter(
-    (name) => name.startsWith(`events/${id}/`) && name.endsWith(".jsonl"),
+    (name) => name.startsWith(`${id}/`) && name.endsWith(".jsonl"),
   )
   const texts = await Promise.all(files.map((name) => git(folder, "show", `${ref}:${name}`)))
   return texts.flatMap((text) => text.split("\n").filter(Boolean)).map((line) => JSON.parse(line))
@@ -327,11 +348,7 @@ export const codexFolder = (on: Machine) => join(on.home, "codex-home", "holyage
 
 /** Every record in the run files of a telemetry folder, as parsed lines. */
 export const recordsIn = async (folder: string) =>
-  (
-    await Promise.all(
-      (await runFiles(folder)).map((name) => readFile(join(folder, "events", name), "utf8")),
-    )
-  )
+  (await Promise.all((await runFiles(folder)).map((name) => readFile(join(folder, name), "utf8"))))
     .flatMap((text) => text.split("\n").filter(Boolean))
     .map((line) => JSON.parse(line) as Record<string, unknown>)
 
@@ -355,6 +372,8 @@ export const gitThatRecords = async (recording: {
   readonly file: string
   readonly line: string
   readonly skip?: number
+  /** Counts only the runs of the command while this file exists. */
+  readonly when?: string
 }): Promise<Options> => {
   const dir = join(root, `recording-git-${recording.before}`)
   await mkdir(dir, { recursive: true })
@@ -368,7 +387,7 @@ export const gitThatRecords = async (recording: {
     join(dir, "git"),
     `#!/bin/sh
 for a; do
-  if [ "$a" = "${recording.before}" ] && [ ! -e "${done}" ]; then
+  if [ "$a" = "${recording.before}" ] && [ ! -e "${done}" ]${recording.when === undefined ? "" : ` && [ -e "${recording.when}" ]`}; then
     passed=$(( $(cat "${seen}" 2>/dev/null || echo 0) + 1 ))
     echo "$passed" > "${seen}"
     [ "$passed" -le ${recording.skip ?? 0} ] && continue

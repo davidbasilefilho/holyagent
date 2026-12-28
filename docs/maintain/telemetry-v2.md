@@ -6,18 +6,19 @@ This page is the design, for whoever builds the next step. [telemetry.md](../gui
 
 ## Where it stands
 
-The work is split into eight steps, V1 to V8. **Nothing writes a v2 record yet.** The parts that exist are a library with tests, and no command or sync uses them.
+The work is split into nine steps, V1 to V9. **Nothing writes a v2 record yet.** The parts that exist are a library with tests, and no command or sync uses them.
 
-| Step | What it adds                                                                                   | State                                                    |
-| ---- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| V1   | The session record, the histograms, the session key, building a session and adding sessions up | Built, in `packages/runtime/src/telemetry/v2/`           |
-| V2   | The cost of a session at API list prices                                                       | Built, in `v2/price.ts`                                  |
-| V3   | Sync commits under your own name                                                               | Built, in `packages/runtime/src/telemetry/author.ts`     |
-| V4   | The new folder layout, merging, migration and the README pages                                 | The paths and the README text are built, the sync is not |
-| V5   | Reading Claude Code sessions, and the `telemetry collect` command                              | Not built                                                |
-| V6   | Reading Pi sessions                                                                            | Not built                                                |
-| V7   | Reading Codex sessions                                                                         | Not built                                                |
-| V8   | Exact times from hooks, and the `fork` fix                                                     | Not built                                                |
+| Step | What it adds                                                                                   | State                                                |
+| ---- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| V1   | The session record, the histograms, the session key, building a session and adding sessions up | Built, in `packages/runtime/src/telemetry/v2/`       |
+| V2   | The cost of a session at API list prices                                                       | Built, in `v2/price.ts`                              |
+| V3   | Sync commits under your own name                                                               | Built, in `packages/runtime/src/telemetry/author.ts` |
+| V4   | The new folder layout, merging, migration and the README pages                                 | Built, in `packages/runtime/src/telemetry/`          |
+| V5   | Reading Claude Code sessions, and the `telemetry collect` command                              | Not built                                            |
+| V6   | Reading Pi sessions                                                                            | Not built                                            |
+| V7   | Reading Codex sessions                                                                         | Not built                                            |
+| V8   | Exact times from hooks, and the `fork` fix                                                     | Not built                                            |
+| V9   | Reading Antigravity sessions                                                                   | Not built                                            |
 
 [The steps in detail](#the-steps-in-detail) is at the end.
 
@@ -51,7 +52,7 @@ These choices were settled with it:
 - **Prompt**: a message a person sends while the agent is idle, with everything the agent does until it stops. It is not a model request, and steering sent while the agent runs does not start one.
 - **Request**: one call to the model. A prompt makes many.
 - **Agent**: a subagent the main thread launched.
-- **Harness**: the program the agent runs in: Claude Code, Pi or Codex.
+- **Harness**: the program the agent runs in: Claude Code, Pi, Codex or Antigravity (`agy`).
 
 ## Privacy
 
@@ -81,7 +82,7 @@ It is checked with Effect Schema, which refuses unknown fields. A file may be at
 | `schema`                             | `2`                                                                                                                                                          |
 | `key`                                | The session key, explained below                                                                                                                             |
 | `machine`                            | The machine id, twelve hex digits                                                                                                                            |
-| `harness`                            | `claude`, `pi` or `codex`                                                                                                                                    |
+| `harness`                            | `claude`, `pi`, `codex` or `agy`                                                                                                                             |
 | `environment`                        | `local`, `cloud` or `benchmark`                                                                                                                              |
 | `os`                                 | `linux`, `darwin` or `win32`                                                                                                                                 |
 | `versions`                           | `holyagent`, the version that collected, and `host`, the harness's version when it writes one                                                                |
@@ -159,7 +160,7 @@ A histogram has fixed upper bounds, inclusive, and one more count for what lies 
 
 ## The telemetry repository
 
-Today, records live in `events/<machine id>/<UTC day>.jsonl`. In v2 each machine gets a folder at the root, and writes only there:
+Before v2, records lived in `events/<machine id>/<UTC day>.jsonl`. Now each machine has a folder at the root, and writes only there:
 
 ```
 README.md                         all machines, derived
@@ -208,15 +209,15 @@ Means per prompt are sums divided by the number of prompts, for all prompts and 
 
 **Only expected files reach your disk.** The sync admits the two root files, machine folders and the file names above. Anything else a remote holds stays in Git's objects, as today. A hostile `README.md` is overwritten.
 
-**There are limits.** Today a tree over 21,000 files or 256 MiB is not merged. A session is two files, so that would fill up in months. V4 sets 40,000 files and 256 MiB for each machine folder, and 100 machines. This is a security setting, so the change must state its numbers.
+**There are limits,** in `limits.ts` and checked by `treeProblem` before a merge writes anything. A session is two files, so the old limit for the whole tree, 21,000 files and 256 MiB, would fill up in months. Now each machine folder may hold 40,000 files and 256 MiB, `events/` keeps the old limit, and the whole tree 100,000 files, unknown ones included, and 1 GiB of known files. The summaries that are read to make the root page have limits of their own, 8 MiB each and 64 MiB together, and session pages are only made while they fit in the machine's folder. The same check runs before a push, so no sync sends a tree that the next one would refuse. The commits that both sides share are listed with the same limit before a merge (`historyProblem`), because git reads their whole trees. These numbers are a security setting. The number of machine folders that are read stays at 1,000, and more than that does not stop a merge: every cloud container is a machine, so a limit of 100 that refused the merge would end the sync of a person who uses the cloud every day.
 
-**Moving over.** The first v2 sync moves this machine's `events/<id>/` to `<id>/` in one commit. A machine that is not upgraded yet keeps writing to `events/`. Both places are read, and a machine is counted once. Upgrade every machine before you rely on the totals.
+**Moving over.** Every sync moves what it finds of this machine in `events/<id>/` to `<id>/`, because an older version of another agent can still write there. A machine that is not upgraded yet keeps writing to `events/`. Both places are read, and a machine is counted once. Upgrade every machine before you rely on the totals.
 
 ### What the READMEs show
 
 They are plain Markdown that GitHub renders, with relative links only. Every number is checked, and no cell holds text from a transcript. A test renders hostile data and checks that every link stays inside the repository.
 
-- **The root README** shows the totals: sessions, prompts, steering, autonomous turns, tokens by type, cost, and the calls with a partial or missing price. Then come tables by harness and model, the mean per prompt, latencies (count, mean, p50, p95 and maximum), agents, bar charts of tokens per prompt and of the token mix, and the last 30 days. A table of machines links to each one's README. A footer says what generated the file.
+- **The root README** shows the totals: sessions, prompts, steering, autonomous turns, tokens by type, cost, and the calls with a partial or missing price. Then come tables by harness and model, the mean per prompt, latencies (count, mean, p50, p95 and maximum), agents, bar charts of tokens per prompt and of the token mix, and the last 30 days. A table of machines links to each one's README. Two or more cloud containers share one row. A footer says what generated the file.
 - **A machine's README** shows the same for that machine, its latest 50 sessions and a link to each month, whose README lists all of that month's sessions.
 - **A session's README** shows the facts, usage and cost, its first 100 prompts and the number of the rest, latencies, agents and histograms.
 
@@ -260,6 +261,8 @@ A **collector** reads one harness's files into a neutral list of events, and `bu
 - A session that belongs to a subagent names its parent thread and is folded into it.
 - HolyAgent registers no Codex hook, because Codex runs one only after you review and trust it ([hooks.md](../guide/hooks.md#codex-hooks)). V7 therefore reads files only. It also teaches `telemetry usage` to count Codex.
 
+**Antigravity** (`agy`) keeps a transcript of each conversation in `transcript.jsonl`, with the whole text of long fields in `transcript_full.jsonl` beside it. `packages/core/src/usage/agy-thread.ts` already reads the messages, their times and the tool calls. What else a session holds is not known yet, tokens included, so V9 starts by finding out, on sessions made for it. What Antigravity does not give is shown as not measured, never as zero. HolyAgent does not record its own runs under Antigravity either.
+
 ## The benchmark and single directories
 
 The benchmark already writes `metrics.json` for each run, and that stays. If it wants the same figures as v2, it can call `buildSession` on the run's own transcript and keep a record with `environment: "benchmark"` in the run's folder. A benchmark's figures never enter a machine's folder, its totals or a sync. That change belongs to `scripts/benchmark/` and needs only V1 and V5.
@@ -270,18 +273,15 @@ A directory can already keep the records of HolyAgent's own runs inside it, apar
 
 Build them in order, unless a step says it can move. Each is one change that passes `mise run verify` and updates `docs/guide/telemetry.md`. V8 also needs `mise run build`. No step rewrites or deletes an existing test, and none touches the scheduled job, its launcher or the cloud loop. Paths are under `packages/runtime/` unless they say otherwise.
 
-**V1, built.** `src/telemetry/v2/` holds `session.ts`, `histogram.ts`, `build.ts`, `aggregate.ts`, `layout.ts` and `render.ts`. The last two belong to V4 and are not used yet. The tests are `telemetry-v2-schema.test.ts`, `telemetry-v2-aggregate.test.ts` and `telemetry-v2-readme.test.ts`.
+**V1, built.** `src/telemetry/v2/` holds `session.ts`, `histogram.ts`, `build.ts`, `aggregate.ts`, `layout.ts` and `render.ts`. The last two are for V4. The tests are `telemetry-v2-schema.test.ts`, `telemetry-v2-aggregate.test.ts` and `telemetry-v2-readme.test.ts`.
 
 **V2, cost, built.** `loadPricer` in `src/telemetry/v2/price.ts` wraps `requestCost` for `buildSession` and loads the price table only when it is called. Its test is `telemetry-v2-price.test.ts`. Only `mise run pricing:refresh` changes the table. That a `final` record keeps its price date depends on the collector not making it again, so V5 tests it.
 
 **V3, the commit author, built.** `commitAuthor` in `src/telemetry/author.ts` finds the identity once per sync, and its tests are in `telemetry-sync.test.ts`. The loop of a cloud container knows no project, so what it commits between two turns has the fixed identity, unless the container's own Git configuration names you.
 
-**V4, the layout.** Needs V1. It is the only step that changes what is on the remote.
+**V4, the layout, built.** It is the only step that changes what is on the remote. `runs.ts` lists the run files of both layouts, `tree.ts` checks what a remote holds, `derive.ts` makes the pages and summaries, and `repository.ts` moves the old files (`moveEvents`), settles conflicts (`settleConflicts`) and calls the other two. A page is only made once a machine has a session, so nothing changes at the root before V5. The tests are in `telemetry-sync-layout.test.ts`.
 
-- Change `folder.ts` (`EVENTS_FOLDER`), `record.ts`, `repository.ts` (the sparse checkout and `INFO_FILES`, `integrate`, `settleConflicts`, `scanRunFiles`, `statusOf`, `adoptFlatFiles`), `machine.ts`, `load.ts`, `report.ts` and `limits.ts` in `src/telemetry/`, and make the derived files in the sync.
-- Test the move from `events/<id>/`, a machine still writing there, a derived conflict settled and committed, two machines whose pushes converge, a later session file that wins, a squash-merged branch that comes back, stray files and a hostile README kept out, the new limits, the same bytes on a second run, and the report over both layouts.
-
-**V5, Claude Code.** Needs V1 and V2, and may land before V4. Until V4, its records stay on the machine, because the sync adds only `events/`.
+**V5, Claude Code.** Needs V1, V2 and V4.
 
 - Add `collect/claude.ts`, `collect/cursor.ts` and `collect/index.ts` in `src/telemetry/`, one call in the sync, and the command. Extend the reader in `src/usage/claude.ts` instead of adding a third: `packages/core/src/usage/claude-agent.ts` already reads the same transcript for other fields, and joining the two is a later change.
 - Test over made-up transcripts with totals worked out by hand: each kind of prompt, each token type and the cost, one entry per `message.id`, tool and hook times, agents, a fork counted once, a transcript over the limit, a second run that reads nothing, a `final` record that keeps its cost and price date after a price refresh, transcripts with and without the undocumented fields, and the leak scan.
@@ -291,10 +291,16 @@ Build them in order, unless a step says it can move. Each is one change that pas
 - Add `collect/pi.ts`, and read times and the fork header in `src/usage/pi.ts`. Pi has no Stop hook, so its records leave only through the loop, as today.
 - Test on a real Pi session file with steering, a fork and a compaction.
 
-**V7, Codex.** Needs V1, V2 and the shared parts of V5, and may land before V4.
+**V7, Codex.** Needs V1, V2, V4 and the shared parts of V5.
 
 - Add `collect/codex.ts` and a Codex source for `telemetry usage`.
 - Test totals by difference, repeated and null `token_count` events, cached tokens not counted twice, partial cost, turn durations, and a subagent folded into its parent.
+
+**V9, Antigravity.** Needs V1, V2, V4 and the shared parts of V5, like V7, and may land before V6, V7 or V8. Its harness name, `agy`, is already in the record, so no record has to change for it.
+
+- Find out first what its sessions record, on made-up ones: requests, tokens, models, times, tools, agents and how a message was sent. Write it under [How sessions are collected](#how-sessions-are-collected).
+- Add `collect/agy.ts`. A session with no token counts has to show them as not measured, which the record cannot say yet if a request must have tokens.
+- Test over made-up transcripts, with what is missing shown as not measured.
 
 **V8, exact times and `fork`.** Needs V4, V5 and V6.
 

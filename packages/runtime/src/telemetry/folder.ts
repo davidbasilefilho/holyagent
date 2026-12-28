@@ -13,7 +13,10 @@ export type Harness = (typeof RECORDED_INTEGRATIONS)[number]
 /** Every harness, each with a telemetry repository of its own. */
 export const HARNESSES: ReadonlyArray<Harness> = RECORDED_INTEGRATIONS
 
-/** The folder of the repository that holds the run records, below the telemetry folder. */
+/**
+ * The folder of the repository that older versions wrote the run records below. Each machine now
+ * has a folder at the root; what is still here is read, and a sync moves this machine's part.
+ */
 export const EVENTS_FOLDER = "events"
 
 /** The name of Claude Code's default data folder, which no installed plugin's hooks record to. */
@@ -22,8 +25,8 @@ export const DEFAULT_CLAUDE_DATA = "holyagent"
 /**
  * The name of the folder that makes a directory keep its own telemetry: a directory that holds a
  * folder of this name (not a link) has the runs whose working directory is inside it recorded
- * there, in the same layout as the account's repository (`events/<machine id>/<UTC day>.jsonl`),
- * and nowhere else (see {@link localTelemetryFolder}).
+ * there, in the same layout as the account's repository (`<machine id>/<UTC day>.jsonl`), and
+ * nowhere else (see {@link localTelemetryFolder}).
  */
 export const LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry"
 

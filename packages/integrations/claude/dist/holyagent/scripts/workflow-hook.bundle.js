@@ -3891,6 +3891,7 @@ var tapError2 = tapError;
 var ignore2 = ignore;
 var orElseSucceed2 = orElseSucceed;
 var timeoutOption2 = timeoutOption;
+var sleep2 = sleep;
 var filterOrFail2 = filterOrFail;
 var serviceOption2 = serviceOption;
 var acquireUseRelease2 = acquireUseRelease;
@@ -6743,7 +6744,7 @@ import {
   statSync as statSync4,
   writeFileSync as writeFileSync2
 } from "fs";
-import { basename as basename2, dirname as dirname7, join as join9 } from "path";
+import { basename as basename3, dirname as dirname7, join as join9 } from "path";
 
 var bunRuntime = () => globalThis.Bun;
 var script;
@@ -7463,7 +7464,7 @@ import {
   writeFileSync
 } from "fs";
 import { homedir as homedir4 } from "os";
-import { dirname as dirname4, join as join5 } from "path";
+import { basename as basename2, dirname as dirname4, join as join5 } from "path";
 
 import { existsSync as existsSync3, lstatSync as lstatSync2, readdirSync as readdirSync2 } from "fs";
 import { homedir as homedir3 } from "os";
@@ -7533,6 +7534,9 @@ var otherFolder = (harness, env) => {
 var MAX_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 var sizeOf = (path) => fileSize(path);
+var MAX_TREE_BYTES = 1024 * 1024 * 1024;
+var MAX_SUMMARY_BYTES = 8 * 1024 * 1024;
+var MAX_SUMMARIES_BYTES = 64 * 1024 * 1024;
 
 var MACHINE_FILE = "machine.json";
 var MACHINE_ID = /^[0-9a-f]{12}$/;
@@ -7578,32 +7582,75 @@ var place = (file, id, replace = false) => {
     catch: (cause) => new MachineFailed({ detail: String(cause) })
   }).pipe(andThen2(replace ? overwrite : put), map4(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed6(known) : existsSync4(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
 };
-var moveRuns = (folder, from, to) => try_2(() => {
-  const source = join5(folder, EVENTS_FOLDER, from);
-  if (!existsSync4(source))
-    return [];
-  mkdirSync(join5(folder, EVENTS_FOLDER, to), { recursive: true });
-  return readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
-}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join5(folder, EVENTS_FOLDER, from))).pipe(ignore2)));
-var moveRun = (folder, from, to, name) => {
-  const file = join5(folder, EVENTS_FOLDER, from, name);
-  const into = join5(folder, EVENTS_FOLDER, to, name);
-  if (name === MACHINE_META_FILE)
-    return try_2(() => rmSync(file, { force: true }));
-  if (!name.endsWith(".jsonl"))
-    return void_3;
-  if (!existsSync4(into))
-    return try_2(() => renameSync(file, into));
-  if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
-    return void_3;
-  const claim = join5(folder, `.joining-${process.pid}-${newId()}`);
-  return try_2(() => renameSync(file, claim)).pipe(andThen2(try_2(() => {
-    const text = readFileSync(claim, "utf8");
-    appendFileSync(into, text.endsWith(`
-`) ? text : `${text}
+var DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
+var CLAIM = /\.moving-(\d+)-[0-9a-f]+$/;
+var STALE_CLAIM_MS = 60 * 1000;
+var SETTLE_MS = 20;
+var daysIn = (source) => [
+  ...new Set(readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name.replace(CLAIM, "")).filter((name) => DAY_FILE.test(name)))
+];
+var claimsIn = (source) => readdirSync3(source).flatMap((name) => {
+  const at = CLAIM.exec(name)?.[1];
+  return at === undefined ? [] : [{ name, at: Number(at) }];
+});
+var joinDay = (from, target) => {
+  const text = existsSync4(target) ? readFileSync(target, "utf8") : "";
+  const known = new Set(text.split(`
+`));
+  const missing = readFileSync(from, "utf8").split(`
+`).filter((line) => line.trim() !== "" && !known.has(line));
+  mkdirSync(dirname4(target), { recursive: true });
+  if (missing.length > 0)
+    appendFileSync(target, `${text === "" || text.endsWith(`
+`) ? "" : `
+`}${missing.join(`
+`)}
 `);
-  }).pipe(tapError2(() => try_2(() => renameSync(claim, file)).pipe(ignore2)))), andThen2(try_2(() => rmSync(claim, { force: true })).pipe(ignore2)));
 };
+var moveDay = (source, target) => {
+  const move = (from) => gen2(function* () {
+    if (!existsSync4(from))
+      return;
+    const fits = sizeOf(from) + sizeOf(target) <= MAX_FILE_BYTES;
+    if (from === source && !fits)
+      return;
+    const claim = `${source}.moving-${Date.now()}-${newId()}`;
+    const taken = yield* try_2(() => renameSync(from, claim)).pipe(as2(true), catch_2((error) => existsSync4(from) ? fail5(error) : succeed6(false)));
+    if (!taken)
+      return;
+    if (basename2(source).startsWith(new Date().toISOString().slice(0, 10)))
+      yield* sleep2(SETTLE_MS);
+    if (fits)
+      yield* try_2(() => {
+        joinDay(claim, target);
+        rmSync(claim);
+      }).pipe(tapError2(() => putBack(claim)));
+    else
+      yield* putBack(claim);
+  });
+  const putBack = (claim) => try_2(() => linkSync(claim, source)).pipe(as2(true), catch_2(() => try_2(() => {
+    const fits = sizeOf(claim) + sizeOf(source) <= MAX_FILE_BYTES;
+    if (fits)
+      joinDay(claim, source);
+    return fits;
+  })), andThen2((back) => back ? try_2(() => rmSync(claim)) : void_3), ignore2);
+  return gen2(function* () {
+    const folder = dirname4(source);
+    const left = (yield* try_2(() => claimsIn(folder))).filter(({ name, at }) => name.replace(CLAIM, "") === basename2(source) && Date.now() - at > STALE_CLAIM_MS);
+    for (const { name } of left)
+      yield* move(join5(folder, name));
+    yield* move(source);
+  });
+};
+var moveRuns = (folder, from, to) => forEach2([join5(folder, from), join5(folder, EVENTS_FOLDER, from)], (source) => gen2(function* () {
+  if (!existsSync4(source))
+    return;
+  for (const name of yield* try_2(() => daysIn(source)))
+    yield* moveDay(join5(source, name), join5(folder, to, name));
+  if ((yield* try_2(() => claimsIn(source))).length > 0)
+    return yield* new MachineFailed({ detail: `${source} is still being moved` });
+  yield* try_2(() => rmSync(join5(source, MACHINE_META_FILE), { force: true }));
+}).pipe(andThen2(try_2(() => rmdirSync(source)).pipe(ignore2))), { discard: true });
 var ensureMachineId = (folder, shared, preferred) => gen2(function* () {
   const local = join5(folder, MACHINE_FILE);
   const own = yield* readIdFile(local);
@@ -7635,7 +7682,7 @@ var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed6(undefined)
     if (id !== undefined)
       found.push({
         id,
-        used: existsSync4(join5(candidate, ".git")) || existsSync4(join5(candidate, EVENTS_FOLDER))
+        used: existsSync4(join5(candidate, ".git")) || existsSync4(join5(candidate, id)) || existsSync4(join5(candidate, EVENTS_FOLDER))
       });
   }
   return (found.find(({ used }) => used) ?? found[0])?.id;
@@ -7679,6 +7726,7 @@ var ERROR_NAMES = [
   "CriterionLocked",
   "DeadlineExceeded",
   "DependencyNotAccepted",
+  "DeriveFailed",
   "DetachedHead",
   "DirectStartRefused",
   "DistributionError",
@@ -7992,7 +8040,7 @@ var SYNC_COMMAND = "telemetry sync";
 var SCHEDULED_COMMAND = "telemetry scheduled";
 var REGISTER_COMMAND = "telemetry register";
 var REGISTERING_FILE = "registering";
-var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename2(dirname7(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
+var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename3(dirname7(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_2(() => {
   if (existsSync7(marker)) {
@@ -8084,7 +8132,7 @@ var write = (context, folder, machine) => {
     machine,
     ...context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }
   };
-  const directory = join9(folder, EVENTS_FOLDER, machine);
+  const directory = join9(folder, machine);
   const file = join9(directory, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;

@@ -14481,8 +14481,8 @@ var init_prices = __esm(() => {
   PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
 });
 
-import { statSync as statSync4 } from "node:fs";
-import nodePath2, { join as join52, resolve as resolve18 } from "node:path";
+import { lstatSync as lstatSync3, statSync as statSync4 } from "node:fs";
+import nodePath2, { dirname as dirname24, join as join52, resolve as resolve18 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { Text as Text2 } from "@earendil-works/pi-tui";
 
@@ -18685,7 +18685,7 @@ var windowsAclProblem = async (parent, options = {}) => {
         ...options.create === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_CREATE: "1" }
       },
       windowsHide: true,
-      timeout: 15000
+      timeout: 60000
     });
     const result = stdout.trim();
     if (result === "ok")
@@ -44473,6 +44473,17 @@ var joinNotices = (first, second) => {
 };
 var joinOptional = (first, second) => second === undefined ? first : joinNotices(first, second);
 var NOT_A_REPOSITORY2 = /not a git repository/i;
+var outsideRepositories = (project) => runSync2(try_2(() => {
+  if (!statSync4(project).isDirectory())
+    return false;
+  for (let folder = resolve18(project);; folder = dirname24(folder)) {
+    for (const name of [".git", "HEAD"])
+      if (lstatSync3(join52(folder, name), { throwIfNoEntry: false }) !== undefined)
+        return false;
+    if (dirname24(folder) === folder)
+      return true;
+  }
+}).pipe(orElseSucceed2(() => false)));
 var SPAWN_FAILURE = /^spawn \S+ E[A-Z0-9]+$/;
 var reasonOf = (result) => {
   if (result.killed)
@@ -44683,7 +44694,7 @@ var createExtension = ({
     const top = result.stdout.trim();
     if (result.code === 0 && !result.killed && top !== "")
       return succeed6({ top, git: true });
-    return !result.killed && result.code === 128 && NOT_A_REPOSITORY2.test(result.stderr) ? succeed6({ top: project, git: false }) : fail5(new CommandFailed({
+    return !result.killed && result.code === 128 && (NOT_A_REPOSITORY2.test(result.stderr) || env["GIT_DIR"] === undefined && outsideRepositories(project)) ? succeed6({ top: project, git: false }) : fail5(new CommandFailed({
       command: "git rev-parse --show-toplevel",
       reason: reasonOf(result)
     }));
