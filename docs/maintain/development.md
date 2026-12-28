@@ -50,7 +50,6 @@ A development install also sets up the [Git hooks](#git-hooks), through `bun scr
 | `test:os`                                                 | The tests whose result can depend on the operating system                                                        |
 | `test:timings`                                            | Runs the suite and rewrites `scripts/test-timings.json`                                                          |
 | `build`                                                   | Generates the Claude Code, Codex and Pi packages from their sources                                              |
-| `instructions:scaffold`                                   | Adds missing instruction files to every model family, empty ([instruction text](#instruction-text))              |
 | `bump:patch`, `bump:minor`                                | Raises the version, then builds ([versioning](#versioning))                                                      |
 | `deps:update`, `deps:check`                               | Moves every dependency to its newest stable release, or fails when one is behind ([dependencies](#dependencies)) |
 | `routing:refresh`                                         | Rebuilds the routing data ([guide](routing-data-refresh.md))                                                     |
@@ -80,13 +79,10 @@ packages/
     src/prompts/                the first-pass review prompts (code-review, security-review)
     src/telemetry/              telemetry and its sync
     src/instructions/
-      requirements/             what each instruction file must say
-      claude-5.5/               a model family: root/, specialist/, shared/, skills/, root-core.ts, guide.md
-      claude-5.6/               only the files that differ from claude-5.5/, and its own guide.md
-      kimi-k3.1/ gpt-6/ gpt-6.2/ minimax-m4/ glm-5.4/   the same layout, written to each vendor's guidance
-      gemini-4/                 only the files that differ from gpt-6.2/, and its own guide.md; serves agy
-      gpt-6.3/                  a guide only; the gpt-6.2 text serves GPT-6.3
-      families.ts, coverage.ts  the families and their bases, and where each requirement is carried
+      shared/                   the text every model reads: root.md, specialist.md and skills/
+      claude-5.6/ and the other families   a model family: guide.md, and only the files that have to differ from shared/
+      t3-code.md                the rules of a T3 Code thread
+      families.ts               the families, and which file a family gets
       skills.ts                 builds a family's skills for a host
   integrations/claude/          turns the runtime into the Claude Code plugins
     dist/                       generated: holyagent/ (the root plugin) and one plugin per skill category
@@ -217,23 +213,17 @@ The hooks fix and check what you commit. `bun install` sets them up in this clon
 
 ## Instruction text
 
-What HolyAgent tells a model is written in two steps. First a **requirement** says what the text must achieve. Then each **model family** gets its own wording, following its vendor's guidance.
+What HolyAgent tells a model is one text for every **model family**, in `packages/runtime/src/instructions/shared/`: `root.md` for the root, `specialist.md` for the specialists and `skills/`. `t3-code.md` beside it has the rules of a T3 Code thread, and the short lines the hooks add are in the code that sends them.
 
-Before you add one, look at what the instructions already say and why it did not work. Often the fix is in the code or in the existing text, and a new rule only makes the rest harder to follow.
+Before you add a rule, look at what the instructions already say and why it did not work. Often the fix is in the code or in the existing text, and a new rule only makes the rest harder to follow.
 
 To change an instruction:
 
-1. Edit the requirement in `packages/runtime/src/instructions/requirements/`. Each line is `- R-ID: text`, with an id used only once. When another file is affected too, point to it with `- See: R-ID`.
-2. For a new file, run `mise run instructions:scaffold`. It adds the missing files to every family, empty, and never overwrites one.
-3. Write the text in each family as its `guide.md` says.
-4. Say in `coverage.ts` which file and phrase of each family carry the requirement, or which code or page does.
-5. Run `mise run build`.
+1. Edit the file in `shared/`, following the `instruction-writing` skill.
+2. Only when a model family really needs another text, give it a file at the same path in its own folder, written as its `guide.md` says. That file replaces the shared one for the family.
+3. Run `mise run build`, and read the generated copies.
 
-The requirements have the same files and paths as a family, except `root-core.ts` and `guide.md`. The tests fail on a file that exists on one side only, on a requirement a family does not cover, and on an inherited file that repeats its base.
-
-`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` and `gemini-4`. `claude-5.6` inherits from `claude-5.5` and `gemini-4` from `gpt-6.2` (`FAMILY_BASES`), so their folders have only what differs.
-
-A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The marker `<!-- materiality -->` stays until the build replaces it with the shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
+`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` and `gemini-4`. Today only `claude-5.6` has a file of its own, the capture script of `gui-design`. The guides are not shipped, so changing one changes nothing in `dist/`.
 
 ### Review skill discovery
 
@@ -248,9 +238,9 @@ A skill follows the same rules as any other instruction (the `instruction-writin
 - The body works alone for the common case. What only some cases need goes in `references/`, linked with the condition to read it.
 - A step that needs an exact command gets it. Where several routes work, the skill gives the goal and leaves the route to the model.
 - Work that always runs the same way goes in `scripts/`, with error messages that say what to do.
-- A shared skill names no model. A rule for one family goes in that family's copy.
+- A shared skill names no model. A rule for one family goes in a copy in that family's folder.
 
-The families differ in a few things, so the same rule can need another wording in each:
+Where the vendors' guides differ, for a file a family has to hold on its own:
 
 | Topic        | Claude                                       | GPT                                              | Kimi, MiniMax and GLM                  |
 | ------------ | -------------------------------------------- | ------------------------------------------------ | -------------------------------------- |
@@ -265,34 +255,33 @@ The families differ in a few things, so the same rule can need another wording i
 
 What goes in:
 
-- **The agents**, from `claude-5.6` over `claude-5.5`. The root agent is the files of `root/` in the order of `ROOT_SECTIONS`. The ten base agents are the files of `specialist/` in the order of `SPECIALIST_SECTIONS`, and then the sections their capability needs: `writers.md` for those that edit, `merge-ready.md` and `code-quality.md` for all but light readers and inspectors, and `interface-inspection.md` for visual agents and inspectors. An agent gets the family of the model it runs (`familyOfModel` in `src/files.ts`).
-- **Text that every agent shares**, from `shared/`: the order of precedence, how to write, what a record may hold and how to search.
-- **The skills**, from `skills/`. Skills, hooks and session texts have one copy, in the root's family. How reviews, visual work, operational tasks and validation runs are done is a reference of the `methods` skill, and a brief names the ones its role needs (`ROLE_METHODS` in `packages/core/src/domain/methods.ts`).
+- **The agents**, from `shared/`. The root agent is `root.md`. The ten base agents are `specialist.md`, each with its own name, models and tools. An agent gets the family of the model it runs (`familyOfModel` in `src/files.ts`).
+- **The skills**, from `shared/skills/`. How reviews, visual work, operational tasks and validation runs are done is a reference of the `methods` skill, and a brief names the ones its role needs (`ROLE_METHODS` in `packages/core/src/domain/methods.ts`).
 - **The setup skill**, from `packages/integrations/claude/src/setup-skill.md`, and one more plugin for each [skill category](owned-skills.md#standalone-skills).
 - **The models, efforts and tools** of each agent, from the route table in `packages/core/src/domain/route.ts`.
 - **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the workflow hook), so a hook loads only what it needs. The bundles are the `<name>.bundle.js` files. The script of the plain name chooses between its bundle and [the build made ahead of time](aot-builds.md). The hook table is in `generate.ts`.
 
-The order of the sections is in code, not in file names, and a test fails on a file that no prompt uses. When the root is not the main agent, the SessionStart hook injects the core of its rules, the files in `ROOT_CORE_FILES`.
+When the root is not the main agent, the SessionStart hook sends it to the root agent's file, or adds the root's text where that file cannot be read.
 
 `plugin.test.ts` checks that the committed files equal a fresh build byte for byte, that nothing else is in the generated folders, and that the commit hook stages exactly those paths. The build itself fails when a skill file is missing, misplaced or left over. Pi and Codex have the same checks.
 
 ## The generated Codex payloads
 
-Codex gets three things, all from the GPT-6.2 instructions:
+Codex gets three things, all for the `gpt-6.2` family:
 
 - **The plugins that setup installs locally.** `packages/runtime/scripts/codex-repository-skills.ts` writes `catalog.generated.json` (the skills of the `holyagent` plugin) and `standalone.generated.json` (the skills of each category). `codexMarketplaceFiles` in `packages/runtime/src/setup/codex/assets.ts` makes the local marketplace, `holyagent-local`, from them. Setup installs only `holyagent`. The others are there if you want one, for example `codex plugin add design@holyagent-local`.
 - **The plugins published from this repository.** `packages/integrations/codex/build.ts` writes `.agents/plugins/marketplace.json` and one plugin per category in `packages/integrations/codex/dist/`, without the `holyagent` plugin. The build never touches `.agents/skills`, the link through which Codex finds this repository's own skills.
-- **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. It takes the same sections as Pi and the Claude build, and replaces the passages about controls Codex lacks. Each replacement must match exactly one passage, so the build fails when the source changes under it. Codex cannot restrict an agent's tools, so every reader and inspector is also told "Inspect and report without editing project files." The sections on visual work are left out, because the native `dev-server` skill has them.
+- **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. The root's text has one paragraph before it, because Codex loads `AGENTS.md` for every thread and it is not a specialist's. Codex cannot restrict an agent's tools, so every reader and inspector is also told "Inspect and report without editing project files."
 
 ## The generated Antigravity text
 
-`packages/integrations/agy/build.ts` writes the root and the ten base agents of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
+`packages/integrations/agy/build.ts` writes the root and the ten base agents of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's, today none, to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
 
 The same script writes `packages/runtime/src/setup/instructions.generated.json`, which is what the CLI carries of the Codex and the `agy` text: each distinct paragraph once, because the specialists repeat most of theirs and the npm package holds three programs. Without it a pull request's preview package passes its size limit (`scripts/npm-preview-archive.ts`). The Markdown files are for reading and review.
 
 ## The T3 Code rules
 
-`packages/runtime/src/instructions/t3-code.md` is one text for Claude Code, Codex and `agy`, with the few words that differ in `t3-code.ts`. Change a rule there, then the table in [t3-code.md](../guide/t3-code.md). When T3 Code renames a tool, correct the list in `packages/runtime/tests/t3-code.test.ts`, which fails for a name it does not have.
+`packages/runtime/src/instructions/t3-code.md` is one text for Claude Code, Codex and `agy`, and `t3-code.ts` picks the parts that Pi gets. Change a rule there, then the table in [t3-code.md](../guide/t3-code.md). When T3 Code renames a tool, correct the list in `packages/runtime/tests/t3-code.test.ts`, which fails for a name it does not have.
 
 ## The generated Pi package
 
@@ -313,7 +302,7 @@ The root `package.json` has a `pi` key that points into `dist/`, because `pi ins
 
 ## The generated Pi standalone package
 
-The same build writes `packages/integrations/pi/dist-standalone/`, the npm package `pi-holyagent-skills`. It holds the standalone skills in the Kimi text and a manifest, with no extension, agents, prompts, CLI or dependency. Nothing in it could choose a family for your model, so it carries one. It is published with `holyagent` at the same version ([npm publishing](npm-publishing.md)).
+The same build writes `packages/integrations/pi/dist-standalone/`, the npm package `pi-holyagent-skills`. It holds the standalone skills and a manifest, with no extension, agents, prompts, CLI or dependency. Nothing in it could choose a family for your model, so it carries one. It is published with `holyagent` at the same version ([npm publishing](npm-publishing.md)).
 
 ## Code that runs on Node
 

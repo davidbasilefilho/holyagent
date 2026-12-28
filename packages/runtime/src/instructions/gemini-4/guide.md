@@ -1,6 +1,6 @@
 # Prompting guide: Gemini 4
 
-Translate the shared `requirements/` into this family's instructions. This set applies to the Gemini 4 models the Antigravity CLI (`agy`) offers: Gemini Neon, Carbon, Hydrogen and Helium. It inherits the [GPT-6.2](../gpt-6.2/guide.md) text, whose host-neutral files state each rule by its outcome, and holds only the files that Google's guidance or the host's controls change. Keep the requirements and host contracts ahead of the guidance here.
+This guide applies to the Gemini 4 models the Antigravity CLI (`agy`) offers: Gemini Neon, Carbon, Hydrogen and Helium. The folder holds, besides the guide, only the files that have to differ from the shared text. Keep the host contracts ahead of the guidance here.
 
 ## Google sources
 
@@ -21,20 +21,20 @@ Translate the shared `requirements/` into this family's instructions. This set a
 
 1. **State the goal and the constraints directly** (G1, "Core prompting principles"). Gemini follows direct, structured prompts; persuasion and emphasis add nothing. Define a term that could be read two ways.
 2. **Put what binds first** (G1, "Prioritize critical instructions"). The root text opens with identity, approvals and branches. In a brief that carries a long document, the material comes first and the task last (G1, "Structure for long contexts").
-3. **Use one structure** (G1, "Use consistent structure"). This family uses Markdown headings and bullets throughout, with no XML tags among them. G6 groups system instructions in tags such as `<rules>`, and calls them a convention the API does not know. G1 accepts either form and asks for one, and the files inherited from GPT-6.2 are Markdown.
+3. **Use one structure** (G1, "Use consistent structure"). This family uses Markdown headings and bullets throughout, with no XML tags among them. G6 groups system instructions in tags such as `<rules>`, and calls them a convention the API does not know. G1 accepts either form and asks for one, and the shared text is Markdown.
 4. **Leave out "be terse"** (G1, "Control output verbosity"). Gemini answers briefly by default, so the text says what a message must hold instead of how short it is.
 5. **Ask for no written plan or reasoning** (G1, "Enhancing reasoning and planning"). The models think before they answer. Effort is the thinking level of the model the user picked (G3), never a line in a prompt.
-6. **Separate reads from writes** (G1, "Risk Assessment" and the template's rule 2). A read or search with a missing optional detail goes ahead; an action that changes state is weighed first. `root/delegating.md` holds it.
+6. **Separate reads from writes** (G1, "Risk Assessment" and the template's rule 2). A read or search with a missing optional detail goes ahead; an action that changes state is weighed first.
 7. **Say how to recover** (G1, "Persistence and Recovery" and the template's rule 8). Retry a passing failure and change the approach on any other, since persistence without that difference loops.
-8. **Ground claims and drop a disproved hypothesis** (G1, the template's rules 3, 4 and 6). `root/evidence-and-steering.md` and `specialist/working.md` ask for the quoted line or output behind a claim.
+8. **Ground claims and drop a disproved hypothesis** (G1, the template's rules 3, 4 and 6).
 9. **Give a check to iterate against** (G2, "Give the model a way to verify its work"). A specialist sets a pass or fail signal and its baseline before the first change.
 10. **Let it run to completion** (G2, "Align on intent before long runs"). The goal is agreed first, then the work continues to the target and pauses only for a step the approval rules reserve.
-11. **Put no loose text before a call** (G4 and G5, their function calling rules). Both pages ask for no commentary right before a tool call, so `root/delegating.md` and `specialist/working.md` say to make the call alone. Paragraphs are separated by a blank line, as they ask too.
+11. **Put no loose text before a call** (G4 and G5, their function calling rules). Both pages ask for no commentary right before a tool call. Paragraphs are separated by a blank line, as they ask too.
 12. **Ask for plain report lines, never raw JSON** (G5, "Function calling rules", and G8). Prompting for raw JSON can give an empty answer or a broken call; the specialist's report is lines of text.
 13. **Give the brief all it needs** (G5, "Thinking levels, thought summaries, and thought signatures"). What one model reasoned does not reach another, so a brief from Neon to a Helium specialist states the facts and decisions it depends on.
-14. **Name four things in a brief** (H2, "Four parts of an effective prompt"): the goal, the files in scope, the limits and a check to run. H2 traces edits to unrelated files to a brief that never said what to leave alone, so `root/dispatch.md` asks for that line too.
-15. **Ground an API in the project** (H2, "Prompt failure modes", and H3). A guessed flag or signature is a failure Google names for these models, and a mocked test does not catch it. `specialist/working.md` sends the writer to the manifest, the installed source or the documentation. H3's other two habits, keeping tests honest and looking at what renders, are already rules of the inherited text.
-16. **Say what a rule is for** (HolyAgent's own rule, R-RULE-PURPOSE). Never give the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE).
+14. **Name four things in a brief** (H2, "Four parts of an effective prompt"): the goal, the files in scope, the limits and a check to run. H2 traces edits to unrelated files to a brief that never said what to leave alone.
+15. **Ground an API in the project** (H2, "Prompt failure modes", and H3). A guessed flag or signature is a failure Google names for these models, and a mocked test does not catch it.
+16. **Say what a rule is for** (HolyAgent's own rule). Never give the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it.
 
 ## Models by tier
 

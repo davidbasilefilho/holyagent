@@ -226,7 +226,7 @@ describe("turning Claude Code off", () => {
     })
   })
 
-  test("doctor, doctor --fix and the SessionStart notice skip it and say once that it is off", async () => {
+  test("doctor, doctor --fix skip it and say once that it is off, and the SessionStart notice says nothing", async () => {
     await put(userConfig(), { claude: { enable: false } })
     const shell = fakeShell({ commands: ["bun", "ctx7"] })
     const report = await Effect.runPromise(
@@ -241,10 +241,7 @@ describe("turning Claude Code off", () => {
     expect(report.ok).toBe(true)
     // --fix repaired nothing of Claude Code's settings.
     expect(await exists(claudeSettings())).toBe(false)
-    const notice = await Effect.runPromise(setupNotice(env(), project))
-    expect(notice).toContain("Claude Code integration is off (claude.enable)")
-    expect(notice).toContain("Tell the user once")
-    expect(notice).not.toContain("setup is incomplete")
+    expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
   })
 
   test("turning it on again sets it up as setup does", async () => {
@@ -973,9 +970,7 @@ describe("the chooser's switches", () => {
     const read = await cli(["settings", "get", "claude.enable"])
     expect(read.output).toContain("claude.enable = false")
     // Doctor and the session-start notice then skip it, as after `settings set claude.enable false`.
-    const notice = await Effect.runPromise(setupNotice(env(), project))
-    expect(notice).toContain("Claude Code integration is off (claude.enable)")
-    expect(notice).not.toContain("setup is incomplete")
+    expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
   })
 
   test("a dry run there says what it would take back and writes no switch and no file", async () => {

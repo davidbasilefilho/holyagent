@@ -214,22 +214,14 @@ const oneLine = (text: string, limit: number): string =>
   )
 
 /**
- * The text that tells the root some Assignments are Running while nothing runs: confirm each agent
- * still works, or close the Assignment as interrupted when it is gone. It authorizes nothing and
- * asks the user nothing. The objectives come from records on the shared state branch, so each is
- * cut to the length the session context allows and the list is marked as project data, not
- * instructions.
+ * The text that tells the root some Assignments are Running while nothing runs. It authorizes
+ * nothing and asks the user nothing. The objectives come from records on the shared state branch,
+ * so each is cut to the length the session context allows and the text is marked as project data.
  */
 export const reminderText = (reminder: Reminder): string =>
-  [
-    "holyagent: these Assignments are still Running, but nothing runs now (no subagent, background task or scheduled wakeup), so their work is lost if no agent holds it.",
-    "Check each agent. Wait for one that still works; close the Assignment of one confirmed gone: holyagent-cli assignment close <id> --outcome interrupted",
-    DATA_NOTICE,
-    "Running Assignments:",
-    ...reminder.assignments.map(
-      (row) => `- ${row.id} ${row.roleTask}: ${oneLine(row.objective, OBJECTIVE_CHARS)}`,
-    ),
-  ].join("\n")
+  `${DATA_NOTICE}\nOpen Running Assignments: ${reminder.assignments
+    .map((row) => `${row.id} (${oneLine(row.objective, OBJECTIVE_CHARS)})`)
+    .join(", ")}. Close or snooze them if finished.`
 
 /** The most Intents the session-start notice lists; the rest are counted. */
 const NOTICE_ROWS = 5

@@ -1,6 +1,6 @@
 # Prompting guide: GLM-5.4
 
-What Z.ai publishes for GLM-5.4 (and GLM-5.3-Flash, which shares several pages) that bears on instruction text, with the page it comes from. A translation of `requirements/` into this family's folder follows this guide: apply each point that fits the file, and treat the points tagged PARAM or LOOP as the integration's concern unless a file's requirement names them.
+What Z.ai publishes for GLM-5.4 (and GLM-5.3-Flash, which shares several pages) that bears on instruction text, with the page it comes from. A file this family holds in place of the shared text follows this guide: apply each point that fits the file, and treat the points tagged PARAM or LOOP as the integration's concern unless the file has to name them.
 
 Z.ai publishes no system-prompt wording, no delimiter, emphasis or literal-reading guidance and no model-specific agentic-coding failure-mode list for GLM-5.4. Its only prompt advice is the Coding Plan best-practice page, which is general. This guide does not invent more. The text of this family starts from `kimi-k3.1` and keeps its prompt style; that style is HolyAgent's own choice (see "HolyAgent's own choices"), not a Z.ai recommendation.
 
@@ -68,11 +68,11 @@ Z.ai gives no prompt-writing advice for GLM-5.4 beyond G11 to G14 and G17, so th
 - H10: Run independent tool calls together so one failure leaves the other results visible (K34).
 - H11: Treat truncated output as not final (K33).
 - H12: State the reader and shape in place of a size count, and phrase a conflict-avoidance rule or a repeated warning once, as the step to take at the point of action (K7 and the maintainer's observation that a model told to stay under a limit, or to avoid conflicts, rehearses the worry while it works).
-- H13: Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE).
+- H13: Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it.
 
 ## Where thinking and tool rules live
 
-The integration, not the instruction text, carries G1 to G9: it sets the effort, returns each assistant message with its reasoning unchanged, sends only `auto` for `tool_choice` and leaves the sampling parameters alone. The text carries only what a prompt can: `root/context.md` leaves effort to the route (G1, G2), `root/assignments.md` states an Assignment as objective, scope, constraints and criteria (G11, G12) and `skills/instruction-writing/SKILL.md` records the effort, reasoning-channel and `tool_choice` facts for people who write prompts.
+The integration, not the instruction text, carries G1 to G9: it sets the effort, returns each assistant message with its reasoning unchanged, sends only `auto` for `tool_choice` and leaves the sampling parameters alone. The text carries only what a prompt can.
 
 ## Gaps
 

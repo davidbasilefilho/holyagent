@@ -31,7 +31,7 @@ import { Effect, Schema } from "effect"
 
 import { memberStatuses } from "../council/eligibility.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
-import { CODEX_T3_WORDS, t3Rules } from "../instructions/t3-code.ts"
+import { T3_RULES } from "../instructions/t3-code.ts"
 import { cliPiModelCatalog, signedInPiModels } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { shellLive } from "../setup/shell.ts"
@@ -565,7 +565,7 @@ export const coreCommand = (name: string) => (call: Call) =>
         const shown = notice === undefined ? view : { ...view, notice }
         // Codex runs no hook of HolyAgent, and its root asks for the status when a session starts.
         return host === "codex" && inT3Thread(host, call.env)
-          ? new WithTrailer(shown, "rules", t3Rules(CODEX_T3_WORDS))
+          ? new WithTrailer(shown, "rules", T3_RULES)
           : shown
       }
       case "reconcile": {

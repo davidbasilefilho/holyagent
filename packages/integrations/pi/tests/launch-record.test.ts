@@ -94,29 +94,23 @@ const launched = (
   ...rest,
 })
 
-const line = (id: string, agentId: string) => `holyagent: recorded agent ${agentId} for ${id}.`
-
 describe("the launch record", () => {
-  test("records the launched agent as pi:<id> and says so in the result, for a background and a finished launch", async () => {
+  test("records the launched agent as pi:<id> and leaves the result as it was, for a background and a finished launch", async () => {
     const { id, prompt, agent, context } = await dispatched()
     expect(await agentOf(context, id)).toBeUndefined()
     const { emit } = register()
-    expect(await emit(launched(prompt, agent))).toEqual({
-      content: [TEXT, { type: "text", text: line(id, "pi:abc123") }],
-    })
+    expect(await emit(launched(prompt, agent))).toBeUndefined()
     expect(await agentOf(context, id)).toBe("pi:abc123")
     // The name the tool is given in the other case, and the result of a foreground run.
     expect(
       await emit(
         launched(prompt, agent, { status: "completed", agentId: "def456" }, { toolName: "Agent" }),
       ),
-    ).toEqual({ content: [TEXT, { type: "text", text: line(id, "pi:def456") }] })
+    ).toBeUndefined()
     expect(await agentOf(context, id)).toBe("pi:def456")
     // The agent type is read as the launch gate reads it, and the plugin namespace is optional.
     for (const type of [" REVIEWER-TESTING ", `holyagent:${agent}`])
-      expect(await emit(launched(prompt, type))).toEqual({
-        content: [TEXT, { type: "text", text: line(id, "pi:abc123") }],
-      })
+      expect(await emit(launched(prompt, type))).toBeUndefined()
   })
 
   test("records the model the launch passed, else the role's route", async () => {
@@ -185,38 +179,27 @@ describe("the launch record", () => {
       return result.content[1]?.text ?? ""
     }
     // The agent type is not the one the Assignment was dispatched to: recording by hand would bind
-    // the wrong agent, so the root dispatches again.
+    // the wrong agent, so the note offers only the way back.
     for (const wrong of ["default-writer", "general-purpose", undefined]) {
       const note = await text(launched(prompt, wrong))
-      expect(note).toStartWith(`holyagent: could not record the launch of ${id} (AgentMismatch).`)
-      expect(note).toContain("dispatch the Assignment again")
-      expect(note).not.toContain("assignment record")
+      expect(note).toStartWith(`Could not record \`${id}\``)
+      expect(note).toContain(`assignment record ${id} --failed`)
+      expect(note).not.toContain("--agent")
     }
     // The result named no usable agent id: the root records by hand, with the Pi form of the id.
     for (const details of [{}, null, { agentId: "" }, { agentId: "a b; rm -rf /" }]) {
       const note = await text(launched(prompt, agent, details))
-      expect(note).toStartWith(`holyagent: could not record the launch of ${id} (AgentIdMissing).`)
-      expect(note).toContain(
-        `holyagent-cli assignment record ${id} --agent pi:<agent-id>\` yourself.`,
-      )
-      expect(note).toContain(
-        `If the launch failed, run \`holyagent-cli assignment record ${id} --failed\` instead.`,
-      )
+      expect(note).toContain(`holyagent-cli assignment record ${id} --agent pi:<agent-id>\``)
       expect(note).not.toContain("rm -rf")
     }
-    // The Assignment is not the project's: the same texts as the hook.
+    // The Assignment is not the project's: the same text as the hook.
     const unknown = prompt.replace(id, "assignment-0000000000-zzzz")
-    const lost = await text(launched(unknown, agent))
-    expect(lost).toContain(
-      "could not record the launch of assignment-0000000000-zzzz (UnknownRecord)",
+    expect(await text(launched(unknown, agent))).toContain(
+      "Could not record `assignment-0000000000-zzzz`",
     )
-    expect(lost).toContain("Check the id with `holyagent-cli assignment list --all`.")
     // It is no longer Running, so recording cannot succeed on a retry either.
     await Effect.runPromise(assignment.record(context, { id, failed: true }))
-    const refused = await text(launched(prompt, agent))
-    expect(refused).toContain(`could not record the launch of ${id} (InvalidTransition)`)
-    expect(refused).toContain("Check the Assignment with `holyagent-cli assignment show`")
-    expect(refused).not.toContain("assignment record")
+    expect(await text(launched(prompt, agent))).toContain(`Could not record \`${id}\``)
     expect(await agentOf(context, id)).toBeUndefined()
   })
 
@@ -229,9 +212,7 @@ describe("the launch record", () => {
       const result = (await emit(launched(marker, "default-reader"))) as {
         content: ReadonlyArray<{ text: string }>
       }
-      expect(result.content[1]?.text).toContain(
-        "could not record the launch of assignment-0mg8k2x1a-0001 (StateFolderMissing)",
-      )
+      expect(result.content[1]?.text).toContain("no .holyagent folder")
       expect(await readdir(bare)).toEqual([])
     } finally {
       await removeTemporary(bare)

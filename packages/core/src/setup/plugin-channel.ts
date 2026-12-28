@@ -191,8 +191,18 @@ export const channelLine = (state: ChannelState): string => {
     : pass("plugin update", `commit ${short(installed)} is where ${channel} is${unasked}`)
 }
 
-/** The line a session start adds when the install is behind its channel, or undefined. */
+/**
+ * The line a session start adds when the install is behind its channel, or undefined. In the cloud
+ * a new session installs the update, so no command is named.
+ */
 export const channelNotice = (state: ChannelState | undefined): string | undefined =>
   state?.behind === true
-    ? `holyagent: the installed HolyAgent plugin (commit ${short(state.installed)}) is behind its channel ${state.channel} (commit ${short(state.offered)}). To update, ${howToUpdate(state)}. Tell the user once.`
+    ? [
+        `Plugin update available (${short(state.installed)} -> ${short(state.offered)}).`,
+        ...(state.cloud
+          ? []
+          : [
+              `Run \`claude plugin update ${state.plugin}@${state.marketplace} --scope ${state.scope}\` when convenient.`,
+            ]),
+      ].join(" ")
     : undefined

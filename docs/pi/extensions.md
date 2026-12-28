@@ -146,7 +146,7 @@ The `--holyagent-role` flag names the role:
 | Role         | What the session gets                                                                                               |
 | ------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `root`       | HolyAgent's root instructions in front of Pi's own, the root's tools, and the project's status. This is the default |
-| `session`    | The core of the root's rules and the status, without the root's instructions or tools                               |
+| `session`    | The root's text and the status, without the root's tools                                                            |
 | `specialist` | The status only. Every specialist the root launches runs this way, whatever the flag says                           |
 
 Any other value shows a notice that names the three roles, and holds the session to the root's instructions and tools.

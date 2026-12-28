@@ -179,10 +179,8 @@ describe("the session start", () => {
     const next = await push()
     await refresh()
     const text = await start(await install(old))
-    expect(text).toContain(
-      `the installed HolyAgent plugin (commit ${old.slice(0, 9)}) is behind its channel davidbasilefilho/holyagent (commit ${next.slice(0, 9)}). To update, ${UPDATE}`,
-    )
-    expect(await start(await install(next))).not.toContain("behind its channel")
+    expect(text).toContain(`(${old.slice(0, 9)} -> ${next.slice(0, 9)})`)
+    expect(await start(await install(next))).not.toContain("Plugin update available")
   })
 
   test("asks nothing over the network: a push the marketplace has not fetched is left to the doctor", async () => {
@@ -190,6 +188,6 @@ describe("the session start", () => {
     await refresh()
     const root = await install(old)
     await push()
-    expect(await start(root)).not.toContain("behind its channel")
+    expect(await start(root)).not.toContain("Plugin update available")
   })
 })

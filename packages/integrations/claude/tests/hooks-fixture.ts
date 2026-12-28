@@ -122,7 +122,7 @@ export const hookProcess = (
 ) => cliProcess(["hook", name], textOf(payload), cwd, env)
 
 /** The stdout of a PreToolUse hook that decides, with its reason. */
-export const preToolUse = (permissionDecision: string, permissionDecisionReason: string) =>
+export const preToolUse = (permissionDecision: string, permissionDecisionReason?: string) =>
   `${JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } })}\n`
 
 /**
@@ -161,9 +161,6 @@ export const start = (agentType: string) =>
   `await agent("p", { agentType: ${agentType}, model: "sonnet", effort: "high" })`
 /** An `agent()` call that names a specialist of the plugin. */
 export const GOOD = start('"holyagent:default-writer"')
-/** The reason the workflow hook gives for the scripts it allows. */
-export const INLINE_REASON =
-  "Inline workflow script whose every agent() call is a holyagent specialist."
 /** A writer stage and a review stage over the entries, as the root writes them. */
 export const ALLOWED_SCRIPT = script(
   "const results = await pipeline(",

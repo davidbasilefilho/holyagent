@@ -123,10 +123,6 @@ run = "bun scripts/routing-data/refresh.ts"
 description = "Rebuild the API price table from the vendors' pricing pages into packages/core/src/pricing/data (docs/maintain/pricing-refresh.md); takes a new empty scratch directory"
 run = "bun scripts/pricing/refresh.ts"
 
-[tasks."instructions:scaffold"]
-description = "Copy the instructions' requirements tree into every supported model family as empty files; adds missing paths and never overwrites"
-run = "bun packages/runtime/scripts/instructions-scaffold.ts"
-
 [tasks.verify]
 description = "Run every read-only gate: verify:static and test"
 depends = ["verify:static", "test"]

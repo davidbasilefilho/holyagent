@@ -218,7 +218,7 @@ describe("a launch the hook recorded", () => {
         env: env(),
       }),
     )
-    expect(note).toContain("recorded agent agent-hook")
+    expect(note).toContain(`assignment raise ${id}`)
 
     // The first call writes the note the hook left into the record, keeping its type and effort.
     const first = data(await agent("assignment", "record", id, "--agent=agent-hook"))

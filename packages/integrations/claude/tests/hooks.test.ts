@@ -12,7 +12,6 @@ import {
   useHooks,
   ALLOWED_SCRIPT,
   GOOD,
-  INLINE_REASON,
   addedContext,
   additionalOf,
   brokenGit,
@@ -208,7 +207,7 @@ describe("hook commit-msg", () => {
 const LOOKALIKES = [0x00a0, 0x1680, 0x2003, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff]
 
 describe("hook workflow", () => {
-  const ALLOW = { stdout: preToolUse("allow", INLINE_REASON), stderr: "", code: 0 }
+  const ALLOW = { stdout: preToolUse("allow"), stderr: "", code: 0 }
 
   /** Fails with the scripts of the list the hook allows; it must say nothing for each. */
   const expectAsked = async (scripts: ReadonlyArray<string>) => {
@@ -484,7 +483,7 @@ describe("hooks that need no state", () => {
     try {
       const env = await brokenGit(bin)
       expect(await hookProcess("workflow", inlineRun(ALLOWED_SCRIPT), project, env)).toEqual({
-        stdout: preToolUse("allow", INLINE_REASON),
+        stdout: preToolUse("allow"),
         stderr: "",
         code: 0,
       })
@@ -698,7 +697,7 @@ describe("the hooks as the host runs them", () => {
     for (const [at, payload] of payloads.entries())
       expect({ payload, ...small[at] }).toEqual({ payload, ...(await hook("workflow", payload)) })
     // The allowed script is allowed, and a payload that cannot be read blocks through exit 1.
-    expect(small[0]?.stdout).toBe(preToolUse("allow", INLINE_REASON))
+    expect(small[0]?.stdout).toBe(preToolUse("allow"))
     const broken = small[payloads.indexOf("not json")]
     expect(broken?.code).toBe(1)
     expect(broken?.stderr).toStartWith("holyagent hook workflow: ")
@@ -803,7 +802,7 @@ describe("the hooks as the host runs them", () => {
       })
       expect({ code: cloud.code, stderr: cloud.stderr }).toEqual({ code: 0, stderr: "" })
       expect(addedContext(cloud.stdout)?.hookEventName).toBe("PreToolUse")
-      expect(additionalOf(cloud.stdout)).toContain("You are the root.")
+      expect(additionalOf(cloud.stdout)).toContain("# Root agent")
     } finally {
       await rm(root, { recursive: true, force: true })
       await rm(markers, { recursive: true, force: true })

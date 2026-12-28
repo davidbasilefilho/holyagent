@@ -9,8 +9,7 @@ const OTHER_HOST_CONTROLS =
   /Workflow|subagent_workflow|SendMessage|Agent tool|holyagent_|codemode|\bFFF\b|\bPi\b|\bT3\b|SessionStart|Stop reminder|PreToolUse|HOLYAGENT_PI_ROOT|wait_for_agents|get_subagent_result|TaskCreate|TodoWrite|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bagent\(|\bpipeline\(|first-pass|agent-device|reviewer without a shell|Without a shell, review/
 
 test("no Codex text offers a control only another host has", () => {
-  // The root only says that `status` prints the rules of a T3 Code thread, and holds none of them.
-  expect(CODEX_ROOT_TEXT.replace("In a T3 Code thread it", "")).not.toMatch(OTHER_HOST_CONTROLS)
+  expect(CODEX_ROOT_TEXT).not.toMatch(OTHER_HOST_CONTROLS)
   for (const { path, content } of codexRoleFiles())
     expect(content, path).not.toMatch(OTHER_HOST_CONTROLS)
 })
@@ -26,9 +25,9 @@ test("a reader's or inspector's developer_instructions says it inspects and repo
     ]),
   )
   for (const { name, kind } of BASE_AGENTS) {
-    // It stands in the opening line. A writer edits inside its ownership paths, so it is not its.
-    const [opening = ""] = (instructions.get(`agents/holyagent-${name}.toml`) ?? "").split("\n")
-    expect(opening.includes(rule), name).toBe(kind === "reader" || kind === "inspector")
+    // A writer edits inside its ownership paths, so it is not its.
+    const text = instructions.get(`agents/holyagent-${name}.toml`) ?? ""
+    expect(text.includes(rule), name).toBe(kind === "reader" || kind === "inspector")
   }
 })
 

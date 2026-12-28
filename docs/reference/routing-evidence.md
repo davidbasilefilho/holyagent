@@ -144,7 +144,7 @@ Claude Code sets a model and an effort for each tier, and a role takes those of 
 
 <!-- generated:efforts end -->
 
-`Reviewer.audit` is on light, because the requirement R-ROUTE sends read-only checks against requirements there. `Reviewer.security` is on heavy, because a miss costs the most. Otherwise the root picks heavy for work that is open-ended, where a miss is costly or where an attempt fell short.
+`Reviewer.audit` is on light, because read-only checks against stated requirements are bounded work. `Reviewer.security` is on heavy, because a miss costs the most. Otherwise the root picks heavy for work that is open-ended, where a miss is costly or where an attempt fell short.
 
 ### The root's effort
 

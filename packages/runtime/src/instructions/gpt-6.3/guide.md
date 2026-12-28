@@ -1,6 +1,6 @@
 # Prompting guide: GPT-6.3
 
-GPT-6.3 Astra has no instruction text of its own. Codex and Pi load the [GPT-6.2 set](../gpt-6.2/guide.md) for it, because OpenAI says GPT-6.3 Astra keeps the GPT-6.2 prompt, tools and reasoning effort. This folder holds the guide alone; the mirror and coverage tests skip a family that `families.ts` does not list. List the family, scaffold it, translate it and cover its ids only when an evaluation on the same tasks shows the GPT-6.2 text doing worse on GPT-6.3 Astra. Until then, translate the requirements for the GPT-6.2 family and use the points below as further input.
+GPT-6.3 Astra has no family of its own. Codex and Pi load the [GPT-6.2 family](../gpt-6.2/guide.md) for it, because OpenAI says GPT-6.3 Astra keeps the GPT-6.2 prompt, tools and reasoning effort. This folder holds the guide alone. List the family in `families.ts` only when an evaluation on the same tasks shows GPT-6.3 Astra needs a text that differs from the GPT-6.2 one. Until then, use the points below as further input to that family.
 
 Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writing guidance. A source is a page and a section heading, since the page gives no anchors. A point marked inference is the reader's conclusion and not OpenAI's statement.
 
@@ -24,10 +24,9 @@ The URL of P1 without its `/gpt-6.3-astra` segment serves the same page. The seg
 
 ## Applying the points
 
-- A requirement outranks a point of this guide. R-TASKLIST and R-ACK keep progress narration out of replies, so N5 informs a skill that says when an update is due, and the host sets any interval.
 - N2 is the removal rule: a GPT-6.2 file shrinks one broad instruction at a time, judged on the same tasks, and the conventions, design requirements and output formats stay.
 - A limit, a conflict-avoidance rule or a repeated warning is phrased as the habit that gives the result, at the point of action and once; most rules carry no such risk and stay plain. This is an inference from N2 (broad instructions are removed, not repeated) and the maintainer's observation, not an OpenAI statement.
-- Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE). It is HolyAgent's own rule.
+- Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it. It is HolyAgent's own rule.
 
 ## Gaps
 

@@ -6,7 +6,7 @@ Pi has [a longer page](../pi/t3-code.md), because T3 Code is where HolyAgent run
 
 ## The rules
 
-One text settles each point: `packages/runtime/src/instructions/t3-code.md`. Claude Code, Codex and `agy` get it with a few passages in their own words (`t3-code.ts` beside it). Pi came first and does some things differently.
+One text settles each point: `packages/runtime/src/instructions/t3-code.md`. Claude Code, Codex and `agy` get it whole. Pi came first and does some things differently.
 
 | Rule                                                                                                                                                                                                                                         | Claude Code                                                | Codex                                                                                              | `agy`                                                      | Pi                                                                                                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |

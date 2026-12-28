@@ -1,2 +1,0 @@
-- Never bypass hooks or signing in any way (`--no-verify`, `--no-gpg-sign` and `-c commit.gpgsign=false` included) unless the user asks, because they carry the repository's checks.
-- Amend only your own unpushed commit; never `rebase -i`, `reset --hard` or change a published or another author's commit in any way, amending included, without the user's approval, since others build on that history.

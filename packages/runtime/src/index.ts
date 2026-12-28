@@ -16,7 +16,6 @@ export * from "@holyagent/core/domain/project.ts"
 export * from "@holyagent/core/domain/route.ts"
 export * from "@holyagent/core/domain/slug.ts"
 export * from "@holyagent/core/domain/specialists.ts"
-export * from "./instructions/coverage.ts"
 export * from "./instructions/families.ts"
 export * from "./pi/index.ts"
 export * from "@holyagent/core/state/errors.ts"
@@ -25,7 +24,7 @@ export * from "@holyagent/core/state/local.ts"
 export * from "@holyagent/core/state/store.ts"
 
 // What `hook session-start` builds its context from, for a host that does not run the Claude hook:
-// the status and reconcile result, the core of the root rules, and the context builders.
+// the status and reconcile result, the root text, and the context builders.
 export { RESUMED, requirementsOf } from "./cli/hook.ts"
 export { resumeOf, statusOf } from "./cli/overview.ts"
 export {
@@ -35,12 +34,11 @@ export {
   type IntentRequirements,
   legacyContext,
   ROOT_TAKEOVER,
-  SESSION_REMINDER,
+  ROOT_TEXT,
   sessionContext,
 } from "./cli/sessioncontext.ts"
-export { ROOT_CORE } from "./instructions/claude-5.6/root-core.ts"
 
-// What the Pi extension builds its session context from: the roles, the Kimi core of the root rules
+// What the Pi extension builds its session context from: the roles, the root text
 // and the context builder that mirrors `hook session-start`.
 export * from "./hooks/pi-context.ts"
 
