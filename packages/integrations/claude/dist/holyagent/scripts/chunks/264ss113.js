@@ -178,7 +178,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./7b63rqwr.js";
+} from "./edhws5ty.js";
 import {
   Text,
   Revision,
@@ -197,6 +197,7 @@ import {
   T3_DRIVERS,
   driverOf,
   T3_MODELS,
+  T3_OTHER_MODELS,
   t3Target,
   CLAUDE_WORDS,
   PI_WORDS,
@@ -212,7 +213,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./zxvyqyt7.js";
+} from "./epmsdz1j.js";
 import {
   PROVIDERS2,
   providerProfile,
@@ -226,7 +227,7 @@ import {
   looksLikeAgent,
   inCloudSession,
   parseIdent
-} from "./z0q6qdqv.js";
+} from "./45a2ttxy.js";
 import {
   parseToml,
   readTextPrefix,
@@ -274,7 +275,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./rx9fmspj.js";
+} from "./wfn8pyn3.js";
 import {
   SetupFailure,
   errorMessage
@@ -292,12 +293,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./av0thrhn.js";
+} from "./sy6wzpbt.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./nw7vvhnk.js";
+} from "./q0ehvbyt.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -306,7 +307,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./gc6ky0da.js";
+} from "./qb5rag25.js";
 import {
   HARNESSES,
   harnessOf,
@@ -1754,6 +1755,8 @@ var HOUR_MS = 60 * 60 * 1000;
 var DAY_MS2 = 24 * HOUR_MS;
 var NEAR = 20;
 var SPENT = 5;
+var NEAR_SMALL = 60;
+var SPENT_SMALL = 30;
 var AHEAD = -10;
 var PERIOD = /^(?:session|hours?|hourly|days?|daily|weeks?|weekly|months?|monthly|plan|usage|limit|quota|h|d)$/;
 var periodMs = ({ windowDurationMins, kind, label }) => {
@@ -1772,16 +1775,19 @@ var periodMs = ({ windowDurationMins, kind, label }) => {
     return HOUR_MS;
   return;
 };
+var FAMILY = /^(?:claude|fable|gemini|glm|gpt|haiku|kimi|minimax|opus|sonnet)$/;
 var counts = (window, model) => {
   const slug = model?.toLowerCase() ?? "";
   if (window.modelIds !== undefined)
     return window.modelIds.includes(model ?? "");
   if (window.providerIds !== undefined)
     return window.providerIds.includes(slug.split("/", 1)[0] ?? "");
-  const named = (window.label.toLowerCase().match(/[a-z]+/g) ?? []).filter((word) => !PERIOD.test(word));
+  const words = (text = "") => text.toLowerCase().match(/[a-z]+/g) ?? [];
+  const labelled = words(window.label).filter((word) => !PERIOD.test(word));
+  const named = labelled.length === 0 ? words(window.id).filter((word) => FAMILY.test(word)) : labelled;
   return named.length === 0 || named.some((word) => slug.includes(word));
 };
-var roomOf = ({ limits }, model, now) => {
+var roomOf = ({ limits }, model, now, share) => {
   const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt);
   const measured = limits === undefined || !(age < FRESH_MS) ? [] : limits.windows.filter((window) => counts(window, model)).filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime()).map((window) => {
     const { label, usedPercent, resetsAt } = window;
@@ -1804,12 +1810,14 @@ var roomOf = ({ limits }, model, now) => {
   const left = Math.min(...measured.map((window) => window.left));
   const paces = measured.flatMap(({ paceRaw }) => paceRaw === undefined ? [] : [paceRaw]);
   const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0;
+  const near = Math.min(NEAR_SMALL, NEAR / share);
+  const spent = Math.min(SPENT_SMALL, SPENT / share);
   return {
     left,
     ...pace === undefined ? {} : { pace },
     cutsWork: measured.some(({ short, paceRaw }) => short && (paceRaw ?? 0) < AHEAD),
     limits: measured.map(({ paceRaw: _paceRaw, short: _short, ...limit }) => limit),
-    use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none"
+    use: left >= near ? "any" : left >= spent ? "small" : "none"
   };
 };
 var hostOf = (driver) => Object.keys(T3_DRIVERS).find((host) => T3_DRIVERS[host] === driver);
@@ -1818,8 +1826,10 @@ var rankOf = (role, key) => {
   const place = order.indexOf(key);
   return place === -1 ? order.length : place;
 };
-var t3Places = (providers, role, piModels, now) => {
+var t3Places = (providers, role, piModels, now, plans) => {
   const tier = routeFor(role).tier;
+  const largest = Math.max(...Object.values(plans));
+  const shareOf = (name, plan = name) => (plans[name] ?? plans[plan] ?? largest) / largest || 1;
   return providers.flatMap((provider) => {
     const { driver, instanceId } = provider;
     const several = providers.filter((other) => other.driver === driver).length > 1;
@@ -1842,26 +1852,47 @@ var t3Places = (providers, role, piModels, now) => {
               options: { thinking: route.thinking }
             },
             rank: rankOf(role, id),
-            ...roomOf(provider, model, now)
+            share: shareOf(`${name}/${PROVIDERS2[id].id}`),
+            ...roomOf(provider, model, now, shareOf(`${name}/${PROVIDERS2[id].id}`))
           }
         ] : [];
       });
     const model = known === "claude" || known === "agy" ? T3_MODELS[known][tier] : undefined;
+    const place = {
+      name,
+      host: known ?? "pi",
+      driver,
+      target: known === undefined ? { driverKind: driver, ...account } : account,
+      rank: rankOf(role, known === "codex" ? "openai-codex" : known ?? ""),
+      share: shareOf(name),
+      ...roomOf(provider, model, now, shareOf(name))
+    };
+    const others = known === undefined ? [] : T3_OTHER_MODELS[known]?.[tier] ?? [];
     return [
-      {
-        name,
-        host: known ?? "pi",
-        driver,
-        target: known === undefined ? { driverKind: driver, ...account } : account,
-        rank: rankOf(role, known === "codex" ? "openai-codex" : known ?? ""),
-        ...roomOf(provider, model, now)
-      }
+      place,
+      ...others.flatMap(({ family, model: other }) => {
+        const apart = provider.limits?.windows.some((window) => counts(window, other) && !counts(window, model));
+        const otherName = `${name}/${family}`;
+        return apart === true ? [
+          {
+            ...place,
+            name: otherName,
+            target: { ...account, model: other },
+            rank: place.rank + 0.5,
+            share: shareOf(otherName, name),
+            ...roomOf(provider, other, now, shareOf(otherName, name))
+          }
+        ] : [];
+      })
     ];
   });
 };
 var recommendedPlace = (places, role, own) => {
   const light = routeFor(role).tier === "light";
-  const paceScore = ({ left, pace }) => pace ?? (left === undefined ? 0 : left - 50);
+  const paceScore = ({ left, pace, share }) => {
+    const score = pace ?? (left === undefined ? 0 : left - 50);
+    return score > 0 ? score * share : score;
+  };
   const ahead = (place) => place.left !== undefined && paceScore(place) < AHEAD;
   const unsure = ({ left, driver }) => Number(left === undefined && driver !== own);
   const bucket = ({ left, use, driver }) => {
@@ -5186,6 +5217,7 @@ var Cached = fromJsonString(Struct({
   usageLimits: Struct({
     checkedAt: String2,
     windows: ArraySchema(Struct({
+      id: optionalKey(String2),
       label: String2,
       usedPercent: Finite,
       resetsAt: optionalKey(String2),
@@ -7007,7 +7039,10 @@ var dispatch = (context, input) => gen(function* () {
     })) : request.roleTask;
     const providers = inThread && roleTask !== undefined ? yield* readyForSpecialists(yield* t3Providers(context.env), routeFor(roleTask), context.env) : [];
     const piModels = context.signedInPiModels !== undefined && providers.some(({ driver }) => driver === driverOf("pi")) ? yield* context.signedInPiModels : [];
-    const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at));
+    const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at), providers.length < 2 ? {} : yield* loadConfig({
+      projectDirectories: [stateDirectory(root)],
+      env: context.env
+    }).pipe(map3(({ t3 }) => t3.plans), orElseSucceed(() => ({}))));
     const { launchHost, place, reason } = yield* launchPlace(context, places, roleTask, request.provider);
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir3()))));
     const asked = "workTree" in request ? request.workTree : undefined;
@@ -10982,7 +11017,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join35 } from "path";
 
-var loadSettings = () => promise(() => import("./js8bv0qw.js"));
+var loadSettings = () => promise(() => import("./1k2evavk.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -11238,7 +11273,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./n5w5sscv.js"));
+var setupCommands = () => promise(() => import("./yjw4wh1g.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

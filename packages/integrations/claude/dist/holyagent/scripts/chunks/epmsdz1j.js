@@ -64,6 +64,12 @@ var T3_MODELS = {
   },
   agy: { light: "gemini-helium", default: "gemini-helium", heavy: "gemini-4-neon" }
 };
+var T3_OTHER_MODELS = {
+  agy: {
+    default: [{ family: "claude", model: "claude-opus-5-5" }],
+    heavy: [{ family: "claude", model: "claude-opus-5-5" }]
+  }
+};
 var t3Target = (host, caller, tier, profile = {}) => {
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
   const options = host === "claude" ? { effort: TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
@@ -2188,4 +2194,4 @@ var hostInstructions = (host, name) => {
   return text;
 };
 
-export { DEFAULT_CONFIG, PI_WORKFLOW_AGENT_PREFIX, directiveFor, inT3Thread, isT3Child, t3ChildThread, recordsLine, t3DispatchedTask, T3_DRIVERS, driverOf, T3_MODELS, t3Target, specialistDenial, AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, wordsFor, pinsAgents, launchedAgent, pathProblem, WHOLE_TREE, ownershipProblem, OwnershipPath, OwnershipPathInput, pathsOverlap, firstOverlap, toPosix, fromGitPath, hostInstructions };
+export { DEFAULT_CONFIG, PI_WORKFLOW_AGENT_PREFIX, directiveFor, inT3Thread, isT3Child, t3ChildThread, recordsLine, t3DispatchedTask, T3_DRIVERS, driverOf, T3_MODELS, T3_OTHER_MODELS, t3Target, specialistDenial, AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, wordsFor, pinsAgents, launchedAgent, pathProblem, WHOLE_TREE, ownershipProblem, OwnershipPath, OwnershipPathInput, pathsOverlap, firstOverlap, toPosix, fromGitPath, hostInstructions };

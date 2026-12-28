@@ -14161,7 +14161,7 @@ var init_sync_interval = __esm(() => {
   SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
 });
 
-var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, T3Settings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
   thinking: optionalKey2(Thinking)
@@ -14207,6 +14207,9 @@ var init_schema = __esm(() => {
   });
   IntentSettings = Struct({
     requireShip: defaulted(Boolean3, false)
+  });
+  T3Settings = Struct({
+    plans: defaulted(Record(String6, Finite.check(isGreaterThan2(0))), {})
   });
   CouncilMember = Struct({
     integration: Literals(COUNCIL_INTEGRATIONS),
@@ -14352,6 +14355,7 @@ var init_schema = __esm(() => {
     vcs: defaulted(VcsSettings, {}),
     intents: defaulted(IntentSettings, {}),
     council: defaulted(CouncilSettings, {}),
+    t3: defaulted(T3Settings, {}),
     telemetry: defaulted(TelemetrySettings, {}),
     pi: PiSection,
     claude: ClaudeSection,
@@ -14435,7 +14439,8 @@ var init_load = __esm(() => {
     ["claude", "enable"],
     ["codex", "enable"],
     ["agy", "enable"],
-    ["council"]
+    ["council"],
+    ["t3"]
   ];
   JsonValue = fromJsonString2(Unknown2);
 });
@@ -14474,7 +14479,7 @@ var inT3Thread = (host, env) => Boolean(env["T3CODE_THREAD_ID"]) && (host === "c
   const task = dispatchedTask(message.replace(BEFORE_TASK, ""));
   const folder = RECORDS_LINE.exec(message)?.[1];
   return task === undefined || folder === undefined ? task : { ...task, folder };
-}, T3_DRIVERS, driverOf = (host) => host === "pi" ? "pi" : T3_DRIVERS[host], T3_MODELS, t3Target = (host, caller, tier, profile = {}) => {
+}, T3_DRIVERS, driverOf = (host) => host === "pi" ? "pi" : T3_DRIVERS[host], T3_MODELS, T3_OTHER_MODELS, t3Target = (host, caller, tier, profile = {}) => {
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
   const options = host === "claude" ? { effort: TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
   return {
@@ -14507,6 +14512,12 @@ var init_t3 = __esm(() => {
       heavy: "claude-opus-5-6"
     },
     agy: { light: "gemini-helium", default: "gemini-helium", heavy: "gemini-4-neon" }
+  };
+  T3_OTHER_MODELS = {
+    agy: {
+      default: [{ family: "claude", model: "claude-opus-5-5" }],
+      heavy: [{ family: "claude", model: "claude-opus-5-5" }]
+    }
   };
   EDIT_TOOLS = /^(?:Edit|Write|NotebookEdit|write_file|edit_file)$/;
   LAUNCH_TOOLS = /^(?:Agent|Workflow|invoke_subagent|define_subagent|run_workflow)$|(?:^|_)(?:delegate_task|create_threads|t3_thread_launch)$/;
@@ -16338,7 +16349,7 @@ var init_provider = __esm(() => {
   WEB_KIT_TOOLS = ["web_search", "web_fetch"];
 });
 
-var FRESH_MS, HOUR_MS, DAY_MS2, NEAR = 20, SPENT = 5, AHEAD = -10, PERIOD, periodMs = ({ windowDurationMins, kind, label }) => {
+var FRESH_MS, HOUR_MS, DAY_MS2, NEAR = 20, SPENT = 5, NEAR_SMALL = 60, SPENT_SMALL = 30, AHEAD = -10, PERIOD, periodMs = ({ windowDurationMins, kind, label }) => {
   if (windowDurationMins !== undefined && windowDurationMins > 0)
     return windowDurationMins * 60000;
   const text = `${kind ?? ""} ${label}`.toLowerCase();
@@ -16353,15 +16364,17 @@ var FRESH_MS, HOUR_MS, DAY_MS2, NEAR = 20, SPENT = 5, AHEAD = -10, PERIOD, perio
   if (/\b(?:hour|hourly)\b/.test(text))
     return HOUR_MS;
   return;
-}, counts = (window, model) => {
+}, FAMILY, counts = (window, model) => {
   const slug = model?.toLowerCase() ?? "";
   if (window.modelIds !== undefined)
     return window.modelIds.includes(model ?? "");
   if (window.providerIds !== undefined)
     return window.providerIds.includes(slug.split("/", 1)[0] ?? "");
-  const named = (window.label.toLowerCase().match(/[a-z]+/g) ?? []).filter((word) => !PERIOD.test(word));
+  const words = (text = "") => text.toLowerCase().match(/[a-z]+/g) ?? [];
+  const labelled = words(window.label).filter((word) => !PERIOD.test(word));
+  const named = labelled.length === 0 ? words(window.id).filter((word) => FAMILY.test(word)) : labelled;
   return named.length === 0 || named.some((word) => slug.includes(word));
-}, roomOf = ({ limits }, model, now) => {
+}, roomOf = ({ limits }, model, now, share) => {
   const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt);
   const measured = limits === undefined || !(age < FRESH_MS) ? [] : limits.windows.filter((window) => counts(window, model)).filter(({ resetsAt }) => resetsAt === undefined || Date.parse(resetsAt) > now.getTime()).map((window) => {
     const { label, usedPercent, resetsAt } = window;
@@ -16384,19 +16397,23 @@ var FRESH_MS, HOUR_MS, DAY_MS2, NEAR = 20, SPENT = 5, AHEAD = -10, PERIOD, perio
   const left = Math.min(...measured.map((window) => window.left));
   const paces = measured.flatMap(({ paceRaw }) => paceRaw === undefined ? [] : [paceRaw]);
   const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0;
+  const near = Math.min(NEAR_SMALL, NEAR / share);
+  const spent = Math.min(SPENT_SMALL, SPENT / share);
   return {
     left,
     ...pace === undefined ? {} : { pace },
     cutsWork: measured.some(({ short, paceRaw }) => short && (paceRaw ?? 0) < AHEAD),
     limits: measured.map(({ paceRaw: _paceRaw, short: _short, ...limit }) => limit),
-    use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none"
+    use: left >= near ? "any" : left >= spent ? "small" : "none"
   };
 }, hostOf = (driver) => Object.keys(T3_DRIVERS).find((host) => T3_DRIVERS[host] === driver), rankOf = (role, key) => {
   const order = ["claude", ...DOMAIN_ORDER[ROLE_DOMAIN[role]].map(({ provider }) => provider)];
   const place = order.indexOf(key);
   return place === -1 ? order.length : place;
-}, t3Places = (providers, role, piModels, now) => {
+}, t3Places = (providers, role, piModels, now, plans) => {
   const tier = routeFor(role).tier;
+  const largest = Math.max(...Object.values(plans));
+  const shareOf = (name, plan = name) => (plans[name] ?? plans[plan] ?? largest) / largest || 1;
   return providers.flatMap((provider) => {
     const { driver, instanceId } = provider;
     const several = providers.filter((other) => other.driver === driver).length > 1;
@@ -16419,25 +16436,46 @@ var FRESH_MS, HOUR_MS, DAY_MS2, NEAR = 20, SPENT = 5, AHEAD = -10, PERIOD, perio
               options: { thinking: route.thinking }
             },
             rank: rankOf(role, id),
-            ...roomOf(provider, model, now)
+            share: shareOf(`${name}/${PROVIDERS[id].id}`),
+            ...roomOf(provider, model, now, shareOf(`${name}/${PROVIDERS[id].id}`))
           }
         ] : [];
       });
     const model = known === "claude" || known === "agy" ? T3_MODELS[known][tier] : undefined;
+    const place = {
+      name,
+      host: known ?? "pi",
+      driver,
+      target: known === undefined ? { driverKind: driver, ...account } : account,
+      rank: rankOf(role, known === "codex" ? "openai-codex" : known ?? ""),
+      share: shareOf(name),
+      ...roomOf(provider, model, now, shareOf(name))
+    };
+    const others = known === undefined ? [] : T3_OTHER_MODELS[known]?.[tier] ?? [];
     return [
-      {
-        name,
-        host: known ?? "pi",
-        driver,
-        target: known === undefined ? { driverKind: driver, ...account } : account,
-        rank: rankOf(role, known === "codex" ? "openai-codex" : known ?? ""),
-        ...roomOf(provider, model, now)
-      }
+      place,
+      ...others.flatMap(({ family, model: other }) => {
+        const apart = provider.limits?.windows.some((window) => counts(window, other) && !counts(window, model));
+        const otherName = `${name}/${family}`;
+        return apart === true ? [
+          {
+            ...place,
+            name: otherName,
+            target: { ...account, model: other },
+            rank: place.rank + 0.5,
+            share: shareOf(otherName, name),
+            ...roomOf(provider, other, now, shareOf(otherName, name))
+          }
+        ] : [];
+      })
     ];
   });
 }, recommendedPlace = (places, role, own) => {
   const light = routeFor(role).tier === "light";
-  const paceScore = ({ left, pace }) => pace ?? (left === undefined ? 0 : left - 50);
+  const paceScore = ({ left, pace, share }) => {
+    const score = pace ?? (left === undefined ? 0 : left - 50);
+    return score > 0 ? score * share : score;
+  };
   const ahead = (place) => place.left !== undefined && paceScore(place) < AHEAD;
   const unsure = ({ left, driver }) => Number(left === undefined && driver !== own);
   const bucket = ({ left, use, driver }) => {
@@ -16463,6 +16501,7 @@ var init_t3_room = __esm(() => {
   HOUR_MS = 60 * 60 * 1000;
   DAY_MS2 = 24 * HOUR_MS;
   PERIOD = /^(?:session|hours?|hourly|days?|daily|weeks?|weekly|months?|monthly|plan|usage|limit|quota|h|d)$/;
+  FAMILY = /^(?:claude|fable|gemini|glm|gpt|haiku|kimi|minimax|opus|sonnet)$/;
 });
 
 import { createHash as createHash2 } from "crypto";
@@ -22748,6 +22787,7 @@ var init_t3_providers = __esm(() => {
     usageLimits: Struct({
       checkedAt: String6,
       windows: ArraySchema(Struct({
+        id: optionalKey2(String6),
         label: String6,
         usedPercent: Finite,
         resetsAt: optionalKey2(String6),
@@ -25876,7 +25916,10 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
     })) : request.roleTask;
     const providers = inThread && roleTask !== undefined ? yield* readyForSpecialists(yield* t3Providers(context.env), routeFor(roleTask), context.env) : [];
     const piModels = context.signedInPiModels !== undefined && providers.some(({ driver }) => driver === driverOf("pi")) ? yield* context.signedInPiModels : [];
-    const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at));
+    const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at), providers.length < 2 ? {} : yield* loadConfig({
+      projectDirectories: [stateDirectory(root)],
+      env: context.env
+    }).pipe(map5(({ t3 }) => t3.plans), orElseSucceed2(() => ({}))));
     const { launchHost, place, reason } = yield* launchPlace(context, places, roleTask, request.provider);
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir4()))));
     const asked = "workTree" in request ? request.workTree : undefined;
@@ -45960,6 +46003,10 @@ var init_settings6 = __esm(() => {
     [
       "council.members",
       'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three, except that Pi takes delegate only when its entry names it, since Pi has no sandbox), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role'
+    ],
+    [
+      "t3.plans",
+      'What each of your plans costs a month, as JSON by provider ({"claude": 100, "agy": 20}), so that a dispatch in T3 Code knows that 50% of a small plan is less than 50% of a large one; with fewer than two prices every plan counts as the same size'
     ],
     [
       "claude.enable",
