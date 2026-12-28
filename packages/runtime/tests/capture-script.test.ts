@@ -123,6 +123,8 @@ describe.skipIf(!browserAvailable)("the capture script of the gui design skill",
         document.querySelector("p").textContent = new Date().getHours() < 6 ? "Night" : "Day"
       </script>`,
     )
+    // `bun test` keeps its own clock in UTC, and the browser it starts has to read the same one.
+    process.env["TZ"] = "UTC"
     const { capture } = await import(SCRIPT)
     const look = await capture({
       browser: await launch(),

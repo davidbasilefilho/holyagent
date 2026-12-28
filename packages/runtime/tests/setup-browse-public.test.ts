@@ -362,7 +362,8 @@ describe("public setup's OpenCode Browse choice", () => {
       ])
       expect(opened).toEqual([
         [
-          helium,
+          // A system install of Helium is found before the one on PATH.
+          expect.stringMatching(/\/helium(-browser)?$/),
           ["https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg"],
         ],
       ])
