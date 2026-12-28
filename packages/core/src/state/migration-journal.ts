@@ -272,8 +272,9 @@ const windowsAclProblem = async (
           ...(options.create === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_CREATE: "1" }),
         },
         windowsHide: true,
-        // Cold Windows PowerShell startup can exceed five seconds on a loaded host.
-        timeout: 15_000,
+        // Only a hung PowerShell should stop here: on a loaded host its cold start alone has passed
+        // 15 seconds, and stopping it fails a command that had nothing wrong.
+        timeout: 60_000,
       },
     )
     const result = stdout.trim()
