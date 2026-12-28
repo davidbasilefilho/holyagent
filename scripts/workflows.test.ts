@@ -564,7 +564,7 @@ describe("reconcile.yml", () => {
       push: { branches: ["main", "dev", "next"] },
       workflow_dispatch: null,
     })
-    expect(Object.keys(workflow.jobs)).toEqual(["start-on-dev", "reconcile"])
+    expect(Object.keys(workflow.jobs)).toEqual(["start-on-dev", "reconcile", "build", "push"])
     const start = workflow.jobs["start-on-dev"]
     expect(start?.permissions).toEqual({ actions: "write", contents: "read" })
     expect(start?.if).toContain("github.ref == 'refs/heads/next'")
@@ -630,6 +630,21 @@ describe("reconcile.yml", () => {
       "Hand the version on dev to next once the one there is released",
     ])
     expect(read(file)).not.toContain("skip-token-revoke")
+  })
+
+  test("builds a pull request's code in a job with no secret, and only the push job gets the App token", () => {
+    const { build, push } = workflow.jobs
+    expect(build?.environment).toBeUndefined()
+    expect(build?.permissions).toEqual({ contents: "read" })
+    expect(JSON.stringify(build)).not.toMatch(/secrets\.|app-token/)
+    expect(push?.environment).toBe("reconcile")
+    expect(push?.steps.every(({ run }) => run === undefined)).toBe(true)
+    // One commit of the action in the three jobs, so they agree on what they hand over.
+    const pins = Object.values(workflow.jobs).flatMap(({ steps }) =>
+      steps.flatMap(({ uses }) => (uses?.includes("/squash-reconcile@") ? [uses] : [])),
+    )
+    expect(pins).toHaveLength(3)
+    expect(new Set(pins).size).toBe(1)
   })
 
   test("gives the token to the reconcile action and the moves around it, and the action knows next as the branch that closes a version", () => {
