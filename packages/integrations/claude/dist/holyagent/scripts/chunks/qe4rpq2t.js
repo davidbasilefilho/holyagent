@@ -12,7 +12,7 @@ import"./nf2mydy2.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./mxx4tf4h.js";
+} from "./5feec5rk.js";
 import {
   fillPackageRoot
 } from "./1e7xx47j.js";

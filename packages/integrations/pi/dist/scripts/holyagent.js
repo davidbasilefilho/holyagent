@@ -46706,11 +46706,11 @@ A visual inside a thread deserves the same finish, character, and care as a prod
 
 The visual and the text beside it form one answer, each carrying what it does best. Let the visual carry the figures and comparison while the text states the conclusion, what changes how to read the visual, and what the person would not see in it. Include a table only for values they need to look up that the visual omits, and keep from the method only what would change their conclusion.
 
-Pair this skill with \`common-design\` whenever the visual includes interactive controls or multiple states.
+Inside a T3 Code thread, this skill\u2014paired with \`common-design\` whenever there are interactive controls or multiple states\u2014sets the look, color, and composition. Any other charting or data-visualization skill serves only to pick chart forms or check data and color accuracy, never to override the finish, palette, or layout here.
 
 ## Match the form to the relationship
 
-Choose the form that expresses each relationship directly:
+Choose the form that expresses each relationship directly, and vary forms across a multi-part analysis so each section takes the shape its data calls for rather than repeating the same chart down the page:
 
 - Order or process \u2192 a single clear axis
 - Quantities \u2192 lengths on a shared scale
@@ -46723,8 +46723,8 @@ Choose the form that expresses each relationship directly:
 
 ## Frame, themes, and typography
 
-- Design for both thread widths without shrinking or horizontal scrolling: desktop around 728 px wide (~712 px inside 8 px insets, ~600 px tall visible whole) and phone around 360 px wide (~344 px inside 8 px insets, ~800 px tall visible whole). Reflow cleanly for phone width.
-- Build clear structure with the theme CSS variables listed in \`html_render\`'s description (such as \`--foreground\`, \`--font-mono\`, and \`color-mix\` tints). Give distinct groups subtle tinted surfaces, quiet hairlines, and generous breathing room so sections separate naturally. Show the full range behind every measure so empty space informs too, keep reference lines subtle so they guide without shouting, place legends cleanly beside their heading, and mix status colors toward \`--foreground\` in light theme where needed to hold contrast.
+- Design for both thread widths without shrinking or horizontal scrolling: desktop around 728 px wide (~712 px inside 8 px insets, ~600 px tall visible whole) and phone around 360 px wide (~344 px inside 8 px insets, ~800 px tall visible whole). Keep a small question small, and bring a multi-part analysis together into one composition that opens with the essentials visible on the first screen\u2014grouping separate subjects behind tabs or view controls, pairing compact related views side by side on desktop, and reflowing cleanly for phone width.
+- Build clear structure and color with the theme CSS variables listed in \`html_render\`'s description (such as \`--foreground\`, \`--font-mono\`, \`color-mix\` tints, and the full \`--chart-1\` through \`--chart-6\` palette). Give distinct regions subtle tinted surfaces, quiet hairlines, and generous breathing room so the eye moves through the page with rhythm. Show the full range behind every measure so empty space informs too, keep reference lines subtle so they guide without shouting, place legends cleanly beside their heading, and mix status colors toward \`--foreground\` in light theme where needed to hold contrast.
 - Create clear hierarchy in size, weight, and tone across three levels: the main answer leads in size and weight, primary labels and figures read crisp and solid (using \`--font-mono\` with aligned columns for numbers and technical identifiers), and secondary figures, captions, and footnotes step back into a smaller, quieter tone. Keep text at least 4.5:1 and graphical marks at least 3:1 (including quiet labels and reference lines), and honor reduced motion.
 
 ## Preview before showing
