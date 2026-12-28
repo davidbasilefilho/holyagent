@@ -74,8 +74,8 @@ const returnBranch = (start: string | undefined) =>
  * The notice for a claude.ai cloud session whose primary checkout (the main work tree, not a linked
  * one) is on a detached HEAD or on a named branch other than the one it started on, or undefined
  * for every other case, a local session and any git failure included. The session panel shows that
- * checkout against the assigned branch, so commits there show a stray diff and offer a bogus PR;
- * the notice says so and how to switch back. It only informs and blocks nothing.
+ * checkout against the assigned branch, so commits there show a stray diff and offer a bogus PR.
+ * The notice only informs and blocks nothing.
  */
 export const cloudCheckoutNotice = (
   call: Pick<Call, "env" | "vcs">,
@@ -98,8 +98,6 @@ export const cloudCheckoutNotice = (
         if (current !== undefined && (start === undefined || current === start)) return undefined
         const branch = yield* returnBranch(start)
         if (current === branch) return undefined
-        const moved =
-          current === undefined ? "is on a detached HEAD" : "moved off the branch it started on"
-        return `The primary checkout of this cloud session ${moved}, so the session panel shows its diff against the assigned branch as a stray change and offers a PR for it. Return it with \`git switch ${branch}\`, and do work and review checkouts in a git worktree.`
+        return `Primary checkout moved off ${branch}; return it there and use a linked worktree for work.`
       }).pipe(Effect.provide(call.vcs))
     : Effect.succeed(undefined)

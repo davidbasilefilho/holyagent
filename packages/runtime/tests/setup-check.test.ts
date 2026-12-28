@@ -6,7 +6,7 @@ import { delimiter, dirname, join } from "node:path"
 import { setupNotice } from "@holyagent/core/setup/check.ts"
 import { PLUGIN_VERSION_FILE } from "@holyagent/core/setup/plugin-copy.ts"
 import { recordCompactionAnswer } from "@holyagent/core/setup/record.ts"
-import { CLOUD_SETUP_COMMAND, cloudSetupLine } from "@holyagent/core/setup/settings.ts"
+import { cloudSetupLine } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
@@ -46,7 +46,7 @@ const files = async (directory: string) =>
 describe("the setup check of the SessionStart hook", () => {
   test("names only what is missing", async () => {
     await installPrograms(home)
-    expect(await Effect.runPromise(setupNotice(env()))).toContain("(missing user settings keys)")
+    expect(await Effect.runPromise(setupNotice(env()))).toContain("missing user settings keys")
     await writeCompleteSettings(join(home, ".claude"))
     expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
   })
@@ -57,11 +57,9 @@ describe("the setup check of the SessionStart hook", () => {
     const { agent: _agent, ...rest } = (await Bun.file(file).json()) as Record<string, unknown>
     await writeFile(file, JSON.stringify(rest))
     const notice = await Effect.runPromise(setupNotice(env()))
-    expect(notice).toContain("(missing user settings keys)")
-    expect(notice).toContain("holyagent:setup skill before the user's task")
-    // The same in a cloud session, which names the environment's setup script.
+    expect(notice).toContain("missing user settings keys")
     expect(await Effect.runPromise(setupNotice(env({ CLAUDE_CODE_REMOTE: "true" })))).toContain(
-      "(missing user settings keys)",
+      "missing user settings keys",
     )
     // The project settings of the session folder hold it, as they hold the other keys.
     await mkdir(join(project, ".claude"), { recursive: true })
@@ -129,17 +127,14 @@ describe("hook session-start with the setup check", () => {
       if (cloud) await writeCloudRun(home)
     }
 
-    test("is one short line that names only the open question and the setup skill, and is gone once it is answered, whatever the answer is", async () => {
+    test("is one short line that names only the open question, and is gone once it is answered, whatever the answer is", async () => {
       await unanswered()
       const result = await sessionStart({})
       expect(result.code).toBe(0)
       const text = context(result.stdout)
       expect(text.split("\n")).toHaveLength(1)
-      expect(text).toContain("setup has open questions (telemetry)")
-      expect(text).toContain("once the user's request is done, load the holyagent:setup skill")
-      expect(text).not.toContain("setup is incomplete")
-      expect(text).not.toContain("release channel")
-      expect(text).not.toContain("environment's setup script")
+      expect(text).toContain("open questions: telemetry.")
+      expect(text).not.toContain("missing")
       for (const answer of [true, false]) {
         await answerTelemetry(home, answer)
         expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
@@ -151,7 +146,7 @@ describe("hook session-start with the setup check", () => {
       await mkdir(join(home, ".holyagent"), { recursive: true })
       const config = join(home, ".holyagent", "config.json")
       await writeFile(config, JSON.stringify({ machineName: "x", telemetry: { machineName: "a" } }))
-      expect(context((await sessionStart({})).stdout)).toContain("open questions (telemetry)")
+      expect(context((await sessionStart({})).stdout)).toContain("open questions: telemetry.")
       for (const answer of [
         { telemetry: { autosync: true } },
         { telemetry: { autosync: false } },
@@ -169,7 +164,7 @@ describe("hook session-start with the setup check", () => {
 
     test("a remote set with `telemetry remote` is a choice too: a person who set one and never wrote telemetry.enable is not asked again", async () => {
       await unanswered()
-      expect(context((await sessionStart({})).stdout)).toContain("open questions (telemetry)")
+      expect(context((await sessionStart({})).stdout)).toContain("open questions: telemetry.")
       // The hostspire case: the remote was set by the command, and no other telemetry key exists.
       const set = await Effect.runPromise(
         run(["telemetry", "remote", "https://example.com/me/holyagent-telemetry.git"], {
@@ -183,7 +178,7 @@ describe("hook session-start with the setup check", () => {
       expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
     })
 
-    test("HOLYAGENT_TELEMETRY=off is a choice, and with the Claude Code integration off the hook says only that", async () => {
+    test("HOLYAGENT_TELEMETRY=off is a choice, and with the Claude Code integration off the hook says nothing", async () => {
       await unanswered()
       expect(await sessionStart({ HOLYAGENT_TELEMETRY: "off" })).toEqual({
         stdout: "",
@@ -195,9 +190,7 @@ describe("hook session-start with the setup check", () => {
         join(home, ".holyagent", "config.json"),
         JSON.stringify({ claude: { enable: false } }),
       )
-      const text = context((await sessionStart({})).stdout)
-      expect(text).toContain("claude.enable true")
-      expect(text).not.toContain("telemetry is not chosen yet")
+      expect((await sessionStart({})).stdout).toBe("")
     })
 
     test("a registration of the background sync job that failed adds one line, until it works or the sync is off", async () => {
@@ -211,7 +204,6 @@ describe("hook session-start with the setup check", () => {
       )
       const text = context((await sessionStart({})).stdout)
       expect(text.split("\n")).toHaveLength(1)
-      expect(text).toContain("the background telemetry sync job could not be registered")
       expect(text).toContain("crontab: permission denied")
       await writeFile(config, JSON.stringify({ telemetry: { enable: true, autosync: false } }))
       expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
@@ -223,18 +215,17 @@ describe("hook session-start with the setup check", () => {
     test("joins the setup line, one line naming everything open, when both are due", async () => {
       const text = context((await sessionStart({})).stdout)
       expect(text.split("\n")).toHaveLength(1)
-      expect(text).toContain("setup is incomplete (missing ctx7, user settings keys)")
-      expect(text).toContain("Questions open: telemetry, conversation history.")
+      expect(text).toContain("missing ctx7, user settings keys")
+      expect(text).toContain("open questions: telemetry, conversation history.")
     })
 
     test("in a cloud session the release channel joins the one line, and a script line that carries the answers ends both", async () => {
       await unanswered(true)
       const text = context((await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).stdout)
       expect(text.split("\n")).toHaveLength(1)
-      expect(text).toContain("setup has open questions (telemetry, release channel)")
-      expect(text).toContain("once the user's request is done, load the holyagent:setup skill")
+      expect(text).toContain("open questions: telemetry, release channel.")
       // A local session is never asked the channel.
-      expect(context((await sessionStart({})).stdout)).not.toContain("release channel")
+      expect(context((await sessionStart({})).stdout)).toContain("open questions: telemetry.")
       // The script line, with the flags the skill saved on it, runs in a fresh container.
       const script = await Effect.runPromise(
         run(
@@ -296,7 +287,7 @@ describe("hook session-start with the setup check", () => {
     const said = async (extra: Record<string, string> = CLOUD) =>
       context((await sessionStart(extra)).stdout)
 
-    test("reports a failed run with its failed steps and loads the setup skill", async () => {
+    test("reports a failed run with its failed steps", async () => {
       await complete()
       await writeCloudRun(home, {
         version: "0.5.3",
@@ -306,13 +297,10 @@ describe("hook session-start with the setup check", () => {
       })
       const text = await said()
       expect(text.split("\n")).toHaveLength(1)
-      expect(text).toContain("the environment's cloud setup run (release 0.5.3) failed")
       expect(text).toContain("! ctx7: anonymous ctx7 library lookup failed")
-      expect(text).toContain("start a new session")
-      expect(text).toContain("Load the holyagent:setup skill before the user's task")
     })
 
-    test("reports a missing run, naming the line of the saved channel, when setup is otherwise complete", async () => {
+    test("reports a missing run when setup is otherwise complete", async () => {
       await complete()
       // The channel's own plugin entries are part of the keys, so the settings hold them too.
       await writeCompleteSettings(join(home, ".claude"), { cloud: true, channel: "0.5.0" })
@@ -320,9 +308,7 @@ describe("hook session-start with the setup check", () => {
         join(home, ".holyagent", "config.json"),
         JSON.stringify({ telemetry: { enable: true }, releaseChannel: "0.5.0" }),
       )
-      const text = await said()
-      expect(text).toContain("no record that the environment's setup script ran")
-      expect(text).toContain(cloudSetupLine("claude", "0.5.0"))
+      expect(await said()).toContain("no run of")
     })
 
     describe("the plugin the session loaded, on a channel that has one of its own", () => {
@@ -375,35 +361,33 @@ describe("hook session-start with the setup check", () => {
     test("says nothing outside a cloud session, or with the Claude Code integration off", async () => {
       await complete()
       await writeCloudRun(home, { failed: ["! ctx7: down"] })
-      expect(context((await sessionStart({})).stdout)).not.toContain("cloud setup run")
+      expect((await sessionStart({})).stdout).not.toContain("Cloud setup failed")
       await Bun.write(
         join(home, ".holyagent", "config.json"),
         JSON.stringify({ claude: { enable: false } }),
       )
-      expect(await said()).not.toContain("cloud setup run")
+      expect((await sessionStart(CLOUD)).stdout).toBe("")
     })
 
     test("treats a record it cannot read as missing, and keeps hand-written text short and plain", async () => {
       await complete()
       await Bun.write(join(home, ".holyagent", "cloud-setup.json"), "{not json")
-      expect(await said()).toContain("no record that the environment's setup script ran")
+      expect(await said()).toContain("no run of")
       await writeCloudRun(home, { failed: [`! x:\u001b[2J${"a".repeat(500)}`] })
       const text = await said()
-      expect(text).toContain("cloud setup run")
+      expect(text).toContain("Cloud setup failed")
       expect(text).not.toContain("\u001b")
       expect(text.length).toBeLessThan(600)
     })
   })
 
-  test("in a cloud session names the environment setup script when setup is incomplete, then prints nothing, and writes no file", async () => {
+  test("in a cloud session names what setup lacks, then prints nothing, and writes no file", async () => {
     await answerTelemetry(home)
     const before = [...(await files(home)), ...(await files(project))]
     const incomplete = await sessionStart({ CLAUDE_CODE_REMOTE: "true" })
     expect(incomplete.code).toBe(0)
     const text = context(incomplete.stdout)
-    expect(text).toContain("setup is incomplete")
-    expect(text).toContain(CLOUD_SETUP_COMMAND)
-    expect(text).toContain("takes effect from the next new session")
+    expect(text).toContain("missing ctx7, user settings keys")
     expect(await sessionStart({})).toMatchObject({ code: 0 })
     expect([...(await files(home)), ...(await files(project))]).toEqual(before)
     // What the environment script writes (no plugin entries) completes setup there.
@@ -429,10 +413,10 @@ describe("hook session-start with the setup check", () => {
     >
     await writeFile(file, JSON.stringify(rest))
     const text = context((await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).stdout)
-    expect(text.split("compacts at the model's default window")).toHaveLength(2)
+    expect(text.split("no compaction window is set")).toHaveLength(2)
     expect(text.split("\n")).toHaveLength(1)
     // The same session folder and settings outside a cloud session: the incomplete line only.
-    expect(context((await sessionStart({})).stdout)).not.toContain("default window")
+    expect(context((await sessionStart({})).stdout)).not.toContain("no compaction window")
     await writeFile(file, JSON.stringify({ ...rest, autoCompactWindow: 400000 }))
     expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
       stdout: "",
@@ -452,12 +436,12 @@ describe("hook session-start with the setup check", () => {
     expect(created.code).toBe(0)
     for (const agent of ["holyagent", "general-purpose"]) {
       const text = context((await sessionStart({}, agent)).stdout)
-      expect(text).toContain("holyagent:setup skill")
+      expect(text).toContain("holyagent setup needed")
       expect(text).toContain("Ship it")
       expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     }
     await completeSetup(home)
-    expect(context((await sessionStart({})).stdout)).not.toContain("holyagent:setup skill")
+    expect(context((await sessionStart({})).stdout)).not.toContain("holyagent setup needed")
   })
 })
 
@@ -496,11 +480,11 @@ describe("the compaction line of the SessionStart hook", () => {
     async (_name, extra) => {
       await complete(extra)
       const notice = await Effect.runPromise(setupNotice(env()))
-      expect(notice).toStartWith("holyagent: compaction:")
+      expect(notice).toStartWith("holyagent setup needed: compaction:")
       expect(notice).toContain("/autocompact auto all")
       expect(notice).not.toContain("\n")
       expect(notice).toContain("--compaction keep")
-      expect(notice).not.toContain("setup is incomplete")
+      expect(notice).not.toContain("missing")
     },
   )
 

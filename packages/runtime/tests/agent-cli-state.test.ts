@@ -227,7 +227,6 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       /skills\/(babysit-(ci|pr)|ci-watch|hillclimb-iteration)\//,
     )
     expect(archiveBytes.includes("skills/instruction-writing/SKILL.md")).toBe(true)
-    expect(archiveBytes.includes("Your final pass decides visual acceptance")).toBe(true)
     expect(toon(await agentCli(...cloud, ...cloudOutput), 4)).toMatchObject({
       error: { tag: "CodexCloudExportFailure", code: 4 },
     })

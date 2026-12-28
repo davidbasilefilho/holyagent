@@ -619,7 +619,7 @@ Pi gets the same root, the ten specialists and the skills, as a Pi package ([com
 
 **Start working.** In T3 Code, enable the Pi provider (setup does that), start a thread on it and set its access mode to Full access. In Supervised and Auto-accept edits, HolyAgent warns you, because every tool call would ask for approval, those of background specialists included ([why](../pi/t3-code.md#full-access-is-required)). If the provider is not signed in, or does not list a model you need, your first prompt shows a one-line notice with the fix.
 
-**Who is the root.** The extension's `--holyagent-role` flag defaults to `root`. `--holyagent-role session` gives a session the core rules without making it the root. Specialists always run as `specialist` ([the extension](../pi/extensions.md#the-extension-entry)). The root can edit files for direct work; web and computer tools belong to the specialists that need them.
+**Who is the root.** The extension's `--holyagent-role` flag defaults to `root`. `--holyagent-role session` gives a session the root's text without making it the root. Specialists always run as `specialist` ([the extension](../pi/extensions.md#the-extension-entry)). The root can edit files for direct work; web and computer tools belong to the specialists that need them.
 
 **Configure it.** `.holyagent/config.json` in the project and `~/.holyagent/config.json` for you set each role's model and the features that load ([keys and defaults](../pi/configuration.md#keys-and-defaults)). `"pi": { "enable": false }` turns the integration off. Update the package with `pi update --extensions` and remove it with `pi remove` ([Pi's own instructions](../pi/installation.md#official-instructions)).
 

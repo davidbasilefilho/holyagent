@@ -78,10 +78,6 @@ const CLOUD_PLUGIN_PATHS: ReadonlySet<string> = new Set([
   `enabledPlugins.${SYNCED_PLUGIN_ID}`,
 ])
 
-/** The command of the cloud setup line, which a notice that names the line always carries. */
-const cloudSetupCommand = (harness: "claude" | "codex"): string =>
-  `setup ${harness} --cloud --non-interactive`
-
 /**
  * The line a cloud environment runs as its setup script for `harness`: it runs as root before the
  * agent starts, and the settings it writes are read by every session started afterwards. It runs
@@ -105,16 +101,7 @@ export const cloudSetupLine = (
   channel?: string,
   flags?: string,
 ): string =>
-  `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`
-
-/**
- * Whether a notice already names the Claude Code cloud setup line (see {@link cloudSetupLine}),
- * whatever channel it carries: the fix a notice or `holyagent doctor` gives. A notice that reports
- * only a compaction override or the default window does not, so the SessionStart line about a
- * missing run still has to.
- */
-export const namesCloudSetupLine = (notice: string): boolean =>
-  notice.includes(cloudSetupCommand("claude"))
+  `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} setup ${harness} --cloud --non-interactive${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`
 
 /**
  * The Claude Code cloud line with no answer saved: it runs `latest` (see {@link cloudSetupLine}).
@@ -884,14 +871,6 @@ export const compactionOverride = Effect.fn("compactionOverride")(function* (fil
       : ""
   return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`
 })
-
-/**
- * The line a SessionStart hook adds in a claude.ai cloud session that has no compaction window set:
- * the session compacts at the model's default window, which a hook cannot change once the session
- * runs (Claude Code reads the window at start), so only the environment's setup script, which runs
- * before it starts, fixes it. One line, so it joins a notice as it is.
- */
-export const CLOUD_WINDOW_NOTE = `holyagent: no compaction window is set, so this cloud session compacts at the model's default window, not HolyAgent's ${COMPACT_WINDOW} tokens. Tell the user once: running holyagent setup in the claude.ai environment's setup script fixes it from the next new session.`
 
 /** Whether the settings object sets a compaction window: top level, per model or in `env`. */
 const namesWindow = (settings: JsonObject): boolean => {

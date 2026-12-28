@@ -46,7 +46,7 @@ export const CaseSource = Schema.Struct({
   kind: Schema.Literals(SOURCE_KINDS),
   /** The failure in one line. */
   failure: Text,
-  /** The requirement id (`R-...`) whose instruction should prevent it. */
+  /** The id (`R-...`) of the instruction that should prevent it, as it was when the case was mined. */
   requirement: Schema.String.check(Schema.isPattern(/^R-[A-Z0-9]+(?:-[A-Z0-9]+)*$/)),
   /** What the agent did before the fix, as the pull request or its review recorded it. */
   observed: Text,
@@ -151,19 +151,17 @@ const settle = <A>(
 export interface CaseCheck {
   /** `true` for a case mined from history, which also carries `source.json`. */
   readonly history: boolean
-  /** The requirement ids a history case may name. */
-  readonly requirements: ReadonlySet<string>
 }
 
 /**
  * The problems of one case folder, empty when its shape holds: the case file, a prompt with a body,
  * at least one grader with a type, a scaffold that sources `lib/fixture.sh`, and no home or
- * temporary path in any file. A history case also needs a `source.json` that decodes, names a known
- * requirement id and keeps the root agent out of its settings, so every ablation arm can run it.
+ * temporary path in any file. A history case also needs a `source.json` that decodes and keeps the
+ * root agent out of its settings, so every ablation arm can run it.
  *
  * @example
  *   const problems = await Effect.runPromise(
- *     caseProblems("evals/history/bug-met-on-the-way-is-fixed", { history: true, requirements }),
+ *     caseProblems("evals/history/bug-met-on-the-way-is-fixed", { history: true }),
  *   )
  */
 export const caseProblems = (folder: string, check: CaseCheck) =>
@@ -220,9 +218,7 @@ export const caseProblems = (folder: string, check: CaseCheck) =>
       if (!names.has("source.json")) problems.push("source.json is missing")
       else {
         const text = yield* read(join(folder, "source.json"))
-        const source = yield* settle(decodeCaseSource(text), problems, "source.json")
-        if (source !== undefined && !check.requirements.has(source.requirement))
-          problems.push(`source.json names ${source.requirement}, which coverage.ts does not know`)
+        yield* settle(decodeCaseSource(text), problems, "source.json")
       }
     }
     return problems

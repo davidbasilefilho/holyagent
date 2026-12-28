@@ -1,8 +1,8 @@
 import { Data, Effect } from "effect"
 
 import { type Family, INSTRUCTIONS_ROOT } from "./families.ts"
-import { type InstructionsError, listFamily } from "./requirements.ts"
-import { SKILLS_PATH } from "./skills.ts"
+import { type InstructionsError, listFamily } from "./files.ts"
+import { SKILLS_PATH, standaloneSkillFiles } from "./skills.ts"
 
 /** A harness's output does not hold the instruction files it uses, or holds files it should not. */
 export class DistributionError extends Data.TaggedError("DistributionError")<{
@@ -39,6 +39,20 @@ export const expectedSkillFiles = (
 ): Effect.Effect<ReadonlyArray<ExpectedFile>, InstructionsError> =>
   listFamily(family, SKILLS_PATH, root, { plain: true }).pipe(
     Effect.map((files) => files.toSorted().map((skill) => ({ path: `${folder}/${skill}`, skill }))),
+  )
+
+/**
+ * The files of the standalone copies of a family's skills, placed below `folder`: those of
+ * {@link expectedSkillFiles} whose skill works without HolyAgent, less a file that has nothing left
+ * for a standalone copy.
+ */
+export const expectedStandaloneFiles = (
+  family: Family,
+  folder: string,
+  root: string = INSTRUCTIONS_ROOT,
+): Effect.Effect<ReadonlyArray<ExpectedFile>, InstructionsError> =>
+  standaloneSkillFiles(family, () => "", root).pipe(
+    Effect.map((files) => files.map(({ path }) => ({ path: `${folder}/${path}`, skill: path }))),
   )
 
 /**

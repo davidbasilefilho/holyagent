@@ -60,7 +60,7 @@ The hook only reads. It closes, parks and changes nothing, and starts no Git pro
 
 The root is HolyAgent's main agent, `holyagent` or `holyagent:holyagent`. It has its rules in its own prompt, so it gets only the status.
 
-Any other main agent, or a session that does not name one, first gets a line saying that it is the root and must read `agents/holyagent.md` in the plugin before acting. The status follows, and then a short block of rules. If that file cannot be read, the core of the rules is sent instead.
+Any other main agent, or a session that does not name one, first gets a line that sends it to `agents/holyagent.md` in the plugin before acting. The status follows. If that file cannot be read, the root's text itself is sent instead.
 
 Claude Code sends the agent's name (`agent_type`) only when you start it with `claude --agent <name>` ([hooks reference](https://code.claude.com/docs/en/hooks)). The reference does not say what happens when the plugin's `agent` setting picks the agent. A session without the name gets the line once more, which costs little.
 
@@ -68,15 +68,15 @@ Claude Code sends the agent's name (`agent_type`) only when you start it with `c
 
 The hook adds a line when one of these applies:
 
-- **Setup is incomplete or has open questions.** The line names what is missing and the `holyagent:setup` skill. Missing means that `ctx7` was not found or that your settings lack a required key. Project and local settings count, so `setup --scope project` or `--scope local` settles it for that folder. The questions are about telemetry, until you choose ([telemetry.md](telemetry.md#choosing-at-setup)), about the release channel, in a cloud session only, and about [how long to keep past conversations](usage.md#how-long-conversations-are-kept), on your own machine only. The check looks at a few small files and at your `PATH`. It starts no process, uses no network and changes nothing. In a cloud session the line also names the environment's setup script as the fix. `holyagent-cli setup status` finds the same things, and `includeGitInstructions` is not required ([usage.md](usage.md#opinionated-by-design)).
+- **Setup is incomplete or has open questions.** The line names what is missing. Missing means that `ctx7` was not found or that your settings lack a required key. Project and local settings count, so `setup --scope project` or `--scope local` settles it for that folder. The questions are about telemetry, until you choose ([telemetry.md](telemetry.md#choosing-at-setup)), about the release channel, in a cloud session only, and about [how long to keep past conversations](usage.md#how-long-conversations-are-kept), on your own machine only. The check looks at a few small files and at your `PATH`. It starts no process, uses no network and changes nothing. `holyagent-cli setup status` finds the same things, and `includeGitInstructions` is not required ([usage.md](usage.md#opinionated-by-design)).
 - **Your settings override the compaction window.** The line suggests `/autocompact auto all`, or `--compaction keep` to silence it.
-- **The project has no state mode and no Intent yet.** The line asks for the `holyagent:state-mode` skill and an Intent before the first commit, push, pull request or deploy. A question or a read needs neither. It asks for the skill also when you want earlier work continued, because a clone of one branch does not know what `origin` holds. The result of the first `intent create` carries a matching `notice`.
-- **Your clone knows a state branch on `origin`, and the project still has no state mode here.** The line names the branch and how to bring its Intents in, for a repository of yours. The hook looks only at what the clone already fetched.
+- **The project has no state mode and no Intent yet.** The line asks for the `holyagent:state-mode` skill before an Intent is created. The result of the first `intent create` carries a matching `notice`.
+- **Your clone knows a state branch on `origin`, and the project still has no state mode here.** The line names the branch and the `holyagent:state-mode` skill that adopts it. The hook looks only at what the clone already fetched.
 - **The mode is `branch`, and your clone has neither Intents nor the state branch.** The line names `holyagent-cli state sync`, which fetches the branch. The hook itself uses no network.
-- **The session resumed or was compacted with no Intent in use.** The line asks for the Intent if the work has a commit, push, pull request or deploy, because the summary keeps only part of it.
-- **The project still has only `.holyclaude/` or `.holycodex/` state.** The line names the folder and `holyagent-cli migrate`, to run with `--dry-run` first. A folder with nothing to convert is ignored. State means files under `intents/<folder>/` in `.holyclaude/`, or a path under a folder that does not start with a dot in `.holycodex/`.
+- **The session resumed or was compacted with no Intent in use.** The line names `holyagent-cli status`, for work that goes on.
+- **The project still has only `.holyclaude/` or `.holycodex/` state.** The line names `holyagent-cli migrate`, to run with `--dry-run` first. A folder with nothing to convert is ignored. State means files under `intents/<folder>/` in `.holyclaude/`, or a path under a folder that does not start with a dot in `.holycodex/`.
 
-With the Claude Code integration off, the setup line says only that. In a project with no `.holyagent` folder and no older state, the root gets nothing, and any other main agent gets the line about being the root and the rules.
+With the Claude Code integration off, there is no setup line. In a project with no `.holyagent` folder and no older state, the root gets nothing, and any other main agent gets the line that sends it to its rules.
 
 ### In a cloud session
 
@@ -298,14 +298,14 @@ In one measured session the hooks were ready only after 47 seconds (`hooks_init_
 
 On your computer the hooks join before the first prompt, so the hook runs only when you send one. In a cloud session it also runs before a tool. Twelve tools that only read, search or keep the task list do not start it: `Read`, `Grep`, `Glob`, `LSP`, `ToolSearch`, `WebFetch`, `WebSearch`, `TodoWrite`, `TaskCreate`, `TaskGet`, `TaskList` and `TaskUpdate`. The rules still arrive before anything changes your project. A session that uses only those twelve gets them with your next prompt.
 
-The text is the line about being the root, the core of the rules, the cloud identity steps in a cloud session, and the closing rules. The root does not need it, and neither do specialists, so they get nothing. The same goes for a session without a usable id.
+The text is the line that sends the agent to the root's file, and the cloud identity steps in a cloud session. The root does not need it, and neither do specialists, so they get nothing. The same goes for a session without a usable id.
 
 ### When the plugin is updated
 
 A session keeps the plugin it started with, even after an update. When you send a prompt and another copy is installed, the hook adds one line and asks the agent to tell you:
 
 ```text
-holyagent: this session runs HolyAgent <old>, but <new> is installed. The session still follows the <old> instructions; restart it to load <new>.
+Installed HolyAgent changed (<old> -> <new>). Tell the person in one sentence; this session keeps the previous version until restarted.
 ```
 
 Two builds of one version, as on the `dev` branch, are told apart by their commits: `0.5.1 (69377b4935c9)` and `0.5.1 (dea61617f012)`. You hear it once for each update. The root gets this line too.
@@ -321,7 +321,7 @@ The check takes about 0.2 ms, next to about 50 ms to start Bun. It uses no netwo
 Claude Code does not tell the agent how long you were away. When your message comes five minutes or more after the agent's last reply, the hook says so, because a check, a file or another session may have moved on since:
 
 ```text
-holyagent: it is 2026-12-27 14:33 (UTC-03:00), 3 hours 5 minutes after your last reply. What you saw before then may have changed.
+Now 2026-12-27 14:33 (UTC-03:00) (3 hours 5 minutes since last reply).
 ```
 
 The time is the one on the machine that runs Claude Code, which in a cloud session is usually UTC. The last reply comes from the end of the session's own transcript, so nothing is stored. The root gets this line too, and a shorter pause adds nothing.

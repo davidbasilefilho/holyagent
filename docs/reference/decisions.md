@@ -97,7 +97,7 @@ One round of the benchmark had five sibling designs. A third of its extra cost w
 - **Each writer checks its own work first.** Only blockers with evidence go back, to the writer that built the item.
 - **The root runs no probes.** A browser attempt or a data check goes to a light specialist, and the root judges what it brings.
 
-The rules only reviewers need are in a reference that every review reads, so other specialists do not carry them. The mergeability rubric stays in every specialist that writes or reviews code.
+The rules only reviewers need are in a reference that every review reads, so other specialists do not carry them.
 
 ### Built-in reviews come first, on committed changes
 
@@ -112,8 +112,6 @@ It reads a trace, a quote, a screenshot or a summary a specialist made. Long log
 ### The root has the last word on how something looks
 
 Accepting a design on a reviewer's word alone made a second model the judge. Now the root reads the reviewer's final captures at the agreed sizes, against the checklist of the platform's design skill, and decides. The reviewer informs it. The root looks only at those captures, which keeps its context small.
-
-What counts as a real defect is written once, in `shared/materiality.md`, and copied by the build. Five copies of it had drifted apart.
 
 ## Assignments and records
 
@@ -412,9 +410,11 @@ It is for work you judge against a baseline over several tries: making something
 
 Its plugin is called `iteration`. The old name, `optimization`, suggested only speed, and has no alias. No model run has measured what this skill gains.
 
-### One writing guide for each model family
+### One text for every model family
 
-Each family has its own `guide.md`, with its vendor's sources. A single shared file had writers for one family reading the rules of another. Two repository skills, `requirements` and `write-skills`, used to repeat parts of this, and an agent that opened one of them missed the `instruction-writing` skill, which asks first whether a rule is needed. They are gone, and [development.md](../maintain/development.md#instruction-text) has the steps. GPT-6.3 has a guide but no instructions of its own, because the `gpt-6.2` text serves it.
+Every family reads the same instructions, in `packages/runtime/src/instructions/shared/`. Each used to have its own translation of a list of requirements, and most of the copies said the same thing in other words. A family's folder now holds only a file that has to differ for it.
+
+Each family keeps its own `guide.md`, with its vendor's sources. A single shared file had writers for one family reading the rules of another. Two repository skills, `requirements` and `write-skills`, used to repeat parts of this, and an agent that opened one of them missed the `instruction-writing` skill, which asks first whether a rule is needed. They are gone, and [development.md](../maintain/development.md#instruction-text) has the steps. GPT-6.3 has a guide but no family of its own, because `gpt-6.2` serves it.
 
 One shared point came from the maintainer: write the habit that gives the result, not a limit or a repeated warning. A model told to stay under a count spends its attention on the count, and trims what earned its place.
 

@@ -83,19 +83,6 @@ const SAFE_ID = /^[\w.:%-]{1,240}$/
 export const safeAgentId = (value: unknown): string | undefined =>
   typeof value === "string" && SAFE_ID.test(value) ? value : undefined
 
-/**
- * What the root does about a launch that could not be recorded, for the failures where recording by
- * hand cannot succeed; any other failure may pass on a retry, so it gets the record command.
- */
-const HAND_BACK: Readonly<Record<string, string>> = {
-  AgentMismatch:
-    "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
-  StateFolderMissing: "Run the command from the project that holds the Assignment.",
-  InvalidTransition:
-    "Check the Assignment with `holyagent-cli assignment show`; it is not Running.",
-  UnknownRecord: "Check the id with `holyagent-cli assignment list --all`.",
-}
-
 /** One launch of a specialist, as a host reports it after the call returned. */
 export interface LaunchedAgent {
   /** The `prompt` of the launch call: only one whose first line is the dispatch marker is recorded. */
@@ -134,11 +121,11 @@ export interface LaunchedAgent {
 
 /**
  * Records the launch of a dispatched Assignment's specialist and returns the line to add to the
- * root's context: that the agent was recorded, or why it was not and what the root does about it.
- * The Claude hook and the Pi launcher both come through here, so the marker test, the checks and
- * the hand-back texts cannot differ. A launch whose prompt does not start with the dispatch marker
- * gives `undefined` and records nothing. Recording is bookkeeping and authorizes nothing, so every
- * failure only hands the step back; the effect itself never fails.
+ * root's context when it has something to do: the launch could not be recorded, or it ran above the
+ * dispatched tier with no reason. The Claude hook and the Pi launcher both come through here, so
+ * the marker test, the checks and the texts cannot differ. A launch whose prompt does not start
+ * with the dispatch marker records nothing. Recording is bookkeeping and authorizes nothing, so
+ * every failure only hands the step back; the effect itself never fails.
  */
 export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | undefined> => {
   const id = typeof launch.prompt === "string" ? dispatchedAssignment(launch.prompt) : undefined
@@ -189,25 +176,22 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
       ...(specialist.tier === undefined ? {} : { tier: specialist.tier }),
       ...(specialist.kind === undefined ? {} : { kind: specialist.kind }),
     })
-    const recorded = `holyagent: recorded agent ${agentId} for ${id}.`
     // Context only: the launch stands, and the root decides whether it was warranted.
-    const raised = unexplainedRaise(specialist)
-    return raised === undefined
-      ? recorded
-      : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Go above the dispatched tier when the work is open-ended, a miss is costly or an attempt fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`
+    return unexplainedRaise(specialist) === undefined
+      ? undefined
+      : `\`${id}\` launched above its dispatched tier. Record why with \`holyagent-cli assignment raise ${id} --reason "<why>"\`.`
   })
   return (launch.waitMs === undefined ? attempt : attempt.pipe(Effect.timeout(launch.waitMs))).pipe(
     Effect.catch((error) => {
-      const { tag } = describeFailure(error)
-      const next =
-        HAND_BACK[tag] ??
-        `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` yourself.` +
-          // A result with no agent id can be a launch that failed without an error (Pi's subagent
-          // package reports an unresolved model that way), and no agent exists to record then.
-          (tag === "AgentIdMissing"
-            ? ` If the launch failed, run \`holyagent-cli assignment record ${id} --failed\` instead.`
-            : "")
-      return Effect.succeed(`holyagent: could not record the launch of ${id} (${tag}). ${next}`)
+      const record = `holyagent-cli assignment record ${id}`
+      const failure = describeFailure(error)
+      // Recording the agent of another kind by hand would bind it to the Assignment all the same, so
+      // a mismatch offers only the way back to a new dispatch.
+      const step =
+        failure.tag === "AgentMismatch"
+          ? `Run \`${record} --failed\`.`
+          : `Run \`${record} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` (or \`--failed\`).`
+      return Effect.succeed(`Could not record \`${id}\` (${failure.message}). ${step}`)
     }),
   )
 }

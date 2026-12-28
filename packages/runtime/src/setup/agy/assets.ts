@@ -126,7 +126,9 @@ export const fitSkill = (file: AgyAsset): ReadonlyArray<AgyAsset> => {
 }
 
 const skills = (): ReadonlyArray<AgyAsset> => {
-  const own = new Map(ownSkills.map(({ path, content }) => [path, content]))
+  const own = new Map(
+    (ownSkills as ReadonlyArray<AgyAsset>).map(({ path, content }) => [path, content]),
+  )
   return codexSkillFiles.flatMap(({ path, content }) =>
     fitSkill({ path, content: own.get(path) ?? content }),
   )

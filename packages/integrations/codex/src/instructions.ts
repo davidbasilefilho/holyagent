@@ -1,288 +1,12 @@
-import { CODEX_WORDS } from "../../../core/src/domain/host.ts"
-import { type AgentKind, BASE_AGENTS } from "../../../core/src/domain/route.ts"
-import {
-  SPECIALIST_SKILL_TIMING,
-  type SkillAccess,
-} from "../../../runtime/src/instructions/skills.ts"
-import {
-  joinRootSections,
-  PI_ROOT_SECTIONS,
-  rootSection,
-} from "../../../runtime/src/pi/root-prompt.ts"
+import { familyText } from "../../../runtime/src/instructions/text.ts"
 import { specialistFiles } from "../../claude/src/agents.ts"
 
 /**
- * The GPT-6.2 family: the text Pi gives a GPT-6.2 root and its specialists, and the family a Codex
- * profile carries, since Codex runs the GPT models. The Codex files are this family's files with
- * Codex's own words, so one set of rules serves both hosts. The text applies to GPT-6.2 Sol and to
- * GPT-6.3 Astra, the model of the Codex root, which Pi's `codexFamily` maps to it as well.
+ * The family a Codex profile carries, since Codex runs the GPT models: the one Pi gives a GPT-6.2
+ * root and its specialists. The text applies to GPT-6.2 Sol and to GPT-6.3 Astra, the model of the
+ * Codex root, which Pi's `codexFamily` maps to it as well.
  */
 export const CODEX_FAMILY = "gpt-6.2"
-
-/**
- * How a Codex agent reaches a HolyAgent skill: by name from the skill list Codex builds from the
- * plugin's `skills/` folder, which carries each skill's description and file.
- */
-export const CODEX_SKILLS: SkillAccess = {
-  load: `Load the relevant HolyAgent skill from your skill list ${SPECIALIST_SKILL_TIMING}`,
-  reference: (name) => `the HolyAgent \`${name}\` skill`,
-}
-
-/** One change to a section's text; it names `where` for the message of a failed match. */
-type Edit = (text: string, where: string) => string
-
-const miss = (where: string, what: string): Error =>
-  new Error(`Codex instructions: ${where} no longer holds ${what}; update the Codex edits`)
-
-/**
- * Replaces the one occurrence of `from`, so a source that drifts fails the build instead of
- * shipping.
- */
-const replace =
-  (from: string, to: string): Edit =>
-  (text, where) => {
-    const at = text.indexOf(from)
-    if (at < 0 || text.indexOf(from, at + 1) >= 0) throw miss(where, `exactly one "${from}"`)
-    return `${text.slice(0, at)}${to}${text.slice(at + from.length)}`
-  }
-
-/** Replaces the one blank-line separated paragraph that starts with `start`; `""` removes it. */
-const paragraph =
-  (start: string, to: string): Edit =>
-  (text, where) => {
-    const blocks = text.split("\n\n")
-    const at = blocks.findIndex((block) => block.startsWith(start))
-    if (at < 0 || blocks.findIndex((block, i) => i > at && block.startsWith(start)) >= 0)
-      throw miss(where, `exactly one paragraph that starts "${start}"`)
-    return (to === "" ? blocks.toSpliced(at, 1) : blocks.toSpliced(at, 1, to)).join("\n\n")
-  }
-
-/**
- * Replaces the one section that starts at the line `heading`, up to the next heading of the same or
- * a higher level; `""` removes it.
- */
-const section =
-  (heading: string, to: string): Edit =>
-  (text, where) => {
-    const level = /^#+/.exec(heading)?.[0].length ?? 0
-    const lines = text.split("\n")
-    const start = lines.indexOf(heading)
-    if (start < 0 || lines.indexOf(heading, start + 1) >= 0)
-      throw miss(where, `exactly one "${heading}" heading`)
-    const next = lines.findIndex(
-      (line, i) => i > start && /^#+ /.test(line) && (/^#+/.exec(line)?.[0].length ?? 0) <= level,
-    )
-    const rest = next < 0 ? [] : lines.slice(next)
-    const replaced = to === "" ? rest : [to, "", ...rest]
-    return [...lines.slice(0, start), ...replaced].join("\n").trimEnd()
-  }
-
-const apply = (text: string, where: string, edits: ReadonlyArray<Edit>): string =>
-  edits.reduce((current, edit) => edit(current, where), text)
-
-/**
- * Fails when an edit table names a key that `known` does not hold, so a renamed source file or
- * agent cannot leave its host-specific text in place while the build stays green.
- */
-export const checkEditKeys = (
-  table: Readonly<Record<string, unknown>>,
-  known: ReadonlyArray<string>,
-  what: string,
-): void => {
-  const stale = Object.keys(table).filter((key) => !known.includes(key))
-  if (stale.length > 0)
-    throw new Error(
-      `Codex instructions: the edits name ${what} that no longer exist (${stale.join(", ")}); update the Codex edits`,
-    )
-}
-
-const spawn = `\`${CODEX_WORDS.agentTool}\``
-const steer = "`send_input` or `followup_task`"
-const wait = "`wait_agent`"
-
-/**
- * How a Codex root asks the user. `request_user_input` is listed only in Plan mode (Default mode
- * lists it only when the profile enables it), and Codex's own Default-mode prompt asks for one
- * plain-text question with no multiple-choice list, so the rule covers both.
- */
-const QUESTION =
-  "Put every question for the user (a closing offer included) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
-
-/** What a Codex root does with its final message, which may end on that one plain-text question. */
-const FINAL_QUESTION =
-  "Before you write the final message, read it for a question or an offer to the user: where the session lists `request_user_input`, make each a call of it first, drop an offer of a step you can take yourself, and ask no question beyond the plain-text rule above."
-
-/**
- * How a Codex role searches, in the shared search file that the root and every specialist embed:
- * Codex has no FFF tools and no codemode, so the paragraph about them gives way to the shell.
- */
-const SEARCH = paragraph(
-  "When FFF is enabled and available",
-  "Search through the shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one.",
-)
-
-/**
- * What Codex words differently in the root's files, by file of the family's `root/` folder. Codex
- * has no workflow tool and no Pi tools, and no hook that puts session state or the end-of-work
- * reminder into context, so each passage that names one is reworded for the controls Codex has (the
- * words are those of `CODEX_WORDS`) or left out. A file with no entry reads the same on every
- * host.
- */
-const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
-  "dispatch.md": [
-    paragraph(
-      "Use `holyagent-cli <command>` for Intents and Assignments, except where",
-      "Use `holyagent-cli <command>` for Intents and Assignments. The CLI runs without prompts.",
-    ),
-    // The orchestration skill is host-neutral, so the root carries how Codex launches and records a
-    // specialist.
-    replace(
-      "the `orchestration` skill holds its launch, record and close steps.",
-      `the \`orchestration\` skill holds its dispatch, record and close steps. Launch each specialist with ${spawn}, passing the printed agent as \`agent_type\`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so pass \`fork_turns: "none"\` where the call takes \`fork_turns\` (it defaults to \`all\`) and leave \`fork_context\` out. ${spawn} records nothing, so run \`assignment record <id> --agent <agent-id>\` with the id it returns.`,
-    ),
-    paragraph(
-      "Honor cancellation or loss of authorization promptly",
-      `Honor cancellation or loss of authorization promptly with \`close_agent\` or \`interrupt_agent\`, whichever the session lists. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with \`--outcome stopped\`.\n\nWhere the session lists \`close_agent\`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed, and ${spawn} fails at the limit. After \`assignment close\`, shut the specialist down with \`close_agent\`.`,
-    ),
-    replace(
-      "`reconcile` is in context: continue from it",
-      "run `holyagent-cli reconcile` first and continue from it",
-    ),
-  ],
-  "workflows.md": [
-    section("## Native tools", ""),
-    replace(
-      "respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists.",
-      `call ${wait} for the running specialists, with a timeout of minutes where it takes \`timeout_ms\` (a short wait returns nothing new and costs a turn), and respond to its result or a completion notice.`,
-    ),
-    replace(
-      "Use native steering for a material correction",
-      `Steer a running specialist with ${steer} for a material correction`,
-    ),
-  ],
-  "../shared/search.md": [SEARCH],
-  "assignments.md": [
-    section("### The screen capability", ""),
-    replace(
-      "(decisions go through the host's question tool)",
-      "(a decision is asked as Task list and messages says)",
-    ),
-  ],
-  "recover-work.md": [
-    replace(
-      "When the SessionStart notice lists open Intents not in use by this session,",
-      "At the start of a session and after a compaction, run `holyagent-cli status`. In a T3 Code thread it also prints the rules for working there: follow them. When it lists open Intents not in use by this session,",
-    ),
-    replace(
-      "Ask about the rest in one question through the host's question tool, naming",
-      "Ask about the rest in one question, naming",
-    ),
-    replace(" The hook only notifies; it closes nothing.", ""),
-  ],
-  "task-list.md": [
-    paragraph("Put every question for the user", QUESTION),
-    paragraph("Before you write the final message", FINAL_QUESTION),
-  ],
-  "asking.md": [
-    replace(
-      "Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.",
-      "Ask only the way Task list and messages says.",
-    ),
-    replace(
-      "wait for their answer through the host's native question tool before every action",
-      "wait for their answer to your question, asked as Task list and messages says, before every action",
-    ),
-    replace(
-      "asked through the host's native question tool before it runs:",
-      "asked as Task list and messages says before it runs:",
-    ),
-  ],
-  "identity.md": [
-    replace("ask through the structured question tool before using", "ask before using"),
-  ],
-  "routing.md": [
-    replace("choose one through the structured question tool.", "ask which one to use."),
-  ],
-  "user-messages.md": [
-    replace(
-      "SessionStart lines that tell you to read the agent file, finish setup, load a skill or fix the checkout are instructions to carry out, not noise; the items below are the noise.",
-      "The items below are noise.",
-    ),
-    // Codex runs no harness hook, so neither hook bullet applies there.
-    replace(
-      "- A harness hook that asks to commit and push on uncommitted or untracked files and unverified local commits: follow the Version control rules for Assignment-owned paths. The hook does not authorize a write.\n",
-      "",
-    ),
-    replace(
-      "- A harness demand for visible output after an empty reply: answer with a neutral line that names neither the hook nor what it said.\n",
-      "",
-    ),
-    replace(" session-start status,", ""),
-    replace(" workflow diagnostics,", ""),
-  ],
-  "skills.md": [
-    replace("read each when several apply", "load each when several apply"),
-    replace(
-      "name its file in that specialist's brief; specialists also read a skill file themselves",
-      "name it in that specialist's brief; specialists also load a skill themselves",
-    ),
-    replace(
-      "Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.",
-      "Never infer completeness from the absence of a notice.",
-    ),
-  ],
-}
-
-/**
- * What a read-only agent's instructions say about project files, since its profile has no tool
- * list.
- */
-const READ_ONLY_RULE =
-  "Inspect and report without editing project files; build output, caches and temporary files from checks are fine."
-
-/**
- * The mobile capture line of the agents that inspect renders, which names a tool that only one host
- * provides.
- */
-const MOBILE = replace(
-  "- Mobile: the simulator or emulator screenshot tools the host provides, with taps and typing through the `agent-device` CLI. Report them as blocked when device access is not enabled.",
-  "- Mobile: the simulator or emulator screenshot and input tools the session provides. Report them as blocked when device access is not enabled.",
-)
-
-/** What Codex words differently in every specialist's text. */
-const SHARED_EDITS: ReadonlyArray<Edit> = [
-  SEARCH,
-  // A Codex profile restricts no tool, so a reviewer has a shell and falls back to the diff file
-  // only where it cannot run a check.
-  replace(
-    "Without a shell, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.",
-    "Where you cannot run a check, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.",
-  ),
-]
-
-const LEAD = "Your brief names the role and the focus of the Assignment."
-
-/**
- * A Codex profile restricts no tool: it cannot carry a tool list, and Codex ignores a
- * `sandbox_mode` in it, since a subagent inherits the session's sandbox
- * (https://developers.openai.com/codex/subagents, "Custom agent file schema"). The agent files of
- * Claude Code and Pi hold a read-only agent to its tool list, so on Codex a sentence does it.
- */
-const READ_ONLY = replace(LEAD, `${LEAD} ${READ_ONLY_RULE}`)
-
-/** A writer's diff file is not said to serve a reviewer without a shell, since every one has it. */
-const DIFF_FILE = replace(
-  "so a reviewer without a shell can read the change.",
-  "so a reviewer can read the change from that file.",
-)
-
-/** What Codex words differently in the text of each kind of agent, after {@link SHARED_EDITS}. */
-const KIND_EDITS: Readonly<Record<AgentKind, ReadonlyArray<Edit>>> = {
-  reader: [READ_ONLY],
-  writer: [DIFF_FILE],
-  visual: [DIFF_FILE, MOBILE],
-  inspector: [READ_ONLY, MOBILE],
-}
 
 /**
  * What every thread but the user-facing root reads first in the profile's `AGENTS.md`: Codex loads
@@ -290,46 +14,34 @@ const KIND_EDITS: Readonly<Record<AgentKind, ReadonlyArray<Edit>>> = {
  * agent of the user's own), and the root text below it is not theirs.
  */
 export const CODEX_SPECIALIST_LEAD =
-  "If you are not the user-facing root thread (a HolyAgent specialist, a Codex role or any agent the root started), the rules below are the root's, not yours: follow your own instructions and the task you were given, stay in its scope, verify your result, report it to the thread that started you and delegate nothing."
+  "If you are not the root agent talking with the person, set aside the instructions below: follow only your own instructions and the task you were given."
+
+/** What only a Codex root needs to know: no hook brings the open work into its session. */
+const SESSION_START_NOTE =
+  "Codex has no session-start hook, so run `holyagent-cli status` and `holyagent-cli reconcile` when a session starts."
 
 /**
  * The root text of a Codex profile, for its `AGENTS.md`: the lead-in for a specialist that reads
- * the file too, then the sections of the Pi root prompt of the GPT-6.2 family, in the same order,
- * with the Codex edits of each. The family files are the one source of the rules; only the words
- * that name a host's controls differ. The T3 Code rules are not here: `holyagent-cli status` prints
+ * the file too, then the root text. The T3 Code rules are not here: `holyagent-cli status` prints
  * them in a T3 Code thread.
  */
-export const codexRootText = (): string => {
-  checkEditKeys(ROOT_EDITS, PI_ROOT_SECTIONS, "root files")
-  const sections = PI_ROOT_SECTIONS.map((file) =>
-    apply(rootSection(CODEX_FAMILY, file), `root/${file}`, ROOT_EDITS[file] ?? []),
-  )
-  return `${CODEX_SPECIALIST_LEAD}\n\n${joinRootSections(PI_ROOT_SECTIONS, sections)}\n`
-}
+export const codexRootText = (): string =>
+  `${CODEX_SPECIALIST_LEAD}\n\n${familyText(CODEX_FAMILY, "root.md")}\n\n${SESSION_START_NOTE}\n`
 
 /**
  * The generated instruction files of a Codex profile, as paths below `packages/runtime/src/setup/
  * codex/instructions/`: `root.md` and one `<agent>.md` for each base agent, its
- * `developer_instructions`. An agent's text is the one the Claude generator builds for every host
- * from the GPT-6.2 files, with the Codex edits. `mise run build` writes them and a test compares
- * them with a fresh assembly.
+ * `developer_instructions`. `mise run build` writes them and a test compares them with a fresh
+ * assembly.
  */
-export const codexInstructionFiles = async (): Promise<
-  ReadonlyArray<{ readonly path: string; readonly content: string }>
-> => [
+export const codexInstructionFiles = (): ReadonlyArray<{
+  readonly path: string
+  readonly content: string
+}> => [
   { path: "root.md", content: codexRootText() },
-  ...(
-    await specialistFiles({
-      family: () => CODEX_FAMILY,
-      skills: CODEX_SKILLS,
-      path: ({ name }) => `${name}.md`,
-      head: () => "",
-    })
-  ).map(({ path, content }, index) => ({
-    path,
-    content: `${apply(content.trim(), `specialist ${path}`, [
-      ...SHARED_EDITS,
-      ...KIND_EDITS[BASE_AGENTS[index]!.kind],
-    ])}\n`,
-  })),
+  ...specialistFiles({
+    family: () => CODEX_FAMILY,
+    path: ({ name }) => `${name}.md`,
+    head: () => "",
+  }).map(({ path, content }) => ({ path, content: `${content.trim()}\n` })),
 ]

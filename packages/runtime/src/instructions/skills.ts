@@ -5,116 +5,21 @@ import { readText } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
 import { type Family, familyFile, holderOf, INSTRUCTIONS_ROOT } from "./families.ts"
-import { InstructionsError, listFamily } from "./requirements.ts"
+import { InstructionsError, listFamily } from "./files.ts"
 import { withCatalogDescription } from "./skill-catalog.ts"
 
-/** The instruction sources of every family, relative to the repository root. */
+/** The instruction sources, relative to the repository root. */
 export const INSTRUCTIONS_PATH = "packages/runtime/src/instructions"
 
-/** A family's instruction sources, relative to the repository root. */
-export const instructionsDirectory = (family: Family): string => `${INSTRUCTIONS_PATH}/${family}`
-
 /**
- * The file that gives a family `path`, relative to the repository root: the family's own or, when
- * it inherits the file, its base's. A generated note names this one, since it is the file to edit.
+ * The file that gives a family `path`, relative to the repository root: the family's own or the
+ * shared one. A generated note names this one, since it is the file to edit.
  */
 export const instructionsFile = (
   family: Family,
   path: string,
   root: string = INSTRUCTIONS_ROOT,
-): string => posix.join(instructionsDirectory(holderOf(family, path, root)), path)
-
-/**
- * The one source of the materiality definition (which visual discrepancies are repaired and which
- * stay preference), relative to a family folder. A generator embeds its text wherever a source
- * holds {@link MATERIALITY_MARKER}, so the definition has a single source and each generated file
- * still carries it whole.
- */
-export const MATERIALITY_PATH = "shared/materiality.md"
-
-/** The line of an instruction source that a generator replaces with the materiality definition. */
-export const MATERIALITY_MARKER = "<!-- materiality -->"
-
-/** The family file that holds the rules every role works by, relative to a family folder. */
-const RECORDS_PATH = "shared/records.md"
-
-/**
- * The heading, in {@link RECORDS_PATH}, of the section on text for its reader and on doing one
- * thing one way. A role of the HolyAgent plugin always has it; a standalone skill gets it from
- * {@link standaloneSkillFiles}.
- */
-export const TEXT_HEADING = "## Text and consistency"
-
-/**
- * The instruction comments a generator keeps: the line that marks where a generator embeds shared
- * text. Every other HTML comment is a maintainer's note.
- */
-const MARKERS: ReadonlySet<string> = new Set([MATERIALITY_MARKER])
-
-// Code stays as written, so a `<!--` in a code span, a fenced block or an indented block never pairs
-// with a later `-->`. The alternatives are an indented code block (lines of four or more spaces or a
-// tab that start the text or follow a blank line, with the blank lines between them; a fence marker
-// in it is just code), a backtick fence and a tilde fence (each at most three spaces deep, closed by a
-// fence of its own character at least as long, or by the end of the text), an inline code span (a
-// backtick run closed by a run of the same length within one paragraph, so not across a blank line or
-// a line that starts a list item) and a comment; the first match wins. The groups are numbered 1 to 3
-// for the backreferences and the comment is group 4; the others do not capture.
-const LIST_ITEM_START = String.raw`\n[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?(?:\n|$))`
-const CODE_OR_COMMENT = new RegExp(
-  [
-    String.raw`(?:(?<![\s\S])|(?<=\n[ \t]*\r?\n))(?: {4}|\t)[ \t]*[^\s][^\n]*(?:\n(?:[ \t]*\r?\n)*(?: {4}|\t)[ \t]*[^\s][^\n]*)*`,
-    String.raw`^ {0,3}(\x60{3,})[^\x60\n]*(?:\n[\s\S]*?)?(?:\n {0,3}\1\x60*[ \t]*\r?(?=\n|$)|(?![\s\S]))`,
-    String.raw`^ {0,3}(~{3,})[^\n]*(?:\n[\s\S]*?)?(?:\n {0,3}\2~*[ \t]*\r?(?=\n|$)|(?![\s\S]))`,
-    String.raw`(?<!\x60)(\x60+)(?!\x60)(?:(?!\n[ \t]*\r?\n)(?!${LIST_ITEM_START})[\s\S])*?(?<!\x60)\3(?!\x60)`,
-    String.raw`([ \t]*<!--[\s\S]*?-->)`,
-  ].join("|"),
-  "gm",
-)
-
-// Stands for a comment that held its lines alone, until the lines are removed.
-const REMOVED_LINE = "\u0000"
-
-const isBlank = (line: string | undefined) => line !== undefined && /^[ \t]*\r?$/.test(line)
-
-const isRemoved = (line: string | undefined) =>
-  line !== undefined && line.startsWith(REMOVED_LINE) && isBlank(line.slice(REMOVED_LINE.length))
-
-/**
- * The text with its maintainers' notes removed: every HTML comment in prose except the marker lines
- * of {@link MATERIALITY_MARKER}. A source cites the guide point a rule follows in such a comment,
- * for the people who edit it; the comment says nothing to the model that reads the generated text,
- * so every family's generator strips it. Code is not prose, so a comment inside an inline code
- * span, a fenced code block or an indented code block stays. A comment on a line of its own is
- * removed with the line, and the blank line after the removed lines goes too when the lines before
- * them are blank or start the text, so the removal never leaves a run of blank lines that was not
- * there. A comment after text takes the spaces before it. Lines end in LF or CRLF. Text without a
- * comment is returned as it is.
- */
-export const stripCitations = (text: string): string => {
-  const marked = text.replace(
-    CODE_OR_COMMENT,
-    (match, _fence, _tilde, _span, comment: string | undefined, offset: number): string => {
-      if (comment === undefined || MARKERS.has(match.trim())) return match
-      const alone =
-        (offset === 0 || text[offset - 1] === "\n") &&
-        /^[ \t]*\r?(?:\n|$)/.test(text.slice(offset + match.length))
-      return alone ? REMOVED_LINE : ""
-    },
-  )
-  if (!marked.includes(REMOVED_LINE)) return marked
-  const lines = marked.split("\n")
-  const kept = lines.filter((line, index) => {
-    if (isRemoved(line)) return false
-    if (!isBlank(line) || !isRemoved(lines[index - 1])) return true
-    // A blank line after removed lines: drop it when a blank line or the start is above them.
-    let above = index - 1
-    while (isRemoved(lines[above - 1])) above--
-    return !(above === 0 || isBlank(lines[above - 1]))
-  })
-  // A removed last line had no line ending of its own, so the one before it stays.
-  if (isRemoved(lines[lines.length - 1])) kept.push("")
-  return kept.join("\n")
-}
+): string => posix.join(INSTRUCTIONS_PATH, holderOf(family, path, root), path)
 
 /** The copy of a skill a host ships: the HolyAgent plugin's, or a standalone plugin's. */
 export type SkillVariant = "holyagent" | "standalone"
@@ -166,35 +71,11 @@ export const forVariant = (
   return Effect.succeed(output)
 }
 
-/** The design skills: what every interface shares, then the two kinds of platform. */
-export const DESIGN_SKILLS: ReadonlyArray<string> = ["common-design", "gui-design", "tui-design"]
-
-/** The folder of a family that holds its skills, relative to the family folder. */
+/** The folder that holds the skills, below the shared folder and below a family's. */
 export const SKILLS_PATH = "skills"
 
 const sourceProblem = (source: string, problem: string) =>
   Effect.fail(new InstructionsError({ path: source, cause: problem }))
-
-/**
- * A source with its {@link MATERIALITY_MARKER} line replaced by the definition. The marker line is
- * matched after trimming. A source without the marker is returned as it is; one with the marker
- * twice fails, because the definition would ship twice in one file.
- */
-export const embedMateriality = (
-  text: string,
-  materiality: string,
-  source: string,
-): Effect.Effect<string, InstructionsError> => {
-  const lines = text.split("\n")
-  const isMarker = (line: string) => line.trim() === MATERIALITY_MARKER
-  const at = lines.findIndex(isMarker)
-  if (at === -1) return Effect.succeed(text)
-  if (lines.findIndex((line, index) => index > at && isMarker(line)) !== -1)
-    return sourceProblem(source, `must hold the line ${MATERIALITY_MARKER} at most once`)
-  return Effect.succeed(
-    [...lines.slice(0, at), materiality.trim(), ...lines.slice(at + 1)].join("\n"),
-  )
-}
 
 /**
  * Puts a note into Markdown that starts with frontmatter as a YAML comment on the line after the
@@ -212,15 +93,12 @@ export interface SkillFile {
 }
 
 /**
- * The files below a family's `skills/` folder, inherited ones included, in path order, ready to
- * write below a harness's skills folder. A `SKILL.md` with the marker line gets the materiality
- * definition. `note(source)` uses the file's path from the repository root and becomes a
- * frontmatter comment after {@link stripCitations} drops maintainer notes. The `variant` picks the
- * HolyAgent copy (the default) or the standalone copy (see {@link forVariant}). Other Markdown
- * files, such as a skill's `references/`, get the same variant and citation handling without a
- * catalog description or note; a script gets the note as its first line; every other file is
- * carried as it is, except dotfiles and symbolic links. `root` is the folder of the family folders.
- * A failed read or an invalid marker is an `InstructionsError`.
+ * The skill files a family gets, in path order, ready to write below a harness's skills folder.
+ * `note(source)` uses the file's path from the repository root and becomes a frontmatter comment of
+ * a `SKILL.md`, a comment on the first line of a reference and the first line of a script. The
+ * `variant` picks the HolyAgent copy (the default) or the standalone copy (see {@link forVariant}).
+ * Every other file is carried as it is, except dotfiles and symbolic links. `root` is the folder of
+ * the shared and family folders. A failed read or an invalid marker is an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -238,23 +116,21 @@ export const skillFiles = (
         catch: (cause) =>
           new InstructionsError({ path: instructionsFile(family, path, root), cause }),
       })
-    const materiality = yield* read(MATERIALITY_PATH)
     const files = yield* listFamily(family, SKILLS_PATH, root, { plain: true })
-    return yield* Effect.forEach(files, (path) =>
+    const copies = yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
         const source = instructionsFile(family, `${SKILLS_PATH}/${path}`, root)
         const text = yield* read(`${SKILLS_PATH}/${path}`)
-        if (/\/references\/[^/]+\.md$/.test(path))
-          // A reference file has no frontmatter or catalog description: the copy's variant blocks
-          // and the maintainers' notes are resolved, and the note sits in a comment on line one.
-          return {
-            path,
-            content: `<!-- ${note(source)} -->\n${stripCitations(yield* forVariant(text, variant, source))}`,
-          }
+        if (/\/references\/[^/]+\.md$/.test(path)) {
+          const prose = yield* forVariant(text, variant, source)
+          // A reference that is HolyAgent's from end to end has no standalone copy.
+          return prose.trim() === ""
+            ? undefined
+            : { path, content: `<!-- ${note(source)} -->\n${prose}` }
+        }
         if (path.endsWith(".mjs")) return { path, content: `// ${note(source)}\n${text}` }
         if (!path.endsWith("SKILL.md")) return { path, content: text }
-        const body = yield* embedMateriality(text, materiality, source)
-        const prose = stripCitations(yield* forVariant(body, variant, source))
+        const prose = yield* forVariant(text, variant, source)
         return {
           path,
           content: noteInFrontmatter(
@@ -264,6 +140,7 @@ export const skillFiles = (
         }
       }),
     )
+    return copies.filter((copy) => copy !== undefined)
   })
 
 /**
@@ -298,97 +175,32 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
 ]
 
 /**
- * Situations and agents for each owned skill. `kinds` names the kinds of base agent whose prompt
- * routes the skill, for what the brief cannot route. The root has no router, since it learns the
- * skills from the host's skill list, so a skill only the root uses has no kinds, and the platform
- * design skills have none because every host's generator gives them one line of their own. A skill
- * whose `standalone` names a category of {@link SKILL_CATEGORIES} needs no root, CLI or HolyAgent
- * state, so a harness may publish it in that category's plugin (see {@link standaloneSkillFiles});
- * an unmarked skill is root-internal, which keeps a new skill private until someone vets it.
+ * The skills HolyAgent distributes. `kinds` names the kinds of base agent that may need the skill,
+ * for a host whose specialists do not get its skill list (see `piSkillList`); a skill only the root
+ * uses has none. A skill whose `standalone` names a category of {@link SKILL_CATEGORIES} needs no
+ * root, CLI or HolyAgent state, so a harness may publish it in that category's plugin (see
+ * {@link standaloneSkillFiles}); an unmarked skill is root-internal, which keeps a new skill
+ * private until someone vets it.
  */
 export const OWNED_SKILLS: ReadonlyArray<{
   readonly name: string
-  readonly when: string
   readonly kinds: ReadonlyArray<AgentKind>
   readonly standalone?: string
 }> = [
-  {
-    name: "catch-up",
-    when: "the user wants to know how earlier work stands, settle what was left behind or go on with it, in any words",
-    kinds: [],
-  },
-  {
-    name: "dev-server",
-    standalone: "design",
-    when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    kinds: [],
-  },
-  {
-    name: "hillclimb",
-    standalone: "iteration",
-    when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
-    kinds: ["writer", "visual"],
-  },
-  {
-    name: "instruction-writing",
-    standalone: "prompting",
-    when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    kinds: ["writer", "reader"],
-  },
-  {
-    name: "documentation-lookup",
-    when: "your work depends on something a library, tool or service may have changed (an API, a flag, a default, a version, a limit), however sure you feel",
-    kinds: ["writer", "visual", "reader"],
-  },
-  {
-    name: "methods",
-    when: "your Assignment is a review of code, tests, stated requirements, security, a render or an artifact, building a rendered interface, an operational task, a render target or a validation run",
-    kinds: AgentKind.literals,
-  },
-  {
-    name: "orchestration",
-    when: "you are about to draft or dispatch the first Assignment of a piece of work, plan parallel writers or a fan-out, choose a route, agent or reviewer, judge a contested finding, write a workflow script, run the first full gate of a change in a repository with no CI, or the user states a limit that holds for the project and not only this task",
-    kinds: [],
-  },
-  {
-    name: "state-mode",
-    when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-    kinds: [],
-  },
-  {
-    name: "delivery",
-    standalone: "delivery",
-    when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work, or a pull request is open and still has to reach its merge",
-    kinds: [],
-  },
-  {
-    name: "common-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews any interface, together with the skill of its platform",
-    kinds: [],
-  },
-  {
-    name: "gui-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews a website, a web app, a desktop app or a phone or tablet app",
-    kinds: [],
-  },
-  {
-    name: "update",
-    when: "the user wants HolyAgent itself updated, in any words",
-    kinds: [],
-  },
-  {
-    name: "tui-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
-    kinds: [],
-  },
-  {
-    name: "t3code-design",
-    when: "you are about to draw a visual for the user inside a T3 Code thread, a simple one included",
-    kinds: [],
-  },
+  { name: "catch-up", kinds: [] },
+  { name: "dev-server", standalone: "design", kinds: ["visual", "inspector"] },
+  { name: "hillclimb", standalone: "iteration", kinds: ["writer", "visual"] },
+  { name: "instruction-writing", standalone: "prompting", kinds: ["writer", "reader"] },
+  { name: "documentation-lookup", kinds: ["writer", "visual", "reader"] },
+  { name: "methods", kinds: AgentKind.literals },
+  { name: "orchestration", kinds: [] },
+  { name: "state-mode", kinds: [] },
+  { name: "delivery", standalone: "delivery", kinds: [] },
+  { name: "common-design", standalone: "design", kinds: ["writer", "visual", "inspector"] },
+  { name: "gui-design", standalone: "design", kinds: ["writer", "visual", "inspector"] },
+  { name: "update", kinds: [] },
+  { name: "tui-design", standalone: "design", kinds: ["writer", "visual", "inspector"] },
+  { name: "t3code-design", kinds: [] },
 ]
 
 /** The skills that work without the root, in the order of {@link OWNED_SKILLS}. */
@@ -477,97 +289,21 @@ export const checkStandaloneSkills = (
   })
 
 /**
- * The standalone skills whose work leaves text that people read: an interface, a commit, a pull
- * request, a report or an instruction. `dev-server` writes none, and a platform's design skill
- * opens with `common-design`.
- */
-export const WRITING_SKILLS: ReadonlyArray<string> = [
-  "common-design",
-  "delivery",
-  "hillclimb",
-  "instruction-writing",
-]
-
-/** The {@link TEXT_HEADING} section of a family's shared rules, up to the next section. */
-const textSection = (family: Family, root: string): Effect.Effect<string, InstructionsError> => {
-  const source = instructionsFile(family, RECORDS_PATH, root)
-  return Effect.tryPromise({
-    try: () => readText(familyFile(family, RECORDS_PATH, root)),
-    catch: (cause) => new InstructionsError({ path: source, cause }),
-  }).pipe(
-    Effect.flatMap((text) => {
-      const [, after] = text.split(`${TEXT_HEADING}\n`)
-      if (after === undefined) return sourceProblem(source, `must hold the line ${TEXT_HEADING}`)
-      return Effect.succeed(`${TEXT_HEADING}\n\n${(after.split("\n## ")[0] ?? "").trim()}\n`)
-    }),
-  )
-}
-
-/**
- * The standalone copy of a family's {@link STANDALONE_SKILLS}, ready to ship as plugins of their
- * own on any host: the skills generated by {@link skillFiles} with the HolyAgent-only blocks
- * dropped and the standalone-only blocks kept, then checked by {@link checkStandaloneSkills}. Each
- * of the {@link WRITING_SKILLS} ends with the family's rules for text and consistency, which no
- * root supplies there. The arguments after `family` are those of {@link skillFiles}.
+ * The standalone copy of the {@link STANDALONE_SKILLS}, ready to ship as plugins of their own on
+ * any host: the skills of {@link skillFiles} with the HolyAgent-only blocks dropped and the
+ * standalone-only blocks kept, then checked by {@link checkStandaloneSkills}. The arguments are
+ * those of {@link skillFiles}.
  */
 export const standaloneSkillFiles = (
   family: Family,
   note: (source: string) => string,
   root: string = INSTRUCTIONS_ROOT,
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
-  Effect.gen(function* () {
-    const files = yield* skillFiles(family, note, root, { variant: "standalone" })
-    const text = yield* textSection(family, root)
-    return yield* checkStandaloneSkills(
-      files.map((file) =>
-        WRITING_SKILLS.some((name) => file.path === `${name}/SKILL.md`)
-          ? { ...file, content: `${file.content.trimEnd()}\n\n${text}` }
-          : file,
-      ),
-    )
-  })
+  skillFiles(family, note, root, { variant: "standalone" }).pipe(
+    Effect.flatMap(checkStandaloneSkills),
+  )
 
-/**
- * When a specialist loads a skill, which every host's `load` sentence ends with: the specialist
- * acts on the match itself, since a brief cannot foresee every situation its work enters.
- */
-export const SPECIALIST_SKILL_TIMING =
-  "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply."
-
-/** How a harness names an owned skill to a model, and how a specialist is told to load one. */
-export interface SkillAccess {
-  /** The sentence that tells a specialist to load a skill when its situation applies. */
-  readonly load: string
-  /** The reference to a skill in a router line: its native name, or the path of its file. */
-  readonly reference: (name: string) => string
-  /**
-   * Whether the host's briefs name the method files of their role by path, so its agents need no
-   * router to the `methods` skill.
-   */
-  readonly briefNamesMethods?: true
-}
-
-/**
- * Render only the references and triggers relevant to one kind of agent, leaving bodies to the
- * reader. A host's own router lines (`more`) follow those of the map.
- */
-export const skillRouter = (
-  kind: AgentKind,
-  access: SkillAccess,
-  more: ReadonlyArray<string> = [],
-): string => {
-  const lines = [
-    ...OWNED_SKILLS.filter(
-      ({ name, kinds }) =>
-        kinds.includes(kind) && !(name === "methods" && access.briefNamesMethods === true),
-    ).map(({ name, when }) => `- ${when}: ${access.reference(name)}`),
-    ...more,
-  ]
-  if (lines.length === 0) return ""
-  return ["User and third-party skills remain available.", access.load, ...lines].join("\n")
-}
-
-/** Fail generation when an owned skill is missing from the map or its source is absent. */
+/** Fail generation when a skill is missing from {@link OWNED_SKILLS} or its source is absent. */
 export const validateOwnedSkills = (files: ReadonlyArray<SkillFile>): void => {
   const known = new Set(OWNED_SKILLS.map(({ name }) => name))
   const actual = new Set(
@@ -575,7 +311,7 @@ export const validateOwnedSkills = (files: ReadonlyArray<SkillFile>): void => {
   )
   for (const name of actual)
     if (name !== undefined && !known.has(name))
-      throw new Error(`owned skill ${name} has no routing map entry`)
+      throw new Error(`skill ${name} is not in OWNED_SKILLS`)
   for (const name of known)
-    if (!actual.has(name)) throw new Error(`mapped owned skill ${name} is missing`)
+    if (!actual.has(name)) throw new Error(`skill ${name} of OWNED_SKILLS has no source`)
 }

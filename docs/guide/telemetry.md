@@ -279,8 +279,8 @@ The output holds only counts, times, and provider and model names. No message, p
 
 `holyagent-cli telemetry context` measures how much text HolyAgent adds at the start of a session, for each model family and agent. It reads only the text that ships with HolyAgent, and `--json` prints JSON.
 
-- **Claude Code:** the core of the rules, the line about being the root, the cloud identity and the closing rules.
-- **Pi:** the core of the family and its closing rules.
+- **Claude Code:** the root's text, the line that sends a session to it and the cloud identity.
+- **Pi:** the root's text.
 - **Codex:** the root text in the profile's `AGENTS.md`, in bytes against Codex's own limit, `project_doc_max_bytes` (32 KiB). Above it Codex warns, but cuts nothing from that file.
 
 The rows for Claude Code and Pi count characters, and leave out the root's own prompt. You see the size of each part, the total, what the limit leaves for the status, and whether the total fits. At least 1,000 characters must stay free for the status.

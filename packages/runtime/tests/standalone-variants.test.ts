@@ -7,6 +7,7 @@ import {
   checkStandaloneSkills,
   forVariant,
   skillFiles,
+  STANDALONE_SKILLS,
   standaloneSkillFiles,
 } from "../src/instructions/skills.ts"
 
@@ -27,58 +28,26 @@ describe("forVariant", () => {
 })
 
 describe.each(FAMILIES)("the standalone skills of %s", (family) => {
-  test("are leak-free and drop the HolyAgent-only text the HolyAgent copy keeps", async () => {
+  test("drop the HolyAgent-only text the HolyAgent copy keeps, markers included", async () => {
     const note = (source: string) => source
     const standalone = await Effect.runPromise(standaloneSkillFiles(family, note))
     const holyagent = await Effect.runPromise(skillFiles(family, note))
-    const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
-      files.find(({ path }) => path === "hillclimb/SKILL.md")?.content ?? ""
-    expect(hillclimb(holyagent)).toContain("`intent baseline`")
-    expect(hillclimb(holyagent)).toContain("--criterion")
-    expect(hillclimb(holyagent)).toContain("--assumption")
-    for (const word of [
-      "intent",
-      "Assignment",
-      "AskUserQuestion",
-      "ask_user_question",
-      "question tool",
-    ])
-      expect({ family, word, found: hillclimb(standalone).includes(word) }).toEqual({
-        family,
-        word,
-        found: false,
-      })
-    const references = standalone
-      .filter(({ path }) => path.startsWith("hillclimb/references/"))
-      .map(({ content }) => content)
-      .join("\n")
-    expect(references.length).toBeGreaterThan(0)
-    for (const word of ["dev-server", "root's procedures", "specialist"])
-      expect({ family, word, found: references.includes(word) }).toEqual({
-        family,
-        word,
-        found: false,
-      })
+    const paths = (files: ReadonlyArray<{ path: string }>) => files.map(({ path }) => path)
+    // The reference is about Intents alone, so no standalone copy has it.
+    expect(paths(holyagent)).toContain("hillclimb/references/saved-hillclimbs.md")
+    expect(paths(standalone)).not.toContain("hillclimb/references/saved-hillclimbs.md")
     for (const { path, content } of standalone)
       expect({
-        family,
         path,
-        markers: /<!-- \/?(?:holyagent|standalone)-only -->/.test(content),
-      }).toEqual({
-        family,
-        path,
-        markers: false,
-      })
+        markers: /<!-- \/?(?:holyagent|standalone)-only -->|saved-hillclimbs/.test(content),
+      }).toEqual({ path, markers: false })
   })
 })
 
-const NEW_SKILLS = ["delivery", "dev-server", "instruction-writing"]
-
-describe.each(FAMILIES)("the new standalone skills of %s", (family) => {
-  test("pass the standalone dependency check, which rejects a leak into each of them", async () => {
-    const files = await Effect.runPromise(standaloneSkillFiles(family, (source) => source))
-    for (const skill of NEW_SKILLS) {
-      expect(files.some(({ path }) => path === `${skill}/SKILL.md`)).toBe(true)
+describe("the standalone dependency check", () => {
+  test("rejects a leak into any skill", async () => {
+    const files = await Effect.runPromise(standaloneSkillFiles("claude-5.6", (source) => source))
+    for (const skill of STANDALONE_SKILLS) {
       const leaking = files.map((file) =>
         file.path === `${skill}/SKILL.md`
           ? { ...file, content: `${file.content}\nAsk the Worker.operations specialist.\n` }

@@ -85,11 +85,11 @@ A bug that got past us once makes a good test case for the instructions. `candid
 
 ### What a case holds
 
-A case has the layout of those in `evals/root`: `case.yaml`, `prompt.md`, a `setup.sh` that sources `evals/lib/fixture.sh`, and `graders/*.md`. It adds a `source.json` with the pull request, its kind (`revert`, `missed-bug` or `review-finding`), the failure in one line, the id of the requirement that should prevent it (`R-...`), what happened before the fix, and the proof.
+A case has the layout of those in `evals/root`: `case.yaml`, `prompt.md`, a `setup.sh` that sources `evals/lib/fixture.sh`, and `graders/*.md`. It adds a `source.json` with the pull request, its kind (`revert`, `missed-bug` or `review-finding`), the failure in one line, the id the rule that should prevent it had when the case was written (`R-...`), what happened before the fix, and the proof.
 
 A case names no plugin and no root agent (`setup.sh` exports `FIXTURE_ROOT_AGENT=none`), so every arm of an [ablation](ablation.md) can run it. Every grader is a program check.
 
-`scripts/evals.test.ts` checks the shape of every case in CI. A missing grader, a `source.json` that does not decode, a requirement id that `coverage.ts` does not know, or a home path fails the build.
+`scripts/evals.test.ts` checks the shape of every case in CI. A missing grader, a `source.json` that does not decode or a home path fails the build.
 
 ### Prove a case before you use it
 

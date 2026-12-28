@@ -41,7 +41,7 @@ export const HEADLESS_SCREEN_DESCRIPTION =
  * and no desktop, and says so when a tool is missing instead of working around it.
  */
 export const HEADLESS_SCREEN_NOTE =
-  "## Headless screen\n\nThis machine has no graphical session. You have a headless browser. Outside T3 it is the browser-use MCP tools: `mcp__browser_use__browser_exec`, which runs Python on the browser, and `mcp__browser_use__browser_screenshot`, with a temporary profile that is removed when the session ends. Where T3 hosts the session, the browser is T3's preview tools and browser-use is not available: T3 exposes no endpoint browser-use could attach to, so HolyAgent does not start it. You have no desktop: computer use and the user's real browser are not available. Report a missing tool instead of working around it."
+  "This machine has no display: you have a headless browser for web pages, and no desktop control."
 
 /** Whether an agent name is a screen specialist's: a specialist's, with {@link SCREEN_AGENT_SUFFIX}. */
 export const isScreenAgent = (agent: string | undefined): boolean =>

@@ -10,8 +10,7 @@ afterAll(() => setDefaultTimeout(30_000))
 afterEach(cleanup)
 
 const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
-const NOTICE = "primary checkout of this cloud session is on a detached HEAD"
-const MOVED = "primary checkout of this cloud session moved off the branch it started on"
+const NOTICE = "Primary checkout moved off"
 // Shell metacharacters (; $ { } & backtick #) fail the notice's allowlist, yet all are valid in a
 // file name on Windows, macOS and Linux, since git stores the ref as a file. `|` is not valid on
 // NTFS, so it stays out: git cannot create the ref there.
@@ -84,14 +83,10 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
 
     await detach(dir)
     const shown = await status(dir, CLOUD)
-    expect(String(shown.notice)).toContain(NOTICE)
-    expect(String(shown.notice)).toContain("`git switch claude/quiet-fox`")
-    expect(String(shown.notice)).toContain("git worktree")
-    expect(String(shown.notice)).not.toContain("\n")
+    expect(String(shown.notice)).toContain(`${NOTICE} claude/quiet-fox;`)
 
     const context = await started(dir, CLOUD)
-    expect(context).toContain(NOTICE)
-    expect(context).toContain("`git switch claude/quiet-fox`")
+    expect(context).toContain(`${NOTICE} claude/quiet-fox;`)
     expect(context.split(NOTICE)).toHaveLength(2)
   })
 
@@ -99,7 +94,7 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
     const dir = await session()
     await detach(dir)
     await rm(join(dir, ".git", "logs", "HEAD"))
-    expect(String((await status(dir, CLOUD)).notice)).toContain("`git switch main`")
+    expect(String((await status(dir, CLOUD)).notice)).toContain(`${NOTICE} main;`)
   })
 
   test("takes the start branch from the platform's checkout after the clone, not the clone's branch", async () => {
@@ -108,20 +103,18 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
       /checkout: moving from main to claude\/x\ncheckout: moving from [0-9a-f]{40} to main\nclone: /,
     )
     expect(await status(dir, CLOUD)).not.toHaveProperty("notice")
-    expect(await started(dir, CLOUD)).not.toContain(MOVED)
+    expect(await started(dir, CLOUD)).not.toContain(NOTICE)
 
     await sh(dir, ["git", "switch", "-q", "-c", "release/0.3.0/fix/work"])
     const moved = String((await status(dir, CLOUD)).notice)
-    expect(moved).toContain(MOVED)
-    expect(moved).toContain("`git switch claude/x`")
-    expect(moved).not.toContain("`git switch main`")
+    expect(moved).toContain(`${NOTICE} claude/x;`)
+    expect(moved).not.toContain(`${NOTICE} main;`)
 
     await sh(dir, ["git", "switch", "-q", "claude/x"])
     await detach(dir)
     const detached = String((await status(dir, CLOUD)).notice)
-    expect(detached).toContain(NOTICE)
-    expect(detached).toContain("`git switch claude/x`")
-    expect(detached).not.toContain("`git switch main`")
+    expect(detached).toContain(`${NOTICE} claude/x;`)
+    expect(detached).not.toContain(`${NOTICE} main;`)
   })
 
   test("takes the assigned branch when the platform detaches again before checking it out", async () => {
@@ -145,8 +138,8 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
     expect(await status(dir, CLOUD)).not.toHaveProperty("notice")
     await detach(dir)
     const notice = String((await status(dir, CLOUD)).notice)
-    expect(notice).toContain("`git switch claude/y`")
-    expect(notice).not.toContain("`git switch main`")
+    expect(notice).toContain(`${NOTICE} claude/y;`)
+    expect(notice).not.toContain(`${NOTICE} main;`)
   })
 
   test("is not shown for a checkout on the branch it started on", async () => {
@@ -154,15 +147,13 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
     await seed(dir, { "b.txt": "b\n" })
     expect(await status(dir, CLOUD)).not.toHaveProperty("notice")
     expect(await started(dir, CLOUD)).not.toContain(NOTICE)
-    expect(await started(dir, CLOUD)).not.toContain(MOVED)
   })
 
   test("names only a branch of plain characters, else the default branch", async () => {
     const dir = await session(HOSTILE)
     await detach(dir)
     const shown = String((await status(dir, CLOUD)).notice)
-    expect(shown).toContain(NOTICE)
-    expect(shown).toContain("`git switch main`")
+    expect(shown).toContain(`${NOTICE} main;`)
     expect(shown).not.toContain("curl")
     expect(await started(dir, CLOUD)).not.toContain("curl")
 
@@ -176,7 +167,7 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
       `refs/remotes/origin/${HOSTILE}`,
     ])
     const fallback = String((await status(remote, CLOUD)).notice)
-    expect(fallback).toContain("`git switch main`")
+    expect(fallback).toContain(`${NOTICE} main;`)
     expect(fallback).not.toContain("curl")
 
     await sh(remote, [
@@ -185,6 +176,6 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
       "refs/remotes/origin/HEAD",
       "refs/remotes/origin/trunk",
     ])
-    expect(String((await status(remote, CLOUD)).notice)).toContain("`git switch trunk`")
+    expect(String((await status(remote, CLOUD)).notice)).toContain(`${NOTICE} trunk;`)
   })
 })

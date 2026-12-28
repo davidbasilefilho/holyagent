@@ -133,7 +133,7 @@ describe("the start of an agy conversation", () => {
     expect(agySessionContext(plugin, payload)).toEqual([])
     expect(agySessionContext(thread, payload, "# Root")).toEqual([])
     const main = { conversationId: "a", rootConversationId: "a" }
-    expect(agySessionContext(plugin, main).join("")).toContain("HolyAgent is installed")
+    expect(agySessionContext(plugin, main).join("")).toContain(plugin.PLUGIN_ROOT)
   })
 
   test("gives a thread the root's rules themselves, or the line when the file is not there", () => {
@@ -141,26 +141,24 @@ describe("the start of an agy conversation", () => {
     const whole = agySessionContext(thread, {}, "# Root").join("")
     expect(whole).toContain("# Root")
     expect(whole).not.toContain("read_file")
-    expect(agySessionContext(thread).join("")).toContain("your first tool call")
+    expect(agySessionContext(thread).join("")).toContain("holyagent.md")
   })
 
-  test("gives a thread every section in messages agy does not cut, the T3 Code rules first", () => {
+  test("gives a thread every section in messages agy does not cut", () => {
     const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
     const sent = agySessionContext(thread, {}, AGY_ROOT_TEXT.trim())
     // agy 1.6.4 left 48,918 characters of a longer message.
     expect(Math.max(...sent.map((message) => Buffer.byteLength(message)))).toBeLessThan(48_000)
-    expect(sent[0]).toContain("## In T3 Code")
     const lines = (text: string) => text.split("\n").filter((line) => line !== "")
     expect(lines(sent.join("\n"))).toEqual(expect.arrayContaining(lines(AGY_ROOT_TEXT)))
   })
 
   test("adds the T3 Code rules in a thread, not in a terminal T3 Code opened", () => {
     const terminal = { ...plugin, T3CODE_THREAD_ID: "t" }
-    expect(agySessionContext(terminal).join("")).not.toContain("## In T3 Code")
+    expect(agySessionContext(terminal).join("")).not.toContain("# T3 Code")
     const inThread = { ...terminal, T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
     const thread = agySessionContext(inThread).join("")
-    expect(thread).toContain("## In T3 Code")
-    expect(thread).toContain("started with `delegate_task`")
+    expect(thread).toContain("# T3 Code")
   })
 
   test("names agy as the host of the CLI inside its conversation, unless another host says so", () => {

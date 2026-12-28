@@ -32,9 +32,7 @@ describe("stale open Intents in the session-start notice", () => {
     ).split("\n")
     expect(lines[1]).not.toContain("stale")
     expect(lines[2]).toBe(`- intent-old: last activity ${ago(7 * DAY)}, stale: idle 7 days`)
-    expect(lines.at(-1)).toBe(
-      "1 stale (idle 7 days or more): close each that is done, or ask the user whether to park it.",
-    )
+    expect(lines.at(-1)).toBe("1 stale (idle 7 days or more).")
   })
 
   test("a parked Intent is never stale, since it was left idle on purpose", () => {
