@@ -105,6 +105,8 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   // The council spends the person's other subscriptions, so the person alone decides whether it is
   // on and which integrations take part: a repository has no control over any of it.
   ["council"],
+  // What the person pays for each plan is theirs, and no repository may steer where it is spent.
+  ["t3"],
 ]
 
 /**

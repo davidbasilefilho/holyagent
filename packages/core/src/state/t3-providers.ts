@@ -31,6 +31,7 @@ const Cached = Schema.fromJsonString(
       checkedAt: Schema.String,
       windows: Schema.Array(
         Schema.Struct({
+          id: Schema.optionalKey(Schema.String),
           label: Schema.String,
           usedPercent: Schema.Finite,
           resetsAt: Schema.optionalKey(Schema.String),

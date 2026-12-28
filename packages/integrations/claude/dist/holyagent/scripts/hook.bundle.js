@@ -13763,7 +13763,7 @@ var init_sync_interval = __esm(() => {
   SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
 });
 
-var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, T3Settings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
   thinking: optionalKey2(Thinking)
@@ -13809,6 +13809,9 @@ var init_schema = __esm(() => {
   });
   IntentSettings = Struct({
     requireShip: defaulted(Boolean3, false)
+  });
+  T3Settings = Struct({
+    plans: defaulted(Record(String6, Finite.check(isGreaterThan2(0))), {})
   });
   CouncilMember = Struct({
     integration: Literals(COUNCIL_INTEGRATIONS),
@@ -13954,6 +13957,7 @@ var init_schema = __esm(() => {
     vcs: defaulted(VcsSettings, {}),
     intents: defaulted(IntentSettings, {}),
     council: defaulted(CouncilSettings, {}),
+    t3: defaulted(T3Settings, {}),
     telemetry: defaulted(TelemetrySettings, {}),
     pi: PiSection,
     claude: ClaudeSection,
@@ -14037,7 +14041,8 @@ var init_load = __esm(() => {
     ["claude", "enable"],
     ["codex", "enable"],
     ["agy", "enable"],
-    ["council"]
+    ["council"],
+    ["t3"]
   ];
   JsonValue = fromJsonString2(Unknown2);
 });
@@ -17247,6 +17252,10 @@ var init_settings3 = __esm(() => {
     [
       "council.members",
       'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three, except that Pi takes delegate only when its entry names it, since Pi has no sandbox), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role'
+    ],
+    [
+      "t3.plans",
+      'What each of your plans costs a month, as JSON by provider ({"claude": 100, "agy": 20}), so that a dispatch in T3 Code knows that 50% of a small plan is less than 50% of a large one; with fewer than two prices every plan counts as the same size'
     ],
     [
       "claude.enable",
@@ -26679,6 +26688,7 @@ var Cached = fromJsonString2(Struct({
   usageLimits: Struct({
     checkedAt: String6,
     windows: ArraySchema(Struct({
+      id: optionalKey2(String6),
       label: String6,
       usedPercent: Finite,
       resetsAt: optionalKey2(String6),

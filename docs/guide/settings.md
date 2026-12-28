@@ -26,18 +26,19 @@ In a terminal with color you get a styled view. With `--no-tui`, `NO_COLOR`, a p
 
 A key is a path with dots, and its first word is the group. The list comes from the config schema (`packages/core/src/config/schema.ts`), so it is always complete.
 
-| Group       | Holds                                                                                                                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `general`   | `releaseChannel` (unset): the release the cloud setup lines run, `latest` (the default), `next`, `dev` or an exact version ([release channel](../install/claude-code.md#the-release-channel))       |
-| `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (`false`), `telemetry.syncInterval` (`30` minutes) and `telemetry.machineName` (unset), shared by every integration                       |
-| `claude`    | `claude.enable` (default `true`) and Claude Code's own values for the telemetry keys                                                                                                                |
-| `pi`        | `pi.enable` (default `true`), `pi.provider`, `pi.providers`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's own values for the telemetry keys |
-| `codex`     | `codex.enable` (default `true`) and Codex's own values for the telemetry keys                                                                                                                       |
-| `agy`       | `agy.enable` (default `true`). Nothing is recorded there, so it has no telemetry keys                                                                                                               |
-| `vcs`       | `vcs.allowWords`, `vcs.stateMode` and `vcs.stateBranch`                                                                                                                                             |
-| `intents`   | `intents.requireShip` (default `false`): whether every Intent needs a [ship timing](state.md#when-an-intent-is-meant-to-ship)                                                                       |
-| `council`   | `council.enable` (default `false`) and `council.members`: letting other tools' models help ([below](#council-keys))                                                                                 |
-| `routing`   | The evidence and candidates used to choose models (`routing.candidates`, `routing.benchmarks` and others, as JSON)                                                                                  |
+| Group       | Holds                                                                                                                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `general`   | `releaseChannel` (unset): the release the cloud setup lines run, `latest` (the default), `next`, `dev` or an exact version ([release channel](../install/claude-code.md#the-release-channel))                                         |
+| `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (`false`), `telemetry.syncInterval` (`30` minutes) and `telemetry.machineName` (unset), shared by every integration                                                         |
+| `claude`    | `claude.enable` (default `true`) and Claude Code's own values for the telemetry keys                                                                                                                                                  |
+| `pi`        | `pi.enable` (default `true`), `pi.provider`, `pi.providers`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's own values for the telemetry keys                                   |
+| `codex`     | `codex.enable` (default `true`) and Codex's own values for the telemetry keys                                                                                                                                                         |
+| `agy`       | `agy.enable` (default `true`). Nothing is recorded there, so it has no telemetry keys                                                                                                                                                 |
+| `vcs`       | `vcs.allowWords`, `vcs.stateMode` and `vcs.stateBranch`                                                                                                                                                                               |
+| `intents`   | `intents.requireShip` (default `false`): whether every Intent needs a [ship timing](state.md#when-an-intent-is-meant-to-ship)                                                                                                         |
+| `council`   | `council.enable` (default `false`) and `council.members`: letting other tools' models help ([below](#council-keys))                                                                                                                   |
+| `t3`        | `t3.plans` (empty): what each of your plans costs a month, such as `{"claude": 100, "agy": 20}`, so that a smaller plan gets less work in T3 Code. A limit apart for some models of a provider takes a name of its own (`agy/claude`) |
+| `routing`   | The evidence and candidates used to choose models (`routing.candidates`, `routing.benchmarks` and others, as JSON)                                                                                                                    |
 
 Setting an integration's `enable` to `false` also takes back what setup wrote for it ([Turning an integration off](usage.md#turning-an-integration-off)).
 
@@ -53,7 +54,7 @@ The project's file wins over yours, key by key, and the default fills in the res
 
 Some choices are only yours, so a project's value is ignored:
 
-- `releaseChannel`, everything under `telemetry` and each integration's telemetry values, the whole `council` group, `claude.enable`, `codex.enable`, `agy.enable`, and auto-review (`pi.features.autoReview`, `pi.autoReview.*`).
+- `releaseChannel`, everything under `telemetry` and each integration's telemetry values, the whole `council` and `t3` groups, `claude.enable`, `codex.enable`, `agy.enable`, and auto-review (`pi.features.autoReview`, `pi.autoReview.*`).
 - Anything you switched off for good in your own file: `pi.enable`, `pi.features.computerUse`, `pi.features.web` as `false`, and `pi.t3.deviceAccess`. A project cannot turn these back on. It can still set `pi.enable` to `false` for itself.
 
 `set --scope project` refuses both kinds with a hint, so you never write a value that would do nothing.

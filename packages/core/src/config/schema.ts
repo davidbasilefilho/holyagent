@@ -54,6 +54,18 @@ export const IntentSettings = Schema.Struct({
 /** The `intents` section of `.holyagent/config.json`. */
 export type IntentSettings = typeof IntentSettings.Type
 
+/** The `t3` section: what HolyAgent cannot read from T3 Code when it starts a specialist there. */
+export const T3Settings = Schema.Struct({
+  /**
+   * What each plan costs a month, in one currency, by the name a dispatch gives its provider
+   * (`claude`, `agy`). T3 Code reports a limit as a percentage, which says nothing of the plan's
+   * size. Empty by default: every plan then counts as the same size.
+   */
+  plans: defaulted(Schema.Record(Schema.String, Schema.Finite.check(Schema.isGreaterThan(0))), {}),
+})
+/** The `t3` section. */
+export type T3Settings = typeof T3Settings.Type
+
 /**
  * One member of the council: an integration whose models the root may use through that
  * integration's own harness, and the roles it may take (`delegate`, `review`, `opine`; absent means
@@ -537,6 +549,7 @@ export const Config = Schema.Struct({
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
   council: defaulted(CouncilSettings, {}),
+  t3: defaulted(T3Settings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
