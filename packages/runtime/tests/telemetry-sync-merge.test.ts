@@ -72,7 +72,7 @@ describe("a command that records while the sync is fetching", () => {
       ({ command }) => command === "telemetry report",
     )
     expect(meanwhile.length).toBe(1)
-    expect(await git(desk.folder, "status", "--porcelain", "--", "events")).not.toBe("")
+    expect(await git(desk.folder, "status", "--porcelain")).not.toBe("")
 
     await writeFile(join(root, "release-fetch"), "")
     const synced = await held
@@ -86,7 +86,7 @@ describe("a command that records while the sync is fetching", () => {
     const lines = onRemote.map((record) => JSON.stringify(record))
     expect(new Set(lines).size).toBe(lines.length)
     expect(await git(remote, "rev-parse", "main")).toBe(await git(desk.folder, "rev-parse", "HEAD"))
-    expect(await git(desk.folder, "status", "--porcelain", "--", "events")).not.toContain("UU")
+    expect(await git(desk.folder, "status", "--porcelain")).not.toContain("UU")
     expect((await cli(desk, ["telemetry"])).stdout).toMatch(/lastSync: "?ok at/)
   })
 })
@@ -122,10 +122,10 @@ describe("a command that records while the sync merges", () => {
       (await cli(desk, ["telemetry", "remote", sshUrl(remote)], { env: piOf(desk) })).code,
     ).toBe(0)
     await record(desk, { env: piOf(desk) })
-    const [day = ""] = (await readdir(join(piFolder(desk), "events", id))).filter((name) =>
+    const [day = ""] = (await readdir(join(piFolder(desk), id))).filter((name) =>
       name.endsWith(".jsonl"),
     )
-    return { id, file: join(piFolder(desk), "events", id, day) }
+    return { id, file: join(piFolder(desk), id, day) }
   }
 
   /** The same, then Pi has pushed and Claude Code has pushed a line Pi's repository lacks. */
@@ -171,11 +171,11 @@ describe("a command that records while the sync merges", () => {
     const MARKER_LINE = /^(<{7}|={7}|>{7})/m
     const mergeHead = (folder: string) => join(folder, ".git", "MERGE_HEAD")
 
-    /** The text of every file below `events` that main holds on the remote. */
-    const eventsOnMain = async () =>
+    /** The text of every run file that main holds on the remote. */
+    const runTextsOnMain = async () =>
       Promise.all(
         (await filesAt(remote, "main"))
-          .filter((name) => name.startsWith("events/"))
+          .filter((name) => name.endsWith(".jsonl"))
           .map((name) => git(remote, "show", `main:${name}`)),
       )
 
@@ -197,7 +197,7 @@ describe("a command that records while the sync merges", () => {
       const synced = await sync(desk, { env: piOf(desk) })
       expect([synced.code, synced.stderr]).toEqual([0, ""])
       expect(existsSync(mergeHead(piFolder(desk)))).toBe(false)
-      for (const text of await eventsOnMain()) expect(text).not.toMatch(MARKER_LINE)
+      for (const text of await runTextsOnMain()) expect(text).not.toMatch(MARKER_LINE)
       expect(await readFile(file, "utf8")).not.toMatch(MARKER_LINE)
       const onRemote = (await runsOf(remote, "main", id)).map((record) => JSON.stringify(record))
       expect(new Set(onRemote)).toEqual(new Set(expected))
@@ -220,21 +220,27 @@ describe("a command that records while the sync merges", () => {
       await syncs(desk)
       const id = await idOf(desk)
       const [name = ""] = await runFiles(desk.folder)
-      await writeFile(join(desk.folder, "events", id, "NUL.jsonl"), `${recordAt(1)}\n`)
+      // An older version committed whatever was in `events`; this one leaves such a file alone.
+      const odd = join("events", id, "NUL.jsonl")
+      await mkdir(join(desk.folder, "events", id), { recursive: true })
+      await writeFile(join(desk.folder, odd), `${recordAt(1)}\n`)
+      await git(desk.folder, "add", odd)
+      await git(desk.folder, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "old")
       await syncs(desk)
       const clone = join(root, "clone")
       await $`git init -q -b main ${clone}`.quiet()
+      await mkdir(join(clone, id), { recursive: true })
       await mkdir(join(clone, "events", id), { recursive: true })
-      await writeFile(join(clone, "events", name), `${recordAt(2, "theirs")}\n`)
-      await writeFile(join(clone, "events", id, "NUL.jsonl"), `${recordAt(3)}\n`)
-      await writeFile(join(clone, "events", id, "1999-01-01.jsonl"), `${recordAt(4, "clean")}\n`)
+      await writeFile(join(clone, name), `${recordAt(2, "theirs")}\n`)
+      await writeFile(join(clone, odd), `${recordAt(3)}\n`)
+      await writeFile(join(clone, id, "1999-01-01.jsonl"), `${recordAt(4, "clean")}\n`)
       await git(clone, "add", ".")
       await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "clash")
       await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
       return {
         id,
-        file: join(desk.folder, "events", name),
-        clean: join(desk.folder, "events", id, "1999-01-01.jsonl"),
+        file: join(desk.folder, name),
+        clean: join(desk.folder, id, "1999-01-01.jsonl"),
         theirs: await git(remote, "rev-parse", "main"),
       }
     }
@@ -250,8 +256,8 @@ describe("a command that records while the sync merges", () => {
     /** The remote also holds a run file of another machine, in a folder this machine lacks. */
     const joined = async () => {
       const [clone, other] = [join(root, "clone"), "000000000001"]
-      await mkdir(join(clone, "events", other), { recursive: true })
-      await writeFile(join(clone, "events", other, "2025-01-01.jsonl"), `${recordAt(0, "other")}\n`)
+      await mkdir(join(clone, other), { recursive: true })
+      await writeFile(join(clone, other, "2025-01-01.jsonl"), `${recordAt(0, "other")}\n`)
       await git(clone, "add", ".")
       await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "other")
       await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
@@ -319,7 +325,7 @@ describe("a command that records while the sync merges", () => {
       await appendFile(file, `${recordAt(40, "after-kill")}\n`)
       const synced = await sync(desk, { env: piOf(desk) })
       expect([synced.code, synced.stderr]).toEqual([0, ""])
-      for (const text of await eventsOnMain()) expect(text).not.toMatch(MARKER_LINE)
+      for (const text of await runTextsOnMain()) expect(text).not.toMatch(MARKER_LINE)
       expect(await readFile(file, "utf8")).not.toMatch(MARKER_LINE)
       const onRemote = await runsOf(remote, "main", id)
       expect(new Set(onRemote.map(({ harness }) => harness))).toEqual(new Set(["claude", "pi"]))
@@ -340,7 +346,7 @@ describe("a command that records while the sync merges", () => {
       // The recovery committed the merge before the fetch failed: its history holds the remote's.
       expect(await git(piFolder(desk), "rev-list", "--merges", "--count", "HEAD")).toBe("1")
       const day = file.slice(file.lastIndexOf("/") + 1)
-      expect(await git(piFolder(desk), "show", `HEAD:events/${id}/${day}`)).toContain("after-kill")
+      expect(await git(piFolder(desk), "show", `HEAD:${id}/${day}`)).toContain("after-kill")
       await rename(`${remote}.away`, remote)
       const next = await sync(desk, { env: piOf(desk) })
       expect([next.code, next.stderr]).toEqual([0, ""])
@@ -441,7 +447,7 @@ done`,
       await syncs(desk)
       const id = await idOf(desk)
       const [name = ""] = await runFiles(desk.folder)
-      const file = join(desk.folder, "events", name)
+      const file = join(desk.folder, name)
       // What a git killed between writing the working files of a merge and its index leaves: the
       // markers around the lines of both sides, no unmerged entry, no merge recorded, a lock.
       const before = (await readFile(file, "utf8")).split("\n").filter(Boolean).length
@@ -466,7 +472,7 @@ done`,
       // The markers are left out and reported; the records on both sides of them are kept.
       expect(synced.stdout).toContain("3 conflict marker lines")
       expect(await readFile(file, "utf8")).not.toMatch(MARKER_LINE)
-      for (const text of await eventsOnMain()) expect(text).not.toMatch(MARKER_LINE)
+      for (const text of await runTextsOnMain()) expect(text).not.toMatch(MARKER_LINE)
       for (const command of ["ours-side", "theirs-side"])
         expect(await withCommand(remote, "main", id, command)).toHaveLength(1)
       expect((await runsOf(remote, "main", id)).length).toBeGreaterThanOrEqual(before + 2)
@@ -476,7 +482,7 @@ done`,
       const desk = await machine("desk")
       await clashing(desk)
       const other = await joined()
-      const file = join(desk.folder, "events", other, "2025-01-01.jsonl")
+      const file = join(desk.folder, other, "2025-01-01.jsonl")
       const recording = await gitThatRecords({
         before: "--abort",
         file,

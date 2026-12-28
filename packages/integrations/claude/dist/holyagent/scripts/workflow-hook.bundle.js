@@ -7533,6 +7533,7 @@ var otherFolder = (harness, env) => {
 var MAX_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 var sizeOf = (path) => fileSize(path);
+var MAX_TREE_BYTES = 1024 * 1024 * 1024;
 
 var MACHINE_FILE = "machine.json";
 var MACHINE_ID = /^[0-9a-f]{12}$/;
@@ -7578,16 +7579,15 @@ var place = (file, id, replace = false) => {
     catch: (cause) => new MachineFailed({ detail: String(cause) })
   }).pipe(andThen2(replace ? overwrite : put), map4(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed6(known) : existsSync4(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
 };
-var moveRuns = (folder, from, to) => try_2(() => {
-  const source = join5(folder, EVENTS_FOLDER, from);
+var moveRuns = (folder, from, to) => forEach2([join5(folder, from), join5(folder, EVENTS_FOLDER, from)], (source) => try_2(() => {
   if (!existsSync4(source))
     return [];
-  mkdirSync(join5(folder, EVENTS_FOLDER, to), { recursive: true });
+  mkdirSync(join5(folder, to), { recursive: true });
   return readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
-}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join5(folder, EVENTS_FOLDER, from))).pipe(ignore2)));
-var moveRun = (folder, from, to, name) => {
-  const file = join5(folder, EVENTS_FOLDER, from, name);
-  const into = join5(folder, EVENTS_FOLDER, to, name);
+}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, source, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(source)).pipe(ignore2))), { discard: true });
+var moveRun = (folder, source, to, name) => {
+  const file = join5(source, name);
+  const into = join5(folder, to, name);
   if (name === MACHINE_META_FILE)
     return try_2(() => rmSync(file, { force: true }));
   if (!name.endsWith(".jsonl"))
@@ -7635,7 +7635,7 @@ var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed6(undefined)
     if (id !== undefined)
       found.push({
         id,
-        used: existsSync4(join5(candidate, ".git")) || existsSync4(join5(candidate, EVENTS_FOLDER))
+        used: existsSync4(join5(candidate, ".git")) || existsSync4(join5(candidate, id)) || existsSync4(join5(candidate, EVENTS_FOLDER))
       });
   }
   return (found.find(({ used }) => used) ?? found[0])?.id;
@@ -7679,6 +7679,7 @@ var ERROR_NAMES = [
   "CriterionLocked",
   "DeadlineExceeded",
   "DependencyNotAccepted",
+  "DeriveFailed",
   "DetachedHead",
   "DirectStartRefused",
   "DistributionError",
@@ -8084,7 +8085,7 @@ var write = (context, folder, machine) => {
     machine,
     ...context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }
   };
-  const directory = join9(folder, EVENTS_FOLDER, machine);
+  const directory = join9(folder, machine);
   const file = join9(directory, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;

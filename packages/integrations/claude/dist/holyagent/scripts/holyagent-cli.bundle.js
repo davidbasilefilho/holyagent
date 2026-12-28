@@ -8,8 +8,8 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/nf2mydy2.js";
-import"./chunks/y72j2gte.js";
+} from "./chunks/zptbt6xf.js";
+import"./chunks/en6g5hn5.js";
 import {
   StateIo,
   CorruptRecord,
@@ -19,14 +19,14 @@ import {
   readJson,
   encodeJson,
   commitFile
-} from "./chunks/s2w2enaw.js";
+} from "./chunks/r0wsewmn.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
   roleTaskReading,
   AgentKind,
   LaunchEffort
-} from "./chunks/1mmr8qr4.js";
+} from "./chunks/6f96g0pr.js";
 import {
   TRACKED_STATE_PATHSPEC,
   stateDirectory,
@@ -34,7 +34,7 @@ import {
   hillclimbFile,
   localFile,
   userConfigFile
-} from "./chunks/8w8anezz.js";
+} from "./chunks/psp0a8kq.js";
 import {
   compareShip,
   UnknownRecord,
@@ -48,12 +48,12 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/edhws5ty.js";
+} from "./chunks/xb8hv0y2.js";
 import {
   Text,
   Revision,
   Timestamp
-} from "./chunks/gf4q4zdq.js";
+} from "./chunks/v0gtw80c.js";
 import"./chunks/qyx90ddz.js";
 import {
   currentTimeMillis,
@@ -69,7 +69,7 @@ import {
   snoozeAssignment,
   parkIntent,
   resumeIntent,
-  UNKNOWN,
+  UNKNOWN2,
   sumUsage,
   usageView,
   Dimension,
@@ -200,7 +200,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/06ps4p63.js";
+} from "./chunks/tk9d8ezk.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -212,10 +212,10 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/epmsdz1j.js";
+} from "./chunks/m2qzrykd.js";
 import {
   providerEnv
-} from "./chunks/g9r3tf2z.js";
+} from "./chunks/tw84bg8a.js";
 import {
   isSemver,
   readJson2,
@@ -224,14 +224,14 @@ import {
   spawnProcess,
   which,
   mainScript
-} from "./chunks/5zrpadf7.js";
+} from "./chunks/swjebh2p.js";
 import {
   detectForm
-} from "./chunks/f23w0n86.js";
-import"./chunks/efj2xzqa.js";
+} from "./chunks/wttet7yf.js";
+import"./chunks/7rctqwcr.js";
 import {
   Usage
-} from "./chunks/qyz0xxhf.js";
+} from "./chunks/f62gcqen.js";
 import {
   defaultRoles,
   launchProblem,
@@ -243,35 +243,35 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/0dnqg0f6.js";
-import"./chunks/q0ehvbyt.js";
+} from "./chunks/c7g6dbeq.js";
+import"./chunks/m16dx9yd.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/qb5rag25.js";
-import"./chunks/w8cysp3n.js";
+} from "./chunks/aw2b3pym.js";
+import"./chunks/f93s455w.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/6axe18c3.js";
-import"./chunks/sn89rdee.js";
-import"./chunks/d21v5eec.js";
+} from "./chunks/ea87k925.js";
+import"./chunks/hex6qtb3.js";
+import"./chunks/13cwxjnb.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/e1y7qb85.js";
+} from "./chunks/dxrr5hxw.js";
 import {
   shellLive
-} from "./chunks/g86eyxd6.js";
+} from "./chunks/pjkb4swh.js";
 import {
   inCloudSession
 } from "./chunks/t89eyzan.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/fmk6a5d7.js";
+} from "./chunks/cqsywks3.js";
 import {
   version
 } from "./chunks/b22h60wr.js";
@@ -299,10 +299,10 @@ import {
   isMinLength,
   isMaxLength,
   fromJsonString
-} from "./chunks/eq01w2sg.js";
+} from "./chunks/7qwjxjz8.js";
 import {
   TaggedError
-} from "./chunks/jk1rn0b5.js";
+} from "./chunks/g9m31w5m.js";
 import {
   some,
   isNone,
@@ -345,7 +345,7 @@ import {
   acquireUseRelease,
   uninterruptible,
   runPromise
-} from "./chunks/7dbqpggx.js";
+} from "./chunks/4zxawncj.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
@@ -540,7 +540,7 @@ var launchView = (assignment) => {
   const { tier, kind } = specialist;
   if (host === undefined)
     return tier === undefined || kind === undefined ? launchOfAssignment(assignment) : { tier, kind, model, effort };
-  return present({ tier, kind, host, model: model ?? UNKNOWN, effort: effort ?? UNKNOWN });
+  return present({ tier, kind, host, model: model ?? UNKNOWN2, effort: effort ?? UNKNOWN2 });
 };
 var assignmentView = (assignment) => present({
   id: assignment.id,
@@ -2903,7 +2903,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/kne3xjpg.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/555fdggj.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2926,7 +2926,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/rqd6gpv0.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/d68nwat4.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4711,7 +4711,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/v11058pq.js"));
+var detectModule = () => promise(() => import("./chunks/bpdae5hb.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4750,7 +4750,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/1wjyy1kr.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/2mpakyk7.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5224,12 +5224,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/5kc48j5n.js"));
-var scheduler = () => promise(() => import("./chunks/pvcb60n9.js"));
+var repository = () => promise(() => import("./chunks/rtwkvz2f.js"));
+var scheduler = () => promise(() => import("./chunks/0hs61mbf.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/5bwpdbpa.js")),
-  promise(() => import("./chunks/7w1kj9e0.js"))
+  promise(() => import("./chunks/0dsapxyq.js")),
+  promise(() => import("./chunks/ygzyz4y6.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -5295,8 +5295,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/btm5q4d9.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/89vfmb38.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/dpgerntp.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/cc4bkcck.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -5435,7 +5435,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/67vsh12x.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/xy0jkrwm.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5466,10 +5466,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/qtqdhrgw.js")),
-  promise(() => import("./chunks/1d9p45fv.js"))
+  promise(() => import("./chunks/jhpgz6f2.js")),
+  promise(() => import("./chunks/b9jt7czg.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/zqveb7dq.js"));
+var meterModule = () => promise(() => import("./chunks/0b397mcq.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

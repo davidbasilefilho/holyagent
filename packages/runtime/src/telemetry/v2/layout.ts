@@ -151,6 +151,29 @@ export const classifyPath = (path: string): TelemetryPath | undefined => {
   }
 }
 
+const HEX = "[0-9a-f]"
+const DIGIT = "[0-9]"
+const MACHINE_GLOB = HEX.repeat(12)
+const MONTH_GLOB = `${DIGIT.repeat(4)}-${DIGIT.repeat(2)}`
+
+/**
+ * The files of the repository that may be written to disk, as the patterns of git's sparse
+ * checkout: the ones {@link classifyPath} knows, and no other name a remote may hold.
+ */
+export const SPARSE_PATTERNS: ReadonlyArray<string> = [
+  ROOT_README,
+  ROOT_SUMMARY,
+  ...[README, SUMMARY, META, `${MONTH_GLOB}-${DIGIT.repeat(2)}.jsonl`].map(
+    (name) => `${MACHINE_GLOB}/${name}`,
+  ),
+  ...[
+    README,
+    ...["claude", "pi", "codex"].flatMap((harness) =>
+      ["json", "md"].map((extension) => `${harness}-${HEX.repeat(16)}.${extension}`),
+    ),
+  ].map((name) => `${MACHINE_GLOB}/${SESSIONS}/${MONTH_GLOB}/${name}`),
+].map((pattern) => `/${pattern}`)
+
 /** True for a file the sync regenerates and never merges by hand: a README or a summary. */
 export const isDerived = (path: TelemetryPath): boolean =>
   path.kind !== "session" && path.kind !== "meta" && path.kind !== "day"

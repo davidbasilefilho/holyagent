@@ -8,7 +8,7 @@ import {
   test,
 } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -43,12 +43,10 @@ const written = async (): Promise<{
   readonly text: string
   readonly records: ReadonlyArray<RunRecord>
 }> => {
-  const events = join(data, "telemetry", "events")
-  if (!existsSync(events)) return { text: "", records: [] }
-  const files = (await readdir(events, { recursive: true })).filter((name) =>
-    name.endsWith(".jsonl"),
-  )
-  const text = (await Promise.all(files.map((name) => readFile(join(events, name), "utf8")))).join(
+  const folder = join(data, "telemetry")
+  if (!existsSync(folder)) return { text: "", records: [] }
+  const files = (await Array.fromAsync(new Bun.Glob("**/*.jsonl").scan({ cwd: folder }))).toSorted()
+  const text = (await Promise.all(files.map((name) => readFile(join(folder, name), "utf8")))).join(
     "",
   )
   return {

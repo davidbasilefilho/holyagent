@@ -70,12 +70,9 @@ const files = async (folder: string) =>
 
 /** The records the recorder wrote below a telemetry folder. */
 const records = async (folder: string): Promise<ReadonlyArray<RunRecord>> => {
-  const events = join(folder, "events")
-  if (!existsSync(events)) return []
-  const names = (await readdir(events, { recursive: true })).filter((name) =>
-    name.endsWith(".jsonl"),
-  )
-  const text = await Promise.all(names.map((name) => readFile(join(events, name), "utf8")))
+  if (!existsSync(folder)) return []
+  const names = (await Array.fromAsync(new Bun.Glob("**/*.jsonl").scan({ cwd: folder }))).toSorted()
+  const text = await Promise.all(names.map((name) => readFile(join(folder, name), "utf8")))
   return text
     .join("")
     .split("\n")

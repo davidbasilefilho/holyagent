@@ -61,20 +61,14 @@ export const withinTotal = <T>(
   }
 }
 
+/** The most files a remote may hold in one machine's folder: a session is two, a day one. */
+export const MAX_MACHINE_FILES = 40_000
+
+/** The most files a remote may hold in all the folders that are written to disk. */
+export const MAX_TREE_FILES = 100_000
+
 /**
- * What is wrong with the events folder a remote holds, from `git ls-tree -r -l -z` of it: more
- * files than {@link MAX_RUN_FILES} and {@link MAX_MACHINES} allow, or more bytes than
- * {@link MAX_TOTAL_BYTES}. Undefined when it is within the limits.
+ * The most bytes a remote may hold in those folders (1 GiB); one folder has
+ * {@link MAX_TOTAL_BYTES}.
  */
-export const treeProblem = (listing: string): string | undefined => {
-  const entries = listing.split("\0").filter((entry) => entry !== "")
-  const total = entries.reduce((sum, entry) => {
-    const size = Number(/^\S+ \S+ \S+ +(\d+)\t/.exec(entry)?.[1] ?? 0)
-    return sum + size
-  }, 0)
-  if (entries.length > MAX_RUN_FILES + MAX_MACHINES)
-    return `its events folder holds ${entries.length} files, over the limit of ${MAX_RUN_FILES + MAX_MACHINES}`
-  if (total > MAX_TOTAL_BYTES)
-    return `its events folder holds ${total} bytes, over the limit of ${MAX_TOTAL_BYTES}`
-  return undefined
-}
+export const MAX_TREE_BYTES = 1024 * 1024 * 1024

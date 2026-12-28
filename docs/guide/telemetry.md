@@ -119,7 +119,7 @@ When you set up a second machine, setup looks for the `holyagent-telemetry` repo
 - **It is not private.** Setup tells you, and does not offer it.
 - **There is none, or `gh` is missing or signed out.** Setup asks the three questions.
 
-The lookup only reads, with `gh auth status`, `gh api user`, `gh repo view <login>/holyagent-telemetry` and `gh api repos/<login>/contents/events`. It sends nothing but the name of your own repository. Any failure counts as nothing found. The agent sees your GitHub login, the repository's name and visibility, and how many other machines use it, but not their ids.
+The lookup only reads, with `gh auth status`, `gh api user`, `gh repo view <login>/holyagent-telemetry` and `gh api repos/<login>/holyagent-telemetry/contents`, the last also for its `events` folder. It sends nothing but the name of your own repository. Any failure counts as nothing found. The agent sees your GitHub login, the repository's name and visibility, and how many other machines use it, but not their ids.
 
 Setup looks just before it asks, and `holyagent-cli setup status` looks when the skill runs it. The hook at the start of a session never does.
 
@@ -148,7 +148,7 @@ holyagent-cli telemetry remote <url>
 holyagent-cli telemetry sync
 ```
 
-Each machine writes to its own folder, so their notes never collide. Upgrade every machine before you share a remote. Versions before 0.4.5 used a layout that cannot be told apart ([older records](#records-from-before-machine-folders)).
+Each machine writes to its own folder, so their notes never collide. Upgrade every machine before you share a remote. Versions before 0.4.5 used a layout that cannot be told apart ([older records](#records-from-older-versions)).
 
 ### Which remotes are accepted
 
@@ -313,7 +313,19 @@ You do not need this part to use telemetry. It is here for when something looks 
 
 ### Where the files are
 
-The repository is the folder `telemetry/` in the agent's own data folder. It is never in your project, and never in the install folder, which an update replaces. Notes are in `events/<machine id>/<UTC day>.jsonl`, and a machine's name is in `events/<machine id>/meta.json`.
+The repository is the folder `telemetry/` in the agent's own data folder. It is never in your project, and never in the install folder, which an update replaces. Each machine has a folder with its id for a name:
+
+```
+README.md                         the totals of every machine
+summary.json                      the same totals, for programs
+<machine id>/
+  README.md, summary.json         the totals of this machine
+  meta.json                       its name
+  <UTC day>.jsonl                 its notes
+  sessions/<YYYY-MM>/             its sessions, each with a file and a page
+```
+
+The pages and the session files need sessions, which no version collects yet. Until then a machine's folder has only its notes and its name. Once there are sessions, the sync writes `README.md` and `summary.json` at the root and replaces the ones you keep there, so put your own text in another file. Do not edit a page: the next sync makes it again.
 
 - **Claude Code:** `${CLAUDE_PLUGIN_DATA}`, which is `~/.claude/plugins/data/<plugin>-<marketplace>`.
 - **Pi:** `holyagent/telemetry` in `PI_CODING_AGENT_DIR`, or in `~/.pi/agent`.
@@ -337,17 +349,27 @@ A sync does this:
 
 1. **Commit.** The new lines are committed under your own name and email, the `user.name` and `user.email` of your Git configuration. In a cloud container they come from the project's clone. Without them, or when they are an agent's, the commit says `HolyAgent telemetry`. Your name is only in the commits, never in a file.
 2. **Check the remote.** Every URL that Git would use for `origin` must be safe: the form, scheme and host, no credentials, no `ext::`, no leading dash. `insteadOf` rewrites and extra push URLs are checked too. The rule about characters is not applied here, so a remote that an earlier version accepted keeps working.
-3. **Fetch and merge** `origin/main`, even if the histories have nothing in common.
+3. **Fetch and merge** `origin/main`, even if the histories have nothing in common. The pages are then made again from the merged data.
 4. **Push** `main`. If another machine pushed in between, it fetches, merges and pushes again, three times at most.
 5. **Use a branch** if `main` refuses for another reason, as [above](#if-your-main-is-protected). If that branch has commits this machine lacks, they are merged first, three times at most.
 
 Every fetch, push and `gh` call has 60 seconds. The result is kept in `push.json` and shown as `lastSync`: `ok`, `failed` with the step and the reason, or `on machines/<id>` with the pull request. After a failure, the next sync tries again.
 
-**What the remote can put on your disk.** Only its `events/` files are written to the folder. Anything else, such as a README, a `.gitattributes` or a program, stays inside Git. Links are never made. A remote with more than 21,000 files or 256 MiB under `events/` is not merged at all.
+**What the remote can put on your disk.** Only files with a name and a place from [the list above](#where-the-files-are) are written to the folder, and those under `events/` from older versions. Anything else, such as a `.gitattributes` or a program, stays inside Git. Links are never made. In the same way, only such files leave your machine: anything else you put in the folder is not sent.
+
+A remote over one of these limits is not merged at all, and the sync says which:
+
+| What                         | Files   | Size    |
+| ---------------------------- | ------- | ------- |
+| One machine's folder         | 40,000  | 256 MiB |
+| `events/`, of older versions | 21,000  | 256 MiB |
+| All of them together         | 100,000 | 1 GiB   |
+
+Nor is one that has a folder where one of these files belongs, such as a folder named `README.md`.
 
 **How Git and `gh` are run.** They are started by absolute path, found only on absolute entries of `PATH`, from a folder the remote cannot write to. They get a short environment and no prompts. Git's hooks, file system monitor, redirects and links are off, and so is the `file` transport.
 
-**Conflicts.** A file of notes only ever grows, so when two copies meet, every line is kept once, in time order. For a machine's `meta.json`, your own copy wins for this machine and the remote's for any other. Any other conflict stops the merge, leaves the folder as it was and fails the sync with the reason.
+**Conflicts.** A file of notes only ever grows, so when two copies meet, every line is kept once, in time order. Of two copies of a session, the one that got further stays. For a machine's `meta.json`, your own copy wins for this machine and the remote's for any other. A page is made again. Any other conflict stops the merge, leaves the folder as it was and fails the sync with the reason.
 
 **Runs that land during a sync** are committed right before the merge, which is tried three times at most. If they keep coming, the sync fails, loses nothing and sends them next time.
 
@@ -408,7 +430,11 @@ An agent that had another id takes the shared one at its next run, and its files
 
 Each telemetry folder keeps a copy of the id in its own `machine.json`. A damaged copy is repaired from the shared file, and a damaged shared file from a copy. If there is no home folder, or the shared file cannot be written, the folder's own id is used.
 
-### Records from before machine folders
+### Records from older versions
+
+Versions before 0.5.3 wrote `events/<machine id>/<UTC day>.jsonl`. The first sync of a newer version moves this machine's files into its own folder, here and on the remote, and keeps every note. A later sync does it again if an agent you have not upgraded still writes there. The report reads both places and counts each note once.
+
+**Upgrade HolyAgent on every machine that shares the remote.** An older version reads only `events/`, so its report shows only the machines that are not upgraded either. An older agent on a machine where another one is upgraded can also fail its sync. Its notes then wait on the machine until you upgrade it.
 
 Versions before 0.4.5 wrote `events/<UTC day>.jsonl`, with no folder for the machine. These files still count, as the machine `legacy`.
 

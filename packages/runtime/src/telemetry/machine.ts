@@ -149,46 +149,49 @@ const place = (file: string, id: string, replace = false): Effect.Effect<string,
 }
 
 /**
- * Moves the run files a machine id wrote in this telemetry folder, `events/<from>/`, into the
- * folder of the id that replaces it, `events/<to>/`, so no record is left under an id the machine
- * no longer uses. A day both ids have is joined by appending (the file of `to` keeps its own lines,
- * so a process appending to it meanwhile loses nothing) unless the result would pass
- * {@link MAX_FILE_BYTES}, in which case that file stays where it is. The old `meta.json` goes: the
- * sync writes the new one. Fails when a file cannot be moved, so the caller tries again next run.
+ * Moves the run files a machine id wrote in this telemetry folder, in `<from>/` and, by an older
+ * version, in `events/<from>/`, into the folder of the id that replaces it, `<to>/`, so no record
+ * is left under an id the machine no longer uses. A day both ids have is joined by appending (the
+ * file of `to` keeps its own lines, so a process appending to it meanwhile loses nothing) unless
+ * the result would pass {@link MAX_FILE_BYTES}, in which case that file stays where it is. The old
+ * `meta.json` goes: the sync writes the new one. Fails when a file cannot be moved, so the caller
+ * tries again next run.
  */
 const moveRuns = (folder: string, from: string, to: string): Effect.Effect<void, unknown> =>
-  Effect.try(() => {
-    const source = join(folder, EVENTS_FOLDER, from)
-    if (!existsSync(source)) return []
-    mkdirSync(join(folder, EVENTS_FOLDER, to), { recursive: true })
-    return readdirSync(source, { withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.name)
-  }).pipe(
-    Effect.flatMap((names) =>
-      Effect.forEach(names, (name) => moveRun(folder, from, to, name), { discard: true }),
-    ),
-    // Removed only when empty: a file left behind keeps its folder.
-    Effect.andThen(
-      Effect.try(() => rmdirSync(join(folder, EVENTS_FOLDER, from))).pipe(Effect.ignore),
-    ),
+  Effect.forEach(
+    [join(folder, from), join(folder, EVENTS_FOLDER, from)],
+    (source) =>
+      Effect.try(() => {
+        if (!existsSync(source)) return []
+        mkdirSync(join(folder, to), { recursive: true })
+        return readdirSync(source, { withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => entry.name)
+      }).pipe(
+        Effect.flatMap((names) =>
+          Effect.forEach(names, (name) => moveRun(folder, source, to, name), { discard: true }),
+        ),
+        // Removed only when empty: a file left behind keeps its folder.
+        Effect.andThen(Effect.try(() => rmdirSync(source)).pipe(Effect.ignore)),
+      ),
+    { discard: true },
   )
 
 /**
  * Moves one file of {@link moveRuns}. A file joined into another is first claimed by renaming it out
- * of the events folder (a folder the sync never commits), so a failure to delete it afterwards
+ * of the machine's folder (to a name the sync never commits), so a failure to delete it afterwards
  * cannot leave its lines to be appended a second time on the next run: a claim that cannot be
  * joined goes back where it was, and one that is joined and cannot be deleted is only a stray copy
  * outside the records.
  */
 const moveRun = (
   folder: string,
-  from: string,
+  source: string,
   to: string,
   name: string,
 ): Effect.Effect<void, unknown> => {
-  const file = join(folder, EVENTS_FOLDER, from, name)
-  const into = join(folder, EVENTS_FOLDER, to, name)
+  const file = join(source, name)
+  const into = join(folder, to, name)
   if (name === MACHINE_META_FILE) return Effect.try(() => rmSync(file, { force: true }))
   if (!name.endsWith(".jsonl")) return Effect.void
   if (!existsSync(into)) return Effect.try(() => renameSync(file, into))
@@ -291,7 +294,9 @@ export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
             found.push({
               id,
               used:
-                existsSync(join(candidate, ".git")) || existsSync(join(candidate, EVENTS_FOLDER)),
+                existsSync(join(candidate, ".git")) ||
+                existsSync(join(candidate, id)) ||
+                existsSync(join(candidate, EVENTS_FOLDER)),
             })
         }
         // The default folder of a checkout and an installed plugin's folder can hold different ids:
@@ -300,7 +305,7 @@ export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
       })
 
 /**
- * The file in a machine's folder below `events` that names the machine (`{"id", "name"}`); the sync
- * writes it so the name travels with the records.
+ * The file in a machine's folder that names the machine (`{"id", "name"}`); the sync writes it so
+ * the name travels with the records.
  */
 export const MACHINE_META_FILE = "meta.json"

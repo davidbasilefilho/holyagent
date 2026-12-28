@@ -29,13 +29,18 @@ const OTHER = "ba9876543210"
 const at = (seconds: number): string =>
   new Date(Date.parse("2026-12-03T08:00:00.000Z") + seconds * 1000).toISOString()
 
-const build = (id: string, machine: string, harness: "claude" | "pi" = "claude"): Session =>
+const build = (
+  id: string,
+  machine: string,
+  harness: "claude" | "pi" = "claude",
+  environment: "local" | "cloud" = "local",
+): Session =>
   Effect.runSync(
     buildSession({
       harness,
       hostSessionId: id,
       machine,
-      environment: "local",
+      environment,
       os: "darwin",
       versions: { holyagent: "0.5.1" },
       collectedAt: at(5000),
@@ -128,6 +133,25 @@ describe("README rendering", () => {
     expect(root).not.toContain("evil")
     expect(root).not.toContain("example.com")
     expect(root).toContain(`[${OTHER}](${OTHER}/README.md)`)
+  })
+
+  test("cloud containers share one row below the computers", () => {
+    const containers = ["000000000001", "000000000002"].map((id) => {
+      const session = build(id, id, "claude", "cloud")
+      return { id, session, summary: aggregate([session], { scope: "machine" }) }
+    })
+    const readme = renderRootReadme({
+      summary: aggregate([one, two, ...containers.map(({ session }) => session)], { scope: "all" }),
+      machines: [...containers, { id: MACHINE, summary: machineSummary }],
+    })
+    const rows = readme
+      .slice(readme.indexOf("## Machines"), readme.indexOf("## Tokens"))
+      .split("\n")
+      .filter((line) => line.startsWith("|"))
+      .slice(2)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain(`(${MACHINE}/README.md)`)
+    expect(rows[1]).toMatch(/^\| 2 cloud containers +\| claude +\| +2 +\| +4 +\|/)
   })
 
   test("a machine id that is not twelve hex digits is not printed", () => {

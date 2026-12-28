@@ -4,6 +4,7 @@ import { promptMeans, summaryOfSession, type Summary, tokenMix } from "./aggrega
 import { type Dist, type Histogram, meanMs, quantileBound, SCALES } from "./histogram.ts"
 import { links, machineFolder, monthOf, sessionBaseName } from "./layout.ts"
 import {
+  addUsage,
   LATENCY_CLASSES,
   type LatencyClass,
   type Session,
@@ -494,17 +495,40 @@ export interface MachineListing {
   readonly summary: Summary
 }
 
+const machineRow = (name: string, listed: ReadonlyArray<MachineListing>): ReadonlyArray<string> => {
+  const summaries = listed.map(({ summary }) => summary)
+  const sum = (of: (summary: Summary) => number) =>
+    formatInt(summaries.reduce((total, summary) => total + of(summary), 0))
+  const usage = summaries.map((summary) => summary.usage).reduce(addUsage)
+  const harnesses = new Set(summaries.flatMap(({ sessions }) => Object.keys(sessions.byHarness)))
+  return [
+    name,
+    [...harnesses].toSorted().join(", ") || "–",
+    sum(({ sessions }) => sessions.all),
+    sum(({ prompts }) => prompts.first.count + prompts.followUp.count),
+    formatInt(usageTokens(usage)),
+    costCell(usage),
+  ]
+}
+
+/** Whether every session of a machine ran in the cloud, where each container is a machine. */
+const isContainer = ({ summary: { sessions } }: MachineListing): boolean =>
+  sessions.all > 0 && sessions.byEnvironment.cloud === sessions.all
+
 /**
  * The root README of the telemetry repository: the totals of every machine, the tables by harness
  * and by model, the per-type token distribution, the means per prompt, the latencies, subagents,
  * per-prompt histograms, the last days, and a table of machines whose first column links to each
- * machine's README (`<id>/README.md`).
+ * machine's README (`<id>/README.md`). Every cloud container is a machine, so two or more of them
+ * share the last row, or they would bury the computers.
  */
 export const renderRootReadme = (input: {
   readonly summary: Summary
   readonly machines: ReadonlyArray<MachineListing>
 }): string => {
   const machines = input.machines.toSorted((a, b) => compareText(a.id, b.id))
+  const containers = machines.filter(isContainer)
+  const folded = containers.length > 1 ? containers : []
   return finish([
     "# HolyAgent telemetry",
     "",
@@ -515,14 +539,19 @@ export const renderRootReadme = (input: {
     "",
     ...table(
       ["Machine", "Harnesses", "Sessions", "Prompts", "Tokens", "Cost"],
-      machines.map(({ id, label, summary }) => [
-        `[${cell(machineLabel(id, label))}](${links.rootToMachine(id)})`,
-        Object.keys(summary.sessions.byHarness).toSorted().join(", ") || "–",
-        formatInt(summary.sessions.all),
-        formatInt(summary.prompts.first.count + summary.prompts.followUp.count),
-        formatInt(usageTokens(summary.usage)),
-        costCell(summary.usage),
-      ]),
+      [
+        ...machines
+          .filter((listed) => !folded.includes(listed))
+          .map((listed) =>
+            machineRow(
+              `[${cell(machineLabel(listed.id, listed.label))}](${links.rootToMachine(listed.id)})`,
+              [listed],
+            ),
+          ),
+        ...(folded.length > 0
+          ? [machineRow(`${formatInt(folded.length)} cloud containers`, folded)]
+          : []),
+      ],
     ),
     "",
     ...tokensSection(input.summary),

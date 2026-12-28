@@ -208,7 +208,11 @@ describe("the job registered after an upgrade, from the session that finds it mi
     }
     // The run still wrote its record.
     expect(
-      (await readdir(join(home, "data", "telemetry", "events"), { recursive: true })).length,
+      (
+        await Array.fromAsync(
+          new Bun.Glob("*/*.jsonl").scan({ cwd: join(home, "data", "telemetry") }),
+        )
+      ).length,
     ).toBeGreaterThan(0)
   })
 
@@ -231,7 +235,7 @@ describe("the job registered after an upgrade, from the session that finds it mi
         await run(command, { harness: "codex", scheduler: cron })
       expect(registerings(started)).toEqual([])
     })
-    const events = join(home, "codex-home", "holyagent", "telemetry", "events")
+    const events = join(home, "codex-home", "holyagent", "telemetry")
     const lines = existsSync(events)
       ? (
           await Promise.all(

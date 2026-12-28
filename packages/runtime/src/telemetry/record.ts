@@ -18,7 +18,6 @@ import { inCloud, userTelemetryFolder } from "./cloud.ts"
 import { errorName } from "./errors.ts"
 import {
   DEFAULT_CLAUDE_DATA,
-  EVENTS_FOLDER,
   type Harness,
   localTelemetryFolder,
   telemetryFolder,
@@ -27,8 +26,6 @@ import { cronFor, registeredMinutes, secureFolder } from "./job.ts"
 import { claudeMachineId, ensureMachineId, sharedMachineFile } from "./machine.ts"
 import { telemetryAutosyncAny, telemetryFlags, telemetrySyncInterval } from "./setting.ts"
 import { adoptableRemote, hasRemote } from "./shared-remote.ts"
-
-export { EVENTS_FOLDER } from "./folder.ts"
 
 /** The environment variable that turns recording and the background sync off when it is `off`. */
 export const TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY"
@@ -235,19 +232,19 @@ const syncSoon = (folder: string, context: RunContext, script: string) =>
   )
 
 /**
- * Appends one run to the telemetry repository's working files, `events/<machine id>/<UTC
- * day>.jsonl`: a folder for each machine, so machines that share a remote never write the same path
- * (every harness of one machine records under one id, see `ensureMachineId`). It is a single
- * synchronous append (the folders and the machine id are made the first time), with no git process:
- * committing and pushing happen in the sync. On a machine the scheduled job starts it (see
- * `reconcileSchedule`); only in a cloud container, which has no scheduler and is lost with the
- * session, does a run start it, from the end of a turn (see {@link cloudSync}), and only when the
- * effective `telemetry.autosync` for the harness is on. A folder that holds the {@link OFF_FILE}
- * marker (an older `telemetry off`), an environment that sets {@link TELEMETRY_VARIABLE} to `off`,
- * or a user config whose effective `telemetry.enable` for the harness is false, records nothing,
- * and neither do the run of the scheduled job ({@link SCHEDULED_COMMAND}) and the one that
- * registers it ({@link REGISTER_COMMAND}). Every failure is ignored, because telemetry must never
- * change the run it records.
+ * Appends one run to the telemetry repository's working files, `<machine id>/<UTC day>.jsonl`: a
+ * folder for each machine, so machines that share a remote never write the same path (every harness
+ * of one machine records under one id, see `ensureMachineId`). It is a single synchronous append
+ * (the folders and the machine id are made the first time), with no git process: committing and
+ * pushing happen in the sync. On a machine the scheduled job starts it (see `reconcileSchedule`);
+ * only in a cloud container, which has no scheduler and is lost with the session, does a run start
+ * it, from the end of a turn (see {@link cloudSync}), and only when the effective
+ * `telemetry.autosync` for the harness is on. A folder that holds the {@link OFF_FILE} marker (an
+ * older `telemetry off`), an environment that sets {@link TELEMETRY_VARIABLE} to `off`, or a user
+ * config whose effective `telemetry.enable` for the harness is false, records nothing, and neither
+ * do the run of the scheduled job ({@link SCHEDULED_COMMAND}) and the one that registers it
+ * ({@link REGISTER_COMMAND}). Every failure is ignored, because telemetry must never change the run
+ * it records.
  */
 export const recordRun = (context: RunContext): Effect.Effect<void> => {
   if (
@@ -397,7 +394,7 @@ const write = (
     machine,
     ...(context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }),
   }
-  const directory = join(folder, EVENTS_FOLDER, machine)
+  const directory = join(folder, machine)
   const file = join(directory, `${day(at)}.jsonl`)
   const line = `${JSON.stringify(record)}\n`
   return Effect.try(() => appendFileSync(file, line)).pipe(

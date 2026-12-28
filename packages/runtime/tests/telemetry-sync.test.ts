@@ -39,7 +39,7 @@ describe("machine identity", () => {
     expect(await idOf(laptop)).toBe(id)
     expect(await runFiles(laptop.folder)).toEqual([expect.stringMatching(new RegExp(`^${id}/`))])
     const [file] = await runFiles(laptop.folder)
-    const lines = (await readFile(join(laptop.folder, "events", file ?? ""), "utf8"))
+    const lines = (await readFile(join(laptop.folder, file ?? ""), "utf8"))
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line) as Record<string, unknown>)
@@ -63,16 +63,16 @@ describe("syncing machines through one remote", () => {
     for (const on of [laptop, desk, laptop, desk])
       expect((await syncs(on)).stdout).toContain("pushed: true")
     const ids = [await idOf(laptop), await idOf(desk)]
-    const expected = ids.map((id) => `events/${id}/meta.json`).toSorted()
+    const expected = ids.map((id) => `${id}/meta.json`).toSorted()
     for (const folder of [remote, laptop.folder, desk.folder]) {
       const tree = await filesAt(folder, folder === remote ? "main" : "HEAD")
       for (const id of ids) {
         expect(
-          tree.filter((name) => name.startsWith(`events/${id}/`) && name.endsWith(".jsonl")).length,
+          tree.filter((name) => name.startsWith(`${id}/`) && name.endsWith(".jsonl")).length,
         ).toBeGreaterThanOrEqual(1)
       }
       expect(tree.filter((name) => name.endsWith("meta.json")).toSorted()).toEqual(expected)
-      expect(await git(folder, "status", "--porcelain", "--", "events")).not.toContain("UU")
+      expect(await git(folder, "status", "--porcelain")).not.toContain("UU")
     }
     for (const on of [laptop, desk]) {
       const folders = (await runFiles(on.folder)).map((name) => name.split("/")[0])
@@ -93,7 +93,7 @@ describe("syncing machines through one remote", () => {
     for (const on of [laptop, desk, laptop]) await syncs(on)
     // The laptop has a commit the remote lacks. Just before the desk's push, the laptop pushes it.
     await record(laptop)
-    await git(laptop.folder, "add", "-A", "--", "events")
+    await git(laptop.folder, "add", "-A", "--", await idOf(laptop))
     await git(
       laptop.folder,
       "-c",
@@ -166,7 +166,6 @@ describe("syncing machines through one remote", () => {
     const names = (await readdir(desk.folder)).filter((name) => name !== ".git")
     for (const name of [
       ...planted,
-      "README.md",
       ".gitattributes",
       ".gitmodules",
       "Off",
@@ -179,7 +178,7 @@ describe("syncing machines through one remote", () => {
     expect(existsSync(join(desk.folder, "off"))).toBe(false)
     expect(await readFile(join(desk.folder, "machine.json"), "utf8")).toBe(own)
     expect(await idOf(desk)).toBe(id)
-    // The events folder of the remote is accepted, and the remote's own files stay as they were.
+    // The run files and the README of the remote are accepted, and the remote's own files stay as they were.
     expect(existsSync(join(desk.folder, "events", "0123456789ab", "2026-01-01.jsonl"))).toBe(true)
     expect(await filesAt(remote, "main")).toContain("README.md")
     const shown = (await cli(desk, ["telemetry"])).stdout
@@ -224,6 +223,7 @@ describe("syncing machines through one remote", () => {
     const desk = await machine("desk")
     await connect(desk)
     // An older version of this machine kept a flat day file.
+    await mkdir(join(desk.folder, "events"))
     await writeFile(
       join(desk.folder, "events", "2026-01-01.jsonl"),
       `${JSON.stringify({ at: "2026-01-01T10:00:00.000Z", command: "status", ms: 3, exit: 0, version: "0.4.4", harness: "claude", os: "linux" })}\n`,
@@ -242,7 +242,7 @@ describe("syncing machines through one remote", () => {
     const id = await idOf(desk)
     await syncs(desk)
     expect(existsSync(join(desk.folder, "events", "2026-01-01.jsonl"))).toBe(false)
-    expect(existsSync(join(desk.folder, "events", id, "2026-01-01.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, id, "2026-01-01.jsonl"))).toBe(true)
     expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
     // A later sync leaves the flat file that came from the remote where it is.
     await syncs(desk)
@@ -283,7 +283,7 @@ describe("when main refuses the push", () => {
     expect(synced.stdout).toContain("https://github.com/acme/telemetry/pull/7")
     expect(await git(remote, "branch", "--list")).toBe(`machines/${id}`)
     expect(
-      (await filesAt(remote, `machines/${id}`)).some((name) => name.startsWith(`events/${id}/`)),
+      (await filesAt(remote, `machines/${id}`)).some((name) => name.startsWith(`${id}/`)),
     ).toBe(true)
     const calls = await ghLog()
     expect(calls.filter((call) => call.includes("-X POST"))).toHaveLength(1)
