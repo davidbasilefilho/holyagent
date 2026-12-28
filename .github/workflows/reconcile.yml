@@ -128,6 +128,9 @@ jobs:
           persist-credentials: false
       - name: Set up tools
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # Later jobs on dev restore this cache, so the job that runs a pull request never saves it.
+          cache_save: false
       # The command runs as another user with an empty home, so mise is told where its tools are.
       - name: Build the generated files
         uses: davidbasilefilho/worker-app/squash-reconcile@f1137c4820a0e41faa199094cf4a56d8bec6f869 # v0.4.0

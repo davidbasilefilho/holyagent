@@ -9,3 +9,5 @@ packages/runtime/src/setup/codex/instructions/** linguist-generated
 packages/runtime/src/setup/agy/*.generated.json linguist-generated
 packages/runtime/src/setup/agy/instructions/** linguist-generated
 packages/runtime/src/setup/instructions.generated.json linguist-generated
+.agents/plugins/marketplace.json linguist-generated
+.claude-plugin/marketplace.json linguist-generated
