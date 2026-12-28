@@ -89,6 +89,7 @@ import {
   lastDuration,
   recordDuration,
   diskWaitPercent,
+  temporaryFilesInMemory,
   readMachine,
   minutesSince,
   releaseOwnLeasesSync,
@@ -190,6 +191,7 @@ import {
   Verbatim,
   Presented,
   Streamed,
+  Passed,
   claudeRootOf,
   methodsFolder,
   cachePlace,
@@ -198,7 +200,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/a2tn7x45.js";
+} from "./chunks/as5vm3np.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -210,7 +212,7 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/xd7kj17w.js";
+} from "./chunks/s1tqdyrt.js";
 import {
   providerEnv,
   inCloudSession
@@ -247,7 +249,7 @@ import"./chunks/nw7vvhnk.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/zkka4beq.js";
+} from "./chunks/19cy2wv4.js";
 import"./chunks/w8cysp3n.js";
 import {
   savedRemoteProblem,
@@ -260,7 +262,7 @@ import"./chunks/d21v5eec.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/v2c8sh3g.js";
+} from "./chunks/jjzrb34g.js";
 import {
   shellLive
 } from "./chunks/g86eyxd6.js";
@@ -2875,7 +2877,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/a8e3689g.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/v0y1tqxe.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2898,7 +2900,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/esw4yv8t.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/eh1b4va8.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4283,7 +4285,7 @@ var inherited = (argv, call, group) => callback((resume) => {
     cmd: argv,
     cwd: call.cwd,
     env: call.env,
-    stdin: "inherit",
+    stdin: call.stdin,
     stdout: "inherit",
     stderr: "inherit",
     detached: grouped
@@ -4335,6 +4337,7 @@ var leaseStatus = {
   summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
     "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
+    "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
     "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
     "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
   ],
@@ -4345,6 +4348,7 @@ var leaseStatus = {
     const directory = leaseDirectory(call.env, tmpdir2());
     const [work, machine, cards] = yield* all([heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))], { concurrency: "unbounded" });
     const diskWait = diskWaitPercent();
+    const inMemory = Object.entries(temporaryFilesInMemory());
     return {
       running: work.running.map(runningRow),
       waiting: work.waiting.map(waitingRow),
@@ -4353,6 +4357,12 @@ var leaseStatus = {
       cores: machine.cores,
       ...machine.busyCores === undefined ? { loadAverage: Number(machine.loadAverage.toFixed(1)) } : { busyCores: Number(machine.busyCores.toFixed(1)) },
       freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+      ...inMemory.length === 0 ? {} : {
+        temporaryFilesInMemory: inMemory.map(([folder, bytes]) => ({
+          folder,
+          usedGiB: gib(bytes / 1024 ** 2)
+        }))
+      },
       ...diskWait === undefined ? {} : { diskWaitPercent: diskWait },
       ...cards === undefined ? {} : {
         graphicsCards: cards.map((card) => ({
@@ -4394,12 +4404,12 @@ var leaseRun = {
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
     "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
-    "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it",
+    "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
-    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
+    "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
   flags: {},
@@ -4416,24 +4426,14 @@ var leaseRun = {
         message: "lease run needs a command to run",
         hint: `Usage: holyagent-cli ${RUN_USAGE}`
       });
-    const waited = [];
-    const onWait = (text) => sync3(() => {
-      if (call.surface === "agent")
-        waited.push(`${text}
-`);
-      process.stderr.write(`holyagent: ${text}
-`);
-    });
+    const onWait = (text) => sync3(() => void process.stderr.write(`holyagent: ${text}
+`));
     const run = (lease, group) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
       const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env });
       const onStart = first || switches.has("measure") ? undefined : giveWay;
-      return call.surface === "agent" ? spawn(command[0] ?? "", command.slice(1), {
-        cwd: call.cwd,
-        env,
-        ...onStart === undefined ? {} : { onStart }
-      }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(command, { cwd: call.cwd, env, onStart }, group).pipe(map3((code) => new Verbatim("", "", code)));
+      const stdin = call.surface === "agent" ? "ignore" : "inherit";
+      return inherited(command, { cwd: call.cwd, env, stdin, onStart }, group).pipe(map3((code) => new Passed(code)));
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
@@ -4459,7 +4459,7 @@ var leaseRun = {
         ...last === undefined || said !== undefined ? {} : { asLastTime: true }
       }
     });
-    return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals2(directory, starting);
+    return yield* endingOnSignals2(directory, starting);
   })
 };
 var leaseOrder = {
@@ -5443,7 +5443,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/r9exxtjs.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/m7czn1nm.js"));
+var meterModule = () => promise(() => import("./chunks/r46z3mmh.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -5926,6 +5926,8 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
     };
   if (output instanceof Presented)
     return { stdout: output.text, stderr: "", code: 0, presented: output.lines };
+  if (output instanceof Passed)
+    return { stdout: "", stderr: "", code: output.code };
   if (output instanceof Bare)
     return { stdout: `${plainText(output.text)}
 `, stderr: "", code: 0 };

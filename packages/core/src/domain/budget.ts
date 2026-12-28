@@ -109,6 +109,10 @@ export const heavySlots = (reading: MachineReading): number =>
     ),
   )
 
+/** Whether free memory carries one more heavy check beside those that run. */
+export const roomForHeavy = (reading: MachineReading): boolean =>
+  reading.freeMemoryBytes >= HEAVY_MEMORY_BYTES
+
 /** The name of the environment variable that pins the writer budget. */
 export const BUDGET_VARIABLE = "HOLYAGENT_WRITER_BUDGET"
 

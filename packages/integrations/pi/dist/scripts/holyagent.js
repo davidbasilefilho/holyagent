@@ -15840,7 +15840,7 @@ var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, WRITERS_PER_CORE = 2, WRITER_C
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
   return { writers: Math.max(1, writers), limit, reading };
-}, heavySlots = (reading) => Math.max(1, Math.min(Math.floor(reading.cores / 4), Math.floor(reading.freeMemoryBytes / HEAVY_MEMORY_BYTES))), BUDGET_VARIABLE = "HOLYAGENT_WRITER_BUDGET", pinnedBudget = (value) => {
+}, heavySlots = (reading) => Math.max(1, Math.min(Math.floor(reading.cores / 4), Math.floor(reading.freeMemoryBytes / HEAVY_MEMORY_BYTES))), roomForHeavy = (reading) => reading.freeMemoryBytes >= HEAVY_MEMORY_BYTES, BUDGET_VARIABLE = "HOLYAGENT_WRITER_BUDGET", pinnedBudget = (value) => {
   const writers = value === undefined || !/^\d+$/.test(value.trim()) ? 0 : Number(value);
   return writers < 1 ? undefined : {
     writers,
@@ -16466,7 +16466,7 @@ var init_t3_room = __esm(() => {
 });
 
 import { createHash as createHash2 } from "crypto";
-import { readdirSync as readdirSync2, readFileSync, unlinkSync, watch } from "fs";
+import { readdirSync as readdirSync2, readFileSync, statfsSync, unlinkSync, watch } from "fs";
 import {
   link as link2,
   mkdir as mkdir3,
@@ -16570,7 +16570,14 @@ ${job.command}`)}.json`, lastDuration = (directory, job) => textOf(join7(directo
   } catch {
     return;
   }
-}, CPU_SAMPLE_MS = 250, readMachine = (directory, options = {}) => gen2(function* () {
+}, TMPFS = 16914836, temporaryFilesInMemory = (folders = ["/tmp", "/dev/shm"]) => process.platform !== "linux" ? {} : Object.fromEntries(folders.flatMap((folder) => {
+  try {
+    const { type, blocks, bfree, bsize } = statfsSync(folder);
+    return type === TMPFS ? [[folder, (blocks - bfree) * bsize]] : [];
+  } catch {
+    return [];
+  }
+})), CPU_SAMPLE_MS = 250, readMachine = (directory, options = {}) => gen2(function* () {
   const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
   const source = options.cpuTimes ?? systemCpuTimes;
   const cores = availableParallelism();
@@ -16653,7 +16660,7 @@ ${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).
     }),
     close: sync2(() => watcher?.close())
   };
-}), MINUTE_MS = 60000, minutesSince = (since) => Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS)), clashes = (mine, others) => others.some((other) => mine.measure === true || other?.measure === true || mine.card === true && other?.card === true), describedHolder = (job) => {
+}), MINUTE_MS = 60000, minutesSince = (since) => Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS)), clashes = (mine, others) => others.some((other) => mine.measure === true || other?.measure === true || mine.card === true && other?.card === true), onProcessor = (jobs) => jobs.filter((job) => job?.card !== true).length, describedHolder = (job) => {
   const ran = minutesSince(job.since);
   const left = job.minutes === undefined ? undefined : Math.ceil(job.minutes - ran);
   return `${job.command} (${[
@@ -16686,9 +16693,9 @@ ${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).
       const slots = (options.slots ?? heavySlots)(reading);
       const line = yield* queue(directory, place);
       const ahead = line.slice(0, line.indexOf(place)).map(({ job }) => job);
-      const running = yield* liveJobs(directory, FILE);
-      const free = running.length + ahead.length < slots && !clashes(place.job, [...running.map(({ job }) => job), ...ahead]);
-      const lease = free ? yield* tryAcquire(directory, slots, options.job === undefined ? undefined : described(Date.now())) : undefined;
+      const running = (yield* liveJobs(directory, FILE)).map(({ job }) => job);
+      const room = place.job.card === true ? running.length === 0 || roomForHeavy(reading) : onProcessor([...running, ...ahead]) < slots;
+      const lease = room && !clashes(place.job, [...running, ...ahead]) ? yield* tryAcquire(directory, place.job.card === true ? Math.max(slots, running.length) + 1 : slots + running.length - onProcessor(running), options.job === undefined ? undefined : described(Date.now())) : undefined;
       if (lease !== undefined) {
         const beside = (yield* liveJobs(directory, FILE)).filter(({ name }) => name !== basename2(lease.path));
         if (!clashes(place.job, beside.map(({ job }) => job)))
@@ -16701,7 +16708,7 @@ ${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).
         const now = yield* heavyWork(directory).pipe(map5((work) => work.running), orElseSucceed2(() => []));
         const holders = now.flatMap((job) => job === undefined ? [] : [describedHolder(job)]);
         yield* (options.onWait ?? (() => void_3))([
-          `waiting for a heavy-check slot: ${now.length} of ${slots} in use on ${reading.cores} cores`,
+          place.job.card === true ? "waiting for the graphics card, or for the memory or the measurement that keeps it" : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
           ...holders.length === 0 ? [] : [`running: ${holders.join(", ")}`],
           ...ahead.length === 0 ? [] : [`${ahead.length} ahead in line`],
           "light work needs no slot and can go on meanwhile"
@@ -32960,6 +32967,13 @@ class Streamed {
   }
 }
 
+class Passed {
+  code;
+  constructor(code) {
+    this.code = code;
+  }
+}
+
 import { join as join49 } from "path";
 var USAGES, settingNotes = (changed, scope, setting, value) => ({
   written: scope === "clone" ? "this clone's git config" : "your global git config, for this project",
@@ -44841,7 +44855,7 @@ var SIGNALS3, endingOnSignals2 = (directory, use) => acquireUseRelease2(sync2(()
     cmd: argv,
     cwd: call.cwd,
     env: call.env,
-    stdin: "inherit",
+    stdin: call.stdin,
     stdout: "inherit",
     stderr: "inherit",
     detached: grouped
@@ -44900,7 +44914,6 @@ var init_lease2 = __esm(() => {
   init_lease();
   init_platform();
   init_environment();
-  init_process();
   init_dist2();
   init_args();
   init_errors5();
@@ -44915,6 +44928,7 @@ var init_lease2 = __esm(() => {
     summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
     notes: [
       "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
+      "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
       "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
       "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
     ],
@@ -44925,6 +44939,7 @@ var init_lease2 = __esm(() => {
       const directory = leaseDirectory(call.env, tmpdir8());
       const [work, machine, cards] = yield* all2([heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))], { concurrency: "unbounded" });
       const diskWait = diskWaitPercent();
+      const inMemory = Object.entries(temporaryFilesInMemory());
       return {
         running: work.running.map(runningRow),
         waiting: work.waiting.map(waitingRow),
@@ -44933,6 +44948,12 @@ var init_lease2 = __esm(() => {
         cores: machine.cores,
         ...machine.busyCores === undefined ? { loadAverage: Number(machine.loadAverage.toFixed(1)) } : { busyCores: Number(machine.busyCores.toFixed(1)) },
         freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+        ...inMemory.length === 0 ? {} : {
+          temporaryFilesInMemory: inMemory.map(([folder, bytes]) => ({
+            folder,
+            usedGiB: gib(bytes / 1024 ** 2)
+          }))
+        },
         ...diskWait === undefined ? {} : { diskWaitPercent: diskWait },
         ...cards === undefined ? {} : {
           graphicsCards: cards.map((card) => ({
@@ -44959,12 +44980,12 @@ var init_lease2 = __esm(() => {
       "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
       "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
       "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
-      "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it",
+      "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
       "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
       "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
       "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
       "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
-      "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
+      "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
       "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
     ],
     flags: {},
@@ -44981,24 +45002,14 @@ var init_lease2 = __esm(() => {
           message: "lease run needs a command to run",
           hint: `Usage: holyagent-cli ${RUN_USAGE}`
         });
-      const waited = [];
-      const onWait = (text) => sync2(() => {
-        if (call.surface === "agent")
-          waited.push(`${text}
-`);
-        process.stderr.write(`holyagent: ${text}
-`);
-      });
+      const onWait = (text) => sync2(() => void process.stderr.write(`holyagent: ${text}
+`));
       const run = (lease, group) => {
         const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
         const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env });
         const onStart = first || switches.has("measure") ? undefined : giveWay;
-        return call.surface === "agent" ? spawn(command[0] ?? "", command.slice(1), {
-          cwd: call.cwd,
-          env,
-          ...onStart === undefined ? {} : { onStart }
-        }).pipe(map5((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect2((cause) => succeed6(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(command, { cwd: call.cwd, env, onStart }, group).pipe(map5((code) => new Verbatim("", "", code)));
+        const stdin = call.surface === "agent" ? "ignore" : "inherit";
+        return inherited(command, { cwd: call.cwd, env, stdin, onStart }, group).pipe(map5((code) => new Passed(code)));
       };
       const directory = leaseDirectory(call.env, tmpdir8());
       const held = call.env[HELD_LEASE_ENV] ?? "";
@@ -45024,7 +45035,7 @@ var init_lease2 = __esm(() => {
           ...last === undefined || said !== undefined ? {} : { asLastTime: true }
         }
       });
-      return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals2(directory, starting);
+      return yield* endingOnSignals2(directory, starting);
     })
   };
   leaseOrder = {
@@ -47415,7 +47426,7 @@ var init_instructions_generated = __esm(() => {
       "In a repository the user does not control (a fork, another owner, no push access, or you cannot tell), a change carries only what that project needs. Nothing of HolyAgent or of the user's own setup goes into its files, its `.gitignore`, its commits or its pull requests: state, settings, agent instructions and scratch files stay on the machine, hidden through the clone's own `.git/info/exclude` when git would show them. A rule meant for the user alone, in any repository, goes where it loads beside the project's `AGENTS.md`: for Claude Code a file in `.claude/rules/`, hidden the same way. A new `CLAUDE.md` or `CLAUDE.local.md` stops it from reading `AGENTS.md`.",
       "Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own `.gitignore` holding `*` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.",
       "Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.",
-      "The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as `holyagent-cli lease run -- <command>`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read `holyagent-cli lease status`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. `lease run --first` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: `lease order` sets it when they say what goes first. `lease run --measure` runs alone, for a result that other load would change, and `lease reserve` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.",
+      "The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as `holyagent-cli lease run -- <command>`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read `holyagent-cli lease status`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. `lease run --first` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: `lease order` sets it when they say what goes first. `lease run --measure` runs alone, for a result that other load would change, and `lease reserve` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it. On many Linux systems `/tmp` is held in memory, so put large throwaway files (a build, a checkout, captures) on the disk, for example in `/var/tmp`, and delete them after use, because what stays there takes memory from every program.",
       "Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.",
       "Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.",
       "If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under `notes:`) and continue as requested if feasible and authorized.",
@@ -60830,7 +60841,7 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
-The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it. On many Linux systems \`/tmp\` is held in memory, so put large throwaway files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, and delete them after use, because what stays there takes memory from every program.
 
 Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
@@ -61081,7 +61092,7 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
-The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it. On many Linux systems \`/tmp\` is held in memory, so put large throwaway files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, and delete them after use, because what stays there takes memory from every program.
 
 Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
@@ -61346,7 +61357,7 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
-The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it. On many Linux systems \`/tmp\` is held in memory, so put large throwaway files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, and delete them after use, because what stays there takes memory from every program.
 
 Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
@@ -61594,7 +61605,7 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
-The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it. On many Linux systems \`/tmp\` is held in memory, so put large throwaway files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, and delete them after use, because what stays there takes memory from every program.
 
 Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
@@ -61842,7 +61853,7 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
-The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work, meaning whatever the others would feel in the processor, memory, disk or graphics card (a build, a long test run, a render or an emulator, for example), as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. The order of the line is theirs: \`lease order\` sets it when they say what goes first. \`lease run --measure\` runs alone, for a result that other load would change, and \`lease reserve\` keeps a turn while you prepare. While they do something that a slow machine would spoil, such as playing or presenting, heavy work waits or goes to CI. The screen is theirs too: run windows headless or in the background, without taking the focus, and change the resolution or another display setting only when they asked for it. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it. On many Linux systems \`/tmp\` is held in memory, so put large throwaway files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, and delete them after use, because what stays there takes memory from every program.
 
 Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
@@ -63730,6 +63741,8 @@ ${plainText(output.text)}
     };
   if (output instanceof Presented)
     return { stdout: output.text, stderr: "", code: 0, presented: output.lines };
+  if (output instanceof Passed)
+    return { stdout: "", stderr: "", code: output.code };
   if (output instanceof Bare)
     return { stdout: `${plainText(output.text)}
 `, stderr: "", code: 0 };
