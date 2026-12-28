@@ -34,11 +34,11 @@ export const PiRoleSchema = Schema.Literals(PI_ROLES)
 const defaultFamily: PiFamily = "kimi-k3.1"
 
 /**
- * The family's root text with its installed agent CLI command and paths filled in. The install path
- * is named once in each command, as a variable the command sets, because the context a session
- * starts with is held to {@link CONTEXT_BUDGET} and every character of a long path counts twice in
- * the plain form. `node` names the Node that runs the CLI when no Bun is found, and `bun` the full
- * path of a Bun that a shell would not find by its name (see {@link fillPackageRoot}).
+ * The family's root text with its installed agent CLI command and paths filled in. The command is
+ * written out once, above the text, because the context a session starts with is held to
+ * {@link CONTEXT_BUDGET} and the plain form repeats a long install path at each command. `node`
+ * names the Node that runs the CLI when no Bun is found, and `bun` the full path of a Bun that a
+ * shell would not find by its name (see {@link fillPackageRoot}).
  */
 export const piRootText = (
   piRoot: string,

@@ -1,7 +1,7 @@
 /** The description of each skill, which every integration publishes and a model finds the skill by. */
 export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "catch-up":
-    "Reconcile open HolyAgent Intents, open pull requests, and leftover worktrees against the real repository so finished or superseded work is closed with evidence and the highest-priority runnable work resumes. Open when checking how earlier work stands or settling leftover project work.",
+    "Reconcile open HolyAgent Intents, open pull requests, and leftover worktrees against the real repository so finished or superseded work is closed with evidence and the highest-priority runnable work resumes, with what changed in the outside projects that matter to this one. Open when checking how earlier work stands or settling leftover project work.",
   "common-design":
     "Shared visual taste, design judgment, and capture-based review protocol for any rendered interface on web, desktop, mobile, or terminal. Open alongside gui-design or tui-design whenever creating, changing, or judging anything a person sees or interacts with.",
   delivery:

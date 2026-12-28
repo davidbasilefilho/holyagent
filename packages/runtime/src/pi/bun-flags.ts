@@ -20,10 +20,11 @@ export const bunFlags = (bunfig: string): ReadonlyArray<string> => [
 /** How {@link fillPackageRoot} writes the command it puts where a text names the bundled CLI. */
 export interface PackageRootForm {
   /**
-   * Names the install path once, as a shell variable the command sets and then uses twice
-   * (`PKG='<root>'; bun ... "$PKG/scripts/..."`), where the plain form writes it into the
-   * `--config` flag and into the script path. For a text that has little room, such as the context
-   * a session starts with, in which a long install path would otherwise count twice.
+   * Writes the whole command once, in a line above the text that says what `holyagent-cli` stands
+   * for, and leaves the text's own commands short, where the plain form writes it out at each one.
+   * That line names the install path once too, as a shell variable. For a text that has little
+   * room, such as the context a session starts with, in which a long install path would count many
+   * times.
    */
   readonly rootOnce?: boolean
   /**
@@ -63,8 +64,11 @@ export const fillPackageRoot = (
           ...runtime(quote(root + "/scripts/empty-bunfig.toml")),
           quote(root + "/scripts/holyagent-cli.js"),
         ].join(" ")
-  return prompt
-    .replaceAll(/`holyagent-cli (?=[^`])/g, () => "`" + command + " ")
+  const text =
+    form.rootOnce === true
+      ? `Here \`holyagent-cli <command>\` stands for \`${command} <command>\`.\n\n${prompt}`
+      : prompt.replaceAll(/`holyagent-cli (?=[^`])/g, () => "`" + command + " ")
+  return text
     .replaceAll(PI_ROOT_PLACEHOLDER + "/scripts/holyagent-cli.js", () => command)
     .replaceAll(PI_ROOT_PLACEHOLDER, () => root)
 }

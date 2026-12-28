@@ -27,7 +27,10 @@ var fillPackageRoot = (prompt, packageRoot, platformPath = { sep }, form = {}) =
     ...runtime(quote(root + "/scripts/empty-bunfig.toml")),
     quote(root + "/scripts/holyagent-cli.js")
   ].join(" ");
-  return prompt.replaceAll(/`holyagent-cli (?=[^`])/g, () => "`" + command + " ").replaceAll(PI_ROOT_PLACEHOLDER + "/scripts/holyagent-cli.js", () => command).replaceAll(PI_ROOT_PLACEHOLDER, () => root);
+  const text = form.rootOnce === true ? `Here \`holyagent-cli <command>\` stands for \`${command} <command>\`.
+
+${prompt}` : prompt.replaceAll(/`holyagent-cli (?=[^`])/g, () => "`" + command + " ");
+  return text.replaceAll(PI_ROOT_PLACEHOLDER + "/scripts/holyagent-cli.js", () => command).replaceAll(PI_ROOT_PLACEHOLDER, () => root);
 };
 
 var encodeRecord = (value) => encode(value, {
