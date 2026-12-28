@@ -388,18 +388,18 @@ A merge also publishes: `next` to the npm channel `next`, `dev` to `dev`, and `m
 
 `.github/workflows/validation.yml` runs on every pull request, and again when `stable.yml` or `dev.yml` publishes.
 
-| Check           | Runs on                       | What it does                                                                               |
-| --------------- | ----------------------------- | ------------------------------------------------------------------------------------------ |
-| `reuse`         | Pushes, release PRs and edits | Looks for a run that already tested the same files. Never fails the run                    |
-| `static`        | PRs and publications          | Types, lint, format, Node tests, generated files and plugins                               |
-| `tests`         | PRs and publications          | The suite in four parts at the same time. On a pull request, only the affected tests       |
-| `check`         | PRs and publications          | Passes when `static` and every part of `tests` passed                                      |
-| `windows-tests` | PRs and publications          | The tests that depend on the operating system, on Windows, in three parts at the same time |
-| `windows`       | PRs and publications          | Passes when every part of `windows-tests` passed                                           |
-| `macos`         | PRs and publications          | The same on macOS                                                                          |
-| `installers`    | PRs and publications          | Packs the package, installs it with Bun and npm and starts both commands                   |
-| `branch-model`  | PRs only                      | Refuses forks and wrong titles, and lets only the current `next` into `main`               |
-| `version`       | PRs into `main` only          | Requires a newer version                                                                   |
+| Check           | Runs on                       | What it does                                                                                                                          |
+| --------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `reuse`         | Pushes, release PRs and edits | Looks for a run that already tested the same files. Never fails the run                                                               |
+| `static`        | PRs and publications          | Types, lint, format, Node tests, generated files and plugins                                                                          |
+| `tests`         | PRs and publications          | The suite in four parts at the same time. On a pull request, only the affected tests                                                  |
+| `check`         | PRs and publications          | Passes when `static` and every part of `tests` passed                                                                                 |
+| `windows-tests` | PRs and publications          | The tests that depend on the operating system, on Windows, in three parts at the same time                                            |
+| `windows`       | PRs and publications          | Passes when every part of `windows-tests` passed                                                                                      |
+| `macos`         | PRs and publications          | The same on macOS                                                                                                                     |
+| `installers`    | PRs and publications          | Packs the package, installs it with Bun and npm and starts both commands                                                              |
+| `branch-model`  | PRs only                      | Refuses forks and wrong titles, lets only the current `next` into `main`, and keeps work named for a later version out until the bump |
+| `version`       | PRs into `main` only          | Requires a newer version                                                                                                              |
 
 **Changing the title or description** runs the lookup, and skips what an earlier run already proved. **Changing the base** validates in full. A new push cancels the older run of that pull request. A run that publishes is never cancelled, because that would leave a commit without its tag.
 
@@ -548,7 +548,7 @@ It moves a branch only when the other one has all of its commits, and GitHub ref
 
 This is also what keeps the number of runs low. `next` gets a commit that `dev` already tested, so nothing is tested again, and no open pull request has to change its base. A push to `next` that `dev` already has starts nothing there, and the workflow skips the pushes the App itself makes to `dev`.
 
-Two habits keep it that way. Open the release pull request when the version is ready, because each push to `next` tests an open one in full. Before you raise the version on `dev`, merge the pull requests of the current version that still point there, or change their base to `next`.
+Two habits keep it that way. Open the release pull request when the version is ready, because each push to `next` tests an open one in full. Before you raise the version on `dev`, merge the pull requests of the current version that still point there, or change their base to `next`. And raise it before the first pull request of the new version merges: until then `next` takes what `dev` gets, so `branch-model` refuses a `release/<version>/` branch whose version `package.json` does not have yet.
 
 #### When a run fails
 
