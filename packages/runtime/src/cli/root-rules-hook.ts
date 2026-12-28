@@ -1,6 +1,9 @@
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { t3ChildThread } from "@holyagent/core/domain/t3.ts"
+import { conversationOf, noteSpoken } from "@holyagent/core/lease/conversation.ts"
+import { leaseDirectory } from "@holyagent/core/lease/lease.ts"
 import { fileExists, fileSize, readByteRange } from "@holyagent/core/platform/index.ts"
 import {
   cachePlace,
@@ -141,6 +144,29 @@ export const pauseNoticeFor = (transcript: unknown): Effect.Effect<string | unde
         return pauseLine(lastReply(new TextDecoder().decode(bytes)), yield* Clock.currentTimeMillis)
       }).pipe(Effect.orElseSucceed(() => undefined))
 
+/** How a prompt starts that a program or another agent wrote, which the host gives as the person's. */
+const NOT_PERSON =
+  /^\s*(?:\[T3 Code: |\[SYSTEM NOTIFICATION|<task-notification>|<system-reminder>|Delegated task|Update on pull request)/
+
+/**
+ * Notes that the person wrote to this conversation, which moves its heavy work up in the line that
+ * the sessions of the machine share. Every failure is ignored, since a message must never wait for
+ * it.
+ */
+const noteMessage = (
+  payload: typeof Payload.Type,
+  env: Readonly<Record<string, string | undefined>>,
+): Effect.Effect<void> =>
+  payload.prompt === undefined || NOT_PERSON.test(payload.prompt)
+    ? Effect.void
+    : conversationOf(
+        env.CLAUDE_PROJECT_DIR ?? payload.cwd ?? process.cwd(),
+        payload.session_id,
+      ).pipe(
+        Effect.flatMap((conversation) => noteSpoken(leaseDirectory(env, tmpdir()), conversation)),
+        Effect.ignore,
+      )
+
 /**
  * {@link rootRulesReply} for a thread `delegate_task` opened. The prompt of a dispatched Assignment
  * makes it that specialist, and then each tool a specialist has no use for is denied, since T3 Code
@@ -188,7 +214,8 @@ const threadReply = (
  * after the last reply (see {@link pauseNoticeFor}); the empty text, which says nothing, for later
  * events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id and
  * a root with neither line to add. A thread `delegate_task` opened in T3 Code is answered by
- * {@link threadReply} instead. Both the CLI's `hook root-rules` and the plugin's small entry
+ * {@link threadReply} instead. A prompt the person wrote is noted for the line of the heavy work
+ * (see {@link noteMessage}). Both the CLI's `hook root-rules` and the plugin's small entry
  * (`cloud-gate.ts`) answer through here, so they cannot differ.
  */
 export const rootRulesReply = (
@@ -206,6 +233,7 @@ export const rootRulesReply = (
   )
     return Effect.succeed("")
   return Effect.gen(function* () {
+    if (event === "UserPromptSubmit") yield* noteMessage(payload, env)
     // The late delivery is for a main thread that is not the root, once per session. This can run
     // on every tool call, so a marker folder that cannot be used (another account's, a link,
     // read-only or full) must not fail each call: the late delivery is skipped quietly.

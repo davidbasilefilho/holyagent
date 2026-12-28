@@ -80,6 +80,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
     reason: "reads an agent's JSON report, which keeps its extra fields on purpose",
   },
   "packages/core/src/config/load.ts": { count: 1, reason: LEAF },
+  "packages/core/src/lease/conversation.ts": { count: 1, reason: LEASE_FILE },
   "packages/core/src/lease/lease.ts": { count: 3, reason: LEASE_FILE },
   "packages/core/src/pi/journal.ts": { count: 1, reason: HOST_FILE },
   "packages/core/src/setup/channel.ts": { count: 1, reason: PARTIAL },
