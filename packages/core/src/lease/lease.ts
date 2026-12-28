@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { type FSWatcher, readdirSync, readFileSync, unlinkSync, watch } from "node:fs"
+import { type FSWatcher, readdirSync, readFileSync, statfsSync, unlinkSync, watch } from "node:fs"
 import {
   link,
   mkdir,
@@ -16,7 +16,7 @@ import { basename, dirname, join } from "node:path"
 
 import { Data, Effect, Option, Schema } from "effect"
 
-import { heavySlots, type MachineReading } from "../domain/budget.ts"
+import { heavySlots, type MachineReading, roomForHeavy } from "../domain/budget.ts"
 import { commitFile, hasCode } from "../state/files.ts"
 
 /** The lease folder or a lease file could not be read or written. */
@@ -416,6 +416,30 @@ export const diskWaitPercent = (): number | undefined => {
   }
 }
 
+/** The type number Linux gives a folder that lives in memory (tmpfs). */
+const TMPFS = 0x01021994
+
+/**
+ * How much of the machine's memory the files in its temporary folders hold, in bytes by folder, for
+ * the folders that live in memory (`/tmp` on many Linux systems). Those files count against every
+ * program until they are deleted. Empty where the temporary folders are on the disk.
+ */
+export const temporaryFilesInMemory = (
+  folders: ReadonlyArray<string> = ["/tmp", "/dev/shm"],
+): Readonly<Record<string, number>> =>
+  process.platform !== "linux"
+    ? {}
+    : Object.fromEntries(
+        folders.flatMap((folder) => {
+          try {
+            const { type, blocks, bfree, bsize } = statfsSync(folder)
+            return type === TMPFS ? [[folder, (blocks - bfree) * bsize] as const] : []
+          } catch {
+            return []
+          }
+        }),
+      )
+
 /** How long a reading samples the CPU: long enough for many scheduler ticks, short for a command. */
 export const CPU_SAMPLE_MS = 250
 
@@ -658,6 +682,10 @@ const clashes = (mine: HeavyJob, others: ReadonlyArray<HeavyJob | undefined>): b
       (mine.card === true && other?.card === true),
   )
 
+/** How many of the jobs take a slot of the processor; one for the graphics card takes none. */
+const onProcessor = (jobs: ReadonlyArray<HeavyJob | undefined>): number =>
+  jobs.filter((job) => job?.card !== true).length
+
 /** A running job as the message of a wait names it, with what is left of it where that is known. */
 const describedHolder = (job: HeavyJob): string => {
   const ran = minutesSince(job.since)
@@ -681,8 +709,9 @@ let waits = 0
  * Contenders are served as the person ordered them, then those with `first`, then in the order they
  * came: one that has to wait leaves a file in the folder that says so, and the ones after it start
  * only when a slot is left over for them. A measurement waits until nothing else runs, and nothing
- * starts beside it or ahead of its turn; a job for the graphics card waits for the one that has it.
- * A turn that `job.folder` reserved is taken over with its place.
+ * starts beside it or ahead of its turn; a job for the graphics card waits for the one that has it
+ * and takes no slot of the processor, so it needs only memory to run beside the others. A turn that
+ * `job.folder` reserved is taken over with its place.
  */
 export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
   Effect.gen(function* () {
@@ -715,17 +744,22 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
         const slots = (options.slots ?? heavySlots)(reading)
         const line = yield* queue(directory, place)
         const ahead = line.slice(0, line.indexOf(place)).map(({ job }) => job)
-        const running = yield* liveJobs(directory, FILE)
-        const free =
-          running.length + ahead.length < slots &&
-          !clashes(place.job, [...running.map(({ job }) => job), ...ahead])
-        const lease = free
-          ? yield* tryAcquire(
-              directory,
-              slots,
-              options.job === undefined ? undefined : described(Date.now()),
-            )
-          : undefined
+        const running = (yield* liveJobs(directory, FILE)).map(({ job }) => job)
+        const room =
+          place.job.card === true
+            ? running.length === 0 || roomForHeavy(reading)
+            : onProcessor([...running, ...ahead]) < slots
+        const lease =
+          room && !clashes(place.job, [...running, ...ahead])
+            ? yield* tryAcquire(
+                directory,
+                // The jobs on the graphics card hold a file too, beside the slots.
+                place.job.card === true
+                  ? Math.max(slots, running.length) + 1
+                  : slots + running.length - onProcessor(running),
+                options.job === undefined ? undefined : described(Date.now()),
+              )
+            : undefined
         if (lease !== undefined) {
           // One that started at the same moment did not see this one, nor this one it: both step
           // back, and their places in line then say who goes first.
@@ -753,7 +787,9 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
           const holders = now.flatMap((job) => (job === undefined ? [] : [describedHolder(job)]))
           yield* (options.onWait ?? (() => Effect.void))(
             [
-              `waiting for a heavy-check slot: ${now.length} of ${slots} in use on ${reading.cores} cores`,
+              place.job.card === true
+                ? "waiting for the graphics card, or for the memory or the measurement that keeps it"
+                : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
               ...(holders.length === 0 ? [] : [`running: ${holders.join(", ")}`]),
               ...(ahead.length === 0 ? [] : [`${ahead.length} ahead in line`]),
               "light work needs no slot and can go on meanwhile",

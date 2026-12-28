@@ -301,8 +301,9 @@ describe("the id Pi and Codex make the shared id from", () => {
     await writeId(sharedFile(), NEW)
     await writeId(join(pi, MACHINE_FILE), OLD)
     await writeRuns(pi, OLD, "from the old id\n")
-    // A directory where the shared id's run file should be: nothing can be appended to it.
-    await mkdir(join(pi, "events", NEW, DAY), { recursive: true })
+    // A directory where the shared id's run file should be: nothing can be appended to it. It holds
+    // a file, because an empty one has no size on some file systems (btrfs).
+    await writeRuns(pi, join(NEW, DAY), "")
     await ensure(pi)
     expect(await runs(pi, OLD)).toBe("from the old id\n")
     expect((await readdir(pi)).filter((name) => name.startsWith(".joining-"))).toEqual([])
