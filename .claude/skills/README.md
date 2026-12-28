@@ -9,6 +9,9 @@ with only each bundle's `SKILL.md` and reference files included (no executable h
 They have since been edited here to state each rule's purpose, remove duplicated or dead references,
 and match repository writing guidelines. Review changed files against upstream before refreshing.
 
+`blood` comes with the Blood compiler of `mise.toml`, unchanged ([anomalyco/blood](https://github.com/anomalyco/blood),
+license in its folder). `mise run skill:blood` copies it again after an upgrade.
+
 In this repository, `AGENTS.md`, authorized task scope, and the release/validation rules take
 precedence over these skills: use `mise run deps:update` instead of `upgrade-deps`,
 `mise run bump:patch`/`bump:minor` instead of `version:sync`, `*` instead of `workspace:*` for

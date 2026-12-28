@@ -22,6 +22,29 @@ checksum = "sha256:1af8bad7262085d246185c14e350d49a0e4763281e0a087b59935dbac91a8
 url = "https://github.com/jdx/arbitre/releases/download/v3.2.0/arbitre_3.2.0_windows_amd64.zip"
 signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
 
+[[tools.blood]]
+version = "0.0.25"
+backend = "github:anomalyco/blood"
+specifiers = ["0.0.25"]
+
+[tools.blood."platforms.linux-x64"]
+checksum = "sha256:0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84"
+url = "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/anomalyco/blood/releases/assets/950785636"
+provenance = "github-attestations"
+
+[tools.blood."platforms.macos-arm64"]
+checksum = "sha256:d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566"
+url = "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-macos-arm64.tar.gz"
+url_api = "https://api.github.com/repos/anomalyco/blood/releases/assets/950785634"
+provenance = "github-attestations"
+
+[tools.blood."platforms.windows-x64"]
+checksum = "sha256:5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914"
+url = "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/anomalyco/blood/releases/assets/950785639"
+provenance = "github-attestations"
+
 [[tools.bun]]
 version = "1.5.0"
 backend = "core:bun"

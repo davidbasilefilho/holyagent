@@ -30,6 +30,7 @@ All tasks live in `mise.toml` and run through `bunx --no-install mise run <task>
 | `verify:static`                                             | Run `check`, `lint`, `lint:workflows`, `fmt:check`, and `test:node`                                     |
 | `check`, `lint`, `lint:fix`, `fmt`, `fmt:check`             | Bun 1.5+ type check (TypeScript 7.1), type-aware lint (`eslint-plugin-jsdoc`), and formatting           |
 | `lint:workflows`                                            | Check `.github/workflows/*.yml` with `arbitre`                                                          |
+| `skill:blood`                                               | Copy the Blood skill of the installed compiler into `.claude/skills/blood`; run it after an upgrade     |
 | `test` / `test:run`                                         | Run the full parallel test suite (`test` queues via the heavy-check lease; `test:run` runs immediately) |
 | `test:impact`                                               | Run only tests reachable from changed files (`-- --base origin/dev`, with optional `--reuse`)           |
 | `test:node`                                                 | Run `*.node.test.ts` on Node.js to verify the Node fallback                                             |
@@ -81,7 +82,7 @@ mise run deps:check                 # fail if any dependency is behind or mise.l
 
 After an update finishes, run `mise run build` and `mise run verify`. If an update breaks a check, fix the code or revert that update and explain why. The updater checks downloads before writing, but if it fails after writing (for example when `bun update` fails partway through), restore the working tree with Git and run the updater again.
 
-- **Version forms:** npm packages use zeroed carets (`^X.0.0`, `^0.X.0`, `^0.0.X`), with `*` for workspace links and Pi peer dependencies; PyPI packages use `>=X.Y.Z,<next>`; mise tools use major or minor prefixes (`node = "lts"` stays a channel); GitHub Actions pin full commit SHAs with a `# vX.Y.Z` comment; the `hk.pkl` schema URL and `pr.yml` `NPM_CLI_VERSION`/`NPM_CLI_SHA512` stay exact.
+- **Version forms:** npm packages use zeroed carets (`^X.0.0`, `^0.X.0`, `^0.0.X`), with `*` for workspace links and Pi peer dependencies; PyPI packages use `>=X.Y.Z,<next>`; mise tools use major or minor prefixes (`node = "lts"` stays a channel, and a `0.0.X` tool such as `blood` is exact); GitHub Actions pin full commit SHAs with a `# vX.Y.Z` comment; the `hk.pkl` schema URL and `pr.yml` `NPM_CLI_VERSION`/`NPM_CLI_SHA512` stay exact.
 - **Release age guard:** `bunfig.toml` enforces `minimumReleaseAge = 86400` (24 hours), exempting lockstep `@earendil-works/*` packages by name. No install scripts run during an update; inspect the lockfile diff before running a plain `bun install`.
 - **Platform lockfile:** `mise.lock` tracks `linux-x64`, `macos-arm64`, and `windows-x64` (`lockfile_platforms` in `mise.toml`). Do not commit entries generated for other local architectures.
 - **Pinned research links:** commit links in `docs/reference/pi-research.md` are historical references and stay untouched.
