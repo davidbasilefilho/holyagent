@@ -12,18 +12,21 @@ import {
   MAX_TREE_BYTES,
   MAX_TREE_FILES,
 } from "../src/telemetry/limits.ts"
-import { treeProblem } from "../src/telemetry/tree.ts"
+import { misplacedPaths, treeProblem } from "../src/telemetry/tree.ts"
 import { aggregate, decodeSummary, encodeSummary } from "../src/telemetry/v2/aggregate.ts"
 import { buildSession } from "../src/telemetry/v2/build.ts"
 import { sessionFilePath } from "../src/telemetry/v2/layout.ts"
 import { encodeSession, type Session } from "../src/telemetry/v2/session.ts"
 import {
   type Machine,
+  appears,
   cli,
   connect,
   filesAt,
   git,
   gitThatDies,
+  gitThatFails,
+  gitThatRuns,
   idOf,
   machine,
   protect,
@@ -336,6 +339,27 @@ describe("what this machine already has", () => {
     expect(await linesIn(join(desk.folder, large))).toEqual([recordAt(3), recordAt(4)])
   })
 
+  test("what a remote takes away comes back also when another sync starts before the merge", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const gone = `${await idOf(desk)}/2026-01-02.jsonl`
+    await writeFile(join(desk.folder, gone), `${recordAt(1)}\n`)
+    await syncs(desk)
+    await pushed({}, [gone])
+    const [merging, go] = [join(root, "merging"), join(root, "go")]
+    const slow = await gitThatRuns(
+      "slow-merge",
+      `for a; do [ "$a" = merge ] && touch "${merging}" && while [ ! -e "${go}" ]; do sleep 0.01; done; done`,
+    )
+    const first = sync(desk, slow)
+    await appears(merging)
+    // The other one looks for what an ended sync left, and fails before it merges anything.
+    await sync(desk, await gitThatFails(["fetch"]))
+    await writeFile(go, "")
+    expect((await first).code).toBe(0)
+    expect(await linesIn(join(desk.folder, gone))).toEqual([recordAt(1)])
+  })
+
   test("a submodule an older version merged in the place of a day file does not stop the recording", async () => {
     const desk = await machine("desk")
     await connect(desk)
@@ -525,6 +549,38 @@ describe("what a remote holds beside the telemetry", () => {
     }
   })
 
+  test("histories that cross again and again are not merged", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    await syncs(desk)
+    const clone = join(root, "crossing")
+    await $`git clone -q -b main ${remote} ${clone}`.quiet()
+    const commit = (parents: ReadonlyArray<string>) =>
+      git(
+        clone,
+        "-c",
+        "user.name=x",
+        "-c",
+        "user.email=x@x",
+        "commit-tree",
+        "HEAD^{tree}",
+        "-m",
+        crypto.randomUUID(),
+        ...parents.flatMap((parent) => ["-p", parent]),
+      )
+    let layer = ["HEAD"]
+    for (let depth = 0; depth < 12; depth += 1)
+      layer = await Promise.all([commit(layer), commit(layer), commit(layer)])
+    for (const said of [undefined, "too many branches that cross"]) {
+      await git(clone, "push", "-q", "-f", remote, `${await commit(layer)}:refs/heads/main`)
+      const { code, stderr } = await sync(desk)
+      expect([code, said === undefined || stderr.includes(said)]).toEqual([
+        said === undefined ? 0 : 4,
+        true,
+      ])
+    }
+  })
+
   test("a tree over a limit, or with a folder named like a page, says why it is not merged", () => {
     const entry = (path: string, size = 1) => `100644 blob ${"a".repeat(40)} ${size}\t${path}`
     const many = (count: number, path: (index: number) => string) =>
@@ -556,5 +612,9 @@ describe("what a remote holds beside the telemetry", () => {
       if (problem === undefined) expect(said).toBeUndefined()
       else expect(said).toContain(problem)
     }
+    // What an older version merged is taken out by the name of the folder, whatever is in it.
+    expect(
+      misplacedPaths([entry("README.md/a"), entry("README.md/\uFFFD"), entry("docs/a")].join("\0")),
+    ).toEqual(["README.md"])
   })
 })

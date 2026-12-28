@@ -20,7 +20,7 @@ import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./mqerj9f6.js";
+} from "./vtbjmtr1.js";
 import {
   telemetryFlags2,
   telemetryAutosyncAny2,

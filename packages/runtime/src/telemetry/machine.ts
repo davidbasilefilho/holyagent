@@ -224,12 +224,21 @@ export const moveDay = (source: string, target: string): Effect.Effect<void, unk
         }).pipe(Effect.tapError(() => putBack(claim)))
       else yield* putBack(claim)
     })
-  // A link, unlike a rename, never replaces a file that a run has begun there since.
+  // A link, unlike a rename, never replaces a file that a run has begun there since: the lines then
+  // join that one. A file that does not fit there either waits for the next move.
   const putBack = (claim: string) =>
-    Effect.try(() => {
-      linkSync(claim, source)
-      rmSync(claim)
-    }).pipe(Effect.ignore)
+    Effect.try(() => linkSync(claim, source)).pipe(
+      Effect.as(true),
+      Effect.catch(() =>
+        Effect.try(() => {
+          const fits = sizeOf(claim) + sizeOf(source) <= MAX_FILE_BYTES
+          if (fits) joinDay(claim, source)
+          return fits
+        }),
+      ),
+      Effect.andThen((back) => (back ? Effect.try(() => rmSync(claim)) : Effect.void)),
+      Effect.ignore,
+    )
   return Effect.gen(function* () {
     const folder = dirname(source)
     const left = (yield* Effect.try(() => claimsIn(folder))).filter(

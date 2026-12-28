@@ -32928,10 +32928,12 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
     else
       yield* putBack(claim);
   });
-  const putBack = (claim) => try_2(() => {
-    linkSync(claim, source);
-    rmSync2(claim);
-  }).pipe(ignore2);
+  const putBack = (claim) => try_2(() => linkSync(claim, source)).pipe(as2(true), catch_2(() => try_2(() => {
+    const fits = sizeOf(claim) + sizeOf(source) <= MAX_FILE_BYTES;
+    if (fits)
+      joinDay(claim, source);
+    return fits;
+  })), andThen2((back) => back ? try_2(() => rmSync2(claim)) : void_3), ignore2);
   return gen2(function* () {
     const folder = dirname27(source);
     const left = (yield* try_2(() => claimsIn(folder))).filter(({ name, at }) => name.replace(CLAIM, "") === basename14(source) && Date.now() - at > STALE_CLAIM_MS);
@@ -43511,10 +43513,16 @@ var folderOf2 = (path) => path.slice(0, Math.max(0, path.indexOf("/"))), ENTRY, 
   if (path === EVENTS_FOLDER || isMachineId(path))
     return "it has a file where a telemetry folder belongs";
   return isKnown(given) && !mode.startsWith("100") ? "it has a link where a telemetry file belongs" : undefined;
-}, misplacedPaths = (listing) => listing.split("\x00").flatMap((entry) => {
-  const [, mode = "", , given] = ENTRY.exec(entry) ?? [];
-  return given !== undefined && placeProblem(mode, given) !== undefined ? [given] : [];
-}), treeProblem = (listing) => {
+}, misplacedPaths = (listing) => [
+  ...new Set(listing.split("\x00").flatMap((entry) => {
+    const [, mode = "", , given] = ENTRY.exec(entry) ?? [];
+    if (given === undefined || placeProblem(mode, given) === undefined)
+      return [];
+    const parts = given.split("/");
+    const above = parts.map((_, index) => parts.slice(0, index).join("/")).find(isKnown);
+    return [above ?? given];
+  }))
+], treeProblem = (listing) => {
   const found = new Map;
   let files = 0;
   for (const entry of listing.split("\x00")) {
@@ -43574,6 +43582,7 @@ __export(exports_repository, {
 import {
   appendFileSync as appendFileSync3,
   existsSync as existsSync17,
+  linkSync as linkSync2,
   mkdirSync as mkdirSync7,
   readdirSync as readdirSync12,
   readFileSync as readFileSync15,
@@ -43631,8 +43640,8 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       const file = join84(info, name);
       if (existsSync17(file) && readFileSync15(file, "utf8") === body)
         continue;
-      writeFileSync6(file, body);
       rmSync8(join84(folder, ".git", APPLIED_FILE), { force: true });
+      writeFileSync6(file, body);
     }
   },
   catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) })
@@ -43642,11 +43651,18 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     return;
   for (let at = 0;at < paths.length; at += 200)
     yield* gitOk("move", folder, env, [
-      "update-index",
-      "--force-remove",
+      "rm",
+      "-r",
+      "-f",
+      "-q",
+      "--cached",
+      "--sparse",
+      "--ignore-unmatch",
       "--",
       ...paths.slice(at, at + 200)
     ]);
+  if ((yield* gitOk("move", folder, env, ["diff", "--cached", "--name-only"])) === "")
+    return;
   yield* gitOk("commit", folder, env, [
     "commit",
     "-q",
@@ -43944,7 +43960,10 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const rescued = [];
   for (const path of new Set([...candidates, ...conflicted])) {
     const file = join84(folder, path);
-    if (!existsSync17(file) || sizeOf(file) > MAX_FILE_BYTES)
+    if (!existsSync17(file))
+      continue;
+    const large = sizeOf(file) > MAX_FILE_BYTES;
+    if (large && !conflicted.has(path))
       continue;
     const known = new Set;
     const refs = [
@@ -43959,7 +43978,12 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
         known.add(line);
     }
     const working = yield* try_2({
-      try: () => withoutMarkers(readFileSync15(file, "utf8")),
+      try: () => {
+        const text = readFileSync15(file, "utf8");
+        const end = text.lastIndexOf(`
+>>>>>>> `);
+        return withoutMarkers(large ? end < 0 ? "" : text.slice(end) : text);
+      },
       catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) })
     });
     const lines = working.split(`
@@ -44189,7 +44213,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     return succeed6(undefined);
   const { code, stdout, stderr } = listed.value;
   return code === 0 ? succeed6(stdout) : fail5(new TelemetryFailed({ step: "ls-tree", detail: stderr || `exit ${code}` }));
-})), treeProblemAt = (folder, env, ref) => listTree(folder, env, ref).pipe(map5((listing) => listing === undefined ? "it holds more files than the sync reads" : treeProblem(listing))), MAX_MERGE_BASES = 64, historyProblem = (folder, env, ref) => gen2(function* () {
+})), treeProblemAt = (folder, env, ref) => listTree(folder, env, ref).pipe(map5((listing) => listing === undefined ? "it holds more files than the sync reads" : treeProblem(listing))), MAX_MERGE_BASES = 32, MERGE_TIMEOUT = "2 minutes", historyProblem = (folder, env, ref) => gen2(function* () {
   const seen = new Set;
   const pairs = [["HEAD", ref]];
   for (const [ours, theirs] of pairs) {
@@ -44210,7 +44234,10 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
           pairs.push([base, other]);
   }
   return;
-}), replaceLarge = (folder, env) => (path, held) => gen2(function* () {
+}).pipe(timeoutOrElse2({
+  duration: REMOTE_TIMEOUT,
+  orElse: () => succeed6("its history takes too long to read")
+})), replaceLarge = (folder, env) => (path, held) => gen2(function* () {
   const file = join84(folder, path);
   const merged = Number(yield* gitOk("keep", folder, env, ["cat-file", "-s", `HEAD:${path}`]));
   yield* try_2({
@@ -44220,33 +44247,41 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 `);
       if (newLines(readFileSync15(file, "utf8"), held).length === 0)
         return;
-      const aside = join84(folder, ".git", "holyagent-large");
-      renameSync4(file, aside);
-      appendFileSync3(file, `${held}
-`);
-      appendFileSync3(file, readFileSync15(aside).subarray(merged));
+      const [next, aside] = ["next", "aside"].map((name) => join84(folder, ".git", `holyagent-${name}-${crypto.randomUUID()}`));
+      const late = readFileSync15(file).subarray(merged);
+      writeFileSync6(next, Buffer.concat([Buffer.from(`${held}
+`), late]));
+      linkSync2(file, aside);
+      renameSync4(next, file);
+      const later = readFileSync15(aside).subarray(merged + late.length);
+      if (later.length > 0)
+        appendFileSync3(file, later);
       rmSync8(aside);
     },
     catch: (cause) => new TelemetryFailed({ step: "keep", detail: String(cause) })
   });
-}), BEFORE_FILE = "holyagent-before-merge", keepOwn = (folder, env) => gen2(function* () {
-  const file = join84(folder, ".git", BEFORE_FILE);
-  const [before = "", machine = ""] = existsSync17(file) ? readFileSync15(file, "utf8").trim().split(" ") : [];
-  if (/^[0-9a-f]{40,64}$/.test(before) && isMachineId(machine)) {
-    const listed = yield* gitOk("merge", folder, env, [
-      "diff",
-      "--no-renames",
-      "--name-only",
-      "--diff-filter=MDT",
-      "-z",
-      before,
-      "HEAD",
-      "--",
-      machine
-    ]);
-    yield* keepHeld(folder, env, before, listed.split("\x00"), replaceLarge(folder, env));
+}), BEFORE_FILE, BEFORE_KEPT_MS, keepOwn = (folder, env, { commit, machine }) => gitOk("merge", folder, env, [
+  "diff",
+  "--no-renames",
+  "--name-only",
+  "--diff-filter=MDT",
+  "-z",
+  commit,
+  "HEAD",
+  "--",
+  machine
+]).pipe(flatMap2((listed) => keepHeld(folder, env, commit, listed.split("\x00"), replaceLarge(folder, env)))), keepOwnOfOthers = (folder, env) => gen2(function* () {
+  const gitDir = join84(folder, ".git");
+  for (const name of readdirSync12(gitDir).filter((entry) => BEFORE_FILE.test(entry))) {
+    const file = join84(gitDir, name);
+    const [commit = "", machine = ""] = yield* try_2(() => readFileSync15(file, "utf8").split(" ")).pipe(orElseSucceed2(() => []));
+    if (/^[0-9a-f]{40,64}$/.test(commit) && isMachineId(machine))
+      yield* keepOwn(folder, env, { commit, machine });
+    yield* try_2(() => {
+      if (Date.now() - statSync7(file).mtimeMs > BEFORE_KEPT_MS)
+        rmSync8(file, { force: true });
+    }).pipe(ignore2);
   }
-  rmSync8(file, { force: true });
 }), integrate = (folder, env, machine, branch = BRANCH) => gen2(function* () {
   const tracking = trackingOf(branch);
   const fetched = yield* remoteGit(folder, env, [
@@ -44268,12 +44303,15 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       step: "merge",
       detail: `the remote's ${branch} was not merged: ${tooBig}`
     });
+  const beforeFile = join84(folder, ".git", `holyagent-before-${crypto.randomUUID()}`);
+  let before = { commit: "HEAD", machine };
+  const keep = () => keepOwn(folder, env, before).pipe(andThen2(sync2(() => rmSync8(beforeFile, { force: true }))));
   let merged = { code: 0, stdout: "", stderr: "" };
   for (let left = MERGE_ATTEMPTS;left > 0; left -= 1) {
     yield* commitRuns(folder, env);
-    const before = yield* gitOk("merge", folder, env, ["rev-parse", "HEAD"]);
+    before = { commit: yield* gitOk("merge", folder, env, ["rev-parse", "HEAD"]), machine };
     yield* try_2({
-      try: () => writeFileSync6(join84(folder, ".git", BEFORE_FILE), `${before} ${machine}`),
+      try: () => writeFileSync6(beforeFile, `${before.commit} ${machine}`),
       catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) })
     });
     merged = yield* git4(folder, env, [
@@ -44285,9 +44323,16 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       "-m",
       `telemetry: merge origin/${branch}`,
       tracking
-    ]);
+    ]).pipe(timeoutOrElse2({ duration: MERGE_TIMEOUT, orElse: () => succeed6(TIMED_OUT2) }));
+    if (merged === TIMED_OUT2) {
+      rmSync8(join84(folder, ".git", "index.lock"), { force: true });
+      return yield* new TelemetryFailed({
+        step: "merge",
+        detail: `merging origin/${branch} took over ${MERGE_TIMEOUT} and was stopped`
+      });
+    }
     if (merged.code === 0)
-      return yield* keepOwn(folder, env);
+      return yield* keep();
     if (!WOULD_OVERWRITE.test(merged.stderr))
       break;
   }
@@ -44298,7 +44343,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     });
   const concluded = yield* concludeMerge(folder, env, machine).pipe(mapError2((error) => new TelemetryFailed({ step: error.step, detail: clean(error.detail) })));
   if (concluded)
-    return yield* keepOwn(folder, env);
+    return yield* keep();
   return yield* new TelemetryFailed({
     step: "merge",
     detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
@@ -44418,7 +44463,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   if (adoptable !== undefined)
     yield* adoptRemote(folder, env, adoptable).pipe(ignore2);
   yield* finishOpenMerge(folder, env, yield* readMachineId(folder, sharedMachineFile(env)));
-  yield* keepOwn(folder, env);
+  yield* keepOwnOfOthers(folder, env);
   const machine = yield* ensureMachineId(folder, sharedMachineFile(env), claudeMachineId(env)).pipe(mapError2((error) => new TelemetryFailed({ step: "machine", detail: error.detail })));
   const name = (yield* telemetryMachineName(env)) ?? machine;
   if (existsSync17(join84(folder, EVENTS_FOLDER)))
@@ -44569,6 +44614,8 @@ var init_repository = __esm(() => {
   STALE_LOCK_MS = 60 * 60 * 1000;
   WOULD_OVERWRITE = /would be overwritten/i;
   MAX_LISTING_BYTES = 32 * 1024 * 1024;
+  BEFORE_FILE = /^holyagent-before-[0-9a-f-]+$/;
+  BEFORE_KEPT_MS = 60 * 60 * 1000;
   PullRequest2 = Struct({ html_url: String6 });
   decodePulls = decodeUnknownOption2(fromJsonString2(ArraySchema(PullRequest2)));
   decodePull = decodeUnknownOption2(fromJsonString2(PullRequest2));

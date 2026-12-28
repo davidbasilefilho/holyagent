@@ -36,7 +36,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./mqerj9f6.js";
+} from "./vtbjmtr1.js";
 import {
   UNKNOWN,
   safeName
@@ -52,7 +52,7 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./v8pczk32.js";
+} from "./2ggr0zmw.js";
 import {
   isMachineName
 } from "./qyx90ddz.js";
@@ -101,6 +101,7 @@ import {
   all,
   forEach,
   succeed3,
+  sync3,
   void_,
   gen,
   fail3,
@@ -126,6 +127,7 @@ import {
 import {
   appendFileSync,
   existsSync as existsSync3,
+  linkSync,
   mkdirSync as mkdirSync2,
   readdirSync as readdirSync3,
   readFileSync as readFileSync3,
@@ -1618,10 +1620,16 @@ var placeProblem = (mode, given) => {
     return "it has a file where a telemetry folder belongs";
   return isKnown(given) && !mode.startsWith("100") ? "it has a link where a telemetry file belongs" : undefined;
 };
-var misplacedPaths = (listing) => listing.split("\x00").flatMap((entry) => {
-  const [, mode = "", , given] = ENTRY.exec(entry) ?? [];
-  return given !== undefined && placeProblem(mode, given) !== undefined ? [given] : [];
-});
+var misplacedPaths = (listing) => [
+  ...new Set(listing.split("\x00").flatMap((entry) => {
+    const [, mode = "", , given] = ENTRY.exec(entry) ?? [];
+    if (given === undefined || placeProblem(mode, given) === undefined)
+      return [];
+    const parts = given.split("/");
+    const above = parts.map((_, index) => parts.slice(0, index).join("/")).find(isKnown);
+    return [above ?? given];
+  }))
+];
 var treeProblem = (listing) => {
   const found = new Map;
   let files = 0;
@@ -1806,8 +1814,8 @@ var writeInfoFiles = (folder) => try_({
       const file = join3(info, name);
       if (existsSync3(file) && readFileSync3(file, "utf8") === body)
         continue;
-      writeFileSync2(file, body);
       rmSync2(join3(folder, ".git", APPLIED_FILE), { force: true });
+      writeFileSync2(file, body);
     }
   },
   catch: (cause) => new TelemetryFailed2({ step: "config", detail: String(cause) })
@@ -1819,11 +1827,18 @@ var dropMisplaced = (folder, env) => gen(function* () {
     return;
   for (let at = 0;at < paths.length; at += 200)
     yield* gitOk("move", folder, env, [
-      "update-index",
-      "--force-remove",
+      "rm",
+      "-r",
+      "-f",
+      "-q",
+      "--cached",
+      "--sparse",
+      "--ignore-unmatch",
       "--",
       ...paths.slice(at, at + 200)
     ]);
+  if ((yield* gitOk("move", folder, env, ["diff", "--cached", "--name-only"])) === "")
+    return;
   yield* gitOk("commit", folder, env, [
     "commit",
     "-q",
@@ -2168,7 +2183,10 @@ var rescueRuns = (folder, env) => gen(function* () {
   const rescued = [];
   for (const path of new Set([...candidates, ...conflicted])) {
     const file = join3(folder, path);
-    if (!existsSync3(file) || sizeOf(file) > MAX_FILE_BYTES)
+    if (!existsSync3(file))
+      continue;
+    const large = sizeOf(file) > MAX_FILE_BYTES;
+    if (large && !conflicted.has(path))
       continue;
     const known = new Set;
     const refs = [
@@ -2183,7 +2201,12 @@ var rescueRuns = (folder, env) => gen(function* () {
         known.add(line);
     }
     const working = yield* try_({
-      try: () => withoutMarkers(readFileSync3(file, "utf8")),
+      try: () => {
+        const text = readFileSync3(file, "utf8");
+        const end = text.lastIndexOf(`
+>>>>>>> `);
+        return withoutMarkers(large ? end < 0 ? "" : text.slice(end) : text);
+      },
       catch: (cause) => new TelemetryFailed2({ step: "merge", detail: String(cause) })
     });
     const lines = working.split(`
@@ -2435,7 +2458,8 @@ var listTree = (folder, env, ref) => git(folder, env, ["ls-tree", "-r", "-l", "-
   return code === 0 ? succeed3(stdout) : fail3(new TelemetryFailed2({ step: "ls-tree", detail: stderr || `exit ${code}` }));
 }));
 var treeProblemAt = (folder, env, ref) => listTree(folder, env, ref).pipe(map3((listing) => listing === undefined ? "it holds more files than the sync reads" : treeProblem(listing)));
-var MAX_MERGE_BASES = 64;
+var MAX_MERGE_BASES = 32;
+var MERGE_TIMEOUT = "2 minutes";
 var historyProblem = (folder, env, ref) => gen(function* () {
   const seen = new Set;
   const pairs = [["HEAD", ref]];
@@ -2457,7 +2481,10 @@ var historyProblem = (folder, env, ref) => gen(function* () {
           pairs.push([base, other]);
   }
   return;
-});
+}).pipe(timeoutOrElse({
+  duration: REMOTE_TIMEOUT,
+  orElse: () => succeed3("its history takes too long to read")
+}));
 var replaceLarge = (folder, env) => (path, held) => gen(function* () {
   const file = join3(folder, path);
   const merged = Number(yield* gitOk("keep", folder, env, ["cat-file", "-s", `HEAD:${path}`]));
@@ -2468,35 +2495,45 @@ var replaceLarge = (folder, env) => (path, held) => gen(function* () {
 `);
       if (newLines(readFileSync3(file, "utf8"), held).length === 0)
         return;
-      const aside = join3(folder, ".git", "holyagent-large");
-      renameSync(file, aside);
-      appendFileSync(file, `${held}
-`);
-      appendFileSync(file, readFileSync3(aside).subarray(merged));
+      const [next, aside] = ["next", "aside"].map((name) => join3(folder, ".git", `holyagent-${name}-${crypto.randomUUID()}`));
+      const late = readFileSync3(file).subarray(merged);
+      writeFileSync2(next, Buffer.concat([Buffer.from(`${held}
+`), late]));
+      linkSync(file, aside);
+      renameSync(next, file);
+      const later = readFileSync3(aside).subarray(merged + late.length);
+      if (later.length > 0)
+        appendFileSync(file, later);
       rmSync2(aside);
     },
     catch: (cause) => new TelemetryFailed2({ step: "keep", detail: String(cause) })
   });
 });
-var BEFORE_FILE = "holyagent-before-merge";
-var keepOwn = (folder, env) => gen(function* () {
-  const file = join3(folder, ".git", BEFORE_FILE);
-  const [before = "", machine = ""] = existsSync3(file) ? readFileSync3(file, "utf8").trim().split(" ") : [];
-  if (/^[0-9a-f]{40,64}$/.test(before) && isMachineId2(machine)) {
-    const listed = yield* gitOk("merge", folder, env, [
-      "diff",
-      "--no-renames",
-      "--name-only",
-      "--diff-filter=MDT",
-      "-z",
-      before,
-      "HEAD",
-      "--",
-      machine
-    ]);
-    yield* keepHeld(folder, env, before, listed.split("\x00"), replaceLarge(folder, env));
+var BEFORE_FILE = /^holyagent-before-[0-9a-f-]+$/;
+var BEFORE_KEPT_MS = 60 * 60 * 1000;
+var keepOwn = (folder, env, { commit, machine }) => gitOk("merge", folder, env, [
+  "diff",
+  "--no-renames",
+  "--name-only",
+  "--diff-filter=MDT",
+  "-z",
+  commit,
+  "HEAD",
+  "--",
+  machine
+]).pipe(flatMap((listed) => keepHeld(folder, env, commit, listed.split("\x00"), replaceLarge(folder, env))));
+var keepOwnOfOthers = (folder, env) => gen(function* () {
+  const gitDir = join3(folder, ".git");
+  for (const name of readdirSync3(gitDir).filter((entry) => BEFORE_FILE.test(entry))) {
+    const file = join3(gitDir, name);
+    const [commit = "", machine = ""] = yield* try_(() => readFileSync3(file, "utf8").split(" ")).pipe(orElseSucceed(() => []));
+    if (/^[0-9a-f]{40,64}$/.test(commit) && isMachineId2(machine))
+      yield* keepOwn(folder, env, { commit, machine });
+    yield* try_(() => {
+      if (Date.now() - statSync(file).mtimeMs > BEFORE_KEPT_MS)
+        rmSync2(file, { force: true });
+    }).pipe(ignore);
   }
-  rmSync2(file, { force: true });
 });
 var integrate = (folder, env, machine, branch = BRANCH) => gen(function* () {
   const tracking = trackingOf(branch);
@@ -2519,12 +2556,15 @@ var integrate = (folder, env, machine, branch = BRANCH) => gen(function* () {
       step: "merge",
       detail: `the remote's ${branch} was not merged: ${tooBig}`
     });
+  const beforeFile = join3(folder, ".git", `holyagent-before-${crypto.randomUUID()}`);
+  let before = { commit: "HEAD", machine };
+  const keep = () => keepOwn(folder, env, before).pipe(andThen(sync3(() => rmSync2(beforeFile, { force: true }))));
   let merged = { code: 0, stdout: "", stderr: "" };
   for (let left = MERGE_ATTEMPTS;left > 0; left -= 1) {
     yield* commitRuns(folder, env);
-    const before = yield* gitOk("merge", folder, env, ["rev-parse", "HEAD"]);
+    before = { commit: yield* gitOk("merge", folder, env, ["rev-parse", "HEAD"]), machine };
     yield* try_({
-      try: () => writeFileSync2(join3(folder, ".git", BEFORE_FILE), `${before} ${machine}`),
+      try: () => writeFileSync2(beforeFile, `${before.commit} ${machine}`),
       catch: (cause) => new TelemetryFailed2({ step: "merge", detail: String(cause) })
     });
     merged = yield* git(folder, env, [
@@ -2536,9 +2576,16 @@ var integrate = (folder, env, machine, branch = BRANCH) => gen(function* () {
       "-m",
       `telemetry: merge origin/${branch}`,
       tracking
-    ]);
+    ]).pipe(timeoutOrElse({ duration: MERGE_TIMEOUT, orElse: () => succeed3(TIMED_OUT) }));
+    if (merged === TIMED_OUT) {
+      rmSync2(join3(folder, ".git", "index.lock"), { force: true });
+      return yield* new TelemetryFailed2({
+        step: "merge",
+        detail: `merging origin/${branch} took over ${MERGE_TIMEOUT} and was stopped`
+      });
+    }
     if (merged.code === 0)
-      return yield* keepOwn(folder, env);
+      return yield* keep();
     if (!WOULD_OVERWRITE.test(merged.stderr))
       break;
   }
@@ -2549,7 +2596,7 @@ var integrate = (folder, env, machine, branch = BRANCH) => gen(function* () {
     });
   const concluded = yield* concludeMerge(folder, env, machine).pipe(mapError((error) => new TelemetryFailed2({ step: error.step, detail: clean(error.detail) })));
   if (concluded)
-    return yield* keepOwn(folder, env);
+    return yield* keep();
   return yield* new TelemetryFailed2({
     step: "merge",
     detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
@@ -2682,7 +2729,7 @@ var syncRuns = (folder, env) => gen(function* () {
   if (adoptable !== undefined)
     yield* adoptRemote2(folder, env, adoptable).pipe(ignore);
   yield* finishOpenMerge(folder, env, yield* readMachineId2(folder, sharedMachineFile2(env)));
-  yield* keepOwn(folder, env);
+  yield* keepOwnOfOthers(folder, env);
   const machine = yield* ensureMachineId2(folder, sharedMachineFile2(env), claudeMachineId2(env)).pipe(mapError((error) => new TelemetryFailed2({ step: "machine", detail: error.detail })));
   const name = (yield* telemetryMachineName2(env)) ?? machine;
   if (existsSync3(join3(folder, EVENTS_FOLDER)))

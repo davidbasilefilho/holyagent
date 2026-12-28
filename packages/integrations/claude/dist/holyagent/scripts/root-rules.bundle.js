@@ -7650,10 +7650,12 @@ var moveDay = (source, target) => {
     else
       yield* putBack(claim);
   });
-  const putBack = (claim) => try_2(() => {
-    linkSync(claim, source);
-    rmSync(claim);
-  }).pipe(ignore2);
+  const putBack = (claim) => try_2(() => linkSync(claim, source)).pipe(as2(true), catch_2(() => try_2(() => {
+    const fits = sizeOf(claim) + sizeOf(source) <= MAX_FILE_BYTES;
+    if (fits)
+      joinDay(claim, source);
+    return fits;
+  })), andThen2((back) => back ? try_2(() => rmSync(claim)) : void_3), ignore2);
   return gen2(function* () {
     const folder = dirname4(source);
     const left = (yield* try_2(() => claimsIn(folder))).filter(({ name, at }) => name.replace(CLAIM, "") === basename2(source) && Date.now() - at > STALE_CLAIM_MS);

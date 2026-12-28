@@ -367,7 +367,7 @@ A remote over one of these limits is not merged at all, and the sync says which:
 | `events/`, of older versions | 21,000  | 256 MiB |
 | The whole remote             | 100,000 | 1 GiB   |
 
-The last line counts every file in the remote, and the size of those that HolyAgent knows. A remote is not merged either when a link, a submodule or a folder stands where one of these files belongs, or a file stands where a machine's folder belongs. Your own folder is checked the same way before it is sent, so a sync never sends what the next one would refuse. The older commits that a merge compares with are checked too, so a remote cannot hide a tree of any size there. In each case your notes stay on the machine, and the sync goes on once the problem is gone from the remote.
+The last line counts every file in the remote, and the size of those that HolyAgent knows. A remote is not merged either when a link, a submodule or a folder stands where one of these files belongs, or a file stands where a machine's folder belongs. Your own folder is checked the same way before it is sent, so a sync never sends what the next one would refuse. The older commits that a merge compares with are checked too, so a remote cannot hide a tree of any size there, and a merge that takes over 2 minutes is stopped. In each case your notes stay on the machine, and the sync goes on once the problem is gone from the remote.
 
 **How Git and `gh` are run.** They are started by absolute path, found only on absolute entries of `PATH`, from a folder the remote cannot write to. They get a short environment and no prompts. Git's hooks, file system monitor, redirects and links are off, and so is the `file` transport.
 

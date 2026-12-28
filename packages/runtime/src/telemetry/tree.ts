@@ -39,13 +39,20 @@ const placeProblem = (mode: string, given: string): string | undefined => {
 
 /**
  * The paths in a tree, from `git ls-tree -r -l -z` of it, that {@link treeProblem} refuses for their
- * place.
+ * place. Of a folder where a file belongs it is the folder: what is in it can have any name, also
+ * one that is no text.
  */
-export const misplacedPaths = (listing: string): ReadonlyArray<string> =>
-  listing.split("\0").flatMap((entry) => {
-    const [, mode = "", , given] = ENTRY.exec(entry) ?? []
-    return given !== undefined && placeProblem(mode, given) !== undefined ? [given] : []
-  })
+export const misplacedPaths = (listing: string): ReadonlyArray<string> => [
+  ...new Set(
+    listing.split("\0").flatMap((entry) => {
+      const [, mode = "", , given] = ENTRY.exec(entry) ?? []
+      if (given === undefined || placeProblem(mode, given) === undefined) return []
+      const parts = given.split("/")
+      const above = parts.map((_, index) => parts.slice(0, index).join("/")).find(isKnown)
+      return [above ?? given]
+    }),
+  ),
+]
 
 /**
  * What is wrong with a tree, from `git ls-tree -r -l -z` of it, or undefined when it may be merged
