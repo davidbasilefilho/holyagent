@@ -1,6 +1,7 @@
 import { Effect, Equal } from "effect"
 
 import { DEFAULT_RELEASE_CHANNEL } from "../config/release-channel.ts"
+import { ROOT_EFFORTS } from "../domain/route.ts"
 import { pluginRef } from "./channel.ts"
 import { type Env } from "./environment.ts"
 import {
@@ -39,7 +40,7 @@ export const SYNCED_PLUGIN_ID = `${MARKETPLACE.name}@synced`
 
 /**
  * The plugin entries a claude.ai cloud session needs for `channel`. `latest` and no channel need
- * none: claude.ai syncs the plugin itself, from main. `dev` and an exact version point the
+ * none: claude.ai syncs the plugin itself, from main. `next`, `dev` and an exact version point the
  * marketplace at that git ref ({@link pluginRef}) and enable its plugin in place of the synced
  * copy, which `enabledPlugins` switches off so that the two do not load side by side. The claude.ai
  * account route cannot pin a ref (its plugin settings page accepts only `owner/repo` or a Git URL),
@@ -77,10 +78,6 @@ const CLOUD_PLUGIN_PATHS: ReadonlySet<string> = new Set([
   `enabledPlugins.${SYNCED_PLUGIN_ID}`,
 ])
 
-/** The command of the cloud setup line, which a notice that names the line always carries. */
-const cloudSetupCommand = (harness: "claude" | "codex"): string =>
-  `setup ${harness} --cloud --non-interactive`
-
 /**
  * The line a cloud environment runs as its setup script for `harness`: it runs as root before the
  * agent starts, and the settings it writes are read by every session started afterwards. It runs
@@ -94,26 +91,17 @@ const cloudSetupCommand = (harness: "claude" | "codex"): string =>
  * failure is seen without a pin. Nothing records or reports a Codex Cloud run, so its line has no
  * `|| true` and a failed `bunx` fails the Install script, where its log shows it.
  *
- * `channel` is the release the person chose: `latest`, `dev` or an exact version. Without one the
- * line runs `latest` (the recommended default) and carries no `--channel`. With one it runs that
- * release and states the answer as `--channel`, so the run records it whatever bunx does with its
- * environment. `flags` are the other saved answers, such as the telemetry flags.
+ * `channel` is the release the person chose: `latest`, `next`, `dev` or an exact version. Without
+ * one the line runs `latest` (the recommended default) and carries no `--channel`. With one it runs
+ * that release and states the answer as `--channel`, so the run records it whatever bunx does with
+ * its environment. `flags` are the other saved answers, such as the telemetry flags.
  */
 export const cloudSetupLine = (
   harness: "claude" | "codex",
   channel?: string,
   flags?: string,
 ): string =>
-  `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`
-
-/**
- * Whether a notice already names the Claude Code cloud setup line (see {@link cloudSetupLine}),
- * whatever channel it carries: the fix a notice or `holyagent doctor` gives. A notice that reports
- * only a compaction override or the default window does not, so the SessionStart line about a
- * missing run still has to.
- */
-export const namesCloudSetupLine = (notice: string): boolean =>
-  notice.includes(cloudSetupCommand("claude"))
+  `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} setup ${harness} --cloud --non-interactive${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`
 
 /**
  * The Claude Code cloud line with no answer saved: it runs `latest` (see {@link cloudSetupLine}).
@@ -215,22 +203,6 @@ export interface ClaudeChoices {
 }
 
 /**
- * The root's effort per model, which only a per-model `modelSettings` entry sets: Claude Code
- * ignores the root agent's own `effort` on the main thread, a plugin cannot ship settings, and a
- * top-level `effortLevel` does not apply to Opus 5.5 and later. Opus 5.6 (what `opus` resolves to)
- * runs the root at medium, Opus 5.5 and Fable 5.2 at high, and Sonnet 5.6 and 5.5, the lighter
- * roots, at xhigh. An explicit setup run writes each, replacing a different value; between runs
- * nothing reverts it, so the model and the effort stay the user's to change.
- */
-export const ROOT_EFFORTS = {
-  "claude-opus-5-6": "medium",
-  "claude-opus-5-5": "high",
-  "claude-fable-5-2": "high",
-  "claude-sonnet-5-6": "xhigh",
-  "claude-sonnet-5-5": "xhigh",
-} as const
-
-/**
  * {@link ROOT_EFFORTS} in words, for the help of `setup`: the levels in the order of the table,
  * each with its models.
  *
@@ -296,6 +268,13 @@ const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
 ]
 
 /**
+ * The variable that makes Claude Code tell the agent how much context is used and left, counted to
+ * the compaction and not to the model's own window. It is off by default and Claude Code's
+ * documentation does not list it, so a version that drops it only stops showing the number.
+ */
+const CONTEXT_LEFT_VARIABLE = "CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT"
+
+/**
  * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, the
  * root agent ({@link ROOT_AGENT}, which stays the user's when they set another), the compaction
  * defaults ({@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}, which hold HolyAgent's window in
@@ -303,9 +282,10 @@ const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
  * ({@link ROOT_EFFORTS}, the one default setup applies again on each run over a different value;
  * not in the project's shared settings, where it would set every collaborator's level), plus
  * `includeGitInstructions: false` once the user chose to apply it, and {@link HISTORY_KEY} once the
- * user said how long to keep their history. In a claude.ai cloud session (`cloud`) the marketplace
- * and plugin entries follow the release `channel` the person chose: `latest`, or none, leaves them
- * out, because claude.ai syncs the plugin itself from main; `dev` or an exact version writes
+ * user said how long to keep their history. {@link CONTEXT_LEFT_VARIABLE} stays out of the
+ * project's shared settings. In a claude.ai cloud session (`cloud`) the marketplace and plugin
+ * entries follow the release `channel` the person chose: `latest`, or none, leaves them out,
+ * because claude.ai syncs the plugin itself from main; `next`, `dev` or an exact version writes
  * {@link cloudPluginDefaults}, which load that release's plugin instead. For the project's shared
  * settings (`shared`) the compaction defaults are written only once the user answered
  * `choices.compaction` with `apply`, since they change compaction for everyone who works in the
@@ -330,7 +310,12 @@ export const userSettingsDefaults = (
     : [{ path: [HISTORY_KEY], value: choices.historyDays } satisfies Default]),
   { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...(shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS),
-  ...(shared ? [] : ROOT_EFFORT_DEFAULTS),
+  ...(shared
+    ? []
+    : [
+        { path: ["env", CONTEXT_LEFT_VARIABLE], value: "1" } satisfies Default,
+        ...ROOT_EFFORT_DEFAULTS,
+      ]),
   ...(cloud
     ? cloudPluginDefaults(channel)
     : [
@@ -530,8 +515,8 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
    */
   readonly cloud?: boolean
   /**
-   * The release channel the person chose, for a cloud session's plugin entries: `dev` or an exact
-   * version writes them, `latest` or none leaves them to claude.ai.
+   * The release channel the person chose, for a cloud session's plugin entries: `next`, `dev` or an
+   * exact version writes them, `latest` or none leaves them to claude.ai.
    */
   readonly channel?: string
   /**
@@ -797,10 +782,11 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
  * marketplace and plugin entries are those of the release `channel` (see
  * {@link userSettingsDefaults}), none for `latest`, and with `shared` (the project's shared
  * settings) the compaction keys do not count, which wait for an answer. `includeGitInstructions` is
- * no required key: Claude Code's git instructions stay in force unless the user answers `apply`. A
- * root `effortLevel` that differs from setup's, or a model entry without one (`/effort auto`), is
- * the user's choice and never counts. Fails with SetupFailure when the file cannot be read as a
- * JSON object.
+ * no required key: Claude Code's git instructions stay in force unless the user answers `apply`.
+ * Neither is the count of the context left, which only informs: naming it would ask everyone who
+ * updates to run setup again. A root `effortLevel` that differs from setup's, or a model entry
+ * without one (`/effort auto`), is the user's choice and never counts. Fails with SetupFailure when
+ * the file cannot be read as a JSON object.
  */
 export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   file: string,
@@ -818,6 +804,7 @@ export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   )
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
+    .filter((path) => path !== `env.${CONTEXT_LEFT_VARIABLE}`)
 })
 
 /**
@@ -884,14 +871,6 @@ export const compactionOverride = Effect.fn("compactionOverride")(function* (fil
       : ""
   return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`
 })
-
-/**
- * The line a SessionStart hook adds in a claude.ai cloud session that has no compaction window set:
- * the session compacts at the model's default window, which a hook cannot change once the session
- * runs (Claude Code reads the window at start), so only the environment's setup script, which runs
- * before it starts, fixes it. One line, so it joins a notice as it is.
- */
-export const CLOUD_WINDOW_NOTE = `holyagent: no compaction window is set, so this cloud session compacts at the model's default window, not HolyAgent's ${COMPACT_WINDOW} tokens. Tell the user once: running holyagent setup in the claude.ai environment's setup script fixes it from the next new session.`
 
 /** Whether the settings object sets a compaction window: top level, per model or in `env`. */
 const namesWindow = (settings: JsonObject): boolean => {

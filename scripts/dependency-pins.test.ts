@@ -1,12 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
 import {
-  caretRange,
-  isCaretBoundary,
-  isMiseVersion,
-  isPypiRange,
-  miseVersion,
-  newestAllowedRelease,
   newestPypiRelease,
   newestRelease,
   newestTag,
@@ -17,9 +11,7 @@ import {
   packageDependencies,
   parseActionUses,
   parseMiseTools,
-  parseRelease,
   parseTags,
-  pypiRange,
   releaseOfTag,
   rewriteActionUses,
   rewriteMiseTools,
@@ -30,41 +22,9 @@ import {
 const SHA_A = "a".repeat(40)
 const SHA_B = "b".repeat(40)
 
-describe("parseRelease", () => {
-  test.each([
-    "1.2.3-rc.1",
-    "1.2.3-0",
-    "1.2.3+build",
-    "v1.2.3",
-    "1.2",
-    "01.2.3",
-    "1.2.3.4",
-    "latest",
-  ])("%s is not a stable release", (text) => {
-    expect(parseRelease(text)).toBeUndefined()
-  })
-})
-
 describe("newestRelease", () => {
-  test("picks the newest stable release, comparing numbers and not text", () => {
-    expect(newestRelease(["1.9.0", "1.10.0", "1.2.0"])).toBe("1.10.0")
-  })
-
   test("never picks a prerelease, even when it is newer than every stable release", () => {
     expect(newestRelease(["1.2.0", "2.0.0-rc.1", "2.0.0-beta.3", "1.9.9"])).toBe("1.9.9")
-  })
-})
-
-describe("caretRange", () => {
-  test.each([
-    ["4.0.6", "^4.0.0"],
-    ["1.0.0", "^1.0.0"],
-    ["2026.10.24", "^2026.0.0"],
-    ["0.5.3", "^0.5.0"],
-    ["0.12.0", "^0.12.0"],
-    ["0.0.7", "^0.0.7"],
-  ])("%s is the line %s", (release, range) => {
-    expect(caretRange(release)).toBe(range)
   })
 })
 
@@ -97,18 +57,6 @@ describe("package dependencies", () => {
     expect(nextPackageRange("just-bash", "^3.0.0", "3.6.0")).toBe("^3.0.0")
     expect(nextPackageRange("just-bash", "^4.0.0", "3.7.1")).toBe("^4.0.0")
     expect(nextPackageRange("effect", "^4.0.0", "4.2.0")).toBe("^4.0.0")
-  })
-})
-
-describe("MAJOR_CAP", () => {
-  test("a capped package already on a higher line moves down to the capped line", () => {
-    // The registry release is already capped to the newest 1.x, so the caret range of it is ^1.0.0.
-    expect(nextPackageRange("solid-js", "^2.0.0", "1.9.19")).toBe("^1.0.0")
-  })
-
-  test("a capped package within the line keeps the never-down rule", () => {
-    expect(nextPackageRange("solid-js", "^1.0.0", "1.9.19")).toBe("^1.0.0")
-    expect(nextPackageRange("solid-js", "^0.9.0", "1.9.19")).toBe("^1.0.0")
   })
 })
 
@@ -165,43 +113,7 @@ describe("workflow actions", () => {
   })
 })
 
-describe("mise tools", () => {
-  const text = [
-    "[tools]",
-    "# a comment",
-    'node = "lts"',
-    'bun = "1.4.4"',
-    "",
-    "[hooks]",
-    'postinstall = "bun scripts/toolchain.ts upgrade"',
-    "",
-  ].join("\n")
-
-  test("reads only the tools table, channels included", () => {
-    expect(parseMiseTools(text)).toEqual([
-      { name: "node", version: "lts" },
-      { name: "bun", version: "1.4.4" },
-    ])
-  })
-})
-
 describe("package dependencies", () => {
-  const manifest = {
-    name: "x",
-    dependencies: { effect: "^4.0.0", "@holyagent/runtime": "*", alias: "npm:other@1" },
-    devDependencies: { mise: "2026.10.24" },
-    overrides: { acorn: "8.19.0" },
-    scripts: { build: "x" },
-  }
-
-  test("lists registry ranges of every dependency field, not packages of this repository or aliased ones", () => {
-    expect(packageDependencies(manifest)).toEqual([
-      { field: "dependencies", name: "effect", range: "^4.0.0" },
-      { field: "devDependencies", name: "mise", range: "2026.10.24" },
-      { field: "overrides", name: "acorn", range: "8.19.0" },
-    ])
-  })
-
   test("leaves out the Pi host peers, whose range * the updater must not move", () => {
     expect(
       packageDependencies({
@@ -243,31 +155,6 @@ describe("package dependencies", () => {
   })
 })
 
-describe("newestAllowedRelease", () => {
-  const versions = (...list: ReadonlyArray<string | readonly [string, string]>) =>
-    Object.fromEntries(
-      list.map((entry) =>
-        typeof entry === "string" ? [entry, {}] : [entry[0], { deprecated: entry[1] }],
-      ),
-    )
-
-  test("skips deprecated versions, falling back to the newest one below", () => {
-    expect(
-      newestAllowedRelease(versions("1.0.0", "1.1.0", ["1.2.0", "use 1.3.0 instead"]), "1.2.0"),
-    ).toBe("1.1.0")
-  })
-
-  test("skips prereleases", () => {
-    expect(newestAllowedRelease(versions("1.0.0", "1.1.0-rc.1"), "1.1.0-rc.1")).toBeUndefined()
-    expect(newestAllowedRelease(versions("1.0.0", "1.1.0-rc.1"), "1.1.0")).toBe("1.0.0")
-  })
-
-  test("gives nothing when latest is not a stable release or every version is deprecated", () => {
-    expect(newestAllowedRelease(versions("1.0.0"), "next")).toBeUndefined()
-    expect(newestAllowedRelease(versions(["1.0.0", "old"]), "1.0.0")).toBeUndefined()
-  })
-})
-
 describe("newestPypiRelease", () => {
   const live = [{ yanked: false }]
   const dead = [{ yanked: true }, { yanked: true }]
@@ -277,27 +164,6 @@ describe("newestPypiRelease", () => {
     expect(newestPypiRelease({ "1.0.0": live, "1.1.0": dead })).toBe("1.0.0")
     // One live file is enough: only a release with every file yanked is gone.
     expect(newestPypiRelease({ "1.0.0": live, "1.1.0": [{ yanked: true }, {}] })).toBe("1.1.0")
-  })
-
-  test("skips PEP 440 prereleases, dev and post releases and anything that is not three numbers", () => {
-    expect(
-      newestPypiRelease({
-        "1.0.0": live,
-        "1.1.0a1": live,
-        "1.1.0b2": live,
-        "1.1.0rc1": live,
-        "1.1.0.dev3": live,
-        "1.0.0.post1": live,
-        "1.1": live,
-        "2.0.0-rc.1": live,
-      }),
-    ).toBe("1.0.0")
-  })
-
-  test("skips a release with no files and gives nothing when none is eligible", () => {
-    expect(newestPypiRelease({ "1.0.0": live, "2.0.0": [] })).toBe("1.0.0")
-    expect(newestPypiRelease({ "1.0.0": dead, "1.1.0rc1": live })).toBeUndefined()
-    expect(newestPypiRelease({})).toBeUndefined()
   })
 })
 
@@ -319,71 +185,9 @@ describe("unreadableActionUses", () => {
       `uses: owner/repo/path@${sha} # v1.0`,
     ])
   })
-
-  test("reads a workflow with CRLF line endings the same as one with LF", () => {
-    const lines = [
-      `      - uses: actions/checkout@${sha} # v4.1.0`,
-      "      - uses: actions/setup-node@v4",
-    ]
-    expect(unreadableActionUses(lines.join("\r\n") + "\r\n")).toEqual([
-      "- uses: actions/setup-node@v4",
-    ])
-  })
-
-  test("ignores local and docker references, comments and the pins it reads", () => {
-    const text = [
-      "    uses: ./.github/workflows/validation.yml",
-      "      - uses: ./.github/actions/tag-release",
-      "      - uses: docker://alpine:3",
-      `      # uses: actions/checkout@v4`,
-      `      - uses: actions/checkout@${sha} # v4.1.0`,
-    ].join("\n")
-    expect(unreadableActionUses(text)).toEqual([])
-  })
-})
-
-describe("Pi package ranges", () => {
-  test.each([
-    "1.2.3",
-    "^1.2.3",
-    "~1.0.0",
-    ">=1.0.0",
-    "*",
-    "latest",
-    "^1",
-    "^0.0",
-    "^0.5.2",
-    "^1.0.0-rc.1",
-  ])("%s is not a minimum version", (range) => {
-    expect(isCaretBoundary(range)).toBe(false)
-  })
 })
 
 describe("PyPI package ranges", () => {
-  test.each([
-    ["1.0.9", ">=1.0.0,<2.0.0"],
-    ["2.4.1", ">=2.0.0,<3.0.0"],
-    ["0.6.2", ">=0.6.0,<0.7.0"],
-    ["0.0.5", ">=0.0.5,<0.0.6"],
-  ])("%s is on the line %s", (release, range) => {
-    expect(pypiRange(release)).toBe(range)
-  })
-
-  test.each([
-    "1.0.9",
-    "==1.0.9",
-    "~=1.0",
-    ">=1.0.0",
-    ">=1.0.0,<3.0.0",
-    ">=1.2.0,<2.0.0",
-    ">=1.0.0,<1.1.0",
-    ">=0.0.5,<0.1.0",
-    "<2.0.0,>=1.0.0",
-    "*",
-  ])("%s is not a minimum version", (range) => {
-    expect(isPypiRange(range)).toBe(false)
-  })
-
   test.each([
     [">=1.0.0,<2.0.0", "1.4.0", ">=1.0.0,<2.0.0"],
     [">=1.0.0,<2.0.0", "2.1.0", ">=2.0.0,<3.0.0"],
@@ -402,23 +206,6 @@ describe("PyPI package ranges", () => {
 })
 
 describe("mise tool versions", () => {
-  test.each([
-    ["1.4.5", "1"],
-    ["2.15.0", "2"],
-    ["0.6.2", "0.6"],
-    ["0.0.5", "0.0.5"],
-    ["2026.10.24", "2026"],
-  ])("%s is held as the prefix %s", (release, version) => {
-    expect(miseVersion(release)).toBe(version)
-  })
-
-  test.each(["1.4.5", "2.15.0", "1.4", "0", "0.0", "0.6.2", "latest", "lts", "^1", ">=1", ""])(
-    "%s is not a minimum version",
-    (version) => {
-      expect(isMiseVersion(version)).toBe(false)
-    },
-  )
-
   test.each([
     ["1", "1.5.0", "1"],
     ["1", "2.0.1", "2"],

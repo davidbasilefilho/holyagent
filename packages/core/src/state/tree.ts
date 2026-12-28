@@ -489,6 +489,14 @@ export const operationalGitDirectory = (cwd: string, env: Environment) =>
     Effect.map((ran) => (ran.code === 0 ? fromGitPath(ran.stdout.trim()) : undefined)),
   )
 
+/** Whether `path`, a real path, is the top folder of a work tree of some repository. */
+export const isWorkTreeTop = (path: string, env: Environment) =>
+  git(path, env, ["rev-parse", "--show-toplevel"]).pipe(
+    Effect.flatMap((ran) =>
+      ran.code === 0 ? samePath(ran.stdout.trim(), path) : Effect.succeed(false),
+    ),
+  )
+
 /** The listed worktree that has the branch checked out, when its folder is still there. */
 const checkedOut = (listed: ReadonlyArray<Listed>, branch: string) =>
   Effect.gen(function* () {
@@ -1899,7 +1907,11 @@ const USER_CONFIG = "your global git config"
 /** Where a setting is written: the user's global git config entry for the project, or this clone. */
 export type SettingScope = "user" | "clone"
 
-const requireRepository = (cwd: string, env: Environment) =>
+/**
+ * Locates the git repository `cwd` is in and fails with {@link StateIo} outside one, where the state
+ * modes do not apply.
+ */
+export const requireRepository = (cwd: string, env: Environment) =>
   locate(cwd, env).pipe(
     Effect.flatMap((repository) =>
       repository === undefined
@@ -1998,18 +2010,79 @@ const valueRestore = (top: string, env: Environment, flag: "--local" | "--global
     ),
   )
 
+/** The per-clone files of the state folder that go with the records when the mode changes. */
+const LOCAL_WITH_RECORDS =
+  /^local\/(?:specialists\.json|work-trees\.json|active-intent\/[^/]+\.json)$/
+
+/**
+ * Copies the records of the state worktree into the `.holyagent/` of the work tree at `top`, for a
+ * mode that keeps them there. The branch keeps its own, so nothing is lost by the change. A file
+ * that is there already with other content stops the copy before it writes anything, unless git
+ * holds it as it is.
+ */
+const copyRecordsHere = (top: string, worktree: string, env: Environment) =>
+  Effect.gen(function* () {
+    const from = stateDirectory(worktree)
+    const to = stateDirectory(top)
+    if (!(yield* isDirectory(from))) return
+    yield* requireStateFolder(to)
+    const paths = (yield* io(from, () => scanFiles(from)))
+      .map((path) => toPosix(path))
+      .filter(
+        (path) => path !== CONFIG_FILE && (STATE_FILE.test(path) || LOCAL_WITH_RECORDS.test(path)),
+      )
+    const kept = new Set(
+      (yield* gitText(top, env, ["ls-files", "-z", "--", STATE_DIRECTORY])).split("\0"),
+    )
+    const changed = new Set(
+      (yield* workTreeEntries(top, env)).flatMap(({ path, status }) =>
+        status === undefined ? [] : [path],
+      ),
+    )
+    const records: Array<{ readonly path: string; readonly content: string }> = []
+    for (const path of paths) {
+      if (!(yield* isPlainFile(from, path))) continue
+      yield* requirePlainTarget(to, path)
+      const target = join(to, path)
+      const inGit = kept.has(`${STATE_DIRECTORY}/${path}`) && !changed.has(path)
+      if (
+        !inGit &&
+        !path.startsWith("local/") &&
+        (yield* kindAt(target)) !== undefined &&
+        !(yield* sameBytes(join(from, path), target))
+      )
+        return yield* new StateModeRefused({
+          reason: `${STATE_DIRECTORY}/${path} of this work tree differs from the record on the state branch; keep the one that is right, then change the mode`,
+        })
+      records.push({
+        path: target,
+        content: yield* io(path, () => readFile(join(from, path), "utf8")),
+      })
+    }
+    for (const { path, content } of records) yield* commitFile(path, content)
+  })
+
+/**
+ * Makes the next command that uses the state take the records of every work tree into the state
+ * branch, those of a work tree that was taken in before included.
+ */
+const takeRecordsIn = (common: string, branch: string) =>
+  Effect.gen(function* () {
+    const migrated = join(common, "holyagent", "migrated")
+    yield* io(migrated, () => rm(migrated, { recursive: true, force: true }))
+    yield* beginMigrationSweep(common, branch, Effect.void)
+  })
+
 /**
  * Sets the state mode in the user's entry for the project or in the clone's git config, holding the
  * worktree lock that creating the state branch also holds, so a branch is not made between the
- * checks and the write. The records are never moved or deleted: a change away from `branch` is
- * refused once the state branch exists, and one onto it from `work` or `local` while any work
- * tree's `.holyagent/` holds records, since the new mode would not look where the records are (a
- * project that chose none opts in with them, and the state worktree takes them in); `local` is
- * refused while git tracks state in `.holyagent/` (its config file is settings), which an exclude
- * entry cannot hide. The checks apply to the mode that results: a clone's own setting outranks the
- * user's entry, so a write to the entry can leave the mode as it is. Setting `local` adds the
- * exclude entry before the mode, so the records are never exposed to git, and any other mode
- * removes it after.
+ * checks and the write. The records go with the mode: a change away from `branch` copies them into
+ * the `.holyagent/` of this work tree and leaves the branch as it is, and one onto it takes in
+ * those of every work tree, as a clone from before the state branch does; `local` is refused while
+ * git tracks state in `.holyagent/` (its config file is settings), which an exclude entry cannot
+ * hide. The checks apply to the mode that results: a clone's own setting outranks the user's entry,
+ * so a write to the entry can leave the mode as it is. Setting `local` adds the exclude entry
+ * before the mode, so the records are never exposed to git, and any other mode removes it after.
  */
 export const setStateMode = (
   cwd: string,
@@ -2019,7 +2092,11 @@ export const setStateMode = (
 ) =>
   Effect.gen(function* () {
     const { top, common } = yield* requireRepository(cwd, env)
-    return yield* withFileLock(
+    // Leaving the state branch needs its worktree, which a clone that has not used it yet lacks; it
+    // is made before the lock that making it takes.
+    const now = yield* stateModeOf(top, env, yield* stateSettings(top, env, scope === "clone"))
+    if (mode !== "branch" && now === "branch") yield* resolveState(cwd, env, "ifPresent")
+    const changed = yield* withFileLock(
       join(common, "holyagent", "worktree.lock"),
       Effect.gen(function* () {
         // A write to the clone's own settings outranks a project file that cannot be used, so that
@@ -2030,28 +2107,12 @@ export const setStateMode = (
         const written = yield* target(top, env, scope, "stateMode")
         // The clone's own setting outranks the user's entry, which then changes nothing in effect.
         const effective = scope === "user" && settings.modeSource === "clone" ? previous : mode
-        if (previous === "branch" && effective !== "branch") {
-          const branch = yield* orNone(stateBranch(top, env, settings), scope === "clone")
-          if (
-            branch !== undefined &&
-            ((yield* refExists(top, env, `refs/heads/${branch}`)) ||
-              (yield* refExists(top, env, `refs/remotes/origin/${branch}`)))
-          )
-            return yield* new StateModeRefused({
-              reason: `this clone already has the ${branch} branch, and its records are not moved into the work tree`,
-            })
-        }
-        // A project that chose no mode opts in with records in its work tree: they are the ones the
-        // state worktree takes in when it is made, as for a clone from before the state branch.
-        if (
-          previous !== "branch" &&
-          effective === "branch" &&
-          chosen &&
-          (yield* holdsRecords(top, yield* listWorktrees(top, env)))
-        )
-          return yield* new StateModeRefused({
-            reason: `${STATE_DIRECTORY}/ of a work tree already holds records, and they are not moved onto the state branch`,
-          })
+        const branch = yield* orNone(stateBranch(top, env, settings), scope === "clone")
+        const listed = yield* listWorktrees(top, env)
+        const leaving = previous === "branch" && effective !== "branch"
+        const joining = previous !== "branch" && effective === "branch"
+        const worktree =
+          leaving && branch !== undefined ? yield* checkedOut(listed, branch) : undefined
         if (
           effective === "local" &&
           (yield* gitText(top, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) !== ""
@@ -2060,6 +2121,9 @@ export const setStateMode = (
             reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/guide/usage.md`,
           })
         if (effective === "local") yield* excludeState(top, common, env)
+        if (worktree !== undefined) yield* copyRecordsHere(top, worktree, env)
+        if (joining && branch !== undefined && (yield* holdsRecords(top, listed)))
+          yield* takeRecordsIn(common, branch)
         // Leaving local removes the entry after the mode write, so a failure there must put the
         // mode back; the way back is read before the write, and only where it can be needed.
         const restoreMode =
@@ -2115,6 +2179,11 @@ export const setStateMode = (
       }),
       WORKTREE_PATIENCE,
     )
+    yield* forgetSettings
+    // Moves the records now, so the change is whole when the command returns.
+    if (changed.mode === "branch" && changed.previous !== "branch")
+      yield* resolveState(cwd, env, "ifPresent")
+    return changed
   }).pipe(Effect.ensuring(forgetSettings))
 
 /**

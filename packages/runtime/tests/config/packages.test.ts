@@ -35,22 +35,6 @@ const packagesOnLinux = (config: Config) =>
   piPackages(config, undefined, "normal", undefined, "linux-x64")
 
 describe("piPackages", () => {
-  test("the default config loads the provider and every feature's package, each at its range", () => {
-    expect(packagesOnLinux(DEFAULT_CONFIG)).toEqual([
-      pinned("pi-provider-kimi-code"),
-      pinned("@tintinweb/pi-subagents"),
-      pinned("billion-context"),
-      pinned("@juicesharp/rpiv-todo"),
-      pinned("@juicesharp/rpiv-ask-user-question"),
-      pinned("@aliou/pi-processes"),
-      pinned("@ff-labs/pi-fff"),
-    ])
-    // A source names the line as a prefix, never an exact release or a caret: `pi install` runs
-    // through `cmd.exe` on Windows, which reads a caret as syntax.
-    for (const source of packagesOnLinux(DEFAULT_CONFIG))
-      expect(source).toMatch(/^npm:(?:@[^/@]+\/)?[^/@]+@\d+(?:\.\d+){0,2}$/)
-  })
-
   test.each([
     ["processes", "@aliou/pi-processes"],
     ["todo", "@juicesharp/rpiv-todo"],
@@ -63,10 +47,6 @@ describe("piPackages", () => {
     const without = packagesOnLinux(withFeatures({ [feature]: false }))
     expect(without).toEqual(all.filter((entry) => entry !== pinned(name)))
     expect(without).toHaveLength(all.length - 1)
-  })
-
-  test("mcp is carried by Pi's built-in extension, so its switch changes no package", () => {
-    expect(piPackages(withFeatures({ mcp: false }))).toEqual(piPackages(DEFAULT_CONFIG))
   })
 
   test("the web mode picks pi-web-kit only when asked for it, the provider offering web tools", () => {

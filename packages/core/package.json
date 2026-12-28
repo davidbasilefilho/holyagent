@@ -1,6 +1,6 @@
 {
   "name": "@holyagent/core",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "Portable HolyAgent domain and application operations.",
   "license": "Apache-2.0",
@@ -17,6 +17,7 @@
     "./routing/*": "./src/routing/*",
     "./pricing/*": "./src/pricing/*",
     "./setup/*": "./src/setup/*",
+    "./usage/*": "./src/usage/*",
     "./vcs/*": "./src/vcs/*",
     "./platform/*": "./src/platform/*",
     "./ports/*": "./src/ports/*"

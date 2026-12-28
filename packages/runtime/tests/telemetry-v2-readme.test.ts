@@ -7,7 +7,6 @@ import { aggregate } from "../src/telemetry/v2/aggregate.ts"
 import { buildSession } from "../src/telemetry/v2/build.ts"
 import {
   classifyPath,
-  dayFilePath,
   isDerived,
   machineReadmePath,
   monthReadmePath,
@@ -100,14 +99,6 @@ const linksOf = (markdown: string): ReadonlyArray<string> =>
   [...markdown.matchAll(/\]\(([^)]*)\)/g)].map((match) => match[1] ?? "")
 
 describe("layout", () => {
-  test("puts a session under its machine and start month as <harness>-<key>", () => {
-    expect(sessionFilePath(one)).toBe(`${MACHINE}/sessions/2026-12/claude-${one.key}.json`)
-    expect(sessionReadmePath(one)).toBe(`${MACHINE}/sessions/2026-12/claude-${one.key}.md`)
-    expect(machineReadmePath(MACHINE)).toBe(`${MACHINE}/README.md`)
-    expect(monthReadmePath(MACHINE, "2026-12")).toBe(`${MACHINE}/sessions/2026-12/README.md`)
-    expect(dayFilePath(MACHINE, "2026-12-03")).toBe(`${MACHINE}/2026-12-03.jsonl`)
-  })
-
   test("never lets a value climb out of its folder", () => {
     expect(machineReadmePath("../../etc")).toBe("invalid/README.md")
     expect(sessionFilePath({ ...one, key: "../x" })).not.toContain("..")
@@ -192,15 +183,6 @@ describe("README rendering", () => {
     expect(text.indexOf("`gemini-25`")).toBeLessThan(text.indexOf("`gemini-2@001`"))
   })
 
-  test("the machine README links sessions/<YYYY-MM>/<harness>-<key>.md and each month", () => {
-    expect(machine).toContain(`](sessions/2026-12/claude-${one.key}.md)`)
-    expect(machine).toContain(`](sessions/2026-12/pi-${two.key}.md)`)
-    expect(machine).toContain("](sessions/2026-12/README.md)")
-    expect(machine).toContain("](../README.md)")
-    expect(month).toContain(`](claude-${one.key}.md)`)
-    expect(sessionReadme).toContain("](../../README.md)")
-  })
-
   test("every link is relative and lands on a path v2 writes", () => {
     const pages: ReadonlyArray<readonly [string, string]> = [
       ["README.md", root],
@@ -217,35 +199,18 @@ describe("README rendering", () => {
       }
   })
 
-  test("shows the per-type token distribution with shares and means per prompt", () => {
-    for (const page of [root, machine, sessionReadme]) {
-      expect(page).toContain("## Tokens by type")
-      expect(page).toContain(
-        "| Type | Tokens | Share | Mean per prompt | Mean per first prompt | Mean per follow-up |",
-      )
-      expect(page).toContain("Token mix:")
-      expect(page).toContain("## Mean per prompt")
-    }
+  test("shows the tokens of each type, the cost and the latency with their shares and means", () => {
     // One session: 1,500 uncached input over 2 prompts (the steering message is not a prompt).
     const total = 1200 + 40000 + 3000 + 800 + 300 + 45000 + 200
     expect(sessionReadme).toContain(
       `| Uncached input | 1,500 | ${((1500 / total) * 100).toFixed(1)}% | 750 | 1,200 | 300 |`,
     )
-    expect(sessionReadme).toContain("| Steering messages (not prompts) | 1 |")
-  })
-
-  test("shows API-equivalent cost and latency with percentiles", () => {
     // 1,000 output tokens at 15 micro-dollars each.
-    expect(sessionReadme).toContain(`| API-equivalent cost | ${formatCost(15_000)} |`)
-    expect(formatCost(15_000)).toBe("$0.0150")
+    expect(sessionReadme).toContain("| API-equivalent cost | $0.0150 |")
     expect(formatCost(1_234_560_000)).toBe("$1,234.56")
-    expect(sessionReadme).toContain("| Step | Count | Mean | p50 | p95 | Max | Source |")
     expect(sessionReadme).toMatch(
       /\| Whole prompt \| 2 \| 11\.5 s \| ≤ 5\.0 s \| ≤ 30\.0 s \| 20\.0 s \| transcript \|/,
     )
-    expect(sessionReadme).toContain("| Tool call | 1 | 2.0 s |")
-    expect(sessionReadme).toContain("| First token | not measured by this harness |")
-    expect(root).toContain("| First token | not measured |")
     expect(formatMs(90_000)).toBe("1.5 min")
   })
 

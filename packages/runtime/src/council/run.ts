@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import type { Integration } from "@holyagent/core/config/integrations.ts"
+import type { CouncilIntegration } from "@holyagent/core/config/integrations.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
 import { defaultRoles, launchProblem, type MemberCommand } from "@holyagent/core/council/command.ts"
 import { type CouncilTarget, memberLaunch } from "@holyagent/core/council/members.ts"
@@ -45,7 +45,7 @@ const FAILURE_DETAIL_CHARS = 1_500
 export const admit = (options: {
   readonly env: Env
   readonly cwd: string
-  readonly member: Integration
+  readonly member: CouncilIntegration
   readonly target: CouncilTarget
 }): Effect.Effect<
   { readonly config: Config; readonly launch: IntendedLaunch },

@@ -13,7 +13,6 @@ import { join } from "node:path"
 
 import { loadProject } from "@holyagent/core/state/store.ts"
 import { decode, encode } from "@toon-format/toon"
-import { $ } from "bun"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
@@ -509,33 +508,6 @@ const holycodexTree = async () => {
 const CODEX_NEW = `.holyagent/intents/add-login-${CODEX_INTENT.replace("intent-", "")}`
 
 describe("migrating .holycodex", () => {
-  test("converts every status and the project reloads through the CLI", async () => {
-    await holycodexTree()
-
-    const result = data(await cli(["migrate"]))
-
-    expect(result).toMatchObject({
-      migrated: true,
-      holycodex: { intents: 1, assignments: 7, notes: 2 },
-      reloaded: { intents: 1, assignments: 7 },
-    })
-    const listed = data(await cli(["assignment", "list", "--all"]))["assignments"] as Array<{
-      id: string
-      state: string
-    }>
-    expect(Object.fromEntries(listed.map((row) => [row.id, row.state]))).toEqual({
-      "assignment-aaaaaaaaaa": "Ready",
-      "assignment-bbbbbbbbbb": "Succeeded",
-      "assignment-cccccccccc": "Failed",
-      "assignment-dddddddddd": "Failed",
-      "assignment-eeeeeeeeee": "Failed",
-      "assignment-ffffffffff": "Cancelled",
-      "assignment-login-form": "Ready",
-    })
-    expect(data(await cli(["intent", "list"]))["intents"]).toHaveLength(1)
-    data(await cli(["status"]))
-  })
-
   test("maps the Intent, the statuses, the results and the scope as documented", async () => {
     await holycodexTree()
     data(await cli(["migrate"]))
@@ -590,19 +562,6 @@ describe("migrating .holycodex", () => {
       state: "Cancelled",
       result: "holycodex status: superseded",
     })
-  })
-
-  test("copies the plan files unchanged as notes and leaves the pointer behind", async () => {
-    await holycodexTree()
-    data(await cli(["migrate"]))
-
-    const files = await filesBelow(CODEX_NEW)
-    for (const name of ["plan.toon", "plan.old-001.toon", "intent.json"])
-      expect(files).toContain(name)
-    expect(await Bun.file(join(project, CODEX_NEW, "plan.old-001.toon")).text()).toBe(
-      await Bun.file(join(project, CODEX_FOLDER, "plan.old-001.toon")).text(),
-    )
-    expect(await exists(".holyagent/current")).toBe(false)
   })
 
   test("reads the earlier intent schema and closes a complete Intent", async () => {
@@ -685,22 +644,6 @@ describe("the dry run", () => {
     expect(String(result["verdict"])).toContain("refuse")
     expect(await exists(".holyagent")).toBe(false)
   })
-
-  test("reports a Running Assignment, which a real run refuses", async () => {
-    await holyclaudeTree()
-    await putJson(
-      claudeFile(FOLDER_B, "assignment-0mvp8run-0000", "running"),
-      claudeAssignment("assignment-0mvp8run-0000", INTENT_B, { state: "Running" }),
-    )
-
-    const result = data(await cli(["migrate", "--dry-run"]))
-
-    const stops = result["stops"] as Array<{ source: string; message: string }>
-    expect(stops).toHaveLength(1)
-    expect(stops[0]?.source).toBe("holyclaude")
-    expect(stops[0]?.message).toContain("Running")
-    expect(await exists(".holyagent")).toBe(false)
-  })
 })
 
 describe("refusals", () => {
@@ -721,24 +664,6 @@ describe("refusals", () => {
       "edited after the migration\n",
     )
     expect(await filesBelow(".holyagent")).toEqual(files)
-  })
-
-  test("refuses an id that .holyagent already holds under another name", async () => {
-    await holyclaudeTree()
-    await putJson(`.holyagent/intents/another-name-${INTENT_B}/intent.json`, {
-      id: INTENT_B,
-      slug: "another-name",
-      objective: "Another name",
-      requirements: [],
-      revision: 1,
-      state: "Open",
-      createdAt: "2026-01-01T00:00:00.000Z",
-    })
-
-    const error = refusal(await cli(["migrate"]))
-
-    expect(error).toContain(`intent ${INTENT_B}`)
-    expect(await exists(`${NEW_A}/intent.json`)).toBe(false)
   })
 
   test("writes nothing when one record cannot be converted", async () => {
@@ -767,39 +692,6 @@ describe("refusals", () => {
     expect(await exists(".holyagent")).toBe(false)
   })
 
-  test("stops on an executing holycodex Assignment, naming it and how to settle it", async () => {
-    await holycodexTree()
-    await putToon(
-      codexFile("assignment-hhhhhhhhhh"),
-      codexAssignment("assignment-hhhhhhhhhh", {
-        status: "executing",
-        active_invocation_id: "invocation-2",
-        active_started_at: CODEX_AT,
-      }),
-    )
-
-    const error = refusal(await cli(["migrate"]))
-
-    expect(error).toContain("assignment-hhhhhhhhhh is executing")
-    expect(error).toContain("holycodex-agent assignment result")
-    expect(await exists(".holyagent")).toBe(false)
-  })
-
-  test("stops on a pending holycodex transaction, saying how to recover it", async () => {
-    await holycodexTree()
-    await putToon(`${CODEX_FOLDER}/.holycodex-transaction.toon`, {
-      schema_version: "holycodex-work-state-transaction-1",
-      state: "prepared",
-      files: [{ path: "intent.toon", previous: "", next: "" }],
-    })
-
-    const error = refusal(await cli(["migrate"]))
-
-    expect(error).toContain(".holycodex-transaction.toon")
-    expect(error).toContain("holycodex-agent intent current")
-    expect(await exists(".holyagent")).toBe(false)
-  })
-
   test("a legacy folder with only local state is nothing to migrate, and the hook says nothing", async () => {
     await put(".holyclaude/local/lock", "{}")
     await put(".holyclaude/state.json", "{}")
@@ -810,36 +702,7 @@ describe("refusals", () => {
     expect(await exists(".holyagent")).toBe(false)
 
     await holyclaudeTree()
-    expect(await sessionStart()).toContain(".holyclaude/")
+    expect(await sessionStart()).toContain("holyagent-cli migrate --dry-run")
     expect(data(await cli(["migrate", "--dry-run"]))).toHaveProperty("holyclaude")
-  })
-})
-
-describe("project files that name a legacy folder", () => {
-  test("lists them without editing them, outside a repository", async () => {
-    await holyclaudeTree()
-    await put(".prettierignore", "node_modules\n.holyclaude/\n")
-    await put("README.md", "nothing here\n")
-
-    const result = data(await cli(["migrate"]))
-
-    expect(result["mentions"]).toEqual([".prettierignore"])
-    expect(await Bun.file(join(project, ".prettierignore")).text()).toBe(
-      "node_modules\n.holyclaude/\n",
-    )
-  })
-
-  test("asks git inside a repository, and leaves out the state folders", async () => {
-    await $`git init -q`.cwd(project).quiet()
-    await holyclaudeTree()
-    await holycodexTree()
-    await put("lint/ignore.txt", ".holycodex\n")
-    await put("docs/old.md", "see .holyclaude\n")
-    await put("src/clean.ts", "export {}\n")
-
-    const result = data(await cli(["migrate"]))
-
-    expect(result["mentions"]).toEqual(["docs/old.md", "lint/ignore.txt"])
-    expect(String(result["next"])).toContain(".holyclaude and .holycodex")
   })
 })

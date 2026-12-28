@@ -1,5 +1,5 @@
-import { statSync } from "node:fs"
-import nodePath, { join, resolve } from "node:path"
+import { lstatSync, statSync } from "node:fs"
+import nodePath, { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import {
@@ -33,7 +33,6 @@ import {
 import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
 import { canonicalPiToolName, wordsFor } from "@holyagent/core/domain/host.ts"
 import { toPosix } from "@holyagent/core/domain/paths.ts"
-import { agentFor, ROUTES } from "@holyagent/core/domain/route.ts"
 import { cmdExeArguments, type CmdLaunch } from "@holyagent/core/pi/bash/cmd.ts"
 import { justBashOn } from "@holyagent/core/pi/bash/settings.ts"
 import {
@@ -54,10 +53,10 @@ import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
 import { homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { detectForm } from "@holyagent/core/setup/form.ts"
 import { isSessionId } from "@holyagent/core/state/delivery.ts"
-import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { STATE_DIRECTORY } from "@holyagent/core/state/layout.ts"
 import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
 import type { Snapshot } from "@holyagent/core/state/store.ts"
+import { stopReminder } from "@holyagent/core/state/sync.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 
 import type { IntentRequirements } from "../../../runtime/src/cli/sessioncontext.ts"
@@ -77,6 +76,7 @@ import {
   installedPackageVersion,
   versionChangeNotice,
 } from "../../../runtime/src/hooks/version-notice.ts"
+import { PI_T3_RULES } from "../../../runtime/src/instructions/t3-code.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
 import { bunFlags, fillPackageRoot, NODE_FLAGS } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
@@ -120,7 +120,14 @@ import {
   screenServersFor,
   withoutBrowserUseInT3,
 } from "./screen.ts"
-import { AGENT_TYPES, isResume, SPECIALIST_NAMES } from "./specialists.ts"
+import { registerSessionClock } from "./session-clock.ts"
+import {
+  AGENT_TYPES,
+  isResume,
+  kindOfAgent,
+  renamedAgents,
+  SPECIALIST_NAMES,
+} from "./specialists.ts"
 import {
   belowFullAccess,
   hideDeactivatedT3Declarations,
@@ -225,16 +232,16 @@ export const WORKFLOW_TOOL = "SubagentWorkflow"
 export const CODEMODE_TOOL_NAME = "codemode"
 
 /**
- * The name of the specialist a session is, or undefined for any other session: one of the 18, or
- * its `-screen` variant. The package names a child's session `<agent>#<first 8 characters of its
- * id>` before it binds the child's extensions, so the name is readable when the child's
- * `session_start` fires. A session name a user chose does not count unless it names a specialist
- * and has the `#`.
+ * The name of the specialist a session is, or undefined for any other session: a base agent's, or
+ * its `-screen` variant, or the name of an agent an earlier version shipped. The package names a
+ * child's session `<agent>#<first 8 characters of its id>` before it binds the child's extensions,
+ * so the name is readable when the child's `session_start` fires. A session name a user chose does
+ * not count unless it names a specialist and has the `#`.
  */
 export const childAgent = (sessionName: string | undefined): string | undefined => {
   const at = sessionName?.indexOf("#") ?? -1
   const agent = at < 0 ? undefined : sessionName?.slice(0, at)
-  return agent !== undefined && AGENT_TYPES.includes(agent) ? agent : undefined
+  return kindOfAgent(agent) === undefined ? undefined : agent
 }
 
 /**
@@ -249,8 +256,8 @@ const PACKAGE_CHILD_NAME = /#[0-9a-f]{8}$/
 export const packageChildName = (sessionName: string | undefined): boolean =>
   sessionName !== undefined && PACKAGE_CHILD_NAME.test(sessionName)
 
-// What the refusals list as the agents a launch may name: the 18 specialists, each also under the
-// name a screen Assignment is dispatched to.
+// What the refusals list as the agents a launch may name: the base agents, each also under the name
+// a screen Assignment is dispatched to.
 const SPECIALIST_CHOICES = `${SPECIALIST_NAMES.join(", ")} (each also as <name>-screen, or <name>-headless-screen on a headless machine)`
 
 /**
@@ -288,12 +295,13 @@ export const applyEnvironment = (
 export { fillPackageRoot } from "../../../runtime/src/pi/bun-flags.ts"
 
 /**
- * Refuses an `Agent` call whose `subagent_type` is not one of the 18 specialists or its `-screen`
- * variant. The package's settings already stop its own agents and the fallback, but an agent file
- * in the project's `.pi/agents` outranks a package's, so the model could still launch a type that
- * has the wrong prompt and tools. A resume names an existing agent, so its type is not checked. The
- * call's `model` and `thinking` are left as given: they come per call by design. Returns the
- * `tool_call` result that blocks the call, or undefined to let it run.
+ * Refuses an `Agent` call whose `subagent_type` is not one of the specialists or its `-screen`
+ * variant, and says what replaced a name an earlier version shipped. The package's settings already
+ * stop its own agents and the fallback, but an agent file in the project's `.pi/agents` outranks a
+ * package's, so the model could still launch a type that has the wrong prompt and tools. A resume
+ * names an existing agent, so its type is not checked. The call's `model` and `thinking` are left
+ * as given: they come per call by design. Returns the `tool_call` result that blocks the call, or
+ * undefined to let it run.
  */
 export const refuseNonSpecialist = (event: {
   readonly toolName: string
@@ -306,7 +314,7 @@ export const refuseNonSpecialist = (event: {
   if (AGENT_TYPES.includes(requested)) return undefined
   return {
     block: true,
-    reason: `${requested === "" ? "No agent type given" : `"${requested}" is not a HolyAgent specialist`}. Use one of: ${SPECIALIST_CHOICES}.`,
+    reason: `${requested === "" ? "No agent type given" : `"${requested}" is not a HolyAgent specialist`}.${renamedAgents(requested)} Use one of: ${SPECIALIST_CHOICES}.`,
   }
 }
 
@@ -320,7 +328,7 @@ const present = (value: unknown): value is string =>
   typeof value === "string" && value.trim() !== ""
 
 /**
- * Refuses a `SubagentWorkflow` call unless every `agent()` call of its script names one of the 18
+ * Refuses a `SubagentWorkflow` call unless every `agent()` call of its script names one of the
  * specialists, or its `-screen` variant, by a string-literal `agentType`. Without an `agentType`
  * the package starts its own `general-purpose` agent with every tool, and settings cannot switch
  * that off on this path, so the script is read before it runs, with the runtime's check of the
@@ -353,7 +361,9 @@ export const refuseNonSpecialistWorkflow = (event: {
   if (!present(script)) return Effect.succeed(refuse("No inline `script` given."))
   return workflowRefusal(script, WORKFLOW_SPECIALISTS, "pi").pipe(
     Effect.map((why) =>
-      why === undefined ? undefined : refuse(`The workflow script is refused: it ${why}.`),
+      why === undefined
+        ? undefined
+        : refuse(`The workflow script is refused: it ${why}.${renamedAgents(script)}`),
     ),
   )
 }
@@ -764,19 +774,10 @@ export const refusePrematureWebFallback = (
   return undefined
 }
 
-/** A provider cannot grant search to a specialist without that capability. */
-const searchSpecialist = (agent: string | undefined): boolean =>
-  ROUTES.some(
-    (route) =>
-      route.capabilities.includes("Search") &&
-      [
-        agentFor(route, false),
-        agentFor(route, true, "normal"),
-        agentFor(route, true, "headless"),
-      ].includes(agent ?? ""),
-  )
+/** Only the readers search the web, whatever the provider offers. */
+const searchSpecialist = (agent: string | undefined): boolean => kindOfAgent(agent) === "reader"
 
-/** A provider cannot grant search to a specialist without that capability. */
+/** Refuses a web tool to every specialist but a reader, since a provider cannot grant it. */
 export const refuseUnassignedWebTool = (
   event: { readonly toolName: string },
   agent: string | undefined,
@@ -785,7 +786,7 @@ export const refuseUnassignedWebTool = (
     return undefined
   return searchSpecialist(agent)
     ? undefined
-    : { block: true, reason: "This specialist does not have the Search capability." }
+    : { block: true, reason: "Only a reader has the web tools." }
 }
 
 /** Where the extension finds what it runs. */
@@ -1057,6 +1058,20 @@ const joinOptional = (
 // What `git rev-parse` says, with exit 128, outside a repository.
 const NOT_A_REPOSITORY = /not a git repository/i
 
+// Whether an existing folder has no repository in it or above it, not even a bare one (`HEAD`). What
+// cannot be read counts as a repository.
+const outsideRepositories = (project: string): boolean =>
+  Effect.runSync(
+    Effect.try(() => {
+      if (!statSync(project).isDirectory()) return false
+      for (let folder = resolve(project); ; folder = dirname(folder)) {
+        for (const name of [".git", "HEAD"])
+          if (lstatSync(join(folder, name), { throwIfNoEntry: false }) !== undefined) return false
+        if (dirname(folder) === folder) return true
+      }
+    }).pipe(Effect.orElseSucceed(() => false)),
+  )
+
 // What Node says when a program cannot be started, which Pi's exec passes on as exit 1.
 const SPAWN_FAILURE = /^spawn \S+ E[A-Z0-9]+$/
 
@@ -1204,7 +1219,7 @@ export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): vo
     if (!isSessionId(sessionId)) return undefined
     return Effect.runPromise(
       resolveState(resolve(ctx.cwd), options.env, "peek", false).pipe(
-        Effect.flatMap(({ directory }) => idleReminder(directory, sessionId, 0)),
+        Effect.flatMap((tree) => stopReminder(tree, options.env, sessionId, 0)),
         Effect.orElseSucceed((): string | undefined => undefined),
       ),
     ).then((text) => {
@@ -1398,15 +1413,18 @@ export const createExtension =
     // so does its state. Only git's own answer that the folder is not in a repository means "not
     // git": a timeout, a refusal over ownership or a missing git would otherwise put a project in a
     // work tree under the wrong config, so those fail closed as the notice. Git exits 128 for every
-    // fatal error and says which in English unless its locale is set otherwise, so a localized git
-    // fails closed too.
+    // fatal error and says which in the person's language, and Pi's exec takes no environment to ask
+    // for English, so where the text is not known the folders say whether there is a repository.
     const topOf = (signal: AbortSignal, project: string) =>
       exec(signal, "git", ["-C", project, "rev-parse", "--show-toplevel"]).pipe(
         Effect.flatMap((result) => {
           const top = result.stdout.trim()
           if (result.code === 0 && !result.killed && top !== "")
             return Effect.succeed({ top, git: true })
-          return !result.killed && result.code === 128 && NOT_A_REPOSITORY.test(result.stderr)
+          return !result.killed &&
+            result.code === 128 &&
+            (NOT_A_REPOSITORY.test(result.stderr) ||
+              (env["GIT_DIR"] === undefined && outsideRepositories(project)))
             ? Effect.succeed({ top: project, git: false })
             : Effect.fail(
                 new CommandFailed({
@@ -1840,14 +1858,14 @@ export const createExtension =
       return notice(T3_ACCESS_NOTICE)
     }
 
-    // A specialist the Codex config gives `apply_patch` (the ones with Write; the module registers
+    // A specialist the Codex config gives `apply_patch` (the ones that edit files; the module registers
     // the tool inactive) has it added to its active tools, beside what the package's agent file
     // gave it. The root never does, since it writes no files. A failure, or a tool that stays
     // inactive because nothing registered it, is told to the specialist on its first run, which
     // goes on with `write` and `edit`.
     const activateApplyPatch = (codex: CodexSettings): Delivery | undefined => {
-      const agent = childAgent(pi.getSessionName())
-      if (agent === undefined || !codex.applyPatchAgents.includes(agent)) return undefined
+      const kind = kindOfAgent(childAgent(pi.getSessionName()))
+      if (kind === undefined || !codex.applyPatchKinds.includes(kind)) return undefined
       const reason = Effect.runSync(
         Effect.try(() => {
           pi.setActiveTools([...new Set([...pi.getActiveTools(), APPLY_PATCH_TOOL])])
@@ -2166,7 +2184,10 @@ export const createExtension =
           const filled = own === undefined ? undefined : fill(own)
           const rootText =
             !child && taken?.rootPrompt === true
-              ? fill(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family])
+              ? [
+                  fill(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family]),
+                  ...(taken.t3 ? [PI_T3_RULES] : []),
+                ].join("\n\n")
               : undefined
           const rooted = rootText === undefined ? undefined : `${rootText}\n\n${event.systemPrompt}`
           const given = rooted ?? filled
@@ -2412,6 +2433,9 @@ export const createExtension =
       off: () => held?.gatesOff === true,
       fill,
     })
+
+    // The time that passed and the context used, which Pi does not tell the model.
+    registerSessionClock(pi, { off: () => held?.gatesOff === true, notice })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own
     // handlers see the state they leave. The Codex provider's module is inert while the config

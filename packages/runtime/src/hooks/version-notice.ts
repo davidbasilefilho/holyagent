@@ -45,9 +45,8 @@ export const installedPackageVersion = (folder: string): Effect.Effect<string | 
   )
 
 /**
- * The text that tells an open session its HolyAgent is older than the installed one: the session
- * still follows the instructions it loaded, and only a restart loads the new version. The caller
- * adds the `holyagent: ` prefix its host's notices carry.
+ * The text that tells an open session another HolyAgent is installed than the one it runs: it keeps
+ * the instructions it loaded until it is restarted.
  */
 export const versionChangeNotice = (running: string, installed: string): string =>
-  `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`
+  `Installed HolyAgent changed (${running} -> ${installed}). Tell the person in one sentence; this session keeps the previous version until restarted.`

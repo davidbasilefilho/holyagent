@@ -78,6 +78,15 @@ export class Streamed {
   constructor(readonly code: number) {}
 }
 
+/**
+ * What a command returns whose child wrote straight to this process's output: nothing is encoded or
+ * added on any surface, and the run ends with this exit code.
+ */
+export class Passed {
+  /** Ends the run with the exit code. */
+  constructor(readonly code: number) {}
+}
+
 /** Loads the setup interface, printing a notice through `notify` before a first install. */
 export type SetupTuiLoader = (
   env: Env,

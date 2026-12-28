@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "design",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance.",
   "author": {
     "name": "davidbasilefilho"

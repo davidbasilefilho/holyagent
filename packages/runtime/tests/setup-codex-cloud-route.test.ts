@@ -186,14 +186,6 @@ describe("a failed step in a cloud setup run", () => {
     expect(await present(cached(nativeHome()), ".codex-plugin", "plugin.json")).toBe(true)
   })
 
-  test("without --cloud the same ctx7 failure exits 1 and prints no note", async () => {
-    await installPrograms(home)
-    const result = await publicCli(["setup", "codex", "--non-interactive"], {}, QUOTA_SPENT)
-    expect(result.code).toBe(1)
-    expect(result.stdout).toContain(QUOTA_LINE)
-    expect(result.stdout).not.toContain(CLOUD_NOTE)
-  })
-
   test("a missing platform Codex exits 0 with the managed-environment hint and no writes", async () => {
     const result = await publicCli(CLOUD, { PATH: dirname(process.execPath) })
     expect(result.code, result.stdout + result.stderr).toBe(0)

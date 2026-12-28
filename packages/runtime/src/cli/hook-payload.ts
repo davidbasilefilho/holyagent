@@ -8,8 +8,11 @@ export const Payload = Schema.Struct({
   agent_id: Schema.optionalKey(Schema.String),
   cwd: Schema.optionalKey(Schema.String),
   session_id: Schema.optionalKey(Schema.String),
+  transcript_path: Schema.optionalKey(Schema.Unknown),
   hook_event_name: Schema.optionalKey(Schema.String),
   source: Schema.optionalKey(Schema.String),
+  prompt: Schema.optionalKey(Schema.String),
+  last_assistant_message: Schema.optionalKey(Schema.Unknown),
   // Read as it comes, so a host that changes its shape gets the question instead of a failed hook.
   permission_mode: Schema.optionalKey(Schema.Unknown),
   tool_response: Schema.optionalKey(Schema.Unknown),

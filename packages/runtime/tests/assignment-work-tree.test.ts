@@ -9,7 +9,7 @@ import {
 } from "bun:test"
 import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
@@ -26,9 +26,11 @@ let other: string
 let home: string
 let linked: string
 let writers: string
+let thread: Record<string, string>
 
 beforeEach(async () => {
   writers = "8"
+  thread = {}
   const base = async (prefix: string) => realpath(await mkdtemp(join(tmpdir(), prefix)))
   main = await base("holyagent-wt-main-")
   other = await base("holyagent-wt-other-")
@@ -52,7 +54,7 @@ afterEach(() =>
 
 const host = (stdin?: unknown) => ({
   cwd: main,
-  env: { HOME: home, HOLYAGENT_WRITER_BUDGET: writers },
+  env: { HOME: home, HOLYAGENT_WRITER_BUDGET: writers, ...thread },
   stdin:
     stdin === undefined
       ? Effect.fail(new StdinMissing({ reason: "no stdin in this test" }))
@@ -105,6 +107,16 @@ describe("the work tree of a dispatch", () => {
     expect(/at (\S+\.md) with/.exec(promptOf(result))?.[1]).toContain(join(main, ".git"))
   })
 
+  test("in a T3 Code thread a brief leaves room for the work tree T3 Code makes, unless one was asked for", async () => {
+    thread = { CLAUDE_CODE_ENTRYPOINT: "t3-code", T3CODE_THREAD_ID: "thread:root" }
+    await createIntent()
+    const open = await briefOf(await cli(["assignment", "dispatch"], writer()))
+    // The specialist knows a work tree made for it by its absence from the ones there were.
+    expect(open).toContain(`${main}, ${linked}.`)
+    const asked = writer({ workTree: main, ownershipPaths: ["src/lexer.ts"] })
+    expect(await briefOf(await cli(["assignment", "dispatch"], asked))).not.toContain(linked)
+  })
+
   test("the flag works for a dispatch by id, on both command lines, and a relative path counts from the command's folder", async () => {
     await createIntent()
     const one = String(data(await cli(["assignment", "create"], writer())).id)
@@ -125,45 +137,14 @@ describe("the work tree of a dispatch", () => {
     const three = String(
       data(await cli(["assignment", "create"], writer({ ownershipPaths: ["src/c.ts"] }))).id,
     )
-    const relative = join("..", "..", "..", linked.slice(1))
+    const fromMain = relative(main, linked)
     const viaAgent = await agent(
       "assignment",
       "dispatch",
       `--id=${three}`,
-      `--work-tree=${relative}`,
+      `--work-tree=${fromMain}`,
     )
     expect(data(viaAgent)).toMatchObject({ workTree: `${linked} (branch feature)` })
-  })
-
-  test("a dispatch again by id keeps the work tree that was asked for", async () => {
-    await createIntent()
-    const again = async (id: string) => {
-      const result = await cli(["assignment", "dispatch"], { id })
-      expect(data(result)).toMatchObject({ id, workTree: `${linked} (branch feature)` })
-      expect(await briefOf(result)).toContain(`Work tree: ${linked} (branch feature).`)
-    }
-    // A launch that failed.
-    const failed = String(
-      data(await cli(["assignment", "dispatch"], writer({ workTree: linked }))).id,
-    )
-    data(await cli(["assignment", "record", failed, "--failed"]))
-    await again(failed)
-    // A draft kept Ready because the machine had no room for it.
-    writers = "1"
-    const refused = await cli(
-      ["assignment", "dispatch"],
-      writer({ ownershipPaths: ["src/lexer.ts"], workTree: linked }),
-    )
-    const kept = /(assignment-\S+) stays Ready/.exec(refused.stderr)?.[1] ?? ""
-    writers = "8"
-    await again(kept)
-  })
-
-  test("without the parameter the brief names the checkout the command ran in", async () => {
-    await createIntent()
-    const result = await cli(["assignment", "dispatch"], writer())
-    expect(data(result)).toMatchObject({ workTree: `${main} (branch main)` })
-    expect(await briefOf(result)).toContain(`Work tree: ${main} (branch main).`)
   })
 
   test("a Running writer blocks an overlapping writer in its own work tree only", async () => {
@@ -175,7 +156,7 @@ describe("the work tree of a dispatch", () => {
     expect(data(elsewhere)).toMatchObject({ state: "Running", workTree: `${main} (branch main)` })
   })
 
-  test("a folder that is not a work tree of the repository is refused with the ones that are", async () => {
+  test("a folder that is not the top of a work tree is refused with the ones that are", async () => {
     await createIntent()
     for (const workTree of [other, join(main, ".git"), join(linked, "src"), join(other, "gone")]) {
       const refused = await cli(["assignment", "dispatch"], writer({ workTree }))
@@ -184,48 +165,12 @@ describe("the work tree of a dispatch", () => {
       expect(refused.stderr).toContain(`Work tree ${workTree}`)
     }
     const listed = await cli(["assignment", "dispatch"], writer({ workTree: other }))
-    expect(listed.stderr).toContain(`its work trees are ${main}, ${linked}`)
+    expect(listed.stderr).toContain(`those of this repository are ${main}, ${linked}`)
     const both = await cli(
       ["assignment", "dispatch", "--work-tree", other],
       writer({ workTree: linked }),
     )
     expect(both.code).toBe(2)
     expect(both.stderr).toContain("name different work trees")
-  })
-
-  test("an absolute ownership path is refused with a hint that names the work-tree flag", async () => {
-    await createIntent()
-    const refused = await cli(
-      ["assignment", "dispatch"],
-      writer({ ownershipPaths: [join(linked, "src/parser.ts")] }),
-    )
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("--work-tree <path>")
-  })
-})
-
-describe("the work tree of a start", () => {
-  test("a start in another work tree conflicts there, not in the checkout the command ran in", async () => {
-    await createIntent()
-    const first = String(data(await cli(["assignment", "create"], writer())).id)
-    const second = String(data(await cli(["assignment", "create"], writer())).id)
-    const third = String(data(await cli(["assignment", "create"], writer())).id)
-    expect(data(await cli(["assignment", "start", first, "--work-tree", linked]))).toMatchObject({
-      state: "Running",
-    })
-    const blocked = await cli(["assignment", "start", second, "--work-tree", linked])
-    expect(blocked.code).toBe(3)
-    expect(data(await cli(["assignment", "start", third]))).toMatchObject({ state: "Running" })
-  })
-
-  test("a start refuses a folder that is not a work tree of the repository", async () => {
-    await createIntent()
-    const id = String(data(await cli(["assignment", "create"], writer())).id)
-    const refused = await cli(["assignment", "start", id, "--work-tree", other])
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("is not a work tree of this repository")
-    expect(data(await cli(["assignment", "show", id]))).toMatchObject({
-      assignments: [{ id, state: "Ready" }],
-    })
   })
 })

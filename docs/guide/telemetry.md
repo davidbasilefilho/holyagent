@@ -279,8 +279,8 @@ The output holds only counts, times, and provider and model names. No message, p
 
 `holyagent-cli telemetry context` measures how much text HolyAgent adds at the start of a session, for each model family and agent. It reads only the text that ships with HolyAgent, and `--json` prints JSON.
 
-- **Claude Code:** the core of the rules, the line about being the root, the cloud identity and the closing rules.
-- **Pi:** the core of the family and its closing rules.
+- **Claude Code:** the root's text, the line that sends a session to it and the cloud identity.
+- **Pi:** the root's text.
 - **Codex:** the root text in the profile's `AGENTS.md`, in bytes against Codex's own limit, `project_doc_max_bytes` (32 KiB). Above it Codex warns, but cuts nothing from that file.
 
 The rows for Claude Code and Pi count characters, and leave out the root's own prompt. You see the size of each part, the total, what the limit leaves for the status, and whether the total fits. At least 1,000 characters must stay free for the status.
@@ -335,7 +335,7 @@ In a cloud container, setup runs before Claude Code has made the plugin's folder
 
 A sync does this:
 
-1. **Commit.** The new lines are committed as `HolyAgent telemetry`, under a fixed identity that is never yours.
+1. **Commit.** The new lines are committed under your own name and email, the `user.name` and `user.email` of your Git configuration. In a cloud container they come from the project's clone. Without them, or when they are an agent's, the commit says `HolyAgent telemetry`. Your name is only in the commits, never in a file.
 2. **Check the remote.** Every URL that Git would use for `origin` must be safe: the form, scheme and host, no credentials, no `ext::`, no leading dash. `insteadOf` rewrites and extra push URLs are checked too. The rule about characters is not applied here, so a remote that an earlier version accepted keeps working.
 3. **Fetch and merge** `origin/main`, even if the histories have nothing in common.
 4. **Push** `main`. If another machine pushed in between, it fetches, merges and pushes again, three times at most.

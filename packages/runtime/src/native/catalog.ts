@@ -6,12 +6,12 @@ import {
   migrationSchema,
   overviewSchemas,
   plan,
-  reconcile,
   stateBranch,
   stateMode,
   status,
 } from "@holyagent/core"
 import * as hillclimb from "@holyagent/core/api/hillclimb.ts"
+import { reconcileSnapshot } from "@holyagent/core/api/overview.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { Data, Effect, type Schema } from "effect"
@@ -103,6 +103,10 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment close": supported(assignment.schemas.close, assignment.close),
   "assignment accept": supported(assignment.schemas.accept, assignment.accept),
   "assignment reports": supported(assignment.schemas.reports, assignment.reports),
+  "assignment brief": {
+    kind: "unsupported",
+    reason: "Only an Antigravity specialist needs it; elsewhere it reads the brief's file.",
+  },
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),
   "assignment snooze": reminderApproval,
@@ -128,8 +132,10 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   reconcile: supported(
     overviewSchemas.reconcile,
     (context, input: typeof overviewSchemas.reconcile.Encoded) =>
-      reconcile(context, input).pipe(
-        Effect.map((rows) => reconcileRows(rows, wordsFor(context.host))),
+      reconcileSnapshot(context, input).pipe(
+        Effect.map((project) =>
+          reconcileRows(project.assignments, wordsFor(context.host, context.env), project.intents),
+        ),
       ),
   ),
   migrate: supported(migrationSchema, migrate),
@@ -143,6 +149,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   setup: {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts.",
+  },
+  "setup t3-code": {
+    kind: "unsupported",
+    reason:
+      "T3 Code's settings are the owner's to choose; run `holyagent setup t3-code`, which lists them.",
   },
   "setup status": {
     kind: "unsupported",
@@ -249,6 +260,26 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     kind: "unsupported",
     reason: "It is read beside `lease run`, which runs from the host's shell.",
   },
+  "lease reserve": {
+    kind: "unsupported",
+    reason: "It keeps a turn for `lease run`, which runs from the host's shell.",
+  },
+  "lease order": {
+    kind: "unsupported",
+    reason: "It sets the line of `lease run`, which runs from the host's shell.",
+  },
+  "note add": {
+    kind: "unsupported",
+    reason: "Notes of this machine are kept from the host's shell, and `intent show` lists them.",
+  },
+  "note list": {
+    kind: "unsupported",
+    reason: "Notes of this machine are kept from the host's shell, and `intent show` lists them.",
+  },
+  "note remove": {
+    kind: "unsupported",
+    reason: "Notes of this machine are kept from the host's shell, and `intent show` lists them.",
+  },
   "vcs commit": {
     kind: "unsupported",
     reason: "Writing repository history lacks a proven equivalent native approval contract.",
@@ -268,6 +299,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,
+  "hook push-check": hook,
 }
 
 /** A denied or unknown native operation. */

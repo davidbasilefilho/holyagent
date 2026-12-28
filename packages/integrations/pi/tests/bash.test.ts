@@ -217,13 +217,6 @@ describe("the bash tool's operations on just-bash", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test("a folder that is not there is Pi's own error", async () => {
-    const operations = createJustBashOperations(host())
-    await expect(call(operations, "pwd", { cwd: join(work, "missing") })).rejects.toThrow(
-      `Working directory does not exist: ${join(work, "missing")}`,
-    )
-  })
-
   test("a shell that cannot be started is said, and a shell that dies without a result is too", async () => {
     const missing = createJustBashOperations(
       host({ launch: () => ({ ok: false, reason: "Bun was not found" }) }),

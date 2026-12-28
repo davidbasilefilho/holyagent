@@ -20,9 +20,9 @@ import {
 import { asRecordText } from "../domain/portable-text.ts"
 import { findIntent, requireOpen } from "../domain/project.ts"
 import { sumUsage } from "../domain/usage.ts"
+import { artifactFile } from "../state/artifacts.ts"
 import { io } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
-import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, resolveIntent, withState } from "./context.ts"
 
 /** Strict operation inputs for the Intent API. */
@@ -133,7 +133,11 @@ const named = (snapshot: Parameters<typeof resolveIntent>[0], id: string | undef
 
 /** The list edits of an update; an item to remove keeps its exact stored text, old paths included. */
 const editsAsRecordText = (
-  { editRequirements, editAssumptions }: Pick<IntentUpdate, "editRequirements" | "editAssumptions">,
+  {
+    editStatus,
+    editRequirements,
+    editAssumptions,
+  }: Pick<IntentUpdate, "editStatus" | "editRequirements" | "editAssumptions">,
   env: Env,
   root: string,
 ) => {
@@ -142,6 +146,7 @@ const editsAsRecordText = (
     ...(given.remove === undefined ? {} : { remove: given.remove }),
   })
   return {
+    ...(editStatus === undefined ? {} : { editStatus: edit(editStatus) }),
     ...(editRequirements === undefined ? {} : { editRequirements: edit(editRequirements) }),
     ...(editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }),
   }
@@ -230,7 +235,7 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
             (closed) =>
               Effect.forEach(closed.owned, (id) =>
                 Effect.forEach(["briefs", "reports"] as const, (kind) =>
-                  artifactFile(context, root, directory, kind, id).pipe(
+                  artifactFile(context.env, root, directory, kind, id).pipe(
                     Effect.flatMap((path) =>
                       io(path, () => rm(path, { force: true })).pipe(
                         Effect.catch((error) =>

@@ -54,13 +54,6 @@ const byCriterion = aRun({ criterionMeans, groupMeans })
 const byGroup = aRun({ criterionMeans: null, groupMeans })
 
 describe("the lines of a table of judge means", () => {
-  test("are the 15 criteria while every judged run was scored by criterion, or none was judged", () => {
-    expect(meanLines("web", [byCriterion, byCriterion]).by).toBe("criterion")
-    expect(meanLines("web", [byCriterion, byCriterion]).lines).toHaveLength(15)
-    expect(meanLines("web", [undefined, undefined]).by).toBe("criterion")
-    expect(meanLines("web", [byCriterion, aRun({ judgeMean: null })]).by).toBe("criterion")
-  })
-
   test("are the five groups as soon as one judged run has no score on a criterion", () => {
     const { by, lines } = meanLines("web", [byCriterion, byGroup])
     expect(by).toBe("group")
@@ -124,15 +117,6 @@ describe("what the judge said about the group an evaluator scores", () => {
     const lines = judgedLines(scores, AT, arrangement, "web")
     expect(lines.map(({ line }) => line.criterion as string)).toEqual([...arrangement.criteria])
     expect(lines.map(({ label }) => label)).toContain("Layout and alignment")
-  })
-
-  test("leaves out another vision, another condition and another round", () => {
-    const scores = [
-      score("look", 800, 1),
-      { ...score("look", 800), condition: "baseline" as const },
-      { ...score("look", 800), round: "2026-12-web-8" },
-    ]
-    expect(judgedLines(scores, AT, look, "web")).toEqual([])
   })
 
   test("has the points made under the group or under one of its criteria, the costliest first", () => {

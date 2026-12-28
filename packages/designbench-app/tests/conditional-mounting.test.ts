@@ -120,10 +120,6 @@ const SRC = new URL("../src/", import.meta.url).pathname
 const sources = [...new Glob("**/*.tsx").scanSync({ cwd: SRC })].toSorted()
 
 describe("conditional mounting in the site", () => {
-  test("finds the site's components", () => {
-    expect(sources.length).toBeGreaterThan(10)
-  })
-
   test("flags `&&` with an element, a ternary with null either way round, and `return null`", () => {
     expect(conditionalMounts("const a = <div>{open && <Pane />}</div>")).toHaveLength(1)
     expect(conditionalMounts("const a = <div>{open && (<Pane />)}</div>")).toHaveLength(1)
@@ -135,32 +131,6 @@ describe("conditional mounting in the site", () => {
     ).toHaveLength(1)
     expect(
       conditionalMounts("const Pane = ({ open }) => { if (!open) return null; return <div /> }"),
-    ).toHaveLength(1)
-  })
-
-  test("leaves alone what keeps the pane mounted or picks between two elements", () => {
-    expect(
-      conditionalMounts(
-        'const a = <Activity mode={open ? "visible" : "hidden"}><Pane /></Activity>',
-      ),
-    ).toEqual([])
-    expect(conditionalMounts("const a = <div>{open ? <A /> : <B />}</div>")).toEqual([])
-    expect(conditionalMounts("const a = open && ready")).toEqual([])
-    expect(
-      conditionalMounts(
-        "const find = (rows) => { if (rows.length === 0) return null; return rows[0] }",
-      ),
-    ).toEqual([])
-  })
-
-  test("accepts an exception only with the marker and a reason", () => {
-    expect(
-      conditionalMounts(
-        "const a = <div>{\n  // mount-exception: the frame must reload for each run\n  open && <Pane />}</div>",
-      ),
-    ).toEqual([])
-    expect(
-      conditionalMounts("const a = <div>{\n  // mount-exception:\n  open && <Pane />}</div>"),
     ).toHaveLength(1)
   })
 

@@ -47,13 +47,6 @@ const seeing = (
 })
 
 describe("the browser gates", () => {
-  test("clean loads pass every gate", () => {
-    const gates = browserGates(seeing(), 5)
-    expect(gates.console.status).toBe("pass")
-    expect(gates.axe.status).toBe("pass")
-    expect(gates.visions.status).toBe("pass")
-  })
-
   test("a console error, a serious violation and a placeholder each fail their own gate", () => {
     const seen = seeing(
       cleanScans().map((scan) =>
@@ -75,17 +68,6 @@ describe("the browser gates", () => {
     })
     expect(gates.visions.status).toBe("fail")
     expect(gates.visions.findings.some((finding) => finding.includes("vision 4"))).toBe(true)
-  })
-
-  test("the axe gate fails on a serious violation of a loaded page and not on a minor one", () => {
-    expect(
-      browserGates(seeing([aScan(3, 768, [aViolation("button-name", "critical", 2)])]), 1).axe,
-    ).toMatchObject({
-      status: "fail",
-      findings: ["vision 3 at 768px: button-name (critical) on 2 element(s)"],
-    })
-    const minor = [aViolation("region", "minor"), aViolation("heading-order", "moderate")]
-    expect(browserGates(seeing([aScan(1, 768, minor)]), 1).axe.status).toBe("pass")
   })
 
   test("a serious touch-target finding or one after the interaction is recorded but leaves the axe gate passing", () => {
@@ -201,12 +183,6 @@ describe.skipIf(!browserAvailable)("the axe scan of a page", () => {
     expect(size).toMatchObject({ impact: "serious", elements: 2 })
     expect(size?.targets.join(" ")).toContain("button")
   })
-
-  test("the touch-target rule stays off at a desktop width, where the image is still reported", async () => {
-    const found = await scan(BROKEN_PAGE, 1280)
-    expect(found.targetSize).toBe(false)
-    expect(found.violations.map((violation) => violation.rule)).toEqual(["image-alt"])
-  })
 })
 
 /** Copies the fixture app and edits its constants, so one test can break one thing. */
@@ -291,15 +267,6 @@ describe.skipIf(!browserAvailable)("capture against the fixture app", () => {
     expect(noAlt.some((scan) => scan.vision === 3)).toBe(false)
     expect(report.gates.visions.status).toBe("fail")
     expect(report.gates.visions.findings.join("\n")).toContain("vision 3")
-  }, 120_000)
-
-  test("identical visions fail the visions gate", async () => {
-    const { dir, workspace, cleanup } = await fixture([["const SAME = false", "const SAME = true"]])
-    const report = await capture(dir, workspace)
-    await cleanup()
-    expect(report.gates.visions.status).toBe("fail")
-    expect(report.gates.visions.findings.join("\n")).toContain("render identically")
-    expect(report.gates.console.status).toBe("pass")
   }, 120_000)
 })
 

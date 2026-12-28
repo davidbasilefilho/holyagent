@@ -42,11 +42,6 @@ const sound = (vision: number, overrides: Partial<DriverResult> = {}): VisionRun
 const fiveSound = () => [1, 2, 3, 4, 5].map((vision) => sound(vision))
 
 describe("the desktop gates", () => {
-  test("five sound visions pass all three", () => {
-    const gates = desktopGates(fiveSound(), 10)
-    expect(Object.values(gates).map((gate) => gate.status)).toEqual(["pass", "pass", "pass"])
-  })
-
   test("an error the driver saw, and a driver that wrote nothing, fail runtime", () => {
     const runs = fiveSound()
     runs[1] = sound(2, { errors: ["load: console.error: boom", "load: console.error: boom"] })

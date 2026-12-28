@@ -12,11 +12,17 @@ the work is to improve how well HolyAgent's design instructions steer a session 
 
 ## Objective
 
-Raise the quality of the front ends a HolyAgent-loaded session designs, as the frontend benchmark measures it. A round runs the same Tide prompt, carrying the same five fixed vision briefs, on the same starter once with HolyAgent and once with only Anthropic's frontend-design skill, a judge who is not told which is which scores each run from 0 to 1000 on rubric `web-v1`, HolyAgent's instructions are changed to fix what the judge found, and a new round runs, until the maintainer approves a result as good.
+Raise the quality of the front ends a HolyAgent-loaded session designs, as the frontend benchmark measures it. A round runs the same Tide prompt, carrying the same five fixed vision briefs, on the same starter with HolyAgent and with only Anthropic's frontend-design skill, a judge who is not told which is which scores each run from 0 to 1000 on the current rubric, HolyAgent's instructions are changed to fix what the judge found, and a new round runs, until the maintainer approves a result as good.
 
 ## Criteria
 
-- The judge mean (0 to 1000, on rubric `web-v1`) of the HolyAgent runs of a round is above the judge mean of the baseline runs of the same round, from a judge who is not told the conditions. Reference sites anchor about 800 on this scale, so a mean near 800 is a design a reference site would match.
+- The judge mean of the HolyAgent runs of a round is well above the judge mean of the baseline runs of the same round, from a judge who is not told the conditions. The last seven rounds on this rubric (`2026-12-web-15` to `-21`) were ahead by 115 to 139 points.
+  - kind: rubric
+  - checks: k3
+- The Layout group of the HolyAgent runs, their weakest in each of the last four rounds (760 to 795), reaches the level of the reference sites, which anchor about 800.
+  - kind: rubric
+  - checks: k3
+- No vision of a HolyAgent run falls behind the others: the lowest vision mean of the round is high too. It was 780 in three of the last four rounds and 800 in the other.
   - kind: rubric
   - checks: k3
 - The maintainer approves the result of a round as a good one.
@@ -24,6 +30,11 @@ Raise the quality of the front ends a HolyAgent-loaded session designs, as the f
   - checks: k4
 
 ## Additions
+
+- The judge sees what the maintainer sees: before a new round, the judge scores round `2026-12-web-21` again, blind, and parts strongly from the maintainer's scores in fewer cells than the 6 of 40 it did, most of them on layout. A new judge prompt or rubric gets a new version, and the maintainer approves it before a round is compared on it.
+  - why: checkable
+  - kind: rubric
+  - checks: k6
 
 - Both conditions of a round finish inside the runner's isolation, on the same prompt and starter versions, with the automatic capture gates recorded; a round that does not is run again, not judged.
   - why: guardrail
@@ -44,33 +55,36 @@ Raise the quality of the front ends a HolyAgent-loaded session designs, as the f
   - how: command
   - command: `mise run benchmark -- capture <run folder>`
   - cost: The round's run captures each run already; use this for a run whose capture could not run. The gates say which runs deserve a judge's look, not which design is better.
-- k3: Which condition has the higher judge mean (0 to 1000) when a judge who is not told the conditions scores every vision of every run on the 15 criteria of rubric `web-v1`, the Tide prompt's bar of interactivity, fluidity, sensible but elegant animation and accessibility, and how well each vision carries out its brief, included. A run's judge mean is the mean of its 15 criterion means, each the mean over the five visions, and an unbuilt vision scores 0.
+- k3: Which condition has the higher judge mean (0 to 1000) when a judge who is not told the conditions scores every vision of every run on the groups of the current rubric (Look, Layout, Adapts, Feel and Brief in `web-v7`). A run's judge mean is the mean over its visions and groups, and an unbuilt vision scores 0.
   - how: rubric
   - repeat: 1
-  - cost: One judge pass for each round with the judge prompt printed by `mise run benchmark -- prompt --type web --judge` (`scripts/benchmark/prompts/judge-web-v2.md` with the round's brief set composed in), over every run's three screenshots per vision and its video, and from `web-4` a live session of its own per vision through `judge-kit` that leaves a trace, with the condition hidden and the runs in random order, unblinded only after the scores are written to `judge/scores.json` of the round. Use a judge that did not write the changes under test. A human's scores in `human/<id>.json` are shown beside the judge's and are never blended into it.
+  - cost: One judge pass for each round with the judge prompt printed by `mise run benchmark -- prompt --type web --judge` (the current prompt with the round's brief set composed in), over every run's screenshots and video and a live session of its own per vision through `judge-kit`, which leaves a trace, with the condition hidden and the runs in random order, unblinded only after the scores are written to `judge/scores.json` of the round. Use a judge that did not write the changes under test. A human's scores in `human/<id>.json` are shown beside the judge's and are never blended into it.
 - k4: Whether the maintainer, looking at the two conditions side by side in the viewer, approves the round's result as good.
   - how: observation
   - cost: Open the viewer with `mise run benchmark -- view` (127.0.0.1, port 4173) and ask the maintainer; nothing replaces their approval.
 - k5: Whether the repository's gates still pass after the instruction change.
   - how: command
   - command: `mise run verify`
+  - cost: The type-check, the lint and the tests of what changed run here, and the full suite in CI, whose result on the pushed commit is the evidence.
+- k6: In how many of the 40 cells of `2026-12-web-21` that the maintainer scored the judge's score is far from theirs.
+  - how: rubric
+  - cost: One blind judge pass over runs that already exist, compared with `human/` of the round; no new session of the runner.
 
 ## Levers
 
-- The instructions the HolyAgent condition loads: the Claude family's skills and design core in packages/runtime/src/instructions/claude-5.5/ (web-design first), changed through their requirements in packages/runtime/src/instructions/requirements/ and regenerated with `mise run build`.
+- The instructions the HolyAgent condition loads: `common-design` and `gui-design` of the Claude families in packages/runtime/src/instructions/claude-5.5/ and claude-5.6/, which lies over it, changed through their requirements in packages/runtime/src/instructions/requirements/ and regenerated with `mise run build`.
 - The commit that the next round names with --holyagent: a change counts only once its built plugin is committed, because the round extracts the plugin from that commit.
 
 ## Frozen
 
-- The Tide prompt (scripts/benchmark/prompts/tide-v2.md), the vision brief set it carries (scripts/benchmark/briefs/visions-v1.json, pinned in scripts/benchmark/briefs/pins.json) and the web starter (scripts/benchmark/starters/web), which are pinned by version. Rounds compare only within one series, the rounds of one brief set; a new set starts a new series.
-- The runner with its isolation and confinement (scripts/benchmark), and the baseline's frontend-design skill: a loop that edits its own judge only optimizes the judge.
-- The judge's rubric `web-v1` (`scripts/benchmark/rubrics/web-v1.ts`, its 0, 500 and 1000 anchors and the 0 to 1000 scale), the judge prompt that embeds it (`scripts/benchmark/prompts/judge-web-v2.md`), the reference anchor of about 800 (`benchmark/references`) and the judge's blindness, and the model, effort and repeats of the rounds being compared.
-- The judge's browser, from `web-4`: the judge drives the sites through the browser-use CLI in the isolated Chromium of `judge-kit` (docs/maintain/benchmark.md, "The judge's browser"), at the browser-use range of `packages/core/src/config/pypi-packages.json`, with the exact version recorded in its report, and its recorded trace ships in `judge/trace/` of the round. Through round 3 the judge wrote its own Playwright scripts, so this is a change of instrument approved by the maintainer on 2026-12-20, not of the prompt, rubric or scale. The pilot, which re-judges the committed round 3 sites with the kit and compares with the committed `judge/scores.json`, passed as the comparability check (round 3's `pilot/`): compare rounds by gap, verdict and rankings, not absolute means; `web-4` runs after it, and a different browser-use line (version and harness version in `judge/trace/kit.json`) between two rounds is stated when they are compared.
+- What a series of rounds shares, by the version `scripts/benchmark/types/web/spec.ts` names as current: the Tide prompt (`tide-v4`), its brief set (`visions-v4`, pinned in scripts/benchmark/briefs/pins.json), the web starter (`web-v3`), the judge prompt (`judge-web-v9`) and the rubric (`web-v7`, with its anchors and the reference sites near 800 in `benchmark/references`). Rounds compare only while all of them are the same, so a new version of any starts a new series; compare by gap and ranking when only the judge's browser moved.
+- The runner with its isolation and confinement (scripts/benchmark), the baseline's frontend-design skill, the judge's blindness, and the model, effort and repeats of the rounds being compared: a loop that edits its own judge only optimizes the judge. The one change of judge this loop makes is the versioned one the additions ask for, before a round and never after its scores.
+- The judge's browser: `judge-kit` drives the sites in its isolated Chromium (docs/maintain/benchmark.md, "The judge's browser") and records its versions and trace in the round.
 - The maintainer's approval: no round is called good without it.
 
 ## Stop
 
-- target: the maintainer approves the result of a round as a good one
+- no gain: 3
 - ceiling: a round the runner stopped with exit code 2 that the same command cannot finish after the limit resets needs the maintainer before another try
 
 ## Record

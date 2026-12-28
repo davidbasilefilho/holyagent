@@ -5,6 +5,7 @@ import { Effect } from "effect"
 
 import { renderSkill, type SkillFileState, skillFileState } from "../domain/hillclimb-skill.ts"
 import { type Hillclimb, HillclimbSkillRefused, skillName } from "../domain/hillclimb.ts"
+import type { AgentHost } from "../domain/host.ts"
 import { StateIo } from "./errors.ts"
 import { commitFile, hasCode, io, readText } from "./files.ts"
 import { type Environment, excludeGenerated } from "./tree.ts"
@@ -20,7 +21,7 @@ export const SKILL_TARGETS = [
   { harness: "agents", folder: ".agents/skills" },
 ] as const
 
-/** A folder a skill is generated into: `claude` for Claude Code, `agents` for Pi and Codex. */
+/** A folder a skill is generated into: `claude` for Claude Code, `agents` for the others. */
 export type SkillHarness = (typeof SKILL_TARGETS)[number]["harness"]
 
 /** The comment line above the patterns holyagent adds to the clone's exclude file. */
@@ -29,8 +30,8 @@ const EXCLUDE_MARK = "# added by holyagent (generated hillclimb skills)"
 /** The exclude patterns of the generated skills, rooted at the work tree. */
 const EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName("*")}/`)
 
-/** The harness whose folder a host reads: Claude Code its own, Pi and Codex the shared one. */
-export const harnessOf = (host: "claude" | "pi" | "codex"): SkillHarness =>
+/** The harness whose folder a host reads: Claude Code its own, the others the shared one. */
+export const harnessOf = (host: AgentHost): SkillHarness =>
   host === "claude" ? "claude" : "agents"
 
 /**

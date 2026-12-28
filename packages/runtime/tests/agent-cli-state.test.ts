@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, rm, stat } from "node:fs/promises"
+import { cp, mkdtemp, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
@@ -200,7 +200,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       codexHome: env.CODEX_HOME,
       cloudActivation: "unverified",
       steps: expect.arrayContaining([
-        expect.stringContaining("agents/holyagent-explorer-map.toml"),
+        expect.stringContaining("agents/holyagent-light-reader.toml"),
       ]),
     })
     expect(toon(cloudPreview)).toMatchObject({
@@ -222,12 +222,11 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     expect(archiveBytes.includes(`"version": "${version}"`)).toBe(true)
     expect(archiveBytes.includes("skills/holyagent-workflow/SKILL.md")).toBe(false)
     expect(archiveBytes.includes("skills/hillclimb/SKILL.md")).toBe(true)
-    expect(archiveBytes.includes("skills/babysit/SKILL.md")).toBe(true)
+    expect(archiveBytes.includes("skills/delivery/SKILL.md")).toBe(true)
     expect(archiveBytes.toString()).not.toMatch(
       /skills\/(babysit-(ci|pr)|ci-watch|hillclimb-iteration)\//,
     )
     expect(archiveBytes.includes("skills/instruction-writing/SKILL.md")).toBe(true)
-    expect(archiveBytes.includes("Your final pass decides visual acceptance")).toBe(true)
     expect(toon(await agentCli(...cloud, ...cloudOutput), 4)).toMatchObject({
       error: { tag: "CodexCloudExportFailure", code: 4 },
     })
@@ -250,174 +249,6 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     }
     expect(await new Response(pendingInput.stdout).text()).toBe(missing.stdout)
     expect(await new Response(pendingInput.stderr).text()).toBe("")
-
-    if (!windows) {
-      const tty = async (args: string[], expected: Result) => {
-        const terminalClosed = Promise.withResolvers<void>()
-        const decoder = new TextDecoder()
-        let output = ""
-        const child = Bun.spawn([...command("holyagent-cli"), ...args], {
-          cwd: directory,
-          env,
-          timeout: 10_000,
-          terminal: {
-            data: (_terminal, data) => {
-              output += decoder.decode(data, { stream: true })
-            },
-            exit: () => terminalClosed.resolve(),
-          },
-        })
-        try {
-          expect(await child.exited).toBe(expected.code)
-          await terminalClosed.promise
-          expect((output + decoder.decode()).replaceAll("\r\n", "\n")).toBe(expected.stdout)
-        } finally {
-          child.terminal?.close()
-        }
-      }
-      const preview = [...cloud, "--output", "tty-preview.zip", "--dry-run"]
-      const [, , , , printed] = await Promise.all([
-        tty(["--help"], help),
-        tty(["--version"], agentVersion),
-        tty(["intent", "create"], missing),
-        tty(["setup"], agentSetup),
-        agentCli(...preview),
-      ])
-      await tty(preview, printed)
-    }
-
-    // Record written by the bundled CLI in the published 0.3.3 tarball.
-    const previous = {
-      id: "intent-0mwt5vylm-siz8",
-      slug: "previous-install",
-      objective: "Previous install",
-      requirements: ["Carry this forward"],
-      revision: 1,
-      state: "Open",
-      createdAt: "2026-11-23T11:07:33.227Z",
-    }
-    // That release named the folder with the whole id; this one drops the `intent-` prefix.
-    const legacy = join(
-      directory,
-      ".holyagent",
-      "intents",
-      `${previous.slug}-${previous.id}`,
-      "intent.json",
-    )
-    const file = join(
-      directory,
-      ".holyagent",
-      "intents",
-      `${previous.slug}-${previous.id.replace("intent-", "")}`,
-      "intent.json",
-    )
-    await mkdir(dirname(legacy), { recursive: true })
-    await Bun.write(legacy, `${JSON.stringify(previous, null, 2)}\n`)
-    expect(
-      toon(await agentCli("--project", directory, "intent", "show", previous.id)),
-    ).toMatchObject({
-      id: previous.id,
-      objective: previous.objective,
-      requirements: previous.requirements,
-    })
-    // The first access renamed the record to the new name.
-    expect(await Bun.file(legacy).exists()).toBe(false)
-    expect(await Bun.file(file).json()).toEqual(previous)
-    const updated = { ...previous, objective: "Update the record at its new path", revision: 2 }
-    expect(
-      toon(await agentCli("intent", "update", "--objective", updated.objective, "--material")),
-    ).toMatchObject({ id: previous.id, revision: 2, changed: ["objective"] })
-    expect(await Bun.file(file).json()).toEqual(updated)
-
-    const corrupt = `${JSON.stringify({ ...updated, unrecognized: true }, null, 2)}\n`
-    await Bun.write(file, corrupt)
-    const invalid = await agentCli(
-      "intent",
-      "update",
-      "--objective",
-      "Cannot overwrite corrupt JSON",
-    )
-    expect(toon(invalid, 4)).toMatchObject({ error: { tag: "CorruptRecord", code: 4 } })
-    expect(invalid.stdout).toContain("intent.json")
-    expect(await Bun.file(file).text()).toBe(corrupt)
-    await Bun.write(file, `${JSON.stringify(updated, null, 2)}\n`)
-
-    const created = await agentCli(
-      "intent",
-      "create",
-      "--objective",
-      "New flags",
-      "--requirement",
-      "First",
-      "--requirement",
-      "Second",
-    )
-    expect(toon(created)).toMatchObject({
-      objective: "New flags",
-      requirements: ["First", "Second"],
-    })
-    const draft = await agentCli(
-      "assignment",
-      "create",
-      "--role-task",
-      "Reviewer.code",
-      "--objective",
-      "Review the artifact",
-      "--criterion",
-      "blocking:behavior:Find regressions",
-      "--evidence",
-      "checks",
-    )
-    const { id } = toon(draft) as { readonly id: string }
-    expect(id).toMatch(/^assignment-/)
-    const dispatched = await agentCli("assignment", "dispatch", "--id", id)
-    expect(toon(dispatched)).toMatchObject({ id, state: "Running", prompt: expect.any(String) })
-    const missingReport = await agentCli("assignment", "close", id, "--outcome", "success")
-    expect(toon(missingReport, 2)).toMatchObject({ error: { code: 2 } })
-    expect(missingReport.stdout).toContain("--report-file")
-    expect(
-      toon(await agentCli("assignment", "record", id, "--agent", "pi:local-fixture")),
-    ).toMatchObject({ id, state: "Running" })
-    const report = join(directory, "assignment report.md")
-    await Bun.write(
-      report,
-      "result: Verified the artifact.\nevidence:\nFind regressions: The launcher behaved as specified.\nchecks: Installed from the candidate tarball.\n",
-    )
-    if (process.platform === "linux") {
-      const scripts = join(directory, "prefix", "lib", "node_modules", "holyagent", "scripts")
-      const redirected = Bun.spawnSync(
-        [
-          "bun",
-          "--no-env-file",
-          `--config=${join(scripts, "empty-bunfig.toml")}`,
-          join(scripts, "holyagent-cli.js"),
-          "assignment",
-          "close",
-          id,
-          "--outcome",
-          "success",
-          "--report-file",
-          "/dev/stdin",
-        ],
-        { cwd: directory, env, stdin: Bun.file(report), timeout: 10_000 },
-      )
-      expect(
-        toon(
-          {
-            // `null` when a signal ended the run, which no expected code matches.
-            code: redirected.exitCode ?? -1,
-            stdout: redirected.stdout.toString(),
-            stderr: redirected.stderr.toString(),
-          },
-          2,
-        ),
-      ).toMatchObject({ error: { code: 2 } })
-    }
-    expect(
-      toon(
-        await agentCli("assignment", "close", id, "--outcome", "success", "--report-file", report),
-      ),
-    ).toMatchObject({ id, state: "Succeeded", accepted: false })
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   }

@@ -29,6 +29,15 @@ export const WorkTree = Context.Reference<string | undefined>("holyagent/state/W
 })
 
 /**
+ * The id of the session a command runs in. A session that works in several work trees chose its
+ * Intent in one of them, or found it chosen there, and that Intent then holds in the others that
+ * made no choice.
+ */
+export const Session = Context.Reference<string | undefined>("holyagent/state/Session", {
+  defaultValue: () => undefined,
+})
+
+/**
  * A short key for the top-level folder of a work tree: a hash of its path, which names the file of
  * its Intent in use and marks the work tree an Assignment runs in.
  */
@@ -38,6 +47,10 @@ export const workTreeKey = (workTree: string): string =>
 /** The file that holds the Intent in use of a work tree, named by its {@link workTreeKey}. */
 const activeIntentFile = (directory: string, workTree: string): string =>
   localFile(directory, `active-intent/${workTreeKey(workTree)}.json`)
+
+/** The file that holds the Intent a session last put in use, in whichever work tree. */
+const sessionIntentFile = (directory: string, sessionId: string): string =>
+  localFile(directory, `active-intent/session-${sessionId}.json`)
 
 /** The file the Intent in use was kept in before it was kept per work tree: one for the clone. */
 const LEGACY_ACTIVE_INTENT = "active-intent.json"
@@ -49,6 +62,8 @@ export interface Local {
    * gone since.
    */
   readonly activeIntent?: string
+  /** The Intent the calling session last put in use, for a work tree that made no choice. */
+  readonly sessionIntent?: string
   readonly specialists: Registry
   /**
    * The key of the work tree each Running Assignment was dispatched from (see {@link workTreeKey}),
@@ -147,14 +162,26 @@ export const readLocal = (directory: string) =>
     // A clone that came from a version with one shared choice keeps it until a work tree makes its own.
     const active =
       own ?? (yield* readJson(ActiveIntentFile, localFile(directory, LEGACY_ACTIVE_INTENT)))
+    const session = yield* Session
+    const chosen =
+      session === undefined
+        ? undefined
+        : yield* readJson(ActiveIntentFile, sessionIntentFile(directory, session))
     const specialists = yield* readJson(SpecialistsFile, localFile(directory, "specialists.json"))
     const workTrees = yield* readJson(WorkTreesFile, localFile(directory, "work-trees.json"))
     return {
       ...(active === undefined ? {} : { activeIntent: active.intentId }),
+      ...(chosen === undefined ? {} : { sessionIntent: chosen.intentId }),
       specialists: specialists?.specialists ?? [],
       workTrees: workTrees?.workTrees ?? {},
     } satisfies Local
   })
+
+/** Keeps an Intent as the one a session works on; see {@link Session}. */
+export const keepSessionIntent = (directory: string, sessionId: string, intentId: string) =>
+  encodeJson(ActiveIntentFile, { intentId }).pipe(
+    Effect.flatMap((text) => commitFile(sessionIntentFile(directory, sessionId), text)),
+  )
 
 /**
  * What to change in the per-clone state; an absent field stays as it is. The Intent in use is set
@@ -177,10 +204,11 @@ export const encodeLocal = (directory: string, change: LocalChange) =>
           path: directory,
           cause: "No work tree to keep the Intent in use for",
         })
-      files.push({
-        path: activeIntentFile(directory, workTree),
-        content: yield* encodeJson(ActiveIntentFile, { intentId: change.activeIntent }),
-      })
+      const session = yield* Session
+      const content = yield* encodeJson(ActiveIntentFile, { intentId: change.activeIntent })
+      files.push({ path: activeIntentFile(directory, workTree), content })
+      if (session !== undefined)
+        files.push({ path: sessionIntentFile(directory, session), content })
     }
     if (change.specialists !== undefined)
       files.push({

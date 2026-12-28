@@ -1,6 +1,6 @@
 # Saved hillclimbs
 
-A hillclimb is a loop that makes something better step by step: measure, try a small change, keep it only if the measurement improves, repeat. When you want to run the same loop again, such as "make the build faster", save it. The next run starts from the same goal, the same checks and the same rules for when to stop.
+A hillclimb is a loop that makes something better step by step: measure, try a small change, keep it only if the measurement improves, repeat. When you want to run the same loop again, such as "make the build faster", save it. The next run starts from the same objective, the same checks and the same rules for when to stop, and sets its own goals.
 
 ```sh
 holyagent-cli hillclimb save --from faster-build.md   # save a loop you described in a file
@@ -10,7 +10,7 @@ holyagent-cli hillclimb start faster-build            # start a run
 
 A saved hillclimb is a template. `start` makes a run from it, which is an ordinary Intent (HolyAgent's record of what you asked for), and a generated skill tells the model how to loop.
 
-This repository has two, and both stop when the maintainer approves a result:
+This repository has two. In both, the maintainer approves the result:
 
 - **The frontend benchmark**, in [`benchmark/hillclimb.md`](../../benchmark/hillclimb.md). It runs a round, judges it blind, fixes HolyAgent's instructions where the judge found problems, and runs the next round ([benchmark](../maintain/benchmark.md), [more below](#the-benchmark-hillclimb)).
 - **The instructions loop**, in [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md). It changes the instructions and measures the change against the base commit in a registered, blinded ablation, and prunes only by the registered rule ([ablation](../maintain/ablation.md)).
@@ -51,9 +51,8 @@ Cut the build time without changing what it produces.
 
 ## Criteria
 
-- The build takes under 30 seconds on a clean checkout.
+- The build of a clean checkout takes less time.
   - kind: metric
-  - threshold: under 30 seconds
   - checks: k1
 
 ## Additions
@@ -83,7 +82,6 @@ Cut the build time without changing what it produces.
 
 ## Stop
 
-- target: the build takes under 30 seconds
 - no gain: 5
 
 ## Record
@@ -91,18 +89,18 @@ Cut the build time without changing what it produces.
 docs/faster-build
 ```
 
-| Section     | What to write                                                                                                                                                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Name`      | Lower-case words joined by hyphens, at most 54 characters, without `claude` or `anthropic`. The skill is called `hillclimb-<name>`                                                                                                             |
-| `Use when`  | The situation that should load the skill. It completes the sentence "Use when ..."                                                                                                                                                             |
-| `Objective` | What the loop is for                                                                                                                                                                                                                           |
-| `Criteria`  | What you want, in your words. Each takes a `kind` (`metric`, `check`, `rubric` or `observation`; `check` if you leave it out), an optional `threshold` (the target), an optional `stretch` to try for after it, and the `checks` that judge it |
-| `Additions` | Criteria that are not from you, with the same fields and a `why`: `checkable` or `guardrail`                                                                                                                                                   |
-| `Checks`    | `k1`, `k2` and so on. Each is a `command`, a `rubric` or an `observation`, with optional `repeat` and `cost`                                                                                                                                   |
-| `Levers`    | What a try may change                                                                                                                                                                                                                          |
-| `Frozen`    | What must stay the same, because changing it would change the judge                                                                                                                                                                            |
-| `Stop`      | A `target`, a number of tries with `no gain`, or both. `ceiling` is an optional point at which to ask you                                                                                                                                      |
-| `Record`    | The path in the repository where tries are logged                                                                                                                                                                                              |
+| Section     | What to write                                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`      | Lower-case words joined by hyphens, at most 54 characters, without `claude` or `anthropic`. The skill is called `hillclimb-<name>`                            |
+| `Use when`  | The situation that should load the skill. It completes the sentence "Use when ..."                                                                            |
+| `Objective` | What the loop is for                                                                                                                                          |
+| `Criteria`  | What you want, in your words. Each takes a `kind` (`metric`, `check`, `rubric` or `observation`; `check` if you leave it out), and the `checks` that judge it |
+| `Additions` | Criteria that are not from you, with the same fields and a `why`: `checkable` or `guardrail`                                                                  |
+| `Checks`    | `k1`, `k2` and so on. Each is a `command`, a `rubric` or an `observation`, with optional `repeat` and `cost`                                                  |
+| `Levers`    | What a try may change                                                                                                                                         |
+| `Frozen`    | What must stay the same, because changing it would change the judge                                                                                           |
+| `Stop`      | Optional: a number of tries with `no gain`, and a `ceiling`, the point at which to ask you                                                                    |
+| `Record`    | The path in the repository where tries are logged                                                                                                             |
 
 The format is strict. An unknown section, an unknown field or a repeated one is refused with its line number. Each criterion must name a check that exists, so nothing is left that nobody can judge. The text may not name a folder in someone's home, because the file can be shared. Text between the title and the first section is ignored, so use it to say how to use the file.
 
@@ -123,7 +121,22 @@ Save the file again after you change it. The revision moves and the skill follow
 
 ## Start a run
 
-`hillclimb start <name>` creates an Intent with the objective, your criteria word for word, the additions with their reasons, and one requirement that names the hillclimb and its revision. The skill then has the model record the starting point with `intent baseline`, log each try under the record path, and close the Intent once every criterion has evidence against that starting point.
+`hillclimb start <name>` creates an Intent with the objective, the saved criteria unchanged, the additions with their reasons, and one requirement that names the hillclimb and its revision. The skill then has the model record the starting point with `intent baseline`, set the goals of the run, log each try under the record path, and close the Intent once every criterion has evidence against that starting point.
+
+### The goals of a run
+
+A saved hillclimb holds one objective and no numbers to reach, because a good number depends on where a run starts. Each run sets two goals for each thing it measures or looks at:
+
+- **The target** already makes the work worth it: a clear and realistic gain over the starting point.
+- **The stretch** goes further on the same measure, towards the best result there can be.
+
+```sh
+holyagent-cli intent update --material --edit-criterion 'c1=[metric|under 30 seconds|under 15 seconds]'
+```
+
+You can say the goals yourself. If you only give the direction, the model proposes them and goes on. The run ends when both goals are reached everywhere, or when the tries stop bringing a gain.
+
+A file that still names a `threshold`, a `stretch` or a stop `target` is refused with its line. A hillclimb saved with them by 0.5.1 or earlier still works, and they are ignored.
 
 Coding tools list their skills when a session starts, so a new one may not show up at once. You do not have to wait. The output names the file to `read` now and what happens `next`:
 
@@ -184,6 +197,12 @@ Save it with `holyagent-cli hillclimb save --from benchmark/hillclimb.md`, and a
 | `mise run benchmark -- view`    | The maintainer's side-by-side look |
 | `mise run verify`               | The change to the instructions     |
 
-The maintainer set two criteria. First, a judge who does not know which run is which, and did not write the changes, gives HolyAgent's runs a higher mean than the baseline's. The scale is 0 to 1000 on the `web-v1` rubric (`scripts/benchmark/rubrics/web-v1.ts`), where the reference sites anchor about 800, and the scores are in each round's `judge/scores.json`. Second, the maintainer approves the round's result.
+Each round is judged on:
+
+- **The gap.** A judge who does not know which run is which, and did not write the changes, scores HolyAgent's runs above the baseline's.
+- **The weak spots.** HolyAgent's Layout and its worst design of the round reach the level of the reference sites, which sit near 800 of 1000.
+- **The maintainer** approves the round's result. No score replaces that.
+
+Before a new round, the judge also has to agree better with the maintainer's own scores. The rubric and the other versions in use are in [`scripts/benchmark/types/web/spec.ts`](../../scripts/benchmark/types/web/spec.ts), and the scores are in each round's `judge/scores.json`.
 
 Tries are recorded under `benchmark/rounds`, next to the benchmark's other results.

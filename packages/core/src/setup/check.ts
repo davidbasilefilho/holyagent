@@ -6,11 +6,9 @@ import { inCloudSession } from "../vcs/identity.ts"
 import { savedChannel } from "./channel.ts"
 import { managedCtx7Bin } from "./context7.ts"
 import { type Env, userFiles } from "./environment.ts"
-import { integrationEnabled, integrationOffText } from "./integration.ts"
+import { integrationEnabled } from "./integration.ts"
 import { projectSettingsFiles } from "./scope.ts"
 import {
-  CLOUD_WINDOW_NOTE,
-  cloudFix,
   COMPACTION_KEYS,
   compactionAnswered,
   compactionKept,
@@ -72,34 +70,21 @@ export interface FoundGaps {
 }
 
 /**
- * The one line a SessionStart hook adds when HolyAgent's setup is incomplete, or undefined when it
- * is complete. Incomplete means `ctx7` is not found (on the search path, in Bun's global bin
- * directory or in HolyAgent's tool directory) or a required key of the user settings is missing;
- * `includeGitInstructions` is no required key, so it is never named. The project and local settings
- * of the session's folder (`cwd`) count towards the keys too, so the line stops once `setup --scope
- * project|local` has run there. The line tells the root to load the setup skill before the user's
- * task. It reads files and looks commands up and nothing more: no process is spawned, nothing is
- * installed and nothing is written. In a claude.ai cloud session the plugin entries are required
- * only for a saved `dev` or exact-version channel, whose plugin the settings load in place of the
- * one claude.ai syncs; the line then also names the fix, adding {@link cloudFix}'s environment
- * setup script, which takes effect from the next new session. A file that is not a JSON object, or
- * a record that cannot be read, is not reported, since setup cannot repair it. A project file whose
- * compaction question was answered (the keys written, or kept out of the shared settings) counts as
- * holding the compaction keys. When the user settings override HolyAgent's compaction window (a
- * larger per-model `autoCompactWindow`, `autoCompactEnabled: false` or a larger
- * `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the settings `env`, see {@link compactionOverride}), one
- * more sentence suggests `/autocompact auto all` and offers `--compaction keep`, alone when setup
- * is otherwise complete; a window that holds adds nothing, and neither does an override once a
- * `keep` answer is recorded for the user settings or the local settings of the session folder. The
- * root `agent` counts like every other key: a user settings file without it is incomplete (a value
- * the user set is never reported). In a cloud session whose settings and process environment set no
- * compaction window (see {@link compactionWindowDefaulted}), {@link CLOUD_WINDOW_NOTE} joins the
- * line; with a window set the cloud check says nothing more than before. With the Claude Code
- * integration off (`claude.enable`, see {@link integrationEnabled}) none of this is looked up: the
- * one line says the integration is off and how to turn it on. `found`, the gaps the caller's
- * detector already found (see {@link FoundGaps}), replaces the lookup of the missing items and adds
- * the questions only the person can answer (telemetry, the cloud release channel) to the one line,
- * which then names every open item and nothing else.
+ * The one line a SessionStart hook adds when HolyAgent's setup needs something, or undefined when
+ * it is complete. It needs something when `ctx7` is not found (on the search path, in Bun's global
+ * bin directory or in HolyAgent's tool directory) or a required key of the user settings is
+ * missing; the project and local settings of the session's folder (`cwd`) count towards the keys
+ * too. In a claude.ai cloud session the plugin entries are required only for a saved `next`, `dev`
+ * or exact-version channel. A file that is not a JSON object, or a record that cannot be read, is
+ * not reported, since setup cannot repair it. A user setting that overrides HolyAgent's compaction
+ * window (see {@link compactionOverride}) is named until a `keep` answer is recorded for the user
+ * settings or the local settings of the session folder, and a cloud session that has no window at
+ * all says so (see {@link compactionWindowDefaulted}). `found`, the gaps the caller's detector
+ * already found (see {@link FoundGaps}), replaces the lookup of the missing items and adds the
+ * questions only the person can answer (telemetry, the cloud release channel), which wait until the
+ * request is done. With the Claude Code integration off (`claude.enable`, see
+ * {@link integrationEnabled}) nothing is looked up or said. It reads files and looks commands up; no
+ * process is spawned, nothing is installed and nothing is written.
  */
 export const setupNotice = (
   env: Env,
@@ -135,34 +120,24 @@ export const setupNotice = (
         return yield* compactionWindowDefaulted(env, userFiles(env).settings, others)
       }).pipe(Effect.orElseSucceed(() => false))
     : Effect.succeed(false)
-  const checked = Effect.all([gapsFound, override, windowless, savedChannel(env)]).pipe(
-    Effect.map(([{ lacks, questions }, overridden, defaulted, channel]) => {
-      const skill = "Load the holyagent:setup skill before the user's task."
-      const asks = questions.length === 0 ? "" : ` Questions open: ${questions.join(", ")}.`
-      const incomplete =
-        lacks.length === 0 && questions.length === 0
-          ? undefined
-          : lacks.length === 0
-            ? `holyagent: setup has open questions (${questions.join(", ")}). ${skill}`
-            : cloud
-              ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}`
-              : `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} ${skill}`
-      const note =
-        overridden === undefined
-          ? undefined
-          : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`
-      const lines = [incomplete, note, defaulted ? CLOUD_WINDOW_NOTE : undefined].filter(
-        (line) => line !== undefined,
-      )
-      return lines.length === 0 ? undefined : lines.join(" ")
+  const checked = Effect.all([gapsFound, override, windowless]).pipe(
+    Effect.map(([{ lacks, questions }, overridden, defaulted]) => {
+      const failing = [
+        ...(lacks.length === 0 ? [] : [`missing ${lacks.join(", ")}`]),
+        ...(overridden === undefined ? [] : [overridden]),
+        ...(defaulted ? ["no compaction window is set"] : []),
+        ...(questions.length === 0 ? [] : [`open questions: ${questions.join(", ")}`]),
+      ]
+      if (failing.length === 0) return undefined
+      const needed = `holyagent setup needed: ${failing.join("; ")}.`
+      return questions.length === 0
+        ? needed
+        : `${needed} Hold open preference questions like telemetry or release channel until after the current request.`
     }),
   )
-  // With the Claude Code integration off, none of the above is looked up: the one line says so.
   return integrationEnabled(env, "claude").pipe(
     Effect.flatMap((on): Effect.Effect<string | undefined> =>
-      on
-        ? checked
-        : Effect.succeed(`holyagent: ${integrationOffText("claude")}. Tell the user once.`),
+      on ? checked : Effect.succeed(undefined),
     ),
   )
 }

@@ -64,7 +64,7 @@ After you apply and close, setup checks the Browse program and starts the pairin
 
 An Assignment (one bounded task for a specialist) asks for the screen with `screen: true`. The root sets it only for work that has to see or drive one.
 
-- **Another agent file is used.** The dispatch names the role's agent with `-screen`, for example `worker-implementation-screen`, or with `-headless-screen` on a machine without a display. Each of the 18 specialists has all three files. The prompt is the same, and the screen tools are added.
+- **Another agent file is used.** The dispatch names the agent with `-screen`, for example `default-writer-screen`, or with `-headless-screen` on a machine without a display. Each of the ten specialists has all three files. The prompt is the same, and the screen tools are added.
 - **The specialist is told what it has.** On a headless machine its instructions say that there is a hidden browser and no desktop. If a tool is missing, it reports that and does not work around it.
 - **The launch has to match.** Starting a screen Assignment with an agent that has no screen tools is refused, and so is the opposite (`AgentMismatch`). A launch the root records by hand is not checked.
 - **T3's tools need T3 Code.** Anywhere else, a call to them is refused.
@@ -133,7 +133,7 @@ This part is for people who work on HolyAgent.
 
 ### Starting the servers
 
-The extension registers both browser servers when a screen specialist's session starts, and nowhere else (`registerScreenServers` in `screen.ts`). A server in `~/.pi/agent/mcp.json` would start in the root and in all 18 specialists, so setup writes no file. The root is kept from every tool of both.
+The extension registers both browser servers when a screen specialist's session starts, and nowhere else (`registerScreenServers` in `screen.ts`). A server in `~/.pi/agent/mcp.json` would start in the root and in every specialist, so setup writes no file. The root is kept from every tool of both.
 
 Neither is a Pi package. Their versions come from `pi-packages.json` and `pypi-packages.json`, and `mise run deps:update` moves them, to a stable release and never down.
 

@@ -2,6 +2,7 @@ import { basename, join } from "node:path"
 
 import { Effect, Schema } from "effect"
 
+import { Thinking } from "../config/schema.ts"
 import type { AcceptanceInput } from "../domain/acceptance.ts"
 import type { Assignment } from "../domain/assignment.ts"
 import { matchCriterion } from "../domain/criterion-match.ts"
@@ -12,7 +13,14 @@ import { type AgentHost, CLAUDE_WORDS, type HostWords, PI_WORDS } from "../domai
 import { normalizedKey } from "../domain/key.ts"
 import { methodLine } from "../domain/methods.ts"
 import { WHOLE_TREE } from "../domain/paths.ts"
-import { agentFor, isHeadlessScreenAgent, routeFor, type ScreenForm } from "../domain/route.ts"
+import {
+  BASE_AGENTS,
+  isHeadlessScreenAgent,
+  routeFor,
+  screenAgent,
+  type ScreenForm,
+} from "../domain/route.ts"
+import { dispatchedTask } from "../domain/t3.ts"
 import {
   decodePiJournal,
   type ExpectedCall,
@@ -134,19 +142,20 @@ const labelOf = (text: string): string => {
  * label that two criteria share names none of them, or by its number in the brief (`1`, `#1`,
  * `criterion 1`). A line that names no key exactly belongs to the one criterion whose text it
  * starts or continues, or that holds clearly more of its content words than any other (see
- * {@link matchCriterion}); an ambiguous line belongs to none, and a criterion some line names
- * exactly keeps that line. A line supports every key its text names, so a criterion label equal to
- * an evidence label (or to another criterion's full text) is supported by one line. A line for any
- * other text belongs to nothing. A key line with nothing after its colon takes the list items
- * (bullets or numbers) and indented lines directly below it as its support, up to a blank line, the
- * next key line or any other unindented line. Every blocking criterion and every evidence label
- * needs support; the failure lists the ones that have none, the numbers of the blocking criteria
- * among them and the lines of the report that matched nothing. Each goal criterion the Assignment
- * serves (`goal`, with the Intent's live text) is named the same way by its id or its full text,
- * and needs support too; where its text is also an Assignment criterion or label, only its id names
- * it, so a line never supports both. Each declared text (criterion, label or goal text) is named
- * both as declared and as `fold` rewrites it, the way the report was rewritten, so a key names what
- * it named whether or not the rewrite changed it; the acceptance keeps the declared texts.
+ * {@link matchCriterion}), an evidence label included; an ambiguous line belongs to none, and a
+ * criterion some line names exactly keeps that line. A line supports every key its text names, so a
+ * criterion label equal to an evidence label (or to another criterion's full text) is supported by
+ * one line. A line for any other text belongs to nothing. A key line with nothing after its colon
+ * takes the list items (bullets or numbers) and indented lines directly below it as its support, up
+ * to a blank line, the next key line or any other unindented line. Every blocking criterion and
+ * every evidence label needs support; the failure lists the ones that have none, the numbers of the
+ * blocking criteria among them and the lines of the report that matched nothing. Each goal
+ * criterion the Assignment serves (`goal`, with the Intent's live text) is named the same way by
+ * its id or its full text, and needs support too; where its text is also an Assignment criterion or
+ * label, only its id names it, so a line never supports both. Each declared text (criterion, label
+ * or goal text) is named both as declared and as `fold` rewrites it, the way the report was
+ * rewritten, so a key names what it named whether or not the rewrite changed it; the acceptance
+ * keeps the declared texts.
  */
 export const acceptanceFrom = (
   assignment: Assignment,
@@ -176,7 +185,9 @@ export const acceptanceFrom = (
     if (texts.size === 1) for (const text of texts) name(label, text)
   // A goal criterion is named by its id, and by its text only where that names nothing else, so one
   // line never supports both a goal criterion and an Assignment criterion or label.
-  for (const { id } of goal) name(normalizedKey(id), goalKey(id))
+  for (const { id } of goal)
+    for (const alias of [id, `criterion ${id}`, `goal criterion ${id}`])
+      name(normalizedKey(alias), goalKey(id))
   for (const { id, text } of goal)
     for (const form of forms(text))
       if (!known.has(normalizedKey(form))) name(normalizedKey(form), goalKey(id))
@@ -200,9 +211,12 @@ export const acceptanceFrom = (
   const exactlyNamed = new Set<string>()
   for (const entry of entries)
     for (const key of ownerOf(entry.text, known)?.keys ?? []) exactlyNamed.add(key)
-  const candidates = assignment.criteria.map(({ text }) => ({ item: text, forms: forms(text) }))
+  const candidates = keys.map((key) => ({ item: key, forms: forms(key) }))
+  const [onlyLabel, ...moreLabels] = assignment.evidence
   const byStartOrMeaning = (head: string): ReadonlySet<string> | undefined => {
-    const text = matchCriterion(head, candidates)
+    // The brief lists the labels under this heading, and a report often answers with the heading.
+    const headed = moreLabels.length === 0 && /^required evidence\b/i.test(head)
+    const text = headed ? onlyLabel : matchCriterion(head, candidates)
     return text === undefined || exactlyNamed.has(text) ? undefined : new Set([text])
   }
   const unmatched: Array<string> = []
@@ -299,15 +313,13 @@ const section = (heading: string, items: ReadonlyArray<string>): ReadonlyArray<s
 const REQUESTED =
   "What the user asked for, as recorded (judge the work against it too; report what it asks and the work leaves out, and what the work adds that it does not ask for)"
 
-const PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/
-
 /**
  * The Assignment a specialist prompt came from, read from the first line {@link renderPrompt}
  * writes; undefined for any other text. Only that line counts, so a prompt that merely mentions an
  * Assignment is not taken for a dispatched one.
  */
 export const dispatchedAssignment = (prompt: string): string | undefined =>
-  PROMPT_LINE.exec(prompt.split("\n", 1)[0] ?? "")?.[1]
+  dispatchedTask(prompt)?.assignmentId
 
 const SCREEN_LINE =
   "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it."
@@ -319,7 +331,7 @@ const SCREEN_LINE =
  * no desktop.
  */
 export const HEADLESS_SCREEN_LINE =
-  "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it."
+  "This machine has no display: you have a headless browser for web pages, and no desktop control."
 
 /**
  * The standing rule every brief carries: the quick checks of what the specialist changed run here,
@@ -333,6 +345,12 @@ export const CI_RULE_LINE =
 export interface BriefWorkTree {
   readonly root: string
   readonly branch?: string | undefined
+  /**
+   * The work trees of the repository at the dispatch of a T3 Code thread, given when nobody asked
+   * for one by name. A thread that starts in another one works there: T3 Code made it for the
+   * thread (`isolation: "worktree"`).
+   */
+  readonly known?: ReadonlyArray<string> | undefined
 }
 
 /**
@@ -367,6 +385,11 @@ export const renderPrompt = (
       ? []
       : [
           `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`,
+          ...(workTree.known === undefined
+            ? []
+            : [
+                `One exception: run \`git rev-parse --show-toplevel\` in the folder your session starts in. If that is a work tree of this repository that is not in the list below, T3 Code made it for this Assignment: work only there, and read ${workTree.root} as that folder in the rest of this brief, the ownership paths included. The work trees that were there before: ${workTree.known.join(", ")}.`,
+              ]),
         ]),
     ...(assignment.roleTask.startsWith("Reviewer.") ? section(REQUESTED, requested) : []),
     ...section("Scope", assignment.scope),
@@ -396,8 +419,8 @@ export const renderPrompt = (
     ...section(
       "Goal criteria this Assignment serves (the goal's definition of better)",
       goal.map(
-        ({ id, text, kind, threshold, stretch }) =>
-          `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`,
+        ({ id, text, kind, target, stretch }) =>
+          `${id} [${kind}${target === undefined ? "" : `, ${target}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`,
       ),
     ),
     ...(goal.length === 0
@@ -412,7 +435,8 @@ export const renderPrompt = (
  * The prompt the root sends in place of the brief: the role line of {@link renderPrompt}, so the
  * launch hook still reads the Assignment from it, and the path of the brief file, which the
  * specialist reads with the read tool of the host (`words`, Claude's by default) and follows as its
- * whole task.
+ * whole task. A host that keeps the read tool out of the brief's folder names its own step
+ * instead.
  */
 export const dispatchPrompt = (
   assignment: Assignment,
@@ -422,7 +446,8 @@ export const dispatchPrompt = (
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
-    `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`,
+    words.briefStep?.(assignment.id) ??
+      `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`,
   ].join("\n")
 
 /** Builds the specialist brief from shared prompt semantics and a host-provided first pass. */
@@ -513,30 +538,51 @@ export const journalResults = (journal: string, source: string) =>
   })
 
 /**
- * The key an Assignment's dispatched call has in a `@tintinweb/pi-subagents` workflow journal: the
- * prompt that {@link dispatchPrompt} prints for the pi host (`agent` is the namespaced agent it
- * names, `briefPath` the brief file it points at), the Assignment id as the label, the route's
- * agent (the Claude slug without its namespace, which the Pi package ships under that name, and
- * with `-screen` (`-headless-screen` on a `headless` machine) for an Assignment that carries the
- * screen capability), and the model and effort as the dispatch printed them (`launch`, see
- * `launchesOf`). The script passes no isolation, gate, resume or schema.
+ * The keys an Assignment's call can have in a `@tintinweb/pi-subagents` workflow journal, made of
+ * the prompt that {@link dispatchPrompt} prints for the pi host (it names the agent and the brief
+ * file, `briefPath`), the Assignment id as the label, the agent (with the screen suffix of the
+ * machine's `form` for an Assignment that carries the screen capability), and the model and effort.
+ * The script passes no isolation, gate, resume or schema. The first key is the call as the dispatch
+ * printed it (`launch`, see `launchesOf`). The root may launch another agent of the same kind or at
+ * another effort, on the printed model, so the rest are those calls, with the prompt naming the
+ * printed agent or the launched one. The agent after the role is among them, for a run of an
+ * earlier version. Every prompt and label holds the Assignment's id, so no key is another's.
  */
-export const dispatchedCall = (
+export const dispatchedCalls = (
   assignment: Assignment,
-  agent: string,
   briefPath: string,
   launch: Launch,
   form: ScreenForm = "normal",
-): ExpectedCall => ({
-  id: assignment.id,
-  key: journalKey({
-    prompt: dispatchPrompt(assignment, agent, briefPath, PI_WORDS),
-    label: assignment.id,
-    model: launch.model,
-    agentType: agentFor(routeFor(assignment.roleTask), assignment.screen, form),
-    effort: launch.effort,
-  }),
-})
+): ReadonlyArray<ExpectedCall> => {
+  const route = routeFor(assignment.roleTask)
+  const others = BASE_AGENTS.filter(
+    ({ kind, name }) => kind === route.agentKind && name !== route.baseAgent,
+  )
+  // Each launched agent with the one its prompt names.
+  const launches = [
+    { agent: route.baseAgent, printed: route.baseAgent },
+    ...others.flatMap(({ name }) => [
+      { agent: name, printed: route.baseAgent },
+      { agent: name, printed: name },
+    ]),
+    { agent: route.agent, printed: route.agent },
+  ]
+  const efforts = [launch.effort, ...Thinking.literals.filter((level) => level !== launch.effort)]
+  const named = (name: string) => (assignment.screen === true ? screenAgent(name, form) : name)
+  return launches.flatMap(({ agent, printed }) => {
+    const prompt = dispatchPrompt(assignment, named(printed), briefPath, PI_WORDS)
+    return efforts.map((effort) => ({
+      id: assignment.id,
+      key: journalKey({
+        prompt,
+        label: assignment.id,
+        model: launch.model,
+        agentType: named(agent),
+        effort,
+      }),
+    }))
+  })
+}
 
 /**
  * The reports a pi source yields and the entries or agents that yield none, as `reports` lists
@@ -557,7 +603,7 @@ const refused = (_hint: string) => (error: InvalidPiRecord) =>
 
 /**
  * The reports of a `<run id>.workflow.jsonl` of `@tintinweb/pi-subagents`: each entry whose key is
- * that of a dispatched call in `calls` (see {@link dispatchedCall}) gives the report of its
+ * that of a dispatched call in `calls` (see {@link dispatchedCalls}) gives the report of its
  * Assignment. An entry that failed, has no text or matches no call is listed as `<run id>#<index>
  * failed|empty|unmatched`, since the journal carries no label to say more.
  */

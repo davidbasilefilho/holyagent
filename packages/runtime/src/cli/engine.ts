@@ -9,7 +9,8 @@ import { mainScript } from "@holyagent/core/platform/index.ts"
 import { withAnswers } from "@holyagent/core/state/answers.ts"
 import { StateIo } from "@holyagent/core/state/errors.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
-import { WorkTree } from "@holyagent/core/state/local.ts"
+import { Session, WorkTree } from "@holyagent/core/state/local.ts"
+import { sessionOf } from "@holyagent/core/state/reminders.ts"
 import { updateState } from "@holyagent/core/state/store.ts"
 import { resolveState } from "@holyagent/core/state/tree.ts"
 import { Cause, Effect, Schema } from "effect"
@@ -31,6 +32,7 @@ import {
   type CliSurface,
   type Command,
   type Host,
+  Passed,
   Presented,
   Streamed,
   Verbatim,
@@ -191,9 +193,12 @@ const showHelp = (
   agent: AgentHost,
   surface: CliSurface,
   profile: Profile,
+  env: Host["env"],
   path: ReadonlyArray<string> = [],
 ): Result => {
-  const words = wordsFor(agent)
+  const words = wordsFor(agent, env)
+  // A group (even one with a single subcommand) lists summaries; a command's own help has notes.
+  const detailed = commands.length === 1 && commands[0]?.path.length === path.length
   if (surface === "agent" && profile.agent !== undefined) {
     const inputHelp = profile.agent.help
     return toon({
@@ -201,9 +206,10 @@ const showHelp = (
         path.length === 0
           ? "holyagent-cli <command> [flags]"
           : `holyagent-cli ${path.join(" ")} --help`,
-      commands: commands.map((command) =>
-        agentCommandHelp(command, words, path.length > 0, inputHelp),
-      ),
+      commands: commands.map((command) => agentCommandHelp(command, words, detailed, inputHelp)),
+      ...(path.length > 0 && !detailed && commands.length > 0
+        ? { notes: [`Run holyagent-cli help ${path.join(" ")} <command> for its details.`] }
+        : {}),
       ...(path.length === 0
         ? {
             notes: [
@@ -218,13 +224,16 @@ const showHelp = (
   const output =
     path.length === 0
       ? topHelp(commands, words, surface)
-      : commands
-          .map((command) =>
-            surface === "public" && profile.publicView !== undefined
-              ? profile.publicView.commandHelp(forWords(command, words))
-              : help(command, words),
-          )
-          .join("\n")
+      : [
+          ...commands.map((command) => {
+            const resolved = forWords(command, words)
+            if (!detailed) return `${resolved.usage}  ${resolved.summary}`
+            return surface === "public" && profile.publicView !== undefined
+              ? profile.publicView.commandHelp(resolved)
+              : help(command, words)
+          }),
+          ...(detailed ? [] : [`Run holyagent help ${path.join(" ")} <command> for details.`]),
+        ].join("\n")
   return { stdout: `${output}\n`, stderr: "", code: 0 }
 }
 
@@ -422,7 +431,7 @@ const execute = (
     if (first === undefined || isHelp(first)) {
       const agent = yield* hostForText(host.env)
       const visible = listed(commands, agent)
-      const result = showHelp(visible, agent, surface, profile)
+      const result = showHelp(visible, agent, surface, profile, host.env)
       return surface === "public" && given.length === 0
         ? {
             ...result,
@@ -430,7 +439,7 @@ const execute = (
               commands: visible.flatMap((command) => {
                 const [name] = command.path
                 return command.path.length === 1 && name !== undefined && name !== "setup"
-                  ? [{ name, summary: forWords(command, wordsFor(agent)).summary }]
+                  ? [{ name, summary: forWords(command, wordsFor(agent, host.env)).summary }]
                   : []
               }),
             },
@@ -464,14 +473,14 @@ const execute = (
       )
       if (children.length > 0) {
         const agent = yield* hostForText(host.env)
-        return showHelp(listed(children, agent), agent, surface, profile, prefix)
+        return showHelp(listed(children, agent), agent, surface, profile, host.env, prefix)
       }
     }
     if (command === undefined) {
       const group = commands.filter((candidate) => candidate.path[0] === first)
       if (group.length > 0 && surface !== "agent" && (argv.length === 1 || requestsHelp(argv))) {
         const agent = yield* hostForText(host.env)
-        return showHelp(listed(group, agent), agent, surface, profile, [first])
+        return showHelp(listed(group, agent), agent, surface, profile, host.env, [first])
       }
       const program = surface === "agent" ? "holyagent-cli" : "holyagent"
       const agent = yield* hostForText(host.env)
@@ -510,7 +519,7 @@ const execute = (
     const provided = argv.slice(command.path.length)
     if (requestsHelp(provided)) {
       const agent = yield* hostForText(host.env)
-      return showHelp([command], agent, surface, profile, command.path)
+      return showHelp([command], agent, surface, profile, host.env, command.path)
     }
     const adapted =
       agentPorts === undefined ? undefined : yield* agentPorts.adapt(command.path, provided)
@@ -564,8 +573,14 @@ const execute = (
       report,
       adapted?.fileFlag,
     )
-    // The Intent in use is kept per work tree: every read and write of the run resolves it from here.
-    const output = yield* command.run(call).pipe(Effect.provideService(WorkTree, call.root))
+    // The Intent in use is kept per work tree and per session: every read and write of the run
+    // resolves it from here.
+    const output = yield* command
+      .run(call)
+      .pipe(
+        Effect.provideService(WorkTree, call.root),
+        Effect.provideService(Session, sessionOf(call.env)),
+      )
     const view = profile.publicView
     if (surface === "public" && view !== undefined && view.isSetupResult(output))
       return {
@@ -576,6 +591,7 @@ const execute = (
       }
     if (output instanceof Presented)
       return { stdout: output.text, stderr: "", code: 0, presented: output.lines }
+    if (output instanceof Passed) return { stdout: "", stderr: "", code: output.code }
     if (output instanceof Bare)
       return { stdout: `${plainText(output.text)}\n`, stderr: "", code: 0 }
     if (surface === "agent") {
@@ -625,7 +641,7 @@ const agentHint = (tag: string, hint: string) => {
 const failed = (error: unknown, env: Host["env"], surface: CliSurface) =>
   hostForText(env).pipe(
     Effect.map((agent): Result => {
-      const { tag, message, hint, code } = describeFailure(error, wordsFor(agent))
+      const { tag, message, hint, code } = describeFailure(error, wordsFor(agent, env))
       if (surface === "agent")
         return {
           ...toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code),

@@ -23,7 +23,7 @@ Many of the reasons come from **the audit**. HolyClaude, the project before this
 
 ### Ten base agents, shaped for each task
 
-On Claude Code there are ten base agents: four capabilities in up to three tiers.
+There are ten base agents, the same on Claude Code, Pi, Codex and the Antigravity CLI (`agy`): four capabilities in up to three tiers.
 
 | Capability  | What it can do                                                | Tiers                 |
 | ----------- | ------------------------------------------------------------- | --------------------- |
@@ -32,21 +32,22 @@ On Claude Code there are ten base agents: four capabilities in up to three tiers
 | `visual`    | A writer that also drives a browser or the screen             | default, heavy        |
 | `inspector` | Drive a browser or the screen, with no edit tool and no shell | default, heavy        |
 
-There used to be a fixed agent for each of the eighteen roles. The root had to fit every task into a role, and each role repeated the same conduct in its prompt. Now the agent file sets the tools and the model, the root sets the effort at launch, and the method for each kind of work is a short reference in the `methods` skill. The brief names those files by path, because finding them through the skill cost each specialist an extra step.
+There used to be a fixed agent for each of the eighteen roles. The root had to fit every task into a role, and each role repeated the same conduct in its prompt. Now the agent file sets the tools and the model, the root sets the effort at launch, and the method for a kind of work that needs one is a short reference in the `methods` skill. The brief names those files by path, because finding them through the skill cost each specialist an extra step.
 
 - **The capability is the boundary.** Someone who judges a render takes the inspector, never the visual agent, because a reviewer that can write could change what it judges.
 - **The old names are gone.** They stayed for one version as aliases, and every session paid for listing them. Old records still read, and `assignment dispatch` prints the base agent for them.
-- **Pi and Codex** keep one agent for each role: eighteen specialists with a fixed effort.
+- **Each host gives a tier its model in its own way.** Claude Code's agent files name a model and an effort. On Pi the launch passes them, from the route of the Assignment's role, so `pi.routes` means what it always did. On Codex each agent's profile fixes them, from a row the route table already had ([Native Codex](routing-evidence.md#native-codex)). On `agy` a heavy agent takes the model you picked for the conversation and the others Gemini Helium, because an agent file there cannot name a model. No host needs a second subscription, and no number was invented for a tier.
+- **Codex cannot hold a reader back.** An agent file there cannot limit the tools or the sandbox ([custom agents](https://developers.openai.com/codex/subagents), read 2026-12-26), so a reader and an inspector are told not to edit. On Claude Code, Pi and `agy` they have no edit tool.
 
 ### Which model each tier runs
 
-| Tier    | Model and effort    | Index | Plan cost of a task |
-| ------- | ------------------- | ----- | ------------------- |
-| light   | Sonnet 5.6 at `low` | 52.2  | $0.0066             |
-| default | Opus 5.6 at `low`   | 63.2  | $0.0126             |
-| heavy   | Opus 5.6 at `high`  | 64.2  | $0.0192             |
+| Tier    | Model and effort     | Index | Plan cost of a task |
+| ------- | -------------------- | ----- | ------------------- |
+| light   | Sonnet 5.6 at `low`  | 52.2  | $0.0066             |
+| default | Opus 5.6 at `low`    | 63.2  | $0.0126             |
+| heavy   | Opus 5.6 at `medium` | 63.4  | $0.0142             |
 
-The maintainer chose this on 2026-12-22. Haiku 5.5 left the tiers: at `xhigh` it scores 37.9 for $0.0142, and its plan cost had risen 12 to 15 times in eight days with no reason given.
+The maintainer chose this on 2026-12-22. Haiku 5.5 left the tiers: at `xhigh` it scores 37.9 for $0.0142, and its plan cost had risen 12 to 15 times in eight days with no reason given. Heavy ran at `high` until 2026-12-26, when he set it to follow the root's own effort, so that a change to one changes both. These are choices for the current models, and new ones can change them.
 
 Know the limits of these numbers. The index of the 5.6 models is an estimate, and the arena boards had not been read again for them. [Routing evidence](routing-evidence.md#claude-code) shows how they were derived. The root's own effort and the routes of Pi and Codex are separate, and `low` is not used there.
 
@@ -96,7 +97,7 @@ One round of the benchmark had five sibling designs. A third of its extra cost w
 - **Each writer checks its own work first.** Only blockers with evidence go back, to the writer that built the item.
 - **The root runs no probes.** A browser attempt or a data check goes to a light specialist, and the root judges what it brings.
 
-The rules only reviewers need are in a reference that every review reads, so other specialists do not carry them. The mergeability rubric stays in every specialist that writes or reviews code.
+The rules only reviewers need are in a reference that every review reads, so other specialists do not carry them.
 
 ### Built-in reviews come first, on committed changes
 
@@ -111,8 +112,6 @@ It reads a trace, a quote, a screenshot or a summary a specialist made. Long log
 ### The root has the last word on how something looks
 
 Accepting a design on a reviewer's word alone made a second model the judge. Now the root reads the reviewer's final captures at the agreed sizes, against the checklist of the platform's design skill, and decides. The reviewer informs it. The root looks only at those captures, which keeps its context small.
-
-What counts as a real defect is written once, in `shared/materiality.md`, and copied by the build. Five copies of it had drifted apart.
 
 ## Assignments and records
 
@@ -268,7 +267,7 @@ Commits on a branch are small Conventional Commits, which are easy to review and
 
 ### Delivery has one owner
 
-The `babysit` skill takes a finished change to where it must go: it proves it, opens the pull request, follows checks and reviews, and can take over someone else's with credit to its author. It merges only on your words. CI is watched with one command, `gh pr checks <n> --watch`. (`stacks-vcs-6`)
+The `delivery` skill takes a change to where it must go: it opens the pull request, follows checks and reviews, and can take over someone else's with credit to its author. It merges only on your words. (`stacks-vcs-6`)
 
 ### In a cloud session, the main checkout stays where it was
 
@@ -379,7 +378,7 @@ A pull request waited seven to ten minutes for one job on Linux and one on Windo
 
 ### What every turn needs is in the prompt, the rest in skills
 
-Rules the root always needs, such as approvals, when and how to ask, evidence and what it may push, are in its prompt. Detail for one kind of work is in a skill it loads at that moment: `orchestration`, `version-control`. What a kind of agent always needs is fixed text in that agent.
+Rules the root always needs, such as approvals, when and how to ask, evidence and what it may push, are in its prompt. Detail for one kind of work is in a skill it loads at that moment: `orchestration`, `delivery`. What a kind of agent always needs is fixed text in that agent.
 
 Each section of a prompt is a file, and a test notices one left out. Skills load when their situation comes up, not when someone names them, because a skill nobody knows about would never be read.
 
@@ -387,18 +386,18 @@ Each section of a prompt is a file, and a test notices one left out. Skills load
 
 You can take one guide without the plugin, which would make the root your main agent. They come as four plugins:
 
-| Plugin      | Skills                                                                      |
-| ----------- | --------------------------------------------------------------------------- |
-| `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
-| `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `version-control`                                                |
-| `prompting` | `instruction-writing`                                                       |
+| Plugin      | Skills                                                    |
+| ----------- | --------------------------------------------------------- |
+| `design`    | `common-design`, `gui-design`, `tui-design`, `dev-server` |
+| `iteration` | `hillclimb`                                               |
+| `delivery`  | `delivery`                                                |
+| `prompting` | `instruction-writing`                                     |
 
 A plugin for each skill would mean five installs for design work. One for all would load every description into your session. Pi has one package with all ten, because a package cannot be split by theme there. `state-mode` stays inside, because it is about HolyAgent's own records.
 
 Both copies come from one source, with neutral words where the text speaks of the root or of Assignments. The build fails when a standalone skill still names them, or points to a skill of another plugin. Every plugin is a folder beside the others, because claude.ai rejects a plugin inside another ([owned skills](../maintain/owned-skills.md)).
 
-The standalone `version-control` uses plain Git and `gh`, and authorizes nothing: a merge, a force push or a push to a protected branch needs your own words. It leaves the definition of merge-ready to `babysit`, so there are not two.
+The standalone `delivery` uses plain Git and `gh`, and authorizes nothing: a merge, a force push or a push to a protected branch needs your own words.
 
 ### `hillclimb` is one loop for all kinds of goals
 
@@ -411,15 +410,34 @@ It is for work you judge against a baseline over several tries: making something
 
 Its plugin is called `iteration`. The old name, `optimization`, suggested only speed, and has no alias. No model run has measured what this skill gains.
 
-### One writing guide for each model family
+### One text for every model family
 
-`write-skills` has the points all families share, a table of where they differ and one sourced file for each. A single shared file had writers for one family reading the rules of another. GPT-6.3 has a guide but no instructions of its own, because the `gpt-6.2` text serves it.
+Every family reads the same instructions, in `packages/runtime/src/instructions/shared/`. Each used to have its own translation of a list of requirements, and most of the copies said the same thing in other words. A family's folder now holds only a file that has to differ for it.
+
+Each family keeps its own `guide.md`, with its vendor's sources. A single shared file had writers for one family reading the rules of another. Two repository skills, `requirements` and `write-skills`, used to repeat parts of this, and an agent that opened one of them missed the `instruction-writing` skill, which asks first whether a rule is needed. They are gone, and [development.md](../maintain/development.md#instruction-text) has the steps. GPT-6.3 has a guide but no family of its own, because `gpt-6.2` serves it.
 
 One shared point came from the maintainer: write the habit that gives the result, not a limit or a repeated warning. A model told to stay under a count spends its attention on the count, and trims what earned its place.
 
+### A new request does not stop the work under way
+
+Agents used to drop the job under way for whatever was asked next, and the person learned that it had stopped only by asking.
+
+So a request that comes in the middle joins the work. A quick one is done at once. When both take real time, one goes to a specialist in the background and the root does the other. One waits for the other only when they need the same files or the same resource.
+
+### Records hold what you asked, not how you typed it
+
+The state branch can be public, and the records used to keep requests word for word. Now they hold each request as a list of its points. Numbers, conditions, exceptions and reasons stay, because a summary loses those first and the next session needs them. Records written before this keep their old text until someone rewrites them, and the branch's history keeps it after that.
+
+### People and agents get the same information
+
+Whoever reads a text needs what it takes to understand it and go on alone, and nothing else. Cut too much and the reader guesses, whether it is a person or a model. What changes is the presentation: people get headings, tables and pictures where those help, and agents get plain text. `holyagent` and `holyagent-cli` differ in the same way.
+
 ### Shell commands are written to be approved
 
-Claude Code can approve commands on its own, but only the ones it can read. Steps are joined with `&&` and pipes, without loops or heredocs, and are split into plain commands after a refusal. Where writing outside the project is blocked, throwaway files go in one ignored folder inside it, which is removed at the end.
+Claude Code can approve commands on its own, but only the ones it can read. Steps are joined with `&&` and pipes, without loops or heredocs, and are split into plain commands after a refusal.
+
+On Opus 5.6 the limits on loops, heredocs and edits through the shell are gone since 0.5.2. In eight real runs of one change in 15 files, every run got it right, the ones without the limits cost 37% less on average (US$0.23 against 0.37) and made about 7 calls instead of 39, and none had a shell command refused for its form. The other models keep them until they are tried the same way.
+Where writing outside the project is blocked, throwaway files go in one ignored folder inside it, which is removed at the end.
 
 ## What we kept from HolyClaude
 

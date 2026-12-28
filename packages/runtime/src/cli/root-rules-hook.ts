@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path"
 
-import { fileExists } from "@holyagent/core/platform/index.ts"
+import { t3ChildThread } from "@holyagent/core/domain/t3.ts"
+import { fileExists, fileSize, readByteRange } from "@holyagent/core/platform/index.ts"
 import {
   cachePlace,
   copyName,
@@ -14,12 +15,14 @@ import {
   readStartedVersion,
 } from "@holyagent/core/state/delivery.ts"
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
-import { Effect } from "effect"
+import { Clock, Effect, Option, Schema } from "effect"
 
+import { pauseLine } from "../hooks/elapsed.ts"
 import { versionChangeNotice } from "../hooks/version-notice.ts"
-import { ROOT_CORE } from "../instructions/claude-5.6/root-core.ts"
+import { T3_RULES } from "../instructions/t3-code.ts"
 import type { Payload } from "./hook-payload.ts"
-import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
+import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER, ROOT_TEXT } from "./sessioncontext.ts"
+import { specialistLead, takeThreadTask, threadDenial, threadTask } from "./t3-child.ts"
 
 /** The agent types of the root: the plugin's `agent` setting applied, with or without namespace. */
 export const ROOT_AGENTS: ReadonlySet<string | undefined> = new Set([
@@ -41,7 +44,7 @@ export const isMainThread = (payload: typeof Payload.Type): boolean =>
 /**
  * True when the root agent file the takeover line sends the thread to can be read: the plugin
  * folder is known and holds `agents/holyagent.md`. A failure reads as false, so the thread gets the
- * core of the root rules instead of a line that sends it to a file it cannot open.
+ * root text instead of a line that sends it to a file it cannot open.
  */
 export const rootFileReadable = (
   env: Readonly<Record<string, string | undefined>>,
@@ -53,25 +56,23 @@ export const rootFileReadable = (
 }
 
 /**
- * The takeover line for a main thread that is not the root, with the CLI form of the plugin filled
- * in; nothing for the root. With `withCore` the core of the root rules follows it: the late
- * `root-rules` hook and a session whose root file cannot be read need it, while a SessionStart that
- * can send the thread to the file leaves it out, since the file opens with the same core. The host
- * fills in `${CLAUDE_PLUGIN_ROOT}` in agent text only, and this text is context.
+ * What makes a main thread the root: the takeover line with the plugin's folder filled in or, where
+ * the root file is not `readable`, the root text itself. Undefined for the root, which has the text
+ * as its prompt.
  */
-export const rootCore = (
+export const rootLead = (
   payload: typeof Payload.Type,
   env: Readonly<Record<string, string | undefined>>,
-  withCore = true,
+  readable: boolean,
 ): string | undefined =>
   ROOT_AGENTS.has(payload.agent_type)
     ? undefined
-    : [ROOT_TAKEOVER, ...(withCore ? [ROOT_CORE] : [])]
-        .join("\n\n")
-        .replaceAll(
+    : readable
+      ? ROOT_TAKEOVER.replaceAll(
           "${CLAUDE_PLUGIN_ROOT}",
           () => env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}",
         )
+      : ROOT_TEXT
 
 const reply = (event: string, additionalContext: string): string =>
   `${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext } })}\n`
@@ -100,24 +101,101 @@ export const versionNoticeFor = (
     const first = yield* claimRulesDelivery(`${sessionId}.update-${installed.folder}`)
     if (!first) return undefined
     const old = yield* pluginCopy(dirname(root), started)
-    return `holyagent: ${versionChangeNotice(copyName(old), copyName(installed))} Tell the user this in one sentence.`
+    return versionChangeNotice(copyName(old), copyName(installed))
   }).pipe(Effect.orElseSucceed(() => undefined))
+
+/**
+ * How much of the end of a transcript is read for the last reply. The reply ends a turn, so only a
+ * few short lines follow it, and a long session costs no more than a short one.
+ */
+const TRANSCRIPT_TAIL = 256 * 1024
+
+const Reply = Schema.fromJsonString(
+  Schema.Struct({ type: Schema.Literal("assistant"), timestamp: Schema.String }),
+)
+
+/** When the last reply of a transcript was written, in milliseconds, or undefined with none. */
+const lastReply = (tail: string): number | undefined => {
+  for (const line of tail.split("\n").toReversed()) {
+    if (!line.includes('"assistant"')) continue
+    const entry = Option.getOrUndefined(Schema.decodeUnknownOption(Reply)(line))
+    if (entry !== undefined) return Date.parse(entry.timestamp)
+  }
+  return undefined
+}
+
+/**
+ * The line that says how long after the last reply this message came, when it was a while (see
+ * {@link pauseLine}). Claude Code tells the model how long a slow call took, but not how long the
+ * person was away. The time comes from the transcript the host names, so nothing is stored. Every
+ * failure reads as nothing to say.
+ */
+export const pauseNoticeFor = (transcript: unknown): Effect.Effect<string | undefined> =>
+  typeof transcript !== "string" || transcript === ""
+    ? Effect.succeed(undefined)
+    : Effect.gen(function* () {
+        const size = yield* Effect.sync(() => fileSize(transcript))
+        const bytes = yield* Effect.tryPromise(() =>
+          readByteRange(transcript, Math.max(0, size - TRANSCRIPT_TAIL), size),
+        )
+        return pauseLine(lastReply(new TextDecoder().decode(bytes)), yield* Clock.currentTimeMillis)
+      }).pipe(Effect.orElseSucceed(() => undefined))
+
+/**
+ * {@link rootRulesReply} for a thread `delegate_task` opened. The prompt of a dispatched Assignment
+ * makes it that specialist, and then each tool a specialist has no use for is denied, since T3 Code
+ * starts the thread with every one. A thread opened with a request of another kind works as a root:
+ * it gets what a root gets at its start with its first prompt, as only the prompt tells the two
+ * apart.
+ */
+const threadReply = (
+  payload: typeof Payload.Type,
+  env: Readonly<Record<string, string | undefined>>,
+): Effect.Effect<string> =>
+  Effect.gen(function* () {
+    if (payload.hook_event_name === "PreToolUse") {
+      const reason = yield* threadDenial(env, payload.tool_name)
+      return reason === undefined
+        ? ""
+        : `${JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              permissionDecision: "deny",
+              permissionDecisionReason: reason,
+            },
+          })}\n`
+    }
+    if (payload.hook_event_name !== "UserPromptSubmit") return ""
+    const folder = env.CLAUDE_PLUGIN_ROOT
+    const task = yield* takeThreadTask(env, payload.prompt)
+    if (task !== undefined && folder !== undefined)
+      return reply("UserPromptSubmit", specialistLead(task, folder))
+    if ((yield* threadTask(env)) !== undefined || !isSessionId(payload.session_id)) return ""
+    const first = yield* claimRulesDelivery(`${payload.session_id}.t3`).pipe(
+      Effect.orElseSucceed(() => true),
+    )
+    if (!first) return ""
+    const lead = rootLead(payload, env, yield* rootFileReadable(env))
+    return reply("UserPromptSubmit", lead === undefined ? T3_RULES : `${lead}\n\n${T3_RULES}`)
+  })
 
 /**
  * The stdout of the `root-rules` hook for a payload: on the first event of a main thread that is
  * not the root and has not been given the rules (UserPromptSubmit, or PreToolUse in a claude.ai
- * cloud session), the core root rules as context, once per session; on a UserPromptSubmit of any
- * main thread, the root included, one line when the plugin was updated since the session started,
- * once per update (see {@link versionNoticeFor}); the empty text, which says nothing, for later
+ * cloud session), what {@link rootLead} gives as context, once per session; on a UserPromptSubmit
+ * of any main thread, the root included, one line when the plugin was updated since the session
+ * started, once per update (see {@link versionNoticeFor}), and one when the prompt comes a while
+ * after the last reply (see {@link pauseNoticeFor}); the empty text, which says nothing, for later
  * events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id and
- * a root whose plugin did not change. Both the CLI's `hook root-rules` and the plugin's small entry
+ * a root with neither line to add. A thread `delegate_task` opened in T3 Code is answered by
+ * {@link threadReply} instead. Both the CLI's `hook root-rules` and the plugin's small entry
  * (`cloud-gate.ts`) answer through here, so they cannot differ.
  */
 export const rootRulesReply = (
   payload: typeof Payload.Type,
   env: Readonly<Record<string, string | undefined>>,
 ): Effect.Effect<string> => {
-  const core = rootCore(payload, env)
+  if (t3ChildThread(env) !== undefined && isMainThread(payload)) return threadReply(payload, env)
   const event = payload.hook_event_name
   const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined
   const sessionId = payload.session_id
@@ -131,17 +209,20 @@ export const rootRulesReply = (
     // The late delivery is for a main thread that is not the root, once per session. This can run
     // on every tool call, so a marker folder that cannot be used (another account's, a link,
     // read-only or full) must not fail each call: the late delivery is skipped quietly.
-    const rules =
-      core !== undefined &&
+    const lead =
+      !ROOT_AGENTS.has(payload.agent_type) &&
       (yield* claimRulesDelivery(sessionId).pipe(Effect.orElseSucceed(() => false)))
-        ? core
+        ? rootLead(payload, env, yield* rootFileReadable(env))
         : undefined
-    const update =
-      event === "UserPromptSubmit" ? yield* versionNoticeFor(sessionId, env) : undefined
-    return rules !== undefined
-      ? reply(event, bareContext(rules, cloud, update))
-      : update === undefined
+    const notices =
+      event === "UserPromptSubmit"
+        ? [yield* pauseNoticeFor(payload.transcript_path), yield* versionNoticeFor(sessionId, env)]
+        : []
+    const notice = notices.filter((text) => text !== undefined).join("\n\n") || undefined
+    return lead !== undefined
+      ? reply(event, bareContext(lead, cloud, notice))
+      : notice === undefined
         ? ""
-        : reply(event, update)
+        : reply(event, notice)
   })
 }

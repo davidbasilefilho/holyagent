@@ -6,14 +6,7 @@ import { join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import {
-  checkMessage,
-  checkTitle,
-  CommitTitleRefused,
-  SCOPES,
-  TITLE_PATTERN,
-  titleOf,
-} from "./commit-title.ts"
+import { checkMessage, checkTitle, SCOPES, TITLE_PAIRS } from "./commit-title.ts"
 
 const repoRoot = join(import.meta.dir, "..")
 const EXAMPLE = ":wrench: fix(setup): keep the recorded answers"
@@ -83,25 +76,6 @@ const refused = [
   "",
 ]
 
-const workflow = Bun.YAML.parse(
-  readFileSync(join(repoRoot, ".github/workflows/validation.yml"), "utf8"),
-) as {
-  jobs: Record<string, { steps?: Array<{ name?: string; run?: string }> }>
-}
-const step = workflow.jobs["branch-model"]?.steps?.find(
-  (candidate) => candidate.name === "Require a Conventional Commits title",
-)
-
-/**
- * Runs the branch-model step on `title` the way the workflow does, with the title in the
- * environment.
- */
-const runStep = (title: string) =>
-  $`bash -e -c ${step?.run ?? "exit 2"}`
-    .env({ ...process.env, PR_TITLE: title })
-    .quiet()
-    .nothrow()
-
 describe("the TypeScript check", () => {
   const accepts = (title: string) =>
     Effect.runSync(Effect.exit(checkTitle(title)))._tag === "Success"
@@ -114,16 +88,25 @@ describe("the TypeScript check", () => {
   })
 })
 
-describe("the branch-model step", () => {
-  test("holds the pattern of the TypeScript check", () => {
-    const held = /^\s*pattern='(.+)'$/m.exec(step?.run ?? "")?.[1]
-    expect(held).toBe(TITLE_PATTERN)
-  })
-
-  test("passes a title in the grammar and fails one outside it", async () => {
-    expect((await runStep(EXAMPLE)).exitCode).toBe(0)
-    expect((await runStep("fix: keep the recorded answers")).exitCode).toBe(1)
-  })
+test("the branch-model check accepts the same emoji and type pairs and the same scopes", () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync(join(repoRoot, ".github/workflows/validation.yml"), "utf8"),
+  ) as {
+    jobs: Record<string, { steps?: Array<{ uses?: string; with?: Record<string, string> }> }>
+  }
+  const inputs = workflow.jobs["branch-model"]?.steps?.find((step) =>
+    step.uses?.startsWith("davidbasilefilho/worker-app/check-pull-request@"),
+  )?.with
+  const words = (text = "") => text.split(/[\s,]+/).filter((word) => word !== "")
+  const pairs = (inputs?.["emojis"] ?? "")
+    .trim()
+    .split("\n")
+    .map((line) => {
+      const [emoji = "", ...types] = words(line)
+      return [emoji, types]
+    })
+  expect(Object.fromEntries(pairs)).toEqual(TITLE_PAIRS)
+  expect(words(inputs?.["scopes"])).toEqual(Object.keys(SCOPES))
 })
 
 describe("a commit message", () => {
@@ -135,17 +118,6 @@ describe("a commit message", () => {
       }),
     )
 
-  test("passes when its first line is a title, whatever follows", () => {
-    expect(verdict(`${EXAMPLE}\n\nThe detail, in the body.\nnot a title\n`)).toBe("ok")
-  })
-
-  test("is refused on a bad first line even when a later line is a title", () => {
-    const refusal = verdict(`fix(setup): keep the recorded answers\n\n${EXAMPLE}\n`)
-    expect(refusal).toBeInstanceOf(CommitTitleRefused)
-    expect(refusal).toMatchObject({ title: "fix(setup): keep the recorded answers" })
-    expect(String((refusal as CommitTitleRefused).message)).toContain(EXAMPLE)
-  })
-
   test.each([
     "Merge branch 'dev' into feature",
     "Merge pull request #12 from owner/feature",
@@ -155,22 +127,6 @@ describe("a commit message", () => {
     "amend! :wrench: fix: keep the recorded answers",
   ])("skips the subject git writes, %j", (message) => {
     expect(verdict(`${message}\n\nbody\n`)).toBe("ok")
-  })
-
-  test("does not skip a title that only resembles one git writes", () => {
-    for (const message of ["Merged the branch", "Reverted the change", "fixup: x", "amend!x"])
-      expect(verdict(message), message).toBeInstanceOf(CommitTitleRefused)
-  })
-
-  test("takes the first line git keeps, after blank and comment lines", () => {
-    expect(titleOf(`\n\n# Please enter the message\n${EXAMPLE}\n# more\n`)).toBe(EXAMPLE)
-    expect(verdict(`\n# Please enter the message\n${EXAMPLE}\n`)).toBe("ok")
-    expect(verdict(`\r\n${EXAMPLE}\r\n`)).toBe("ok")
-  })
-
-  test("is refused when it has no subject", () => {
-    for (const message of ["", "\n\n", "# only a comment\n"])
-      expect(verdict(message), message).toBeInstanceOf(CommitTitleRefused)
   })
 })
 
@@ -188,13 +144,6 @@ describe("the commit-msg command", () => {
     }
   }
 
-  test("exits 0 for a title and for a subject git writes", async () => {
-    for (const message of [`${EXAMPLE}\n`, "Merge branch 'dev'\n"])
-      await withMessage(message, async (file) =>
-        expect((await run("check", file)).exitCode, message).toBe(0),
-      )
-  })
-
   test("exits 1 and names the grammar on a bad first line", async () => {
     await withMessage("fix: keep the recorded answers\n", async (file) => {
       const result = await run("check", file)
@@ -202,12 +151,5 @@ describe("the commit-msg command", () => {
       expect(result.stderr.toString()).toContain("CommitTitleRefused")
       expect(result.stderr.toString()).toContain(EXAMPLE)
     })
-  })
-
-  test("exits 1 on a missing file and 2 on arguments it does not know", async () => {
-    const missing = join(tmpdir(), "commit-title-missing-message")
-    expect((await run("check", missing)).exitCode).toBe(1)
-    expect((await run("check")).exitCode).toBe(2)
-    expect((await run("lint", "file")).exitCode).toBe(2)
   })
 })

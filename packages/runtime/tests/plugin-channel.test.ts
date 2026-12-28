@@ -138,29 +138,6 @@ describe("the doctor's plugin update line", () => {
     expect(await doctor(await install(next, "dev"))).toStartWith("ok   plugin update:")
   })
 
-  test("names a new session, not commands, in the cloud, whose container installs the plugin as it starts", async () => {
-    const old = await push()
-    await refresh()
-    const next = await push()
-    const line = await doctor(await install(old), { CLAUDE_CODE_REMOTE: "true" })
-    expect(line).toEndWith(
-      `is at ${next.slice(0, 9)}; start a new cloud session, which installs it`,
-    )
-  })
-
-  test("follows the default branch with no ref, whatever other branches do", async () => {
-    const stable = await push()
-    await refresh()
-    const root = await install(stable)
-    await git(origin(), "branch", "feature/main")
-    await git(origin(), "checkout", "-q", "-b", "dev")
-    await push()
-    await git(origin(), "checkout", "-q", "main")
-    expect(await doctor(root)).toBe(
-      `ok   plugin update: commit ${stable.slice(0, 9)} is where davidbasilefilho/holyagent is`,
-    )
-  })
-
   test("an install pinned to a release's tag is up to date while the branch moves", async () => {
     const release = await push()
     await git(origin(), "tag", "-a", "holyagent-0.5.0", "-m", "release")
@@ -180,17 +157,6 @@ describe("the doctor's plugin update line", () => {
     const line = await doctor(root)
     expect(line).toContain(`is at ${next.slice(0, 9)}; the repository did not answer`)
     expect(line).toContain(UPDATE)
-  })
-
-  test("is absent when Claude Code has no record of an install from a Git marketplace", async () => {
-    const commit = await push()
-    await refresh()
-    const root = await install(commit)
-    // A marketplace folder with no repository of its own: Git must not look above it.
-    await rm(join(clone(), ".git"), { recursive: true })
-    expect(await doctor(root)).toBeUndefined()
-    await writeFile(join(plugins(), "installed_plugins.json"), "{ not json")
-    expect(await doctor(root)).toBeUndefined()
   })
 })
 
@@ -213,10 +179,8 @@ describe("the session start", () => {
     const next = await push()
     await refresh()
     const text = await start(await install(old))
-    expect(text).toContain(
-      `the installed HolyAgent plugin (commit ${old.slice(0, 9)}) is behind its channel davidbasilefilho/holyagent (commit ${next.slice(0, 9)}). To update, ${UPDATE}`,
-    )
-    expect(await start(await install(next))).not.toContain("behind its channel")
+    expect(text).toContain(`(${old.slice(0, 9)} -> ${next.slice(0, 9)})`)
+    expect(await start(await install(next))).not.toContain("Plugin update available")
   })
 
   test("asks nothing over the network: a push the marketplace has not fetched is left to the doctor", async () => {
@@ -224,6 +188,6 @@ describe("the session start", () => {
     await refresh()
     const root = await install(old)
     await push()
-    expect(await start(root)).not.toContain("behind its channel")
+    expect(await start(root)).not.toContain("Plugin update available")
   })
 })

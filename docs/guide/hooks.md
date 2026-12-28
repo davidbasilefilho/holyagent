@@ -7,15 +7,16 @@ You do not set them up. They come with the plugin and need only [Bun](../install
 | Hook                                   | When it runs                                                  | What it does                                                  |
 | -------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`session-start`](#session-start)      | A session starts, resumes, is cleared or is compacted         | Tells the agent what work is open                             |
-| [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work that is still marked as running               |
-| [`agent-launch`](#agent-launch)        | After the `Agent` tool                                        | Records which agent took an Assignment                        |
+| [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work still marked as running and unsaved records   |
+| [`agent-launch`](#agent-launch)        | After the `Agent` tool, and T3 Code's `delegate_task`         | Records which agent took an Assignment                        |
 | [`workflow`](#workflow)                | Before the `Workflow` tool                                    | Skips the permission prompt for a script it has checked       |
-| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them at its start    |
+| [`push-check`](#push-check)            | Before a `git push`                                           | Shows the agent who may have the pull request in hand         |
+| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them, and the time   |
 | [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                | Remembers child sessions, so the stop reminder waits for them |
 
-No hook stands between a shell command and its run. They add context, record something or allow a checked workflow.
+Only `push-check` holds a shell command, once, so that the agent reads something first. In [a T3 Code thread that works as a specialist](t3-code.md#specialists-as-threads), some tools are held too. They add context, record something or allow a checked workflow.
 
-There is also a Git hook, [`commit-msg`](#commit-msg), that you can install yourself. `hooks/hooks.json` in the plugin has the exact registration of the six.
+There is also a Git hook, [`commit-msg`](#commit-msg), that you can install yourself. `hooks/hooks.json` in the plugin has the exact registration of the seven.
 
 ## When a hook fails
 
@@ -59,7 +60,7 @@ The hook only reads. It closes, parks and changes nothing, and starts no Git pro
 
 The root is HolyAgent's main agent, `holyagent` or `holyagent:holyagent`. It has its rules in its own prompt, so it gets only the status.
 
-Any other main agent, or a session that does not name one, first gets a line saying that it is the root and must read `agents/holyagent.md` in the plugin before acting. The status follows, and then a short block of rules. If that file cannot be read, the core of the rules is sent instead.
+Any other main agent, or a session that does not name one, first gets a line that sends it to `agents/holyagent.md` in the plugin before acting. The status follows. If that file cannot be read, the root's text itself is sent instead.
 
 Claude Code sends the agent's name (`agent_type`) only when you start it with `claude --agent <name>` ([hooks reference](https://code.claude.com/docs/en/hooks)). The reference does not say what happens when the plugin's `agent` setting picks the agent. A session without the name gets the line once more, which costs little.
 
@@ -67,15 +68,15 @@ Claude Code sends the agent's name (`agent_type`) only when you start it with `c
 
 The hook adds a line when one of these applies:
 
-- **Setup is incomplete or has open questions.** The line names what is missing and the `holyagent:setup` skill. Missing means that `ctx7` was not found or that your settings lack a required key. Project and local settings count, so `setup --scope project` or `--scope local` settles it for that folder. The questions are about telemetry, until you choose ([telemetry.md](telemetry.md#choosing-at-setup)), about the release channel, in a cloud session only, and about [how long to keep past conversations](usage.md#how-long-conversations-are-kept), on your own machine only. The check looks at a few small files and at your `PATH`. It starts no process, uses no network and changes nothing. In a cloud session the line also names the environment's setup script as the fix. `holyagent-cli setup status` finds the same things, and `includeGitInstructions` is not required ([usage.md](usage.md#opinionated-by-design)).
+- **Setup is incomplete or has open questions.** The line names what is missing. Missing means that `ctx7` was not found or that your settings lack a required key. Project and local settings count, so `setup --scope project` or `--scope local` settles it for that folder. The questions are about telemetry, until you choose ([telemetry.md](telemetry.md#choosing-at-setup)), about the release channel, in a cloud session only, and about [how long to keep past conversations](usage.md#how-long-conversations-are-kept), on your own machine only. The check looks at a few small files and at your `PATH`. It starts no process, uses no network and changes nothing. `holyagent-cli setup status` finds the same things, and `includeGitInstructions` is not required ([usage.md](usage.md#opinionated-by-design)).
 - **Your settings override the compaction window.** The line suggests `/autocompact auto all`, or `--compaction keep` to silence it.
-- **The project has no state mode and no Intent yet.** The line asks for the `holyagent:state-mode` skill and an Intent before the first commit, push, pull request or deploy. A question or a read needs neither. It asks for the skill also when you want earlier work continued, because a clone of one branch does not know what `origin` holds. The result of the first `intent create` carries a matching `notice`.
-- **Your clone knows a state branch on `origin`, and the project still has no state mode here.** The line names the branch and how to bring its Intents in, for a repository of yours. The hook looks only at what the clone already fetched.
+- **The project has no state mode and no Intent yet.** The line asks for the `holyagent:state-mode` skill before an Intent is created. The result of the first `intent create` carries a matching `notice`.
+- **Your clone knows a state branch on `origin`, and the project still has no state mode here.** The line names the branch and the `holyagent:state-mode` skill that adopts it. The hook looks only at what the clone already fetched.
 - **The mode is `branch`, and your clone has neither Intents nor the state branch.** The line names `holyagent-cli state sync`, which fetches the branch. The hook itself uses no network.
-- **The session resumed or was compacted with no Intent in use.** The line asks for the Intent if the work has a commit, push, pull request or deploy, because the summary keeps only part of it.
-- **The project still has only `.holyclaude/` or `.holycodex/` state.** The line names the folder and `holyagent-cli migrate`, to run with `--dry-run` first. A folder with nothing to convert is ignored. State means files under `intents/<folder>/` in `.holyclaude/`, or a path under a folder that does not start with a dot in `.holycodex/`.
+- **The session resumed or was compacted with no Intent in use.** The line names `holyagent-cli status`, for work that goes on.
+- **The project still has only `.holyclaude/` or `.holycodex/` state.** The line names `holyagent-cli migrate`, to run with `--dry-run` first. A folder with nothing to convert is ignored. State means files under `intents/<folder>/` in `.holyclaude/`, or a path under a folder that does not start with a dot in `.holycodex/`.
 
-With the Claude Code integration off, the setup line says only that. In a project with no `.holyagent` folder and no older state, the root gets nothing, and any other main agent gets the line about being the root and the rules.
+With the Claude Code integration off, there is no setup line. In a project with no `.holyagent` folder and no older state, the root gets nothing, and any other main agent gets the line that sends it to its rules.
 
 ### In a cloud session
 
@@ -94,14 +95,17 @@ It misses one case. After `git switch -c` in a clone that started on the assigne
 
 The whole text stays within 9,400 characters (`CONTEXT_BUDGET` in `packages/runtime/src/cli/sessioncontext.ts`). Claude Code cuts at 10,000 without saying so.
 
-When it does not fit, the list from other sessions shrinks first, to 5, 3, 1 and then 0 rows. Then the status shrinks: 10 rows of 200 characters, 5 of 120, 3 of 80, 1 of 60, then only counts. A `+N more` line says what was left out. An Intent's status gets twice the length of an objective.
+When it does not fit, the list from other sessions shrinks first, to 5, 3, 1 and then 0 rows. Then the status shrinks: 10 rows (200-character objectives, 1,200-character status), 5 (120, 800), 3 (80, 600), 1 (60, 400), then only counts. The active Intent is placed first so slicing keeps it and its status ahead of other Intents. A `+N more` line says what was left out.
 
-Requirements stay whole for as long as the status can still shrink. After that, the first ones that fit are kept, with a `+N more requirements` line that names `holyagent-cli intent show`. A test keeps at least 1,000 characters free for the status in the worst case.
+Requirements stay whole while the status shrinks. When the active Intent has a status, requirements trim (keeping the first ones that fit, with a `+N more requirements` line that names `holyagent-cli intent show`) before the active Intent drops to counts only; without one, they trim after the status reaches counts only. A test keeps at least 1,000 characters free for the status in the worst case.
 
 ### On other agents
 
 - **Pi** gets the same context at the start of a session and after a compaction, with the same limit ([pi/extensions.md](../pi/extensions.md#the-extension-entry)). It leaves out the cloud identity steps and the setup line, which are about Claude Code.
 - **Codex** has no such hook, so the root asks for the status itself ([Codex hooks](#codex-hooks)).
+- **The Antigravity CLI** has a small one of its own, `holyagent-cli hook agy-session-start`. It sends the conversation to the root's file and carries no status, so there too the root asks for it. Two more act only in [a T3 Code thread that works as a specialist](t3-code.md#specialists-as-threads).
+
+In a T3 Code thread, Claude Code and the Antigravity CLI also get [the T3 Code rules](t3-code.md). A thread the root opened for an Assignment gets the rules of its specialist instead, with no status. There `root-rules` refuses the tools a specialist does not use, and `stop-reminder` saves the last message as the report.
 
 ### What it writes
 
@@ -111,7 +115,11 @@ For each session, the hook writes two small marker files outside your project. O
 
 An agent can stop while a specialist's work is still marked as running. When the main agent stops and nothing is running, this hook lists the Assignments of this session that are still Running. It asks the root to check each agent: wait for one that still works, or close the Assignment of one that is gone as `interrupted`.
 
-It never asks you anything, and it lists only Running work. Open Intents, Ready Assignments and finished ones waiting for acceptance are in the status at the next start. A reminder costs one more turn of the model. A stop with nothing Running costs none.
+In `branch` mode it also notices records that are on your machine only, because an agent forgot to send them or is holding them back. When the session used a record and the state branch has commits that no branch of `origin` has, it tells the root to run `holyagent-cli state sync`, at most every 30 minutes.
+
+It also counts the messages you sent after the session last changed its Intent. A request sent in the middle of the work can be carried out and then lost when the conversation ends, so the hook asks the root to record what a later session needs from them, at most every 30 minutes. It reads the times in the conversation's own file and copies no text. This part works in Claude Code only.
+
+It never asks you anything, and of the work it lists only what is Running. Open Intents, Ready Assignments and finished ones waiting for acceptance are in the status at the next start. A reminder costs one more turn of the model. A stop with nothing Running, nothing to record and nothing to send costs none.
 
 ### When it speaks
 
@@ -148,7 +156,7 @@ holyagent-cli intent resume [id]
 
 Its Running Assignments then stay out of the reminder until you resume it. `intent show`, `intent list` and `status` show that it is parked. Closing the Intent removes the park.
 
-Snoozing and parking are refused without `--user-answer`, your own words. The command cannot check that you said them. It saves the answer in the record, so anyone can read later what was approved.
+Snoozing and parking are refused without `--user-answer`, which says what you answered. The command cannot check that you did. It saves that in the record, told and not quoted, so anyone can read later what was approved.
 
 ### Child cloud sessions
 
@@ -184,7 +192,7 @@ Files of a session that nobody has written for 30 days are removed.
 
 When the root starts a specialist with the `Agent` tool and a prompt from `assignment dispatch`, this hook records which agent took the Assignment. It does what `assignment record <id> --agent <agentId>` does, and adds a line that says so. A launch with any other prompt gets no output.
 
-It records what really ran: the tier and kind of the agent, the model of that tier (sonnet for a light agent, opus for a default or heavy one) and the effort passed, or the tier's default: `low` for a light or default agent, `high` for a heavy one.
+It records what really ran: the tier and kind of the agent, the model of that tier (sonnet for a light agent, opus for a default or heavy one) and the effort passed, or the tier's default: `low` for a light or default agent, `medium` for a heavy one.
 
 - **The kind must match.** A writer Assignment may start as `light-writer`, `default-writer` or `heavy-writer`, but never as a reader. The name can have the `holyagent:` prefix or not. A mismatch records nothing and tells the root to dispatch again with the agent that was printed.
 - **A stronger tier needs a reason.** If the agent is above the tier that `dispatch` printed and `assignment raise <id> --reason <text>` gave no reason, the line says that too. The launch still stands.
@@ -268,6 +276,20 @@ The same check guards `SubagentWorkflow` scripts, with some differences. The age
 
 None of these apply in Claude Code ([pi/extensions.md](../pi/extensions.md)).
 
+## `push-check`
+
+Someone may have taken your pull request on: a maintainer put a label on it, wrote a comment or set it to merge. A new commit at that moment can throw it out of their queue. The agent has a rule to look before each push, and this hook makes sure that it does.
+
+Before a `git push` from a branch with an open pull request on GitHub, the hook reads that pull request with `gh`. It stops the push and lists what it found, when there is one of these:
+
+- a label, whatever its name;
+- the pull request is set to merge by itself;
+- a comment by another person of the project (its owner, a member or a collaborator), the last three at most.
+
+The agent then decides. If someone has the pull request in hand, it keeps the change on your computer and tells you. If not, it runs the same push again, and that one goes through. The hook stops a push once per session for the same facts, and again only when something new appears.
+
+It says nothing for any other command, for a branch with no open pull request, on another forge, or when `gh` is missing or takes more than 8 seconds. The push then goes on as it would without the hook. A script that pushes from inside is not seen, because the hook reads only the command itself.
+
 ## `root-rules`
 
 A cloud session can start before the plugin's hooks have joined. The agent then works without HolyAgent's rules. This hook delivers them late, once per session, at the first moment it can.
@@ -276,14 +298,14 @@ In one measured session the hooks were ready only after 47 seconds (`hooks_init_
 
 On your computer the hooks join before the first prompt, so the hook runs only when you send one. In a cloud session it also runs before a tool. Twelve tools that only read, search or keep the task list do not start it: `Read`, `Grep`, `Glob`, `LSP`, `ToolSearch`, `WebFetch`, `WebSearch`, `TodoWrite`, `TaskCreate`, `TaskGet`, `TaskList` and `TaskUpdate`. The rules still arrive before anything changes your project. A session that uses only those twelve gets them with your next prompt.
 
-The text is the line about being the root, the core of the rules, the cloud identity steps in a cloud session, and the closing rules. The root does not need it, and neither do specialists, so they get nothing. The same goes for a session without a usable id.
+The text is the line that sends the agent to the root's file, and the cloud identity steps in a cloud session. The root does not need it, and neither do specialists, so they get nothing. The same goes for a session without a usable id.
 
 ### When the plugin is updated
 
 A session keeps the plugin it started with, even after an update. When you send a prompt and another copy is installed, the hook adds one line and asks the agent to tell you:
 
 ```text
-holyagent: this session runs HolyAgent <old>, but <new> is installed. The session still follows the <old> instructions; restart it to load <new>.
+Installed HolyAgent changed (<old> -> <new>). Tell the person in one sentence; this session keeps the previous version until restarted.
 ```
 
 Two builds of one version, as on the `dev` branch, are told apart by their commits: `0.5.1 (69377b4935c9)` and `0.5.1 (dea61617f012)`. You hear it once for each update. The root gets this line too.
@@ -293,6 +315,16 @@ Claude Code installs each copy in its own folder, `<claude>/plugins/cache/<marke
 The check takes about 0.2 ms, next to about 50 ms to start Bun. It uses no network and no Git.
 
 **On Pi**, the extension compares its version with the `package.json` of its own folder and shows you the same text as a notice ([pi/extensions.md](../pi/extensions.md#the-extension-entry)). **On Codex** there is no notice.
+
+### When you come back after a while
+
+Claude Code does not tell the agent how long you were away. When your message comes five minutes or more after the agent's last reply, the hook says so, because a check, a file or another session may have moved on since:
+
+```text
+Now 2026-12-27 14:33 (UTC-03:00) (3 hours 5 minutes since last reply).
+```
+
+The time is the one on the machine that runs Claude Code, which in a cloud session is usually UTC. The last reply comes from the end of the session's own transcript, so nothing is stored. The root gets this line too, and a shorter pause adds nothing.
 
 ### Details for maintainers
 
@@ -345,6 +377,8 @@ A hook runs in your project folder, where Bun would normally load `.env` and `bu
 
 Most hooks use `hook.js`. The ones that run often have a small script of their own, so they start faster: `root-rules.js`, `cloud-gate.js` and `workflow-hook.js`. Each answers exactly as `holyagent hook <name>` does. The full CLI, `scripts/holyagent.js`, is for `setup`, `doctor` and `hook commit-msg`.
 
+These scripts, the CLI included, start several times faster from a build made ahead of time. HolyAgent downloads it once, about 10 MB from its GitHub releases, in the background of a session. It is used when it was made for your system and for exactly your version of Bun, and otherwise the same scripts run as JavaScript with the same answers. `HOLYAGENT_AOT=off` [turns it off](../maintain/aot-builds.md#turn-it-off). [How that works](../maintain/aot-builds.md).
+
 This is Claude Code's exec form ([hooks reference](https://code.claude.com/docs/en/hooks), "Exec form and shell form"). A hook with `args` starts as a program, with each argument passed as it is, so a folder with spaces needs no quotes. `${CLAUDE_PLUGIN_ROOT}` is filled in for you ([manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)). On Windows the command must be a real `.exe`, not a `.cmd` or `.bat`, and `bun.exe` is one.
 
 ### Where the code is
@@ -352,7 +386,7 @@ This is Claude Code's exec form ([hooks reference](https://code.claude.com/docs/
 The hooks are in `packages/runtime/src/cli`:
 
 - `hook.ts` has `session-start`, `agent-launch`, `cloud-child`, `stop-reminder` and `commit-msg`. `sessioncontext.ts` fits the text of `session-start` into its limit, and `agent-launch.ts` records a launch, for Pi too.
-- `root-rules-hook.ts` and `workflow-hook.ts` have the other two. The scripts that start them are the `-main.ts` files beside them.
+- `root-rules-hook.ts`, `push-hook.ts` and `workflow-hook.ts` have the other three. The scripts that start them are the `-main.ts` files beside them.
 - `hook-main.ts` is the start of `hook.js`.
 
 The setup line is found by `packages/runtime/src/setup/gaps.ts` and worded in `packages/core/src/setup/check.ts`. The cloud setup line is in `packages/core/src/setup/cloud-run.ts`, and the state mode line in `packages/runtime/src/hooks/state-mode-notice.ts`.

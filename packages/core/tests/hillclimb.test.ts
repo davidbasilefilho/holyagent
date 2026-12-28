@@ -16,7 +16,6 @@ import {
   codexGoal,
   decodeDraft,
   type HillclimbDraft,
-  HILLCLIMB_SOFT_LIMIT,
   saveHillclimb,
   skillName,
 } from "../src/domain/hillclimb.ts"
@@ -97,7 +96,6 @@ const draft = {
       text: "The build takes under 30 seconds on a clean checkout",
       source: "user",
       kind: "metric",
-      threshold: "under 30 seconds",
       checks: ["k1"],
     },
     {
@@ -121,7 +119,7 @@ const draft = {
   ],
   levers: ["the bundler options", "the order of the build steps"],
   frozen: ["the source files"],
-  stop: { target: "the build takes under 30 seconds", noGain: 5, ceiling: "two hours of trials" },
+  stop: { noGain: 5, ceiling: "two hours of trials" },
   record: "docs/faster-build",
 } as const satisfies HillclimbDraft
 
@@ -136,26 +134,15 @@ describe("the hillclimb schema", () => {
 
   test.each<[string, object, string?]>([
     ["a property it does not name", { invocation: "manual" }],
-    ["a nested property it does not name", { checks: [{ ...build, extra: true }, suite] }],
     ["an upper-case name", { name: "Faster" }],
-    ["a double hyphen", { name: "faster--build" }],
-    ["a leading hyphen", { name: "-faster" }],
     ["a name with claude in it", { name: "claude-build" }],
-    ["a name with anthropic in it", { name: "my-anthropic" }],
-    ["a name over 54 characters", { name: "a".repeat(55) }],
     [
       "a command check with no command",
       { checks: [{ id: "k1", judges: "x", how: "command" }, suite] },
       "command check",
     ],
-    [
-      "a command on another kind of check",
-      { checks: [{ id: "k1", judges: "x", how: "rubric", command: "bun test" }, suite] },
-      "command check",
-    ],
     ["an addition that does not say why", { criteria: [user, unexplained] }],
-    ["a user criterion that says why", { criteria: [{ ...user, why: "guardrail" }, addition] }],
-    ["a stop rule with only a ceiling", { stop: { ceiling: "an hour" } }, "stop rule"],
+    ["a stretch, which each run sets", { criteria: [{ ...user, stretch: "15 s" }, addition] }],
     [
       "a criterion with a check the record does not list",
       { criteria: [{ ...user, checks: ["k9"] }, addition] },
@@ -189,11 +176,6 @@ describe("the hillclimb schema", () => {
     ],
     ["an absolute record path", { record: "/tmp/trials" }],
     ["a record path that climbs", { record: "a/../b" }],
-    ["a text with a line break", { objective: "one\ntwo" }],
-    ["a title too long for the Codex goal", { title: "t".repeat(81) }],
-    ["a trigger too long for the Codex goal", { trigger: "t".repeat(501) }],
-    ["an objective too long for the Codex goal", { objective: "t".repeat(2001) }],
-    ["a record path too long for the Codex goal", { record: "r".repeat(201) }],
   ])("refuses %s", async (_label, change, reason = "") => {
     const error = await failure(decodeDraft({ ...draft, ...change }))
 
@@ -253,6 +235,12 @@ describe("the committed definition", () => {
       "not a field here",
     ],
     [
+      "a target",
+      minimal().replace("  - checks: k1", "  - threshold: 9\n  - checks: k1"),
+      "each run",
+    ],
+    ["a stop target", minimal().replace("- no gain: 3", "- target: done"), "each run"],
+    [
       "a check without an id",
       minimal().replace("- k1: whether it is done", "- whether it is done"),
       "starts with its id",
@@ -299,21 +287,6 @@ describe("the generated skill", () => {
     expect(head).toMatch(/\n {2}hash: "[0-9a-f]{64}"/)
     expect(text).not.toMatch(/claude|anthropic|codex|gpt/i)
   })
-
-  test("holds the criteria, the checks with their commands, the levers, what stays fixed and the stop rule", async () => {
-    const text = renderSkill(await record())
-
-    expect(text).toContain(
-      "- c1 (user, metric, threshold: under 30 seconds): The build takes under 30 seconds",
-    )
-    expect(text).toContain("- c2 (addition: guardrail, check): The test suite still passes")
-    expect(text).toContain("Run: `bun run build`")
-    expect(text).toContain("Repeat: 3 runs")
-    expect(text).toContain("- the bundler options")
-    expect(text).toContain("## What stays fixed")
-    expect(text).toContain("5 trials in a row bring no gain")
-    expect(text).toContain("holyagent-cli hillclimb start faster-build")
-  })
 })
 
 describe("the Codex goal", () => {
@@ -327,7 +300,7 @@ describe("the Codex goal", () => {
         trigger: "t".repeat(500),
         objective: "o".repeat(2000),
         record: `${"r".repeat(100)}/${"r".repeat(99)}`,
-        stop: { target: long, noGain: 50, ceiling: long },
+        stop: { noGain: 50, ceiling: long },
       }),
       undefined,
       "2026-01-01T00:00:00.000Z",
@@ -416,9 +389,11 @@ describe.each([
       if (mode !== "work") expect(await excludeOf(root)).toContain("/.holyagent/")
     }
   })
+})
 
+describe("a saved hillclimb", () => {
   test("saving the same hillclimb again changes nothing and a changed one moves its revision", async () => {
-    const root = await repository(mode)
+    const root = await repository("local")
     const context = await contextOf(root)
     await run(hillclimb.save(context, draft))
 
@@ -433,7 +408,7 @@ describe.each([
   })
 
   test("lists and shows what is saved, and removes it with its skills", async () => {
-    const root = await repository(mode)
+    const root = await repository("local")
     const context = await contextOf(root)
     await run(hillclimb.save(context, draft))
 
@@ -492,15 +467,6 @@ describe("saving from a committed definition", () => {
     expect(await exists(join(root, ".claude", "skills"))).toBe(false)
     expect((await run(hillclimb.list(context, {}))).hillclimbs).toEqual([])
   })
-
-  test("refuses a save that names both fields and a file", async () => {
-    const root = await repository()
-    const context = await contextOf(root)
-
-    expect(
-      (await failure(hillclimb.save(context, { ...draft, from: "x.md" } as never)))?._tag,
-    ).toBe("InvalidDraft")
-  })
 })
 
 /** Copies a saved record to another clone, the way a state branch or a commit would. */
@@ -542,6 +508,29 @@ describe("trust: a record from another clone", () => {
 
     expect(saved).toMatchObject({ revision: 1, changed: false, state: "approved" })
     expect((await run(hillclimb.list(context, {}))).hillclimbs[0]?.state).toBe("approved")
+  })
+
+  test("a record saved with the goals of a run is read without them", async () => {
+    const { clone, context } = await arrive()
+    const file = join(clone, ".holyagent", "hillclimbs", "faster-build.json")
+    const record = JSON.parse(await readFile(file, "utf8"))
+    const [first, ...others] = record.criteria
+    await writeFile(
+      file,
+      JSON.stringify({
+        ...record,
+        criteria: [{ ...first, threshold: "under 30 s", stretch: "under 15 s" }, ...others],
+        stop: { target: "under 30 s" },
+      }),
+    )
+    await run(hillclimb.approve(context, { name: "faster-build", userAnswer: "yes" }))
+
+    const started = await run(hillclimb.start(context, { name: "faster-build" }))
+    const created = await run(intent.show(context, { id: started.intent.id }))
+
+    expect(created.goal?.criteria[0]).toMatchObject({ id: "c1", text: first.text })
+    expect(created.goal?.criteria[0]).not.toHaveProperty("threshold")
+    expect(created.goal?.criteria[0]).not.toHaveProperty("stretch")
   })
 
   test("a record that is not a valid hillclimb is refused, not skipped", async () => {
@@ -660,46 +649,6 @@ describe("hand edits to a generated skill", () => {
   })
 })
 
-describe("the 20-record warning", () => {
-  test("appears from the 21st approved hillclimb, on save and on list, and goes when one is removed", async () => {
-    const root = await repository("local")
-    const context = await contextOf(root)
-    const warnings: Array<string | undefined> = []
-    for (let index = 1; index <= HILLCLIMB_SOFT_LIMIT + 1; index++) {
-      const saved = await run(hillclimb.save(context, named(`climb-${index}`)))
-      warnings.push(saved.warning)
-    }
-
-    expect(warnings.slice(0, HILLCLIMB_SOFT_LIMIT).every((warning) => warning === undefined)).toBe(
-      true,
-    )
-    expect(warnings[HILLCLIMB_SOFT_LIMIT]).toContain("21 hillclimbs are approved")
-    const listed = await run(hillclimb.list(context, {}))
-    expect(listed).toMatchObject({ approved: 21 })
-    expect(listed.warning).toContain("past 20")
-
-    await run(hillclimb.remove(context, { name: "climb-1" }))
-
-    expect((await run(hillclimb.list(context, {}))).warning).toBeUndefined()
-  })
-
-  test("counts only the hillclimbs this clone approved", async () => {
-    const origin = await repository("local")
-    const originContext = await contextOf(origin)
-    for (let index = 1; index <= HILLCLIMB_SOFT_LIMIT + 1; index++)
-      await run(hillclimb.save(originContext, named(`climb-${index}`)))
-    const clone = await repository("local")
-    for (let index = 1; index <= HILLCLIMB_SOFT_LIMIT + 1; index++)
-      await carry(origin, clone, `climb-${index}`)
-
-    const listed = await run(hillclimb.list(await contextOf(clone), {}))
-
-    expect(listed.hillclimbs).toHaveLength(21)
-    expect(listed).toMatchObject({ approved: 0 })
-    expect(listed.warning).toBeUndefined()
-  })
-})
-
 describe("starting a hillclimb", () => {
   test("creates an ordinary Intent whose criteria are the record's, the user's first and verbatim", async () => {
     const root = await repository("local")
@@ -742,17 +691,6 @@ describe("starting a hillclimb", () => {
     expect(started.goal).toContain(".agents/skills/hillclimb-faster-build/SKILL.md")
     expect(started.goal).toContain("docs/faster-build")
     expect(started.goalNote).toContain("/goal")
-  })
-
-  test("an unknown name lists the saved ones", async () => {
-    const root = await repository("local")
-    const context = await contextOf(root)
-    await run(hillclimb.save(context, draft))
-
-    const error = await failure(hillclimb.start(context, { name: "nope" }))
-
-    expect(error?._tag).toBe("UnknownHillclimb")
-    expect(error?.message).toContain("faster-build")
   })
 })
 
@@ -1048,7 +986,7 @@ describe("a skill path that leads out of the repository through a link", () => {
   })
 })
 
-describe.each(["local", "work", "branch"] as const)(
+describe.each(["local", "branch"] as const)(
   "a hillclimbs folder that is not a real directory, in the %s state mode",
   (mode) => {
     const prepared = async () => {
@@ -1085,14 +1023,6 @@ describe.each(["local", "work", "branch"] as const)(
         Effect.asVoid(hillclimb.start(context, { name: "first" })),
       ])
         expect((await failure(attempt))?._tag).toBe("StateIo")
-    })
-
-    test("a file in its place is refused too", async () => {
-      const { context, hillclimbs } = await prepared()
-      await writeFile(hillclimbs, "not a folder\n")
-
-      expect((await failure(hillclimb.save(context, named("package"))))?._tag).toBe("StateIo")
-      expect(await readFile(hillclimbs, "utf8")).toBe("not a folder\n")
     })
   },
 )

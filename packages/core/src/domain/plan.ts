@@ -165,6 +165,8 @@ export const recommend = (
     action: "subagent",
     assignmentIds: chosen.map((row) => row.id),
     reason:
-      chosen.length > 1 ? wordsFor(config.host).workflowsUnavailable : "one Assignment can start",
+      chosen.length > 1
+        ? (config.words ?? wordsFor(config.host)).workflowsUnavailable
+        : "one Assignment can start",
   }
 }

@@ -27,7 +27,12 @@ import {
 } from "./settings.ts"
 import { Shell } from "./shell.ts"
 import { asStep, installCtx7 } from "./steps.ts"
-import { checkT3Prerequisites, checkT3Settings, t3SettingsFile } from "./t3-settings.ts"
+import {
+  checkChosenT3Settings,
+  checkT3Prerequisites,
+  checkT3Settings,
+  t3SettingsFile,
+} from "./t3-settings.ts"
 
 const FIX = "run /holyagent:setup, or `holyagent doctor --fix`"
 
@@ -161,8 +166,8 @@ const checks = (env: Env, target: ClaudeTarget | undefined, channel: string | un
  * steps behind a failing check run first, their lines come before the checks, and the checks then
  * run again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once
  * and name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
- * session the plugin entries are required only for a saved `dev` or exact-version channel (see
- * `cloudPluginDefaults`), and a failing user settings or ctx7 line names the environment setup
+ * session the plugin entries are required only for a saved `next`, `dev` or exact-version channel
+ * (see `cloudPluginDefaults`), and a failing user settings or ctx7 line names the environment setup
  * script that fixes it from the next new session ({@link cloudFix}); `--fix` still repairs the
  * files, which a running session does not reread. An integration that is off (`claude.enable`,
  * `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included (Claude Code's
@@ -244,6 +249,8 @@ export const doctor = Effect.fn("doctor")(function* (
     ]
     return { lines, ok: lines.every(doctorLineOk) } satisfies Report
   }
+  // Where Pi is used, its own line above covers the same file.
+  const t3Choice = cloud || (piOn && piUsed) ? [] : yield* checkChosenT3Settings(env)
   // With Claude Code off nothing of its settings is read, checked or fixed: bun and ctx7, which
   // every integration uses, are all that is left of its checks.
   const located = claudeOn
@@ -259,7 +266,7 @@ export const doctor = Effect.fn("doctor")(function* (
       Effect.succeed(fail("settings", located.message)),
     ])
     return {
-      lines: [...lines, ...pi, ...offLines],
+      lines: [...lines, ...pi, ...t3Choice, ...offLines],
       ok: false,
     } satisfies Report
   }
@@ -295,6 +302,7 @@ export const doctor = Effect.fn("doctor")(function* (
   const lines = noted([
     ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, target, channel))]),
     ...pi,
+    ...t3Choice,
     ...offLines,
   ])
   return { lines, ok: lines.every(doctorLineOk) } satisfies Report

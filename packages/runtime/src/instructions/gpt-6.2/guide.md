@@ -1,6 +1,6 @@
 # Prompting guide: GPT-6.2
 
-Translate the shared `requirements/` into this family's instructions. This set applies to GPT-6.2 Sol and Astra and to GPT-6.3 Astra, which has no text of its own and has its own [GPT-6.3 guide](../gpt-6.3/guide.md). The [GPT-6 guide](../gpt-6/guide.md) covers GPT-6 and GPT-6.1. Keep the requirements and host contracts ahead of the guidance here.
+This guide applies to GPT-6.2 Sol and Astra and to GPT-6.3 Astra, which has its own [GPT-6.3 guide](../gpt-6.3/guide.md). The [GPT-6 guide](../gpt-6/guide.md) covers GPT-6 and GPT-6.1. Keep the host contracts ahead of the guidance here.
 
 ## OpenAI sources
 
@@ -20,9 +20,10 @@ Translate the shared `requirements/` into this family's instructions. This set a
 7. **Keep repository and skill context lean** (C1, “Keep your `AGENTS.md` lean”). Give conventions that code, tests and docs cannot supply. Load task-specific sections when relevant. On shared machines, bound concurrent resource-heavy jobs and stop only the background jobs you started, following the project's ownership and handoff rules.
 8. **Remove broad instructions one at a time** (A1, “Prompting best practices”). When shrinking a family's text, start from the existing text, drop one broad instruction about formatting, coding style or frontend design, run the same tasks at the settings used in production, and keep what the evidence shows the model needs, together with the conventions, design requirements and output formats the project relies on.
 9. **Write the habit, not the limit or the worry** (inference from A2, “Writing style”, which says to revisit “be concise” lines, and from item 5). Phrase a size limit as the reader and shape wanted, and a conflict-avoidance rule or a repeated warning as the step to take at the point of action, once. Most rules carry no such risk and stay plain. The maintainer observed that a model told to stay under a limit, or to avoid conflicts, rehearses the worry while it works; no OpenAI page says so.
+10. **Say what a rule is for** (HolyAgent's own rule). Never give the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it.
 
 ## Integration notes
 
 OpenAI documented Responses API changes in A2, “What's new”: prefix edits and certain request changes can discard prior reasoning, and top-level `instructions` are positioned after `input` on GPT-6.2. When directly integrating the documented API, keep reusable developer instructions in the stable input prefix and use the top-level field for request-specific instructions. These are API behaviors, not prompt instructions or proof that a Codex OAuth, Pi or T3 path exposes the same knobs. Verify host capabilities before changing transport or caching behavior.
 
-Use host tools by their function without assuming a particular API feature. Keep approval, ownership, evidence and state rules from `requirements/`; the OpenAI examples do not override them.
+Use host tools by their function without assuming a particular API feature. Keep the approval, ownership, evidence and state rules of the shared text; the OpenAI examples do not override them.

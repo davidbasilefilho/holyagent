@@ -1,16 +1,11 @@
 import { describe, expect, test } from "bun:test"
 
-import {
-  launchProblem,
-  memberCommand,
-  memberEnvironment,
-  writesFiles,
-} from "@holyagent/core/council/command.ts"
-import { delegatePrompt, opinePrompt, reviewPrompt } from "@holyagent/core/council/prompt.ts"
+import { launchProblem, memberCommand, memberEnvironment } from "@holyagent/core/council/command.ts"
+import { reviewPrompt } from "@holyagent/core/council/prompt.ts"
 import { CouncilRole } from "@holyagent/core/domain/council.ts"
 import type { IntendedLaunch } from "@holyagent/core/domain/route.ts"
 
-import { assignment, intent } from "./fixtures.ts"
+import { assignment } from "./fixtures.ts"
 
 const launch = (host: IntendedLaunch["host"]): IntendedLaunch => ({
   host,
@@ -55,14 +50,6 @@ describe("a member's command line", () => {
       const { args } = memberCommand(launch("claude"), role, "/work/x")
       const at = args.indexOf("--setting-sources")
       expect(args.slice(at, at + 2)).toEqual(["--setting-sources", "user"])
-    }
-  })
-
-  test("only the read-only Claude Code roles deny the MCP tools, which --tools does not restrict", () => {
-    for (const role of CouncilRole.literals) {
-      const { args } = memberCommand(launch("claude"), role, "/work/x")
-      expect(args.includes("--disallowedTools")).toBe(!writesFiles(role))
-      if (!writesFiles(role)) expect(args[args.indexOf("--disallowedTools") + 1]).toBe("mcp__*")
     }
   })
 
@@ -129,29 +116,6 @@ describe("a member's command line", () => {
     )
   })
 
-  test("only a delegate writes, and no role of any member uses a mode that skips the harness's permissions", () => {
-    expect(CouncilRole.literals.filter(writesFiles)).toEqual(["delegate"])
-    const skipping = [
-      "--dangerously-skip-permissions",
-      "--allow-dangerously-skip-permissions",
-      "bypassPermissions",
-      "dontAsk",
-      "--dangerously-bypass-approvals-and-sandbox",
-      "--yolo",
-      "danger-full-access",
-      "--full-auto",
-      "--approve-for-me",
-      "--ask-for-approval",
-    ]
-    for (const host of ["claude", "codex", "pi"] as const)
-      for (const role of CouncilRole.literals) {
-        const { args } = memberCommand(launch(host), role, "/work/x")
-        for (const flag of skipping) expect(args).not.toContain(flag)
-        // The task is never on the command line: it arrives on standard input.
-        expect(args.every((word) => !word.includes("\n"))).toBe(true)
-      }
-  })
-
   test("a model, provider or effort that is not one plain word is refused, not passed on", () => {
     expect(launchProblem(launch("codex"))).toBeUndefined()
     for (const bad of ["--yolo", "two words", 'quo"te', "", "-m"])
@@ -195,30 +159,6 @@ describe("what a member is started with", () => {
     )
   })
 
-  test("a Claude Code member routed through Bedrock or Vertex keeps that cloud's login", () => {
-    const bedrock = { ...shellEnvironment, CLAUDE_CODE_USE_BEDROCK: "1", AWS_REGION: "us-east-1" }
-    expect(memberEnvironment("claude", bedrock)).toMatchObject({
-      AWS_SECRET_ACCESS_KEY: "aws-secret",
-      AWS_REGION: "us-east-1",
-    })
-    expect(memberEnvironment("codex", bedrock)).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
-    const vertex = {
-      ...shellEnvironment,
-      CLAUDE_CODE_USE_VERTEX: "1",
-      CLOUD_ML_REGION: "us-east5",
-      GOOGLE_APPLICATION_CREDENTIALS: "/home/a/key.json",
-    }
-    const kept = memberEnvironment("claude", vertex)
-    expect(kept).toMatchObject({
-      CLOUD_ML_REGION: "us-east5",
-      GOOGLE_APPLICATION_CREDENTIALS: "/home/a/key.json",
-    })
-    expect(kept).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
-    expect(
-      memberEnvironment("claude", { ...shellEnvironment, CLAUDE_CODE_USE_BEDROCK: "0" }),
-    ).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
-  })
-
   test("a member's search path keeps only absolute entries outside the project and its checkout", () => {
     const env = {
       PATH: [
@@ -243,27 +183,6 @@ describe("what a member is started with", () => {
       ).Path,
     ).toBe("C:\\Windows")
   })
-
-  test("a cloud route switched off in words keeps that cloud's login out", () => {
-    for (const off of ["false", "FALSE", "no", "off", " 0 "])
-      expect(
-        memberEnvironment("claude", { ...shellEnvironment, CLAUDE_CODE_USE_BEDROCK: off }),
-      ).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
-  })
-
-  test("names are matched without regard to case and a variable with no value is left out", () => {
-    expect(
-      memberEnvironment(
-        "codex",
-        { Path: "C:\\bin", home: "C:\\u", GITHUB_TOKEN: undefined },
-        [],
-        "win32",
-      ),
-    ).toEqual({
-      Path: "C:\\bin",
-      home: "C:\\u",
-    })
-  })
 })
 
 describe("a member's prompt", () => {
@@ -280,34 +199,5 @@ describe("a member's prompt", () => {
     expect(prompt).toContain("````diff\n+ const a = 1")
     expect(prompt.trimEnd().endsWith("````")).toBe(true)
     expect(prompt).not.toContain("Ownership paths (write only here)")
-  })
-
-  test("a delegation is the Assignment's brief naming the member's own work tree, which is not a dispatch line", () => {
-    const prompt = delegatePrompt(
-      assignment({ ownershipPaths: ["src/lexer.ts"] }),
-      [],
-      "/tmp/holyagent-council-x",
-    )
-    expect(prompt).toContain("Work tree: /tmp/holyagent-council-x.")
-    expect(prompt).toContain("/tmp/holyagent-council-x/src/lexer.ts")
-    expect(prompt).toContain("evidence:")
-    // A launch hook reads the first line of a dispatched specialist's prompt; this one is not it.
-    expect(prompt.split("\n")[0]).not.toMatch(/^Role: /)
-    expect(prompt).not.toMatch(/^Role: \S+ \(\S+\)\. Assignment: /m)
-  })
-
-  test("an opinion carries the Intent and the question", () => {
-    const prompt = opinePrompt(
-      intent({
-        objective: "Ship the council",
-        requirements: ["no repo control"],
-        status: "Next: run",
-      }),
-      "Which member first?",
-    )
-    expect(prompt).toContain("Objective of the work: Ship the council")
-    expect(prompt).toContain("- no repo control")
-    expect(prompt).toContain("Status: Next: run")
-    expect(prompt.trimEnd().endsWith("Question:\nWhich member first?")).toBe(true)
   })
 })

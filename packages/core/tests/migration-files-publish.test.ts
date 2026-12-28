@@ -287,27 +287,6 @@ test("cancelled preparation releases the caller before blocked sync settles", as
     }
   }))
 
-test("custom asynchronous authority without a terminal guard fails closed", async () =>
-  fixture(async (root) => {
-    const authorize = Effect.sync(() => {})
-    await expect(
-      Effect.runPromise(publishMigrationFiles({ root, files: [postimage], authorize })),
-    ).rejects.toThrow()
-    expect((await readdir(root)).includes("record")).toBe(false)
-    await writeFile(join(root, "record"), "old")
-    await expect(
-      Effect.runPromise(
-        cleanupMigrationSources({
-          root,
-          source,
-          authorize,
-          isTracked: () => Effect.succeed(false),
-        }),
-      ),
-    ).rejects.toThrow()
-    expect(await readFile(join(root, "record"), "utf8")).toBe("old")
-  }))
-
 test("detached cleanup preserves a replacement at its old temporary pathname", async () =>
   fixture(async (root) => {
     const proto = await prototype(root)

@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { loadProject } from "@holyagent/core/state/store.ts"
-import { commitState } from "@holyagent/core/state/tree.ts"
 import { Effect } from "effect"
 
 import {
@@ -20,7 +18,7 @@ import {
   touched,
   useStateRepos,
 } from "./state-branch-fixture.ts"
-import { GIT_ENV, put, sh, toon } from "./vcs-fixtures.ts"
+import { fakeGitHub, put, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 useStateRepos()
 
@@ -81,24 +79,43 @@ describe("the state branch", () => {
     expect(listed.intents.every((row) => !row.inUse)).toBe(true)
   })
 
-  test("a worktree with no choice of its own uses the one shared choice an older version kept", async () => {
-    const { dir, intent: first } = await stated.create()
+  test("a session keeps the Intent it chose in a worktree that made no choice", async () => {
+    const { dir } = await seeded.create()
+    const first = await createIntent(dir, "Ship the parser")
     await createIntent(dir, "Ship the printer")
     const idle = await linkedTree(dir, "idle")
-    const legacy = join(await stateTree(dir), ".holyagent", "local", "active-intent.json")
-    await writeFile(legacy, JSON.stringify({ intentId: first }))
+    const as = (session: string, where: string, argv: ReadonlyArray<string>) =>
+      vcs(where, argv, fakeGitHub().layer, undefined, { CLAUDE_CODE_SESSION_ID: session })
 
-    const shown = toon(await holy(idle, ["intent", "show"]))
+    toon(await as("session-a", dir, ["intent", "use", first]))
 
-    expect(String(shown.id)).toBe(first)
+    expect(toon(await as("session-a", idle, ["intent", "show"])).id).toBe(first)
+    expect((await as("session-b", idle, ["intent", "show"])).code).toBe(2)
   })
 
-  test("a new state branch starts at the base branch head", async () => {
+  test("a commit in another worktree goes on the Intent of the worktree its session came from", async () => {
     const { dir } = await seeded.create()
-    const head = (await sh(dir, ["git", "rev-parse", "main"])).trim()
-    await sh(dir, ["git", "switch", "-q", "-c", "work"])
-    await createIntent(dir, "Ship the parser")
-    expect((await sh(dir, ["git", "rev-parse", `${STATE}~1`])).trim()).toBe(head)
+    const first = await createIntent(dir, "Ship the parser")
+    const second = await createIntent(dir, "Ship the printer")
+    const as = (session: string, where: string, argv: ReadonlyArray<string>) =>
+      vcs(where, argv, fakeGitHub().layer, undefined, { CLAUDE_CODE_SESSION_ID: session })
+    /** Commits in a worktree as a session, and gives the Intent the commit went on. */
+    const commit = async (session: string, where: string) => {
+      await put(where, { "a.txt": `${session}\n` })
+      const argv = ["vcs", "commit", "-m", "Change a", "--", "a.txt"]
+      return toon(await as(session, where, argv))["intent"]
+    }
+
+    // Both read the main checkout, where an earlier session chose the second Intent.
+    toon(await as("session-a", dir, ["status"]))
+    toon(await as("session-b", dir, ["status"]))
+    toon(await as("session-b", dir, ["intent", "use", first]))
+    await holy(dir, ["intent", "use", second])
+    toon(await as("session-b", dir, ["status"]))
+
+    expect(await commit("session-a", await linkedTree(dir, "of-a"))).toBe(second)
+    expect(await commit("session-b", await linkedTree(dir, "of-b"))).toBe(first)
+    expect(await commit("session-c", await linkedTree(dir, "of-c"))).toBeUndefined()
   })
 
   test("each transition is a commit that touches only .holyagent, and local changes make none", async () => {
@@ -132,32 +149,5 @@ describe("the state branch", () => {
 
     expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
     expect(lines(await sh(dir, ["git", "worktree", "list"]))).toHaveLength(1)
-  })
-})
-
-describe("a state commit", () => {
-  test("takes the mode and branch it is given and does not read them from git config again", async () => {
-    const { dir } = await stated.create()
-    const directory = join(await stateTree(dir), ".holyagent")
-    const intents = join(directory, "intents")
-    const file = join(
-      intents,
-      String(
-        (await readdir(intents, { recursive: true })).find((name) => name.endsWith("intent.json")),
-      ),
-    )
-    await writeFile(file, (await readFile(file, "utf8")).replace("Ship the parser", "Ship it"))
-    const commit = (resolved: Parameters<typeof commitState>[4]) =>
-      Effect.runPromise(commitState(directory, GIT_ENV, "chore(state): edit", [], resolved))
-    const heads = async () => (await sh(dir, ["git", "rev-parse", STATE])).trim()
-    const before = await heads()
-
-    // Git config says branch mode on holyagent/state; the given values decide, not the config.
-    expect(await commit({ mode: "work" })).toBe(false)
-    expect(await commit({ mode: "branch", branch: "another" })).toBe(false)
-    expect(await heads()).toBe(before)
-
-    expect(await commit({ mode: "branch", branch: STATE })).toBe(true)
-    expect(await heads()).not.toBe(before)
   })
 })

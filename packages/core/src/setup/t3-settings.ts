@@ -75,6 +75,8 @@ interface Wanted extends Default {
  */
 interface Unit {
   readonly name: string
+  /** The group a person chooses it by; absent for what only Pi needs. */
+  readonly group?: T3SettingGroup
   /** The setup choice that switches the unit, for the units a person decides on. */
   readonly choice?: T3Choice
   readonly keys: ReadonlyArray<Wanted>
@@ -85,6 +87,28 @@ interface Unit {
 
 /** The T3 setup choices a person decides on; every other unit is always applied. */
 export type T3Choice = "pi" | "deviceAccess" | "worktrees"
+
+/**
+ * The groups of T3 Code settings a person can choose without Pi, by the name `holyagent setup
+ * t3-code --settings` takes, each with what it changes.
+ */
+export const T3_SETTING_GROUPS = {
+  worktrees: "New threads start in a Git worktree of their own",
+  devices: "Agents may use iOS simulators and Android emulators, where Xcode or an Android SDK is",
+  background: "Work goes on while the computer is locked or saving power",
+  writing: "T3 Code writes commits and pull requests as Conventional Commits, in your voice",
+  threads:
+    "Threads stopped by a usage limit wait and resume, branches pull by themselves, and agent credits are removed on merge",
+  branches: "Branch names follow the repository's own convention",
+  cleanup:
+    "Deletes a thread's worktree when its pull request merges or two weeks after it settled, logs after 30 days and browser captures after 14. A worktree with uncommitted changes stays",
+} as const
+
+/** The name of one of {@link T3_SETTING_GROUPS}. */
+export type T3SettingGroup = keyof typeof T3_SETTING_GROUPS
+
+// What only Pi's setup writes, so taking back the chosen groups leaves it.
+const PI_KEYS: ReadonlyArray<string> = ["providerInstances", "defaultModelSelection"]
 
 /** The options of the T3 settings step. */
 export interface T3SettingsOptions {
@@ -394,6 +418,7 @@ const units = (
     ? [
         {
           name: "device access",
+          group: "devices",
           choice: "deviceAccess",
           keys: [
             { path: ["enableDeviceSupport"], value: true, default: false },
@@ -406,6 +431,7 @@ const units = (
     ? [
         {
           name: "worktrees",
+          group: "worktrees",
           choice: "worktrees",
           keys: [{ path: ["defaultThreadEnvMode"], value: "worktree", default: null }],
         } satisfies Unit,
@@ -413,6 +439,7 @@ const units = (
     : []),
   {
     name: "background activity",
+    group: "background",
     whole: "backgroundActivity",
     keys: [
       { path: ["backgroundActivity", "schemaVersion"], value: 1, default: undefined },
@@ -434,6 +461,7 @@ const units = (
   },
   {
     name: "source control writing",
+    group: "writing",
     whole: "sourceControlWritingStyle",
     keys: [
       {
@@ -450,6 +478,7 @@ const units = (
   },
   {
     name: "threads and git",
+    group: "threads",
     keys: [
       { path: ["removeAgentCreditsOnMerge"], value: true, default: false },
       { path: ["autoResumeLimitedThreads"], value: true, default: false },
@@ -459,6 +488,7 @@ const units = (
   },
   {
     name: "branch naming",
+    group: "branches",
     keys: [
       { path: ["branchNamingMode"], value: "custom", default: "static" },
       { path: ["branchNameInstructions"], value: T3_BRANCH_INSTRUCTIONS, default: "" },
@@ -466,6 +496,7 @@ const units = (
   },
   {
     name: "storage cleanup",
+    group: "cleanup",
     keys: [
       { path: ["storageCleanup", "worktreeOnMerge"], value: true, default: false },
       ...(Object.entries(T3_STORAGE_CLEANUP) as Array<[string, number]>).map(([name, days]) => ({
@@ -690,7 +721,14 @@ export const installT3Settings = Effect.fn("installT3Settings")(function* (
   const decided = yield* decide(env, cwd, options)
   if (decided === undefined) return []
   if ("line" in decided) return [decided.line]
-  const { file, units: wanted, deviceNote } = decided.target
+  return yield* writeTarget(env, decided.target, options)
+})
+
+const writeTarget = Effect.fn("t3SettingsWriteTarget")(function* (
+  env: Env,
+  { file, units: wanted, deviceNote }: Pick<Target, "file" | "units" | "deviceNote">,
+  options: Pick<T3SettingsOptions, "dryRun" | "write" | "restore">,
+) {
   const before = yield* readJsonObjectSnapshot(file)
   // Only for the report here; the write below reads the record again and fails on one that is bad.
   const recorded = yield* readRecorded(env, file).pipe(Effect.orElseSucceed(() => []))
@@ -700,7 +738,9 @@ export const installT3Settings = Effect.fn("installT3Settings")(function* (
   const present = entries.filter((entry) => entry.status === "present")
   const kept = entries.filter(needsNotice)
   const invalid = kept.filter(invalidRetainedPreference)
-  const provider = startupModelRefusal(before.value, [])
+  const provider = wanted.some(({ choice }) => choice === "pi")
+    ? startupModelRefusal(before.value, [])
+    : undefined
   const notices = [
     ...(invalid.length === 0
       ? []
@@ -757,6 +797,92 @@ export const installT3Settings = Effect.fn("installT3Settings")(function* (
     ...(deviceNote === undefined ? [] : [hint(`T3 Code Device Simulator: ${deviceNote}`)]),
   ]
 })
+
+const groupLines = Object.entries(T3_SETTING_GROUPS).map(([name, says]) => `  ${name}: ${says}`)
+
+/**
+ * Writes the chosen {@link T3_SETTING_GROUPS} into T3 Code's settings, whichever agent runs there,
+ * and returns the report lines. Like {@link installT3Settings}, it keeps every value the file has
+ * and records what it adds for {@link undoChosenT3Settings}. An empty choice writes nothing, and
+ * neither does a machine where T3 Code has never been opened.
+ */
+export const installChosenT3Settings = Effect.fn("installChosenT3Settings")(function* (
+  env: Env,
+  chosen: ReadonlyArray<T3SettingGroup>,
+  options: Pick<T3SettingsOptions, "dryRun" | "platform">,
+) {
+  const home = t3Home(env)
+  if (!(yield* initializedT3Home(home)))
+    return [
+      skipped(
+        `${label}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its data directory, then run this again; nothing written`,
+      ),
+    ]
+  if (chosen.length === 0) return [skipped(`${label}: none chosen; nothing written`)]
+  const devices =
+    chosen.includes("devices") &&
+    (yield* deviceHost(env, options.platform ?? process.platform)) !== undefined
+  const target = {
+    file: t3SettingsFile(env),
+    units: units(devices, true, undefined).filter(
+      ({ group }) => group !== undefined && chosen.includes(group),
+    ),
+    deviceNote:
+      chosen.includes("devices") && !devices
+        ? "device access left out: no Xcode or Android SDK found; install one and run this again"
+        : undefined,
+  }
+  return yield* writeTarget(env, target, options)
+})
+
+const chosenRecord = (env: Env) =>
+  readRecorded(env, t3SettingsFile(env)).pipe(
+    Effect.map((recorded) => recorded.filter(({ path }) => !PI_KEYS.includes(path[0]))),
+  )
+
+/** Lists every group with what it changes: what `setup t3-code` prints before an answer. */
+export const describeT3Settings = (env: Env): ReadonlyArray<string> => [
+  `${label} ${t3SettingsFile(env)}: choose any of these with --settings <name>,<name>, or --settings none; nothing written`,
+  ...groupLines,
+]
+
+/**
+ * The line a host's setup ends with while T3 Code is on the machine and none of its settings was
+ * chosen; empty otherwise.
+ */
+export const offerT3Settings = Effect.fn("offerT3Settings")(function* (env: Env) {
+  if (!(yield* isDirectory(t3Home(env)))) return []
+  if ((yield* chosenRecord(env)).length > 0) return []
+  return [
+    hint(
+      `${label}: T3 Code is here and HolyAgent changed none of its settings; \`holyagent setup t3-code\` lists what you can choose`,
+    ),
+  ]
+})
+
+/**
+ * Doctor's line on the settings a person chose: `ok` while the file still has each key setup wrote,
+ * the person's own later value included, or a `~` hint naming the ones that are gone. No line when
+ * nothing was chosen.
+ */
+export const checkChosenT3Settings = Effect.fn("checkChosenT3Settings")(
+  function* (env: Env) {
+    if (!(yield* isDirectory(t3Home(env)))) return []
+    const recorded = yield* chosenRecord(env)
+    if (recorded.length === 0) return []
+    const file = t3SettingsFile(env)
+    const { value } = yield* readJsonObjectSnapshot(file)
+    const gone = applyDefaults(value, recorded).entries.filter(({ status }) => status === "added")
+    return [
+      gone.length === 0
+        ? pass(label, `${file} holds the settings you chose`)
+        : hint(
+            `${label} ${file} lacks ${names(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`,
+          ),
+    ]
+  },
+  Effect.catchTag("SetupFailure", (error) => Effect.succeed([hint(`${label}: ${error.message}`)])),
+)
 
 /** What one unit of the T3 settings step would do to the file as it is. */
 export interface T3UnitPreview {
@@ -844,12 +970,23 @@ export const previewT3Settings = Effect.fn("previewT3Settings")(function* (
  * record gives no line; a file that does not decode fails naming it and stays as it is. With
  * `dryRun` nothing is written and the record stays.
  */
-export const undoT3Settings = Effect.fn("undoT3Settings")(function* (
+export const undoT3Settings = (
   env: Env,
   options: Pick<T3SettingsOptions, "dryRun" | "write" | "restore">,
+) => undoRecorded(env, options, [])
+
+/** Backs out the groups of {@link T3_SETTING_GROUPS} and leaves what Pi's setup needs in the file. */
+export const undoChosenT3Settings = (env: Env, options: Pick<T3SettingsOptions, "dryRun">) =>
+  undoRecorded(env, options, PI_KEYS)
+
+const undoRecorded = Effect.fn("undoRecordedT3Settings")(function* (
+  env: Env,
+  options: Pick<T3SettingsOptions, "dryRun" | "write" | "restore">,
+  except: ReadonlyArray<string>,
 ) {
   const file = t3SettingsFile(env)
-  const recorded = yield* readRecorded(env, file)
+  const all = yield* readRecorded(env, file)
+  const recorded = all.filter(({ path }) => !except.includes(path[0]))
   if (recorded.length === 0) return []
   const before = yield* readJsonObjectSnapshot(file)
   let result = before.value
@@ -865,6 +1002,11 @@ export const undoT3Settings = Effect.fn("undoT3Settings")(function* (
   if (!options.dryRun) {
     if (removed.length > 0) yield* writeVerified(file, result, before, options)
     yield* clearRecorded(env, file)
+    yield* addRecorded(
+      env,
+      file,
+      all.filter(({ path }) => except.includes(path[0])),
+    )
   }
   const parts = [
     ...(removed.length === 0

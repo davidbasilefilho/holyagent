@@ -121,15 +121,16 @@ describe("resolveState under a deadline", () => {
   test("spends one wait on all its locks, not one for each", async () => {
     const { dir, worktreeLock, stateLock } = await unsettled()
     // Both locks are held by this live process just now, so a contender keeps waiting: the worktree
-    // lock is let go after 1 second, the state lock never. A wait of 1.5 seconds for each lock
-    // would end at 2.5 seconds; one wait for both ends at 1.5.
+    // lock is let go after 3 seconds, the state lock never. A wait of 5 seconds for each lock would
+    // end at 8 seconds or later; one wait for both ends at 5. The seconds between leave a slow
+    // machine time for the Git calls before each lock.
     await Promise.all([holdLock(worktreeLock, 0), holdLock(stateLock, 0)])
-    const release = setTimeout(() => void Bun.file(worktreeLock).delete(), 1000)
+    const release = setTimeout(() => void Bun.file(worktreeLock).delete(), 3000)
 
     const started = Date.now()
     const error = await Effect.runPromise(
       Effect.flip(
-        Effect.flatMap(deadlineIn(1500), (deadline) =>
+        Effect.flatMap(deadlineIn(5000), (deadline) =>
           resolveState(dir, GIT_ENV, "ifPresent", false, deadline),
         ),
       ),
@@ -138,9 +139,9 @@ describe("resolveState under a deadline", () => {
 
     expect(error._tag).toBe("StateLocked")
     expect(error).toMatchObject({ lockFile: stateLock })
-    // It waited for the lock it could still get (the worktree lock came free after a second)...
-    expect(waited).toBeGreaterThanOrEqual(1400)
-    // ...and stopped at the deadline, with room for a slow machine, but not at a second wait.
-    expect(waited).toBeLessThan(3000)
-  }, 15_000)
+    // It waited for the lock it could still get (the worktree lock came free on the way)...
+    expect(waited).toBeGreaterThanOrEqual(4900)
+    // ...and stopped at the deadline, not after a second wait.
+    expect(waited).toBeLessThan(8000)
+  }, 20_000)
 })

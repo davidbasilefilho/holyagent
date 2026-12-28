@@ -1,2 +1,0 @@
-- See: R-MERGE, R-QUALITY
-- R-WD: Diagnose from evidence before fixing: reproduce the failure, or say that no reproduction can be built and localize from the logs, fix the cause with a regression test at the seam where the defect lives (failing before the fix, passing after), and leave no temporary instrumentation behind. A family whose model needs the method spelled out adds it (minimize the reproduction, trace symptom to cause, test falsifiable hypotheses one variable at a time). After three failed fixes, stop and question the design.

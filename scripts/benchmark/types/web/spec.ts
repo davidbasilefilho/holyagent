@@ -132,7 +132,7 @@ export const web = {
     "web-v2": "211c84ccb62e5efa1061a4d39b2bcd033fd26a9198df69eb8338b01697ecdbd8",
     "web-v3": "e40c6d899ec55e68d676189725eb0d303fcb54af9de9cc5c48a0c0bb2f111c61",
   },
-  holyagentSkill: "holyagent:web-design",
+  holyagentSkill: "holyagent:gui-design",
   baselineSkill: "frontend-design:frontend-design",
   sandboxHosts: [],
   gates: WEB_GATES,

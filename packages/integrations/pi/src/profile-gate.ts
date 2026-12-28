@@ -142,7 +142,7 @@ export const checkProfileLaunch = (
       return "The Assignment has no current profiled dispatch. Redispatch it."
     const form = context.execution.screenForm
     if (input["subagent_type"] !== agentFor(routeFor(found.roleTask), found.screen, form))
-      return "The Agent role or screen capability does not match the current Assignment. Redispatch it."
+      return "The Agent type or screen capability does not match the current Assignment. Redispatch it."
     const { root } = yield* resolveState(cwd, env, "peek", false)
     const { config, written } = yield* loadConfigWithSource({
       projectDirectories: [stateDirectory(root)],

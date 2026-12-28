@@ -19,8 +19,8 @@ Paste this into your agent. It installs the release you choose from this reposit
 ```text
 Install HolyAgent from https://github.com/davidbasilefilho/holyagent.
 
-Use the release channel or version I asked for: latest, dev or an
-exact version. If I gave none, ask me and recommend latest. In
+Use the release channel or version I asked for: latest, next, dev or
+an exact version. If I gave none, ask me and recommend latest. In
 managed Codex Cloud, ask nothing and use latest.
 
 A channel is followed, not frozen: install and configure the
@@ -36,7 +36,7 @@ It asks which integrations to set up and which options I decide.
 Report what you verified and what remains.
 ```
 
-HolyAgent maintains official support for [Claude Code](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md) and [native Codex](docs/install/codex-native.md). To install by hand, follow the guide for your host, or read [INSTALL.md](INSTALL.md).
+HolyAgent maintains official support for [Claude Code](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md) and [native Codex](docs/install/codex-native.md), and has a first version for the [Antigravity CLI](docs/install/antigravity.md). To install by hand, follow the guide for your host, or read [INSTALL.md](INSTALL.md).
 
 ## 💡 Why HolyAgent?
 

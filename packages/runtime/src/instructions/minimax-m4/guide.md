@@ -1,6 +1,6 @@
 # Prompting guide: MiniMax M4
 
-What MiniMax publishes for MiniMax-M4 (and MiniMax-M3.1-Flash, which shares the API pages) that bears on instruction text, with the page it comes from. A translation of `requirements/` into this family's folder follows this guide: apply each point that fits the file, and treat the points tagged PARAM or LOOP as the integration's concern unless a file's requirement names them.
+What MiniMax publishes for MiniMax-M4 (and MiniMax-M3.1-Flash, which shares the API pages) that bears on instruction text, with the page it comes from. A file this family holds in place of the shared text follows this guide: apply each point that fits the file, and treat the points tagged PARAM or LOOP as the integration's concern unless the file has to name them.
 
 MiniMax publishes no system-prompt guidance, no instruction-style guidance (literal against inferential reading, emphasis, XML or Markdown) and no agentic-coding failure-mode list for M4. This guide does not invent them. The text of this family starts from `kimi-k3.1` and keeps its prompt style; that style is HolyAgent's own choice (see "HolyAgent's own choices"), not a MiniMax recommendation.
 
@@ -61,10 +61,11 @@ MiniMax gives no prompt-writing advice for M4, so the prompt style of this famil
 - H10: Run independent tool calls together so one failure leaves the other results visible (K34).
 - H11: Treat truncated output as not final (K33).
 - H12: State the reader and shape in place of a size count, and phrase a conflict-avoidance rule or a repeated warning once, as the step to take at the point of action (K7 and the maintainer's observation that a model told to stay under a limit, or to avoid conflicts, rehearses the worry while it works).
+- H13: Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it.
 
 ## Where thinking and tool rules live
 
-The integration, not the instruction text, carries M1 to M9 and M11: it sets the effort, returns each assistant message with its thinking unchanged, sends only `auto` for `tool_choice` and leaves the sampling parameters alone. The text carries only what a prompt can: `root/context.md` leaves effort to the route (M1, M2) and `skills/instruction-writing/SKILL.md` records the effort, reasoning-channel and `tool_choice` facts for people who write prompts.
+The integration, not the instruction text, carries M1 to M9 and M11: it sets the effort, returns each assistant message with its thinking unchanged, sends only `auto` for `tool_choice` and leaves the sampling parameters alone. The text carries only what a prompt can.
 
 ## Gaps
 

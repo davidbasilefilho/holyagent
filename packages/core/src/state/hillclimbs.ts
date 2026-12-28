@@ -57,6 +57,31 @@ export type Approval = typeof Approval.Type
 
 const ApprovalsFile = Schema.Struct({ approved: Schema.Record(HillclimbName, Approval) })
 
+const JsonValue = Schema.fromJsonString(Schema.Unknown)
+
+/** An object without some of its keys; anything else as it is, for the decode to judge. */
+const without = (value: unknown, keys: ReadonlyArray<string>): unknown =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
+    : value
+
+/**
+ * A record saved up to 0.5.1 could hold the target and the stretch of a run. They are left out when
+ * it is read, since each run sets its own; the file and its approval stay as they are until the
+ * next save.
+ */
+const withoutGoals = (value: unknown): unknown => {
+  if (typeof value !== "object" || value === null) return value
+  const { criteria, stop } = value as { readonly criteria?: unknown; readonly stop?: unknown }
+  return {
+    ...value,
+    ...(Array.isArray(criteria)
+      ? { criteria: criteria.map((criterion) => without(criterion, ["threshold", "stretch"])) }
+      : {}),
+    ...(stop === undefined ? {} : { stop: without(stop, ["target"]) }),
+  }
+}
+
 /** The approvals of this clone, by hillclimb name. */
 export type Approvals = Readonly<Record<string, Approval>>
 
@@ -105,9 +130,11 @@ export const readHillclimbs = (directory: string) =>
           const path = join(directory, file)
           const text = yield* readText(path)
           if (text === undefined) return []
-          const record = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Hillclimb), {
+          const record = yield* Schema.decodeUnknownEffect(JsonValue, {
             onExcessProperty: "error",
           })(text).pipe(
+            Effect.map(withoutGoals),
+            Effect.flatMap(Schema.decodeUnknownEffect(Hillclimb, { onExcessProperty: "error" })),
             Effect.mapError((error) => new CorruptRecord({ path, reason: error.message })),
           )
           if (path !== hillclimbFile(directory, record.name))

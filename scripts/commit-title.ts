@@ -3,6 +3,8 @@ import { Console, Data, Effect, Schema } from "effect"
 /**
  * The emoji shortcode each Conventional Commits type takes in this repository's titles. A shortcode
  * is ASCII text (`:wrench:`), never the Unicode character, and only its own types may follow it.
+ * `.github/workflows/validation.yml` runs before any checkout and cannot import this module, so it
+ * holds a copy of these pairs and of the scopes, and this module's test keeps the two equal.
  */
 export const TITLE_PAIRS = {
   ":tada:": ["feat", "perf", "release"],
@@ -25,6 +27,7 @@ export const PAIRS_TEXT = pairs.map(([emoji, types]) => `${emoji} ${orList(types
  */
 export const SCOPES = {
   agents: "what the root and the specialists may do and how they are launched",
+  agy: "the Antigravity CLI integration",
   ci: "the workflows, their checks and how the tests are chosen and run",
   claude: "the Claude Code integration",
   cli: "the commands and what they print",
@@ -53,12 +56,7 @@ export const SCOPES = {
 /** The scopes in one line, for example `agents, ci or vcs`. */
 export const SCOPES_TEXT = orList(Object.keys(SCOPES))
 
-/**
- * The title pattern as `.github/workflows/validation.yml` holds it, which Bash's `=~` and
- * JavaScript read alike. The workflow runs before any checkout and cannot import this module, so
- * its test keeps the two equal.
- */
-export const TITLE_PATTERN = `^(${pairs
+const TITLE_PATTERN = `^(${pairs
   .map(([emoji, types]) =>
     types.length === 1 ? `${emoji} ${types[0]}` : `${emoji} (${types.join("|")})`,
   )

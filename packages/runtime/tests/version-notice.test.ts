@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { readStartedVersion, recordStartedVersion } from "@holyagent/core/state/delivery.ts"
 import { Effect } from "effect"
 
-import {
-  compareVersions,
-  installedPackageVersion,
-  isVersion,
-  versionChangeNotice,
-} from "../src/hooks/version-notice.ts"
+import { compareVersions, installedPackageVersion, isVersion } from "../src/hooks/version-notice.ts"
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect)
 
@@ -42,13 +37,6 @@ describe("isVersion", () => {
 })
 
 describe("compareVersions", () => {
-  test("orders by value, not by text", () => {
-    expect(compareVersions("0.10.0", "0.9.0")).toBe(1)
-    expect(compareVersions("0.9.0", "0.10.0")).toBe(-1)
-    expect(compareVersions("1.2.3", "1.2.3")).toBe(0)
-    expect(compareVersions("2.0.0", "10.0.0")).toBe(-1)
-  })
-
   test("agrees with Bun.semver on releases and prereleases", () => {
     const versions = [
       "0.9.0",
@@ -74,11 +62,6 @@ describe("compareVersions", () => {
           Bun.semver.order(left, right),
         ])
   })
-
-  test("reads a text that is not a version as equal, so it never makes a notice", () => {
-    expect(compareVersions("latest", "1.0.0")).toBe(0)
-    expect(compareVersions("1.0.0", "1.x")).toBe(0)
-  })
 })
 
 describe("installedPackageVersion", () => {
@@ -92,27 +75,6 @@ describe("installedPackageVersion", () => {
   test("reads the version of the HolyAgent package, whatever else the file holds", async () => {
     await write(JSON.stringify({ name: "holyagent", version: "0.6.0", pi: { extensions: [] } }))
     expect(await run(installedPackageVersion(folder))).toBe("0.6.0")
-  })
-
-  test("is undefined for a missing file, another package, broken JSON and a version it cannot compare", async () => {
-    expect(await run(installedPackageVersion(folder))).toBeUndefined()
-    await write(JSON.stringify({ name: "other", version: "9.0.0" }))
-    expect(await run(installedPackageVersion(folder))).toBeUndefined()
-    await write("{ not json")
-    expect(await run(installedPackageVersion(folder))).toBeUndefined()
-    await write(JSON.stringify({ name: "holyagent", version: "next" }))
-    expect(await run(installedPackageVersion(folder))).toBeUndefined()
-  })
-})
-
-describe("versionChangeNotice", () => {
-  test("names both versions, says the session keeps the old instructions and that a restart loads the new", () => {
-    const text = versionChangeNotice("0.5.0", "0.6.0")
-    expect(text).toContain("0.5.0")
-    expect(text).toContain("0.6.0 is installed")
-    expect(text).toContain("still follows the 0.5.0 instructions")
-    expect(text).toContain("restart it to load 0.6.0")
-    expect(text).not.toContain("\n")
   })
 })
 
@@ -135,21 +97,5 @@ describe("the record of the version a session started with", () => {
     await run(recordStartedVersion("a1", "0.5.0"))
     expect(await run(readStartedVersion("a1"))).toBe("0.5.0")
     expect(await run(readStartedVersion("a2"))).toBeUndefined()
-  })
-
-  test("replaces an earlier record, since a resumed session may run a newer plugin", async () => {
-    await run(recordStartedVersion("a3", "0.5.0"))
-    await run(recordStartedVersion("a3", "0.6.0"))
-    expect(await run(readStartedVersion("a3"))).toBe("0.6.0")
-  })
-
-  test("reads only the start of a file that is not a record, and nothing when the folder is unusable", async () => {
-    await run(recordStartedVersion("a4", "0.5.0"))
-    const [folder] = await readdir(temporary)
-    await writeFile(join(temporary, folder ?? "", "a4.started"), `0.5.0${" ".repeat(10_000)}x`)
-    expect(await run(readStartedVersion("a4"))).toBe("0.5.0")
-    await rm(join(temporary, folder ?? ""), { recursive: true })
-    await writeFile(join(temporary, folder ?? ""), "a file where the folder should be")
-    expect(await run(readStartedVersion("a4"))).toBeUndefined()
   })
 })

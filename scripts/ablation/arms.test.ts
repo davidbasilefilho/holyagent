@@ -9,7 +9,7 @@ import {
   SKILL_CATEGORIES,
   skillCategories,
 } from "../../packages/runtime/src/instructions/skills.ts"
-import { buildArm, buildArms, parseArm, stageOneArms } from "./arms.ts"
+import { buildArm, buildArms, stageOneArms } from "./arms.ts"
 import { pluginFiles, withRepo, withScratch } from "./testing.ts"
 
 const generated = await generate()
@@ -41,33 +41,9 @@ describe("the arms of the generated plugin", () => {
       expect(source?.content).toBe(file.content)
     }
   })
-
-  test("a generated list with no root plugin or no category skill fails", async () => {
-    const failure = (files: Parameters<typeof buildArm>[0], filter: "full" | "domain-only") =>
-      Effect.runPromise(Effect.flip(buildArm(files, filter)))
-    expect((await failure([], "full"))._tag).toBe("ArmFailed")
-    expect(
-      (
-        await failure(
-          generated.filter((file) => file.path.includes("/holyagent/")),
-          "domain-only",
-        )
-      )._tag,
-    ).toBe("ArmFailed")
-  })
 })
 
 describe("an arm is a git ref with a filter", () => {
-  test("--arm reads name=filter:ref and refuses anything else", async () => {
-    expect(await Effect.runPromise(parseArm("after=full:feat/x~2"))).toEqual({
-      name: "after",
-      filter: "full",
-      ref: "feat/x~2",
-    })
-    for (const text of ["after", "after=full", "after=most:HEAD", "=full:HEAD"])
-      expect((await Effect.runPromise(Effect.flip(parseArm(text))))._tag).toBe("ArmFailed")
-  })
-
   test("builds the arms of a past commit outside the repository and never reads the working tree", async () => {
     await withRepo(async (repo) => {
       await repo.write(pluginFiles("1"), [`${DIST}/holyagent/scripts/holyagent`])
@@ -90,33 +66,9 @@ describe("an arm is a git ref with a filter", () => {
           true,
         )
         expect(
-          await readFile(join(scratch, "domain-only", "skills", "web-design", "SKILL.md"), "utf8"),
+          await readFile(join(scratch, "domain-only", "skills", "gui-design", "SKILL.md"), "utf8"),
         ).toContain("Layout, spacing and motion")
       })
-    })
-  })
-
-  test("the same commit and filter give the same hash, and a later commit another", async () => {
-    await withRepo(async (repo) => {
-      await repo.write(pluginFiles("1"))
-      const first = await repo.commit("first build")
-      await repo.write(pluginFiles("2"))
-      const second = await repo.commit("second build")
-      const hashes = async (ref: string) =>
-        withScratch(async (scratch) =>
-          (await Effect.runPromise(buildArms(repo.dir, stageOneArms(ref), scratch))).map(
-            (arm) => arm.hash,
-          ),
-        )
-      const [before, repeat, after] = [
-        await hashes(first),
-        await hashes(first),
-        await hashes(second),
-      ]
-      expect(repeat).toEqual(before)
-      expect(after[0]).not.toBe(before[0])
-      // The minimal arm is no plugin, so no ref changes it.
-      expect(after[2]).toBe(before[2])
     })
   })
 

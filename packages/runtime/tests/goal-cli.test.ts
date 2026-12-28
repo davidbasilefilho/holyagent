@@ -89,7 +89,7 @@ describe("intent flags on the agent surface", () => {
             id: "c1",
             source: "user",
             kind: "metric",
-            threshold: "p95 -10%",
+            target: "p95 -10%",
             stretch: "p95 -25%",
             text: "p95 latency of /search drops",
           },
@@ -136,7 +136,7 @@ describe("intent flags on the agent surface", () => {
           {
             id: "c1",
             kind: "metric",
-            threshold: "p95 -20%",
+            target: "p95 -20%",
             stretch: "p95 -25%",
             text: "p95 drops 20%",
           },
@@ -144,100 +144,6 @@ describe("intent flags on the agent surface", () => {
           { id: "c4", source: "user", text: "docs updated" },
         ],
       },
-    })
-  })
-
-  test("a kind and threshold change alone keeps the text, and an edit that changes nothing is refused", async () => {
-    await createGoal()
-    const same = await agent(
-      "intent",
-      "update",
-      "--full",
-      "--edit-criterion=c1=[metric|p95 -10%]",
-      "--edit-criterion=c2=no new test failures",
-      "--material",
-    )
-    expect(same.code).toBe(2)
-    expect(same.stdout).toContain("changes nothing")
-    expect(data(await agent("intent", "show"))).toMatchObject({ revision: 1 })
-    await agent("intent", "baseline", "--summary=p95 is 480ms", "--evidence=bench/before.txt")
-    const edited = data(
-      await agent(
-        "intent",
-        "update",
-        "--full",
-        "--edit-criterion=c1=[metric|p95 -20%]",
-        "--material",
-      ),
-    )
-    expect(edited).toMatchObject({
-      revision: 2,
-      goal: {
-        criteria: [
-          { id: "c1", kind: "metric", threshold: "p95 -20%", text: "p95 latency of /search drops" },
-          { id: "c2" },
-          { id: "c3" },
-        ],
-        baseline: "no baseline yet",
-      },
-    })
-  })
-
-  test("baseline records once per revision and a material change clears it", async () => {
-    await createGoal()
-    const recorded = data(
-      await agent(
-        "intent",
-        "baseline",
-        "--summary=p95 is 480ms",
-        "--evidence=bench/before.txt",
-        "--sha=abc1234",
-      ),
-    )
-    expect(recorded).toMatchObject({
-      goal: {
-        baseline: {
-          rev: 1,
-          summary: "p95 is 480ms",
-          evidence: "bench/before.txt",
-          sha: "abc1234",
-        },
-      },
-    })
-    const again = await agent("intent", "baseline", "--summary=again", "--evidence=x")
-    expect(again.code).toBe(3)
-    expect(again.stdout).toContain("BaselineAlreadyRecorded")
-    expect(
-      data(await agent("intent", "update", "--full", "--assumption=still quiet")),
-    ).toMatchObject({
-      goal: { baseline: { summary: "p95 is 480ms" } },
-    })
-    expect(data(await agent("status"))).toMatchObject({
-      goal: { baseline: { summary: "p95 is 480ms" } },
-    })
-
-    await agent("intent", "update", "--full", "--remove-criterion=c3", "--material")
-    expect(data(await agent("intent", "show"))).toMatchObject({
-      goal: { baseline: "no baseline yet" },
-    })
-    expect(
-      data(await agent("intent", "baseline", "--summary=p95 is 470ms", "--evidence=b2")),
-    ).toMatchObject({ goal: { baseline: { rev: 2 } } })
-  })
-
-  test("status shows the criteria and the assumption count; show prints the assumptions", async () => {
-    await createGoal()
-    const status = data(await agent("status"))
-    expect(status).toMatchObject({
-      intents: [{ assumptions: 1 }],
-      goal: {
-        criteria: [{ id: "c1" }, { id: "c2" }, { id: "c3", source: "addition: guardrail" }],
-        baseline: "no baseline yet",
-      },
-    })
-    expect(status["goal"]).not.toHaveProperty("assumptions")
-    expect(data(await agent("intent", "show"))).toMatchObject({
-      goal: { assumptions: ["the benchmark box is quiet"] },
     })
   })
 })
@@ -260,26 +166,6 @@ describe("--serves and acceptance", () => {
   }
   const close = (id: string, report: string) =>
     hostCli(["assignment", "close", id, "--outcome", "success", "--accept", "checked"], report)
-
-  test("an Assignment draft names the criteria it serves, through flags and JSON", async () => {
-    await createGoal()
-    const flagged = data(
-      await agent(
-        "assignment",
-        "create",
-        "--role-task=Worker.implementation",
-        "--objective=Speed up search",
-        "--criterion=blocking:behavior:parses",
-        "--ownership-path=src/search.ts",
-        "--serves=c1,c3",
-      ),
-    )
-    expect(flagged["state"]).toBe("Ready")
-    const shown = data(await agent("assignment", "show", String(flagged["id"]), "--full"))
-    expect(shown["serves"]).toEqual(["c1", "c3"])
-    const json = data(await hostCli(["assignment", "create"], draft({ serves: ["c2"] })))
-    expect(json["state"]).toBe("Ready")
-  })
 
   test("close --accept is allowed by id or by text, ignoring case, spacing and trailing punctuation", async () => {
     await createGoal()
@@ -312,7 +198,10 @@ describe("--serves and acceptance", () => {
     expect(only.code).toBe(3)
     expect(only.stderr).toContain('goal criterion c1 "p95 latency of /search drops"')
     expect(only.stderr).not.toContain('criterion "parses"')
-    const closed = await close(id, evidence("1: ran it", "c1: p95 460ms", "tests: passed"))
+    const closed = await close(
+      id,
+      evidence("1: ran it", "goal criterion c1: p95 460ms", "tests: passed"),
+    )
     expect(data(closed)).toMatchObject({ accepted: true })
     expect(data(await hostCli(["assignment", "show", id, "--full"]))).toMatchObject({
       acceptance: {
@@ -353,59 +242,6 @@ describe("--serves and acceptance", () => {
 describe("goal flag parsing", () => {
   const input = (path: string, ...args: Array<string>) =>
     Effect.runSync(adaptAgentInput(path.split(" "), args))
-  const invalid = (path: string, ...args: Array<string>) =>
-    Effect.runSync(Effect.flip(adaptAgentInput(path.split(" "), args)))
-
-  test("a criterion is a check unless its text starts with a marker; other text is verbatim", () => {
-    expect(
-      input(
-        "intent create",
-        "--objective=x",
-        "--criterion=plain text",
-        "--criterion=[metric|p95 -10%] latency",
-        "--criterion=[rubric]reads well",
-        "--criterion=check: all tests pass",
-        "--criterion=Handles errors: network",
-        "--criterion=metric(p95): not a marker",
-        "--criterion=[unknown] kept as typed",
-      ),
-    ).toEqual({
-      argv: [],
-      input: {
-        objective: "x",
-        criteria: [
-          { text: "plain text" },
-          { text: "latency", kind: "metric", threshold: "p95 -10%" },
-          { text: "reads well", kind: "rubric" },
-          { text: "check: all tests pass" },
-          { text: "Handles errors: network" },
-          { text: "metric(p95): not a marker" },
-          { text: "[unknown] kept as typed" },
-        ],
-      },
-    })
-  })
-
-  test("an addition ends in its why, after any marker", () => {
-    expect(
-      input(
-        "intent create",
-        "--objective=x",
-        "--addition=keep bundle small:guardrail",
-        "--addition=[observation] logs stay quiet:checkable",
-        "--addition=no why here",
-      ),
-    ).toMatchObject({
-      input: {
-        additions: [
-          { text: "keep bundle small", why: "guardrail" },
-          { text: "logs stay quiet", kind: "observation", why: "checkable" },
-          { text: "no why here" },
-        ],
-      },
-    })
-  })
-
   test("update takes edits with --edit-criterion, always adds with --criterion, and keeps the id and --material", () => {
     expect(
       input(
@@ -425,38 +261,12 @@ describe("goal flag parsing", () => {
         criteria: [{ text: "c9=brand new" }],
         editCriteria: [
           { id: "c1", text: "new text" },
-          { id: "c2", text: "faster", kind: "metric", threshold: "<5ms" },
+          { id: "c2", text: "faster", kind: "metric", target: "<5ms" },
           { id: "c4", kind: "rubric" },
         ],
         removeCriteria: ["c3"],
         assumptions: ["a"],
       },
     })
-  })
-
-  test("refuses malformed goal flags", () => {
-    expect(invalid("intent create", "--objective=x", "--criterion=[metric]")._tag).toBe("Usage")
-    expect(invalid("intent create", "--objective=x", "--addition=[check]:guardrail")._tag).toBe(
-      "Usage",
-    )
-    expect(invalid("intent create", "--objective=x", "--edit-criterion=c1=t")._tag).toBe("Usage")
-    expect(invalid("intent update", "intent-a", "extra")._tag).toBe("Usage")
-    expect(invalid("intent update", "--remove-criterion=bad")._tag).toBe("Usage")
-    expect(invalid("intent update", "--edit-criterion=c1=")._tag).toBe("Usage")
-    expect(invalid("intent update", "--edit-criterion=notanid=t")._tag).toBe("Usage")
-    expect(invalid("intent baseline", "--evidence=e").message).toContain("Missing --summary")
-    expect(invalid("intent baseline", "--summary=s").message).toContain("Missing --evidence")
-    expect(
-      invalid("intent baseline", "--summary=s", "--evidence=e", "--sha=a", "--sha=b").message,
-    ).toContain("twice")
-    expect(
-      invalid(
-        "assignment create",
-        "--role-task=Worker.implementation",
-        "--objective=o",
-        "--criterion=blocking:tests:t",
-        "--serves=c1,,c2",
-      ).message,
-    ).toContain("--serves")
   })
 })

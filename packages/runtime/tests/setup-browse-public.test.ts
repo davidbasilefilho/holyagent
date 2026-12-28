@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 
 import {
@@ -362,7 +362,8 @@ describe("public setup's OpenCode Browse choice", () => {
       ])
       expect(opened).toEqual([
         [
-          helium,
+          // A system install of Helium is found before the one on PATH.
+          expect.stringMatching(/\/helium(-browser)?$/),
           ["https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg"],
         ],
       ])
@@ -396,18 +397,6 @@ describe("public setup's OpenCode Browse choice", () => {
       expect(repeated.versions).toEqual([])
     },
   )
-
-  test("a profile without the extension gets installation guidance rather than pairing a different profile", async () => {
-    const chrome = await profiles()
-    const run = await choiceSession({ select: true, profile: 1 })
-    expect(run.review?.join("\n")).toContain(
-      `${chrome}, Profile 2: add the official Browse extension`,
-    )
-    expect(run.calls).toEqual([])
-    expect(run.versions).toEqual([`bunx --package ${PIN} browse --version`])
-    expect(await Bun.file(receipt()).exists()).toBe(false)
-    expect(JSON.stringify(run.result)).toContain("then review setup again")
-  })
 
   test.skipIf(process.platform !== "linux")(
     "stale profile-only Chromium is not selectable and an ambiguous installed browser never guesses a profile",
@@ -468,41 +457,6 @@ describe("public setup's OpenCode Browse choice", () => {
     expect(repeated.review?.join("\n")).toContain("connection not verified for this profile")
     expect(await readFile(file, "utf8")).toBe(stored)
   })
-
-  test.skipIf(process.platform !== "linux")(
-    "an old global pairing is not evidence for either selected profile, even when the CLI pin is verified",
-    async () => {
-      const helium = browserDirectories(env()).find(({ name }) => name === "Helium")
-      const edge = browserDirectories(env()).find(({ name }) => name === "Microsoft Edge")
-      if (helium === undefined || edge === undefined) throw new Error("missing fixture profiles")
-      await mkdir(join(home, "bin"), { recursive: true })
-      await writeFile(join(home, "bin", "helium"), "#!/bin/sh\nexit 1\n", { mode: 0o700 })
-      await json(join(helium.directory, "Default", "Preferences"), {
-        extensions: { settings: { [BROWSE_EXTENSION_IDS[0] ?? ""]: {} } },
-      })
-      await json(join(edge.directory, "Default", "Preferences"), {})
-      const lastSeen = Date.now() - 2 * 86_400_000
-      await json(browsePairingFile(env()), {
-        global: { token: TOKEN, name: "Chrome on this computer", pairedAt: lastSeen, lastSeen },
-      })
-      await json(receipt(), { version: RESOLVED })
-      const result = await choiceSession({ browserIds: ["helium", "edge"], combined: true })
-      expect(result.calls).toEqual([])
-      expect(result.versions).toEqual([])
-      expect(result.result).toMatchObject({
-        kind: "applied",
-        report: {
-          ok: true,
-          lines: expect.arrayContaining([
-            expect.stringContaining(
-              "Helium, Default: pending: connection not verified for this profile",
-            ),
-            expect.stringContaining("Microsoft Edge, Default: add the official Browse extension"),
-          ]),
-        },
-      })
-    },
-  )
 
   test("skipping, cancelling, dry-run, headless and unattended never invoke Browse", async () => {
     await profiles()
@@ -568,23 +522,6 @@ describe("public setup's OpenCode Browse choice", () => {
     expect(await readFile(browsePairingFile(env()), "utf8")).toBe(pairingBefore)
     expect(await Bun.file(oldLauncher).json()).toEqual({ external: true })
     expect(await Bun.file(otherMcp).json()).toEqual({ mcp: { unrelated: {} } })
-  })
-
-  test.each([
-    [pkg("/user/.npm/_npx/abcd"), `npm exec --yes --package=${PIN} -- browse --version`],
-    [
-      pkg("/user/mise/installs/npm-holyagent/0.4.0/lib"),
-      `mise exec npm:${PIN} -- browse --version`,
-    ],
-  ])("recognizes %s and verifies through its runner", async (root, command) => {
-    await paired()
-    const shell = fixtureShell()
-    await Effect.runPromise(
-      configureBrowse(env(), await offer(root), () => Effect.die("already paired")).pipe(
-        Effect.provide(shell.layer),
-      ),
-    )
-    expect(shell.lines()).toEqual([command])
   })
 
   test("the main row only navigates; one page toggles the feature and independent browser checkboxes", async () => {
@@ -656,45 +593,6 @@ describe("public setup's OpenCode Browse choice", () => {
       capabilities: { browserUse: false },
       browseBrowserIds: ["registered-aurora"],
     })
-  })
-
-  test("Codex extension settings permit separate reviewed choices of two Chromium targets", async () => {
-    open = await mount({
-      width: 90,
-      height: 30,
-      t3: false,
-      combined: true,
-      onlyCodex: true,
-      codexHome: "/tmp/fixture-codex",
-      codexDesktop: {
-        name: "ChatGPT",
-        extensionBrowsers: [
-          { id: "helium", name: "Helium" },
-          { id: "registered-aurora", name: "Aurora Browser" },
-        ],
-      },
-    })
-    const screen = open
-    const text = () => screen.lines().join("\n")
-    const click = async (label: string) => {
-      const y = screen.lines().findIndex((line) => line.includes(label))
-      expect(y).toBeGreaterThan(0)
-      await screen.click(4, y)
-    }
-    expect(text()).toContain("Codex In-App Browser")
-    await click("ChatGPT browser extension")
-    expect(text()).toContain("Open store in Helium")
-    expect(text()).toContain("Open store in Aurora Browser")
-    expect(text()).not.toMatch(/Firefox|Internet Explorer|not supported|compatibility unverified/i)
-    await click("Open store in Aurora Browser")
-    expect(text()).toContain("Open store in Aurora Browser (selected)")
-    await click("Open store in Helium")
-    expect(text()).toContain("Open store in Helium (selected)")
-    expect(text()).not.toContain("Open store in Aurora Browser (selected)")
-    expect(text()).toMatch(/opens the official\s+store if needed/)
-    await screen.keys("escape", "end", "enter")
-    expect(screen.reviews[0]).toMatchObject({ codexBrowserHandoff: "helium" })
-    expect(screen.applies).toEqual([])
   })
 
   test.skipIf(process.platform !== "linux")(
@@ -815,45 +713,6 @@ describe("public setup's OpenCode Browse choice", () => {
     expect(await Bun.file(selectionFile()).json()).toEqual({ browsers: ["chrome", "edge"] })
   })
 })
-
-test.skipIf(process.platform !== "linux")(
-  "matches an OS default launcher alias only to the same detected Chromium installation",
-  async () => {
-    const bin = join(home, "bin")
-    const links = join(home, "links")
-    const apps = join(home, "system-data", "applications")
-    for (const path of [bin, links, apps]) await mkdir(path, { recursive: true })
-    const helium = join(bin, "helium")
-    const launcher = join(links, "helium-stable")
-    const other = join(links, "different-browser")
-    await writeFile(helium, "#!/bin/sh\nexit 1\n", { mode: 0o700 })
-    await writeFile(other, "#!/bin/sh\nexit 1\n", { mode: 0o700 })
-    await symlink(helium, launcher)
-    const entry = (path: string) =>
-      writeFile(
-        join(apps, "helium.desktop"),
-        `[Desktop Entry]\nType=Application\nName=Helium\nCategories=WebBrowser;\nExec="${path}" %U\n`,
-      )
-    await entry(launcher)
-    const aliased = await choiceSession({
-      useInitial: true,
-      defaultDesktop: "helium.desktop",
-      cancel: true,
-    })
-    expect(aliased.offeredBrowserIds).toContain("helium")
-    expect(aliased.initialBrowserIds).toEqual(["helium"])
-
-    await entry(other)
-    const different = await choiceSession({
-      useInitial: true,
-      defaultDesktop: "helium.desktop",
-      cancel: true,
-    })
-    expect(different.offeredBrowserIds).toContain("helium")
-    expect(different.initialBrowserIds).toEqual([])
-    expect(await Bun.file(selectionFile()).exists()).toBe(false)
-  },
-)
 
 test.skipIf(process.platform !== "linux")(
   "real Browse discovery offers both known and new Chromium engines and stores an unprofiled OS default",

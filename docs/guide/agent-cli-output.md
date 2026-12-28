@@ -115,7 +115,7 @@ holyagent-cli assignment create --role-task Worker.implementation --objective 'A
 
 Each criterion gets an id (`c1`, `c2` and so on) that is never reused in the Intent, and a `source`. It also has a `kind`: `metric`, `check`, `rubric` or `observation`. The default is `check`.
 
-To choose the kind, start the text with `[<kind>]`, or with `[<kind>|<threshold>]` to set the target too, or with `[<kind>|<threshold>|<stretch>]` to add a stretch, as in `[metric|45 fps|50 fps]`. The target has to be met. The stretch is what to try for once it is, and it needs a target. That marker is not kept as part of the text. The rest is stored exactly as you wrote it.
+To choose the kind, start the text with `[<kind>]`, or with `[<kind>|<target>]` to set the target too, or with `[<kind>|<target>|<stretch>]` to add a stretch, as in `[metric|45 fps|50 fps]`. The target has to be met. The stretch is what to try for once it is, and it needs a target. That marker is not kept as part of the text. The rest is stored exactly as you wrote it.
 
 Two criteria that differ only in case, spacing, hyphens, underscores or final punctuation are duplicates, and the second is refused.
 
@@ -134,9 +134,9 @@ holyagent-cli intent update --edit-criterion 'c1=[metric|p95 -20%]' --remove-cri
 holyagent-cli intent update --assumption 'no cold starts'
 ```
 
-On `intent update`, `--criterion` always adds one. `--edit-criterion 'c1=<new text>'` replaces the text. With only a marker, as above, it changes the kind, threshold or stretch and leaves the text alone. An edit that changes nothing is refused.
+On `intent update`, `--criterion` always adds one. `--edit-criterion 'c1=<new text>'` replaces the text. With only a marker, as above, it changes the kind, target or stretch and leaves the text alone. An edit that changes nothing is refused.
 
-Changing the criteria changes what the work is for, so it needs `--material`. It starts a new revision, makes open work stale and clears the baseline. Without the flag you get `CriterionLocked` when you touch a user's criterion and `CriteriaChangeNotMaterial` for any other change.
+Changing the criteria changes what the work is for, so it needs `--material`. It starts a new revision, makes open work stale and clears the baseline when the text or the kind of a criterion changes, since it no longer measures the same thing. A new criterion, a removed one or another target keeps it. Without the flag you get `CriterionLocked` when you touch a user's criterion and `CriteriaChangeNotMaterial` for any other change.
 
 Assumptions are added without `--material`, and the baseline stays.
 
@@ -148,7 +148,7 @@ To close such an Assignment with `--accept`, the report needs an evidence line f
 
 ### See where it stands
 
-`intent show` prints each criterion with its id, kind, threshold, stretch and source (`user` or `addition: <why>`), the assumptions, and the baseline or `no baseline yet`. `status` prints the criteria and the baseline too, but only counts the requirements and assumptions, because those lists grow.
+`intent show` prints each criterion with its id, kind, target, stretch and source (`user` or `addition: <why>`), the assumptions, and the baseline or `no baseline yet`. `status` prints the criteria and the baseline too, but only counts the requirements and assumptions, because those lists grow.
 
 ## Say what is next and when it ships
 
@@ -158,7 +158,9 @@ holyagent-cli intent update --ship 0.5.2
 holyagent-cli intent update --clear-ship
 ```
 
-**`--status`** holds the current state in one text: the next step, open pull requests, blockers. Each new one replaces the last, so a session that resumes reads what is true now, not a log. `intent show` and `status` print it, and `intent close` removes it.
+**`--status`** holds the current state in one text: the next step, open pull requests, blockers. Each new one replaces the last, so a session that resumes reads what is true now, not a log. `intent show` and `status` print it first (before the objective), `intent show --status` prints only the status with real line breaks, and `intent close` removes it.
+
+`status` and `reconcile` also list `staleReady` Assignments (Ready work planned against an older Intent revision, which can no longer start) with how to settle them.
 
 **`--ship <version|future|whenever>`** says when the Intent should ship. It works on `intent create` too. `--clear-ship`, or `"ship": null` in JSON, removes it. `intent show`, `intent list` and `status` print it, and `status` sorts open Intents by it.
 
@@ -186,17 +188,20 @@ Every list has the same four flags, and each can be repeated:
 
 On `intent update` the lists are `requirement` and `assumption`. On `assignment update` they are `scope`, `constraint`, `criterion`, `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. A criterion is written `<blocking|advisory>:<dimension>:<text>`, as in a dispatch.
 
-`--requirement` and `--clear-requirements` still replace or clear the whole list of requirements. They cannot be mixed with the flags above.
+`--requirement` adds to the list too, the same as `--add-requirement`. `--clear-requirements` empties the list, and together with `--requirement` it replaces the list. It cannot be mixed with the other flags above.
 
 An Assignment can be edited while it is Ready, its `--objective` and `--role` included. Once it is Running or finished, or when it was planned for an older revision of the Intent, `assignment update` exits 3. Some fields never change, such as `--id`, `--slug`, `--state`, `--role-task` and `--acceptance`. Passing one exits 2 with the reason. [state.md](state.md#editing-records) has the full rules.
 
-### Share the state with other machines
+### Choose and sync the state mode
 
 ```sh
+holyagent-cli state mode --choose
 holyagent-cli state sync
 ```
 
-This fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
+`state mode` reads the mode and its `source`, `state mode <branch|work|local>` sets it (`--scope clone` for this clone only), and `state mode --choose` runs the ordered checks on an unset repository in one call: it records the mode when a signal settles it (`local` for an unowned repository without tracked state, `branch` when `origin` holds the state branch, `work` when `.holyagent/` is tracked), or changes nothing and prints what to check (`CONTRIBUTING*`, `AGENTS.md`, `CLAUDE.md`) and ask.
+
+`holyagent-cli state sync` fetches the state branch, brings in the remote's commits and pushes yours. It prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`.
 
 It never forces. A rejected push, histories that conflict or a missing `origin` exits 3 with the cause. A network failure exits 4. In `work` and `local` mode there is nothing to carry, so it says so and exits 0.
 
@@ -276,13 +281,13 @@ The result is `launch`, with `executablePath` and `source`. If Playwright's libr
 
 ## Host
 
-The CLI words its help and its instructions for the agent that runs it. `HOLYAGENT_HOST` names that agent: `claude` (the default), `pi` or `codex`. Any other value is an error.
+The CLI words its help and its instructions for the agent that runs it. `HOLYAGENT_HOST` names that agent: `claude` (the default), `pi`, `codex` or `agy`. Any other value is an error.
 
-You do not normally set it. Claude's copy always answers as `claude`. The copy that Pi and Codex share answers as `codex` when the variable is exactly `codex`, and as `pi` otherwise. `setup codex` sets it for the commands Codex runs ([the host variable](../../packages/integrations/codex/README.md#the-host-variable)).
+You do not normally set it. Claude's copy always answers as `claude`. The copy that Pi and Codex share answers as `codex` when the variable is exactly `codex`, and as `pi` otherwise. `setup codex` sets it for the commands Codex runs ([the host variable](../../packages/integrations/codex/README.md#the-host-variable)). It also answers as `agy` when Antigravity runs it, which it knows by `ANTIGRAVITY_CONVERSATION_ID`.
 
 Codex differs in these ways:
 
-- **Launching.** `assignment dispatch` prints a profile name such as `holyagent-worker-implementation`, to pass as `agent_type` to `spawn_agent`. It prints no model or effort, because the profile fixes both. `setup codex` writes that profile as `agents/<name>.toml` in the Codex home. The prompt tells the specialist to read its brief with the shell.
+- **Launching.** `assignment dispatch` prints a profile name such as `holyagent-default-writer`, to pass as `agent_type` to `spawn_agent`. It prints no model or effort, because the profile fixes both. `setup codex` writes that profile as `agents/<name>.toml` in the Codex home. In a home that only has the profiles of an earlier version, one per role, it prints the old name and a `note` that says to run setup again. The prompt tells the specialist to read its brief with the shell.
 - **Recording.** `assignment record` takes the id that `spawn_agent` returns, and refuses the forms for workflows.
 - **Checking.** `reconcile` confirms that an agent is gone with `wait_agent` or its transcript.
 - **No workflows.** Codex has no workflow tool, so `plan` starts specialists directly, whatever `HOLYAGENT_WORKFLOWS` or Claude's settings say.

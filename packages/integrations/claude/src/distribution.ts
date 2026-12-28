@@ -6,9 +6,10 @@ import {
   DistributionError,
   type ExpectedFile,
   expectedSkillFiles,
+  expectedStandaloneFiles,
   verifyDistribution,
 } from "../../../runtime/src/instructions/distribution.ts"
-import { type InstructionsError, listTree } from "../../../runtime/src/instructions/requirements.ts"
+import { type InstructionsError, listTree } from "../../../runtime/src/instructions/files.ts"
 import { skillCategories } from "../../../runtime/src/instructions/skills.ts"
 import { CLAUDE_FAMILY, DIST_DIRECTORY, PLUGIN_NAME, SKILLS_FOLDER } from "./files.ts"
 
@@ -27,13 +28,14 @@ export const expectedClaudeFiles = (): Effect.Effect<
 > =>
   Effect.gen(function* () {
     const skills = yield* expectedSkillFiles(CLAUDE_FAMILY, `${PLUGIN_NAME}/${SKILLS_FOLDER}`)
+    const standalone = yield* expectedStandaloneFiles(CLAUDE_FAMILY, SKILLS_FOLDER)
     const categories = yield* skillCategories()
     return [
       ...skills,
       { path: `${PLUGIN_NAME}/${SKILLS_FOLDER}/setup/SKILL.md` },
       ...categories.flatMap(({ name, skills: members }) => [
         { path: `${name}/${MANIFEST_FOLDER}/plugin.json` },
-        ...skills
+        ...standalone
           .filter(({ skill = "" }) => members.includes(skill.split("/")[0] ?? ""))
           .map(({ skill = "" }) => ({ path: `${name}/${SKILLS_FOLDER}/${skill}`, skill })),
       ]),

@@ -46,14 +46,14 @@ To know whether you are behind, ask for `holyagent doctor` in a session. Its `pl
 
 ### Try the development version
 
-The `dev` branch has what the next release will bring, before it is released. To install from it instead of the default branch:
+Two branches have what is not released yet: `next` the coming release while it is being finished, and `dev` the one after it. While nothing has started for the one after, both are the same. To install from one of them instead of the default branch, name it after the `#`:
 
 ```sh
-claude plugin marketplace add davidbasilefilho/holyagent#dev
+claude plugin marketplace add davidbasilefilho/holyagent#next
 claude plugin install holyagent@holyagent --scope user
 ```
 
-The [update command](#update) is the same on `dev`.
+The [update command](#update) is the same on both.
 
 **To change a branch you already follow**, first edit the `ref` of the marketplace in `~/.claude/settings.json`, because Claude Code refuses an address that differs from that entry. To go back to releases, take `ref` out:
 
@@ -79,6 +79,10 @@ Do not use `claude plugin marketplace remove` to change it: that uninstalls the 
 ### Start the root by name
 
 Setup makes HolyAgent's root the main agent of your sessions, unless you chose another. To start it yourself in one project, run `claude --agent holyagent:holyagent` and check the header ([named agents](https://code.claude.com/docs/en/sub-agents#use-subagents)). If Claude starts with its default agent, the plugin's session-start hook still brings in the root's rules.
+
+## Claude Code in T3 Code
+
+Threads load the plugin you installed above. Inside one, the root also follows [the T3 Code rules](../guide/t3-code.md): visuals in the thread, private cards for secrets, and pull requests linked and watched by T3 Code. `holyagent setup t3-code` lists the T3 Code settings you can let HolyAgent write.
 
 ## Claude Code in the cloud
 
@@ -124,18 +128,19 @@ The channel is the release that the line runs, as root, each time a container st
 | Channel  | The line runs                         | What it means                                                                                         |
 | -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `latest` | `holyagent@latest`                    | The newest stable release. The recommended default. New releases reach the next session by themselves |
-| `dev`    | `holyagent@dev`                       | The newest prerelease, to try what is next                                                            |
+| `next`   | `holyagent@next`                      | The coming release while it is being finished, updated with each change                               |
+| `dev`    | `holyagent@dev`                       | The release after that one, still in development                                                      |
 | `0.5.0`  | `holyagent@0.5.0 ... --channel 0.5.0` | Exactly that release, until you change the line                                                       |
 
-`latest` and `dev` run a release that you have not reviewed. If that worries you, use an exact version, and remember that it goes stale until you edit it.
+`latest`, `next` and `dev` run a release that you have not reviewed. If that worries you, use an exact version, and remember that it goes stale until you edit it.
 
-The setup skill asks for the channel in a cloud session, because only the cloud line uses it. You can also answer with `--channel latest|dev|<version>`, or save it with `holyagent settings set releaseChannel dev`. Only your own config decides it, so a repository cannot point your environment at another release. The chosen channel is written on the line as `--channel <channel>`. Until you choose, the line runs `latest` and says so (`~ channel: not chosen yet; the cloud setup line runs latest`). Running `bunx holyagent@dev` by hand does not choose it for you.
+The setup skill asks for the channel in a cloud session, because only the cloud line uses it. You can also answer with `--channel latest|next|dev|<version>`, or save it with `holyagent settings set releaseChannel dev`. Only your own config decides it, so a repository cannot point your environment at another release. The chosen channel is written on the line as `--channel <channel>`. Until you choose, the line runs `latest` and says so (`~ channel: not chosen yet; the cloud setup line runs latest`). Running `bunx holyagent@dev` by hand does not choose it for you.
 
 ### The plugin a cloud session loads
 
 The line runs HolyAgent's command. The plugin your session loads is something else: claude.ai syncs it from the repository's main branch. On `latest` that is the one you get, so the two can be different releases for a while.
 
-claude.ai's plugin settings accept only `owner/repo` or a Git URL, and refuse a branch such as `davidbasilefilho/holyagent#dev`. So on `dev` or an exact version, setup picks the plugin through your settings. It writes this where unset:
+claude.ai's plugin settings accept only `owner/repo` or a Git URL, and refuse a branch such as `davidbasilefilho/holyagent#dev`. So on `next`, `dev` or an exact version, setup picks the plugin through your settings. It writes this where unset:
 
 ```json
 {
@@ -150,9 +155,11 @@ claude.ai's plugin settings accept only `owner/repo` or a Git URL, and refuse a 
 
 For an exact version, `ref` is its tag, such as `holyagent-0.5.0`. `holyagent@synced: false` is there to switch off the copy that claude.ai syncs, so the two do not load together. A value you set stays, and the report says so. When you change the channel, setup replaces its own entry if nobody edited it, and `holyagent setup claude --undo` removes only what setup wrote. The change reaches the next new session.
 
+Setup also installs that plugin while the environment is prepared. With the settings alone, Claude Code fetches it in the background after the session opens, so the first turn, and sometimes the whole session, runs without HolyAgent. On `latest` setup installs nothing, because the plugin comes from claude.ai.
+
 **Not verified:** that `holyagent@synced: false` really switches the synced copy off in a cloud session. Installing the dev plugin through these entries did work, with Claude Code 2.1.348. The entries also work with no synced copy, so you can turn it off in your account. What would settle it is a cloud session of an account that syncs HolyAgent, with these entries written.
 
-If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. That check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. The doctor's `plugin update:` line compares commits, so it is the one that tells an old `dev` from the newest. A new session installs the newest by itself.
+If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. That check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. The doctor's `plugin update:` line compares commits, so it is the one that tells an old `dev` from the newest. A cloud session starts with the plugin the setup script installed, and claude.ai keeps the result of that script for some days, so on `dev` it can be a few days old. Any edit to the script makes the next session run it again.
 
 ### When the script fails
 
@@ -180,19 +187,19 @@ A dry run, an undo and a run outside the cloud write no record.
 
 You can take some of HolyAgent's skills without HolyAgent. They come in four plugins, with no root, hooks or settings:
 
-| Plugin      | Skills                                                                      |
-| ----------- | --------------------------------------------------------------------------- |
-| `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
-| `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `version-control`                                                |
-| `prompting` | `instruction-writing`                                                       |
+| Plugin      | Skills                                                    |
+| ----------- | --------------------------------------------------------- |
+| `design`    | `common-design`, `gui-design`, `tui-design`, `dev-server` |
+| `iteration` | `hillclimb`                                               |
+| `delivery`  | `delivery`                                                |
+| `prompting` | `instruction-writing`                                     |
 
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent
 claude plugin install design@holyagent --scope user
 ```
 
-Claude loads a skill when its description fits. You can also call one, as in `/design:web-design`. Install only the ones you want, because each skill adds its description to every session.
+Claude loads a skill when its description fits. You can also call one, as in `/design:gui-design`. Install only the ones you want, because each skill adds its description to every session.
 
 The `holyagent` plugin has its own copies of these skills, which work with the root, its specialists and its records. The standalone copies mention none of that. Neither install brings the other. The remaining skills depend on the root and [are not published alone](../maintain/owned-skills.md#standalone-skills).
 
@@ -205,7 +212,7 @@ In a new session, check that:
 1. Claude Code shows the plugin enabled, at the version you expect.
 2. The session has the HolyAgent root and at least one named specialist.
 3. A session hook added HolyAgent's context.
-4. The root can load a skill from the plugin, such as `babysit`.
+4. The root can load a skill from the plugin, such as `delivery`.
 
 Try the thing you installed it for; do not count files. HolyAgent's packaging checks cover the instructions, agents and hooks it ships, not native startup or execution in the hosted service.
 

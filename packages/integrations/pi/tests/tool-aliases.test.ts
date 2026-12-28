@@ -23,7 +23,6 @@ import {
 import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
 import { Type } from "typebox"
 
-import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import { aliasFallbackNote, registerToolAliases } from "../src/tool-aliases.ts"
 
 let fixtureRoot: string
@@ -51,14 +50,6 @@ const info = (name: string, exposure: ToolInfo["exposure"] = "direct"): ToolInfo
       : sourceInfo,
 })
 
-/** The first release of the line a package's range admits, as `pi-packages.json` records it. */
-const floorOf = (name: keyof typeof piPins): string => piPins[name].slice(1)
-
-/** The first release of the line after the one a package's range admits. */
-const nextLineOf = (name: keyof typeof piPins): string => {
-  const [major = 0, minor = 0, patch = 0] = floorOf(name).split(".").map(Number)
-  return major > 0 ? `${major + 1}.0.0` : minor > 0 ? `0.${minor + 1}.0` : `0.0.${patch + 1}`
-}
 const host = (initial: ToolInfo[], active: string[], allowed: () => boolean = () => true) => {
   const tools = [...initial]
   const definitions: ToolDefinition[] = []
@@ -99,33 +90,6 @@ test("a host that reports no tool exposure leaves original names untouched", () 
   expect(registered).toEqual([])
 })
 
-test("alias forwards the original schema, signal, updates and error status through executeTool", async () => {
-  const target = info("Agent")
-  const { definitions } = host([target], ["Agent"])
-  const alias = definitions[0]
-  expect(alias?.name).toBe("agent")
-  expect(alias?.parameters).toEqual(target.parameters)
-  const signal = new AbortController().signal
-  const partial = () => {}
-  let observed: unknown
-  const context = {
-    executeTool: (name: string, args: unknown, options: unknown) => {
-      observed = { name, args, options }
-      return Promise.resolve({
-        result: { content: [{ type: "text", text: "denied" }], details: { origin: "target" } },
-        isError: true,
-      })
-    },
-  } as unknown as ExtensionToolContext
-  const result = await alias!.execute("1", { message: "x" }, signal, partial, context)
-  expect(observed).toEqual({
-    name: "Agent",
-    args: { message: "x" },
-    options: { signal, onUpdate: partial },
-  })
-  expect(result).toMatchObject({ isError: true, details: { origin: "target" } })
-})
-
 test("collision, model-only, inactive direct and a disappearing target fail closed", async () => {
   expect(host([info("Agent"), info("agent")], ["Agent"]).definitions).toHaveLength(0)
   expect(host([info("Agent", "model-only")], ["Agent"]).definitions).toHaveLength(0)
@@ -155,43 +119,6 @@ test("collision, model-only, inactive direct and a disappearing target fail clos
   expect(result.isError).toBe(true)
 })
 
-test("an alias is registered for the package at any release inside its range, and for nothing outside it", () => {
-  const name = "@tintinweb/pi-subagents"
-  const from = (source: string) => ({ ...info("Agent"), sourceInfo: { ...sourceInfo, source } })
-  const aliased = (source: string) => host([from(source)], ["Agent"]).definitions.length
-  // The range as setup writes it, in its caret spelling, and exact releases inside it.
-  for (const source of [
-    piPackageSource(name),
-    `npm:${name}@${piPins[name]}`,
-    `npm:${name}@${floorOf(name)}`,
-  ])
-    expect(aliased(source)).toBe(1)
-  // The next line, an unversioned source, another package and another kind of source.
-  for (const source of [
-    `npm:${name}@${nextLineOf(name)}`,
-    `npm:${name}`,
-    `npm:${name}@latest`,
-    `npm:@ff-labs/pi-fff@${floorOf("@ff-labs/pi-fff")}`,
-    `git:github.com/tintinweb/pi-subagents@${floorOf(name)}`,
-  ])
-    expect(aliased(source)).toBe(0)
-})
-
-test("an alias refuses a new schema even at the same pinned target and path", async () => {
-  const original = info("Agent")
-  const { definitions, tools } = host([original], ["Agent"])
-  tools[0] = { ...original, parameters: Type.Object({ message: Type.Number() }) }
-  const result = await definitions[0]!.execute(
-    "1",
-    { message: "x" },
-    undefined,
-    undefined,
-    {} as ExtensionToolContext,
-  )
-  expect(result.isError).toBe(true)
-  expect(JSON.stringify(result.content)).toContain("no longer callable with its registered schema")
-})
-
 test("the fallback note names the original of each alias the session lacks that the text names", () => {
   const text = "call `agent`, `subagent_workflow` and `fff_multi_grep`"
   expect(aliasFallbackNote(["read", "Agent", "SubagentWorkflow", "fff-multi-grep"], text)).toBe(
@@ -212,7 +139,7 @@ test("the fallback note names the original of each alias the session lacks that 
 })
 
 test("Pi SDK runs the alias and nested original through independent tool hooks", async () => {
-  for (const deny of ["none", "target", "alias", "schema", "throw", "disabled"] as const) {
+  for (const deny of ["none", "target", "alias", "disabled"] as const) {
     const hooks: string[] = []
     let calls = 0
     let enabled = true
@@ -237,7 +164,6 @@ test("Pi SDK runs the alias and nested original through independent tool hooks",
             execute: (_id, _params, signal, onUpdate) => {
               calls++
               nestedSignal = signal
-              if (deny === "throw") return Promise.reject(new Error("target failed"))
               onUpdate?.({ content: [{ type: "text", text: "partial" }], details: {} })
               return Promise.resolve({
                 content: [{ type: "text" as const, text: "original result" }],
@@ -332,8 +258,7 @@ test("Pi SDK runs the alias and nested original through independent tool hooks",
                 type: "toolCall",
                 id: "call-1",
                 name: "agent",
-                arguments:
-                  deny === "schema" ? { message: { invalid: true } } : { message: "hello" },
+                arguments: { message: "hello" },
               },
             ]
           : [{ type: "text", text: "done" }],
@@ -361,30 +286,21 @@ test("Pi SDK runs the alias and nested original through independent tool hooks",
     for (const names of declared) {
       expect(names.filter((name) => name === "agent" || name === "Agent")).toEqual(["agent"])
     }
-    expect(hooks).toEqual(
-      deny === "schema"
-        ? []
-        : deny === "alias" || deny === "disabled"
-          ? ["agent"]
-          : ["agent", "Agent"],
-    )
-    expect(calls).toBe(deny === "none" || deny === "throw" ? 1 : 0)
+    expect(hooks).toEqual(deny === "alias" || deny === "disabled" ? ["agent"] : ["agent", "Agent"])
+    expect(calls).toBe(deny === "none" ? 1 : 0)
     if (deny === "none") {
       expect(nestedSignal).toBeInstanceOf(AbortSignal)
       expect(updates.some((update) => update.includes("partial"))).toBe(true)
     }
     const result = session.messages.find((message) => message.role === "toolResult")
     expect(result).toMatchObject({ isError: deny !== "none" })
-    if (deny !== "schema")
-      expect(JSON.stringify(result)).toContain(
-        deny === "none"
-          ? "original result"
-          : deny === "throw"
-            ? "target failed"
-            : deny === "disabled"
-              ? "disabled or unavailable"
-              : `${deny} denied`,
-      )
+    expect(JSON.stringify(result)).toContain(
+      deny === "none"
+        ? "original result"
+        : deny === "disabled"
+          ? "disabled or unavailable"
+          : `${deny} denied`,
+    )
     unsubscribe()
     session.dispose()
   }

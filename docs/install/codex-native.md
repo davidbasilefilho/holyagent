@@ -37,6 +37,12 @@ The terminal setup asks three questions once, after you apply. In a script, answ
 
 Ask Codex to finish, repair or review HolyAgent's setup. The plugin has a `setup` skill for that. It previews first, applies when you ask it to or approve the preview, and tells you to restart Codex. It uses `--force` only when you say so.
 
+## Codex in T3 Code
+
+T3 Code runs the Codex you have, on the profile its provider names. If yours is not `~/.codex`, set **CODEX_HOME path** under Settings, Providers. In a thread the root also follows [the T3 Code rules](../guide/t3-code.md). `holyagent-cli status` prints them there, and nowhere else. `holyagent setup t3-code` lists the T3 Code settings you can let HolyAgent write.
+
+**Not verified:** a Codex thread in T3 Code with these rules.
+
 ## Take HolyAgent out
 
 ```sh
@@ -55,18 +61,18 @@ A profile without a receipt is left whole. `holyagent setup codex` turns the int
 
 ## After an upgrade
 
-An upgrade can move an old marketplace skill that you never changed to a backup in `holyagent/setup-backups`. It refuses to move files you edited or that HolyAgent did not install, and it leaves your own skill folders alone. The current skills include `babysit`, for CI and delivering pull requests, and `hillclimb`, for work measured over several tries. Use the exact new package version for the plugin's cache, and do not overwrite another cache stored under the same version.
+An upgrade can move an old marketplace skill that you never changed to a backup in `holyagent/setup-backups`. It refuses to move files you edited or that HolyAgent did not install, and it leaves your own skill folders alone. The current skills include `delivery`, for a change from its first branch to its merge, and `hillclimb`, for work measured over several tries. Use the exact new package version for the plugin's cache, and do not overwrite another cache stored under the same version.
 
 ## Standalone plugins without setup
 
 You can take some of HolyAgent's skills without HolyAgent. They come in four plugins:
 
-| Plugin      | Skills                                                                      |
-| ----------- | --------------------------------------------------------------------------- |
-| `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
-| `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `version-control`                                                |
-| `prompting` | `instruction-writing`                                                       |
+| Plugin      | Skills                                                    |
+| ----------- | --------------------------------------------------------- |
+| `design`    | `common-design`, `gui-design`, `tui-design`, `dev-server` |
+| `iteration` | `hillclimb`                                               |
+| `delivery`  | `delivery`                                                |
+| `prompting` | `instruction-writing`                                     |
 
 ```sh
 codex plugin marketplace add davidbasilefilho/holyagent

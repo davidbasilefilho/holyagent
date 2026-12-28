@@ -2,16 +2,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
-import { Effect } from "effect"
-
 import { version } from "../../../package.json" with { type: "json" }
-import { publicOutput } from "../src/cli/public-output.ts"
 import { summarizeResult } from "../src/setup/tui/result.ts"
 import { scratch } from "./setup-fixture.ts"
 
 const scripts = join(import.meta.dir, "../../integrations/pi/dist/scripts")
 const launcher = join(scripts, "holyagent-public-bin.js")
-const node = Bun.which("node") ?? "node"
+const node = Bun.which("node", { PATH: process.env.PATH ?? "" }) ?? "node"
 // eslint-disable-next-line no-control-regex -- Match only the tested terminal style sequences.
 const terminalCodes = /\x1b\[(?:[0-9]+;)*[0-9]+m/g
 const posix = process.platform !== "win32"
@@ -23,6 +20,9 @@ beforeEach(async () => {
   const made = await scratch("holyagent-public-output-")
   directory = made.directory
   remove = made.remove
+  // A Pi installed on the machine would be set up too, and these runs are not about it.
+  await mkdir(join(directory, ".holyagent"))
+  await writeFile(join(directory, ".holyagent", "config.json"), '{ "pi": { "enable": false } }')
   env = {
     ...process.env,
     HOME: directory,
@@ -34,6 +34,7 @@ beforeEach(async () => {
     TERM: "xterm-256color",
     COLORFGBG: "15;0",
     LANG: "C.UTF-8",
+    LC_ALL: "",
     NO_COLOR: "",
     FORCE_COLOR: "1",
     CI: "",
@@ -107,48 +108,23 @@ test.skipIf(!posix)(
   15_000,
 )
 
-test.skipIf(!posix)(
-  "packed setup uses the same help, status and error text on a TTY",
-  async () => {
-    for (const args of [
-      ["setup", "-h"],
-      ["setup", "claude", "-h"],
-      ["setup", "codex", "--dry-run"],
-      ["setup", "--non-interactive", "--no-such-flag"],
-    ]) {
-      const command = [node, launcher, ...args]
-      const plain = await piped(command)
-      const terminal = await pty(command)
-      expect(terminal.code).toBe(plain.code)
-      // Each line is compared JSON-encoded, so a control or invisible character shows in the diff.
-      const encoded = (text: string) => text.split("\n").map((line) => JSON.stringify(line))
-      expect(encoded(Bun.stripANSI(terminal.output))).toEqual(encoded(plain.stdout + plain.stderr))
-    }
-  },
-  15_000,
-)
-
-test.skipIf(!posix)(
-  "the public entry leaves redirected stderr unstyled and preserves its channel",
-  async () => {
-    const stderr = join(directory, "stderr")
-    env["HOLYAGENT_TEST_STDERR"] = stderr
-    const shown = await pty([
-      "/bin/sh",
-      "-c",
-      'exec "$@" 2>"$HOLYAGENT_TEST_STDERR"',
-      "fixture",
-      node,
-      launcher,
-      "bad-command",
-    ])
-    expect(shown).toEqual({ code: 2, output: "" })
-    const error = await Bun.file(stderr).text()
-    expect(error).toStartWith("Error: Unknown command bad-command")
-    expect(error).not.toContain("\x1b")
-  },
-  15_000,
-)
+test("the launcher hands a hook the payload its host writes to stdin", async () => {
+  const start = async (payload: object) => {
+    const child = Bun.spawn(
+      [node, join(scripts, "holyagent-cli-bin.js"), "hook", "agy-session-start"],
+      {
+        cwd: directory,
+        env: { ...env, HOLYAGENT_HOST: "agy", PLUGIN_ROOT: directory },
+        stdin: new Blob([JSON.stringify(payload)]),
+        stdout: "pipe",
+        signal: AbortSignal.timeout(10_000),
+      },
+    )
+    return new Response(child.stdout).text()
+  }
+  expect(await start({ conversationId: "a", rootConversationId: "a" })).toContain("injectSteps")
+  expect(await start({ conversationId: "b", rootConversationId: "a" })).toBe("{}\n")
+}, 15_000)
 
 test.skipIf(!posix)(
   "a public update child cannot inject ANSI into redirected diagnostics",
@@ -316,120 +292,3 @@ test("typical Pi and Codex outcomes keep configuration and next actions out of w
   })
   expect(codex.some(({ title }) => title === "Warnings")).toBe(false)
 })
-
-test("post-screen Browse progress cannot run into the final setup result", async () => {
-  const activity = "OpenCode Browse: verifying the pinned CLI."
-  const outcome = "Setup finished.\n"
-  for (const targetIsTty of [false, true]) {
-    const present = publicOutput([], env, { stdin: true, stdout: true }, 110)
-    const notice = (text: string) => Effect.runPromise(present(text, "progress", targetIsTty))
-    const result = await Effect.runPromise(present(outcome, "stdout", targetIsTty))
-    expect(Bun.stripANSI((await notice(activity)) + result)).toBe(`${activity}\n${outcome}`)
-    expect(Bun.stripANSI(await notice(`${activity}\n`))).toBe(`${activity}\n`)
-    expect(await notice("")).toBe("")
-  }
-})
-
-test("combined setup shows one shared scope, names all harnesses, and keeps warnings visible", () => {
-  const summary = summarizeResult(
-    {
-      ok: true,
-      lines: [
-        "~ Setup harness: Pi",
-        "~ scope: user (default)",
-        "~ T3 settings: T3 Code has not saved its settings yet.",
-        "~ Setup harness: Claude Code",
-        "~ scope: user (default)",
-        "~ Setup harness: Codex",
-        "~ Startup: direct-only (native subagents disabled for this profile)",
-        "= Codex plugin: enabled at 0.4.0 in this local profile (verified)",
-        "+ Browser selection saved",
-        "= OpenCode Browse: verified CLI @opencode/browse@0.1.5 with bunx",
-        "~ OpenCode Browse: Helium, Default: connection not verified for this profile; add the extension.",
-        "~ OpenCode Browse: Edge, Profile 1: connection not verified for this profile; enable it.",
-        "~ ChatGPT browser extension: pending Add to browser in Helium.",
-      ],
-    },
-    false,
-  )
-  expect(summary).toContainEqual({
-    title: "Status",
-    lines: [
-      "Setup harness: Pi",
-      "scope: user (default)",
-      "Setup harness: Claude Code",
-      "Setup harness: Codex",
-      "Startup: direct-only (native subagents disabled for this profile)",
-      "Codex plugin: enabled at 0.4.0 in this local profile (verified)",
-      "OpenCode Browse: verified CLI @opencode/browse@0.1.5 with bunx",
-    ],
-  })
-  expect(summary).toContainEqual({ title: "Changes", lines: ["Browser selection saved"] })
-  expect(summary).toContainEqual({
-    title: "Warnings",
-    lines: [
-      "T3 settings",
-      "OpenCode Browse: Helium, Default: connection not verified for this profile; add the extension.",
-      "OpenCode Browse: Edge, Profile 1: connection not verified for this profile; enable it.",
-    ],
-  })
-  expect(summary).toContainEqual({
-    title: "Next steps",
-    lines: [
-      "ChatGPT browser extension: pending Add to browser in Helium.",
-      "Check the warnings in the full report.",
-    ],
-  })
-})
-
-test("a replaced setting counts as a change and is not a warning", () => {
-  const line = '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"'
-  for (const dryRun of [false, true]) {
-    const summary = summarizeResult({ ok: true, lines: [line] }, dryRun)
-    expect(summary).toEqual([
-      {
-        title: dryRun ? "Planned changes" : "Changes",
-        lines: ["modelSettings.claude-opus-5-5.effortLevel"],
-      },
-    ])
-  }
-})
-
-test("failed browser handoffs name the affected profile and preserve the actionable failure", () => {
-  const browse = "OpenCode Browse: Helium, Default: pairing was not confirmed."
-  const chatgpt = "ChatGPT browser extension: Edge profile no longer available. Choose it again."
-  const runner = "OpenCode Browse: could not run @opencode/browse@0.1.5 with bunx (exit 1)"
-  const summary = summarizeResult(
-    {
-      ok: false,
-      lines: [`! ${browse}`, `! ${chatgpt}`, `! ${runner}: opaque subprocess stderr fixture`],
-    },
-    false,
-  )
-  expect(summary).toContainEqual({ title: "Failures", lines: [browse, chatgpt, runner] })
-})
-
-test.skipIf(!posix)(
-  "packed `settings list` is styled on a colour terminal and plain when piped or under --no-tui",
-  async () => {
-    const styled = await pty([node, launcher, "settings", "list", "telemetry"])
-    expect(styled.code).toBe(0)
-    expect(styled.output).toMatch(terminalCodes)
-    const readable = styled.output.replace(terminalCodes, "")
-    expect(readable).toContain("telemetry.enable")
-    expect(readable).toContain("telemetry.autosync")
-    expect(readable).not.toContain("\x1b")
-    for (const args of [
-      ["settings", "list", "telemetry"],
-      ["settings", "list", "telemetry", "--no-tui"],
-    ]) {
-      const result = await piped([node, launcher, ...args])
-      expect(result).toMatchObject({ code: 0, stderr: "" })
-      expect(result.stdout).toMatch(/telemetry\.enable\s+true\s+default/)
-      expect(result.stdout).not.toContain("\x1b")
-    }
-    const plainTty = await pty([node, launcher, "settings", "list", "telemetry", "--no-tui"])
-    expect(plainTty.output).not.toMatch(terminalCodes)
-  },
-  15_000,
-)

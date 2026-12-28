@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 
 import { loadConfigWithSource } from "../config/load.ts"
+import { pinsAgents } from "../domain/host.ts"
 import { IntentId } from "../domain/ids.ts"
 import { recommend } from "../domain/plan.ts"
 import { findIntent } from "../domain/project.ts"
@@ -16,7 +17,14 @@ import {
   setStateBranch,
   setStateMode,
 } from "../state/tree.ts"
-import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
+import {
+  type Context,
+  decode,
+  followIntent,
+  requireCapability,
+  resolveIntent,
+  withState,
+} from "./context.ts"
 import { councilFor } from "./council.ts"
 import { requiresShip } from "./intent.ts"
 
@@ -46,6 +54,7 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
     const found = yield* withState(context, "plan", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const snapshot = yield* readOpenState(directory)
+        yield* followIntent(directory, snapshot)
         const intent = yield* resolveIntent(snapshot)
         const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim()
         const requested =
@@ -59,9 +68,9 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
                 env: context.env,
               })
             : undefined
-        // A Codex profile pins its own model and effort, so a routing profile selects nothing there.
+        // Codex and agy agent files pin what a specialist runs on, so a routing profile selects nothing there.
         const active =
-          context.host === "codex" || source?.config.pi.enable === false
+          pinsAgents(context.host) || source?.config.pi.enable === false
             ? false
             : requested !== undefined ||
               (source !== undefined && piRoutingProfile(source.config.pi) !== undefined)
@@ -116,6 +125,7 @@ export const status = (context: Context, input: typeof schemas.status.Encoded) =
     return yield* withState(context, "status", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const snapshot = yield* readOpenState(directory)
+        yield* followIntent(directory, snapshot)
         const requireShip = yield* requiresShip(context.env, root)
         return { ...snapshot, requireShip }
       }),
@@ -130,6 +140,15 @@ export const reconcile = (context: Context, input: typeof schemas.reconcile.Enco
       readOpenState(directory).pipe(
         Effect.map(({ project }) => project.assignments.filter((row) => row.state === "Running")),
       ),
+    )
+  })
+
+/** Reads the open Intents and Assignments once for reconciliation views that also list stale work. */
+export const reconcileSnapshot = (context: Context, input: typeof schemas.reconcile.Encoded) =>
+  Effect.gen(function* () {
+    yield* decode(schemas.reconcile, input)
+    return yield* withState(context, "reconcile", "ifPresent", ({ directory }) =>
+      readOpenState(directory).pipe(Effect.map(({ project }) => project)),
     )
   })
 

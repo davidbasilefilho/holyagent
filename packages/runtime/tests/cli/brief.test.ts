@@ -21,13 +21,9 @@ const AGENT = "reviewer-code"
 
 describe("briefText", () => {
   test("starts a Pi Reviewer.code or Reviewer.security brief with its first-pass prompt, then the Assignment", () => {
-    for (const [roleTask, name] of [
-      ["Reviewer.code", "code-review"],
-      ["Reviewer.security", "security-review"],
-    ] as const) {
+    for (const roleTask of ["Reviewer.code", "Reviewer.security"] as const) {
       const review = assignment({ roleTask, objective: "Review <base>...<head>" })
       const text = briefText(review, AGENT, "pi")
-      expect(text).toStartWith(`First pass: ${name}.`)
       expect(text).toBe(
         `${firstPassPrompt(roleTask)}\n\n## Assignment\n\n${renderPrompt(review, AGENT)}`,
       )
@@ -76,7 +72,7 @@ describe("briefText", () => {
 
   test("lists the goal criteria the Assignment serves, under the goal's definition of better, on every host", () => {
     const goal = [
-      { id: "c1", text: "p95 drops", source: "user", kind: "metric", threshold: "p95 -10%" },
+      { id: "c1", text: "p95 drops", source: "user", kind: "metric", target: "p95 -10%" },
     ] as const
     const task = assignment({ roleTask: "Worker.implementation", serves: ["c1"] })
     for (const host of ["claude", "pi"] as const) {
@@ -190,9 +186,9 @@ describe("the method line", () => {
 describe("assignment dispatch", () => {
   test("under Pi writes the first-pass prompt at the start of a code or security reviewer's brief", async () => {
     const code = await dispatched("Reviewer.code", "pi")
-    expect(code.brief).toStartWith("First pass: code-review.")
+    expect(code.brief).toStartWith(firstPassPrompt("Reviewer.code") ?? "no prompt")
     expect(code.brief).toContain(
-      `## Assignment\n\nRole: Reviewer.code (reviewer-code). Assignment: ${code.id}.`,
+      `## Assignment\n\nRole: Reviewer.code (default-reader). Assignment: ${code.id}.`,
     )
     expect(code.brief).toContain("Objective: Review the range abc...def")
   })
@@ -202,15 +198,15 @@ describe("assignment dispatch", () => {
     // The prompt is the journal key's input, so it names the brief and carries no review text.
     expect(reviewer.prompt.split("\n")).toHaveLength(2)
     expect(reviewer.prompt).toStartWith(
-      `Role: Reviewer.code (reviewer-code). Assignment: ${reviewer.id}.`,
+      `Role: Reviewer.code (default-reader). Assignment: ${reviewer.id}.`,
     )
     expect(reviewer.prompt).not.toContain("First pass")
     const testing = await dispatched("Reviewer.testing", "pi")
     expect(testing.brief).toStartWith(
-      `Role: Reviewer.testing (reviewer-testing). Assignment: ${testing.id}.`,
+      `Role: Reviewer.testing (default-reader). Assignment: ${testing.id}.`,
     )
     const worker = await dispatched("Worker.implementation", "pi")
-    expect(worker.brief).toStartWith("Role: Worker.implementation (worker-implementation).")
+    expect(worker.brief).toStartWith("Role: Worker.implementation (default-writer).")
     const claude = await dispatched("Reviewer.code", "claude")
     expect(claude.brief).toStartWith(
       `Role: Reviewer.code (holyagent:default-reader). Assignment: ${claude.id}.`,

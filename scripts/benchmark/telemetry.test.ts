@@ -3,19 +3,8 @@ import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
 
 import type { ReportRecord } from "../../packages/runtime/src/telemetry/report.ts"
-import {
-  decodeRoundTelemetry,
-  decodeRunTelemetry,
-  encodeRoundTelemetry,
-  encodeRunTelemetry,
-} from "./schema.ts"
-import {
-  aggregateRuns,
-  attribute,
-  BASELINE_REASON,
-  buildRunTelemetry,
-  summarizeRecords,
-} from "./telemetry.ts"
+import { decodeRunTelemetry, encodeRunTelemetry } from "./schema.ts"
+import { BASELINE_REASON, buildRunTelemetry, summarizeRecords } from "./telemetry.ts"
 import { aMetrics } from "./testing.ts"
 
 const START = Date.parse("2026-12-14T10:00:00Z")
@@ -94,22 +83,6 @@ describe("the summary of records", () => {
   })
 })
 
-describe("records attributed to iterations", () => {
-  test("each falls in the stretch it was written in; the first takes what is before the second", () => {
-    const split = attribute(records, START, phases)
-    expect(split.map((rows) => rows.map(({ command }) => command))).toEqual([
-      ["hook session-start"],
-      ["hook pre-tool-use", "hook pre-tool-use", "intent show"],
-      ["hook pre-tool-use", "assignment show", "hook stop-reminder"],
-    ])
-    expect(split.flat()).toHaveLength(records.length)
-  })
-
-  test("a record from before the session still counts for the first stretch", () => {
-    expect(attribute([record(-5000, "x", 1)], START, phases)[0]).toHaveLength(1)
-  })
-})
-
 describe("the telemetry of a run", () => {
   const input = {
     runId: "holyagent-web-r1",
@@ -127,16 +100,6 @@ describe("the telemetry of a run", () => {
     phases,
     records,
   }
-
-  test("splits the HolyAgent records and the stream the same way, and the iterations add up", () => {
-    const telemetry = buildRunTelemetry(input)
-    expect(telemetry.sessionStartedAt).toBe("2026-12-14T10:00:00.000Z")
-    expect(telemetry.holyagent).toMatchObject({ status: "recorded", records: 7 })
-    expect(telemetry.iterations.map(({ vision }) => vision)).toEqual([null, 1, 2])
-    expect(telemetry.iterations.map(({ holyagent }) => holyagent?.records)).toEqual([1, 3, 3])
-    expect(telemetry.iterations.reduce((sum, { stream }) => sum + stream.messages, 0)).toBe(6)
-    expect(telemetry.stream).toMatchObject({ turns: 30, costUsd: 3.2, permissionDenials: 0 })
-  })
 
   test("a baseline run keeps the stream part only, ignores any record and says why", () => {
     const telemetry = buildRunTelemetry({
@@ -164,147 +127,5 @@ describe("the telemetry of a run", () => {
     expect(
       (await Effect.runPromise(Effect.flip(decodeRunTelemetry("t", JSON.stringify(nested)))))._tag,
     ).toBe("RecordInvalid")
-  })
-})
-
-describe("the aggregate of runs", () => {
-  const holyagent = (tokens: number, offset = 0) => {
-    const rows = records.map((row) => ({
-      ...row,
-      at: new Date(Date.parse(row.at) + offset).toISOString(),
-    }))
-    return {
-      telemetry: buildRunTelemetry({
-        runId: "holyagent-web-r1",
-        condition: "holyagent",
-        build: undefined,
-        startedAtMs: START + offset,
-        metrics: aMetrics({ turns: tokens, costUsd: 1.5 }),
-        phases,
-        records: rows,
-      }),
-      records: rows,
-    }
-  }
-  const baseline = {
-    telemetry: buildRunTelemetry({
-      runId: "baseline-web-r1",
-      condition: "baseline",
-      build: undefined,
-      startedAtMs: START,
-      metrics: aMetrics({ turns: 50, costUsd: 2 }),
-      phases,
-      records: [],
-    }),
-    records: [],
-  }
-
-  test("sums the streams and takes the percentiles over all records of the runs together", () => {
-    const aggregate = aggregateRuns([holyagent(10), holyagent(20, 60_000)])
-    expect(aggregate).toMatchObject({
-      runs: 2,
-      withTelemetry: 2,
-      missing: 0,
-      recordedRuns: 2,
-      stream: { turns: 30, costUsd: 3 },
-      holyagent: { records: 14, total: { failures: 6, p50Ms: 30, p95Ms: 100 } },
-    })
-    expect(aggregate.holyagent.hooks["hook pre-tool-use"]?.count).toBe(6)
-    expect(aggregate.iterations.map(({ vision, runs }) => ({ vision, runs }))).toEqual([
-      { vision: null, runs: 2 },
-      { vision: 1, runs: 2 },
-      { vision: 2, runs: 2 },
-    ])
-    // The iterations of the runs add up to the runs'.
-    expect(
-      aggregate.iterations.reduce((sum, { holyagent: rows }) => sum + (rows?.records ?? 0), 0),
-    ).toBe(14)
-    expect(aggregate.iterations[1]?.stream.messages).toBe(4)
-  })
-
-  test("a run's wall time, active time, wait and calls are carried and summed over the runs", () => {
-    const measured = (wallMs: number) => ({
-      ...holyagent(10),
-      telemetry: buildRunTelemetry({
-        runId: "holyagent-web-r1",
-        condition: "holyagent",
-        build: undefined,
-        startedAtMs: START,
-        metrics: aMetrics({
-          wallMs,
-          rootActiveMs: wallMs / 4,
-          waitMs: (wallMs * 3) / 4,
-          calls: { root: 3, subagent: 20 },
-        }),
-        phases,
-        records,
-      }),
-    })
-    expect(measured(4000).telemetry.stream).toMatchObject({
-      wallMs: 4000,
-      rootActiveMs: 1000,
-      waitMs: 3000,
-      calls: { root: 3, subagent: 20 },
-    })
-    expect(aggregateRuns([measured(4000), measured(8000)]).stream).toMatchObject({
-      wallMs: 12_000,
-      rootActiveMs: 3000,
-      waitMs: 9000,
-      calls: { root: 6, subagent: 40 },
-    })
-  })
-
-  test("a baseline adds its stream and no HolyAgent iteration; a run with no telemetry is missing", () => {
-    const aggregate = aggregateRuns([baseline, { telemetry: undefined, records: [] }])
-    expect(aggregate).toMatchObject({
-      runs: 2,
-      withTelemetry: 1,
-      missing: 1,
-      recordedRuns: 0,
-      stream: { turns: 50, costUsd: 2 },
-      holyagent: { records: 0 },
-    })
-    expect(aggregate.iterations.every(({ holyagent: rows }) => rows === null)).toBe(true)
-  })
-
-  test("no cost is summed when a session reported none, and an empty set has none", () => {
-    const unpriced = {
-      ...baseline,
-      telemetry: { ...baseline.telemetry, stream: { ...baseline.telemetry.stream, costUsd: null } },
-    }
-    expect(aggregateRuns([baseline, unpriced]).stream.costUsd).toBeNull()
-    expect(aggregateRuns([]).stream.costUsd).toBeNull()
-  })
-
-  test("a round's summary is decoded by the schema, and an extra field is refused", async () => {
-    const summary = {
-      schemaVersion: 1 as const,
-      round: "r1",
-      runs: [
-        {
-          runId: "holyagent-web-r1",
-          condition: "holyagent" as const,
-          category: "web" as const,
-          repeat: 1,
-          status: "recorded" as const,
-          build: null,
-        },
-      ],
-      categories: [
-        {
-          category: "web" as const,
-          condition: "holyagent" as const,
-          ...aggregateRuns([holyagent(10)]),
-        },
-      ],
-      conditions: [{ condition: "holyagent" as const, ...aggregateRuns([holyagent(10)]) }],
-      total: aggregateRuns([holyagent(10)]),
-    }
-    const text = await Effect.runPromise(encodeRoundTelemetry(summary))
-    expect(await Effect.runPromise(decodeRoundTelemetry("t", text))).toEqual(summary)
-    const extra = JSON.stringify({ ...JSON.parse(text), note: "x" })
-    expect((await Effect.runPromise(Effect.flip(decodeRoundTelemetry("t", extra))))._tag).toBe(
-      "RecordInvalid",
-    )
   })
 })

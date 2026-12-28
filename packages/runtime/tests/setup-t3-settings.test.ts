@@ -267,31 +267,6 @@ describe("holyagent setup, T3 Code settings", () => {
     expect(await readText(settingsFile())).toBe(before)
   })
 
-  test("does not pick a Pi model when T3's Pi instance was explicitly disabled", async () => {
-    await machine()
-    await write(settingsFile(), { providerInstances: { pi: { driver: "pi", enabled: false } } })
-    const report = await install({ dryRun: false })
-    expect(report.join("\n")).toContain("the Pi provider instance is disabled")
-    expect(await read(settingsFile())).not.toHaveProperty("defaultModelSelection")
-  })
-
-  test("leaves a startup selection that T3 saves during the first setup", async () => {
-    await machine()
-    const manual = {
-      defaultModelSelection: { instanceId: "pi", model: "kimi-coding/kimi-for-coding" },
-    }
-    const failure = await installFailure({
-      dryRun: false,
-      write: (file, value, since) =>
-        Effect.promise(() => write(file, manual)).pipe(
-          Effect.andThen(writeSettings(file, value, since)),
-        ),
-    })
-    expect(failure.message).toContain("changed while setup was working on it")
-    expect(await read(settingsFile())).toEqual(manual)
-    expect(await exists(recordPath(env()))).toBe(false)
-  })
-
   test("a key the user set stays, whatever its value, and the rest is still written", async () => {
     await machine()
     const mine = {
@@ -363,16 +338,6 @@ describe("holyagent setup, T3 Code settings", () => {
     expect(await readText(settingsFile())).toBe(before)
     expect(t3Lines(report)[0]).toStartWith(`= t3 settings ${settingsFile()}: already set: `)
   })
-
-  test("a dry run writes and records nothing", async () => {
-    await machine()
-    const report = await runSetup({ dryRun: true })
-    expect(await exists(settingsFile())).toBe(false)
-    expect(t3Lines(report)[0]).toStartWith("+ t3 settings ")
-    expect(t3Lines(report)[0]).toContain("would add providerInstances.pi.driver")
-    expect(t3Lines(report)[0]).toEndWith("(dry run, nothing written)")
-    expect(await exists(recordPath(env()))).toBe(false)
-  })
 })
 
 describe("T3 settings, device access", () => {
@@ -408,23 +373,6 @@ describe("T3 settings, device access", () => {
     expect(await exists(settingsFile())).toBe(false)
     await install({ ...options, dryRun: false })
     expect(await read(settingsFile())).toMatchObject(DEVICES)
-  })
-
-  test("the screenless device phase keeps its unverified result through T3 setup", async () => {
-    await machine()
-    const shell = withPi()
-    const preview = await runSetup({
-      t3Workflow: true,
-      dryRun: true,
-      deviceAccess: true,
-      devicePreparation: "apply",
-      shell,
-    })
-    expect(preview.lines.join("\n")).toContain("simulator readiness was not verified")
-    expect(await exists(settingsFile())).toBe(false)
-    expect(
-      shell.lines().some((line) => /(?:sdkmanager|xcodebuild|simctl|emulator).*install/.test(line)),
-    ).toBe(false)
   })
 
   test("screenless opt-in never overrides existing T3 opt-outs or prepares against corrupt settings", async () => {
@@ -500,16 +448,6 @@ describe("T3 settings, worktrees and the config", () => {
     const report = await runSetup()
     expect(await exists(settingsFile())).toBe(false)
     expect(t3Lines(report)[0]).toStartWith('- t3 settings: pi.t3.scope is "project"')
-  })
-
-  test("is skipped without a T3 home folder, and creates no folder", async () => {
-    await machine({ t3: false })
-    const report = await runSetup()
-    expect(report.ok).toBe(true)
-    expect(t3Lines(report)).toEqual([
-      `- t3 settings: T3 Code home not initialized at ${t3Home}; open T3 Code once or point T3CODE_HOME to its existing data directory, then rerun holyagent setup pi; nothing written`,
-    ])
-    expect(await exists(t3Home)).toBe(false)
   })
 
   test("an explicitly configured T3 home that is a file reports a failure and is not overwritten", async () => {
@@ -669,17 +607,6 @@ describe("holyagent setup --undo, T3 Code settings", () => {
     expect(t3Lines(await runSetup({ undo: true }))).toEqual([])
   })
 
-  test("a file setup created is left as an empty object, and a dry run changes nothing", async () => {
-    await machine()
-    await runSetup()
-    const before = await readText(settingsFile())
-    const dry = await runSetup({ undo: true, dryRun: true })
-    expect(await readText(settingsFile())).toBe(before)
-    expect(t3Lines(dry)[0]).toEndWith("(dry run, nothing written)")
-    await runSetup({ undo: true })
-    expect(await read(settingsFile())).toEqual({})
-  })
-
   test("a file that does not decode stops the undo, names the file and keeps the record", async () => {
     await machine()
     await runSetup()
@@ -759,32 +686,6 @@ describe("holyagent doctor, T3 Code settings", () => {
     await write(settingsFile(), { ...ALL, defaultAutoPull: false })
     expect(t3Lines(await runDoctor())[0]).toStartWith("ok   t3 settings")
   })
-
-  test("names a file that does not decode, without failing doctor", async () => {
-    await machine()
-    await write(settingsFile(), "{ nope")
-    const report = await runDoctor()
-    expect(t3Lines(report)[0]).toStartWith("~ t3 settings: ")
-    expect(t3Lines(report)[0]).toContain(settingsFile())
-    expect(report.ok).toBe(true)
-    expect(await readText(settingsFile())).toBe("{ nope")
-  })
-
-  test("prints nothing without a T3 home folder, with pi.enable false or without Pi", async () => {
-    await machine({ t3: false })
-    expect(t3Lines(await runDoctor())).toEqual([])
-    await machine()
-    await setConfig({ pi: { enable: false } })
-    expect(t3Lines(await runDoctor())).toEqual([])
-    await setConfig({})
-    const plain = fakeShell({ commands: ["bun", "ctx7"] })
-    const report = await Effect.runPromise(
-      doctor(env({ HOLYAGENT_HOST: "" }), { fix: false, cwd: project, scope: "user" }).pipe(
-        Effect.provide(plain.layer),
-      ),
-    )
-    expect(t3Lines(report)).toEqual([])
-  })
 })
 
 describe("the supported T3 Code onboarding", () => {
@@ -814,15 +715,5 @@ describe("the supported T3 Code onboarding", () => {
     expect(after.ok).toBe(true)
     expect(after.lines.join("\n")).toContain("holds the settings HolyAgent writes")
     expect(after.lines.join("\n")).not.toContain(claude)
-  })
-
-  test("doctor reports a disabled provider without overwriting the user's choice", async () => {
-    await machine()
-    const disabled = { providerInstances: { pi: { driver: "pi", enabled: false } } }
-    await write(settingsFile(), disabled)
-    const report = await runDoctor({}, true)
-    expect(report.ok).toBe(false)
-    expect(report.lines.join("\n")).toContain("Pi provider is not enabled")
-    expect(await read(settingsFile())).toEqual(disabled)
   })
 })

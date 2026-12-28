@@ -68,7 +68,19 @@ describe("killGroup", () => {
   })
 })
 
-test("taskkill never runs from a system folder that is not an absolute path", () => {
+test("taskkill is the system folder's executable by absolute path, started from that folder", () => {
+  expect(taskkillCommand(4242, { SystemRoot: "D:\\Windows" })).toEqual({
+    program: "D:\\Windows\\System32\\taskkill.exe",
+    args: ["/pid", "4242", "/T", "/F"],
+    cwd: "D:\\Windows",
+  })
+  expect(taskkillCommand(7, { SYSTEMROOT: "E:\\WinNT" }).program).toBe(
+    "E:\\WinNT\\System32\\taskkill.exe",
+  )
+  const fallback = taskkillCommand(7, {})
+  expect(fallback.program).toBe("C:\\Windows\\System32\\taskkill.exe")
+  expect(fallback.cwd).toBe("C:\\Windows")
+  // A folder that is not an absolute path is not the system's.
   for (const SystemRoot of ["", "Windows", ".\\Windows", "\\Windows"])
     expect(taskkillCommand(7, { SystemRoot }).program).toBe("C:\\Windows\\System32\\taskkill.exe")
 })

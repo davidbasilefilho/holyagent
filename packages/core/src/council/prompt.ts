@@ -30,8 +30,8 @@ const fenceFor = (text: string): string => {
 
 const goalLines = (goal: ReadonlyArray<GoalCriterion>) =>
   goal.map(
-    ({ id, text, kind, threshold }) =>
-      `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`,
+    ({ id, text, kind, target }) =>
+      `${id} [${kind}${target === undefined ? "" : `, ${target}`}] ${text}`,
   )
 
 /**

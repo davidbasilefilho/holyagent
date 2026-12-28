@@ -2,12 +2,9 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 
 /**
- * The model families whose instruction sets are supported, each a folder of this directory that
- * mirrors `requirements/` file for file, by itself or together with its base (see
- * {@link FAMILY_BASES}). The scaffold and the tests read this one list.
- *
- * A family folder may hold `guide.md` alone before it is listed, and the mirror and coverage tests
- * apply to listed families only.
+ * The model families HolyAgent serves. All of them read the text of {@link SHARED_FOLDER}; the
+ * folder of a family holds only the files that have to differ for it, at the same paths, and its
+ * `guide.md`, the vendor's prompting guidance for whoever writes one.
  */
 export const FAMILIES = [
   "claude-5.5",
@@ -17,19 +14,11 @@ export const FAMILIES = [
   "gpt-6.2",
   "minimax-m4",
   "glm-5.4",
+  "gemini-4",
 ] as const
 
 /** A supported model family: an entry of {@link FAMILIES}. */
 export type Family = (typeof FAMILIES)[number]
-
-/**
- * The families that inherit another family's text, each with its base. Such a family's folder holds
- * only the files that differ from the base's, and {@link holderOf} finds the rest, so a new model
- * whose guidance changes a few rules adds those files and no copies.
- */
-export const FAMILY_BASES: Readonly<Partial<Record<string, Family>>> = {
-  "claude-5.6": "claude-5.5",
-}
 
 /**
  * The families a Pi session can run on, which a provider profile names: the Pi package's default is
@@ -38,47 +27,28 @@ export const FAMILY_BASES: Readonly<Partial<Record<string, Family>>> = {
  */
 export type PiFamily = Extract<Family, "kimi-k3.1" | "gpt-6" | "gpt-6.2" | "minimax-m4" | "glm-5.4">
 
-/** The folder that holds the requirements and every family folder, as an absolute path. */
+/** The folder that holds the shared text and every family folder, as an absolute path. */
 export const INSTRUCTIONS_ROOT = import.meta.dirname
 
-/** The folder of {@link INSTRUCTIONS_ROOT} that holds the requirements, which a family mirrors. */
-export const REQUIREMENTS_FOLDER = "requirements"
-
-/** The guide every family folder holds at its root; it is not mirrored by a requirements file. */
-export const GUIDE_FILE = "guide.md"
+/** The folder of {@link INSTRUCTIONS_ROOT} with the text that every family reads. */
+export const SHARED_FOLDER = "shared"
 
 /**
- * Whether a file of a family folder, as a path relative to it with `/` separators, has a file of
- * the same path in `requirements/`: every Markdown file except the guide. Anything else, such as
- * `root-core.ts`, is code or the guide and stays outside the mirror.
- */
-export const isMirrored = (path: string): boolean => path.endsWith(".md") && path !== GUIDE_FILE
-
-/** The absolute path of a family folder, or of `requirements/` for {@link REQUIREMENTS_FOLDER}. */
-export const folderOf = (name: string, root: string = INSTRUCTIONS_ROOT): string => join(root, name)
-
-/**
- * The family whose folder holds a file of `family`: the family itself when it has the file or has
- * no base, else its base. Every reader of family files finds them through here, so inheritance has
- * one rule.
+ * The folder that gives a family `path`: its own when it has the file, else {@link SHARED_FOLDER}.
+ * Every reader of instruction files finds them through here.
  *
  * @example
- *   holderOf("claude-5.6", "root/identity.md") // "claude-5.5" while 5.6 has no copy of it
+ *   holderOf("claude-5.6", "root.md") // "shared" while 5.6 has no copy of it
  */
 export const holderOf = (
   family: Family,
   path: string,
   root: string = INSTRUCTIONS_ROOT,
-): Family => {
-  const base = FAMILY_BASES[family]
-  return base === undefined || existsSync(join(folderOf(family, root), path))
-    ? family
-    : holderOf(base, path, root)
-}
+): Family | typeof SHARED_FOLDER => (existsSync(join(root, family, path)) ? family : SHARED_FOLDER)
 
-/** The absolute path of the file that gives a family `path`, its own or its base's. */
+/** The absolute path of the file that gives a family `path`, its own or the shared one. */
 export const familyFile = (
   family: Family,
   path: string,
   root: string = INSTRUCTIONS_ROOT,
-): string => join(folderOf(holderOf(family, path, root), root), path)
+): string => join(root, holderOf(family, path, root), path)

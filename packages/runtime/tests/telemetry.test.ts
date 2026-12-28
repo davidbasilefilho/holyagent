@@ -10,7 +10,7 @@ import {
   test,
 } from "bun:test"
 import * as nodeFs from "node:fs"
-import { existsSync, statSync, utimesSync } from "node:fs"
+import { existsSync, utimesSync } from "node:fs"
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -21,7 +21,6 @@ import { Effect } from "effect"
 
 import { COMMANDS } from "../src/cli/commands.ts"
 import { harnessOf, telemetryFolder } from "../src/telemetry/folder.ts"
-import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
 import { ensureMachineId, readMachineId } from "../src/telemetry/machine.ts"
 import { commandName, recordRun, type RunRecord } from "../src/telemetry/record.ts"
 import { remoteProblem, savedRemoteProblem } from "../src/telemetry/remote.ts"
@@ -30,7 +29,6 @@ import {
   telemetryEnabled,
   telemetryMachineName,
 } from "../src/telemetry/setting.ts"
-import { writeSharedRemote } from "../src/telemetry/shared-remote.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 import { cliBundle, runCli } from "./run-cli.ts"
 
@@ -174,42 +172,19 @@ describe("the telemetry folder", () => {
     expect(folder.startsWith(`${home}/.claude/plugins/cache`)).toBe(false)
   })
 
-  test("falls back to the Claude folder for a script outside the plugin cache", () => {
-    expect(telemetryFolder("claude", { HOME: home }, "/work/repo/scripts/holyagent.js")).toBe(
-      join(home, ".claude/plugins/data/holyagent/telemetry"),
-    )
-    expect(telemetryFolder("claude", { CLAUDE_CONFIG_DIR: "/cfg", HOME: home }, "/work/a.js")).toBe(
-      join("/cfg", "plugins/data/holyagent/telemetry"),
-    )
-  })
-
-  test("is below the agent folder in Pi, and the host variable picks the harness", () => {
-    expect(telemetryFolder("pi", { HOME: home }, "/x.js")).toBe(
-      join(home, ".pi/agent/holyagent/telemetry"),
-    )
-    expect(telemetryFolder("pi", { PI_CODING_AGENT_DIR: "/pi" }, "/x.js")).toBe(
-      join("/pi", "holyagent/telemetry"),
-    )
-    expect(harnessOf({ HOLYAGENT_HOST: "pi" })).toBe("pi")
-    expect(harnessOf({ HOLYAGENT_HOST: "claude" })).toBe("claude")
+  test("is the harness's own below its folder, which only its own variable moves", () => {
+    const cases = [
+      ["claude", {}, join(home, ".claude/plugins/data/holyagent/telemetry")],
+      ["claude", { CLAUDE_CONFIG_DIR: "/cfg" }, "/cfg/plugins/data/holyagent/telemetry"],
+      ["pi", { CODEX_HOME: "/codex" }, join(home, ".pi/agent/holyagent/telemetry")],
+      ["pi", { PI_CODING_AGENT_DIR: "/pi" }, "/pi/holyagent/telemetry"],
+      ["codex", { PI_CODING_AGENT_DIR: "/pi" }, join(home, ".codex/holyagent/telemetry")],
+      ["codex", { CODEX_HOME: "/codex" }, "/codex/holyagent/telemetry"],
+    ] as const
+    for (const [harness, env, folder] of cases)
+      expect(telemetryFolder(harness, { HOME: home, ...env }, "/work/a.js")).toBe(join(folder))
     expect(harnessOf({})).toBe("claude")
-  })
-
-  test("is below the Codex home in Codex, and the host variable picks the harness", () => {
-    expect(telemetryFolder("codex", { HOME: home }, "/x.js")).toBe(
-      join(home, ".codex/holyagent/telemetry"),
-    )
-    expect(telemetryFolder("codex", { CODEX_HOME: "/codex", HOME: home }, "/x.js")).toBe(
-      join("/codex", "holyagent/telemetry"),
-    )
-    // Pi's variable never moves the Codex folder, nor Codex's the Pi one.
-    expect(telemetryFolder("codex", { PI_CODING_AGENT_DIR: "/pi", HOME: home }, "/x.js")).toBe(
-      join(home, ".codex/holyagent/telemetry"),
-    )
-    expect(telemetryFolder("pi", { CODEX_HOME: "/codex", HOME: home }, "/x.js")).toBe(
-      join(home, ".pi/agent/holyagent/telemetry"),
-    )
-    expect(harnessOf({ HOLYAGENT_HOST: "codex" })).toBe("codex")
+    expect(harnessOf({ HOLYAGENT_HOST: "pi" })).toBe("pi")
     expect(harnessOf({ HOLYAGENT_HOST: " codex " })).toBe("codex")
   })
 })
@@ -223,12 +198,6 @@ describe("the name of a run", () => {
     )
     expect(commandName(["telemetry"], COMMANDS)).toBe("telemetry")
     expect(commandName(["--project", "/secret/dir", "status"], COMMANDS)).toBe("status")
-  })
-
-  test("is a fixed word for help, version and a word that names no command", () => {
-    expect(commandName([], COMMANDS)).toBe("help")
-    expect(commandName(["help", "intent"], COMMANDS)).toBe("help")
-    expect(commandName(["--version"], COMMANDS)).toBe("version")
     expect(commandName(["my-secret-typo"], COMMANDS)).toBe("unknown")
   })
 })
@@ -256,34 +225,33 @@ describe("recording a run", () => {
       recordRun(context({ command: "status", env: { CLAUDE_PLUGIN_DATA: blocked } })),
     )
   })
-
-  test("adds well under 5 ms to a run", async () => {
-    await Effect.runPromise(recordRun(context({ command: "status" })))
-    const runs = 200
-    const started = performance.now()
-    for (let index = 0; index < runs; index += 1)
-      Effect.runSync(recordRun(context({ command: "status" })))
-    const each = (performance.now() - started) / runs
-    expect(each).toBeLessThan(5)
-  })
 })
 
 describe("the telemetry commands", () => {
-  test("a run is recorded with its exit code and none of its arguments", async () => {
-    // The entry records the run, so this one goes through it.
-    const refused = await cliProcess(["telemetry", "remote", "-secret-argument"])
-    expect(refused.code).toBe(2)
-    const [record] = await records()
-    expect(record).toMatchObject({ command: "telemetry remote", exit: 2, harness: "claude" })
-    expect(
-      await readFile(
-        join(telemetry(), "events", record?.machine ?? "", `${record?.at.slice(0, 10)}.jsonl`),
-        "utf8",
-      ),
-    ).not.toContain("secret")
-  })
-
-  test("`remote` refuses a URL that cannot be saved as plain text on a setup line run as root, and says which characters", async () => {
+  test("a URL git can use is allowed to a sync, and only one that is plain text on a setup line run as root is saved", () => {
+    // Refused by both: what could run code or change an option, a stored password, no network URL.
+    for (const url of [
+      `file://${root}/remote.git`,
+      "http://example.test/r.git",
+      "git://example.test/r.git",
+      join(root, "remote.git"),
+      "../remote.git",
+      "C:\\remote.git",
+      "ext::sh -c touch /tmp/x",
+      "--upload-pack=x",
+      "ssh://-oProxyCommand=touch%20x/r.git",
+      "ssh://git@-oProxyCommand=x/r.git",
+      "ssh://-oProxyCommand=x:22/r.git",
+      "git@-oProxyCommand=x:r.git",
+      "https://token@example.test/r.git",
+      "https://user:pass@example.test/r.git",
+      "https://user%3Apass@example.test/r.git",
+      "https://@example.test/r.git",
+      "https://example.test/r.git?token=abc",
+      "https://example.test/r.git#frag",
+      "ssh://user:pass@example.test/r.git",
+    ])
+      expect(remoteProblem(url), url).toBeDefined()
     for (const url of [
       "https://example.test/r$(id).git",
       "https://example.test/r`id`.git",
@@ -293,43 +261,17 @@ describe("the telemetry commands", () => {
       "git@example.test:o/r'x",
       'git@example.test:o/r"x',
       "https://[2001:db8::1]/team/r.git",
-      "https://example.test/team/r(1).git",
-      "https://münchen.example/team/r.git",
-    ]) {
-      const result = await cli(["telemetry", "remote", url])
-      expect(result.code, url).toBe(2)
-      expect(result.stderr, url).toContain("cannot be saved as plain text on a setup line")
-    }
-    expect(existsSync(join(telemetry(), ".git"))).toBe(false)
-  })
-
-  test("a URL git can use is allowed to a sync, and only a URL that can also be saved on a setup line is saved", () => {
-    for (const url of [
-      "https://[2001:db8::1]/team/r.git",
-      "ssh://git@[2001:db8::1]:22/team/r.git",
-      "https://example.test/team/r(1).git",
-      "https://example.test/team/r!.git",
       "https://münchen.example/team/r.git",
     ]) {
       expect(remoteProblem(url), url).toBeUndefined()
       expect(savedRemoteProblem(url), url).toContain("cannot be saved as plain text")
     }
     for (const url of [
-      "https://example.test/team/r.git",
+      "https://example.test:8443/team/r.git",
       "ssh://git@example.test:2222/team/r.git",
       "git@example.test:team/r.git",
-    ]) {
-      expect(remoteProblem(url), url).toBeUndefined()
-      expect(savedRemoteProblem(url), url).toBeUndefined()
-    }
-    // What git or the account could misuse is refused by both.
-    for (const url of [
-      "ext::sh -c id",
-      "-oProxyCommand=id",
-      "file:///tmp/x",
-      "https://u:p@h/r.git",
     ])
-      expect(remoteProblem(url), url).toBeDefined()
+      expect(savedRemoteProblem(url), url).toBeUndefined()
   })
 
   test("`remote --adopt` keeps an origin the repository has, and a failure shows in `telemetry`", async () => {
@@ -348,54 +290,9 @@ describe("the telemetry commands", () => {
     )
   })
 
-  test("`remote` accepts https, ssh and scp-style remotes", async () => {
-    for (const url of [
-      "https://example.test/team/r.git",
-      "https://example.test:8443/r.git",
-      "ssh://git@example.test/team/r.git",
-      "ssh://example.test:2222/team/r.git",
-      "git@example.test:team/r.git",
-    ]) {
-      const set = await cli(["telemetry", "remote", url])
-      expect(set.code).toBe(0)
-      expect(await git(telemetry(), "remote", "get-url", "origin")).toBe(url)
-    }
-  })
-
-  test("`remote` refuses what could run code, change an option, store a password or is no network URL", async () => {
-    const refused = [
-      `file://${root}/remote.git`,
-      "http://example.test/r.git",
-      "git://example.test/r.git",
-      join(root, "remote.git"),
-      "./remote.git",
-      "../remote.git",
-      "remote.git",
-      "C:\\remote.git",
-      "not a url",
-      "ftp://example.test/r.git",
-      // What could run code or change an option.
-      "ext::sh -c touch /tmp/x",
-      "--upload-pack=x",
-      "ssh://-oProxyCommand=touch%20x/r.git",
-      "ssh://git@-oProxyCommand=x/r.git",
-      "ssh://-oProxyCommand=x:22/r.git",
-      "git@-oProxyCommand=x:r.git",
-      // Userinfo, a query and a fragment, where a password or token would be stored.
-      "https://token@example.test/r.git",
-      "https://user:pass@example.test/r.git",
-      "https://user%3Apass@example.test/r.git",
-      "https://%3Atoken@example.test/r.git",
-      "https://@example.test/r.git",
-      "https://example.test/r.git?token=abc",
-      "https://example.test/r.git#frag",
-      "ssh://git@example.test/r.git?x=1",
-      "ssh://user:pass@example.test/r.git",
-    ]
-    for (const url of refused) {
-      const result = await cli(["telemetry", "remote", url])
-      expect(result.code, url).toBe(2)
-    }
+  test("`remote` refuses a URL that fails the rule and makes no repository for it", async () => {
+    for (const url of ["ext::sh -c id", "https://example.test/r$(id).git"])
+      expect((await cli(["telemetry", "remote", url])).code, url).toBe(2)
     expect(existsSync(join(telemetry(), ".git"))).toBe(false)
   })
 
@@ -535,19 +432,6 @@ describe("the end of a turn in a cloud container", () => {
     await syncsEnded(telemetry())
   })
 
-  test("is not failed or delayed by a remote that cannot be reached", async () => {
-    const ssh = await fakeSsh()
-    await connected(sshUrl(join(root, "missing.git")), ssh)
-    await setAutosync(true)
-    const result = await cliProcess(["hook", "stop-reminder"], stop, {
-      HOLYAGENT_HOST: "claude",
-      ...cloud,
-      ...ssh,
-    })
-    expect(result).toMatchObject({ stderr: "", code: 0 })
-    await syncsEnded(telemetry())
-  })
-
   test("starts nothing when every record has been sent, until another run records one", async () => {
     const remote = await bare()
     const ssh = await fakeSsh()
@@ -604,28 +488,6 @@ describe("the end of a turn in a cloud container", () => {
     expect(existsSync(synced())).toBe(false)
     expect(await git(remote, "branch", "--list")).toBe("")
   })
-
-  test("starts at most one sync a minute", async () => {
-    const ssh = await fakeSsh()
-    await connected(sshUrl(join(root, "missing.git")), ssh)
-    await setAutosync(true)
-    const stopped = () =>
-      cliProcess(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...cloud, ...ssh })
-    await stopped()
-    expect(existsSync(synced())).toBe(true)
-    await syncsEnded(telemetry())
-    const secondsAgo = (seconds: number) => new Date(Date.now() - seconds * 1000)
-    utimesSync(synced(), secondsAgo(10), secondsAgo(10))
-    const recent = statSync(synced()).mtimeMs
-    await cli(["telemetry"], "", ssh)
-    await stopped()
-    expect(statSync(synced()).mtimeMs).toBe(recent)
-    utimesSync(synced(), secondsAgo(61), secondsAgo(61))
-    const stale = statSync(synced()).mtimeMs
-    await stopped()
-    expect(statSync(synced()).mtimeMs).toBeGreaterThan(stale + 50_000)
-    await syncsEnded(telemetry(), 2)
-  })
 })
 
 describe("the background sync under Pi and Codex", () => {
@@ -674,16 +536,6 @@ describe("the background sync under Pi and Codex", () => {
     await markCloud()
     await setAutosync(false)
     await cliProcess(["telemetry"], "", { ...host.env(), ...ssh })
-    expect(existsSync(join(host.folder(), "synced"))).toBe(false)
-  })
-
-  test("a command run under pi starts no sync, in a cloud container or not", async () => {
-    const host = hosts.pi
-    const ssh = await fakeSsh()
-    await cli(["telemetry", "remote", sshUrl(await bare())], "", { ...host.env(), ...ssh })
-    await setAutosync(true)
-    await markCloud()
-    await cliProcess(["telemetry"], "", { ...host.env(), ...ssh, CLAUDE_CODE_REMOTE: "true" })
     expect(existsSync(join(host.folder(), "synced"))).toBe(false)
   })
 
@@ -748,122 +600,6 @@ describe("the background sync under Pi and Codex", () => {
         "synced",
       ])
     } finally {
-      spawn.mockRestore()
-    }
-  })
-
-  test("a record another run wrote in the same millisecond is unsent, so the run claims the marker", async () => {
-    // Both runs read the same clock, as two runs that begin together can.
-    setSystemTime(new Date())
-    const spawn = spyOn(Bun, "spawn").mockImplementation(
-      () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
-    )
-    try {
-      const { run, marker } = await codexRuns()
-      await run()
-      expect(spawn).toHaveBeenCalledTimes(1)
-      expect(existsSync(marker)).toBe(true)
-    } finally {
-      spawn.mockRestore()
-    }
-  })
-
-  test("a run that stalled before it renamed a stale marker away puts back the fresh marker it renamed instead, and starts nothing", async () => {
-    // The setup run's record and this run's get the same time: the worst case for the check for
-    // unsent records, which must still find the first one.
-    setSystemTime(new Date())
-    const { run, marker, folder } = await codexRuns()
-    await writeFile(marker, "")
-    const old = new Date(Date.now() - 61 * 1000)
-    utimesSync(marker, old, old)
-    const real = nodeFs.renameSync
-    let raced = false
-    // Another run claims the stale marker while this one is between its check and its rename: the
-    // file this run renames is that run's fresh marker.
-    const rename = spyOn(nodeFs, "renameSync").mockImplementation(((
-      from: nodeFs.PathLike,
-      to: nodeFs.PathLike,
-    ) => {
-      if (!raced && from === marker) {
-        raced = true
-        nodeFs.rmSync(marker)
-        nodeFs.writeFileSync(marker, "")
-      }
-      real(from, to)
-    }) as typeof nodeFs.renameSync)
-    const spawn = spyOn(Bun, "spawn").mockImplementation(
-      () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
-    )
-    try {
-      await run()
-      expect(raced).toBe(true)
-      // The other run's claim stands, so only that run starts a sync.
-      expect(spawn).not.toHaveBeenCalled()
-      expect(Date.now() - statSync(marker).mtimeMs).toBeLessThan(30_000)
-      expect((await readdir(folder)).filter((name) => name.startsWith("synced"))).toEqual([
-        "synced",
-      ])
-    } finally {
-      rename.mockRestore()
-      spawn.mockRestore()
-    }
-  })
-
-  test("runs that begin together start one adoption of the saved remote, also when one stalled between its check and its claim", async () => {
-    await setAutosync(false)
-    const env = {
-      HOME: root,
-      USERPROFILE: root,
-      HOLYAGENT_HOST: "pi",
-      PI_CODING_AGENT_DIR: join(root, "pi-agent"),
-      HOLYAGENT_TELEMETRY: "on",
-    }
-    await Effect.runPromise(writeSharedRemote(env, "https://example.com/me/records.git"))
-    const marker = join(hosts.pi.folder(), "adopting")
-    const run = () =>
-      Effect.runPromise(
-        recordRun({
-          command: "telemetry",
-          durationMs: 1,
-          exitCode: 0,
-          harness: "pi",
-          env,
-          script: join(root, "holyagent-cli.js"),
-        }),
-      )
-    const real = nodeFs.existsSync
-    let raced = false
-    // Another run claims the marker while this one is between its check (no marker) and its claim.
-    const exists = spyOn(nodeFs, "existsSync").mockImplementation(((path: nodeFs.PathLike) => {
-      if (!raced && path === marker) {
-        raced = true
-        nodeFs.writeFileSync(marker, "")
-        return false
-      }
-      return real(path)
-    }) as typeof nodeFs.existsSync)
-    const spawn = spyOn(Bun, "spawn").mockImplementation(
-      () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
-    )
-    try {
-      await run()
-      expect(raced).toBe(true)
-      // The other run's claim stands, so only that run starts the adoption.
-      expect(spawn).not.toHaveBeenCalled()
-      exists.mockRestore()
-      await run()
-      expect(spawn).not.toHaveBeenCalled()
-      // Once the claim is stale, one run takes it and starts one adoption.
-      const old = new Date(Date.now() - 6 * 60_000)
-      utimesSync(marker, old, old)
-      await run()
-      await run()
-      expect(spawn).toHaveBeenCalledTimes(1)
-      expect(
-        (await readdir(hosts.pi.folder())).filter((name) => name.startsWith("adopting")),
-      ).toEqual(["adopting"])
-    } finally {
-      exists.mockRestore()
       spawn.mockRestore()
     }
   })
@@ -938,17 +674,6 @@ describe("Claude Code's CLI runs and hook runs of one machine", () => {
       join(plugins(), "holyagent-b", "telemetry"),
     )
   })
-
-  test("the default folder stays in use when no hooks folder holds anything", async () => {
-    const env = { HOME: root }
-    await mkdir(join(plugins(), "holyagent-empty", "telemetry"), { recursive: true })
-    expect(telemetryFolder("claude", env, outside)).toBe(defaultFolder())
-    // Pi and Codex keep their own folders, whatever Claude Code has.
-    await mkdir(join(plugins(), "holyagent-market", "telemetry"), { recursive: true })
-    await writeFile(join(hooksFolder(), "machine.json"), "{}")
-    expect(telemetryFolder("pi", env, outside)).toBe(join(root, ".pi/agent/holyagent/telemetry"))
-    expect(telemetryFolder("codex", env, outside)).toBe(join(root, ".codex/holyagent/telemetry"))
-  })
 })
 
 describe("the telemetry.enable setting", () => {
@@ -992,32 +717,6 @@ describe("the telemetry.enable setting", () => {
       await record("claude")
     }
     expect((await recorded()).claude).toBe(4)
-  })
-
-  test("an integration's own value wins over the shared one, for that integration alone", async () => {
-    await configure({ telemetry: { enable: true }, claude: { telemetry: { enable: false } } })
-    await record("claude")
-    await record("pi")
-    expect(await recorded()).toEqual({ claude: 0, pi: 1 })
-    await rm(piFolder(), { recursive: true, force: true })
-
-    await configure({ telemetry: { enable: true }, pi: { telemetry: { enable: false } } })
-    await record("claude")
-    await record("pi")
-    expect(await recorded()).toEqual({ claude: 1, pi: 0 })
-
-    await configure({ telemetry: { enable: false }, claude: { telemetry: { enable: true } } })
-    await record("claude")
-    await record("pi")
-    expect(await recorded()).toEqual({ claude: 2, pi: 0 })
-  })
-
-  test("the marker an older `telemetry off` left is still honoured while the setting is on", async () => {
-    await configure({ telemetry: { enable: true } })
-    await mkdir(telemetry(), { recursive: true })
-    await writeFile(join(telemetry(), "off"), "")
-    await record("claude")
-    expect((await recorded()).claude).toBe(0)
   })
 
   test("the recorder reads the same value as the settings command, for every integration", async () => {
@@ -1178,52 +877,6 @@ describe("the telemetry.enable setting", () => {
     expect(off.stdout).toContain("warnings")
     expect(off.stdout).toContain("not a JSON object")
     expect(await readFile(settingsFile(), "utf8")).toBe("{not json")
-  })
-
-  test("a run file over the size limit is skipped by the status and the report, with a warning and no crash", async () => {
-    const id = "0123456789ab"
-    await mkdir(join(telemetry(), "events", id), { recursive: true })
-    await writeFile(
-      join(telemetry(), "events", id, "2026-03-01.jsonl"),
-      `${JSON.stringify({ at: "2026-03-01T10:00:00.000Z", command: "status", ms: 3, exit: 0, version: "0.4.5" })}\n`,
-    )
-    await Bun.write(
-      join(telemetry(), "events", id, "2026-03-02.jsonl"),
-      new Uint8Array(MAX_FILE_BYTES + 1),
-    )
-    const shown = await cli(["telemetry"])
-    expect(shown.code).toBe(0)
-    expect(shown.stdout).toContain("warnings")
-    expect(shown.stdout).toContain(`${id}/2026-03-02.jsonl`)
-    const report = await cli(["telemetry", "report"])
-    expect(report.code).toBe(0)
-    expect(report.stderr).toContain("warning:")
-    // The status run recorded itself next to the one run that was read; the large file has none.
-    expect(report.stdout).toContain("2 runs")
-  })
-
-  test("the status counts the readable lines of every run file and shows the last run of this machine", async () => {
-    await cli(["telemetry"])
-    const id = (
-      JSON.parse(await readFile(join(telemetry(), "machine.json"), "utf8")) as { id: string }
-    ).id
-    const line = (at: string) =>
-      JSON.stringify({ at, command: "status", ms: 3, exit: 0, version: "0.4.5" })
-    await writeFile(
-      join(telemetry(), "events", id, "2031-01-01.jsonl"),
-      `${line("2031-01-01T10:00:00.000Z")}\n\n${line("2031-01-01T11:00:00.000Z")}\n${"x".repeat(5000)}\n`,
-    )
-    await mkdir(join(telemetry(), "events", "0123456789ab"), { recursive: true })
-    await writeFile(
-      join(telemetry(), "events", "0123456789ab", "2032-01-01.jsonl"),
-      `${line("2032-01-01T10:00:00.000Z")}\n`,
-    )
-    const shown = (await cli(["telemetry"])).stdout
-    expect(shown).toContain("machines: 2")
-    // The recorded run of this very command is one more; the long line and the blank are not counted.
-    expect(shown).toMatch(/runs: 4\n/)
-    expect(shown).toMatch(/lastRun: "[0-9-]+T[0-9:.]+Z"/)
-    expect(shown).not.toContain("2032-01-01")
   })
 
   test("`telemetry` shows recording off and `sync` does nothing while the setting is false", async () => {

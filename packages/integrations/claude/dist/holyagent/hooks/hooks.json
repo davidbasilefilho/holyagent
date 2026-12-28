@@ -72,11 +72,47 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun",
+            "args": [
+              "--no-env-file",
+              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
+              "hook",
+              "push-check"
+            ],
+            "timeout": 10,
+            "if": "Bash(git *push*)"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun",
+            "args": [
+              "--no-env-file",
+              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
+              "hook",
+              "push-check"
+            ],
+            "timeout": 10,
+            "if": "PowerShell(git *push*)"
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Agent",
+        "matcher": "Agent|mcp__t3-code__delegate_task",
         "hooks": [
           {
             "type": "command",

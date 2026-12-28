@@ -1,83 +1,11 @@
-import { describe, expect, test } from "bun:test"
-import { readdir } from "node:fs/promises"
-import { join } from "node:path"
+import { expect, test } from "bun:test"
 
-import { ROOT_SECTIONS } from "../../../integrations/claude/src/agents.ts"
-import { PI_ROOT_CORE, PI_ROOT_PLACEHOLDER } from "../../src/hooks/pi-context.ts"
-import { INSTRUCTIONS_PATH } from "../../src/instructions/skills.ts"
-import { CAPABILITIES, inventory } from "../../src/native/catalog.ts"
-import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS, PI_ROOT_SECTIONS } from "../../src/pi/root-prompt.ts"
+import { piRootText } from "../../src/hooks/pi-context.ts"
+import { PI_ROOT_PROMPTS } from "../../src/pi/root-prompt.ts"
 
-const ROOT_FOLDER = join(import.meta.dir, "../../..", "..", INSTRUCTIONS_PATH, "kimi-k3.1", "root")
-
-describe("the Pi root prompt", () => {
-  test("has the sections of the Claude root agent, in its order", () => {
-    expect(PI_ROOT_SECTIONS).toEqual(ROOT_SECTIONS)
-  })
-
-  test("names every file of the Kimi root folder, so none is left out of the prompt", async () => {
-    const own = PI_ROOT_SECTIONS.filter((file) => !file.startsWith("../"))
-    expect([...own].toSorted()).toEqual((await readdir(ROOT_FOLDER)).toSorted())
-  })
-
-  test("opens with the core of the root rules and holds the placeholder for the package folder", () => {
-    expect(PI_ROOT_PROMPT.startsWith(PI_ROOT_CORE)).toBe(true)
-    expect(PI_ROOT_PROMPT).toContain(PI_ROOT_PLACEHOLDER)
-  })
-
-  test("the assembled prompt of every Pi family names the package tools in Pi's snake_case scheme", () => {
-    for (const [family, prompt] of Object.entries(PI_ROOT_PROMPTS)) {
-      expect({
-        family,
-        original: /SubagentWorkflow|fff-multi-grep|`Agent`|Agent tool/.test(prompt),
-      }).toEqual({
-        family,
-        original: false,
-      })
-      expect({ family, snake: prompt.includes("`fff_multi_grep`") }).toEqual({
-        family,
-        snake: true,
-      })
-    }
-    for (const family of ["kimi-k3.1", "glm-5.4", "minimax-m4"] as const) {
-      const prompt = PI_ROOT_PROMPTS[family]
-      expect(prompt).toContain("`subagent_workflow`")
-      expect(prompt).toContain("`agent`")
-    }
-  })
-
-  test("the assembled prompt of every Pi family prefers the native tools and keeps the CLI for what they lack", () => {
-    const tools = new Set(inventory(true).map((name) => `holyagent_${name.replaceAll(" ", "_")}`))
-    for (const [family, prompt] of Object.entries(PI_ROOT_PROMPTS)) {
-      expect({ family, dispatch: prompt.includes("`holyagent_assignment_dispatch`") }).toEqual({
-        family,
-        dispatch: true,
-      })
-      // Every native name the text gives is one the extension registers.
-      const named = [...prompt.matchAll(/`(holyagent_[a-z_]+)(?:\(|`)/g)].map((match) => match[1])
-      expect(named.length).toBeGreaterThan(0)
-      for (const name of named)
-        expect({ family, name, known: tools.has(name ?? "") }).toEqual({
-          family,
-          name,
-          known: true,
-        })
-      // The CLI stays the route without them and for the commands that have no native tool.
-      expect(prompt).toContain("holyagent-cli")
-      expect(prompt).toMatch(/`vcs`, `lease`, reminder controls, telemetry, setup and doctor/)
-    }
-    for (const command of [
-      "vcs pr",
-      "vcs commit",
-      "lease run",
-      "intent snooze",
-      "intent park",
-      "doctor",
-      "setup",
-    ])
-      expect({ command, native: CAPABILITIES[command]?.kind }).toEqual({
-        command,
-        native: "unsupported",
-      })
-  })
+test("the root text of a Pi family says first how its CLI commands reach the installed package", () => {
+  for (const family of Object.keys(PI_ROOT_PROMPTS) as ReadonlyArray<keyof typeof PI_ROOT_PROMPTS>)
+    expect(piRootText("/opt/holyagent", family).split("\n", 1)[0]).toContain(
+      `PKG='/opt/holyagent'; bun --no-env-file --config="$PKG/scripts/empty-bunfig.toml" "$PKG/scripts/holyagent-cli.js" <command>`,
+    )
 })

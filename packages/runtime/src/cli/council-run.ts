@@ -1,7 +1,7 @@
 import { readFile, stat } from "node:fs/promises"
 import { resolve } from "node:path"
 
-import { INTEGRATIONS } from "@holyagent/core/config/integrations.ts"
+import { COUNCIL_INTEGRATIONS } from "@holyagent/core/config/integrations.ts"
 import { memberCommand, memberEnvironment } from "@holyagent/core/council/command.ts"
 import {
   delegatePrompt,
@@ -81,7 +81,7 @@ export const INTENT_RUN_NOTES: ReadonlyArray<string> = [
   "opine: the member reads the Intent's objective, requirements, status and goal criteria and answers the question, read-only, in a clean checkout of HEAD. Only an open Intent takes a step; the Intent named, else the one in use",
 ]
 
-const MemberFlag = Schema.Literals(INTEGRATIONS)
+const MemberFlag = Schema.Literals(COUNCIL_INTEGRATIONS)
 const AssignmentRoleFlag = Schema.Literals(["review", "delegate"])
 
 const invalid = (usage: string, message: string) =>

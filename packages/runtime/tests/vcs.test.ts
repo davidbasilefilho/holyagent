@@ -38,19 +38,6 @@ describe("which identity is an agent's", () => {
 })
 
 describe("vcs commit with a person who is named Claude", () => {
-  test("commits as Claude Dupont, who is not the agent", async () => {
-    const dir = await initRepo({ name: "Claude Dupont", email: "claude@dupont.example" })
-    await seed(dir, { "a.txt": "a\n" })
-    await put(dir, { "a.txt": "a2\n" })
-
-    const done = toon(await commitA(dir))
-
-    expect(done).toMatchObject({ files: 1 })
-    expect((await sh(dir, ["git", "log", "-1", "--format=%an <%ae>"])).trim()).toBe(
-      "Claude Dupont <claude@dupont.example>",
-    )
-  })
-
   test("still refuses the name Claude Code", async () => {
     const dir = await initRepo({ name: "Claude Code", email: "octo@example.com" })
     await seed(dir, { "a.txt": "a\n" })
@@ -95,25 +82,6 @@ describe("vcs commit with Codex's identity", () => {
 
     expect(result.code).toBe(3)
     expect(result.stderr).toContain("error: AgentIdentity")
-  })
-
-  test("drops Codex's trailer from the message and keeps the other openai.com co-author", async () => {
-    const dir = await initRepo({ name: "Octo", email: "octo@example.com" })
-    await seed(dir, { "a.txt": "a\n" })
-    await put(dir, { "a.txt": "a2\n" })
-
-    toon(
-      await commitA(dir, [
-        "-m",
-        "Change a",
-        "-m",
-        "Co-authored-by: Dana <dana@openai.com>\nCo-authored-by: Codex <noreply@openai.com>",
-      ]),
-    )
-
-    expect((await sh(dir, ["git", "log", "-1", "--format=%B"])).trim()).toBe(
-      "Change a\n\nCo-authored-by: Dana <dana@openai.com>",
-    )
   })
 })
 

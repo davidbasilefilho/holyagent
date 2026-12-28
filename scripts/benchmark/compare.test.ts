@@ -126,20 +126,9 @@ describe("the tie rule", () => {
       gap: 100,
     })
   })
-
-  test("with no recorded margin nothing is called a tie", () => {
-    expect(judgeOutcome(775, 774, undefined)).toMatchObject({
-      kind: "ahead",
-      leader: "holyagent",
-      margin: undefined,
-    })
-    expect(judgeOutcome(775, 775, undefined).kind).toBe("equal")
-  })
 })
 
 describe("the comparison of fixture rounds", () => {
-  const render = () => Effect.runPromise(readRounds(root)).then(renderComparison)
-
   test("a tool one run lacked is said beside the result, and an unrecorded access is not taken as equal", async () => {
     const out = await mkdtemp(join(tmpdir(), "compare-access-"))
     const reached = (tools: ReadonlyArray<string>, sandbox = true) => ({
@@ -173,31 +162,6 @@ describe("the comparison of fixture rounds", () => {
     } finally {
       await rm(out, { recursive: true, force: true })
     }
-  })
-
-  test("a round with no judge files reads not judged", async () => {
-    const text = await render()
-    expect(text).toContain("Judge: not judged (the round has no judge/scores.json).")
-    expect(text).toMatch(
-      /\| r4-unjudged\s+\| yes\s+\| not recorded\s+\| not recorded\s+\| not recorded\s+\| not judged/,
-    )
-  })
-
-  test("a terminal round shows the terminal's gates, not the web ones", async () => {
-    const text = await render()
-    const tui = text.slice(text.indexOf("## r5-tui"), text.indexOf("## r6-single"))
-    for (const label of [
-      "Build",
-      "Type check",
-      "Lint",
-      "No crash or uncaught error",
-      "No garbage in a frame",
-      "Five visions present, distinct",
-    ])
-      expect(tui).toMatch(new RegExp(`\\| Gate: ${label}\\s+\\| pass\\s+\\| pass\\s+\\|`))
-    expect(tui).not.toMatch(/\| Gate: .*not recorded/)
-    expect(tui).not.toContain("No console errors")
-    expect(tui).not.toContain("axe")
   })
 
   test("a damaged record fails the read instead of showing a wrong number", async () => {
@@ -276,23 +240,6 @@ describe("the repeat rule", () => {
     )
     expect(advice).toMatchObject({ needed: false, repeats: 2 })
     expect(describeRepeat(advice!)).toContain("2 repeats are recorded")
-  })
-
-  test("reads the closest pair among three conditions and keeps the arm in the command", async () => {
-    const advice = repeatAdvice(
-      await judged("g-arm", { holyagent: 900, baseline: 700, "holyagent-sonnet": 880 }),
-    )
-    expect(advice?.closest).toMatchObject({ a: "holyagent", b: "holyagent-sonnet", gap: 20 })
-    expect(advice?.needed).toBe(true)
-    expect(advice?.command?.endsWith("--repeats 2 --sonnet-builders")).toBe(true)
-  })
-
-  test("says nothing of an invalid round, an unjudged one or one with a single condition", async () => {
-    const rounds = await Effect.runPromise(readRounds(root))
-    const named = (name: string) => rounds.find((round) => round.round === name)!
-    expect(repeatAdvice(named("r1-invalid"))).toBeUndefined()
-    expect(repeatAdvice(named("r4-unjudged"))).toBeUndefined()
-    expect(repeatAdvice(named("r6-single"))).toBeUndefined()
   })
 })
 

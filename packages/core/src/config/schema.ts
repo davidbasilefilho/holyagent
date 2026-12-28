@@ -11,7 +11,7 @@ import { ZAI_ROUTES } from "../pi/zai/routes.ts"
 import { EvidenceDataset } from "../routing/evidence.ts"
 import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
-import { INTEGRATIONS } from "./integrations.ts"
+import { COUNCIL_INTEGRATIONS } from "./integrations.ts"
 import { isMachineName, MACHINE_NAME } from "./machine-name.ts"
 import { ReleaseChannel } from "./release-channel.ts"
 import { DEFAULT_SYNC_INTERVAL, isSyncInterval, SYNC_INTERVAL_RULE } from "./sync-interval.ts"
@@ -54,6 +54,18 @@ export const IntentSettings = Schema.Struct({
 /** The `intents` section of `.holyagent/config.json`. */
 export type IntentSettings = typeof IntentSettings.Type
 
+/** The `t3` section: what HolyAgent cannot read from T3 Code when it starts a specialist there. */
+export const T3Settings = Schema.Struct({
+  /**
+   * What each plan costs a month, in one currency, by the name a dispatch gives its provider
+   * (`claude`, `agy`). T3 Code reports a limit as a percentage, which says nothing of the plan's
+   * size. Empty by default: every plan then counts as the same size.
+   */
+  plans: defaulted(Schema.Record(Schema.String, Schema.Finite.check(Schema.isGreaterThan(0))), {}),
+})
+/** The `t3` section. */
+export type T3Settings = typeof T3Settings.Type
+
 /**
  * One member of the council: an integration whose models the root may use through that
  * integration's own harness, and the roles it may take (`delegate`, `review`, `opine`; absent means
@@ -62,7 +74,7 @@ export type IntentSettings = typeof IntentSettings.Type
  * what that integration has configured for the role.
  */
 export const CouncilMember = Schema.Struct({
-  integration: Schema.Literals(INTEGRATIONS),
+  integration: Schema.Literals(COUNCIL_INTEGRATIONS),
   roles: Schema.optionalKey(
     Schema.NonEmptyArray(CouncilRole).check(
       Schema.makeFilter((roles) =>
@@ -520,19 +532,29 @@ const CodexSection = defaulted(
 )
 
 /**
+ * The `agy` section: read only by the Antigravity CLI integration. It holds the integration's
+ * switch, `enable`, alone: telemetry is the one shared setting an integration overrides, and a run
+ * under `agy` is not recorded.
+ */
+const AgySection = defaulted(Schema.Struct({ enable: defaulted(Enabled, true) }), {})
+
+/**
  * The HolyAgent config as the program uses it: every setting present, from the file or from its
  * default. Decode a merged config file with it. Settings common to every integration sit outside
- * the `pi`, `claude` and `codex` sections, and each of those sections may override them.
+ * the `pi`, `claude`, `codex` and `agy` sections, and each of those sections but `agy` may override
+ * them.
  */
 export const Config = Schema.Struct({
   releaseChannel: Schema.optionalKey(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
   council: defaulted(CouncilSettings, {}),
+  t3: defaulted(T3Settings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
   codex: CodexSection,
+  agy: AgySection,
   routing: Schema.optionalKey(RoutingSettings),
 })
 /** The HolyAgent config with every default filled in. */

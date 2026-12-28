@@ -95,6 +95,7 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
       "Pi: the integration switch, model routing, capabilities, T3 Code and overrides of shared settings",
   },
   { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
+  { name: "agy", title: "Antigravity CLI: the integration switch" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "intents", title: "Intents: whether they need a ship timing" },
   { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
@@ -221,6 +222,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three, except that Pi takes delegate only when its entry names it, since Pi has no sandbox), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role',
   ],
   [
+    "t3.plans",
+    'What each of your plans costs a month, as JSON by provider ({"claude": 100, "agy": 20}), so that a dispatch in T3 Code knows that 50% of a small plan is less than 50% of a large one; with fewer than two prices every plan counts as the same size',
+  ],
+  [
     "claude.enable",
     "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it",
   ],
@@ -231,6 +236,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   [
     "codex.enable",
     "Whether the Codex integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it",
+  ],
+  [
+    "agy.enable",
+    "Whether the Antigravity CLI integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it",
   ],
   ["pi.provider", "The default Pi model provider"],
   ["pi.providers", "The Pi model providers that are enabled, in order of preference"],

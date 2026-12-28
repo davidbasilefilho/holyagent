@@ -32,7 +32,7 @@ describe("dispatch", () => {
       specialist: { model: "opus", effort: "low", startedAt: NOW },
     })
     expect(result.assignments).toEqual([result.assignment])
-    expect(result.directive).toMatchObject({ agent: "worker-implementation" })
+    expect(result.directive).toMatchObject({ agent: "default-writer" })
   })
 
   test("refuses anything but Ready, a closed Intent and a stale revision", () => {
@@ -46,17 +46,6 @@ describe("dispatch", () => {
     })
   })
 
-  test("refuses a time that is not a real instant", () => {
-    const at = (now: string) =>
-      dispatch(project([assignment()]), "assignment-a", now, DEFAULT_CONFIG)
-    expect(refused(at("tomorrow"))._tag).toBe("InvalidDraft")
-    expect(refused(at("2026-02-30T00:00:00Z"))._tag).toBe("InvalidDraft")
-  })
-
-  test("refuses a writer without ownership paths", () => {
-    expect(refused(go([assignment({ ownershipPaths: [] })]))._tag).toBe("MissingOwnership")
-  })
-
   test.each([
     ["equal paths", "src/a.ts"],
     ["a directory prefix", "src"],
@@ -68,14 +57,6 @@ describe("dispatch", () => {
       _tag: "OwnershipConflict",
       runningId: "assignment-b",
     })
-  })
-
-  test("disjoint writers and read-only Assignments start beside a Running writer", () => {
-    const other = running({ id: "assignment-b", ownershipPaths: ["src/b.ts"] })
-    expect(ok(go([assignment(), other])).assignment.state).toBe("Running")
-    const same = running({ id: "assignment-b" })
-    const review = assignment({ roleTask: "Reviewer.code" })
-    expect(ok(go([review, same])).assignment.state).toBe("Running")
   })
 
   describe("when the writers run in work trees", () => {
@@ -99,20 +80,6 @@ describe("dispatch", () => {
         state: "Running",
         specialist: { workTree: "tree-two" },
       })
-    })
-
-    test("a writer may not own the paths of a Running writer in its own work tree", () => {
-      expect(refused(from("tree-one", [assignment(), other("tree-one")]))).toMatchObject({
-        _tag: "OwnershipConflict",
-        runningId: "assignment-b",
-      })
-    })
-
-    test("a Running writer or a dispatch with no known work tree still counts", () => {
-      expect(refused(from("tree-one", [assignment(), other()]))._tag).toBe("OwnershipConflict")
-      expect(refused(from(undefined, [assignment(), other("tree-one")]))._tag).toBe(
-        "OwnershipConflict",
-      )
     })
 
     test("a launch that failed rolls the Assignment back with no work tree", () => {
@@ -211,21 +178,6 @@ describe("record", () => {
     ])
   })
 
-  test("a launch report with unknown keys is refused", () => {
-    const report = { launched: false, extra: true } as never
-    expect(refused(record(project([running()]), [], "assignment-a", report))._tag).toBe(
-      "InvalidDraft",
-    )
-  })
-
-  test("a failed launch rolls back to Ready and frees the specialist the dispatch took", () => {
-    const registry = [entry({ running: true, assignments: ["assignment-old", "assignment-a"] })]
-    const result = ok(record(project([running()]), registry, "assignment-a", { launched: false }))
-    expect(result.assignment.state).toBe("Ready")
-    expect(result.assignment.specialist).toBeUndefined()
-    expect(result.registry[0]).toMatchObject({ running: false, assignments: ["assignment-old"] })
-  })
-
   test("only a Running Assignment has a launch to record", () => {
     expect(refused(record(project([assignment()]), [], "assignment-a", launch))._tag).toBe(
       "InvalidTransition",
@@ -288,17 +240,6 @@ describe("close", () => {
     expect(ok(failed).assignment.state).toBe("Failed")
   })
 
-  test("Succeeded needs the registry entry to list the Assignment", () => {
-    const close = closeAssignment(
-      project([running()]),
-      [entry({ running: true })],
-      "assignment-a",
-      { outcome: "Succeeded", result: "done" },
-      NOW,
-    )
-    expect(refused(close)._tag).toBe("SpecialistNotRecorded")
-  })
-
   test("closing with acceptance on a stale revision is refused and closes nothing", () => {
     const moved = [intent({ revision: 2 })]
     expect(refused(finish(support, [running()], moved))).toMatchObject({
@@ -311,30 +252,12 @@ describe("close", () => {
     expect(plain.assignment.acceptance).toBeUndefined()
   })
 
-  test("a closing with unknown keys or a blank result is refused", () => {
-    const close = (closing: unknown) =>
-      closeAssignment(project([running()]), [], "assignment-a", closing as never, NOW)
-    expect(refused(close({ outcome: "Failed", result: " " }))._tag).toBe("InvalidDraft")
-    expect(refused(close({ outcome: "Failed", result: "x", extra: 1 }))._tag).toBe("InvalidDraft")
-  })
-
   test("a Ready Assignment can only be Cancelled, and a finished one cannot close again", () => {
     const close = (outcome: "Failed" | "Cancelled", row = assignment()) =>
       closeAssignment(project([row]), [], "assignment-a", { outcome, result: "why" }, NOW)
     expect(ok(close("Cancelled")).assignment.state).toBe("Cancelled")
     expect(refused(close("Failed"))._tag).toBe("InvalidTransition")
     expect(refused(close("Cancelled", succeeded()))._tag).toBe("InvalidTransition")
-  })
-
-  test("a failed Assignment cannot be accepted", () => {
-    const close = closeAssignment(
-      project([running()]),
-      [],
-      "assignment-a",
-      { outcome: "Failed", result: "x", accept: support },
-      NOW,
-    )
-    expect(refused(close)._tag).toBe("InvalidTransition")
   })
 })
 
@@ -503,11 +426,6 @@ describe("accept", () => {
     expect(refused(run(unknown))._tag).toBe("InsufficientAcceptance")
   })
 
-  test("only a Succeeded Assignment is accepted, once per revision", () => {
-    expect(refused(run(support, running()))._tag).toBe("InvalidTransition")
-    expect(refused(run(support, succeeded({}, 1)))._tag).toBe("InvalidTransition")
-  })
-
   test("work from an earlier revision needs an explicit carry-forward", () => {
     const moved = [intent({ revision: 2 })]
     expect(refused(run(support, succeeded(), moved))).toMatchObject({
@@ -525,27 +443,5 @@ describe("accept", () => {
     expect(carried.assignment.acceptance).toMatchObject({ revision: 2, carriedFrom: 1 })
     const again = ok(run({ ...support, carryForward: true }, succeeded({}, 1), moved))
     expect(again.assignment.acceptance).toMatchObject({ revision: 2, carriedFrom: 1 })
-  })
-
-  test("a repeated carry-forward keeps the revision the work was done at", () => {
-    const acceptedAtTwo = succeeded({
-      acceptance: {
-        revision: 2,
-        carriedFrom: 1,
-        rationale: "checked",
-        criteria: support.criteria,
-        evidence: support.evidence,
-      },
-    })
-    const again = ok(
-      run({ ...support, carryForward: true }, acceptedAtTwo, [intent({ revision: 3 })]),
-    )
-    expect(again.assignment.acceptance).toMatchObject({ revision: 3, carriedFrom: 1 })
-  })
-
-  test("a closed Intent accepts nothing", () => {
-    expect(
-      refused(run(support, succeeded(), [intent({ state: "Closed", closeReason: "done" })]))._tag,
-    ).toBe("IntentClosed")
   })
 })

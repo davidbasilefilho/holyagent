@@ -67,7 +67,7 @@ const shippedSkills = (shipped: ReadonlyArray<Shipped>) =>
   ].toSorted()
 // A file one family's skill ships and the others lack on purpose: the capture script is on trial in
 // the family the design benchmark measures, and reaches the others when a round shows it pays.
-const FAMILY_FILES: ReadonlyArray<string> = ["web-design/scripts/capture.mjs"]
+const FAMILY_FILES: ReadonlyArray<string> = ["gui-design/scripts/capture.mjs"]
 const shippedPaths = (shipped: ReadonlyArray<Shipped>) =>
   shipped
     .flatMap(({ files }) => files.map(({ path }) => path))
@@ -96,10 +96,9 @@ const frontmatter = (text: string) => {
 // carry a spacing section that corrects a habit of those models.
 const FAMILY_SECTIONS: ReadonlyArray<string> = ["### Spacing and alignment"]
 // A skill whose section structure each family sets for its own model: instruction-writing teaches
-// how to write for that family, and version-control is grouped around the Claude family's commit
-// wrapper or around plain Git in the others, so their sections differ by family on purpose. Their
-// name and description still match across hosts.
-const FAMILY_STRUCTURE: ReadonlyArray<string> = ["instruction-writing", "version-control"]
+// how to write for that family, so its sections differ by family on purpose. Its name and
+// description still match across hosts.
+const FAMILY_STRUCTURE: ReadonlyArray<string> = ["instruction-writing"]
 const headings = (text: string) =>
   withoutNote(text)
     .split("\n")

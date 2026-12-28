@@ -1,6 +1,6 @@
 # Prompting guide: Kimi K3.1
 
-Every point of Moonshot's guides for Kimi K3.1 that bears on instruction text, with the page and section it comes from. A translation of `requirements/` into this family's folder follows this guide: apply each point that fits the file, and treat the points tagged PARAM or LOOP as the integration's concern unless a file's requirement names them.
+Every point of Moonshot's guides for Kimi K3.1 that bears on instruction text, with the page and section it comes from. A file this family holds in place of the shared text follows this guide: apply each point that fits the file, and treat the points tagged PARAM or LOOP as the integration's concern unless the file has to name them.
 
 Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writing guidance, LOOP is agent-loop or tool-design guidance. The pages give no anchors, so a source is a page and a section heading.
 
@@ -76,6 +76,10 @@ Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writin
 - K43 (P4, PARAM): Insert the matched tools' full declarations through a `system` message with a `tools` field. They are visible from that position, use the same format as top-level `tools`, and coexist with them. Section "Inject tool definitions on demand".
 - K44 (P4, PARAM): Declarations are per request and not retained by the server. Keep the original declaration in later requests to keep the tool callable and the prefix cache reusable. If it is dropped, the model cannot call the tool and the cache may miss. Section "Inject tool definitions on demand".
 - K45 (P4, PARAM): `reasoning_effort` is `low`, `high` or `max` (default `max`). Decide it before the conversation starts. Appending a tool declaration at the end of `messages` does not affect the cached prefix. Removing or changing an earlier declaration may break cache hits after that point. Section "Pick the reasoning effort for the task".
+
+## HolyAgent's own choices
+
+- H1: Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it.
 
 ## Related pages
 

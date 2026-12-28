@@ -33,6 +33,8 @@ export interface BundleOptions {
   readonly external?: ReadonlyArray<string>
   /** Bun build plugins, for sources that need a transform (the setup interface's Solid JSX). */
   readonly plugins?: ReadonlyArray<Bun.BunPlugin>
+  /** Names replaced with a JavaScript expression, for a value only the build knows. */
+  readonly define?: Readonly<Record<string, string>>
 }
 
 /**
@@ -44,7 +46,7 @@ export interface BundleOptions {
  */
 export const bundleModule = (
   entrypoint: string,
-  { target, note, external = [], plugins = [] }: BundleOptions,
+  { target, note, external = [], plugins = [], define = {} }: BundleOptions,
 ): Effect.Effect<string, BundleFailed> => {
   const failed = (reason: string) => new BundleFailed({ entrypoint, reason })
   return Effect.tryPromise({
@@ -55,6 +57,7 @@ export const bundleModule = (
         format: "esm",
         external: [...external],
         plugins: [...plugins],
+        define: { ...define },
       }),
     catch: (cause) => failed(messagesOf(cause)),
   }).pipe(

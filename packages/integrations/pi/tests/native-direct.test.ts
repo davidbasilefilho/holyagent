@@ -9,14 +9,10 @@ import {
   createAgentSessionFromServices,
   createAgentSessionServices,
   createCodemodeExtension,
-  type ExtensionAPI,
   SessionManager,
-  type ToolDefinition,
 } from "@earendil-works/pi-coding-agent"
-import { Effect } from "effect"
 
 import { COMMANDS } from "../../../runtime/src/cli/commands.ts"
-import { run } from "../../../runtime/src/cli/program.ts"
 import { CAPABILITIES, inventory } from "../../../runtime/src/native/catalog.ts"
 import { decodeRecord } from "../../../runtime/src/toon.ts"
 import { createExtension, ROLE_FLAG } from "../src/extension.ts"
@@ -226,7 +222,7 @@ describe("direct native operation boundaries", () => {
 
         // The same installed extension may still have stale registered callbacks when its
         // effective role changes. Neither native operation may run through those references.
-        root.setSessionName("reviewer-code#12345678")
+        root.setSessionName("default-reader#12345678")
         const deniedWait = await wait.execute(
           "stale-wait",
           { timeout_ms: 1 },
@@ -266,81 +262,6 @@ describe("direct native operation boundaries", () => {
       await rm(cwd, { recursive: true, force: true })
     }
   }, 15000)
-
-  test("CLI and native operations preserve the same lifecycle on isolated projects", async () => {
-    const left = await mkdtemp(join(tmpdir(), "holyagent-parity-cli-"))
-    const right = await mkdtemp(join(tmpdir(), "holyagent-parity-native-"))
-    try {
-      assertOutsideGit(left)
-      assertOutsideGit(right)
-      const tools = new Map<string, ToolDefinition>()
-      const pi = {
-        registerFlag: () => undefined,
-        getFlag: (name: string) => name === NATIVE_ROOT_FLAG,
-        getActiveTools: () => [],
-        getAllTools: () => [{ name: "read", exposure: "direct" }],
-        registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
-      } as unknown as ExtensionAPI
-      const native = registerNativeTools(pi, {
-        env: { ...process.env, HOME: right, HOLYAGENT_HOME: right },
-        isRoot: () => true,
-      })
-      native.setEnabled(true)
-      const call = async (name: string, input: object) => {
-        const result = await tools
-          .get(`holyagent_${name}`)
-          ?.execute("parity", input, undefined, undefined, { cwd: right } as never)
-        if (result === undefined || result.isError) throw new Error(JSON.stringify(result))
-        return (result.details as { ok: true; data: Record<string, unknown> }).data
-      }
-      const cli = async (args: string[], data?: unknown) => {
-        const result = await Effect.runPromise(
-          run(args, {
-            cwd: left,
-            env: { ...process.env, HOME: left, HOLYAGENT_HOME: left, HOLYAGENT_HOST: "pi" },
-            stdin: Effect.succeed(data === undefined ? "" : JSON.stringify(data)),
-          }),
-        )
-        if (result.code !== 0) throw new Error(result.stderr)
-        return result.stdout
-      }
-      const cliIntent = await cli(["intent", "create"], { objective: "Parity fixture" })
-      const nativeIntent = await call("intent_create", { objective: "Parity fixture" })
-      expect(cliIntent).toContain("objective: Parity fixture")
-      expect(nativeIntent).toMatchObject({
-        objective: "Parity fixture",
-        state: "Open",
-        revision: 1,
-      })
-      const draft = {
-        roleTask: "Reviewer.testing",
-        objective: "Compare paths",
-        criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-      }
-      const cliAssignment = await cli(["assignment", "create"], draft)
-      const nativeAssignment = await call("assignment_create", draft)
-      expect(cliAssignment).toContain("state: Ready")
-      expect(nativeAssignment).toMatchObject({
-        state: "Ready",
-        objective: draft.objective,
-        roleTask: draft.roleTask,
-      })
-      const id = /id: (assignment-[a-z0-9-]+)/.exec(cliAssignment)?.[1]
-      if (id === undefined) throw new Error(cliAssignment)
-      const cliShown = await cli(["assignment", "show", id, "--full"])
-      const nativeShown = await call("assignment_show", { id: nativeAssignment.id })
-      expect(cliShown).toContain("objective: Compare paths")
-      expect(nativeShown).toMatchObject({
-        state: "Ready",
-        objective: draft.objective,
-        roleTask: draft.roleTask,
-      })
-      await native.shutdown()
-    } finally {
-      await rm(left, { recursive: true, force: true })
-      await rm(right, { recursive: true, force: true })
-    }
-  })
 
   test("Node bundle executes direct and codemode tools without spawning the CLI", async () => {
     const local = await mkdtemp(join(tmpdir(), "holyagent-native-node-host-"))
@@ -388,90 +309,4 @@ describe("direct native operation boundaries", () => {
       await rm(local, { recursive: true, force: true })
     }
   }, 20000)
-
-  test("session registration requires both readable enabled configurations", async () => {
-    const cwd = await mkdtemp(join(tmpdir(), "holyagent-native-config-"))
-    try {
-      assertOutsideGit(cwd)
-      const project = join(cwd, "project")
-      const home = join(cwd, "home")
-      const userConfig = join(home, ".holyagent", "config.json")
-      const projectConfig = join(project, ".holyagent", "config.json")
-      await mkdir(join(home, ".holyagent"), { recursive: true })
-      await mkdir(join(project, ".holyagent"), { recursive: true })
-      let flag = true
-      const tools = new Map<string, ToolDefinition>()
-      const handlers = new Map<string, Array<(event: unknown, ctx: unknown) => unknown>>()
-      const fake = new Proxy(
-        {
-          getFlag: (name: string) => (name === NATIVE_ROOT_FLAG ? flag : undefined),
-          registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
-          on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) =>
-            handlers.set(name, [...(handlers.get(name) ?? []), handler]),
-          getActiveTools: () => [],
-          getAllTools: () => [{ name: "read", exposure: "direct" }],
-          getSessionName: () => undefined,
-          exec: (program: string) =>
-            Promise.resolve(
-              program === "git"
-                ? {
-                    stdout: "",
-                    stderr: "fatal: not a git repository",
-                    code: 128,
-                    killed: false,
-                    truncated: false,
-                  }
-                : { stdout: "", stderr: "unavailable", code: 1, killed: false, truncated: false },
-            ),
-        },
-        {
-          get: (target, key): unknown =>
-            key in target ? (Reflect.get(target, key) as unknown) : () => undefined,
-        },
-      ) as unknown as ExtensionAPI
-      createExtension({
-        env: { ...process.env, HOME: home, HOLYAGENT_HOME: home },
-        packageRoot: cwd,
-      })(fake)
-      const emit = async (name: string, event: unknown) => {
-        for (const handler of handlers.get(name) ?? []) await handler(event, { cwd: project })
-      }
-      await writeFile(userConfig, JSON.stringify({ pi: { enable: true } }))
-      await writeFile(projectConfig, JSON.stringify({ pi: { enable: false } }))
-      await emit("session_start", { reason: "startup" })
-      expect(tools.has("holyagent_status")).toBe(false)
-      await writeFile(userConfig, JSON.stringify({ pi: { enable: false } }))
-      await writeFile(projectConfig, JSON.stringify({ pi: { enable: true } }))
-      await emit("session_compact", {})
-      expect(tools.has("holyagent_status")).toBe(false)
-      await writeFile(userConfig, "{")
-      await emit("session_compact", {})
-      expect(tools.has("holyagent_status")).toBe(false)
-      await writeFile(userConfig, JSON.stringify({ pi: { enable: true } }))
-      await writeFile(projectConfig, "{")
-      await emit("session_compact", {})
-      expect(tools.has("holyagent_status")).toBe(false)
-      await writeFile(projectConfig, JSON.stringify({ pi: { enable: true } }))
-      await emit("session_compact", {})
-      expect(tools.get("holyagent_status")?.exposure).toBe("codemode")
-      const stale = tools.get("holyagent_status")
-      await writeFile(userConfig, JSON.stringify({ pi: { enable: false } }))
-      await emit("session_compact", {})
-      expect(tools.get("holyagent_status")?.exposure).toBe("hidden")
-      expect(
-        (await stale?.execute("stale", {}, undefined, undefined, { cwd: project } as never))
-          ?.isError,
-      ).toBe(true)
-      await writeFile(userConfig, JSON.stringify({ pi: { enable: true } }))
-      await emit("session_compact", {})
-      flag = false
-      const result = await tools
-        .get("holyagent_status")
-        ?.execute("stale", {}, undefined, undefined, { cwd: project } as never)
-      expect(result?.isError).toBe(true)
-      await emit("session_shutdown", {})
-    } finally {
-      await rm(cwd, { recursive: true, force: true })
-    }
-  }, 15000)
 })

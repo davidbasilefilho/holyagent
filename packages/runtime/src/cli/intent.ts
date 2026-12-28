@@ -28,24 +28,24 @@ const SHIP_VALUES = "<version>|future|whenever"
 
 const nowIso = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms).toISOString()))
 
-const SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>"
+const SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <what the user answered>"
 const COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]"
 const ASSIGNMENT_SNOOZE_USAGE =
-  "assignment snooze <id> --stops <n> --user-answer <the user's words>"
-const PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>"
+  "assignment snooze <id> --stops <n> --user-answer <what the user answered>"
+const PARK_USAGE = "intent park [id] --reason <text> --user-answer <what the user answered>"
 
 /**
- * The user's own words that approved a snooze or a park. The command refuses without them, so the
- * root cannot silence the reminder on its own: it has to ask the user and quote the answer.
+ * What the user answered to approve a snooze or a park. The command refuses without it, so the root
+ * cannot silence the reminder on its own: it has to ask the user and say what they answered. The
+ * record travels with the state, so the answer is told and not quoted.
  */
 const userAnswer = (args: Parsed, usage: string) => {
   const answer = userAnswerFlag(args)
   return answer === undefined
     ? Effect.fail(
         new Usage({
-          message:
-            "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
-          hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`,
+          message: "Missing --user-answer: the reminder is silenced only with the user's approval",
+          hint: `Ask the user with your question tool, then pass what they answered, told in your words and not quoted, since the record travels with the state. Usage: holyagent-cli ${usage}`,
         }),
       )
     : Effect.succeed(answer)
@@ -66,20 +66,20 @@ const stopsOf = (args: Parsed, usage: string) =>
   )
 
 const REMINDER_NOTES: ReadonlyArray<string> = [
-  "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer",
+  "the end-of-work reminder lists the running Assignments this session dispatched or used, when nothing runs. An Intent snooze has no effect on it today: use `assignment snooze`, or `intent park` for a whole Intent. Both are for items the user chooses to leave open, and need their answer in --user-answer",
 ]
 
 const SHIP_NOTE =
   "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first"
 
 const GOAL_DRAFT_SHAPE =
-  "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?, stretch?}], assumptions?: [text]"
+  "criteria?: [{text, kind?: metric|check|rubric|observation, target?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, target?, stretch?}], assumptions?: [text]"
 
 const ITEM_EDIT =
   "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}"
 
 const GOAL_NOTES: ReadonlyArray<string> = [
-  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check; threshold is the target, which has to be met, and stretch what to try for after it (it needs a threshold). Assignments name the criteria they serve with serves: [id], and acceptance needs support for each",
+  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check; target has to be met, and stretch is what to try for after it (it needs a target). Assignments name the criteria they serve with serves: [id], and acceptance needs support for each",
 ]
 
 /** The `intent` commands. */
@@ -98,12 +98,13 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["intent", "show"],
-    usage: "intent show [id]",
+    usage: "intent show [id] [--status]",
     summary: "Show an Intent: the one named, else the one in use",
     notes: [
+      "--status prints only the status with real line breaks, without the rest of the Intent",
       "`spend` sums what its agents used, as measured when their Assignments closed: tokens, calls and the API-equivalent cost (list prices, not a bill)",
     ],
-    flags: {},
+    flags: { status: "boolean" },
     positionals: 1,
     optional: true,
     core: true,
@@ -123,12 +124,12 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary:
       "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, editStatus?: ${ITEM_EDIT}, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, target?, stretch?}], removeCriteria?: [id]}`,
     notes: [
-      "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
+      "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging; editStatus edits single lines of it, as `intent show --status` prints them, blank ones counted",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
-      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
-      "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision, and clears the baseline when the text or kind of a criterion changes; editing or removing a user criterion is refused without it. assumptions are not material",
+      "requirements replaces the whole list; editRequirements, editAssumptions and editStatus edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, council (intent council), goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
       SHIP_NOTE,
@@ -147,7 +148,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
       "Record where the goal criteria stand before the work begins, once per revision, for the Intent named, else the one in use",
     input: "{summary, evidence: path-or-label, sha?}",
     notes: [
-      "refused without goal criteria, and when a baseline is already recorded at the live revision; a criteria change clears it and a new revision allows another",
+      "refused without goal criteria, and when a baseline is already recorded at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since",
     ],
     flags: { input: "string" },
     positionals: 1,

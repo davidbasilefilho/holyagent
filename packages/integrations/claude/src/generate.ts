@@ -8,8 +8,6 @@ import { Effect } from "effect"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import {
-  DESIGN_CORE_PATH,
-  instructionsFile,
   type SkillFile,
   skillFiles,
   skillCategories,
@@ -20,6 +18,9 @@ import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentFiles } from "./agents.ts"
+import { GITHUB, type Site } from "./aot-record.ts"
+import { buildId, programSource } from "./aot-source.ts"
+import { LAUNCHED } from "./aot.ts"
 import {
   CLAUDE_FAMILY,
   DIST_DIRECTORY,
@@ -206,19 +207,21 @@ export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
 export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
 
 /**
- * The six hooks. The session hook adds the state of the project (and, after a resume or compaction,
- * the reconcile result). The rules hook, on the first prompt of a main thread that did not get the
- * rules at its start (the session hook's output can arrive late or never), adds them once; in a
- * claude.ai cloud session, where the plugin's hooks can join after the first prompt, it also runs
- * before each tool that can act (the matcher leaves out the read-only ones), through the gate that
- * exits elsewhere without loading the CLI. Specialists already receive the version-control rules in
- * their agent file. The workflow hook runs `onFailure: block`, because a failure there would let an
- * unvetted workflow through unexamined. The PostToolUse hook for Agent records the agent of a
- * dispatched launch and reports its own failures to the root as context, since it authorizes
- * nothing; the one for the host's cloud-session tools notes each child cloud session the root
- * creates, and says nothing, so the Stop hook can wait for it. The Stop hook reminds the root of
- * the Assignments its session left Running, only when the host reports nothing running; it blocks
- * nothing and a failure in it is silent, so it has no `onFailure`.
+ * The seven hooks. The session hook adds the state of the project (and, after a resume or
+ * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
+ * not get the rules at its start (the session hook's output can arrive late or never), adds them
+ * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
+ * also runs before each tool that can act (the matcher leaves out the read-only ones), through the
+ * gate that exits elsewhere without loading the CLI. Specialists already receive the
+ * version-control rules in their agent file. The workflow hook runs `onFailure: block`, because a
+ * failure there would let an unvetted workflow through unexamined. The PostToolUse hook for Agent
+ * records the agent of a dispatched launch and reports its own failures to the root as context,
+ * since it authorizes nothing; the one for the host's cloud-session tools notes each child cloud
+ * session the root creates, and says nothing, so the Stop hook can wait for it. The push hook
+ * starts only for a shell command that runs `git push` (the `if` rule, one tool each), so no other
+ * command waits for it. The Stop hook reminds the root of the Assignments its session left Running,
+ * only when the host reports nothing running; it blocks nothing and a failure in it is silent, so
+ * it has no `onFailure`.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -240,9 +243,13 @@ const hooks = (): GeneratedFile => ({
           matcher: RULES_GATE_MATCHER,
           hooks: [hookCommand("root-rules", {}, "cloud-gate.js")],
         },
+        ...["Bash", "PowerShell"].map((tool) => ({
+          matcher: tool,
+          hooks: [hookCommand("push-check", { if: `${tool}(git *push*)` })],
+        })),
       ],
       PostToolUse: [
-        { matcher: "Agent", hooks: [hookCommand("agent-launch")] },
+        { matcher: "Agent|mcp__t3-code__delegate_task", hooks: [hookCommand("agent-launch")] },
         { matcher: CHILD_TOOL_MATCHER, hooks: [hookCommand("cloud-child")] },
       ],
       Stop: [{ hooks: [hookCommand("stop-reminder")] }],
@@ -271,35 +278,11 @@ const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   ]
 }
 
-/**
- * The one source of the shared design core, relative to the repository root: the Claude family's
- * copy of the runtime's {@link DESIGN_CORE_PATH}.
- */
-export const DESIGN_CORE_FILE = instructionsFile(CLAUDE_FAMILY, DESIGN_CORE_PATH)
-
-const AUDIT_SECTION = /^## Auditing instructions\n[\s\S]*?(?=^## |(?![\s\S]))/m
-
-const HOST_AUDIT =
-  "To audit existing text, use Claude Code's own prompt audit, which only proposes edits: `/doctor prompt-audit` for the project's instruction files and skills, and the `claude-api` skill's `prompt-audit` for system prompts and other prompt files.\n"
-
-/**
- * The skills with the audit section of `instruction-writing` replaced by the audit Claude Code
- * ships. The section stays in the family's source, because a host without such a command still
- * needs it. A skill that lacks the section fails the build, so a renamed heading cannot ship both.
- */
-export const withHostAudit = (files: ReadonlyArray<SkillFile>): ReadonlyArray<SkillFile> =>
-  files.map((file) => {
-    if (file.path !== "instruction-writing/SKILL.md") return file
-    if (!AUDIT_SECTION.test(file.content))
-      throw new Error(`${file.path} has no "Auditing instructions" section to replace`)
-    return { ...file, content: file.content.replace(AUDIT_SECTION, HOST_AUDIT) }
-  })
-
 /** The skills of the Claude family, from the runtime's shared skill generator. */
 const ownedSkills = (): Promise<ReadonlyArray<SkillFile>> =>
   Effect.runPromise(skillFiles(CLAUDE_FAMILY, generatedNote)).then((files) => {
     validateOwnedSkills(files)
-    return withHostAudit(files)
+    return files
   })
 
 /**
@@ -322,9 +305,7 @@ const categoryPlugins = async (): Promise<{
   const categories = await Effect.runPromise(skillCategories())
   if (categories.some(({ name }) => name === PLUGIN_NAME))
     throw new Error(`a skill category cannot share the root plugin's name: ${PLUGIN_NAME}`)
-  const own = withHostAudit(
-    await Effect.runPromise(standaloneSkillFiles(CLAUDE_FAMILY, generatedNote)),
-  )
+  const own = await Effect.runPromise(standaloneSkillFiles(CLAUDE_FAMILY, generatedNote))
   const categoryOf = (skill: string): string =>
     categories.find(({ skills: members }) => members.includes(skill))?.name ?? ""
   return {
@@ -340,13 +321,37 @@ const categoryPlugins = async (): Promise<{
 }
 
 /** The CLI as one file for Bun, bundled the way every generated runtime is. */
-const bundle = (source: string): Promise<string> =>
+const bundle = (source: string, define: Readonly<Record<string, string>> = {}): Promise<string> =>
   Effect.runPromise(
     bundleModule(join(REPOSITORY, source), {
       target: "bun",
       note: generatedNote(source),
+      define,
     }),
   )
+
+/**
+ * The scripts that start and fetch the ahead-of-time build named `id`: one launcher under the name
+ * of each script in {@link LAUNCHED}, whose JavaScript is `<name>.bundle.js`, and the download.
+ * They carry the id and the site, so no setting can point them at another build.
+ */
+export const aotScripts = async (
+  id: string,
+  site: Site = GITHUB,
+): Promise<ReadonlyArray<GeneratedFile>> => {
+  const define = { AOT_ID: JSON.stringify(id) }
+  const launcher = await bundle(`${SOURCES}/launch.ts`, define)
+  return [
+    ...LAUNCHED.map((name) => ({ path: inPlugin(`scripts/${name}.js`), content: launcher })),
+    {
+      path: inPlugin("scripts/aot-fetch.js"),
+      content: await bundle(`${SOURCES}/aot-fetch-main.ts`, {
+        ...define,
+        AOT_SITE: JSON.stringify(site),
+      }),
+    },
+  ]
+}
 
 /**
  * The agent CLI as an entry and the chunks it loads on demand (see {@link bundleSplit}): the Codex
@@ -357,7 +362,7 @@ const agentCli = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     bundleSplit(join(REPOSITORY, AGENT_CLI_SOURCE), generatedNote(AGENT_CLI_SOURCE)),
   )
   return [
-    { path: inPlugin("scripts/holyagent-cli.js"), content: entry },
+    { path: inPlugin("scripts/holyagent-cli.bundle.js"), content: entry },
     ...chunks.map(({ path, content }) => ({ path: inPlugin(`scripts/${path}`), content })),
   ]
 }
@@ -366,22 +371,26 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const [shebang = "", ...wrapper] = (await readSource(`${SOURCES}/wrapper.sh`)).split("\n")
   const toml = await readSource(`${SOURCES}/empty-bunfig.toml`)
   return [
-    {
-      path: inPlugin("scripts/holyagent"),
+    ...["scripts/holyagent", "scripts/holyagent-cli"].map((path) => ({
+      path: inPlugin(path),
       content: [shebang, `# ${generatedNote(`${SOURCES}/wrapper.sh`)}`, ...wrapper].join("\n"),
       executable: true,
-    },
+    })),
     // A chunk finds the empty config in its own folder, as the entries do in theirs.
     ...["scripts/empty-bunfig.toml", `scripts/${CHUNK_FOLDER}/empty-bunfig.toml`].map((path) => ({
       path: inPlugin(path),
       content: `# ${generatedNote(`${SOURCES}/empty-bunfig.toml`)}\n${toml}`,
     })),
-    { path: inPlugin("scripts/holyagent.js"), content: await bundle(CLI_SOURCE) },
+    ...(await aotScripts(buildId(await Effect.runPromise(programSource)))),
+    { path: inPlugin("scripts/holyagent.bundle.js"), content: await bundle(CLI_SOURCE) },
     ...(await agentCli()),
-    { path: inPlugin("scripts/hook.js"), content: await bundle(HOOK_SOURCE) },
+    { path: inPlugin("scripts/hook.bundle.js"), content: await bundle(HOOK_SOURCE) },
     { path: inPlugin("scripts/cloud-gate.js"), content: await bundle(CLOUD_GATE_SOURCE) },
-    { path: inPlugin("scripts/root-rules.js"), content: await bundle(ROOT_RULES_SOURCE) },
-    { path: inPlugin("scripts/workflow-hook.js"), content: await bundle(WORKFLOW_HOOK_SOURCE) },
+    { path: inPlugin("scripts/root-rules.bundle.js"), content: await bundle(ROOT_RULES_SOURCE) },
+    {
+      path: inPlugin("scripts/workflow-hook.bundle.js"),
+      content: await bundle(WORKFLOW_HOOK_SOURCE),
+    },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),
       content: await Effect.runPromise(bundleSetupTui(REPOSITORY, generatedNote(TUI_SOURCE))),
@@ -396,7 +405,7 @@ export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   return [
     ...manifests(categories.plugins),
     hooks(),
-    ...(await agentFiles()),
+    ...agentFiles(),
     ...(await setupSkill()),
     ...skills(owned),
     ...categories.files,

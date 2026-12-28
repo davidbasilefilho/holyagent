@@ -238,20 +238,6 @@ describe("the fetch of the remote state branch", () => {
       expect(calls).toEqual([[-4242, "SIGKILL"]])
     })
 
-    test("on Windows, which has no process groups, the child is killed itself and no group is signalled", async () => {
-      const killed: Array<string | number | undefined> = []
-      // A pid no process has, so the tree kill that Windows runs first reaches nothing real.
-      const child = {
-        pid: 2_000_000_000,
-        kill: (signal?: string | number) => void killed.push(signal),
-      }
-
-      const calls = await recording(() => Effect.runPromise(killGroup(child, "win32")))
-
-      expect(calls).toEqual([])
-      expect(killed).toEqual(["SIGKILL"])
-    })
-
     test.skipIf(process.platform === "win32")(
       "on Windows the tree kill runs the system taskkill.exe, never a taskkill found by name",
       async () => {

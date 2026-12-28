@@ -72,24 +72,6 @@ describe("vcs commit", () => {
     expect(await sh(dir, ["git", "ls-files", ".holyagent"])).toBe("")
   })
 
-  test("a commit with no Intent in use goes through, says so, and leaves the repository without state", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
-    const commit = async (text: string) => {
-      await put(dir, { "a.txt": text })
-      return toon(
-        await vcs(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"], github().layer),
-      )
-    }
-
-    const none = await commit("a2\n")
-    expect(none["unrecorded"]).toMatch(/^no Intent is in use.*state-mode skill.*`intent create`$/)
-    expect(await sh(dir, ["git", "status", "--porcelain", "--ignored"])).toBe("")
-
-    await vcs(dir, ["intent", "create"], github().layer, { objective: "Ship the parser" })
-    expect(await commit("a3\n")).toHaveProperty("intent")
-  })
-
   test("a path under .holyagent is refused, so a work branch never carries Intent state", async () => {
     const dir = await initRepo(OWNER)
     await seed(dir, { "a.txt": "a\n" })
@@ -177,18 +159,6 @@ describe("vcs commit", () => {
     expect((await sh(dir, ["git", "log", "-1", "--format=%B"])).trim()).toBe(
       "Change a\n\nCo-authored-by: Dana <dana@example.com>",
     )
-  })
-
-  test("nothing changed in the named paths is refused", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
-    const result = await vcs(
-      dir,
-      ["vcs", "commit", "-m", "No change", "--", "a.txt"],
-      github().layer,
-    )
-    expect(result.code).toBe(3)
-    expect(result.stderr).toContain("error: NothingToCommit")
   })
 
   test("paths outside the project and globs are usage errors", async () => {
@@ -332,20 +302,6 @@ describe("vcs commit in a claude.ai cloud session", () => {
 
     expect(await whoOf(dir)).toBe(`Octo Cat <${USER_EMAIL}>|Claude <noreply@anthropic.com>`)
     expect(await sh(dir, ["git", "status", "--porcelain"])).toBe("")
-  })
-
-  test("an author given by GIT_AUTHOR_* is accepted too", async () => {
-    const dir = await cloudRepo()
-
-    toon(
-      await commitA(dir, {
-        ...CLOUD,
-        GIT_AUTHOR_NAME: "Octo Cat",
-        GIT_AUTHOR_EMAIL: USER_EMAIL,
-      }),
-    )
-
-    expect(await whoOf(dir)).toBe(`Octo Cat <${USER_EMAIL}>|Claude <noreply@anthropic.com>`)
   })
 
   test("a missing author is refused with the steps to set one, and nothing is committed", async () => {

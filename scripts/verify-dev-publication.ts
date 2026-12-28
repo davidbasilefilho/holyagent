@@ -7,12 +7,14 @@ import { gunzipSync } from "node:zlib"
 import { $ } from "bun"
 import { Data, Effect, Schema } from "effect"
 
+import { prereleaseChannel } from "./dev-head.ts"
+
 const REGISTRY = "https://registry.npmjs.org"
 const PACKAGE = "holyagent"
-const DEV_REF = "refs/heads/dev"
+const branchRef = (version: string) => `refs/heads/${prereleaseChannel(version)}`
 const SHA = /^[a-f0-9]{40}$/
 const DEV_VERSION =
-  /^0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-dev\.\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])\.([01][0-9]|2[0-3])-[0-5][0-9]-[0-5][0-9]\.g[a-f0-9]{7}$/
+  /^0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-(?:dev|next)\.\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])\.([01][0-9]|2[0-3])-[0-5][0-9]-[0-5][0-9]\.g[a-f0-9]{7}$/
 const SLSA = "https://slsa.dev/provenance/v1"
 const PUBLISH = "https://github.com/npm/attestation/tree/main/specs/publish/v0.1"
 const IN_TOTO = "application/vnd.in-toto+json"
@@ -92,7 +94,7 @@ const provenanceStatement = Schema.Struct({
       buildType: Schema.Literal(BUILD_TYPE),
       externalParameters: Schema.Struct({
         workflow: Schema.Struct({
-          ref: Schema.Literal(DEV_REF),
+          ref: Schema.Literals(["refs/heads/dev", "refs/heads/next"]),
           repository: Schema.String,
           path: Schema.Literal(".github/workflows/dev.yml"),
         }),
@@ -414,13 +416,14 @@ const pinnedProof = Effect.fn("matchVerifiedDevProvenance")(function* (
   }
 
   const source = `https://github.com/${repository}`
+  const ref = branchRef(version)
   const certBytes = parseBase64(provenance.verificationMaterial.certificate?.rawBytes ?? "")
   if (!certBytes) return yield* denied("Missing or malformed dev provenance signing certificate")
   const identity = yield* Effect.try({
     try: () => new X509Certificate(certBytes).subjectAltName,
     catch: () => denied("Malformed dev provenance signing certificate"),
   })
-  if (identity !== `URI:${source}/.github/workflows/dev.yml@${DEV_REF}`)
+  if (identity !== `URI:${source}/.github/workflows/dev.yml@${ref}`)
     return yield* denied("The dev provenance certificate is not for the protected dev workflow")
 
   const payload = (bundle: typeof provenance) => {
@@ -454,8 +457,9 @@ const pinnedProof = Effect.fn("matchVerifiedDevProvenance")(function* (
   const [sourceDependency] = buildDefinition.resolvedDependencies
   if (
     buildDefinition.externalParameters.workflow.repository !== source ||
+    buildDefinition.externalParameters.workflow.ref !== ref ||
     buildDefinition.resolvedDependencies.length !== 1 ||
-    sourceDependency?.uri !== `git+${source}@${DEV_REF}` ||
+    sourceDependency?.uri !== `git+${source}@${ref}` ||
     sourceDependency.digest.gitCommit !== commit
   )
     return yield* denied("Signed source repository, dev ref or commit does not match")

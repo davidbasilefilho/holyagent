@@ -1,5 +1,11 @@
 # Instruction text
 
-Change instruction text requirements-first, so the requirements stay the source and the model sets cannot drift from them: edit `src/instructions/requirements/` before any family's files, then translate and cover each id in every family listed in `src/instructions/families.ts`.
+Open the `instruction-writing` skill before creating, editing, moving, or removing any model-facing instruction text. Full procedures live in [docs/maintain/development.md#instruction-text](../../docs/maintain/development.md#instruction-text).
 
-The repository skill `.claude/skills/requirements/SKILL.md` holds the steps (scaffold, translation per `guide.md`, `REQUIREMENT_COVERAGE`, rebuild); load it before editing instruction text.
+## Authoring model and rewrites
+
+Since 2026-12-28, Gemini 4 Neon at high effort through `agy` writes the instruction text, because the maintainer found its writing the clearest. Keep this date and reason here so a later model can be compared against it. When rewriting instruction text, do it in a clean room from verified facts rather than editing the old phrasing.
+
+## Workflow and layout
+
+- Edit `packages/runtime/src/instructions/shared/`, which every family listed in `packages/runtime/src/instructions/families.ts` reads. A family folder holds only a file that has to differ, and its `guide.md`.

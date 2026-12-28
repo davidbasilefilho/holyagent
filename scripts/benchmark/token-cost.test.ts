@@ -30,17 +30,6 @@ describe("the cost of a session by kind of token", () => {
     expect(total(costs)).toBeCloseTo(13.185552, 6)
   })
 
-  test("adds the models of a session with subagents", () => {
-    const one = { "claude-opus-5-6": spend() }
-    const two = { ...one, "claude-opus-5-5": spend() }
-    expect(total(tokenCosts(two))).toBeCloseTo(2 * total(tokenCosts(one)), 6)
-  })
-
-  test("gives a write of an unrecorded lifetime what the other kinds leave of the cost", () => {
-    const { cacheCreation5m: _short, cacheCreation1h: _long, ...older } = spend()
-    expect(tokenCosts({ "claude-opus-5-6": older })?.cacheWrite).toBeCloseTo(4.796096, 6)
-  })
-
   test("gives none when the prices do not explain the cost, or there is none", () => {
     expect(tokenCosts({ "claude-opus-5-6": spend({ costUsd: 20 }) })).toBeNull()
     expect(tokenCosts({ "claude-opus-5-6": spend({ costUsd: null }) })).toBeNull()

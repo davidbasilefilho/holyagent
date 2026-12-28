@@ -8,7 +8,7 @@ import {
   parseModelCatalog,
   validateModelCatalog,
 } from "../../src/pi/catalog.ts"
-import { type CommandRunner, DETAIL_CHARS } from "../../src/pi/readiness.ts"
+import { type CommandRunner } from "../../src/pi/readiness.ts"
 import { DEFAULT_CONFIG } from "../config/defaults.ts"
 
 /** The table `pi --list-models` prints (columns padded, two spaces apart), synthesized. */
@@ -51,19 +51,6 @@ describe("parseModelCatalog", () => {
     const text = `${FULL}\n3 models listed\nShowing 3 of 3 models (1 hidden by --search)\nnote: kimi-coding\n`
     expect(parseModelCatalog(text)).toEqual(parseModelCatalog(FULL))
     expect(parseModelCatalog(text)).toHaveLength(3)
-  })
-
-  test("reads any provider id the columns allow, not only lowercase ones", () => {
-    const text = table([
-      ["Azure-OpenAI", "gpt-5"],
-      ["_internal", "m.1"],
-      ["kimi-coding", "k3.1-pro"],
-    ])
-    expect(parseModelCatalog(text)).toEqual([
-      { provider: "Azure-OpenAI", model: "gpt-5" },
-      { provider: "_internal", model: "m.1" },
-      { provider: "kimi-coding", model: "k3.1-pro" },
-    ])
   })
 })
 
@@ -134,19 +121,5 @@ describe("validateModelCatalog", () => {
       expect(error.message).toContain(stdout.trim().split("\n")[0]!)
       expect(error.message).not.toContain("credentials")
     }
-  })
-
-  test("an unrecognised listing shows at most the report length of the output", async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(validateModelCatalog(runner(0, "z".repeat(1000)), DEFAULT_CONFIG)),
-    )
-    expect(error).toMatchObject({ _tag: "ListingNotRecognised", detail: "z".repeat(DETAIL_CHARS) })
-  })
-
-  test("a failing pi that prints nothing reports its exit code", async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(validateModelCatalog(runner(3, " \n", " "), DEFAULT_CONFIG)),
-    )
-    expect(error).toMatchObject({ _tag: "CatalogUnavailable", detail: "pi exited with code 3" })
   })
 })

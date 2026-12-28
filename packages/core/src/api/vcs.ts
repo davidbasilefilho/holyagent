@@ -25,6 +25,7 @@ export const schemas = {
   }),
   identity: Schema.Struct({ name: Schema.String, email: Schema.String }),
   pr: Schema.Struct({
+    repo: Schema.optional(Schema.String),
     base: Schema.optional(Schema.String),
     title: Schema.optional(Schema.String),
     body: Schema.optional(Schema.String),
@@ -94,7 +95,8 @@ export const pr = (
   Effect.gen(function* () {
     const request = yield* decode(schemas.pr, input)
     yield* requireCapability(context, "vcs.pr")
-    const usage = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]"
+    const usage =
+      "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>] [--repo <owner/name>]"
     if (request.update !== undefined && request.update < 1)
       return yield* new Usage({
         message: `--update needs a pull request number, not "${request.update}"`,
@@ -114,6 +116,7 @@ export const pr = (
     return yield* pullRequest({
       state: guardedState(context, "vcs.pr", state),
       root,
+      repo: request.repo,
       base: request.base,
       title: request.title,
       body: request.body,

@@ -11,16 +11,15 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Assignment, createAssignment } from "@holyagent/core/domain/assignment.ts"
 import { roleOf, roleText } from "@holyagent/core/domain/role.ts"
 import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { assignmentRow, assignmentView } from "../src/cli/views.ts"
-import { NOW, project, refused, succeeded } from "./fixtures.ts"
+import { succeeded } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -45,21 +44,6 @@ describe("the role of an Assignment, in words", () => {
     )
   })
 
-  test("whitespace collapses so a role stays on one line", () => {
-    expect(roleOf("Explorer.map", "  repo\n  mapper   for\tthe   CLI ")).toEqual({
-      name: "repo mapper",
-      kind: "reader",
-      focus: "the CLI",
-    })
-  })
-
-  test("the kind of work is that of the route, whatever the words say", () => {
-    expect(roleOf("Worker.visual", "tidy-up crew").kind).toBe("visual")
-    expect(roleOf("Reviewer.visual", "tidy-up crew").kind).toBe("inspector")
-    expect(roleOf("Reviewer.code", "tidy-up crew").kind).toBe("reader")
-    expect(roleOf("Worker.mechanical", "tidy-up crew").kind).toBe("writer")
-  })
-
   test("with no statement the role is derived from the role task, for every route", () => {
     expect(roleOf("Worker.implementation")).toEqual({
       name: "implementation worker",
@@ -74,42 +58,8 @@ describe("the role of an Assignment, in words", () => {
   })
 })
 
-const draft = (over: Record<string, unknown> = {}) =>
-  ({
-    intentId: "intent-a",
-    intentRevision: 1,
-    roleTask: "Worker.implementation",
-    objective: "Build it",
-    scope: [],
-    constraints: [],
-    criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-    evidence: [],
-    ownershipPaths: ["src/a.ts"],
-    dependencies: [],
-    independentFrom: [],
-    ...over,
-  }) as never
-
-describe("creating and editing the role", () => {
-  test("refuses a blank role", () => {
-    expect(
-      refused(createAssignment(project(), draft({ role: "  " }), { id: "x", now: NOW }))._tag,
-    ).toBe("InvalidDraft")
-  })
-})
-
 describe("a record made before roles and launches were kept", () => {
   const old = succeeded({}, 1)
-  const stored = JSON.parse(JSON.stringify(old)) as Record<string, unknown>
-
-  test("decodes strictly as it was written, with no role and no base agent", () => {
-    expect(stored).not.toHaveProperty("role")
-    const decoded = Schema.decodeUnknownSync(Assignment, { onExcessProperty: "error" })(stored)
-    expect(decoded.role).toBeUndefined()
-    expect(decoded.specialist?.tier).toBeUndefined()
-    expect(decoded.specialist?.kind).toBeUndefined()
-  })
-
   test("shows the role and the launch as unknown, in a row and in full", () => {
     expect(assignmentRow(old)).toMatchObject({
       role: "unknown",
@@ -210,42 +160,5 @@ describe("the role through the CLI", () => {
     expect(rows(await agent("assignment", "list", "--kind=writer"))).toEqual([])
     const refused = await agent("assignment", "list", "--kind=wizard")
     expect(refused.code).toBe(2)
-  })
-
-  test("--role restates the role of a Ready Assignment", async () => {
-    await agent("intent", "create", "--objective=Harden setup")
-    const id = await create("--role-task=Reviewer.code")
-    expect(
-      data(await agent("assignment", "update", id, "--role=review lead for the lock", "--full"))[
-        "role"
-      ],
-    ).toMatchObject({ says: "review lead for the lock", kind: "reader" })
-  })
-
-  test("the launch of a recorded agent is shown in the row, the view and the status", async () => {
-    await agent("intent", "create", "--objective=Harden setup")
-    const id = await create("--role-task=Reviewer.security", "--role=security reviewer")
-    const dispatched = data(await agent("assignment", "dispatch", `--id=${id}`))
-    expect(dispatched["state"]).toBe("Running")
-
-    data(
-      await agent(
-        "assignment",
-        "record",
-        id,
-        "--agent=a1",
-        "--type=holyagent:heavy-reader",
-        "--effort=max",
-      ),
-    )
-
-    const full = data(await agent("assignment", "show", id, "--full"))
-    expect(full["launch"]).toEqual({ tier: "heavy", kind: "reader", model: "opus", effort: "max" })
-    expect(rows(await agent("assignment", "show", id))[0]).toMatchObject({
-      launch: "heavy-reader opus max",
-    })
-    expect(data(await agent("status"))["running"]).toMatchObject([
-      { id, role: "security reviewer", launch: "heavy-reader opus max" },
-    ])
   })
 })

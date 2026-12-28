@@ -14,7 +14,7 @@ import type { CliSurface, Host } from "./types.ts"
 export { encodeRecord } from "../toon.ts"
 export { renderRecord, type Result } from "./engine.ts"
 
-const [, doctor] = SETUP_COMMANDS
+const [, , doctor] = SETUP_COMMANDS
 const publicCommands: ReadonlyArray<Command> = [
   ...PUBLIC_SETUP_COMMANDS,
   doctor,

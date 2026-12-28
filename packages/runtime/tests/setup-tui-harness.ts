@@ -2,7 +2,6 @@ import type { T3Preview } from "@holyagent/core/setup/t3-settings.ts"
 import solidPlugin from "@opentui/solid/bun-plugin"
 
 import { capabilityReview, reviewOf } from "../src/setup/tui/session.ts"
-import type { Background } from "../src/setup/tui/theme.ts"
 import type {
   CapabilityOffer,
   Choices,
@@ -85,13 +84,11 @@ export interface Mount {
   readonly width: number
   readonly height: number
   readonly env?: Readonly<Record<string, string | undefined>>
-  readonly device?: string | undefined
   readonly worktrees?: boolean
   /** Whether the T3 rows are offered; true when absent. */
   readonly t3?: boolean
   readonly combined?: boolean
   readonly codexHome?: string
-  readonly onlyCodex?: boolean
   readonly codexDesktop?: NonNullable<TuiInput["offer"]["harnesses"]>["codexDesktop"]
   /** The capability rows, all switched on at the start; none when absent. */
   readonly capabilities?: ReadonlyArray<CapabilityOffer>
@@ -99,8 +96,6 @@ export interface Mount {
   readonly browserIds?: ReadonlyArray<string>
   readonly browse?: TuiInput["offer"]["browse"]
   readonly dryRun?: boolean
-  /** The terminal background the palette is picked for; dark when absent. */
-  readonly background?: Background
   readonly review?: (choices: Choices) => Promise<Review>
   readonly apply?: TuiInput["apply"]
 }
@@ -117,8 +112,7 @@ export const mount = async (options: Mount) => {
     env: options.env ?? { TERM: "xterm-256color" },
     offer: {
       t3: options.t3 ?? true,
-      device:
-        "device" in options ? options.device : "Xcode (/Applications/Xcode.app/Contents/Developer)",
+      device: "Xcode (/Applications/Xcode.app/Contents/Developer)",
       worktrees: options.worktrees ?? true,
       capabilities: options.capabilities ?? [],
       ...(options.browse === undefined ? {} : { browse: options.browse }),
@@ -129,7 +123,6 @@ export const mount = async (options: Mount) => {
               piAvailable: true,
               scope: "user",
               ...(options.codexHome === undefined ? {} : { codexHome: options.codexHome }),
-              ...(options.onlyCodex === true ? { onlyCodex: true } : {}),
               ...(options.codexDesktop === undefined ? {} : { codexDesktop: options.codexDesktop }),
             },
             providers: ["kimi-coding-global", "openai-codex"],
@@ -144,7 +137,7 @@ export const mount = async (options: Mount) => {
             harnesses: {
               pi: true,
               claude: false,
-              ...(options.codexHome === undefined ? {} : { codex: options.onlyCodex === true }),
+              ...(options.codexHome === undefined ? {} : { codex: false }),
             },
             piProviders: { providers: ["kimi-coding-global"] },
           }
@@ -183,7 +176,6 @@ export const mount = async (options: Mount) => {
     () =>
       SetupApp({
         input,
-        ...(options.background === undefined ? {} : { background: options.background }),
         done: (outcome) => void outcomes.push(outcome),
       }),
     { width: options.width, height: options.height, exitOnCtrlC: false, useMouse: true },
@@ -219,56 +211,20 @@ export const mount = async (options: Mount) => {
       await setup.mockMouse.click(x, y)
       await settle()
     },
-    wheel: async (x: number, y: number, direction: "up" | "down") => {
-      await setup.mockMouse.scroll(x, y, direction)
-      await settle()
-    },
     frame,
     lines: () =>
       frame()
         .replace(/\n$/, "")
         .split("\n")
         .map((line) => line.trimEnd()),
-    spans: () => setup.captureSpans(),
     settle,
     reviews,
     applies,
     signals,
     outcomes,
     destroy: () => setup.renderer.destroy(),
-    resize: async (width: number, height: number) => {
-      setup.resize(width, height)
-      await settle()
-    },
   }
 }
 
 /** A mounted interface. */
 export type Mounted = Awaited<ReturnType<typeof mount>>
-
-const hex = (value: number) => Math.round(value).toString(16).padStart(2, "0")
-
-/**
- * The colour spans of a frame as text: one line per screen row that has any, each span as its
- * foreground (`#rrggbb`, or `default` for the terminal's own), `bold` when bold, and its text.
- * Spans of spaces only are left out.
- */
-export const spanListing = (mounted: Mounted): string =>
-  mounted
-    .spans()
-    .lines.flatMap((line, row) => {
-      const parts = line.spans
-        .filter((span) => span.text.trim() !== "")
-        .map((span) => {
-          const fg = span.fg
-          const color =
-            fg.intent === "default"
-              ? "default"
-              : `#${hex(fg.r * 255)}${hex(fg.g * 255)}${hex(fg.b * 255)}`
-          return `${color}${span.attributes % 2 === 1 ? " bold" : ""} ${JSON.stringify(span.text.trimEnd())}`
-        })
-      return parts.length === 0
-        ? []
-        : [`row ${String(row + 1).padStart(2, "0")}: ${parts.join(" | ")}`]
-    })
-    .join("\n")

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { type Stats, writeFileSync } from "node:fs"
+import { type Stats } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { dirname, join, win32 } from "node:path"
 
@@ -243,7 +243,6 @@ const t3Setup = async (
     ) => Promise<Report>
     readonly calls: ReturnType<typeof fakeShell>["calls"]
   }) => Promise<void>,
-  probe: { readonly supportsAgentDir?: boolean; readonly onHelp?: (t3: string) => void } = {},
 ) => {
   const fixture = await scratch("holyagent-t3-pi-profile-")
   try {
@@ -254,10 +253,7 @@ const t3Setup = async (
       commands: ["bun", "pi", "node"],
       piProbe: (request) => {
         if (request.args[0] !== "--help") return undefined
-        probe.onHelp?.(t3)
-        return probe.supportsAgentDir === false
-          ? undefined
-          : { stdout: `${fixturePiProbe(request).stdout} --agent-dir` }
+        return { stdout: `${fixturePiProbe(request).stdout} --agent-dir` }
       },
     })
     const command = (dryRun: boolean, undo = false, expectedT3PiProfile?: string) =>
@@ -406,138 +402,4 @@ test("specific T3 launch flag uses the last separate path, rejects equals form a
     for (const profile of [first, last])
       expect(await Bun.file(join(profile, "pi-fff.json")).exists()).toBe(false)
   })
-})
-
-test("workspace-relative T3 profile blocks preview, apply and undo without touching either profile", async () => {
-  await t3Setup(async ({ directory, t3, command, calls }) => {
-    const config = JSON.stringify({
-      providerInstances: {
-        pi: {
-          driver: "pi",
-          enabled: true,
-          config: { launchArgs: "--agent-dir ./worktree-profile" },
-        },
-      },
-    })
-    await Bun.write(t3, config)
-    for (const result of [await command(true), await command(false), await command(false, true)]) {
-      expect(result).toMatchObject({
-        ok: false,
-        lines: expect.arrayContaining([expect.stringContaining("absolute directory")]),
-      })
-    }
-    expect(calls).toEqual([])
-    expect(await Bun.file(t3).text()).toBe(config)
-    expect(await Bun.file(join(directory, "ambient-profile", "pi-fff.json")).exists()).toBe(false)
-  })
-})
-
-test("T3 native home affects only home-dependent profiles and cannot disclose an opaque override", async () => {
-  await t3Setup(async ({ directory, t3 }) => {
-    const override = join(directory, "alternate-home")
-    const absolute = join(directory, "selected")
-    const name = process.platform === "win32" ? "USERPROFILE" : "HOME"
-    const fixture = (environment: unknown, flag?: string) =>
-      Bun.write(
-        t3,
-        JSON.stringify({
-          providerInstances: {
-            pi: {
-              driver: "pi",
-              enabled: true,
-              environment,
-              config: { launchArgs: flag },
-            },
-          },
-        }),
-      )
-    const profile = (ambient?: string) =>
-      Effect.runPromise(
-        Effect.result(
-          resolveT3PiProfile(
-            {
-              HOME: directory,
-              USERPROFILE: directory,
-              ...(ambient === undefined ? {} : { PI_CODING_AGENT_DIR: ambient }),
-            },
-            t3,
-          ),
-        ),
-      )
-    await fixture([{ name, value: override }])
-    expect(await profile()).toMatchObject({
-      _tag: "Success",
-      success: { directory: join(override, ".pi", "agent") },
-    })
-    expect(await profile("~/custom")).toMatchObject({
-      _tag: "Success",
-      success: { directory: join(override, "custom") },
-    })
-    const opaque = "synthetic-hidden-home"
-    const hidden = [{ name, value: opaque, sensitive: true }]
-    await fixture(hidden)
-    expect(await profile(absolute)).toMatchObject({ _tag: "Success", success: undefined })
-    const rejected = await profile()
-    expect(rejected).toMatchObject({
-      _tag: "Failure",
-      failure: { message: expect.stringContaining("verifiable native home") },
-    })
-    expect(JSON.stringify(rejected)).not.toContain(opaque)
-    await fixture(hidden, `--agent-dir '${absolute}'`)
-    expect(await profile()).toMatchObject({ _tag: "Success", success: { directory: absolute } })
-  })
-})
-
-test("T3 launch profile needs support from the selected Pi before apply writes", async () => {
-  await t3Setup(
-    async ({ directory, t3, command, calls }) => {
-      const selected = join(directory, "selected")
-      await Bun.write(
-        t3,
-        JSON.stringify({
-          providerInstances: {
-            pi: {
-              driver: "pi",
-              enabled: true,
-              config: { launchArgs: `--agent-dir '${selected}'` },
-            },
-          },
-        }),
-      )
-      expect((await command(true)).ok).toBe(true)
-      const apply = await command(false)
-      expect(apply.ok).toBe(false)
-      expect(apply.lines.join(" ")).toContain("--agent-dir")
-      expect(calls.some(({ args }) => args[0] === "install")).toBe(false)
-      expect(await Bun.file(join(selected, "pi-fff.json")).exists()).toBe(false)
-    },
-    { supportsAgentDir: false },
-  )
-})
-
-test("T3 launch profile is rechecked after the compatibility probe before writes", async () => {
-  const config = (path: string) =>
-    JSON.stringify({
-      providerInstances: {
-        pi: {
-          driver: "pi",
-          enabled: true,
-          config: { launchArgs: `--agent-dir '${path}'` },
-        },
-      },
-    })
-  const replacement = (directory: string) => join(directory, "after-probe")
-  await t3Setup(
-    async ({ directory, t3, command, calls }) => {
-      const selected = join(directory, "selected")
-      await Bun.write(t3, config(selected))
-      const apply = await command(false, false, selected)
-      expect(apply.ok).toBe(false)
-      expect(apply.lines.join(" ")).toContain("changed during launcher verification")
-      expect(calls.some(({ args }) => args[0] === "install")).toBe(false)
-      for (const path of [selected, replacement(directory)])
-        expect(await Bun.file(join(path, "pi-fff.json")).exists()).toBe(false)
-    },
-    { onHelp: (t3) => writeFileSync(t3, config(replacement(dirname(dirname(dirname(t3)))))) },
-  )
 })

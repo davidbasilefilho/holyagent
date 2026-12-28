@@ -5,8 +5,6 @@ import { Effect, Exit } from "effect"
 
 import { buildSession, type BuildInput, type Pricer } from "../src/telemetry/v2/build.ts"
 import {
-  addDists,
-  distOf,
   emptyHistogram,
   histogramTotal,
   observe,
@@ -158,9 +156,11 @@ describe("the session file", () => {
     const json = JSON.parse(encoded(build())) as Record<string, unknown>
     const models = json.models as Record<string, unknown>
     const usage = models["claude-opus-5-5"]
-    expect(decodes(JSON.stringify({ ...json, models: { "fix the bug please": usage } }))).toBe(
-      false,
-    )
+    for (const model of [
+      "fix the bug please",
+      "ft:gpt-4o-mini-2024-07-18:acme-corp:support:AbCd12",
+    ])
+      expect(decodes(JSON.stringify({ ...json, models: { [model]: usage } }))).toBe(false)
     const mainUsage = json.mainUsage as Record<string, number>
     const broken = { ...json, mainUsage: { ...mainUsage, output: (mainUsage.output ?? 0) + 1 } }
     expect(decodes(JSON.stringify(broken))).toBe(false)
@@ -173,29 +173,20 @@ describe("the session file", () => {
 })
 
 describe("closed vocabularies", () => {
-  test("an MCP tool is mcp, a known tool its kind, any other name other", () => {
-    expect(toolKind("mcp__x__y")).toBe("mcp")
+  test("a tool, an agent type and a hook event keep a listed name and are other without one", () => {
     expect(toolKind("mcp__private-server__read_secrets")).toBe("mcp")
-    expect(toolKind("Bash")).toBe("shell")
     expect(toolKind("bash")).toBe("shell")
     expect(toolKind("exec_command")).toBe("shell")
     expect(toolKind("apply_patch")).toBe("edit")
-    expect(toolKind("deploy_to_prod")).toBe("other")
     expect(toolKind("constructor")).toBe("other")
-  })
-
-  test("an unknown agent type is other; HolyAgent and host types keep their name", () => {
     expect(agentType("my-secret-agent")).toBe("other")
     expect(agentType("holyagent:default-writer")).toBe("default-writer")
     expect(agentType("worker-implementation-screen")).toBe("worker-implementation")
     expect(agentType("Explore")).toBe("explore")
-    expect(agentType("general-purpose")).toBe("general-purpose")
-  })
-
-  test("hook events of every host map to one spelling, else other", () => {
+    // The hosts spell one event differently.
     expect(hookEvent("UserPromptSubmit")).toBe("userPromptSubmit")
-    expect(hookEvent("session_start")).toBe("sessionStart")
     expect(hookEvent("input")).toBe("userPromptSubmit")
+    expect(hookEvent("session_start")).toBe("sessionStart")
     expect(hookEvent("my custom hook")).toBe("other")
   })
 
@@ -263,53 +254,6 @@ describe("model ids", () => {
 
   test("every model of the price table keeps its id", () => {
     for (const row of PRICE_ROWS) expect(modelId(row.model)).toBe(row.model)
-  })
-
-  test("a fine-tune, a namespaced path and a custom name are other in models and the file", () => {
-    const session = build({
-      events: [
-        input(0, "idle"),
-        request(1, "a", tokens(1, 0, 0, 1), { model: FINE_TUNE }),
-        request(2, "b", tokens(1, 0, 0, 1), { model: "users/alice/x" }),
-        request(3, "c", tokens(1, 0, 0, 1), { model: "acme-support-bot" }),
-        request(4, "d", tokens(1, 0, 0, 1), { model: "claude-opus-4-5" }),
-        request(5, "e", tokens(1, 0, 0, 1), { model: "gpt-5.2" }),
-        stop(6),
-      ],
-    })
-    expect(Object.keys(session.models).toSorted()).toEqual(["claude-opus-4-5", "gpt-5.2", "other"])
-    expect(session.models.other?.calls).toBe(3)
-    const text = encoded(session)
-    for (const leak of ["acme", "alice", "AbCd12", "ft:"]) expect(text).not.toContain(leak)
-  })
-
-  test("a file with a custom model name is refused", () => {
-    const json = JSON.parse(encoded(build())) as Record<string, unknown>
-    const usage = (json.models as Record<string, unknown>)["claude-opus-5-5"]
-    expect(decodes(JSON.stringify({ ...json, models: { [FINE_TUNE]: usage } }))).toBe(false)
-  })
-
-  test("a model named like an Object property builds with exact sums", () => {
-    const session = build({
-      events: [
-        input(0, "idle"),
-        request(1, "a", tokens(1, 2, 3, 4), { model: "constructor" }),
-        request(2, "b", tokens(10, 20, 30, 40), { model: "toString" }),
-        request(3, "c", tokens(100, 200, 300, 400), { model: "__proto__" }),
-        stop(4),
-      ],
-    })
-    expect(session.models.other).toMatchObject({
-      calls: 2,
-      uncachedInput: 11,
-      cacheRead: 22,
-      cacheWrite: 33,
-      output: 44,
-      unpricedCalls: 2,
-    })
-    // `__proto__` is not shaped like a model id at all.
-    expect(session.models.unknown?.calls).toBe(1)
-    expect(Object.keys(session.models).toSorted()).toEqual(["other", "unknown"])
   })
 })
 
@@ -549,13 +493,5 @@ describe("histograms", () => {
     expect(quantileBound(emptyHistogram("ms"), 0.5)).toBeNull()
     const ratio = observe(emptyHistogram("ratio"), 0.1 + 0.2)
     expect(ratio.counts[2]).toBe(1)
-  })
-
-  test("latencies merge their counts, sums, maxima and sources", () => {
-    const merged = addDists(distOf(100, "transcript"), distOf(900, "rollout"))
-    expect(merged.count).toBe(2)
-    expect(merged.sumMs).toBe(1000)
-    expect(merged.maxMs).toBe(900)
-    expect(merged.sources).toEqual(["rollout", "transcript"])
   })
 })

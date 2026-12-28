@@ -1,8 +1,8 @@
 import { Data, Effect } from "effect"
 
 import { type Family, INSTRUCTIONS_ROOT } from "./families.ts"
-import { type InstructionsError, listFamily } from "./requirements.ts"
-import { BABYSIT_SKILL, SKILLS_PATH } from "./skills.ts"
+import { type InstructionsError, listFamily } from "./files.ts"
+import { SKILLS_PATH, standaloneSkillFiles } from "./skills.ts"
 
 /** A harness's output does not hold the instruction files it uses, or holds files it should not. */
 export class DistributionError extends Data.TaggedError("DistributionError")<{
@@ -17,7 +17,7 @@ export class DistributionError extends Data.TaggedError("DistributionError")<{
 
 /**
  * A file a harness's output must hold, as a path relative to the output. `skill` is the path of the
- * file below its skill folder (`web-design/SKILL.md`) for a file that comes from the instruction
+ * file below its skill folder (`tui-design/SKILL.md`) for a file that comes from the instruction
  * sources, which is how a copy in the wrong place is recognized; a file the harness makes itself,
  * such as a manifest, has none.
  */
@@ -28,10 +28,9 @@ export interface ExpectedFile {
 
 /**
  * The skill files a family's sources give, placed below `folder` of a harness's output: every file
- * below the family's `skills/` folder, inherited ones included, which a harness carries as it is,
- * and the shared `babysit` skill, which `root` (the folder of the family folders, the
- * installation's own by default) holds for every family. A source tree supplied as `root` has no
- * shared skill. A folder that cannot be read is an `InstructionsError`.
+ * below the family's `skills/` folder, inherited ones included, which a harness carries as it is.
+ * `root` is the folder of the family folders, the installation's own by default. A folder that
+ * cannot be read is an `InstructionsError`.
  */
 export const expectedSkillFiles = (
   family: Family,
@@ -39,11 +38,21 @@ export const expectedSkillFiles = (
   root: string = INSTRUCTIONS_ROOT,
 ): Effect.Effect<ReadonlyArray<ExpectedFile>, InstructionsError> =>
   listFamily(family, SKILLS_PATH, root, { plain: true }).pipe(
-    Effect.map((files) =>
-      [...files, ...(root === INSTRUCTIONS_ROOT ? [BABYSIT_SKILL.path] : [])]
-        .toSorted()
-        .map((skill) => ({ path: `${folder}/${skill}`, skill })),
-    ),
+    Effect.map((files) => files.toSorted().map((skill) => ({ path: `${folder}/${skill}`, skill }))),
+  )
+
+/**
+ * The files of the standalone copies of a family's skills, placed below `folder`: those of
+ * {@link expectedSkillFiles} whose skill works without HolyAgent, less a file that has nothing left
+ * for a standalone copy.
+ */
+export const expectedStandaloneFiles = (
+  family: Family,
+  folder: string,
+  root: string = INSTRUCTIONS_ROOT,
+): Effect.Effect<ReadonlyArray<ExpectedFile>, InstructionsError> =>
+  standaloneSkillFiles(family, () => "", root).pipe(
+    Effect.map((files) => files.map(({ path }) => ({ path: `${folder}/${path}`, skill: path }))),
   )
 
 /**

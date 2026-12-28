@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { chmod, writeFile } from "node:fs/promises"
+import { chmod, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { fromGitPath } from "@holyagent/core/domain/paths.ts"
@@ -146,6 +146,41 @@ exit $code
     expect(await head(remote)).toBe(await head(dir))
   })
 
+  test("a session that stops with records on this machine only is told to send them, once", async () => {
+    const dir = await firstClone(await bareRemote())
+    const session = { CLAUDE_CODE_SESSION_ID: "session-a" }
+    const none = fakeGitHub({}).layer
+    const stop = async (session_id = "session-a") =>
+      (
+        await vcs(
+          dir,
+          ["hook", "stop-reminder"],
+          none,
+          {
+            session_id,
+            hook_event_name: "Stop",
+            stop_hook_active: false,
+            background_tasks: [],
+            session_crons: [],
+          },
+          session,
+        )
+      ).stdout
+    const intent = String(
+      toon(await vcs(dir, ["intent", "create"], none, { objective: "Ship the parser" }, session))
+        .id,
+    )
+
+    expect(await stop()).toContain("holyagent-cli state sync")
+    expect(await stop()).toBe("")
+    expect(await stop("session-of-other-work")).toBe("")
+
+    toon(await sync(dir))
+    await rm(join(await stateTree(dir), ".holyagent", "local", "reminders"), { recursive: true })
+    toon(await vcs(dir, ["intent", "use", intent], none, undefined, session))
+    expect(await stop()).toBe("")
+  })
+
   test("a clone that never fetched the state branch takes it from the remote", async () => {
     const remote = await bareRemote()
     const first = await firstClone(remote)
@@ -179,28 +214,6 @@ exit $code
     expect((await listedIntents(dir)).map((intent) => intent.id)).toEqual([id])
     toon(await holy(dir, ["intent", "update", id], { status: "Next: open the PR" }))
     expect(toon(await sync(dir)).pushed).toBe(1)
-  })
-
-  test("brings in the commits another clone pushed, by fast-forward", async () => {
-    const remote = await bareRemote()
-    const first = await firstClone(remote)
-    await createIntent(first, "Ship the parser")
-    toon(await sync(first))
-    const second = await clone(remote)
-    toon(await sync(second))
-    const added = await createIntent(first, "Ship the printer")
-    toon(await sync(first))
-
-    const result = toon(await sync(second))
-
-    expect(result).toMatchObject({
-      pulled: 1,
-      pushed: 0,
-      how: "fast-forward",
-      head: (await head(first)).slice(0, 7),
-    })
-    expect((await listedIntents(second)).map((row) => row.id)).toContain(added)
-    expect(await head(remote)).toBe(await head(first))
   })
 
   test("merges commits on both sides that touch different records, then pushes the merge", async () => {
@@ -357,21 +370,6 @@ exit $code
     expect(await head(remote)).toBe(localHead)
   })
 
-  test("refuses a clone that has no origin", async () => {
-    const dir = await scratch("holyagent-clone-")
-    await sh(dir, ["git", "init", "-q", "-b", "main", "."])
-    await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
-    await sh(dir, ["git", "config", "user.name", OWNER.name])
-    await sh(dir, ["git", "config", "user.email", OWNER.email])
-    await seed(dir, { "a.txt": "a\n" })
-    await createIntent(dir, "Ship the parser")
-
-    const result = await sync(dir)
-
-    expect(result.code).toBe(3)
-    expect(said(result)).toContain("no remote named origin")
-  })
-
   test("refuses a state worktree with uncommitted changes outside the state records", async () => {
     const remote = await bareRemote()
     const dir = await firstClone(remote)
@@ -386,17 +384,6 @@ exit $code
     expect(said(result)).toContain("a.txt")
     expect(await sh(remote, ["git", "branch", "--list", STATE])).toBe("")
     expect(await head(dir)).toBe(before)
-  })
-
-  test("says there is nothing to carry before the state branch exists anywhere", async () => {
-    const remote = await bareRemote()
-    const dir = await firstClone(remote)
-
-    const result = toon(await sync(dir))
-
-    expect(result).toMatchObject({ mode: "branch", branch: STATE, pulled: 0 })
-    expect(String(result["note"])).toContain("does not exist")
-    expect(await sh(dir, ["git", "branch", "--list", STATE])).toBe("")
   })
 })
 

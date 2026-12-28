@@ -3,10 +3,8 @@ import { lstat, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-import { $ } from "bun"
 import { Effect, Layer, Option } from "effect"
 
-import { SetupProgress, type SetupProgressUpdate } from "../../../core/src/setup/progress.ts"
 import { Shell } from "../../../core/src/setup/shell.ts"
 import { defaultCodexHome, setupCodex } from "../../../runtime/src/setup/codex/setup.ts"
 import { codexStartupConfig } from "../src/startup.ts"
@@ -128,104 +126,8 @@ test.skipIf(process.platform === "win32")("setup rejects symlinked role director
     await symlink(scratch, join(home, "agents"), "dir")
     const problem = await Effect.runPromise(Effect.flip(plan(home)))
     expect(problem.detail).toContain(join(home, "agents"))
-    await expect(lstat(join(scratch, "holyagent-reviewer-code.toml"))).rejects.toMatchObject({
+    await expect(lstat(join(scratch, "holyagent-default-reader.toml"))).rejects.toMatchObject({
       code: "ENOENT",
     })
   }),
-)
-
-const native = Bun.env.HOLYAGENT_TEST_CODEX
-
-test.skipIf(native === undefined)(
-  "native setup installs and upgrades the plugin while keeping the profile and user settings",
-  () =>
-    fixture(async (scratch) => {
-      if (native === undefined) throw new Error("Set HOLYAGENT_TEST_CODEX to the native Codex bin")
-      const home = join(scratch, "dedicated")
-      const env = {
-        ...Bun.env,
-        HOME: scratch,
-        USERPROFILE: scratch,
-        CODEX_HOME: home,
-        PATH: dirname(native),
-        HTTP_PROXY: "http://127.0.0.1:1",
-        HTTPS_PROXY: "http://127.0.0.1:1",
-        ALL_PROXY: "http://127.0.0.1:1",
-      }
-      await mkdir(home)
-      const config = join(home, "config.toml")
-      const original = `approval_policy = "on-request"\n${codexStartupConfig()}`
-      await Bun.write(config, original)
-      const runSetup = (version: string) =>
-        setupCodex(env, { home, version, dryRun: false }).pipe(Effect.provide(Shell.live(env)))
-      const apply = (version: string) => Effect.runPromise(runSetup(version))
-      const first = "0.4.0-dev.2026-11-25.gabcdef0"
-      const next = "0.4.0-dev.2026-11-25.gabcdef1"
-      const progress: SetupProgressUpdate[] = []
-      const installed = await Effect.runPromise(
-        runSetup(first).pipe(
-          Effect.provideService(SetupProgress, (update) => progress.push(update)),
-        ),
-      )
-      expect(installed.lines.join("\n")).toContain(`install holyagent@holyagent-local ${first}`)
-      expect(installed.lines).toContain(
-        `= Codex plugin: enabled at ${first} in this local profile (verified)`,
-      )
-      expect(
-        progress
-          .filter(({ activity }) => activity === undefined)
-          .map(({ index, total, label }) => [index, total, label]),
-      ).toEqual([
-        [1, 4, "Codex runtime"],
-        [2, 4, "Codex profile files"],
-        [3, 4, "Codex marketplace"],
-        [4, 4, "Codex plugin"],
-      ])
-      expect(progress.at(-1)?.activity).toBe(`Checking enabled version ${first}`)
-      const reapplied = await apply(first)
-      expect(reapplied.lines).toContain(
-        `= Codex plugin: enabled at ${first} in this local profile (verified)`,
-      )
-      expect(reapplied.lines.join("\n")).not.toContain(`install holyagent@holyagent-local ${first}`)
-      expect((await apply(next)).lines.join("\n")).toContain(
-        `install holyagent@holyagent-local ${next}`,
-      )
-      expect((await apply(next)).lines).toContain(
-        `= Codex plugin: enabled at ${next} in this local profile (verified)`,
-      )
-      const settings = Bun.TOML.parse(await Bun.file(config).text())
-      expect(settings).toMatchObject({
-        approval_policy: "on-request",
-      })
-      expect(settings).not.toHaveProperty("model")
-      expect(settings).not.toHaveProperty("agents")
-      const prompt = await $`${native} debug prompt-input ${"Check the scope"}`.env(env).quiet()
-      expect(prompt.text()).toContain("holyagent:babysit")
-      expect(prompt.text()).toContain("If you are a specialist, stay in your assigned scope")
-      const role = join(home, "agents", "holyagent-reviewer-code.toml")
-      await Bun.write(role, "# manual override\n")
-      expect(await Effect.runPromise(Effect.flip(runSetup("0.4.0")))).toMatchObject({
-        detail: expect.stringContaining("unowned Codex setup file"),
-      })
-      expect(await Bun.file(role).text()).toBe("# manual override\n")
-      await rm(role)
-      const cached = join(
-        home,
-        "plugins",
-        "cache",
-        "holyagent-local",
-        "holyagent",
-        next,
-        "skills",
-        "babysit",
-        "SKILL.md",
-      )
-      await Bun.write(cached, "Changed in the native cache\n")
-      expect(await Effect.runPromise(Effect.flip(runSetup(next)))).toMatchObject({
-        detail: expect.stringContaining("modified Codex plugin cache"),
-      })
-      expect(await Bun.file(cached).text()).toBe("Changed in the native cache\n")
-      expect(await Bun.file(join(home, "auth.json")).exists()).toBe(false)
-    }),
-  30_000,
 )

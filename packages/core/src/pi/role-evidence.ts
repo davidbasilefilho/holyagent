@@ -1059,7 +1059,7 @@ export const renderRecords = (): string => {
     ).map(([key, { model, thinking }]) => ({ key, model, effort: thinking }))
   return [
     [
-      "Pi, provider `openai-codex`, and native Codex (`agents/*.toml` runs the same rows)",
+      "Pi, provider `openai-codex`, whose rows native Codex's profiles run too, one for each base agent",
       renderRecordTable(pi("openai-codex")),
     ],
     [

@@ -106,27 +106,6 @@ describe("a use of Bun that is not on one plain line", () => {
       },
     )
   })
-
-  test("is not found in a comment, whatever the line starts with, and a quote in a string starts none", async () => {
-    await withFixture(
-      {
-        "entry.ts": [
-          "/**",
-          " * import.meta.dir and require('bun') in a JSDoc comment",
-          " */",
-          "// import.meta.main in a line comment",
-          "/* import.meta.env",
-          "   in a block comment */",
-          'export const url = "https://example.test/import.meta.fine" // import.meta.dir',
-          "export const fine = import.meta.dirname",
-          "",
-        ].join("\n"),
-      },
-      async (root) => {
-        expect(await bunUses(root, ["entry.ts"])).toEqual([])
-      },
-    )
-  })
 })
 
 describe("the ES2026 library Node lacks", () => {

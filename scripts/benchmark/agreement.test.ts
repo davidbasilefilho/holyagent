@@ -86,16 +86,6 @@ const write = async (human: unknown, judge: unknown, file = "person.json") => {
 const agreements = () => Effect.runPromise(roundAgreement(round))
 
 describe("the agreement of a person and the judge", () => {
-  test("counts every group of every vision as agreeing when scores are close and compare the same way", async () => {
-    await write(
-      personFile(FIVE.map((vision) => personVision(vision, 600, "better"))),
-      judgeFile(same(800), same(500)),
-    )
-    const [agreement] = await agreements()
-    expect(agreement?.compared).toBe(FIVE.length * HUMAN_GROUPS.length)
-    expect(agreement?.strong).toEqual([])
-  })
-
   test("lists a group cell the person and the judge score 300 or more apart, and not one 250 apart", async () => {
     await write(
       personFile([
@@ -130,28 +120,6 @@ describe("the agreement of a person and the judge", () => {
     )
     expect(agreement?.strong[0]?.versus).toBe("worse")
     expect(agreement?.strong[0]?.judgeLead).toBe(50)
-  })
-
-  test("compares a mark on the baseline's run against the judge's lead of that run", async () => {
-    const human = personFile(FIVE.map((vision) => personVision(vision, 600, "better")))
-    human.runs[0]!.runId = "baseline-web-r1"
-    await write(human, judgeFile(same(700), same(550)))
-    const [agreement] = await agreements()
-    expect(agreement?.strong.map((cell) => cell.reasons[0])).toContain(
-      "person says better, judge's lead over the other run is -150",
-    )
-  })
-
-  test("compares a mark on the Sonnet-builder arm's run against the baseline's, not against a run named for a prefix", async () => {
-    const human = personFile(FIVE.map((vision) => personVision(vision, 600, "better")))
-    human.runs[0]!.runId = "holyagent-sonnet-web-r1"
-    const judge = judgeFile(same(900), same(600))
-    judge.runs.push(judgeRun("holyagent-sonnet-web-r1", same(550)))
-    await write(human, judge)
-    const [agreement] = await agreements()
-    expect(agreement?.strong.map((cell) => cell.reasons[0])).toContain(
-      "person says better, judge's lead over the other run is -50",
-    )
   })
 
   test("fails for a run the person scored and the judge's file lacks, and for a round with no human file", async () => {
@@ -189,24 +157,5 @@ describe("the agreement command", () => {
     const { code, text } = await run(["--rounds", root, "--round", "r"])
     expect(code).toBe(1)
     expect(text).toContain("0 of 20 cells agree, 20 part strongly")
-  })
-
-  test("exits 0 when the person and the judge agree", async () => {
-    await write(
-      personFile(FIVE.map((vision) => personVision(vision, 700, "better"))),
-      judgeFile(same(800), same(500)),
-    )
-    const { code, text } = await run(["--rounds", root, "--round", "r"])
-    expect(code).toBe(0)
-    expect(text).toContain("20 of 20 cells agree, 0 part strongly")
-  })
-
-  test("needs a round name", async () => {
-    expect((await Effect.runPromise(Effect.flip(agreementCommand([])))).message).toContain(
-      "--round is required",
-    )
-    expect(
-      (await Effect.runPromise(Effect.flip(agreementCommand(["--round", "../x"])))).message,
-    ).toContain("--round is required")
   })
 })

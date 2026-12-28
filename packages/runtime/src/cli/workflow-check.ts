@@ -367,7 +367,7 @@ const AGENT_OPTIONS: ReadonlySet<string> = new Set([
 ])
 
 // Kept here, not imported from assignment.ts: the Pi extension runs this check on Node, and that
-// module reads state through Bun. The Pi extension tests pin the two to the same value.
+// module reads state through Bun.
 const PLUGIN_NAMESPACE = "holyagent"
 
 /**

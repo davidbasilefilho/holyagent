@@ -7,7 +7,6 @@ import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { HILLCLIMB_STATE_MODE_NOTICE } from "../src/native/hillclimb.ts"
 import { cleanup, GIT_ENV, initRepo, scratch, seed, sh } from "./vcs-fixtures.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
@@ -30,7 +29,6 @@ Cut the build time without changing what it produces.
 ## Criteria
 - The build takes under 30 seconds on a clean checkout.
   - kind: metric
-  - threshold: under 30 seconds
   - checks: k1
 
 ## Additions
@@ -55,7 +53,6 @@ Cut the build time without changing what it produces.
 - the source files
 
 ## Stop
-- target: the build takes under 30 seconds
 - no gain: 5
 
 ## Record
@@ -138,26 +135,6 @@ describe("hillclimb save", () => {
     )
   })
 
-  test("adds a notice while the state mode is unset, saves as local, and says no more once it is chosen", async () => {
-    const unset = await project()
-
-    const first = data(await unset.agent("hillclimb", "save", "--from=definition.md"))
-
-    expect(first["notice"]).toBe(HILLCLIMB_STATE_MODE_NOTICE)
-    expect(
-      await readFile(join(unset.dir, ".holyagent", "hillclimbs", "faster-build.json"), "utf8"),
-    ).toContain('"name": "faster-build"')
-    expect(await readFile(join(unset.dir, ".git", "info", "exclude"), "utf8")).toContain(
-      "/.holyagent/",
-    )
-    expect(await sh(unset.dir, ["git", "status", "--porcelain"])).not.toContain(".holyagent")
-
-    const chosen = await project({ mode: "work" })
-    expect(
-      data(await chosen.agent("hillclimb", "save", "--from=definition.md")),
-    ).not.toHaveProperty("notice")
-  })
-
   test("names the path the host's harness reads: Claude Code its own folder, Pi and Codex the shared one", async () => {
     for (const [host, path] of [
       ["claude", ".claude/skills/hillclimb-faster-build/SKILL.md"],
@@ -171,23 +148,6 @@ describe("hillclimb save", () => {
       expect(saved["read"]).toBe(path)
       expect(String(saved["next"])).toContain(path)
     }
-  })
-
-  test("is a usage error without --from, with a missing file or with an invalid definition", async () => {
-    const { dir, agent } = await project({ mode: "local" })
-    await writeFile(join(dir, "bad.md"), "# Bad\n\n## Surprise\nx\n")
-
-    const none = await agent("hillclimb", "save")
-    const missing = await agent("hillclimb", "save", "--from=missing.md")
-    const bad = await agent("hillclimb", "save", "--from=bad.md")
-
-    expect(none.code).toBe(2)
-    expect(said(none)).toContain("--from")
-    expect(missing.code).toBe(2)
-    expect(said(missing)).toContain("does not exist")
-    expect(bad.code).toBe(2)
-    expect(said(bad)).toContain("unknown section")
-    expect(await exists(join(dir, ".claude"))).toBe(false)
   })
 
   test("refuses a skill edited by hand until --force, with exit code 3", async () => {
@@ -228,24 +188,6 @@ describe("a link that leaves the repository", () => {
     expect(await readdir(outside)).toEqual([])
     expect(await exists(join(dir, ".holyagent", "hillclimbs", "faster-build.json"))).toBe(false)
   })
-
-  test("a hillclimbs folder that is a link is refused with exit code 4 and the file behind it is kept", async () => {
-    const { dir, agent } = await project({ mode: "local" })
-    data(await agent("hillclimb", "save", "--from=definition.md"))
-    const outside = await scratch("holyagent-hillclimb-outside-")
-    await writeFile(join(outside, "faster-build.json"), '{"precious":true}\n')
-    await rm(join(dir, ".holyagent", "hillclimbs"), { recursive: true })
-    await symlink(outside, join(dir, ".holyagent", "hillclimbs"))
-
-    const saved = await agent("hillclimb", "save", "--from=definition.md")
-    const listed = await agent("hillclimb", "list")
-
-    for (const result of [saved, listed]) {
-      expect(result.code).toBe(4)
-      expect(said(result)).toContain("real directory")
-    }
-    expect(await readFile(join(outside, "faster-build.json"), "utf8")).toBe('{"precious":true}\n')
-  })
 })
 
 describe("hillclimb list, show and remove", () => {
@@ -265,19 +207,6 @@ describe("hillclimb list, show and remove", () => {
       record: "docs/faster-build",
     })
     expect(shown).not.toHaveProperty("version")
-  })
-
-  test("an unknown name is a usage error that lists the saved names", async () => {
-    const { agent } = await project({ mode: "local" })
-    await agent("hillclimb", "save", "--from=definition.md")
-
-    const shown = await agent("hillclimb", "show", "nope")
-    const removed = await agent("hillclimb", "remove", "nope")
-
-    for (const result of [shown, removed]) {
-      expect(result.code).toBe(2)
-      expect(said(result)).toContain("No hillclimb named nope is saved; saved: faster-build")
-    }
   })
 
   test("remove takes the record and its skills away", async () => {

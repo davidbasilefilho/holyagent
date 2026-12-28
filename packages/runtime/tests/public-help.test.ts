@@ -5,7 +5,7 @@ import { basename, dirname, join } from "node:path"
 import { generate } from "../../integrations/pi/src/generate.ts"
 import { scratch } from "./setup-fixture.ts"
 
-const node = Bun.which("node") ?? "node"
+const node = Bun.which("node", { PATH: process.env.PATH ?? "" }) ?? "node"
 const posix = process.platform !== "win32"
 const distributionFiles = new Set([
   "holyagent-public-bin.js",

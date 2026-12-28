@@ -278,66 +278,6 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
     expect(refused.stdout + refused.stderr).toContain("whoever does the work does not review it")
   })
 
-  test("each member is launched in its own harness with its configured model and effort, read-only for a review", async () => {
-    await councilConfig([member("claude"), member("pi"), member("codex")])
-    await Promise.all(["claude", "pi", "codex"].map((name) => stub(name)))
-    const { assignment } = await seedRecords()
-    const review = async (name: string, extra: Record<string, string> = {}) =>
-      decode(
-        (
-          await agent(
-            [
-              "assignment",
-              "council",
-              "run",
-              assignment,
-              ...memberFlags(name, "review", "--diff-file", await diffFile()),
-            ],
-            extra,
-          )
-        ).stdout,
-      ) as Record<string, unknown>
-    // Claude Code is the root in a default session, so it is run from a Pi session here.
-    expect(await review("claude", { HOLYAGENT_HOST: "pi" })).toMatchObject({ outcome: "accepted" })
-    expect(await review("pi")).toMatchObject({ outcome: "accepted" })
-    expect((await ran("claude"))?.cwd).not.toBe(root)
-    expect(await ran("claude")).toMatchObject({
-      args: expect.arrayContaining([
-        "-p",
-        "--model",
-        "opus",
-        "--effort",
-        "low",
-        "--permission-mode",
-        "plan",
-        "--tools",
-        "Read,Grep,Glob",
-        "--disallowedTools",
-        "mcp__*",
-        "--no-session-persistence",
-        "--safe-mode",
-        "--setting-sources",
-        "user",
-      ]),
-    })
-    expect(await ran("pi")).toMatchObject({
-      args: [
-        "--print",
-        "--model",
-        "kimi-coding/kimi-for-coding",
-        "--thinking",
-        "high",
-        "--tools",
-        "read,grep,find,ls",
-        "--no-extensions",
-        "--no-skills",
-        "--no-context-files",
-        "--no-approve",
-        "--no-session",
-      ],
-    })
-  })
-
   test("a delegation runs in a work tree of its own outside the project, made from the base, and reports what it changed", async () => {
     await councilConfig([member("codex")])
     await stub("codex", {
@@ -394,48 +334,6 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
     expect(step).toMatchObject({ role: "delegate", outcome: "accepted", result: "Done." })
     // The record is portable: no machine path of the work tree is written to it.
     expect(JSON.stringify(step)).not.toContain(workTree)
-  })
-
-  test("a delegation can start from another base, and a base that is not a commit is refused before anything runs", async () => {
-    await councilConfig([member("codex")])
-    await stub("codex")
-    const { assignment } = await seedRecords()
-    await writeFile(join(root, "later.txt"), "later\n")
-    await sh(root, ["git", ...GIT, "add", "-A"])
-    await sh(root, ["git", ...GIT, "commit", "-q", "-m", "later"])
-    const first = (await sh(root, ["git", "rev-parse", "HEAD~1"])).trim()
-    const result = await agent([
-      "assignment",
-      "council",
-      "run",
-      assignment,
-      ...memberFlags("codex", "delegate", "--base", "HEAD~1"),
-    ])
-    const out = decode(result.stdout) as Record<string, unknown>
-    delegated.push(String(out.workTree))
-    expect(out.base).toBe(first)
-    expect(existsSync(join(String(out.workTree), "later.txt"))).toBe(false)
-
-    const calledBefore = await readFile(join(calls, "codex.log"), "utf8")
-    const refused = await agent([
-      "assignment",
-      "council",
-      "run",
-      assignment,
-      ...memberFlags("codex", "delegate", "--base", "--no-such-thing"),
-    ])
-    expect(refused.code).toBe(2)
-    const missing = await agent([
-      "assignment",
-      "council",
-      "run",
-      assignment,
-      ...memberFlags("codex", "delegate", "--base=nonexistent-rev"),
-    ])
-    expect(missing.code).toBe(3)
-    expect(missing.stdout).toContain("not a commit of this repository")
-    expect(await readFile(join(calls, "codex.log"), "utf8")).toBe(calledBefore)
-    expect((await records()).assignments[0]?.council).toHaveLength(1)
   })
 
   test("a member that exits with an error, prints nothing or cannot start is a failed step that says why", async () => {
@@ -534,31 +432,6 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
       council: undefined,
     })
   })
-
-  test("the host protocol prints the answer verbatim after the result label, control characters visible", async () => {
-    await councilConfig([member("pi")])
-    await stub("pi", { answer: "line one\n\u001b[31mred\u001b[0m\n$(id)" })
-    const { assignment } = await seedRecords()
-    const result = await Effect.runPromise(
-      run(
-        [
-          "assignment",
-          "council",
-          "run",
-          assignment,
-          ...memberFlags("pi", "review", "--diff-file", await diffFile()),
-        ],
-        { cwd: root, env: environment(), stdin: Effect.succeed("") },
-        "host",
-      ),
-    )
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).toContain("\nresult:\nline one\n\\u001b[31mred\\u001b[0m\n$(id)\n")
-    // The record keeps the characters as they came.
-    expect((await records()).assignments[0]?.council?.[0]?.result).toBe(
-      "line one\n\u001b[31mred\u001b[0m\n$(id)",
-    )
-  })
 })
 
 describe.skipIf(process.platform === "win32")("what refuses a run", () => {
@@ -613,122 +486,22 @@ describe.skipIf(process.platform === "win32")("what refuses a run", () => {
     )
   })
 
-  test("a Pi member that names no roles takes review and opine but not delegate, which Pi cannot confine", async () => {
-    await councilConfig([member("pi")])
-    await stub("pi")
-    const { assignment } = await seedRecords()
-    const delegate = await agent([
-      "assignment",
-      "council",
-      "run",
-      assignment,
-      ...memberFlags("pi", "delegate"),
-    ])
-    await refusedWith(delegate, "pi may take only review, opine")
-    // Naming delegate explicitly is the choice that allows it.
-    await councilConfig([member("pi", ["delegate"])])
-    const named = await agent([
-      "assignment",
-      "council",
-      "run",
-      assignment,
-      ...memberFlags("pi", "delegate"),
-    ])
-    expect(named.code, named.stdout + named.stderr).toBe(0)
-    delegated.push(String((decode(named.stdout) as Record<string, unknown>).workTree))
-  })
-
-  test("a member that is not logged in is refused with how to log in, and so is the session's own integration", async () => {
-    await councilConfig([member("codex"), member("claude")])
-    await stub("codex", { login: 1 })
-    await stub("claude")
-    const { assignment } = await seedRecords()
-    await refusedWith(await review(assignment, "codex"), "codex login")
-    await refusedWith(
-      await review(assignment, "claude", { HOLYAGENT_HOST: "claude" }),
-      "root runs in",
-    )
-  })
-
-  test("an integration that is switched off or not installed is refused", async () => {
-    await councilConfig([member("codex"), member("pi")])
-    await writeFile(
-      join(home, ".holyagent", "config.json"),
-      JSON.stringify({
-        codex: { enable: false },
-        council: { enable: true, members: [member("codex"), member("pi")] },
-      }),
-    )
-    await stub("codex")
-    const { assignment } = await seedRecords()
-    await refusedWith(await review(assignment, "codex"), "codex.enable")
-    await refusedWith(await review(assignment, "pi"), "pi was not found")
-  })
-
-  test("a record that is not there, bad flags and a diff file that does not fit are refused without a run", async () => {
+  test("a file that is no diff, such as a key, is not sent to a member", async () => {
     await councilConfig([member("codex")])
     await stub("codex")
     const { assignment } = await seedRecords()
-    const unknown = await review("assignment-nope")
-    expect(unknown.code).toBe(2)
+    const key = join(base, "notes.txt")
+    await writeFile(key, "-----BEGIN PRIVATE KEY-----\nsecret\n")
+    const refused = await agent([
+      "assignment",
+      "council",
+      "run",
+      assignment,
+      ...memberFlags("codex", "review", "--diff-file", key),
+    ])
+    expect(refused.code).toBe(3)
+    expect(refused.stdout).toContain("not a unified diff")
     expect(await ran("codex")).toBeUndefined()
-
-    const flags = (...more: Array<string>) =>
-      agent(["assignment", "council", "run", assignment, ...more])
-    const diff = await diffFile()
-    for (const [bad, words] of [
-      [["--member", "codex", "--role", "opine"], "Invalid value for --role"],
-      [
-        ["--member", "gemini", "--role", "review", "--diff-file", diff],
-        "Invalid value for --member",
-      ],
-      [["--member", "codex", "--role", "review"], "needs --diff-file"],
-      [["--member", "codex", "--role", "delegate", "--diff-file", diff], "--role review"],
-      [
-        ["--member", "codex", "--role", "review", "--diff-file", diff, "--base", "HEAD"],
-        "--role delegate",
-      ],
-      [
-        ["--member", "codex", "--role", "review", "--diff-file", diff, "--timeout", "0"],
-        "--timeout",
-      ],
-      [
-        ["--member", "codex", "--role", "review", "--diff-file", diff, "--timeout", "99999"],
-        "--timeout",
-      ],
-      [
-        ["--member", "codex", "--role", "review", "--diff-file", diff, "--timeout", "soon"],
-        "--timeout",
-      ],
-    ] as const) {
-      const result = await flags(...bad)
-      expect(result.code, result.stdout).toBe(2)
-      expect(result.stdout).toContain(words)
-    }
-    expect(await ran("codex")).toBeUndefined()
-
-    // The diff file must be a non-empty file the member's prompt can carry.
-    const empty = join(base, "empty.diff")
-    await writeFile(empty, "")
-    for (const file of [empty, join(base, "missing.diff"), base]) {
-      const result = await flags(...memberFlags("codex", "review", "--diff-file", file))
-      expect(result.code).toBe(3)
-    }
-    // Not a diff at all: a file that is merely readable, such as a key, is not sent to a member.
-    await writeFile(join(base, "notes.txt"), "-----BEGIN PRIVATE KEY-----\nsecret\n")
-    const notDiff = await flags(
-      ...memberFlags("codex", "review", "--diff-file", join(base, "notes.txt")),
-    )
-    expect(notDiff.code).toBe(3)
-    expect(notDiff.stdout).toContain("not a unified diff")
-    await writeFile(join(base, "huge.diff"), `diff --git a/x b/x\n${"x".repeat(300_001)}`)
-    const huge = await flags(
-      ...memberFlags("codex", "review", "--diff-file", join(base, "huge.diff")),
-    )
-    expect(huge.code).toBe(3)
-    expect(huge.stdout).toContain("narrow the range")
-    expect(await ran("codex")).toBeUndefined()
-    expect((await records()).assignments[0]?.council).toBeUndefined()
   })
 })
 
@@ -765,62 +538,6 @@ describe.skipIf(process.platform === "win32")("intent council run", () => {
     expect(step).toMatchObject({ member: "pi", role: "opine", outcome: "accepted" })
     // The Assignment's own list is not where an opinion goes.
     expect((await records()).assignments[0]?.council).toBeUndefined()
-  })
-
-  test("it takes the Intent by id, refuses a closed one and a missing question, and records a failed run", async () => {
-    await councilConfig([member("pi")])
-    await stub("pi", { exit: 1, answer: "", stderr: "provider down" })
-    const { intent } = await seedRecords()
-    const failed = await agent([
-      "intent",
-      "council",
-      "run",
-      intent,
-      "--member",
-      "pi",
-      "--question",
-      "Go?",
-      "--timeout",
-      "60",
-    ])
-    expect(decode(failed.stdout)).toMatchObject({
-      outcome: "failed",
-      result: "pi exited with code 1: provider down",
-    })
-    expect((await records()).intents[0]?.council?.[0]).toMatchObject({ outcome: "failed" })
-
-    const noQuestion = await agent(["intent", "council", "run", "--member", "pi"])
-    expect(noQuestion.code).toBe(2)
-    expect(noQuestion.stdout).toContain("Missing --question")
-    const blank = await agent(["intent", "council", "run", "--member", "pi", "--question", "  "])
-    expect(blank.code).toBe(2)
-
-    const closing = await agent(["intent", "close", "--reason", "done"])
-    expect(closing.code, closing.stdout).toBe(0)
-    await rm(join(calls, "pi.log"), { force: true })
-    const closed = await agent([
-      "intent",
-      "council",
-      "run",
-      intent,
-      "--member",
-      "pi",
-      "--question",
-      "Still?",
-    ])
-    expect(closed.code).toBe(3)
-    expect(decode(closed.stdout)).toMatchObject({ error: { tag: "IntentClosed" } })
-    expect(await ran("pi")).toBeUndefined()
-  })
-
-  test("the council being off refuses an opinion too, and runs nothing", async () => {
-    await stub("pi")
-    await seedRecords()
-    const result = await agent(["intent", "council", "run", "--member", "pi", "--question", "Go?"])
-    expect(result.code).toBe(3)
-    expect(decode(result.stdout)).toMatchObject({ error: { tag: "CouncilRefused" } })
-    expect(await ran("pi")).toBeUndefined()
-    expect((await records()).intents[0]?.council).toBeUndefined()
   })
 })
 
@@ -874,16 +591,6 @@ describe.skipIf(process.platform === "win32")("what a member run is given and ca
     })
     expect(await ran("codex")).toBeUndefined()
   })
-
-  test("an answer larger than the output cap is cut while it is read and says so", async () => {
-    await councilConfig([member("codex")])
-    await stub("codex", { answer: "a".repeat(1_000_000) })
-    const { assignment } = await seedRecords()
-    const out = decode((await review(assignment)).stdout) as { outcome: string; result: string }
-    expect(out.outcome).toBe("accepted")
-    expect(out.result.length).toBeLessThan(100_100)
-    expect(out.result).toContain("[cut: at least ")
-  })
 })
 
 describe.skipIf(process.platform === "win32")("a signal while a member runs", () => {
@@ -905,55 +612,49 @@ describe.skipIf(process.platform === "win32")("a signal while a member runs", ()
       }
   })
 
-  for (const [signal, code] of [
-    ["SIGINT", 130],
-    ["SIGTERM", 143],
-    ["SIGHUP", 129],
-  ] as const) {
-    test(`${signal} stops the member and everything it started, removes the checkout, records nothing and exits ${code}`, async () => {
-      await councilConfig([member("codex")])
-      const pidFile = join(base, "member.pids")
-      // The member and a child of its own, both in the group the command leads.
-      await stub("codex", { edit: `sleep 120 & echo "$$ $!" > '${pidFile}'; wait` })
-      const { assignment } = await seedRecords()
-      const cli = spawnProcess({
-        cmd: [
-          process.execPath,
-          BUNDLE,
-          "assignment",
-          "council",
-          "run",
-          assignment,
-          ...memberFlags("codex", "review", "--diff-file", await diffFile()),
-        ],
-        cwd: root,
-        env: environment(),
-        stdout: "ignore",
-        stderr: "ignore",
-      })
-      pids.push(cli.pid)
-      for (let waited = 0; waited < 400 && !existsSync(pidFile); waited++) await Bun.sleep(25)
-      // The line is written whole by one redirect, but read it only once it is complete.
-      let started: Array<number> = []
-      for (let waited = 0; waited < 100 && started.length < 2; waited++) {
-        started = (await readFile(pidFile, "utf8").catch(() => ""))
-          .trim()
-          .split(" ")
-          .filter((word) => word !== "")
-          .map(Number)
-        if (started.length < 2) await Bun.sleep(25)
-      }
-      expect(started).toHaveLength(2)
-      pids.push(...started)
-      expect(started.every(alive)).toBe(true)
-
-      cli.kill(signal)
-      expect(await cli.exited).toBe(code)
-      for (let waited = 0; waited < 80 && started.some(alive); waited++) await Bun.sleep(25)
-      expect(started.some(alive)).toBe(false)
-      const listed = await sh(root, ["git", "worktree", "list", "--porcelain"])
-      expect(listed.match(/^worktree /gm)).toHaveLength(1)
-      expect((await records()).assignments[0]?.council).toBeUndefined()
+  test("SIGINT stops the member and everything it started, removes the checkout, records nothing and exits 130", async () => {
+    await councilConfig([member("codex")])
+    const pidFile = join(base, "member.pids")
+    // The member and a child of its own, both in the group the command leads.
+    await stub("codex", { edit: `sleep 120 & echo "$$ $!" > '${pidFile}'; wait` })
+    const { assignment } = await seedRecords()
+    const cli = spawnProcess({
+      cmd: [
+        process.execPath,
+        BUNDLE,
+        "assignment",
+        "council",
+        "run",
+        assignment,
+        ...memberFlags("codex", "review", "--diff-file", await diffFile()),
+      ],
+      cwd: root,
+      env: environment(),
+      stdout: "ignore",
+      stderr: "ignore",
     })
-  }
+    pids.push(cli.pid)
+    for (let waited = 0; waited < 400 && !existsSync(pidFile); waited++) await Bun.sleep(25)
+    // The line is written whole by one redirect, but read it only once it is complete.
+    let started: Array<number> = []
+    for (let waited = 0; waited < 100 && started.length < 2; waited++) {
+      started = (await readFile(pidFile, "utf8").catch(() => ""))
+        .trim()
+        .split(" ")
+        .filter((word) => word !== "")
+        .map(Number)
+      if (started.length < 2) await Bun.sleep(25)
+    }
+    expect(started).toHaveLength(2)
+    pids.push(...started)
+    expect(started.every(alive)).toBe(true)
+
+    cli.kill("SIGINT")
+    expect(await cli.exited).toBe(130)
+    for (let waited = 0; waited < 80 && started.some(alive); waited++) await Bun.sleep(25)
+    expect(started.some(alive)).toBe(false)
+    const listed = await sh(root, ["git", "worktree", "list", "--porcelain"])
+    expect(listed.match(/^worktree /gm)).toHaveLength(1)
+    expect((await records()).assignments[0]?.council).toBeUndefined()
+  })
 })

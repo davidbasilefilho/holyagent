@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { Context, Effect, Layer, Option } from "effect"
 
 import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
+import { startedScript } from "../platform/bun.ts"
 import { nodeFileSystem } from "../ports/filesystem.ts"
 import { spawn } from "../state/process.ts"
 import { definedEnv, type Env, homeDirectory } from "./environment.ts"
@@ -305,7 +306,7 @@ export const findCommand = (
  * project can change an install.
  */
 export const EMPTY_BUNFIG: string = join(
-  dirname(fileURLToPath(import.meta.url)),
+  dirname(startedScript() ?? fileURLToPath(import.meta.url)),
   "empty-bunfig.toml",
 )
 

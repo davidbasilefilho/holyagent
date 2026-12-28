@@ -7,7 +7,7 @@ import { chromium } from "playwright"
 
 const SCRIPT = join(
   import.meta.dir,
-  "../src/instructions/claude-5.6/skills/web-design/scripts/capture.mjs",
+  "../src/instructions/claude-5.6/skills/gui-design/scripts/capture.mjs",
 )
 
 const launch = () => chromium.launch().catch(() => chromium.launch({ channel: "chrome" }))
@@ -52,7 +52,7 @@ const PAGE = `<!doctype html><html lang="en"><title>Day</title><style>
   addEventListener("touchend", () => console.error("finger lifted"))
 </script>`
 
-describe.skipIf(!browserAvailable)("the capture script of the web design skill", () => {
+describe.skipIf(!browserAvailable)("the capture script of the gui design skill", () => {
   let folder = ""
 
   beforeAll(async () => {
@@ -123,6 +123,8 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
         document.querySelector("p").textContent = new Date().getHours() < 6 ? "Night" : "Day"
       </script>`,
     )
+    // `bun test` keeps its own clock in UTC, and the browser it starts has to read the same one.
+    process.env["TZ"] = "UTC"
     const { capture } = await import(SCRIPT)
     const look = await capture({
       browser: await launch(),

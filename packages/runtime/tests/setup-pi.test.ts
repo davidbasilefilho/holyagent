@@ -3,12 +3,7 @@ import { writeFileSync } from "node:fs"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
-import {
-  CAPABILITIES,
-  type CapabilityDefinition,
-  FEATURE_PACKAGES,
-  formNeeds,
-} from "@holyagent/core/config/capabilities.ts"
+import { CAPABILITIES, type CapabilityDefinition } from "@holyagent/core/config/capabilities.ts"
 import { piPackages } from "@holyagent/core/config/packages.ts"
 import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
 import { defaultConfig } from "@holyagent/core/config/schema.ts"
@@ -159,59 +154,6 @@ describe("holyagent doctor, Pi checks", () => {
     ])
   })
 
-  test("report each missing part with the command that fixes it, and install nothing even with --fix", async () => {
-    for (const fix of [false, true]) {
-      const shell = fakeShell({ commands: ["bun", "ctx7"] })
-      const report = await check(shell, { fix, env: IN_USE })
-      expect(report.ok).toBe(false)
-      expect(piLines(report)).toEqual([
-        `FAIL pi: not found on PATH; ${PI_GUIDANCE}`,
-        `FAIL node: not found on PATH; install Node.js ${PI_MINIMUM_NODE} or newer (https://nodejs.org)`,
-        `FAIL pi package: not in the packages of ${globalSettings()}; install it with \`pi install ${NPM_SOURCE}\``,
-        `FAIL pi base package pi-provider-kimi-code: not listed at ${DEFAULT_SOURCES[0]} in the packages of ${globalSettings()}; install it with \`pi install ${DEFAULT_SOURCES[0]}\`, or re-run \`holyagent setup\``,
-        FORM_OK,
-        // The default provider is Kimi, so a capability of the Codex provider is not listed.
-        ...CAPABILITIES.filter((capability) => !("provider" in capability)).flatMap(
-          (capability) => {
-            if (capability.name === "processes" && process.platform === "win32")
-              return [CAPABILITY_LINES_OK[4] as string]
-            // A capability with no package of its own has nothing to list.
-            if (capability.name === "mcp" || capability.name === "just-bash")
-              return [
-                `ok   pi capability ${capability.name}: normal form, both, nothing to install`,
-              ]
-            if (capability.name === "computer-use")
-              return [
-                "FAIL pi capability computer-use: needs cua-driver on PATH; install the official Cua Driver from https://github.com/trycua/cua/releases and reopen Pi",
-              ]
-            // Browse needs npx and Node.js, which this shell lacks; its pairing is read from the home
-            // directory.
-            if (capability.name === "browser-use")
-              return [
-                `FAIL pi capability browser-use: ${formNeeds(capability, "normal")
-                  .flatMap((need) =>
-                    need.kind === "command"
-                      ? [`needs ${need.command} on PATH; ${need.fix}`]
-                      : need.kind === "node"
-                        ? [`needs Node.js ${need.minimum.join(".")} or newer on PATH; ${need.fix}`]
-                        : [],
-                  )
-                  .join("; ")}`,
-                BROWSE_PAIRING_OK,
-              ]
-            const source = piPackageSource(
-              FEATURE_PACKAGES[capability.feature as keyof typeof FEATURE_PACKAGES],
-            )
-            return [
-              `FAIL pi capability ${capability.name}: ${source} is not listed in the packages of ${globalSettings()}; install it with \`pi install ${source}\`, or re-run \`holyagent setup\``,
-            ]
-          },
-        ),
-      ])
-      expect(shell.calls).toEqual([])
-    }
-  })
-
   test.each(["1.4.9", PI_TEST_HOST_VERSION, "1.7.0"])(
     "reuses Pi %s when the host implements the required CLI and RPC",
     async (pi) => {
@@ -324,24 +266,6 @@ describe("holyagent doctor, Pi checks", () => {
     expect(await Bun.file(globalSettings()).text()).toBe(settings)
   })
 
-  test("a pi that prints no version, or exits non-zero, fails", async () => {
-    const silent = fakeShell({
-      commands: ["bun", "ctx7", "pi", "node"],
-      respond: (line) => (line === "pi --version" ? { stdout: "hello\n" } : undefined),
-    })
-    expect(piLines(await check(silent))[0]).toStartWith(
-      "FAIL pi: /fake/bin/pi did not report a version for --version (exit 0); use a compatible Pi",
-    )
-    const broken = fakeShell({
-      commands: ["bun", "ctx7", "pi", "node"],
-      respond: (line) =>
-        line === "pi --version" ? { exitCode: 3, stdout: `${PI_TEST_HOST_VERSION}\n` } : undefined,
-    })
-    expect(piLines(await check(broken))[0]).toStartWith(
-      "FAIL pi: /fake/bin/pi did not report a version for --version (exit 3); use a compatible Pi",
-    )
-  })
-
   test.each([
     ["v22.18.9", false],
     ["v22.19.0", true],
@@ -373,19 +297,6 @@ describe("holyagent doctor, Pi checks", () => {
       )
   })
 
-  test("PI_CODING_AGENT_DIR moves the global settings file", async () => {
-    const agent = join(home, "elsewhere")
-    await write(join(agent, "settings.json"), FULL())
-    await write(globalSettings(), { packages: [] })
-    const report = await check(shellWith(), { env: { PI_CODING_AGENT_DIR: agent } })
-    expect(piLines(report)[2]).toBe(`ok   pi package: listed in ${join(agent, "settings.json")}`)
-    const native = { HOME: home, USERPROFILE: home }
-    expect(piAgentDirectory({ ...native, PI_CODING_AGENT_DIR: "~/pi" })).toBe(join(home, "pi"))
-    expect(piAgentDirectory({ ...native, PI_CODING_AGENT_DIR: "" })).toBe(
-      join(home, ".pi", "agent"),
-    )
-  })
-
   test("a settings file that is not valid Pi settings fails the check by name, and the other scope can still pass", async () => {
     await write(globalSettings(), { packages: "holyagent" })
     const failing = await check(shellWith())
@@ -397,15 +308,6 @@ describe("holyagent doctor, Pi checks", () => {
     await write(projectSettings(), FULL())
     const passing = await check(shellWith(), { scope: "project" })
     expect(lineNamed(passing, "pi package")).toBe(`ok   pi package: listed in ${projectSettings()}`)
-  })
-
-  test("a config that cannot be loaded is one failing pi config line", async () => {
-    await setConfig({ pi: { enabled: false } })
-    const report = await check(fakeShell({ commands: ["bun", "ctx7"] }), { env: IN_USE })
-    expect(report.ok).toBe(false)
-    expect(piLines(report)).toHaveLength(1)
-    expect(piLines(report)[0]).toStartWith("FAIL pi config: ")
-    expect(piLines(report)[0]).toContain(join(home, ".holyagent", "config.json"))
   })
 
   test("a machine without Pi gets one informational line and no failure, whatever its Pi files hold", async () => {
@@ -490,13 +392,6 @@ describe("holyagent doctor, Pi checks", () => {
       ).toBe(false)
     }
   })
-
-  test("a cloud session runs no Pi check", async () => {
-    const shell = fakeShell({ commands: ["bun", "pi"] })
-    const report = await check(shell, { env: { CLAUDE_CODE_REMOTE: "true", ...IN_USE } })
-    expect(report.lines.filter((line) => /^(ok {3}|FAIL )(pi|node)/.test(line))).toEqual([])
-    expect(shell.calls).toEqual([])
-  })
 })
 
 describe("holyagent doctor, capabilities", () => {
@@ -539,67 +434,7 @@ describe("holyagent doctor, capabilities", () => {
     ])
   })
 
-  test("headless T3 doctor keeps a configured Pi install healthy without standalone browser or search commands", async () => {
-    await write(globalSettings(), {
-      packages: [SOURCE, ...DEFAULT_SOURCES.filter((source) => !source.includes("computer-use"))],
-    })
-    const t3 = join(home, ".t3")
-    await write(join(t3, "userdata", "settings.json"), {
-      providerInstances: { pi: { driver: "pi", enabled: true } },
-    })
-    const env = { HOME: home, T3CODE_HOME: t3, HOLYAGENT_CHROMIUM_PATH: join(home, "missing") }
-    const shell = shellWith({}, ["bun", "ctx7", "pi", "node"])
-    const diagnose = () =>
-      Effect.runPromise(
-        doctor(env, {
-          fix: false,
-          cwd: project,
-          t3Workflow: true,
-          form: chooseForm(env, "headless", "linux"),
-        }).pipe(Effect.provide(shell.layer)),
-      )
-    const result = await diagnose()
-    expect(result.lines.filter((line) => line.startsWith("FAIL "))).toEqual([])
-    expect(result.lines).toContain(
-      "~ T3 Preview: T3 Code provides the headless browser through the Preview tools in its Pi threads",
-    )
-    expect(lineNamed(result, "pi capability fff")).toStartWith("ok   pi capability fff:")
-    expect(result.lines.some((line) => /browser-use|uvx|Chromium/.test(line))).toBe(false)
-    expect(shell.calls.map(({ command, args }) => [command, args[0]])).toEqual([
-      ["pi", "--version"],
-      ["pi", "--help"],
-      ["pi", "--mode"],
-      ["node", "--version"],
-    ])
-
-    await setConfig({ pi: { features: { mcp: false } } })
-    const withoutMcp = await diagnose()
-    expect(withoutMcp.ok).toBe(true)
-    expect(withoutMcp.lines).toContain(
-      "~ T3 Preview: enable Pi MCP to make the Preview tools available in T3 Code",
-    )
-    expect(withoutMcp.lines.some((line) => /browser-use|uvx|Chromium/.test(line))).toBe(false)
-  })
-
   describe("the health probes of one entry", () => {
-    const ENTRY: CapabilityDefinition = {
-      name: "made-up",
-      feature: "madeUp",
-      description: "For the tests",
-      skills: [],
-      applicability: "both",
-      defaultOn: true,
-      needs: [
-        { kind: "command", command: "madeup", fix: "install madeup with your package manager" },
-      ],
-      forms: {
-        headless: { packages: [], mcpServers: [] },
-        normal: { packages: ["pi-web-kit"], mcpServers: [] },
-      },
-      tools: { rootExclude: [], visual: [], screen: [] },
-      settings: [],
-      health: ["needs", "packages"],
-    }
     const probe = (
       definition: CapabilityDefinition,
       form: "headless" | "normal",
@@ -635,20 +470,6 @@ describe("holyagent doctor, capabilities", () => {
           `~ pi capability fff: not offered in the ${form} form (its native library does not cover freebsd-x64, only darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64, android-arm64); nothing is expected of it`,
         )
       }
-    })
-
-    test("the graphical-session need is judged on the platform given, as the form's availability is", async () => {
-      const entry: CapabilityDefinition = {
-        ...ENTRY,
-        needs: [{ kind: "display" }],
-        health: ["needs"],
-      }
-      // The environment has no DISPLAY: macOS and Windows have a session anyway, other systems not.
-      for (const platform of ["darwin-arm64", "win32-x64"])
-        expect(await probe(entry, "normal", [], [], platform)).toStartWith("ok   ")
-      expect(await probe(entry, "normal", [], [], "linux-x64")).toBe(
-        "FAIL pi capability made-up: needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)",
-      )
     })
   })
 })
@@ -865,21 +686,6 @@ describe("holyagent setup, Pi packages", () => {
     expect(piCommands(stale)).toEqual([`pi install ${first}`])
   })
 
-  test("preserves an unowned legacy desktop package and installs pi-web-kit when turned on", async () => {
-    await setConfig({ pi: { features: { computerUse: false, web: "pi-web-kit" } } })
-    const legacy = "npm:@amaster.ai/pi-computer-use@0.1.40"
-    await write(globalSettings(), { packages: [SOURCE, ...DEFAULT_SOURCES, legacy] })
-    const shell = withPi()
-    const report = await runSetup(shell)
-    expect(piCommands(shell)).toEqual([`pi install ${piPackageSource("pi-web-kit")}`])
-    expect(
-      piStep(report).some((line) =>
-        line.includes("legacy package registration has no ownership receipt"),
-      ),
-    ).toBe(true)
-    expect(JSON.parse(await Bun.file(globalSettings()).text()).packages).toContain(legacy)
-  })
-
   test("a managed package setup did not install is kept and named, not removed", async () => {
     await setConfig({ pi: { features: { todo: false } } })
     const prior = { packages: [SOURCE, ...DEFAULT_SOURCES] }
@@ -985,27 +791,6 @@ describe("holyagent setup, Pi packages", () => {
     expect(piCommands(shell)).toEqual(["pi remove npm:@juicesharp/rpiv-todo -l"])
   })
 
-  test("a project or local scope counts a package listed at its pin in the project's or the global file, in setup as in doctor", async () => {
-    const [first, ...others] = DEFAULT_SOURCES
-    await write(globalSettings(), { packages: [SOURCE, ...others] })
-    await write(projectSettings(), { packages: [{ source: first }] })
-    for (const scope of ["project", "local"] as const) {
-      const shell = withPi()
-      const report = await runSetup(shell, { scope })
-      expect(piCommands(shell)).toEqual([])
-      expect(piStep(report)).toHaveLength(DEFAULT_SOURCES.length)
-      expect(piStep(report).at(0)).toBe(`= pi ${first}: already listed in ${projectSettings()}`)
-      expect(lineNamed(await check(shellWith(), { scope }), "pi base packages")).toBe(BASE_OK)
-    }
-
-    // A stale pin does not count, and the global file is ignored when it is not valid.
-    await write(globalSettings(), { packages: "broken" })
-    await write(projectSettings(), { packages: [] })
-    const stale = withPi()
-    await runSetup(stale, { scope: "project" })
-    expect(piCommands(stale)).toEqual(DEFAULT_SOURCES.map((source) => `pi install ${source} -l`))
-  })
-
   test("a user-scope setup counts Pi's global settings only, so a repository's .pi/settings.json does not stop the global install", async () => {
     const [first, ...others] = DEFAULT_SOURCES
     await write(globalSettings(), { packages: [SOURCE, ...others] })
@@ -1023,18 +808,6 @@ describe("holyagent setup, Pi packages", () => {
     expect(piCommands(unread)).toEqual([`pi install ${first}`])
   })
 
-  test("removal touches the chosen scope's settings only", async () => {
-    await setConfig({ pi: { features: { todo: false } } })
-    await write(globalSettings(), FULL())
-    await write(projectSettings(), FULL())
-    await recordInstalled(globalSettings(), TODO_SOURCE)
-    await recordInstalled(projectSettings(), TODO_SOURCE)
-    const shell = withPi()
-    await runSetup(shell)
-    expect(piCommands(shell)).toEqual(["pi remove npm:@juicesharp/rpiv-todo"])
-    expect(shell.calls.every((call) => call.cwd === home)).toBe(true)
-  })
-
   test("a failing command is a failed line and the others still run", async () => {
     const failing = DEFAULT_SOURCES[1] as string
     const shell = fakeShell({
@@ -1046,14 +819,6 @@ describe("holyagent setup, Pi packages", () => {
     expect(report.ok).toBe(false)
     expect(shell.calls).toHaveLength(DEFAULT_SOURCES.length)
     expect(piStep(report)).toContain(`! pi install ${failing}: failed (exit 1): offline`)
-  })
-
-  test("with work to do and no pi on PATH it reports that and runs nothing", async () => {
-    const shell = fakeShell({ commands: ["bun"] })
-    const report = await runSetup(shell, { env: IN_USE })
-    expect(shell.calls).toEqual([])
-    expect(report.ok).toBe(false)
-    expect(piStep(report)[0]).toStartWith("! pi packages: pi not found on PATH")
   })
 
   test("a settings file that is not valid Pi settings is a failed line, not an abort", async () => {

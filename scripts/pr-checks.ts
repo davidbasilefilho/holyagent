@@ -10,7 +10,7 @@ import {
 
 /** A pull request breaks the release-branch model of this repository (see AGENTS.md). */
 export class BranchModelViolation extends Data.TaggedError("BranchModelViolation")<{
-  readonly rule: "main-base" | "integration-version"
+  readonly rule: "main-base" | "integration-version" | "branch-version"
   readonly base: string
   readonly head: string
   readonly detail: string
@@ -47,11 +47,19 @@ export interface PullRequest {
   readonly version: string
 }
 
+/** The release a work branch is named for, as in `release/0.5.2/feat/<change>`. */
+const RELEASE_BRANCH = /^release\/(\d+\.\d+\.\d+)\//
+
 const TRANSITION_VERSION = "0.3.4"
 const TRANSITION_PREFIX = `release/${TRANSITION_VERSION}/`
 const TRANSITION_INTEGRATION = `${TRANSITION_PREFIX}integration`
 
-/** Allows only next into main and checks work for the historical 0.3.4 integration branch. */
+/**
+ * Allows only next into main and checks work for the historical 0.3.4 integration branch. Refuses a
+ * branch named for a version after the one it carries: while dev and next have the same version
+ * they are one line of work (scripts/next-and-dev.ts), so what merges into dev ships in the version
+ * of next.
+ */
 export const checkBranchModel = ({
   base,
   head,
@@ -70,6 +78,15 @@ export const checkBranchModel = ({
       )
     if (base === "main" && head !== "next")
       return yield* violation("main-base", "only next may open a pull request into main")
+    const named = RELEASE_BRANCH.exec(head)?.[1]
+    if (
+      named !== undefined &&
+      compareVersions(yield* parseVersion(named), yield* parseVersion(version)) > 0
+    )
+      return yield* violation(
+        "branch-version",
+        `the branch is named for ${named} and package.json says ${version}, so the work would ship in ${version}; merge the version bump into ${base} first and bring ${base} in, or rename the branch`,
+      )
   })
 }
 

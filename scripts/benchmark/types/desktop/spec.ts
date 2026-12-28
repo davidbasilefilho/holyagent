@@ -69,7 +69,7 @@ export const desktop = {
     "judge-desktop-v3": "0d84e911cd3863c6a8adac33535060b7970168efb4afdb2fb410d8f31753cbd2",
     "judge-desktop-v4": "7e6da94f59a80dd6004e27a21c4f22330d20ebf678d6e079d9023f4b11a8458e",
   },
-  holyagentSkill: "holyagent:desktop-design",
+  holyagentSkill: "holyagent:gui-design",
   baselineSkill: "frontend-design:frontend-design",
   sandboxHosts: [],
   gates: DESKTOP_GATES,

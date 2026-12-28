@@ -129,15 +129,16 @@ export const IMMUTABLE_INTENT_FIELDS = {
 
 /**
  * A change to an open Intent. Only a `material` one moves the revision. `status` replaces the
- * Intent's status and is not material; `ship` sets the ship timing, or clears it with `null`, and
- * is not material either. Requirements are replaced as a whole by `requirements` or edited item by
- * item by `editRequirements`, never both; assumptions are appended by `assumptions` and edited item
- * by item by `editAssumptions`. The fields in {@link IMMUTABLE_INTENT_FIELDS} are accepted only to
- * be refused with their reason.
+ * Intent's status, `editStatus` edits single lines of it, and neither is material; `ship` sets the
+ * ship timing, or clears it with `null`, and is not material either. Requirements are replaced as a
+ * whole by `requirements` or edited item by item by `editRequirements`, never both; assumptions are
+ * appended by `assumptions` and edited item by item by `editAssumptions`. The fields in
+ * {@link IMMUTABLE_INTENT_FIELDS} are accepted only to be refused with their reason.
  */
 export const IntentUpdate = Schema.Struct({
   objective: Schema.optionalKey(Text),
   status: Schema.optionalKey(Text),
+  editStatus: Schema.optionalKey(listEdit(Text)),
   ship: Schema.optionalKey(Schema.NullOr(Ship)),
   requirements: Schema.optionalKey(TextList),
   editRequirements: Schema.optionalKey(listEdit(Text)),
@@ -152,12 +153,12 @@ export type IntentUpdate = typeof IntentUpdate.Type
 /**
  * Edits an open Intent. A material change bumps the revision, which makes every Assignment written
  * against the old one stale; a wording fix leaves it. The name of its folder does not change. Any
- * change to the goal criteria is material and clears the baseline; one that is not marked so is
- * refused, as is editing or removing a user criterion without it. Assumptions are not material:
- * they are appended, removed and replaced one at a time and leave the baseline alone. Requirements
- * are replaced whole or edited one at a time (see {@link applyListEdit}); an edit is applied as a
- * whole or not at all. A field that never changes (see {@link IMMUTABLE_INTENT_FIELDS}) is refused
- * with its reason.
+ * change to the goal criteria is material and can clear the baseline ({@link changeGoal}); one that
+ * is not marked so is refused, as is editing or removing a user criterion without it. Assumptions
+ * are not material: they are appended, removed and replaced one at a time and leave the baseline
+ * alone. Requirements are replaced whole or edited one at a time (see {@link applyListEdit}); an
+ * edit is applied as a whole or not at all. A field that never changes (see
+ * {@link IMMUTABLE_INTENT_FIELDS}) is refused with its reason.
  */
 export const updateIntent = (project: Project, intentId: string, input: IntentUpdate) =>
   Effect.gen(function* () {
@@ -170,6 +171,20 @@ export const updateIntent = (project: Project, intentId: string, input: IntentUp
         message:
           "requirements replaces the whole list and editRequirements edits single items: give one of them",
       })
+    if (update.status !== undefined && update.editStatus !== undefined)
+      return yield* new InvalidDraft({
+        message:
+          "status replaces the whole status and editStatus edits single lines: give one of them",
+      })
+    const status =
+      update.editStatus === undefined
+        ? (update.status ?? current.status)
+        : (yield* applyListEdit(
+            "status lines",
+            current.status?.split("\n") ?? [],
+            update.editStatus,
+            (text) => text,
+          )).join("\n")
     const requirements =
       update.editRequirements === undefined
         ? (update.requirements ?? current.requirements)
@@ -206,11 +221,11 @@ export const updateIntent = (project: Project, intentId: string, input: IntentUp
       update.material,
     )
     const ship = update.ship === undefined ? current.ship : (update.ship ?? undefined)
-    const { goal: _goal, ship: _ship, ...rest } = current
+    const { goal: _goal, ship: _ship, status: _status, ...rest } = current
     const intent: Intent = {
       ...rest,
       objective: update.objective ?? current.objective,
-      ...(update.status === undefined ? {} : { status: update.status }),
+      ...(status === undefined || status.trim() === "" ? {} : { status }),
       ...(ship === undefined ? {} : { ship }),
       requirements,
       revision: update.material ? current.revision + 1 : current.revision,
@@ -221,8 +236,7 @@ export const updateIntent = (project: Project, intentId: string, input: IntentUp
 
 /**
  * Records the baseline of an open Intent's goal at its live revision. It is refused without goal
- * criteria, and when one is already recorded at this revision; a criteria change clears it and a
- * new revision allows another.
+ * criteria, and when one is already recorded at this revision; a new revision allows another.
  */
 export const recordBaseline = (
   project: Project,

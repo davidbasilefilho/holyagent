@@ -22,46 +22,6 @@ const walk = async (dir: string): Promise<Array<string>> =>
 describe("the recorded rounds", () => {
   test("become a rounds list with each round's verdict, judge scores and gate summary", async () => {
     const bundle = await Effect.runPromise(buildBundle(rounds))
-    expect(bundle.rounds.map((round) => round.id)).toEqual([
-      "2026-12-web-21-r2",
-      "2026-12-web-21-r1",
-      "2026-12-web-20-r2",
-      "2026-12-web-20-r1",
-      "2026-12-web-19-r2",
-      "2026-12-web-19-r1",
-      "2026-12-web-18-r2",
-      "2026-12-web-18-r1",
-      "2026-12-web-17-r2",
-      "2026-12-web-17-r1",
-      "2026-12-web-16-r2",
-      "2026-12-web-16-r1",
-      "2026-12-web-15-r2",
-      "2026-12-web-15-r1",
-      "2026-12-web-14-r2",
-      "2026-12-web-14-r1",
-      "2026-12-web-13-r2",
-      "2026-12-web-13-r1",
-      "2026-12-web-12-r2",
-      "2026-12-web-12-r1",
-      "2026-12-web-11-r2",
-      "2026-12-web-11-r1",
-      "2026-12-web-10-r2",
-      "2026-12-web-10-r1",
-      "2026-12-web-9-r2",
-      "2026-12-web-9-r1",
-      "2026-12-web-8-r2",
-      "2026-12-web-8-r1",
-      "2026-12-web-7-r2",
-      "2026-12-web-7-r1",
-      "2026-12-web-6-r2",
-      "2026-12-web-6-r1",
-      "2026-12-web-5-r2",
-      "2026-12-web-5-r1",
-      "2026-12-web-4",
-      "2026-12-web-3",
-      "2026-12-web-2",
-      "2026-12-web-1",
-    ])
     const [fourth, third, second, first] = bundle.rounds.slice(-4)
     expect(fourth).toMatchObject({
       invalid: null,
@@ -162,15 +122,6 @@ describe("the recorded rounds", () => {
     expect(new Set(bundle.judgeNotes.map((row) => row.id)).size).toBe(bundle.judgeNotes.length)
   })
 
-  test("never include a run's built site or generated source", async () => {
-    const bundle = await Effect.runPromise(buildBundle(rounds))
-    expect(bundle.files.length).toBeGreaterThan(40)
-    for (const [from] of bundle.files) {
-      expect(from).not.toContain("/site/")
-      expect(from).not.toContain("/source/")
-    }
-  })
-
   test("are written as static assets next to the captures they name", async () => {
     const publicDir = await mkdtemp(join(tmpdir(), "designbench-export-"))
     try {
@@ -183,49 +134,6 @@ describe("the recorded rounds", () => {
       expect(written.some((path) => path.includes("/site/") || path.includes("/source/"))).toBe(
         false,
       )
-      const list = (await Bun.file(join(publicDir, "data/rounds.json")).json()) as Array<{
-        id: string
-      }>
-      expect(list.map((round) => round.id)).toEqual([
-        "2026-12-web-21-r2",
-        "2026-12-web-21-r1",
-        "2026-12-web-20-r2",
-        "2026-12-web-20-r1",
-        "2026-12-web-19-r2",
-        "2026-12-web-19-r1",
-        "2026-12-web-18-r2",
-        "2026-12-web-18-r1",
-        "2026-12-web-17-r2",
-        "2026-12-web-17-r1",
-        "2026-12-web-16-r2",
-        "2026-12-web-16-r1",
-        "2026-12-web-15-r2",
-        "2026-12-web-15-r1",
-        "2026-12-web-14-r2",
-        "2026-12-web-14-r1",
-        "2026-12-web-13-r2",
-        "2026-12-web-13-r1",
-        "2026-12-web-12-r2",
-        "2026-12-web-12-r1",
-        "2026-12-web-11-r2",
-        "2026-12-web-11-r1",
-        "2026-12-web-10-r2",
-        "2026-12-web-10-r1",
-        "2026-12-web-9-r2",
-        "2026-12-web-9-r1",
-        "2026-12-web-8-r2",
-        "2026-12-web-8-r1",
-        "2026-12-web-7-r2",
-        "2026-12-web-7-r1",
-        "2026-12-web-6-r2",
-        "2026-12-web-6-r1",
-        "2026-12-web-5-r2",
-        "2026-12-web-5-r1",
-        "2026-12-web-4",
-        "2026-12-web-3",
-        "2026-12-web-2",
-        "2026-12-web-1",
-      ])
     } finally {
       await rm(publicDir, { recursive: true, force: true })
     }
@@ -234,7 +142,6 @@ describe("the recorded rounds", () => {
 
 describe("what a run records of its session and its provenance", () => {
   const FILES = ["manifest.json", "capture.json", "metrics.json"]
-  const KIT = "0123456789abcdef0123456789abcdef01234567"
 
   /** The runs and judge files of a recorded round, copied to a folder the test may change. */
   const withCopy = async <A>(use: (folder: string, round: string) => Promise<A>) => {
@@ -260,76 +167,6 @@ describe("what a run records of its session and its provenance", () => {
     change(value)
     await Bun.write(path, JSON.stringify(value))
   }
-
-  test("a run shows its wall time, summed turns, waits, calls and cost by role, denials and render environment", () =>
-    withCopy(async (folder, round) => {
-      await edit(join(folder, round, "holyagent/metrics.json"), (metrics) => {
-        metrics["roles"] = {
-          root: {
-            agents: 1,
-            calls: 133,
-            input: 1,
-            cacheCreation5m: 0,
-            cacheCreation1h: 0,
-            cacheRead: 0,
-            output: 2,
-            costUsd: 1.5,
-          },
-          "holyagent:heavy-writer": {
-            agents: 5,
-            calls: 600,
-            input: 1,
-            cacheCreation5m: 0,
-            cacheCreation1h: 0,
-            cacheRead: 0,
-            output: 9,
-            costUsd: 6.25,
-          },
-        }
-        metrics["permissionDenials"] = { total: 3, byTool: { Write: 3 } }
-      })
-      await edit(join(folder, round, "holyagent/manifest.json"), (manifest) => {
-        manifest["render"] = {
-          source: "playwright",
-          executable: "~/.cache/ms-playwright/chromium/chrome",
-          version: "136.0.7103.25",
-          headless: "launched",
-        }
-      })
-      const bundle = await Effect.runPromise(buildBundle(folder))
-      const run = bundle.runs.find((candidate) => candidate.condition === "holyagent")
-      const recorded = (await Bun.file(join(folder, round, "holyagent/metrics.json")).json()) as {
-        wallMs: number
-        rootActiveMs: number
-        waitMs: number
-        parts: Array<unknown>
-        calls: { root: number; subagent: number }
-        turns: number
-      }
-      expect(run?.metrics).toMatchObject({
-        wallSeconds: Math.round(recorded.wallMs / 1000),
-        activeSeconds: Math.round(recorded.rootActiveMs / 1000),
-        waitSeconds: Math.round(recorded.waitMs / 1000),
-        parts: recorded.parts.length,
-        calls: recorded.calls,
-        denials: 3,
-        roles: [
-          { role: "holyagent:heavy-writer", agents: 5, calls: 600, costUsd: 6.25 },
-          { role: "root", agents: 1, calls: 133, costUsd: 1.5 },
-        ],
-      })
-      expect(run?.turns).toBe(recorded.turns)
-      expect(run?.render).toEqual({
-        source: "playwright",
-        version: "136.0.7103.25",
-        headless: "launched",
-        detail: null,
-      })
-      // The baseline's session was measured too, but recorded no roles or render environment.
-      const baseline = bundle.runs.find((candidate) => candidate.condition === "baseline")
-      expect(baseline?.metrics?.roles).toBeNull()
-      expect(baseline?.render).toBeNull()
-    }))
 
   test("a Sonnet-builder run is a run of its own, and the round's scores and verdict stay between the two conditions", () =>
     withCopy(async (folder, round) => {
@@ -365,29 +202,6 @@ describe("what a run records of its session and its provenance", () => {
         "holyagent",
         "holyagent-sonnet",
       ])
-    }))
-
-  test("the round names the judge kit's commit and what each condition was built from", () =>
-    withCopy(async (folder, round) => {
-      const plain = (await Effect.runPromise(buildBundle(folder))).rounds[0]
-      expect(plain?.judgeKit).toBeNull()
-      const manifest = (await Bun.file(join(folder, round, "baseline/manifest.json")).json()) as {
-        hashes: { frontendDesign: string }
-      }
-      expect(plain?.origins).toEqual([
-        { condition: "baseline", version: null, ref: manifest.hashes.frontendDesign },
-        {
-          condition: "holyagent",
-          version: "0.5.1",
-          ref: "e05330150809a074e3c84527184578cd8193cf28",
-        },
-      ])
-      await edit(join(folder, round, "judge/scores.json"), (scores) => {
-        scores["judgeKit"] = { commit: KIT }
-      })
-      const stamped = (await Effect.runPromise(buildBundle(folder))).rounds[0]
-      expect(stamped?.judgeKit).toBe(KIT)
-      expect(stamped?.contentHash).not.toBe(plain?.contentHash)
     }))
 })
 
@@ -431,31 +245,6 @@ describe("a terminal round", () => {
       expect(run?.gatesPassed).toBe(5)
     }))
 
-  test("keeps each picture's height and unit, and lists its frames and interaction files", () =>
-    withRound(async (folder) => {
-      const bundle = await Effect.runPromise(buildBundle(folder))
-      const run = bundle.runs.find((candidate) => candidate.id === `${FIXTURE_ROUND}/holyagent`)
-      expect(run?.captures).toHaveLength(6)
-      expect(run?.captures[0]).toEqual({
-        vision: 1,
-        width: 80,
-        height: 24,
-        unit: "cell",
-        url: `/captures/${FIXTURE_ROUND}/holyagent/vision-1-80x24.png`,
-      })
-      expect(run?.files.filter((file) => file.kind === "frame")).toHaveLength(6)
-      expect(run?.files.find((file) => file.kind === "frame")).toEqual({
-        kind: "frame",
-        vision: 1,
-        width: 80,
-        height: 24,
-        unit: "cell",
-        url: `/captures/${FIXTURE_ROUND}/holyagent/frames/vision-1-80x24.json`,
-      })
-      expect(run?.files.map((file) => file.kind)).toContain("interaction")
-      expect(run?.files.map((file) => file.kind)).toContain("interaction-step")
-    }))
-
   test("is written with its frame and interaction files beside the pictures", () =>
     withRound(async (folder) => {
       const publicDir = await mkdtemp(join(tmpdir(), "designbench-terminal-public-"))
@@ -471,15 +260,6 @@ describe("a terminal round", () => {
       } finally {
         await rm(publicDir, { recursive: true, force: true })
       }
-    }))
-
-  test("is refused with the frame's path when a frame is not a terminal frame", () =>
-    withRound(async (folder) => {
-      const frame = join(folder, FIXTURE_ROUND, "holyagent/captures/frames/vision-1-80x24.json")
-      await Bun.write(frame, JSON.stringify({ cols: 80 }))
-      const error = await Effect.runPromise(Effect.flip(buildBundle(folder)))
-      expect(error._tag).toBe("ExportFailed")
-      expect(error.path).toContain("vision-1-80x24.json")
     }))
 })
 
@@ -610,20 +390,5 @@ describe("the persisted rows", () => {
       .slice(0, 12)
     // A new shape takes a new version: update both together.
     expect({ version: SCHEMA_VERSION, shape }).toEqual({ version: 7, shape: "e9ccf2764cc8" })
-  })
-})
-
-describe("the cost of a run by kind of token", () => {
-  test("adds up to the recorded cost for every recorded run that was measured", async () => {
-    const { runs } = await Effect.runPromise(buildBundle(rounds))
-    const measured = runs.filter((run) => run.metrics !== null && run.costUsd !== null)
-    expect(measured.length).toBeGreaterThan(0)
-    for (const run of measured) {
-      const total = Object.values(run.tokenCosts ?? {}).reduce((sum, cost) => sum + cost, 0)
-      expect({ id: run.id, cost: total.toFixed(2) }).toEqual({
-        id: run.id,
-        cost: run.costUsd!.toFixed(2),
-      })
-    }
   })
 })

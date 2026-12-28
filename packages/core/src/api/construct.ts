@@ -5,8 +5,9 @@ import { Effect, Schema } from "effect"
 import { loadConfig } from "../config/load.ts"
 import { DEFAULT_CONFIG, type ExecutionConfig } from "../domain/directive.ts"
 import { InvalidDraft } from "../domain/errors.ts"
-import type { AgentHost } from "../domain/host.ts"
+import { type AgentHost, pinsAgents, wordsFor } from "../domain/host.ts"
 import type { RoleTask } from "../domain/route.ts"
+import { inT3Thread } from "../domain/t3.ts"
 import { piRoutingProfile } from "../routing/selection.ts"
 import { claudeConfigDirectory } from "../setup/environment.ts"
 import { readText } from "../state/files.ts"
@@ -22,6 +23,8 @@ export interface ContextOptions {
   readonly authorize: (capability: Capability) => boolean
   readonly firstPass?: Readonly<Partial<Record<RoleTask, string>>>
   readonly methods?: Context["methods"]
+  readonly agents?: Context["agents"]
+  readonly signedInPiModels?: Context["signedInPiModels"]
   /** Current workflow-tool exposure when the host can establish it. */
   readonly workflowsAvailable?: boolean
   readonly piModels?: Context["piModels"]
@@ -71,9 +74,11 @@ export const workflowAvailability = (
       return yield* new InvalidDraft({
         message: `HOLYAGENT_WORKFLOWS must be 1 or 0, not ${JSON.stringify(workflowSetting)}`,
       })
-    // Codex has no workflow tool, so no setting makes one available there.
-    if (host === "codex") return false
+    // Codex and agy have no workflow that takes an Assignment, so no setting makes one available.
+    if (pinsAgents(host)) return false
     if (workflowSetting !== undefined) return workflowSetting === "1"
+    // The user follows each specialist as a T3 Code thread, which a workflow's agents are not.
+    if (inT3Thread(host, env)) return false
     if (options.workflowsAvailable !== undefined) return options.workflowsAvailable
     if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1") return false
     const claudeDir = claudeConfigDirectory(env)
@@ -104,13 +109,14 @@ export const executionConfig = (options: ContextOptions, root: string) =>
       return yield* new InvalidDraft({
         message: "HOLYAGENT_ROUTING_PROFILE must be normal or fast",
       })
-    // A Codex profile pins its own model and effort, so a routing profile has nothing to select.
+    // Codex and agy agent files pin what a specialist runs on, so a routing profile has nothing to select.
     const profileRouting =
-      host === "codex" || pi?.enable === false
+      pinsAgents(host) || pi?.enable === false
         ? false
         : rawProfile !== undefined || (pi !== undefined && piRoutingProfile(pi) !== undefined)
     return {
       host,
+      words: wordsFor(host, env),
       screenForm: screenForm(env),
       workflowsAvailable: available && !(host === "pi" && profileRouting),
       ...(profileRouting ? { profileRouting: true as const } : {}),
@@ -136,5 +142,9 @@ export const makeContext = (options: ContextOptions) =>
       ...(options.council === undefined ? {} : { council: options.council }),
       ...(options.firstPass === undefined ? {} : { firstPass: options.firstPass }),
       ...(options.methods === undefined ? {} : { methods: options.methods }),
+      ...(options.agents === undefined ? {} : { agents: options.agents }),
+      ...(options.signedInPiModels === undefined
+        ? {}
+        : { signedInPiModels: options.signedInPiModels }),
     } satisfies Context
   })

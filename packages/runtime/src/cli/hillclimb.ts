@@ -45,14 +45,14 @@ const userAnswer = (call: Call, name: string) =>
     if (answer === undefined || answer === "")
       return yield* new Usage({
         message:
-          "Missing --user-answer: a hillclimb becomes a skill the model follows, so it is approved only with the user's approval, in their words",
-        hint: `Run \`holyagent-cli hillclimb show ${name}\`, show it to the user, ask with your question tool, then pass their answer. Usage: holyagent-cli hillclimb approve <name> --user-answer <the user's words>`,
+          "Missing --user-answer: a hillclimb becomes a skill the model follows, so it is approved only with the user's approval",
+        hint: `Run \`holyagent-cli hillclimb show ${name}\`, show it to the user, ask with your question tool, then pass their answer. Usage: holyagent-cli hillclimb approve <name> --user-answer <what the user answered>`,
       })
     return answer
   })
 
 const DEFINITION_GRAMMAR =
-  "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- threshold:`, `- stretch:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- target:`, `- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line"
+  "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line, and so is a target or a stretch, which belong to each run"
 
 const SKILL_NOTES: ReadonlyArray<string> = [
   "an approved hillclimb is generated as hillclimb-<name>/SKILL.md in .claude/skills/ (Claude Code) and .agents/skills/ (Pi and Codex) of the work tree, excluded from git through .git/info/exclude in every state mode; the output names the path to read now (`read`) and says when the session lists it",
@@ -126,9 +126,9 @@ export const HILLCLIMB_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["hillclimb", "approve"],
-    usage: "hillclimb approve <name> --user-answer <the user's words> [--force]",
+    usage: "hillclimb approve <name> --user-answer <what the user answered> [--force]",
     summary:
-      "Approve a hillclimb that came from another clone, with the user's words, and generate its skill here",
+      "Approve a hillclimb that came from another clone, with the user's answer, and generate its skill here",
     notes: [
       "the user's answer is recorded with the approval; without it the command refuses, since the record's text becomes instructions the model follows",
       "approving what is approved already only makes sure its skill exists in this work tree, which is also how another work tree of the clone gets it",
@@ -177,7 +177,7 @@ export const HILLCLIMB_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Start a run of an approved hillclimb: create an Intent from its criteria and name the skill to read",
     notes: [
-      "the Intent is an ordinary one: the objective, the user's criteria verbatim and the additions with their why; enter the starting state with `intent baseline` and close it with `intent close` once each criterion has evidence against the baseline",
+      "the Intent is an ordinary one: the objective, the user's criteria, whole and not quoted, and the additions with their why; enter the starting state with `intent baseline` and close it with `intent close` once each criterion has evidence against the baseline",
       "refuses a hillclimb this clone has not approved (HillclimbPending); makes sure the skill exists in this work tree first",
       "on Codex the output carries `goal`: the persistent goal text, within Codex's 4000-character limit, to paste after /goal; HolyAgent cannot turn the mode on, and no other host gets a goal",
       ...SKILL_NOTES,

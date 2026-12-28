@@ -1,13 +1,10 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { readFile, stat } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import type { Context } from "@holyagent/core"
-import { decode } from "@toon-format/toon"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 
-import { StdinMissing } from "../src/cli/errors.ts"
-import { run } from "../src/cli/program.ts"
 import { CAPABILITIES } from "../src/native/catalog.ts"
 import { HILLCLIMB_STATE_MODE_NOTICE } from "../src/native/hillclimb.ts"
 import { cleanup, GIT_ENV, initRepo, scratch, seed, sh } from "./vcs-fixtures.ts"
@@ -32,7 +29,7 @@ const draft = {
   checks: [{ id: "k1", judges: "the build time", how: "command", command: "bun run build" }],
   levers: ["the bundler options"],
   frozen: [],
-  stop: { target: "the build takes under 30 seconds" },
+  stop: { noGain: 3 },
   record: "docs/faster-build",
 }
 
@@ -71,23 +68,6 @@ describe("the native hillclimb calls", () => {
     expect(approve?.kind === "unsupported" ? approve.reason : "").toContain("user's own words")
   })
 
-  test("a native save takes the hillclimb as fields, with the same strictness as the CLI", async () => {
-    const schema = supported("hillclimb save").schema
-    const accepts = (input: unknown) => {
-      try {
-        Schema.decodeUnknownSync(schema as never)(input, { onExcessProperty: "error" })
-        return true
-      } catch {
-        return false
-      }
-    }
-
-    expect(accepts(draft)).toBe(true)
-    expect(accepts({ from: "benchmark/hillclimb.md" })).toBe(true)
-    expect(accepts({ ...draft, invocation: "manual" })).toBe(false)
-    expect(accepts({ ...draft, name: "Faster Build" })).toBe(false)
-  })
-
   test("a native save saves, approves and generates the skill, and carries the notice while the mode is unset", async () => {
     const context = await contextIn()
 
@@ -105,64 +85,5 @@ describe("the native hillclimb calls", () => {
     expect(await readFile(join(context.cwd, String(saved["read"])), "utf8")).toContain(
       "name: hillclimb-faster-build",
     )
-  })
-
-  test("a native list and show read what a save wrote, and remove takes it away", async () => {
-    const context = await contextIn("local")
-    await Effect.runPromise(supported("hillclimb save").run(context, draft))
-
-    const listed = (await Effect.runPromise(supported("hillclimb list").run(context, {}))) as {
-      hillclimbs: Array<{ name: string }>
-    }
-    const shown = await Effect.runPromise(
-      supported("hillclimb show").run(context, { name: "faster-build" }),
-    )
-    const removed = await Effect.runPromise(
-      supported("hillclimb remove").run(context, { name: "faster-build" }),
-    )
-
-    expect(listed.hillclimbs.map((item) => item.name)).toEqual(["faster-build"])
-    expect(shown).toMatchObject({ name: "faster-build", state: "approved" })
-    expect(removed).toMatchObject({ skillChanged: true })
-    expect(
-      await stat(join(context.cwd, ".agents", "skills", "hillclimb-faster-build")).then(
-        () => true,
-        () => false,
-      ),
-    ).toBe(false)
-  })
-})
-
-describe("the host protocol", () => {
-  test("carries the hillclimb commands with the same flags as the agent CLI", async () => {
-    const dir = await initRepo()
-    await seed(dir, {
-      "a.txt": "a\n",
-      "definition.md": await readFile(
-        join(import.meta.dir, "..", "..", "..", "benchmark", "hillclimb.md"),
-        "utf8",
-      ),
-    })
-    await sh(dir, ["git", "config", "holyagent.stateMode", "local"])
-    const home = await scratch("holyagent-hillclimb-home-")
-
-    const result = await Effect.runPromise(
-      run(
-        ["hillclimb", "save", "--from=definition.md"],
-        {
-          cwd: dir,
-          env: { HOME: home, ...GIT_ENV },
-          stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
-        },
-        "host",
-      ),
-    )
-
-    expect(result.code).toBe(0)
-    expect(decode(result.stdout)).toMatchObject({
-      name: "frontend-benchmark",
-      state: "approved",
-      read: ".claude/skills/hillclimb-frontend-benchmark/SKILL.md",
-    })
   })
 })

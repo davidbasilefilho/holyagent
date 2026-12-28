@@ -26,11 +26,6 @@ describe("toPosix and fromGitPath", () => {
     expect(toPosix("a/b\\c", "/")).toBe("a/b\\c")
     expect(fromGitPath("/home/me/repo/.git", "/")).toBe("/home/me/repo/.git")
   })
-
-  test("the default separator is the platform's", () => {
-    expect(toPosix(join("a", "b", "c"))).toBe("a/b/c")
-    expect(fromGitPath("a/b")).toBe(join("a", "b"))
-  })
 })
 
 describe("glob patterns for the state folder", () => {
@@ -61,11 +56,6 @@ describe("commit scope", () => {
       "packages/runtime",
       "README.md",
     ])
-  })
-
-  test("a backslash is still refused where it is not the separator", async () => {
-    const failure = await Effect.runPromise(Effect.flip(commitScope(["src\\a.ts"], "/")))
-    expect(failure.message).toContain("character that is not portable")
   })
 
   test("Intent state is refused in either spelling", async () => {

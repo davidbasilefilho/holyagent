@@ -17,7 +17,7 @@ HolyAgent calls them `agent` and `subagent_workflow`, aliases its extension regi
 
 What you can rely on:
 
-- **Only HolyAgent's 18 specialists can start** ([extensions.md](extensions.md#what-the-extension-adds)).
+- **Only HolyAgent's ten specialists can start, and their screen variants** ([extensions.md](extensions.md#what-the-extension-adds)).
 - **The root stays free.** A specialist that finishes wakes it with a new turn.
 - **The last message is the report.** There is no separate report tool. It ends with an `evidence:` block that the CLI reads ([claude-parity.md](claude-parity.md#specialists)).
 - **A workflow never asks you to confirm.**
@@ -76,7 +76,7 @@ A config with a mistake stops these commands with `ConfigInvalid`.
 
 If an agent has several entries, the last one counts. An entry without a usable report is listed in `notAssignmentIds`: as `<run id>#<index> failed|empty|unmatched` for a workflow, and as `pi:<agent-id> missing|error|aborted|stopped|empty|exit` for a single agent.
 
-**An entry can be `unmatched` because the script changed something.** The journal holds no Assignment id. It is found by a key made from the prompt, label, model, agent type, effort, isolation, gate and resume of the call, and the CLI works out the same key from what the dispatch printed. So pass the values as printed, with the Assignment id as `label`, and do not change `pi.routes` or `pi.enable` between the dispatch and the reports. The reports of a resumed workflow run are always unmatched. A line of the journal that cannot be read refuses the whole file.
+**An entry can be `unmatched` because the script changed something.** The journal holds no Assignment id. It is found by a key made from the prompt, label, model, agent type, effort, isolation, gate and resume of the call, and the CLI works out the same key from what the dispatch printed. So pass the values as printed, with the Assignment id as `label`. Another agent of the same kind, such as `heavy-writer` for `default-writer`, or another effort is matched too, but another model is not. Do not change `pi.routes` or `pi.enable` between the dispatch and the reports. The reports of a resumed workflow run are always unmatched. A line of the journal that cannot be read refuses the whole file.
 
 ### How an ending becomes a status
 
@@ -106,9 +106,7 @@ Never read `agent_end` as done. A retry, a compaction or a queued message can st
 
 ## CI and Windows
 
-**CI replays recorded Pi sessions and starts no real Pi.** The recordings and tests are in `packages/integrations/pi/tests` and run in the existing `check` and `windows` jobs. They cover the Pi events HolyAgent relies on (`agent_settled`, tool events, `extension_ui_request`) and T3 Code's `pi --mode rpc` traffic ([t3-code.md](t3-code.md#tests)).
-
-`mise run deps:update` moves the Pi packages and the Pi used for development, but does not record again. If Pi's events changed, a replay fails until you [record them again](../maintain/development.md#re-recording-the-pi-fixtures).
+**CI starts no real Pi.** The tests in `packages/integrations/pi/tests` call the extension's own handlers, and the type check compares the events it reads with the types of the Pi installed for development, so a field that Pi renames fails there.
 
 **Windows** differs in a few ways:
 

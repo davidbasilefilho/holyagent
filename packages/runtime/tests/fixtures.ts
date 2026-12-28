@@ -141,17 +141,3 @@ export const HILLCLIMB_REFERENCES = [
  * workflow tool, and the council, read only while `plan` prints a council list.
  */
 export const ORCHESTRATION_REFERENCES = ["council", "workflow-scripts"]
-
-/** The reference files of `methods`, which hold how each kind of Assignment is done well. */
-export const METHODS_REFERENCES = [
-  "changes",
-  "code-review",
-  "debugging",
-  "instruction-text",
-  "library-documentation",
-  "operations",
-  "research",
-  "reviewing",
-  "security-review",
-  "visual",
-]

@@ -1,4 +1,9 @@
-import { INTEGRATIONS, type Integration } from "@holyagent/core/config/integrations.ts"
+import {
+  COUNCIL_INTEGRATIONS,
+  type CouncilIntegration,
+  INTEGRATIONS,
+  type Integration,
+} from "@holyagent/core/config/integrations.ts"
 import { loadConfig } from "@holyagent/core/config/load.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
 import { defaultRoles } from "@holyagent/core/council/command.ts"
@@ -36,7 +41,7 @@ const PROBE_TIMEOUT = "20 seconds"
  * directory so that no project file steers it and with no input, and never reads a credential.
  */
 const notLoggedIn = (
-  integration: Integration,
+  integration: CouncilIntegration,
   config: Config,
   env: Env,
 ): Effect.Effect<string | undefined, never, Shell> =>
@@ -93,7 +98,7 @@ export type Eligibility =
  * off runs no process.
  */
 export const eligibility = (
-  integration: Integration,
+  integration: CouncilIntegration,
   options: { readonly config: Config; readonly env: Env; readonly root: Integration | undefined },
 ): Effect.Effect<Eligibility, never, Shell> =>
   Effect.gen(function* () {
@@ -143,12 +148,12 @@ export const candidates = (options: {
   readonly env: Env
   readonly root: Integration | undefined
 }): Effect.Effect<
-  ReadonlyArray<{ readonly integration: Integration } & Eligibility>,
+  ReadonlyArray<{ readonly integration: CouncilIntegration } & Eligibility>,
   never,
   Shell
 > =>
   Effect.forEach(
-    INTEGRATIONS,
+    COUNCIL_INTEGRATIONS,
     (integration) =>
       eligibility(integration, options).pipe(Effect.map((found) => ({ integration, ...found }))),
     { concurrency: "unbounded" },

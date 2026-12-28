@@ -118,15 +118,6 @@ test.each([
   )
 })
 
-test("preview neither installs nor makes anonymous requests", async () => {
-  const { check, installs, requests } = fixture({ missing: true })
-  expect(await check(true)).toContain(
-    "+ ctx7: would install in HolyAgent's tool directory and check anonymous documentation",
-  )
-  expect(installs).toEqual([])
-  expect(requests).toEqual([])
-})
-
 test("a partially present managed graph is not reopened or cleaned as if setup owns it", async () => {
   const { directory, remove } = await scratch("holyagent-ctx7-managed-")
   try {

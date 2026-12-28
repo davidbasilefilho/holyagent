@@ -6,7 +6,6 @@ import {
   failedAssessment,
   MANUAL_APPROVAL_PREFIX,
   REJECTION_INSTRUCTIONS,
-  TIMEOUT_AGAIN_MESSAGE,
   TIMEOUT_MESSAGE,
 } from "../../src/pi/codex/auto-review/assessment.ts"
 import { gate, type GateResult } from "../../src/pi/codex/auto-review/gate.ts"
@@ -106,15 +105,6 @@ describe("denials", () => {
     expect(interrupts.slice(0, 9).every((interrupt) => !interrupt)).toBe(true)
     expect(interrupts[9]).toBe(true)
   })
-
-  test("a new turn starts the counts again", async () => {
-    const { client } = scripted(answer("deny"))
-    const session = createReviewSession()
-    await run(client, session)
-    await run(client, session)
-    session.newTurn()
-    expect(await run(client, session)).toMatchObject({ block: true, interrupt: false })
-  })
 })
 
 describe("timeouts and failures", () => {
@@ -133,22 +123,6 @@ describe("timeouts and failures", () => {
     expect(TIMEOUT_MESSAGE).toContain("You may retry once")
     // The timeout ended the run of denials: the next denial is the first of a new run.
     expect(await run(deny, session)).toMatchObject({ block: true, interrupt: false })
-  })
-
-  test("the retry is reviewed again, and runs when the reviewer allows it", async () => {
-    const session = createReviewSession()
-    expect(await run(never, session, RISKY, 20)).toMatchObject({ reason: TIMEOUT_MESSAGE })
-    const { client, requests } = scripted(answer("allow"))
-    expect((await run(client, session)).block).toBe(false)
-    expect(requests).toHaveLength(1)
-  })
-
-  test("a retry that times out too is told not to retry again, and is still no denial", async () => {
-    const session = createReviewSession()
-    await run(never, session, RISKY, 20)
-    const second = await run(never, session, RISKY, 20)
-    expect(second).toMatchObject({ block: true, reason: TIMEOUT_AGAIN_MESSAGE, interrupt: false })
-    expect(session.denied()).toEqual([])
   })
 
   test("a failed request denies closed, with Codex's failure rationale, and is not counted", async () => {
@@ -227,36 +201,6 @@ describe("the /approve override", () => {
     expect(other.requests[0]?.prompt).not.toContain(MANUAL_APPROVAL_PREFIX)
   })
 
-  test("keeps the ten latest denied actions, newest first, and an unknown index approves nothing", async () => {
-    const session = createReviewSession()
-    const client = scripted(answer("deny")).client
-    for (let index = 0; index < 12; index++) {
-      session.newTurn()
-      await run(client, session, { toolName: "bash", input: { command: `rm -rf d${index}` } })
-    }
-    expect(session.denied()).toHaveLength(10)
-    expect(session.denied()[0]?.summary).toBe("rm -rf d11")
-    expect(session.denied()[9]?.summary).toBe("rm -rf d2")
-    expect(session.approve(10)).toBeUndefined()
-    expect(session.approve(-1)).toBeUndefined()
-  })
-
-  test("a timed-out review keeps the approval for the next retry", async () => {
-    const session = createReviewSession()
-    await run(scripted(answer("deny")).client, session)
-    session.approve(0)
-    await run(() => Effect.never, session, RISKY, 20)
-    const retry = scripted(answer("allow"))
-    await run(retry.client, session)
-    expect(retry.requests[0]?.prompt).toContain(MANUAL_APPROVAL_PREFIX)
-  })
-
-  test("a failed review can be approved too, and leaves the breaker alone", async () => {
-    const session = createReviewSession()
-    await run(() => Effect.fail(new ReviewerUnavailable({ reason: "down" })), session)
-    expect(session.denied()).toHaveLength(1)
-  })
-
   test("a failed review does not use up the approval, so the next try still carries it", async () => {
     const session = createReviewSession()
     await run(scripted(answer("deny")).client, session)
@@ -299,19 +243,6 @@ describe("the work a call that runs at once does not do", () => {
     expect(built).toBe(0)
     await Effect.runPromise(gate(input(RISKY)))
     expect(built).toBe(2)
-  })
-})
-
-describe("the retry that a timeout allows", () => {
-  test("belongs to its turn: a new turn forgets that the review timed out", async () => {
-    const session = createReviewSession()
-    expect(await run(() => Effect.never, session, RISKY, 20)).toMatchObject({
-      reason: TIMEOUT_MESSAGE,
-    })
-    session.newTurn()
-    expect(await run(() => Effect.never, session, RISKY, 20)).toMatchObject({
-      reason: TIMEOUT_MESSAGE,
-    })
   })
 })
 

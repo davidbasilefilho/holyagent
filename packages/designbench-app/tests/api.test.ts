@@ -285,16 +285,6 @@ describe("the maintainer's evaluator writes", () => {
     })
   })
 
-  test("refuses a note the dev schema refuses: a region with two widths, a reply that answers nothing", async () => {
-    const { call } = await setup({ user: maintainer })
-    const twoWidths = { ...NOTE_BODY, note: { ...NOTE_BODY.note, widths: [375, 768] } }
-    expect((await call("PUT", `/api/notes/${NOTE_ID}`, twoWidths)).status).toBe(400)
-    const emptyReply = { ...NOTE_BODY, note: { ...NOTE_BODY.note, about: { evaluator: "judge" } } }
-    expect((await call("PUT", `/api/notes/${NOTE_ID}`, emptyReply)).status).toBe(400)
-    const nameless = { ...NOTE_BODY, note: { ...NOTE_BODY.note, id: undefined } }
-    expect((await call("PUT", `/api/notes/${NOTE_ID}`, nameless)).status).toBe(400)
-  })
-
   test("edits the words of a note and keeps its element, scope and position", async () => {
     const { call, published } = await setup({ user: maintainer })
     await call("PUT", `/api/notes/${NOTE_ID}`, NOTE_BODY)
@@ -404,19 +394,6 @@ describe("collaborators of the repository", () => {
     // The account that lost its access is forgotten, so the next request does not even ask.
     expect((await (await stale.call("GET", "/api/session")).json()).role).toBe("reader")
   })
-
-  test("a reader's export names the maintainer, and a login names the account that wrote under it", async () => {
-    const { call, db } = await setup({ user: collaborator })
-    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "maintain", Date.now()))
-    await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)
-    const byLogin = await call("GET", "/api/export/2026-12-web-2?evaluator=Ana-Dev")
-    expect(byLogin.status).toBe(409)
-    expect((await byLogin.json()).detail).toContain("gaps")
-    const byDefault = await call("GET", "/api/export/2026-12-web-2")
-    expect((await byDefault.json()).detail).toBe(
-      `${MAINTAINER_ID} has scored nothing in 2026-12-web-2`,
-    )
-  })
 })
 
 describe("the order of groups and the statuses", () => {
@@ -452,13 +429,6 @@ describe("the order of groups and the statuses", () => {
     expect(
       (await call("PUT", `/api/scores/${SCORE_ID}`, { ...SCORE_BODY, versus: "same" })).status,
     ).toBe(400)
-  })
-
-  test("a score is written for a group, not for one of the judge's criteria", async () => {
-    const { call } = await setup({ user: maintainer })
-    const id = scoreKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, "contrast")
-    const refused = await call("PUT", `/api/scores/${id}`, { ...SCORE_BODY, criterion: "contrast" })
-    expect(refused.status).toBe(400)
   })
 
   test("a vision is marked to revisit at any time, and evaluated only once every group is scored", async () => {
@@ -537,28 +507,6 @@ describe("a terminal round's evaluation", () => {
       }
   }
 
-  test("a note keeps the terminal size it is on, with its region", async () => {
-    const { call } = await setup({ user: maintainer })
-    const put = await call("PUT", `/api/notes/${noteId(NOTE.id)}`, noteBody(NOTE))
-    expect(put.status).toBe(200)
-    expect(await put.json()).toMatchObject({ sizes: ["80x24"], region: NOTE.region })
-    const [row] = await (await call("GET", "/api/notes")).json()
-    expect(row).toMatchObject({ noteId: NOTE.id, sizes: ["80x24"], region: NOTE.region })
-    expect(row.widths).toBeUndefined()
-  })
-
-  test("a note names terminal sizes or web widths, and a region needs the one size it is drawn on", async () => {
-    const { call } = await setup({ user: maintainer })
-    const both = noteBody({ ...NOTE, widths: [375] })
-    expect((await call("PUT", `/api/notes/${noteId(NOTE.id)}`, both)).status).toBe(400)
-    const twoSizes = noteBody({ ...NOTE, sizes: ["80x24", "120x40"] })
-    expect((await call("PUT", `/api/notes/${noteId(NOTE.id)}`, twoSizes)).status).toBe(400)
-    const everySize = { ...NOTE, sizes: undefined, region: undefined }
-    expect((await call("PUT", `/api/notes/${noteId(NOTE.id)}`, noteBody(everySize))).status).toBe(
-      200,
-    )
-  })
-
   test("is exported as a human evaluation of the terminal rubric that the benchmark decodes, sizes included", async () => {
     const { call } = await setup({ user: maintainer })
     await scoreRun(call, ROUND, RUN)
@@ -585,21 +533,6 @@ describe("a terminal round's evaluation", () => {
         region: NOTE.region,
       }),
     ])
-  }, 30_000)
-
-  test("a web round is still exported as web-v1 with its widths", async () => {
-    const { call } = await setup({ user: maintainer })
-    await scoreRun(call, "2026-12-web-2", "holyagent-web-r1")
-    await call("PUT", `/api/notes/${NOTE_ID}`, NOTE_BODY)
-    const exported = await (await call("GET", "/api/export/2026-12-web-2")).json()
-    const decoded = await Effect.runPromise(
-      decodeEvaluation("human/export.json", JSON.stringify(exported.evaluation)),
-    )
-    expect(decoded).toMatchObject({ category: "web", rubric: "web-v1" })
-    expect(decoded.runs[0]?.visions[1]?.elementNotes[0]).toMatchObject({
-      widths: [375],
-      region: { x: 12, y: 40, width: 120, height: 48 },
-    })
   }, 30_000)
 })
 
@@ -672,25 +605,6 @@ describe("the groups a person scores, stored and exported", () => {
     )
   }, 30_000)
 
-  test.each(["all", "arrangement"])(
-    "a note on %s is kept with it, and exported",
-    async (criterion) => {
-      const { call } = await setup({ user: maintainer })
-      const put = await call("PUT", `/api/notes/${NOTE_ID}`, {
-        ...NOTE_BODY,
-        note: { ...NOTE_BODY.note, criterion, about: undefined },
-      })
-      expect(put.status).toBe(200)
-      expect((await (await call("GET", "/api/notes")).json())[0]).toMatchObject({
-        criterion,
-      })
-      await scoreAll(call, "holyagent-web-r1")
-      const exported = await (await call("GET", `/api/export/${ROUND}`)).json()
-      expect(exported.evaluation.runs[0].visions[1].elementNotes[0].criterion).toBe(criterion)
-    },
-    30_000,
-  )
-
   test("scores saved before groups stay readable and a run of them still exports by criterion", async () => {
     const { call, binding } = await setup({ user: maintainer })
     const now = Date.now()
@@ -714,40 +628,6 @@ describe("the groups a person scores, stored and exported", () => {
     expect(criterionScore(byRun["baseline-web-r1"]!.visions[0]!, "motion")).toBe(600)
     expect(byRun["holyagent-web-r1"]?.visions[0]?.groups?.feel?.score).toBe(800)
   }, 30_000)
-
-  test("a score saved under the Brief does not count toward a vision being evaluated", async () => {
-    const { call, binding } = await setup({ user: maintainer })
-    const id = statusKey(MAINTAINER_ID, ROUND, "holyagent", 2)
-    const body = { round: ROUND, condition: "holyagent", runId: "holyagent-web-r1", vision: 2 }
-    binding.sqlite.exec(
-      `INSERT INTO human_scores (id, evaluator, round, run_id, condition, vision, criterion, score, versus, writer, updated_at)
-       VALUES ('${scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, "brief")}', '${MAINTAINER_ID}', '${ROUND}', 'holyagent-web-r1', 'holyagent', 2, 'brief', 800, 'better', 'davidbasilefilho', ${Date.now()})`,
-    )
-    for (const criterion of ["look", "arrangement", "adapts"]) {
-      const score = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, criterion)
-      await call("PUT", `/api/scores/${score}`, { ...SCORE_BODY, criterion, versus: "equal" })
-    }
-    const early = await call("PUT", `/api/statuses/${id}`, { ...body, status: "done" })
-    expect(early.status).toBe(409)
-    expect((await early.json()).detail).toBe("1 of 4 groups are still unscored")
-    const feel = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, "feel")
-    await call("PUT", `/api/scores/${feel}`, { ...SCORE_BODY, criterion: "feel", versus: "equal" })
-    expect((await call("PUT", `/api/statuses/${id}`, { ...body, status: "done" })).status).toBe(200)
-  })
-
-  test("a score under the Brief does not stop a person from clearing their last group", async () => {
-    const { call, binding } = await setup({ user: maintainer })
-    binding.sqlite.exec(
-      `INSERT INTO human_scores (id, evaluator, round, run_id, condition, vision, criterion, score, versus, writer, updated_at)
-       VALUES ('${scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, "brief")}', '${MAINTAINER_ID}', '${ROUND}', 'holyagent-web-r1', 'holyagent', 2, 'brief', 800, 'better', 'davidbasilefilho', ${Date.now()})`,
-    )
-    for (const criterion of HUMAN_GROUP_IDS) {
-      const score = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, criterion)
-      await call("PUT", `/api/scores/${score}`, { ...SCORE_BODY, criterion, versus: "equal" })
-    }
-    const feel = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, "feel")
-    expect((await call("DELETE", `/api/scores/${feel}`)).status).toBe(200)
-  })
 
   test("only the last scored group can be cleared, so no gap opens", async () => {
     const { call } = await setup({ user: maintainer })

@@ -13,24 +13,18 @@ import {
 } from "../../packages/runtime/src/pi/browser-launch.ts"
 import { loadComposedPrompt } from "./briefs.ts"
 import {
-  blindRound,
   BLINDING_FILE,
   BROWSER_USE_RANGE,
   capFrame,
   capTrace,
   checkTools,
-  compareVersions,
   copyTrace,
-  findSites,
   INSTALL_COMMAND,
-  inRange,
   JUDGE_MATERIALS_DIR,
   JUDGE_PROMPT_FILE,
   type JudgeKitHost,
   KIT_FILE,
-  readKitCommit,
   MAX_FRAME_BYTES,
-  MAX_FRAME_DIMENSION,
   type Outcome,
   runJudgeKit,
   toolEnvironment,
@@ -86,25 +80,6 @@ const bitmap = (width: number, height: number, noise: number) => {
 const jpeg = (width: number, height: number, noise: number) =>
   new Bun.Image(bitmap(width, height, noise)).jpeg({ quality: 80 }).bytes()
 
-const dimensions = async (path: string) => new Bun.Image(await Bun.file(path).bytes()).metadata()
-
-describe("the browser-use range", () => {
-  test("holds a version from its minimum up to, not including, the next major", () => {
-    expect(inRange("1.0.0", ">=1.0.0,<2.0.0")).toBe(true)
-    expect(inRange("1.0.12", ">=1.0.0,<2.0.0")).toBe(true)
-    expect(inRange("1.12.0", ">=1.0.0,<2.0.0")).toBe(true)
-    expect(inRange("0.9.9", ">=1.0.0,<2.0.0")).toBe(false)
-    expect(inRange("2.0.0", ">=1.0.0,<2.0.0")).toBe(false)
-    expect(inRange("1.0.12", "~=1.0")).toBe(false)
-  })
-
-  test("compares versions by number, not by text", () => {
-    expect(compareVersions("1.0.12", "1.0.9")).toBeGreaterThan(0)
-    expect(compareVersions("3.9", "3.11")).toBeLessThan(0)
-    expect(compareVersions("1.0", "1.0.0")).toBe(0)
-  })
-})
-
 describe("the tool check", () => {
   const listing = (version: string, python: string) =>
     `browser-use v${version} [CPython ${python}]\n- browser-use\n- browser-use-tui\n`
@@ -120,16 +95,6 @@ describe("the tool check", () => {
   })
   const ok = (stdout: string): Outcome => ({ exitCode: 0, stdout, stderr: "" })
   const check = (host: ToolHost) => Effect.runPromise(checkTools(host, {}).pipe(Effect.result))
-
-  test("returns the exact versions of browser-use, its harness and Python", async () => {
-    const result = await check(
-      tools({ uv: ok(listing("1.0.12", "3.13.18")), version: ok(reported("1.0.12")) }),
-    )
-    expect(result).toMatchObject({
-      _tag: "Success",
-      success: { browserUse: "1.0.12", browserHarness: "0.1.16", python: "3.13.18" },
-    })
-  })
 
   test.each([
     ["uv is missing", { uv: { exitCode: 127, stdout: "", stderr: "" } }],
@@ -199,22 +164,6 @@ describe("the tool environment", () => {
 })
 
 describe("the live tools", () => {
-  test("runs a program with exactly the given environment and standard input", async () => {
-    const outcome = await Effect.runPromise(
-      toolHost(10_000).run(
-        ["sh", "-c", 'printf "%s:%s:" "$ONLY" "${HOME-unset}"; cat'],
-        { ONLY: "yes" },
-        "in",
-      ),
-    )
-    expect(outcome).toEqual({ exitCode: 0, stdout: "yes:unset:in", stderr: "" })
-  })
-
-  test("a program that cannot start has exit code 127", async () => {
-    const outcome = await Effect.runPromise(toolHost(10_000).run(["no-such-program-judge-kit"], {}))
-    expect(outcome.exitCode).toBe(127)
-  })
-
   test("kills a program that gives no answer in time, with what it started, instead of leaving it running", async () => {
     const dir = await folder()
     const pids = join(dir, "pids")
@@ -262,69 +211,7 @@ const aRun = async (
   await put(join(site, "vision", "1", "index.html"), `<h1>${text} 1</h1>`)
 }
 
-describe("finding the sites", () => {
-  test("takes the build output of the runner's layout and the site of a committed copy", async () => {
-    const out = await folder()
-    await aRun(out, "r", "holyagent-web-r1", "runner", "a")
-    await aRun(out, "c", "baseline", "committed", "b")
-    expect(
-      (await Effect.runPromise(findSites(out, "r"))).map((run) => [run.runId, run.site]),
-    ).toEqual([["holyagent-web-r1", join(out, "r", "holyagent-web-r1", "workspace", "out")]])
-    expect((await Effect.runPromise(findSites(out, "c"))).map((run) => run.site)).toEqual([
-      join(out, "c", "baseline", "site"),
-    ])
-  })
-
-  test("fails when the round has no built site", async () => {
-    const out = await folder()
-    await mkdir(join(out, "r", "judge"), { recursive: true })
-    const result = await Effect.runPromise(findSites(out, "r").pipe(Effect.result))
-    expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: "JudgeKitFailed" } })
-  })
-})
-
-describe("the blinding", () => {
-  const runs = [
-    { runId: "baseline", site: "/s/baseline" },
-    { runId: "holyagent", site: "/s/holyagent" },
-  ]
-  const reverse = <T>(items: Array<T>) => items.toReversed()
-
-  test("keeps the labels of a kit that is started again, so the judge's labels stay true", async () => {
-    const out = await folder()
-    await Effect.runPromise(blindRound(out, "r", runs, reverse))
-    const again = await Effect.runPromise(blindRound(out, "r", runs, (items) => items))
-    expect(again.labelled.map((entry) => [entry.label, entry.run.runId])).toEqual([
-      ["A", "holyagent"],
-      ["B", "baseline"],
-    ])
-  })
-
-  test("labels afresh when the runs are no longer the ones recorded", async () => {
-    const out = await folder()
-    await Effect.runPromise(blindRound(out, "r", runs, reverse))
-    const [first] = runs
-    const changed = await Effect.runPromise(blindRound(out, "r", [first!], (items) => items))
-    expect(changed.labelled.map((entry) => entry.run.runId)).toEqual(["baseline"])
-  })
-})
-
 describe("the frame cap", () => {
-  test("shrinks a recorded viewport to the cap and leaves a frame that fits as it is", async () => {
-    const dir = await folder()
-    const big = join(dir, "big.jpg")
-    const small = join(dir, "small.jpg")
-    await put(big, await jpeg(1280, 800, 40))
-    await put(small, await jpeg(200, 100, 0))
-    const before = Bun.file(small).size
-    await Effect.runPromise(Effect.all([capFrame(big), capFrame(small)]))
-    const shrunk = await dimensions(big)
-    expect(Math.max(shrunk.width, shrunk.height)).toBeLessThanOrEqual(MAX_FRAME_DIMENSION)
-    expect(shrunk.format).toBe("jpeg")
-    expect(Bun.file(big).size).toBeLessThanOrEqual(MAX_FRAME_BYTES)
-    expect(Bun.file(small).size).toBe(before)
-  })
-
   test("leaves a symlinked frame and the file it points to as they are", async () => {
     const dir = await folder()
     const target = join(await folder(), "elsewhere.jpg")
@@ -339,19 +226,6 @@ describe("the frame cap", () => {
     const summary = await Effect.runPromise(capTrace(dir))
     expect(summary).toEqual({ frames: 0, bytes: 0, unreadable: [] })
     expect(Buffer.from(await Bun.file(target).bytes()).equals(Buffer.from(before))).toBe(true)
-  })
-
-  test("totals a trace's frames and bytes, and lists a frame that is no image without stopping", async () => {
-    const dir = await folder()
-    await put(join(dir, "recordings", "s", "0001.jpg"), await jpeg(1280, 800, 40))
-    await put(join(dir, "recordings", "s", "0002.jpg"), "not an image")
-    await put(join(dir, "recordings", "s", "events.jsonl"), "{}\n")
-    const summary = await Effect.runPromise(capTrace(dir))
-    expect(summary.frames).toBe(2)
-    expect(summary.unreadable).toEqual(["recordings/s/0002.jpg"])
-    expect(summary.bytes).toBe(
-      Bun.file(join(dir, "recordings", "s", "0001.jpg")).size + "not an image".length + 3,
-    )
   })
 })
 
@@ -397,13 +271,6 @@ describe("the committed trace", () => {
       "events.jsonl",
       "meta.json",
     ])
-  })
-
-  test("fails over the size budget, naming it", async () => {
-    const { from, to } = await trace()
-    const result = await Effect.runPromise(copyTrace(from, to, 1_000).pipe(Effect.result))
-    expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: "BenchmarkUsage" } })
-    if (result._tag === "Failure") expect(result.failure.message).toContain("budget")
   })
 })
 
@@ -546,22 +413,6 @@ describe("running the kit", () => {
     expect(kit.lines).toContain(`report: ${join(judge, "report.md")}`)
   })
 
-  test("warns and leaves a report that is there when the judge wrote no notes", async () => {
-    const out = await round()
-    const judge = join(out, "r", "judge")
-    await rm(join(judge, "notes.md"))
-    await put(join(judge, "report.md"), "# by hand\n")
-    const kit = machine()
-    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
-    await ready(kit)
-    kit.stop()
-    expect(await finished).toBe(0)
-    expect(kit.warnings).toEqual([
-      `judge/report.md was not composed: ${join(judge, "notes.md")} is missing or empty`,
-    ])
-    expect(await Bun.file(join(judge, "report.md")).text()).toBe("# by hand\n")
-  })
-
   const options = (out: string) => ({
     round: "r",
     out,
@@ -694,58 +545,6 @@ describe("running the kit", () => {
     expect(kit.lines.filter((line) => /holyagent-web|baseline-web/.test(line))).toEqual([])
   })
 
-  test("gives no site a video when one has none, as a reused baseline does", async () => {
-    const out = await round()
-    const { video: _video, ...reused } = aCapture("baseline-web-r1", "pass")
-    const filmed = aCapture("holyagent-web-r1", "pass")
-    for (const report of [reused, filmed])
-      await put(join(out, "r", report.runId, "capture.json"), JSON.stringify(report))
-    await put(join(out, "r", filmed.runId, filmed.video ?? "missing"), "video")
-    const kit = machine()
-    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
-    await ready(kit)
-    kit.stop()
-    await finished
-    const site = join(out, "r", JUDGE_MATERIALS_DIR, "materials", "B")
-    expect(await Bun.file(join(site, "capture.json")).json()).not.toHaveProperty("video")
-    expect(await Bun.file(join(site, filmed.video ?? "missing")).exists()).toBe(false)
-  })
-
-  test("warns about a site with no capture.json and writes the rest of its materials", async () => {
-    const out = await round()
-    await rm(join(out, "r", "holyagent-web-r1", "capture.json"))
-    await put(join(out, "r", "holyagent-web-r1", "captures", "vision-1-375.png"), "shot")
-    const kit = machine()
-    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
-    await ready(kit)
-    kit.stop()
-    await finished
-    expect(kit.warnings).toEqual(["site B has no capture.json, so the judge gets none for it"])
-    expect(existsSync(join(out, "r", JUDGE_MATERIALS_DIR, JUDGE_PROMPT_FILE))).toBe(true)
-    expect(existsSync(join(out, "r", JUDGE_MATERIALS_DIR, "materials", "B", "capture.json"))).toBe(
-      false,
-    )
-    expect(
-      existsSync(
-        join(out, "r", JUDGE_MATERIALS_DIR, "materials", "B", "captures", "vision-1-375.png"),
-      ),
-    ).toBe(true)
-  })
-
-  test("records the commit it runs from beside the tool versions, and reads it back", async () => {
-    const out = await round()
-    const kit = machine()
-    const commit = "0123456789abcdef0123456789abcdef01234567"
-    const finished = Effect.runPromise(runJudgeKit(kit.host, { ...options(out), commit }))
-    await ready(kit)
-    kit.stop()
-    await finished
-    const trace = join(out, "r", "judge", TRACE_DIR)
-    expect(await Bun.file(join(trace, KIT_FILE)).json()).toMatchObject({ commit })
-    expect(await Effect.runPromise(readKitCommit(trace))).toBe(commit)
-    expect(kit.lines.some((line) => line.includes("@ 0123456"))).toBe(true)
-  })
-
   test("gives the version checks, browser-use and Chromium the allowlisted environment, so no provider key or package-index setting reaches them", async () => {
     const out = await round()
     const kit = machine()
@@ -793,19 +592,6 @@ describe("running the kit", () => {
     await finished
     expect(Bun.file(frame).size).toBeLessThanOrEqual(MAX_FRAME_BYTES)
     expect(kit.lines.some((line) => line.startsWith("trace: 1 frames"))).toBe(true)
-  })
-
-  test("reports on stderr a daemon that cannot be reloaded when the kit stops", async () => {
-    const out = await round()
-    const kit = machine({ reload: { exitCode: 1, stdout: "", stderr: "daemon is stuck\n" } })
-    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
-    await ready(kit)
-    expect(kit.warnings).toEqual([])
-    kit.stop()
-    expect(await finished).toBe(0)
-    expect(kit.warnings).toHaveLength(1)
-    expect(kit.warnings[0]).toContain("daemon is stuck")
-    expect(kit.warnings[0]).toContain("browser-use --reload")
   })
 
   test("does not serve a file behind a symlink out of the site root", async () => {

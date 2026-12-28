@@ -14,12 +14,12 @@ export const pluginFiles = (version = "1"): Readonly<Record<string, string>> => 
   [`${DIST}/holyagent/scripts/holyagent`]: "#!/bin/sh\nexec bun holyagent.js\n",
   [`${DIST}/holyagent/skills/orchestration/SKILL.md`]:
     "# Orchestration\nDispatch the specialists.\n",
-  [`${DIST}/holyagent/skills/web-design/SKILL.md`]:
-    "# Web design\nAsk the root for a specialist.\n",
+  [`${DIST}/holyagent/skills/gui-design/SKILL.md`]:
+    "# GUI design\nAsk the root for a specialist.\n",
   [`${DIST}/design/.claude-plugin/plugin.json`]: `{"name":"design","version":"${version}"}\n`,
-  [`${DIST}/design/skills/web-design/SKILL.md`]: "# Web design\nLayout, spacing and motion.\n",
+  [`${DIST}/design/skills/gui-design/SKILL.md`]: "# GUI design\nLayout, spacing and motion.\n",
   [`${DIST}/delivery/.claude-plugin/plugin.json`]: `{"name":"delivery","version":"${version}"}\n`,
-  [`${DIST}/delivery/skills/babysit/SKILL.md`]: "# Babysit\nTake a change to merge.\n",
+  [`${DIST}/delivery/skills/delivery/SKILL.md`]: "# Delivery\nTake a change to merge.\n",
 })
 
 /** The files of two small eval cases and their shared fixtures, below the repository root. */

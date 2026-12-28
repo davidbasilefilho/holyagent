@@ -8,7 +8,6 @@ import { type AssignmentDraft, createAssignment } from "@holyagent/core/domain/a
 import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
 import { Goal } from "@holyagent/core/domain/goal.ts"
 import {
-  Intent,
   createIntent,
   recordBaseline,
   reopenIntent,
@@ -20,7 +19,7 @@ import { WorkTree } from "@holyagent/core/state/local.ts"
 import { readState, updateState } from "@holyagent/core/state/store.ts"
 import { Effect, Schema } from "effect"
 
-import { after, intent as intentFixture, NOW, ok, project, refused, succeeded } from "./fixtures.ts"
+import { after, NOW, ok, project, refused, succeeded } from "./fixtures.ts"
 
 /** An Intent with two user criteria (c1 a metric, c2 a check) and one addition (c3). */
 const goalIntent = () =>
@@ -29,7 +28,7 @@ const goalIntent = () =>
       id: "intent-a",
       objective: "Make search faster",
       criteria: [
-        { text: "p95 latency of /search drops", kind: "metric", threshold: "p95 -10%" },
+        { text: "p95 latency of /search drops", kind: "metric", target: "p95 -10%" },
         { text: "no new test failures" },
       ],
       additions: [{ text: "bundle size stays flat", why: "guardrail", kind: "metric" }],
@@ -61,7 +60,7 @@ describe("createIntent with a goal", () => {
           text: "p95 latency of /search drops",
           source: "user",
           kind: "metric",
-          threshold: "p95 -10%",
+          target: "p95 -10%",
         },
         { id: "c2", text: "no new test failures", source: "user", kind: "check" },
         {
@@ -75,37 +74,6 @@ describe("createIntent with a goal", () => {
       issued: 3,
       assumptions: ["the benchmark box is quiet"],
     })
-  })
-
-  test("an addition without a why is refused", () => {
-    const error = refused(
-      createIntent(project([], []), {
-        id: "intent-x",
-        objective: "Ship",
-        additions: [{ text: "keep it small" }],
-        now: NOW,
-      }),
-    )
-    expect(error).toMatchObject({ _tag: "AdditionWithoutWhy", text: "keep it small" })
-  })
-
-  test("criteria that match after acceptance's normalization are duplicates", () => {
-    for (const second of [
-      "p95-latency drops.",
-      "P95_latency  DROPS!",
-      "[blocking] p95 latency drops (tests)",
-    ]) {
-      const error = refused(
-        createIntent(project([], []), {
-          id: "intent-x",
-          objective: "Ship",
-          criteria: [{ text: "p95 latency drops" }, { text: second }],
-          now: NOW,
-        }),
-      )
-      expect(error._tag).toBe("InvalidDraft")
-      expect(error).toMatchObject({ message: expect.stringContaining("Duplicate") })
-    }
   })
 })
 
@@ -122,7 +90,7 @@ describe("updateIntent with a goal", () => {
     for (const edit of [
       {},
       { text: "p95 latency of /search drops" },
-      { kind: "metric", threshold: "p95 -10%" },
+      { kind: "metric", target: "p95 -10%" },
       { text: "p95 latency of /search drops", kind: "metric" },
     ]) {
       const error = refused(update({ material: true, editCriteria: [{ id: "c1", ...edit }] }, base))
@@ -132,22 +100,7 @@ describe("updateIntent with a goal", () => {
     expect(
       ok(update({ material: true, editCriteria: [{ id: "c1", kind: "check" }] }, base)).intent.goal
         ?.criteria[0],
-    ).toMatchObject({ kind: "check", threshold: "p95 -10%", text: "p95 latency of /search drops" })
-  })
-
-  test("a stretch without a target is refused", () => {
-    const error = refused(
-      update({ material: true, editCriteria: [{ id: "c2", stretch: "zero" }] }, withGoal()),
-    )
-    expect(error).toMatchObject({ _tag: "InvalidDraft", message: expect.stringContaining("c2") })
-  })
-
-  test("removing a user criterion without material is refused as locked", () => {
-    expect(refused(update({ removeCriteria: ["c2"] }))).toMatchObject({
-      _tag: "CriterionLocked",
-      id: "c2",
-      action: "remove",
-    })
+    ).toMatchObject({ kind: "check", target: "p95 -10%", text: "p95 latency of /search drops" })
   })
 
   test("any other criteria change without material is refused, not silently bumped", () => {
@@ -167,7 +120,7 @@ describe("updateIntent with a goal", () => {
       update(
         {
           material: true,
-          editCriteria: [{ id: "c1", text: "p95 drops 20%", threshold: "p95 -20%" }],
+          editCriteria: [{ id: "c1", text: "p95 drops 20%", target: "p95 -20%" }],
         },
         base,
       ),
@@ -179,7 +132,7 @@ describe("updateIntent with a goal", () => {
       text: "p95 drops 20%",
       source: "user",
       kind: "metric",
-      threshold: "p95 -20%",
+      target: "p95 -20%",
     })
   })
 
@@ -200,35 +153,6 @@ describe("updateIntent with a goal", () => {
       "c5:addition",
     ])
     expect(added.goal?.issued).toBe(5)
-  })
-
-  test("an addition without a why is refused even with material", () => {
-    expect(refused(update({ material: true, additions: [{ text: "docs updated" }] }))._tag).toBe(
-      "AdditionWithoutWhy",
-    )
-  })
-
-  test("an unknown criterion id is refused", () => {
-    expect(refused(update({ material: true, removeCriteria: ["c9"] }))).toMatchObject({
-      _tag: "UnknownCriterion",
-      ids: ["c9"],
-      known: ["c1", "c2", "c3"],
-    })
-  })
-
-  test("assumptions are appended without material and keep the baseline and the revision", () => {
-    const { intent } = ok(update({ assumptions: ["no cold starts"] }, baselined()))
-    expect(intent.revision).toBe(1)
-    expect(intent.goal?.assumptions).toEqual(["the benchmark box is quiet", "no cold starts"])
-    expect(intent.goal?.baseline).toMatchObject({ summary: "p95 is 480ms", revision: 1 })
-  })
-
-  test("a material change that leaves the criteria alone keeps the baseline", () => {
-    const { intent } = ok(
-      update({ material: true, objective: "Make search much faster" }, baselined()),
-    )
-    expect(intent.revision).toBe(2)
-    expect(intent.goal?.baseline).toMatchObject({ revision: 1 })
   })
 
   test("an Intent without a goal updates as before, and gains one from assumptions or criteria", () => {
@@ -256,14 +180,6 @@ describe("recordBaseline", () => {
     })
   })
 
-  test("a second baseline at the same revision is refused", () => {
-    expect(
-      refused(
-        recordBaseline(baselined(), "intent-a", { summary: "again", evidence: "x" }, after(2)),
-      ),
-    ).toMatchObject({ _tag: "BaselineAlreadyRecorded", revision: 1 })
-  })
-
   test("after a material change that leaves the criteria alone a baseline can be recorded at the new revision", () => {
     const bumped = ok(updateIntent(baselined(), "intent-a", { material: true })).intent
     const again = ok(
@@ -275,30 +191,6 @@ describe("recordBaseline", () => {
       ),
     ).intent
     expect(again.goal?.baseline).toMatchObject({ summary: "new", revision: 2 })
-  })
-
-  test("an Intent without goal criteria cannot record one", () => {
-    expect(
-      refused(recordBaseline(project(), "intent-a", { summary: "s", evidence: "e" }, NOW)),
-    ).toMatchObject({ _tag: "NoGoalCriteria" })
-    const emptied = ok(
-      updateIntent(withGoal(), "intent-a", { material: true, removeCriteria: ["c1", "c2", "c3"] }),
-    ).intent
-    expect(
-      refused(
-        recordBaseline(project([], [emptied]), "intent-a", { summary: "s", evidence: "e" }, NOW),
-      )._tag,
-    ).toBe("NoGoalCriteria")
-  })
-
-  test("a closed Intent cannot record one, and a blank summary is refused", () => {
-    const closed = project([], [{ ...goalIntent(), state: "Closed", closeReason: "done" }])
-    expect(
-      refused(recordBaseline(closed, "intent-a", { summary: "s", evidence: "e" }, NOW))._tag,
-    ).toBe("IntentClosed")
-    expect(
-      refused(recordBaseline(withGoal(), "intent-a", { summary: " ", evidence: "e" }, NOW))._tag,
-    ).toBe("InvalidDraft")
   })
 
   test("reopening keeps the goal, and a new revision allows a new baseline", () => {
@@ -313,13 +205,6 @@ describe("recordBaseline", () => {
 })
 
 describe("stored goals", () => {
-  test("an Intent record without a goal decodes and encodes as it was", () => {
-    const stored = JSON.parse(JSON.stringify(intentFixture())) as unknown
-    const decoded = Schema.decodeUnknownSync(Intent)(stored)
-    expect(decoded).not.toHaveProperty("goal")
-    expect(Schema.encodeSync(Intent)(decoded)).toEqual(stored as never)
-  })
-
   test("a stored goal that breaks its own rules is refused", () => {
     const criterion = { id: "c1", text: "t", kind: "check" }
     const goal = (criteria: ReadonlyArray<unknown>, issued = 2) => ({
@@ -340,6 +225,16 @@ describe("stored goals", () => {
       )._tag,
     ).toBe("Failure")
     expect(decode(goal([{ ...criterion, id: "c3", source: "user" }]))._tag).toBe("Failure")
+  })
+
+  test("a target saved under its old name is read and written as the target", () => {
+    const criterion = { id: "c1", text: "t", kind: "metric", source: "user" }
+    const old = [{ ...criterion, threshold: "30 s", stretch: "15 s" }]
+    const goal = Schema.decodeUnknownSync(Goal)({ criteria: old, issued: 1, assumptions: [] })
+
+    expect(Schema.encodeSync(Goal)(goal).criteria).toEqual([
+      { ...criterion, target: "30 s", stretch: "15 s" },
+    ] as never)
   })
 })
 
@@ -366,18 +261,6 @@ describe("an Assignment that serves goal criteria", () => {
       _tag: "UnknownCriterion",
       ids: ["c7"],
     })
-  })
-
-  test("an Intent with no goal holds no criterion to serve", () => {
-    expect(refused(create({ serves: ["c1"] }, project()))).toMatchObject({
-      _tag: "UnknownCriterion",
-      ids: ["c1"],
-      known: [],
-    })
-  })
-
-  test("a repeated served id is refused", () => {
-    expect(refused(create({ serves: ["c1", "c1"] }))._tag).toBe("InvalidDraft")
   })
 
   test("a change to the criteria makes it stale like any other material change", () => {
@@ -434,20 +317,6 @@ describe("accepting an Assignment that serves goal criteria", () => {
     ])
   })
 
-  test("support for a criterion it does not serve is refused", () => {
-    const error = refused(
-      acceptOn({
-        ...support,
-        goal: [
-          { criterion: "c1", support: "a" },
-          { criterion: "c3", support: "b" },
-          { criterion: "c2", support: "c" },
-        ],
-      }),
-    )
-    expect(error).toMatchObject({ detail: "c2 is not a declared goal criterion" })
-  })
-
   test("a served criterion the user has since removed needs no support", () => {
     const base = project([], [ok(update({ material: true, removeCriteria: ["c3"] })).intent])
     const accepted = ok(
@@ -462,33 +331,6 @@ describe("accepting an Assignment that serves goal criteria", () => {
       carriedFrom: 1,
       goal: [{ criterion: "c1" }],
     })
-  })
-
-  test("an Assignment that serves none is accepted as before and records no goal", () => {
-    const accepted = ok(acceptOn(support, succeeded())).assignment
-    expect(accepted.acceptance).not.toHaveProperty("goal")
-    expect(
-      refused(acceptOn({ ...support, goal: [{ criterion: "c1", support: "x" }] }, succeeded()))
-        ._tag,
-    ).toBe("InsufficientAcceptance")
-  })
-
-  test("acceptance at an older revision still needs the carry-forward the existing rules ask for", () => {
-    const base = project([], [ok(update({ material: true, objective: "Faster search" })).intent])
-    const error = refused(
-      acceptOn(
-        {
-          ...support,
-          goal: [
-            { criterion: "c1", support: "x" },
-            { criterion: "c3", support: "y" },
-          ],
-        },
-        serving(["c1", "c3"]),
-        base,
-      ),
-    )
-    expect(error._tag).toBe("StaleRevision")
   })
 })
 

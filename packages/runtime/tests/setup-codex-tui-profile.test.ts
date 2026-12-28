@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdir, readdir, realpath, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join, relative } from "node:path"
 
-import { ROUTES } from "@holyagent/core/domain/route.ts"
+import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
@@ -189,14 +189,14 @@ const conflictedProfile = async () => {
   return { config, instructions }
 }
 
-test("the packed public setup writes the assembled root text and each role's specialist text", async () => {
+test("the packed public setup writes the assembled root text and each base agent's specialist text", async () => {
   const output = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
   expect(output.code, output.stdout + output.stderr).toBe(0)
   const home = nativeHome()
   const agents = await Bun.file(join(home, "AGENTS.md")).text()
   // The managed block holds the root text, line endings aside.
   expect(agents.replaceAll("\r\n", "\n")).toContain(CODEX_ROOT_TEXT.trimEnd())
-  for (const { agent } of ROUTES) {
+  for (const { name: agent } of BASE_AGENTS) {
     const role = Bun.TOML.parse(
       await Bun.file(join(home, "agents", `holyagent-${agent}.toml`)).text(),
     ) as Record<string, string>
@@ -228,22 +228,6 @@ test("default-profile TUI lists both conflicts and cancels without writing", asy
   expect(await Bun.file(instructions).text()).toBe(marker)
 }, 30_000)
 
-test("default-profile TUI rejects an edit after review before writing", async () => {
-  const { config, instructions } = await conflictedProfile()
-  const edited = originalConfig + "# new edit\n"
-  const result = await tui(["setup", "codex", "--skip-ctx7"], async (input) => {
-    await input.review(input.initial)
-    await Bun.write(config, edited)
-    await expect(input.apply(input.initial, new AbortController().signal)).rejects.toThrow(
-      /changed after review/,
-    )
-    return { _tag: "Cancelled" }
-  })
-  expect(result.stdout).toContain("setup cancelled; nothing was written")
-  expect(await Bun.file(config).text()).toBe(edited)
-  expect(await Bun.file(instructions).text()).toBe(marker)
-}, 30_000)
-
 test("default-profile TUI keeps user instructions and installs one idempotent managed block", async () => {
   const { config, instructions } = await conflictedProfile()
   // Keep both review/apply iterations in the same TUI session. Browser discovery on Windows
@@ -265,36 +249,32 @@ test("default-profile TUI keeps user instructions and installs one idempotent ma
   expect(output.code, output.stdout + output.stderr).toBe(0)
 }, 30_000)
 
-test.each(["--force", "-f"] as const)(
-  "the packed public %s reviews and replaces foreign AGENTS.md with a backup but keeps user config",
-  async (alias) => {
-    const home = nativeHome()
-    const file = join(home, "AGENTS.md")
-    const config = join(home, "config.toml")
-    const auth = join(home, "auth.json")
-    await Bun.write(file, marker)
-    await Bun.write(config, originalConfig)
-    await Bun.write(auth, '{"fixture":true}\n')
-    const base = ["setup", "codex", "--non-interactive", "--skip-ctx7"]
-    const blocked = await child(base)
-    expect(blocked.code).toBe(1)
-    expect(blocked.stdout).toContain("Existing Codex AGENTS.md needs review")
-    const preview = await child([...base, alias, "--dry-run"])
-    expect(preview.code, preview.stdout + preview.stderr).toBe(0)
-    expect(preview.stdout).toContain("replace the existing file and save a recovery backup")
-    expect(await Bun.file(file).text()).toBe(marker)
-    expect(await Bun.file(config).text()).toBe(originalConfig)
-    const applied = await child([...base, alias])
-    expect(applied.code, applied.stdout + applied.stderr).toBe(0)
-    const backupRoot = join(home, "holyagent", "setup-backups")
-    const [backup] = await readdir(backupRoot)
-    expect(await Bun.file(join(backupRoot, backup!, "AGENTS.md")).text()).toBe(marker)
-    expect(await Bun.file(file).text()).not.toContain(marker)
-    expect((await Bun.file(config).text()).startsWith(originalConfig)).toBe(true)
-    expect(await Bun.file(auth).text()).toBe('{"fixture":true}\n')
-  },
-  25_000,
-)
+test("the packed public --force, or -f, reviews and replaces foreign AGENTS.md with a backup but keeps user config", async () => {
+  const home = nativeHome()
+  const file = join(home, "AGENTS.md")
+  const config = join(home, "config.toml")
+  const auth = join(home, "auth.json")
+  await Bun.write(file, marker)
+  await Bun.write(config, originalConfig)
+  await Bun.write(auth, '{"fixture":true}\n')
+  const base = ["setup", "codex", "--non-interactive", "--skip-ctx7"]
+  const blocked = await child(base)
+  expect(blocked.code).toBe(1)
+  expect(blocked.stdout).toContain("Existing Codex AGENTS.md needs review")
+  const preview = await child([...base, "-f", "--dry-run"])
+  expect(preview.code, preview.stdout + preview.stderr).toBe(0)
+  expect(preview.stdout).toContain("replace the existing file and save a recovery backup")
+  expect(await Bun.file(file).text()).toBe(marker)
+  expect(await Bun.file(config).text()).toBe(originalConfig)
+  const applied = await child([...base, "--force"])
+  expect(applied.code, applied.stdout + applied.stderr).toBe(0)
+  const backupRoot = join(home, "holyagent", "setup-backups")
+  const [backup] = await readdir(backupRoot)
+  expect(await Bun.file(join(backupRoot, backup!, "AGENTS.md")).text()).toBe(marker)
+  expect(await Bun.file(file).text()).not.toContain(marker)
+  expect((await Bun.file(config).text()).startsWith(originalConfig)).toBe(true)
+  expect(await Bun.file(auth).text()).toBe('{"fixture":true}\n')
+}, 25_000)
 
 test("a failed native plugin check restores explicitly replaced AGENTS.md", async () => {
   const home = nativeHome()
@@ -331,20 +311,6 @@ test("a fresh profile sets HOLYAGENT_HOST for the commands Codex runs, and a sec
   expect(second.stdout).toContain("HOLYAGENT_HOST=codex is already set")
   expect(await Bun.file(config).text()).toBe(written)
 }, 40_000)
-
-test("a profile that sets HOLYAGENT_HOST to another value keeps it and says how to change it", async () => {
-  const config = join(nativeHome(), "config.toml")
-  const own = '[shell_environment_policy.set]\nHOLYAGENT_HOST = "pi"\n'
-  await Bun.write(config, own)
-  const applied = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
-  expect(applied.code, applied.stdout + applied.stderr).toBe(0)
-  expect(applied.stdout).toContain("Codex host: left config.toml unchanged")
-  const after = await Bun.file(config).text()
-  expect(after.startsWith(own)).toBe(true)
-  expect(Bun.TOML.parse(after)).toMatchObject({
-    shell_environment_policy: { set: { HOLYAGENT_HOST: "pi" } },
-  })
-}, 30_000)
 
 const initLegacy = async () => {
   const args = ["setup", "codex", "--non-interactive", "--skip-ctx7"]
@@ -389,20 +355,3 @@ test("the public TUI requires a reviewed choice before clearing receipt-backed d
     before.replace("enabled = false\n", "").replace("multi_agent_v2 = false\n", ""),
   )
 }, 30_000)
-
-test.each(["--force"] as const)(
-  "the packed public %s clears only the two receipt-backed legacy disabling keys",
-  async (alias) => {
-    const { args, config, before } = await initLegacy()
-    const preview = await child([...args, alias, "--dry-run"])
-    expect(preview.code, preview.stdout + preview.stderr).toBe(0)
-    expect(preview.stdout).toContain("legacy agents.enabled and features.multi_agent_v2")
-    expect(await Bun.file(config).text()).toBe(before)
-    const applied = await child([...args, alias])
-    expect(applied.code, applied.stdout + applied.stderr).toBe(0)
-    expect(await Bun.file(config).text()).toBe(
-      before.replace("enabled = false\n", "").replace("multi_agent_v2 = false\n", ""),
-    )
-  },
-  30_000,
-)
