@@ -91,7 +91,7 @@ jobs:
           name: npm-package
           path: packages
       - name: Tag and release
-        uses: davidbasilefilho/worker-app/release@fde45190a9b501d9d9c4b93f72043a6f34bb846d # v0.3.0
+        uses: davidbasilefilho/worker-app/release@d93c709c85a51aaa2c7e553561dde891285b982e # v0.4.1
         with:
           version: ${{ needs.publish.outputs.version }}
           tag-prefix: holyagent-
