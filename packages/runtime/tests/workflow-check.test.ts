@@ -14,22 +14,6 @@ const refusal = (...lines: ReadonlyArray<string>) =>
 /** The refusal of a script as it stands. */
 const refusalOf = (script: string) => Effect.runPromise(workflowRefusal(script))
 
-test("both Pi workflow instruction examples pass the literal specialist validator", async () => {
-  for (const family of ["gpt-6", "gpt-6.2", "kimi-k3.1", "glm-5.4", "minimax-m4"]) {
-    // The workflow example lives in the orchestration skill's workflow reference.
-    const text = await Bun.file(
-      `packages/runtime/src/instructions/${family}/skills/orchestration/references/workflow-scripts.md`,
-    ).text()
-    const script = /```js\n([\s\S]*?)\n```/.exec(text)?.[1]
-    expect(script).toBeDefined()
-    expect(
-      await Effect.runPromise(
-        workflowRefusal(script ?? "", new Set(["default-writer", "default-reader"]), "pi"),
-      ),
-    ).toBeUndefined()
-  }
-})
-
 describe("the workflow check knows the Claude base agents and the old role names that alias them", () => {
   const named = (name: string) =>
     refusalOf(`${META}\nawait agent('p', { agentType: '${name}', effort: 'high' })`)

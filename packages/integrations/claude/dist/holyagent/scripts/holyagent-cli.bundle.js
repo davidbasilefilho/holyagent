@@ -48,7 +48,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/1w7hkdrj.js";
+} from "./chunks/670z0je0.js";
 import {
   Text,
   Revision,
@@ -201,7 +201,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/2nrsbcps.js";
+} from "./chunks/bj71yk88.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -213,10 +213,10 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/1t8gfr2g.js";
+} from "./chunks/beg3cbtr.js";
 import {
   providerEnv
-} from "./chunks/7sj1szht.js";
+} from "./chunks/4mvbspe3.js";
 import {
   isSemver,
   readJson2,
@@ -228,7 +228,7 @@ import {
 } from "./chunks/5zrpadf7.js";
 import {
   detectForm
-} from "./chunks/9qj31h88.js";
+} from "./chunks/6ta4h76e.js";
 import"./chunks/efj2xzqa.js";
 import {
   Usage
@@ -244,12 +244,12 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/e8m09js7.js";
-import"./chunks/gjgejx25.js";
+} from "./chunks/035753hh.js";
+import"./chunks/8fcw7scf.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/j42jnbt1.js";
+} from "./chunks/mwme6xfc.js";
 import"./chunks/w8cysp3n.js";
 import {
   savedRemoteProblem,
@@ -262,7 +262,7 @@ import"./chunks/0ztr2vts.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/n6b7yh3s.js";
+} from "./chunks/fdj127jw.js";
 import {
   shellLive
 } from "./chunks/g86eyxd6.js";
@@ -1365,33 +1365,22 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join as join2 } from "path";
 
-var t3_code_default = "## In T3 Code\n\n{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Before you draw one, load the `t3code-design` skill, which holds what makes it show the answer instead of laying out text in boxes. The text gives the conclusion and what the visual leaves out, without repeating it.\n- **Questions that come while you work.** {{answerNow}}\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.\n- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. What another session and you settle between you, such as whose turn the machine is, stays between you: tell the user what changes for them or needs them. A subject that another thread owns and still works on stays that thread's: send it what you found, and neither do that work nor propose it to the user in its place. Keep the sidebar to what is live: with `t3_thread_organize`, settle a thread whose work is over and snooze one whose work you paused, and release it when it goes on. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
+var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nAn answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).\n\nUse `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line, so keep any context a question depends on inside the question tool itself or send it via `send_to_user` first (on Codex, a normal message reaches the person intact).\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nTo wait on checks, call `watch_pull_request` and end your turn\u2014never poll or sleep\u2014and call `unwatch_pull_request` before handing back. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` leaving `mode` out so it follows the person's T3 Code setting (steer or queue); if the target thread is waiting on a question and refuses with `thread_not_sendable`, treat queueing (`mode: \"queue\"`) as a last resort rather than a routine choice\u2014it leaves the message unread behind a whole turn, and `t3_queue` with `promote_to_steer` delivers it as soon as the thread runs again.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`\u2014never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
 
-var CODEX_T3_WORDS = {
-  scope: "This session is a T3 Code thread.",
-  answerNow: "Answer one you can answer as soon as you read it, in full in a message before your next call, and go on. When it needs a check, say so the same way and answer once you have it.",
-  beforeQuestion: "Put what the question depends on (a draft, a plan, a finding) in full in the same message, above the question, or send it before you call `request_user_input`.",
-  recorded: "Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call."
-};
-var AGY_T3_WORDS = {
-  scope: "This session is a T3 Code thread.",
-  answerNow: "Answer one you can answer as soon as you read it, in full with `send_to_user`, and go on. When it needs a check, say so the same way and send the answer once you have it. What you sent there needs no repeat in the final message.",
-  beforeQuestion: "Send what the question depends on (a draft, a plan, a finding) in full with `send_to_user`, then ask with `ask_question`. Text before a tool call may reach the user as one line.",
-  recorded: "Bind each to its Assignment with `holyagent-cli assignment record <id> --agent <childThreadId>`, from the result of the call."
-};
-var t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, name) => {
-  if (!Object.hasOwn(words, name))
-    throw new Error(`t3-code.md: no word for {{${name}}}`);
-  return words[name];
-});
-var PI_RULES = ["Visuals", "Rendered checks"];
-var PI_T3_RULES = [
-  "## In T3 Code",
-  "This session is a T3 Code thread. Of T3 Code's tools you have the ones that show something: its visuals, the browser the user shares and the devices. The rest are off, so do that work the way HolyAgent's other rules say.",
-  t3_code_default.trim().split(`
-`).filter((line) => PI_RULES.some((name) => line.startsWith(`- **${name}.**`))).join(`
-`)
-].join(`
+var T3_RULES = t3_code_default.trim();
+var PI_PARTS = [
+  "# T3 Code",
+  "You are working inside",
+  "## Visuals",
+  "An answer normally",
+  "- **Browser and devices**"
+];
+var PI_T3_RULES = PI_PARTS.map((opening) => {
+  const part = T3_RULES.split(/\n+/).find((line) => line.startsWith(opening));
+  if (part === undefined)
+    throw new Error(`t3-code.md: no part opens with "${opening}"`);
+  return part;
+}).join(`
 
 `);
 
@@ -1412,8 +1401,7 @@ var takeThreadTask = (env, message) => {
   return thread === undefined || task === undefined ? succeed3(undefined) : recordThreadTask(thread, task).pipe(ignore, as(task));
 };
 var agentFile = (folder, { agent }) => join(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
-var CONDUCT = "The root and the user both read your last message, which is your report. The user can also write here: do what they ask, and say in the report what it changed.";
-var agySpecialistLead = (task) => `Another conversation, the HolyAgent root, opened this one to work as its specialist ${task.agent} on ${task.assignmentId}. These are your rules. ${CONDUCT}`;
+var specialistLead = (task, folder) => `You are a specialist on \`${task.assignmentId}\`, not the root. Follow \`${agentFile(folder, task)}\` and make your final message the plain-text report.`;
 var threadDenial = (env, tool) => tool === undefined ? succeed3(undefined) : threadTask(env).pipe(map3((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
 
 var AgyPayload = Struct({
@@ -1430,7 +1418,7 @@ var AgyPayload = Struct({
 var readPayload = stdin.pipe(flatMap(decodeUnknownEffect(fromJsonString(AgyPayload))), orElseSucceed(() => ({})));
 var isSubagent = ({ conversationId, rootConversationId }) => rootConversationId !== undefined && rootConversationId !== conversationId;
 var rootFile = (folder) => join2(folder, "agents", "holyagent.md");
-var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules and is longer than one call returns: read on from the line where the first call stopped until you have the whole file, and follow it in place of this line.`;
+var takeover = (folder) => `Read \`${rootFile(folder)}\` in full before acting; those are your root instructions.`;
 var messages = (text) => text.split(/\n+(?=## )/).reduce((parts, section) => {
   const joined = [...parts.slice(-1), section].join(`
 
@@ -1443,20 +1431,17 @@ var agySessionContext = (env, payload = {}, rules, task) => {
   const folder = env["PLUGIN_ROOT"] || undefined;
   if (!inT3Thread("agy", env))
     return folder === undefined ? [] : [takeover(folder)];
-  if (task !== undefined && rules !== undefined)
-    return messages(`${agySpecialistLead(task)}
+  if (task !== undefined && folder !== undefined && rules !== undefined)
+    return messages(`${specialistLead(task, folder)}
 
 ${rules}`);
-  const t3 = t3Rules(AGY_T3_WORDS);
   if (rules !== undefined)
-    return messages(`You are the HolyAgent root in this conversation. These are your rules.
+    return messages(`${rules}
 
-${t3}
+${T3_RULES}`);
+  return folder === undefined ? [T3_RULES] : [`${takeover(folder)}
 
-${rules}`);
-  return folder === undefined ? [t3] : [`${takeover(folder)}
-
-${t3}`];
+${T3_RULES}`];
 };
 var readRules = (file) => file === undefined ? succeed3(undefined) : tryPromise(() => readFile(file, "utf8")).pipe(map3((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed(() => {
   return;
@@ -1547,13 +1532,13 @@ var removeNote = (env, id) => {
   return io(path, () => rm(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 };
 
-var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
+var STATE_MODE_NOTICE = "State mode is unset. Open `state-mode` before creating an Intent.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
 var createStateModeNotice = (context) => gen(function* () {
   if (!(yield* stateModeUnset(context.cwd, context.env)))
     return;
   const only = yield* list2(context, {}).pipe(map3((found) => found.intents.length <= 1), orElseSucceed(() => false));
-  return only ? CREATE_STATE_MODE_NOTICE : undefined;
+  return only ? STATE_MODE_NOTICE : undefined;
 });
 
 class CatalogUnavailable extends TaggedError("CatalogUnavailable") {
@@ -1639,36 +1624,7 @@ description: First-pass code review of a committed range, each finding traced to
 argument-hint: "[<start>...<head>]"
 ---
 
-First pass: code-review.
-
-You are the first pass of a code review. Find defects in the committed range and prove each one. The review is read-only: write no comments and no fixes, and change no file, branch or index.
-
-Range: \${@:-the refs the Assignment below names}. A range is two refs joined by \`...\`, such as \`main...my-branch\`: the target of the pull request and the head, or for a re-review the reviewed commit and the repaired one. Review that range and no other, and leave the uncommitted changes of the shared tree out. If no Assignment follows and the range names no refs, ask which range to review and stop. If a ref does not resolve, say which one and stop. A guessed range reviews the wrong code.
-
-Steps:
-
-1. Read the whole diff of the range with \`git diff\`, quoting the ref names for the shell.
-2. Read the code around each change: the callers, the callees and the tests that cover it. A change is judged in its context, not alone.
-3. List candidate defects the change introduces or exposes. Look at wrong results, regressions of existing behavior, unhandled error and failure paths, empty, null and boundary input, ordering and concurrency, leaked resources, broken compatibility of an interface or stored data, and tests that cannot fail.
-4. Trace each candidate to a realistic failure: the input or state, the path through the code, and the wrong result a user or caller sees. Drop a candidate you cannot trace to one.
-5. Label each remaining finding.
-   - blocker: a realistic failure in normal use, data loss, or a break of existing behavior.
-   - optional: a real but unlikely or minor failure.
-
-Your findings are working input to the next step, not a final report: a reviewer role that runs this prompt verifies each one, then reviews on its own and reports. When you run it alone, the list is the result.
-
-List one entry per finding:
-
-- the file, the line and the symbol;
-- the failure, in one or two sentences, as input, path and result;
-- the label;
-- how you know: what you read, or the command you ran and its result.
-
-Example entry:
-
-- \`src/cart.ts:42\`, \`total\`: an empty cart divides by \`items.length\`, so \`checkout\` shows "NaN" as the price. blocker. Read \`total\` and its caller \`checkout\`; \`bun test cart\` with an empty cart fails.
-
-Then list what you checked and found sound, in one line. With no finding, say "No findings" and what the review covered. Leave style, naming and taste out.
+Review the changes in \${@:-the refs the Assignment below names} in read-only mode; your findings go to another reviewer who will verify each one. If the range or its diff cannot be read, report that plainly instead of guessing. Separate confirmed defects from suspicions, giving each finding its file, line, concrete failure scenario, and severity. Never modify files, run an attack on a live system, or repeat any secret you encounter.
 `;
 
 var security_review_default = `---
@@ -1676,36 +1632,7 @@ description: First-pass security review of a committed range, tracing sources to
 argument-hint: "[<start>...<head>]"
 ---
 
-First pass: security-review.
-
-You are the first pass of a security review. Find vulnerabilities the committed range introduces or worsens, and separate the ones you validated from the ones you only suspect. The review is read-only: change no file, branch or index, write no comments and no fixes, run no exploit against a live system, and keep every secret you meet out of the report.
-
-Range: \${@:-the refs the Assignment below names}. A range is two refs joined by \`...\`, such as \`main...my-branch\`: the target of the pull request and the head, or for a re-review the reviewed commit and the repaired one. Review that range and no other. Take its diff from \`git diff\` when you have a shell, otherwise from the diff file the Assignment names. If no Assignment follows and the range names no refs, ask which range to review and stop. If a ref does not resolve or neither source gives you the diff, say so and stop. A guessed range reviews the wrong code.
-
-Steps:
-
-1. Read the whole diff, then list the trust boundaries it touches: where data enters (requests, files, environment, arguments, stored data, output of tools and models) and what privilege the code runs with.
-2. For each source, follow the data to every sink it reaches: a shell or process call, a query, a file path, a deserializer, rendered output, an outgoing request, an authentication or authorization decision, a secret store or log, a cryptographic call.
-3. Read each check on the path. A check counts only if it covers this source and this sink.
-4. Validate. A finding is validated when you read the whole path, the attacker controls the source, and their precondition can hold. It is suspected when one link of the path is unread or depends on something you could not see.
-5. Rate each finding by impact, given the precondition: critical, high, medium or low. Name the precondition the attacker needs.
-6. Label each finding. A validated finding the range introduced or worsened is a blocker; a suspected one is optional.
-
-Your findings are working input to the next step, not a final report: a reviewer role that runs this prompt verifies each one and reports. When you run it alone, the list is the result.
-
-List one entry per finding:
-
-- the source, the sink and the path between them, with files and lines;
-- the precondition;
-- the impact rating;
-- validated or suspected, with what is missing for a suspicion;
-- the label.
-
-Example entry:
-
-- Source \`GET /files?name=\` in \`src/routes/files.ts:18\`; sink \`readFile\` in \`src/files.ts:31\`; \`name\` is joined to the upload root with no check for \`..\`. Precondition: any signed-in user. Impact: high, reads any file the service can read. Validated: read the whole path, and no check covers \`name\`. blocker.
-
-Then list what you checked and found sound, in one line. With no finding, say "No findings" and what the review covered.
+Perform a read-only security review of \${@:-the refs the Assignment below names}, tracing untrusted data from where it enters to where it can do harm; your findings go to another reviewer who will verify each one. If the range or its diff cannot be read, report that plainly instead of guessing. Separate confirmed vulnerabilities from suspicions, giving each finding its file, line, concrete failure or exploit scenario, and severity. Never run an attack on a live system, and never repeat any secret you encounter.
 `;
 
 var FRONTMATTER = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/;
@@ -1776,8 +1703,7 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen(function* () 
   const branch = yield* returnBranch(start);
   if (current === branch)
     return;
-  const moved = current === undefined ? "is on a detached HEAD" : "moved off the branch it started on";
-  return `The primary checkout of this cloud session ${moved}, so the session panel shows its diff against the assigned branch as a stray change and offers a PR for it. Return it with \`git switch ${branch}\`, and do work and review checkouts in a git worktree.`;
+  return `Primary checkout moved off ${branch}; return it there and use a linked worktree for work.`;
 }).pipe(provide(call.vcs)) : succeed3(undefined);
 
 var USAGES = {
@@ -2124,7 +2050,7 @@ var coreCommand = (name) => (call) => gen(function* () {
       const notice = yield* cloudCheckoutNotice(call);
       const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip });
       const shown = notice === undefined ? view : { ...view, notice };
-      return host === "codex" && inT3Thread(host, call.env) ? new WithTrailer(shown, "rules", t3Rules(CODEX_T3_WORDS)) : shown;
+      return host === "codex" && inT3Thread(host, call.env) ? new WithTrailer(shown, "rules", T3_RULES) : shown;
     }
     case "reconcile": {
       const project = yield* reconcileSnapshot(context, {});
@@ -2890,7 +2816,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/q4kk0jwy.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/263gyeyt.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2913,7 +2839,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/y27rtbcw.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/dg3yb0ef.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4737,7 +4663,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/evq3eb4v.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/tn4h5n5m.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5453,10 +5379,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/vdvc30e8.js")),
+  promise(() => import("./chunks/31d297mw.js")),
   promise(() => import("./chunks/b9jt7czg.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/xbc8hw4s.js"));
+var meterModule = () => promise(() => import("./chunks/a0f0hf5x.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

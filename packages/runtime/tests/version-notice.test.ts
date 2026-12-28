@@ -6,12 +6,7 @@ import { join } from "node:path"
 import { readStartedVersion, recordStartedVersion } from "@holyagent/core/state/delivery.ts"
 import { Effect } from "effect"
 
-import {
-  compareVersions,
-  installedPackageVersion,
-  isVersion,
-  versionChangeNotice,
-} from "../src/hooks/version-notice.ts"
+import { compareVersions, installedPackageVersion, isVersion } from "../src/hooks/version-notice.ts"
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect)
 
@@ -80,17 +75,6 @@ describe("installedPackageVersion", () => {
   test("reads the version of the HolyAgent package, whatever else the file holds", async () => {
     await write(JSON.stringify({ name: "holyagent", version: "0.6.0", pi: { extensions: [] } }))
     expect(await run(installedPackageVersion(folder))).toBe("0.6.0")
-  })
-})
-
-describe("versionChangeNotice", () => {
-  test("names both versions, says the session keeps the old instructions and that a restart loads the new", () => {
-    const text = versionChangeNotice("0.5.0", "0.6.0")
-    expect(text).toContain("0.5.0")
-    expect(text).toContain("0.6.0 is installed")
-    expect(text).toContain("still follows the 0.5.0 instructions")
-    expect(text).toContain("restart it to load 0.6.0")
-    expect(text).not.toContain("\n")
   })
 })
 

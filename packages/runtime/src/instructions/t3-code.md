@@ -1,14 +1,30 @@
-## In T3 Code
+# T3 Code
 
-{{scope}} The user follows and steers the work from this thread, so do through T3 Code whatever it can do, running another agent included: what you start from the terminal instead is out of their sight and reach. T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.
+You are working inside a T3 Code thread.
 
-- **Visuals.** Most things are understood sooner by seeing them than by reading about them, and here you can show them: a visual is an HTML page that appears inside the thread, drawn or interactive. An answer or a closing report normally comes with one: check it with `html_preview`, then show it with `html_render`. A Markdown table does not take its place. Only what is already clear in a line or two, a draft and code go without. Before you draw one, load the `t3code-design` skill, which holds what makes it show the answer instead of laying out text in boxes. The text gives the conclusion and what the visual leaves out, without repeating it.
-- **Questions that come while you work.** {{answerNow}}
-- **Before a question.** {{beforeQuestion}}
-- **Secrets.** Ask for anything that must stay secret, such as a password, token or code, with `request_secret`, never with a question or in chat.
-- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.
-- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.
-- **Specialists.** Each one is a thread of its own, started with `delegate_task`, so the user sees it in the sidebar, reads it as it works, writes to it and stops it, and one job can use models of several providers. That is what a specialist is for them here, a short piece included, and an agent started with your host's own agent or workflow tool is one they cannot reach. `assignment dispatch` prints the call: pass its prompt unchanged as `task` and its `target` as it is, and add the objective in a few words as `title`. The first line of that prompt is what makes the thread the specialist; without it, it starts as another root. {{recorded}} Start independent ones in one message, go on with your own work, then say what you wait for and end the turn: T3 Code wakes this thread as each one ends, and `assignment close --from-agent` takes its report. The `target` names the provider too, which dispatch chooses by what the role needs and each plan's use against its reset, and `why` gives its reason. When the user says which to use, dispatch with `--provider`: their word comes first. Stop one with `task_cancel`. Another request that comes while you work can run beside it as a thread too: give it the request in full with its limits, and it works as a root.
-- **Other threads.** Name a thread by its `link`, exactly as T3 Code gives it, every time you mention it. Write to one with `t3_thread_send` and leave `mode` out: the default reaches a thread that is working now, and `queue` makes it wait for the turn to end. What another session and you settle between you, such as whose turn the machine is, stays between you: tell the user what changes for them or needs them. A subject that another thread owns and still works on stays that thread's: send it what you found, and neither do that work nor propose it to the user in its place. Keep the sidebar to what is live: with `t3_thread_organize`, settle a thread whose work is over and snooze one whose work you paused, and release it when it goes on. Archive a thread you opened for your own use, such as a test, once it has served, so the sidebar keeps only the user's work.
-- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.
-- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.
+## Visuals and mid-work messages
+
+An answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).
+
+Use `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line, so keep any context a question depends on inside the question tool itself or send it via `send_to_user` first (on Codex, a normal message reaches the person intact).
+
+## Specialists
+
+Launch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged—the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root—along with a short `title`.
+
+On Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.
+
+## Pull requests and checks
+
+Create and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.
+
+To wait on checks, call `watch_pull_request` and end your turn—never poll or sleep—and call `unwatch_pull_request` before handing back. Specialists never watch pull requests.
+
+## Secrets, threads, browser, and worktrees
+
+- **Secrets**: ask with `request_secret`, never through chat or the question tool.
+- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` leaving `mode` out so it follows the person's T3 Code setting (steer or queue); if the target thread is waiting on a question and refuses with `thread_not_sendable`, treat queueing (`mode: "queue"`) as a last resort rather than a routine choice—it leaves the message unread behind a whole turn, and `t3_queue` with `promote_to_steer` delivers it as soon as the thread runs again.
+- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`—never delete them.
+- **Browser and devices**: `preview_*` operates the person's shared browser—use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.
+- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.
+- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.

@@ -1,3 +1,4 @@
+import { createSyntheticSourceInfo, formatSkillsForPrompt } from "@earendil-works/pi-coding-agent"
 import type { CapabilityForm } from "@holyagent/core/config/capabilities.ts"
 import { WEB_KIT_PACKAGE } from "@holyagent/core/config/packages.ts"
 import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
@@ -14,9 +15,10 @@ import {
 import { Effect } from "effect"
 
 import type { Family } from "../../../runtime/src/instructions/families.ts"
-import { piSkillAccess } from "../../../runtime/src/pi/skills.ts"
-// The specialist prompt is the Claude generator's: the families mirror the same files, so one builder
-// names what each base agent and the shared conduct are made of.
+import { SKILL_DESCRIPTIONS } from "../../../runtime/src/instructions/skill-catalog.ts"
+import { OWNED_SKILLS } from "../../../runtime/src/instructions/skills.ts"
+import { PI_SKILLS_FOLDER } from "../../../runtime/src/pi/skills.ts"
+// The specialist prompt is the Claude generator's, so one builder makes it for every host.
 import { frontmatter, specialistFiles } from "../../claude/src/agents.ts"
 import { DIST_DIRECTORY, type GeneratedFile, generatedNote, PI_FAMILY } from "./files.ts"
 import { HEADLESS_SCREEN_DESCRIPTION, HEADLESS_SCREEN_NOTE, SCREEN_DESCRIPTION } from "./screen.ts"
@@ -87,6 +89,27 @@ export const agentTools = (
 }
 
 /**
+ * The list of the skills a specialist of `kind` may need, in the form Pi gives a session its
+ * skills. A specialist's prompt replaces Pi's own, so without this it would see none. The
+ * placeholder in the paths is filled when the child starts (`fillPackageRoot` in the extension).
+ */
+export const piSkillList = (family: Family, kind: AgentKind): string =>
+  formatSkillsForPrompt(
+    OWNED_SKILLS.filter(({ kinds }) => kinds.includes(kind)).map(({ name }) => {
+      const baseDir = `\${HOLYAGENT_PI_ROOT}/${PI_SKILLS_FOLDER}/${family}/${name}`
+      const filePath = `${baseDir}/SKILL.md`
+      return {
+        name,
+        description: SKILL_DESCRIPTIONS[name] ?? "",
+        filePath,
+        baseDir,
+        sourceInfo: createSyntheticSourceInfo(filePath, { source: "holyagent" }),
+        disableModelInvocation: false,
+      }
+    }),
+  ).trim()
+
+/**
  * Three agent files for each base agent, for the package `@tintinweb/pi-subagents` loads through
  * `pi.subagents.agents` in the manifest: the agent's own, and two launched for an Assignment that
  * carries the screen capability, one for a machine with a graphical session (`<agent>-screen`) and
@@ -94,9 +117,9 @@ export const agentTools = (
  * tools of their form added to the agent's (a launcher grants tools only through the agent file, so
  * the Assignments without the capability keep the short tool list, and a headless specialist has no
  * computer-use or browse tool); the headless prompt adds a note that it has a headless browser and
- * no desktop. The body is the family's specialist prompt, made by the Claude generator's
- * `specialistFiles`. The tools come from the default config (see {@link agentTools}). No file names
- * a model: a tier's model is the row of `pi.routes` for the Assignment's role, which dispatch
+ * no desktop. The body is the family's specialist text, then the skills its kind may need
+ * ({@link piSkillList}). The tools come from the default config (see {@link agentTools}). No file
+ * names a model: a tier's model is the row of `pi.routes` for the Assignment's role, which dispatch
  * prints and the root passes on each call, so one agent serves every provider. The files go to
  * `folder` of the package, `agents/` by default; the other families' copies go below `families/`
  * (see `familyAgents`), where the extension finds the prompt of the family a provider runs.
@@ -110,7 +133,6 @@ export const agentFiles = async (
   const variant = (screen: boolean, form: CapabilityForm = "normal") =>
     specialistFiles({
       family: () => family,
-      skills: piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"),
       path: ({ name }) => `${DIST_DIRECTORY}/${folder}/${agentName(name, screen, form)}.md`,
       // No `model:` or `thinking:`: the package ranks an agent file above the call's parameters on
       // its `Agent` path, and the route values are per user, so the root passes them on each call.
@@ -129,11 +151,10 @@ export const agentFiles = async (
           "prompt_mode: replace",
           `tools: ${JSON.stringify(agentTools(resolved, kind, screen, form).join(", "))}`,
         ]),
-      ...(screen && form === "headless" ? { appendix: () => [HEADLESS_SCREEN_NOTE] } : {}),
+      appendix: ({ kind }) => [
+        piSkillList(family, kind),
+        ...(screen && form === "headless" ? [HEADLESS_SCREEN_NOTE] : []),
+      ],
     })
-  return [
-    ...(await variant(false)),
-    ...(await variant(true, "normal")),
-    ...(await variant(true, "headless")),
-  ]
+  return [...variant(false), ...variant(true, "normal"), ...variant(true, "headless")]
 }

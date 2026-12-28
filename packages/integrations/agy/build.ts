@@ -50,7 +50,7 @@ const ownSkills = async () => {
  * after `packages/runtime/scripts/codex-repository-skills.ts`, whose catalog it compares with.
  */
 export const build = async (root: string): Promise<ReadonlyArray<string>> => {
-  const instructions = await agyInstructionFiles()
+  const instructions = agyInstructionFiles()
   const files = [
     { path: "skills.generated.json", content: jsonText(await ownSkills()) },
     ...instructions.map(({ path, content }) => ({
@@ -66,7 +66,7 @@ export const build = async (root: string): Promise<ReadonlyArray<string>> => {
   )
   await Bun.write(
     join(root, packed),
-    jsonText(packInstructions({ agy: instructions, codex: await codexInstructionFiles() })),
+    jsonText(packInstructions({ agy: instructions, codex: codexInstructionFiles() })),
   )
   return files.map(({ path }) => path)
 }

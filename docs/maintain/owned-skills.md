@@ -2,11 +2,11 @@
 
 A skill is a set of instructions that an agent loads only when a situation calls for it, such as opening a pull request or designing a screen. This page is for whoever writes or changes one: which skills exist, where they are written, and how each one reaches Claude Code, Pi and Codex.
 
-Every instruction HolyAgent ships has one source, `packages/runtime/src/instructions/<family>/`. A **family** is a set of instructions written for one kind of model. Its skills are in `<family>/skills/`, and `OWNED_SKILLS` in `packages/runtime/src/instructions/skills.ts` lists them all and says which kinds of agent use each one.
+Every instruction HolyAgent ships has one source, `packages/runtime/src/instructions/shared/`, which every kind of model reads. A **family** is one kind of model, and its folder beside `shared/` holds only the files that have to differ for it. The skills are in `shared/skills/`, and `OWNED_SKILLS` in `packages/runtime/src/instructions/skills.ts` lists them all and says which kinds of agent use each one.
 
 ## Change a skill
 
-1. Edit the skill's source in its family. A change of behavior starts in the requirements ([development.md](development.md#instruction-text)).
+1. Edit the skill's source in `shared/skills/`, as [development.md](development.md#instruction-text) says.
 2. To change when a skill loads, edit its description in `packages/runtime/src/instructions/skill-catalog.ts`. The description says what the skill does and the situation that loads it. Its `when` in `OWNED_SKILLS` states the same situation in the list each agent gets.
 3. Run `mise run build` and read the generated copies.
 
@@ -63,7 +63,7 @@ The rules every turn needs are not a skill. How to steer, ask for approval, ask 
 
 | Host        | Family                                                   | Where the skills are                                               | How a role loads one                                                                                         |
 | ----------- | -------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Claude Code | `claude-5.6` over `claude-5.5`                           | `skills/<name>/SKILL.md` of the plugin, beside the `setup` skill   | The Skill tool, by name (`holyagent:<name>`). The agents that use a skill have the tool                      |
+| Claude Code | `claude-5.6`                                             | `skills/<name>/SKILL.md` of the plugin, beside the `setup` skill   | The Skill tool, by name (`holyagent:<name>`). The agents that use a skill have the tool                      |
 | Pi and T3   | `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` | `skills/<family>/<name>/SKILL.md` of the package, native Pi skills | The extension adds the folder of the active model's family when Pi looks for resources. Agents read the path |
 | Codex       | `gpt-6.2`                                                | `skills/<name>/SKILL.md` of the native plugin                      | The host's own skill discovery                                                                               |
 
@@ -75,7 +75,7 @@ A file in a package does not prove that a running session loaded it. No test her
 
 **Pi** lists one family's version of each skill, chosen from the model the session starts or reloads on. If you pick another model later, the prompts change at once and the skills at the next reload. A test loads the generated package through Pi's resource loader next to an unrelated skill of the user, and checks that both are listed.
 
-**Codex** gets the GPT-6.2 skills in the native plugin and in the local skills archive. See [Codex setup](../install/codex-native.md) for the local profile, and the [Cloud guide](../install/codex-cloud.md#personal-account-prepare-the-existing-environment) for the personal environment's Install script.
+**Codex** gets the skills in the native plugin and in the local skills archive. See [Codex setup](../install/codex-native.md) for the local profile, and the [Cloud guide](../install/codex-cloud.md#personal-account-prepare-the-existing-environment) for the personal environment's Install script.
 
 ## Standalone skills
 
@@ -87,7 +87,7 @@ A skill becomes standalone when its `OWNED_SKILLS` entry names a category in the
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Claude Code | One plugin for each category, in the HolyAgent marketplace                                                                              | `packages/integrations/claude/dist/<category>/`                                                             | [Claude Code](../install/claude-code.md#standalone-skills)                 |
 | Codex       | The same four plugins, from the local marketplace beside `holyagent`, or with `codex plugin marketplace add davidbasilefilho/holyagent` | `standalone.generated.json` for the local one, `packages/integrations/codex/dist/<category>/` for the other | [Codex setup](../install/codex-native.md#standalone-plugins-without-setup) |
-| Pi          | One npm package with all of them, `pi-holyagent-skills`, in the Kimi K3.1 text                                                          | `packages/integrations/pi/dist-standalone/`                                                                 | [npm publishing](npm-publishing.md)                                        |
+| Pi          | One npm package with all of them, `pi-holyagent-skills`                                                                                 | `packages/integrations/pi/dist-standalone/`                                                                 | [npm publishing](npm-publishing.md)                                        |
 
 These hold a manifest and the skills, and no agents, hooks, settings, scripts or CLI. On Pi, install either `holyagent` or `pi-holyagent-skills`. With both, each skill is listed twice.
 
@@ -98,7 +98,7 @@ The source of a standalone skill holds both versions of its text, told apart by 
 - `<!-- holyagent-only -->` to `<!-- /holyagent-only -->` is text for the HolyAgent copy: the root, specialists, Intents, Assignments, the CLI, the question tool or a skill of another plugin.
 - `<!-- standalone-only -->` to `<!-- /standalone-only -->` is the neutral wording that replaces it.
 
-A marker alone on its line takes the whole line, and markers also work inside a line. `forVariant` in `skills.ts` keeps the right half for each copy and removes the markers. A marker that is stray, nested or never closed fails the build. Every family uses the same markers, so each host makes its standalone copies from its own family.
+A marker alone on its line takes the whole line, and markers also work inside a line. `forVariant` in `skills.ts` keeps the right half for each copy and removes the markers. A marker that is stray, nested or never closed fails the build.
 
 Two checks keep the copies honest:
 

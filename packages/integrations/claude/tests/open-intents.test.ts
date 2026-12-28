@@ -114,7 +114,7 @@ const snapshot = async (folder: string): Promise<Record<string, string>> => {
   )
 }
 
-const NOTICE = "Open Intents from other sessions"
+const NOTICE = "Other pieces of work are already open"
 
 describe("the open Intents notice of the session-start hook", () => {
   test("marks an Intent idle for 7 days or more as stale and recommends closing or parking it, through the real hooks", async () => {
@@ -143,9 +143,7 @@ describe("the open Intents notice of the session-start hook", () => {
       )
       // The status holds each objective, so the notice does not say it again.
       expect(text.split("Left behind")).toHaveLength(2)
-      expect(lines).toContain(
-        "1 stale (idle 7 days or more): close each that is done, or ask the user whether to park it.",
-      )
+      expect(lines).toContain("1 stale (idle 7 days or more).")
     } finally {
       await rm(project, { recursive: true, force: true })
     }

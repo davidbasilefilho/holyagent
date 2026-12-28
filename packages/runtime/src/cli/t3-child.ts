@@ -40,20 +40,12 @@ export const takeThreadTask = (
 export const agentFile = (folder: string, { agent }: DispatchedTask): string =>
   join(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`)
 
-/** What a thread that works as a specialist is told on every host, after where its rules are. */
-const CONDUCT =
-  "The root and the user both read your last message, which is your report. The user can also write here: do what they ask, and say in the report what it changed."
-
 /**
- * What makes a Claude Code thread the specialist it was opened as. T3 Code starts every thread with
- * the same agent, so the root's rules are in its prompt already and this line sets them aside.
+ * The line that makes a thread the specialist it was opened as. T3 Code starts every thread with
+ * the same agent, so on Claude Code the root text is in its prompt already.
  */
-export const claudeSpecialistLead = (task: DispatchedTask, folder: string): string =>
-  `holyagent: another thread, the root, opened this one to work as its specialist ${task.agent} on ${task.assignmentId}, so here you are that specialist and not the root. The rules of the holyagent root in your instructions are for the thread that opened this one: leave its planning, delegating, version control and records to it. Yours are in \`${agentFile(folder, task)}\` (\`\${CLAUDE_PLUGIN_ROOT}\` in it is \`${folder}\`): read that file whole and the brief, both in your first message. ${CONDUCT}`
-
-/** The same for an `agy` thread, whose rules follow this line, so nothing is left to read. */
-export const agySpecialistLead = (task: DispatchedTask): string =>
-  `Another conversation, the HolyAgent root, opened this one to work as its specialist ${task.agent} on ${task.assignmentId}. These are your rules. ${CONDUCT}`
+export const specialistLead = (task: DispatchedTask, folder: string): string =>
+  `You are a specialist on \`${task.assignmentId}\`, not the root. Follow \`${agentFile(folder, task)}\` and make your final message the plain-text report.`
 
 /** Why this thread may not use a tool, or undefined when it may or is no specialist's. */
 export const threadDenial = (

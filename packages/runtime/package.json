@@ -7,9 +7,6 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "instructions:scaffold": "mise run instructions:scaffold"
-  },
   "dependencies": {
     "@holyagent/core": "*",
     "@toon-format/toon": "^4.0.0",

@@ -428,7 +428,7 @@ It compares both, group by group and vision by vision, and exits with 1 when any
 
 ### Requirements from judged rounds
 
-What a round shows to be weak becomes a requirement in `packages/runtime/src/instructions/requirements/`, worded so it holds for any product. The next round is checked against it.
+What a round shows to be weak becomes a rule in the design skills (`packages/runtime/src/instructions/shared/skills/`), worded so it holds for any product. The next round is checked against it.
 
 | Round            | Requirement                                                                                                                                                                                                                    | Defects it answers                                                                                                                                                                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

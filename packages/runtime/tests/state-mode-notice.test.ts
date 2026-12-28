@@ -2,10 +2,9 @@ import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "
 
 import {
   absentStateNotice,
-  CREATE_STATE_MODE_NOTICE,
   remoteStateNotice,
   RESUMED_WITHOUT_INTENT_NOTICE,
-  SESSION_STATE_MODE_NOTICE,
+  STATE_MODE_NOTICE,
 } from "../src/hooks/state-mode-notice.ts"
 import { cleanup, fakeGitHub, initRepo, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
@@ -44,14 +43,13 @@ describe("the state-mode line while the project's mode is unset", () => {
   test("session start carries the line while the mode is unset and the project holds no Intent", async () => {
     const dir = await project()
     const context = await started(dir)
-    expect(context).toContain(SESSION_STATE_MODE_NOTICE)
-    expect(context.split(SESSION_STATE_MODE_NOTICE)).toHaveLength(2)
+    expect(context.split(STATE_MODE_NOTICE)).toHaveLength(2)
   })
 
   test("the result of the first intent create carries the line while the mode is unset", async () => {
     const dir = await project()
     const first = await create(dir, "Ship it")
-    expect(first.notice).toBe(CREATE_STATE_MODE_NOTICE)
+    expect(first.notice).toBe(STATE_MODE_NOTICE)
     expect(first.objective).toBe("Ship it")
   })
 })
@@ -65,11 +63,10 @@ describe("the state branch an earlier session pushed to origin", () => {
     return dir
   }
 
-  test("session start names it and the mode that brings its Intents in", async () => {
+  test("session start names it in place of the unset mode", async () => {
     const context = await started(await fetched())
-    expect(context).toContain(SESSION_STATE_MODE_NOTICE)
     expect(context).toContain(remoteStateNotice(BRANCH))
-    expect(context).toContain("In a repository the user controls")
+    expect(context).not.toContain(STATE_MODE_NOTICE)
   })
 
   test("session start in branch mode names state sync until the clone has fetched the branch", async () => {

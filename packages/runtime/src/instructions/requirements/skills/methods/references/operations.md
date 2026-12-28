@@ -1,3 +1,0 @@
-- R-WO: Perform the specified operational task by the repository's documented workflow and confirm the observed result.
-- R-WO-DEV: When the root asks for a render target, work from its target record and the dev-server skill's rules for it (reuse, start, stop, a blocked target): capture and set variants on request and report the completed record and whether the target was reused.
-- R-WV: Run the real check for each criterion and report exact outcomes without repairing, weakening or skipping a check.

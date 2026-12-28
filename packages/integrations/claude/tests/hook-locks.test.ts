@@ -174,7 +174,7 @@ describe("the agent-launch hook under the host's kill", () => {
       await Promise.all([holdLock(first), holdLock(state)])
       const result = await hostRun(launch(prompt, "agent-1"), dir)
       expect(result).toMatchObject({ killed: false, code: 0, stderr: "" })
-      expect(result.stdout).toContain(`recorded agent agent-1 for ${id}`)
+      expect(result.stdout).toBe("")
       expect(result.ms).toBeLessThan(result.timeoutMs - 2000)
       // Both locks are still the test's, and reads, which take none, already show the agent.
       expect(await Bun.file(first).text()).toContain('"token":"held"')

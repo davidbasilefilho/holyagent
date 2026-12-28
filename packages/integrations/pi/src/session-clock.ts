@@ -7,9 +7,6 @@ import { Clock, Effect } from "effect"
 
 import { longCallLine, pauseLine } from "../../../runtime/src/hooks/elapsed.ts"
 
-/** How much more of the context window has to fill before it is said again, in percent. */
-export const CONTEXT_STEP = 10
-
 /** What {@link registerSessionClock} needs from the extension. */
 export interface SessionClockOptions {
   /** True while HolyAgent is switched off for the session, which adds no line. */
@@ -26,19 +23,14 @@ const lastReply = (ctx: ExtensionContext): number | undefined => {
   return entry === undefined ? undefined : Date.parse(entry.timestamp)
 }
 
-const thousands = (tokens: number): string => `${Math.round(tokens / 1000)}k`
-
 /**
- * Registers the lines that let the model see the time and its context, which Pi shows only to the
- * person: the pause before a message that comes a while after the last reply, how long a slow call
- * took, and how full the context is each time another {@link CONTEXT_STEP} percent of it fills. A
- * line about a call goes at the end of its result, so the text sent before it stays as it was and
- * the provider's cache holds. Claude Code says the last two by itself. The handlers never throw
- * into Pi: what they cannot read leaves no line.
+ * Registers the lines that let the model see the time, which Pi shows only to the person: the pause
+ * before a message that comes a while after the last reply, and how long a slow call took. A line
+ * about a call goes at the end of its result, so the text sent before it stays as it was and the
+ * provider's cache holds. The handlers never throw into Pi: what they cannot read leaves no line.
  */
 export const registerSessionClock = (pi: ExtensionAPI, options: SessionClockOptions): void => {
   const started = new Map<string, number>()
-  let said = 0
   const quiet = <A>(effect: Effect.Effect<A | undefined, unknown>): A | undefined =>
     options.off()
       ? undefined
@@ -60,29 +52,17 @@ export const registerSessionClock = (pi: ExtensionAPI, options: SessionClockOpti
   })
 
   // A call that a script made is part of the script's own call, which gets the line.
-  pi.on("tool_result", (event, ctx) => {
+  pi.on("tool_result", (event) => {
     const startedAt = started.get(event.toolCallId)
     if (startedAt === undefined) return undefined
     started.delete(event.toolCallId)
     return quiet(
       Effect.gen(function* () {
         const slow = longCallLine(startedAt, yield* Clock.currentTimeMillis)
-        const usage = yield* Effect.try(() => ctx.getContextUsage())
-        const percent = usage?.percent ?? undefined
-        const step = percent === undefined ? said : Math.floor(percent / CONTEXT_STEP)
-        const context =
-          step > said && typeof usage?.tokens === "number"
-            ? `${thousands(usage.tokens)} of the ${thousands(usage.contextWindow)} tokens of context are used. When it is nearly full, Pi compacts it and the work goes on.`
-            : undefined
-        said = step
-        const lines = [slow, context].filter((text) => text !== undefined)
-        return lines.length === 0
+        return slow === undefined
           ? undefined
           : {
-              content: [
-                ...event.content,
-                ...lines.map((text) => ({ type: "text" as const, text: `holyagent: ${text}` })),
-              ],
+              content: [...event.content, { type: "text" as const, text: `holyagent: ${slow}` }],
             }
       }),
     )

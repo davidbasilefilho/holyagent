@@ -3,9 +3,6 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { FAMILIES } from "../../../runtime/src/instructions/families.ts"
-import { MATERIALITY_MARKER } from "../../../runtime/src/instructions/skills.ts"
-import { isClaude } from "../../../runtime/tests/family-files.ts"
-import { generate } from "../src/generate.ts"
 import { ROOT } from "./built.ts"
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8")
@@ -15,7 +12,9 @@ describe("the design skills", () => {
   test("credit the source of the design audit in every published copy", () => {
     // Setup gives agy the design skills of Codex, so its family has no published copy to read.
     for (const family of FAMILIES.filter((name) => name !== "gemini-4")) {
-      const skills = isClaude(family) ? "claude/dist/holyagent/skills" : `pi/dist/skills/${family}`
+      const skills = family.startsWith("claude-")
+        ? "claude/dist/holyagent/skills"
+        : `pi/dist/skills/${family}`
       const body = read(`packages/integrations/${skills}/common-design/SKILL.md`)
       for (const credit of [
         "Damir Sokolovsky",
@@ -29,15 +28,4 @@ describe("the design skills", () => {
         })
     }
   })
-})
-
-test("no generated file holds a marker line the build had to replace", async () => {
-  for (const { path, content } of await generate())
-    expect({
-      path,
-      left: content.split("\n").filter((line) => line === MATERIALITY_MARKER),
-    }).toEqual({
-      path,
-      left: [],
-    })
 })

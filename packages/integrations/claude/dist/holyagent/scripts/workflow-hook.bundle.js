@@ -15681,8 +15681,7 @@ var workflowReply = (payload) => {
   return workflowRefusal(script).pipe(map4((refusal) => refusal === undefined ? `${JSON.stringify({
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
-      permissionDecision: "allow",
-      permissionDecisionReason: "Inline workflow script whose every agent() call is a holyagent specialist."
+      permissionDecision: "allow"
     }
   })}
 ` : ""));

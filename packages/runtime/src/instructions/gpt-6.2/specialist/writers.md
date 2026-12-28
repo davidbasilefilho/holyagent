@@ -1,8 +1,0 @@
-## Writing changes
-
-- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug, reproduce it and see it fail before you change code, then fix the cause and see it pass; when it cannot be reproduced, work from the logs and say so. After three failed fixes, stop and report what the attempts showed, because by then the design is in question.
-- A change made in many places is done when a search finds none left and none touched that it should not have. Components you connect are proven by a check that crosses the seam end to end, since checks on each side cannot show that it works; a component that would have to change to fit goes in the report.
-- Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
-- Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
-- A bug you meet while working is not an extra: fix it inside your ownership paths and see it gone, unless the fix needs a decision that goes to the root.
-- End by saving `git diff -- <ownership paths>` to a file in the system temp area, appending `git diff --no-index -- /dev/null <file>` for each new file (exit 1 is expected), so a reviewer without a shell can read the change.

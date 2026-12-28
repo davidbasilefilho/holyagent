@@ -635,7 +635,7 @@ describe.skipIf(process.platform === "win32")("what the launcher refused", () =>
     const text = await Effect.runPromise(scheduleNotice(environment()))
     expect(text).toContain("the saved CLI (writable by its group)")
     expect(text).toContain("refused")
-    expect(text).not.toContain("could not be registered")
+    expect(text).not.toContain("to register")
     // A failed registration beside a job that is registered is named as that.
     await writeFile(notice(), "no crontab\n", { mode: 0o600 })
     expect(await Effect.runPromise(describeSchedule(environment()))).toEndWith(

@@ -331,7 +331,7 @@ const SCREEN_LINE =
  * no desktop.
  */
 export const HEADLESS_SCREEN_LINE =
-  "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it."
+  "This machine has no display: you have a headless browser for web pages, and no desktop control."
 
 /**
  * The standing rule every brief carries: the quick checks of what the specialist changed run here,

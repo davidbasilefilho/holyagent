@@ -278,29 +278,11 @@ const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   ]
 }
 
-const AUDIT_SECTION = /^## Auditing instructions\n[\s\S]*?(?=^## |(?![\s\S]))/m
-
-const HOST_AUDIT =
-  "To audit existing text, use Claude Code's own prompt audit, which only proposes edits: `/doctor prompt-audit` for the project's instruction files and skills, and the `claude-api` skill's `prompt-audit` for system prompts and other prompt files.\n"
-
-/**
- * The skills with the audit section of `instruction-writing` replaced by the audit Claude Code
- * ships. The section stays in the family's source, because a host without such a command still
- * needs it. A skill that lacks the section fails the build, so a renamed heading cannot ship both.
- */
-export const withHostAudit = (files: ReadonlyArray<SkillFile>): ReadonlyArray<SkillFile> =>
-  files.map((file) => {
-    if (file.path !== "instruction-writing/SKILL.md") return file
-    if (!AUDIT_SECTION.test(file.content))
-      throw new Error(`${file.path} has no "Auditing instructions" section to replace`)
-    return { ...file, content: file.content.replace(AUDIT_SECTION, HOST_AUDIT) }
-  })
-
 /** The skills of the Claude family, from the runtime's shared skill generator. */
 const ownedSkills = (): Promise<ReadonlyArray<SkillFile>> =>
   Effect.runPromise(skillFiles(CLAUDE_FAMILY, generatedNote)).then((files) => {
     validateOwnedSkills(files)
-    return withHostAudit(files)
+    return files
   })
 
 /**
@@ -323,9 +305,7 @@ const categoryPlugins = async (): Promise<{
   const categories = await Effect.runPromise(skillCategories())
   if (categories.some(({ name }) => name === PLUGIN_NAME))
     throw new Error(`a skill category cannot share the root plugin's name: ${PLUGIN_NAME}`)
-  const own = withHostAudit(
-    await Effect.runPromise(standaloneSkillFiles(CLAUDE_FAMILY, generatedNote)),
-  )
+  const own = await Effect.runPromise(standaloneSkillFiles(CLAUDE_FAMILY, generatedNote))
   const categoryOf = (skill: string): string =>
     categories.find(({ skills: members }) => members.includes(skill))?.name ?? ""
   return {
@@ -425,7 +405,7 @@ export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   return [
     ...manifests(categories.plugins),
     hooks(),
-    ...(await agentFiles()),
+    ...agentFiles(),
     ...(await setupSkill()),
     ...skills(owned),
     ...categories.files,

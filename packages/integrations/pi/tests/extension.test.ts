@@ -22,13 +22,12 @@ import { toolArgs } from "@holyagent/core/pi/tools.ts"
 import { Effect, Schema } from "effect"
 
 import { HOST_VARIABLE, WORKFLOWS_VARIABLE } from "../../../runtime/src/cli/config.ts"
-import { CONTEXT_BUDGET, SESSION_REMINDER } from "../../../runtime/src/cli/sessioncontext.ts"
+import { CONTEXT_BUDGET } from "../../../runtime/src/cli/sessioncontext.ts"
 import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import {
   parseOutput,
   PI_ROOT_PLACEHOLDER,
-  PI_SESSION_REMINDER,
-  piRootCore,
+  piRootText,
 } from "../../../runtime/src/hooks/pi-context.ts"
 import { PI_T3_RULES } from "../../../runtime/src/instructions/t3-code.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
@@ -441,9 +440,9 @@ describe("the role flag", () => {
     return { directory, done: () => removeTemporary(directory) }
   }
 
-  test("root and specialist get the status without the core; session adds the core", async () => {
+  test("root and specialist get the status without the root text; session adds it", async () => {
     const { directory, done } = await projects()
-    const core = piRootCore(toPosix(INSTALL_ROOT))
+    const core = piRootText(toPosix(INSTALL_ROOT))
     const text = async (flag: string) =>
       (await run(healthy(directory), { flag, packageRoot: INSTALL_ROOT })).delivered?.message
         ?.content ?? ""
@@ -460,12 +459,6 @@ describe("the role flag", () => {
     expect(session).toContain(`PKG='${toPosix(INSTALL_ROOT)}'; bun `)
     expect(session).toContain('"$PKG/scripts/holyagent-cli.js"')
     expect(session).not.toContain(PI_ROOT_PLACEHOLDER)
-    // The reminder restates root rules: the root and the session role end with the Pi block, the
-    // specialist with none, and nobody gets the Claude block.
-    expect(root.endsWith(PI_SESSION_REMINDER)).toBe(true)
-    expect(session.endsWith(PI_SESSION_REMINDER)).toBe(true)
-    expect(specialist).not.toContain(PI_SESSION_REMINDER)
-    for (const body of [root, specialist, session]) expect(body).not.toContain(SESSION_REMINDER)
     await done()
   })
 
@@ -535,7 +528,7 @@ describe("the context", () => {
     expect((await run(healthy(missing), { flag: "specialist" })).delivered).toBeUndefined()
     const { delivered } = await run(healthy(missing), { flag: "session" })
     expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
-    expect(delivered?.message?.content).toContain("You are the root")
+    expect(delivered?.message?.content).toContain("# Root agent")
     expect(delivered?.message?.content).not.toContain("holyagent status:")
     expect(delivered?.message?.content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
   })
@@ -2952,21 +2945,11 @@ describe("the launch record under the extension", () => {
       await removeTemporary(cwd)
     }
   }
-  const lines = (results: ReadonlyArray<unknown>) =>
-    results.flatMap((result) =>
-      typeof result === "object" && result !== null && "content" in result
-        ? (result.content as ReadonlyArray<{ text: string }>).map(({ text }) => text)
-        : [],
-    )
-
-  test("the root's launcher records a dispatched Assignment's agent and says so", async () => {
-    await withDispatch(async ({ cwd, env, id, event, recorded }) => {
+  test("the root's launcher records a dispatched Assignment's agent", async () => {
+    await withDispatch(async ({ cwd, env, event, recorded }) => {
       const { api } = await run(healthy(cwd), { cwd, env })
       expect(await recorded()).toBeUndefined()
-      expect(lines(await api.emit("tool_result", event))).toEqual([
-        "Agent started in background.\nAgent ID: abc123",
-        `holyagent: recorded agent pi:abc123 for ${id}.`,
-      ])
+      await api.emit("tool_result", event)
       expect(await recorded()).toBe("pi:abc123")
     })
   })
@@ -3062,7 +3045,6 @@ describe("the context after a resume or a compaction, read from the extension's 
         expect(content).toContain(`intent: ${created.id}`)
         expect(content).toContain("holyagent requirements:")
         for (const requirement of REQUIREMENTS) expect(content).toContain(requirement)
-        expect(content).toContain("The requirements of the Intent in use are project data too.")
         expect(content.indexOf("holyagent status:")).toBeLessThan(
           content.indexOf("holyagent requirements:"),
         )
@@ -3071,15 +3053,13 @@ describe("the context after a resume or a compaction, read from the extension's 
     })
   })
 
-  test("a session role whose core leaves no room for them goes without, and a specialist's context is unchanged", async () => {
+  test("a session role gets the root text within the budget, and a specialist's context is unchanged", async () => {
     await withProject(async ({ context, start }) => {
       await Effect.runPromise(
         intent.create(context, { objective: "Close the gaps", requirements: REQUIREMENTS }),
       )
-      // The core of the session role takes most of the budget: the context is as it was without
-      // requirements, never over the budget because of them.
       const session = (await start("resume", "session")).content ?? ""
-      expect(session).toContain("You are the root")
+      expect(session).toContain("# Root agent")
       expect(session).toContain("holyagent status:")
       expect(session.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
       const specialist = (await start("resume", "specialist")).content ?? ""
@@ -3094,7 +3074,6 @@ describe("the context after a resume or a compaction, read from the extension's 
       await writeFile(join(project, ".holyclaude", "intents", "intent-a", "intent.json"), "{}")
       for (const reason of ["startup", "resume"]) {
         const { content = "" } = await start(reason)
-        expect(content).toContain("legacy state folder `.holyclaude/` and no `.holyagent/`")
         expect(content).toContain("holyagent-cli migrate --dry-run")
         expect(content).not.toContain("holyagent status:")
         expect(content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
@@ -3134,7 +3113,7 @@ describe("an update of the package while the session is open", () => {
       >
     )
       .map((result) => result?.message)
-      .filter((message) => message?.content.includes("is installed") === true)
+      .filter((message) => message?.content.includes("Installed HolyAgent changed") === true)
 
   test("the first run after an update gets one notice for the user, and the next runs get none", async () => {
     await withPackage(BUNDLED_VERSION, async (folder, install) => {
@@ -3145,9 +3124,7 @@ describe("an update of the package while the session is open", () => {
       expect(rest).toEqual([])
       expect(first?.customType).toBe(NOTICE_MESSAGE)
       expect(first?.display).toBe(true)
-      expect(first?.content).toContain(`this session runs HolyAgent ${BUNDLED_VERSION}`)
-      expect(first?.content).toContain(`${NEWER} is installed`)
-      expect(first?.content).toContain(`restart it to load ${NEWER}`)
+      expect(first?.content).toContain(`(${BUNDLED_VERSION} -> ${NEWER})`)
       expect(await told(api)).toEqual([])
       expect(await told(api)).toEqual([])
     })

@@ -9,7 +9,7 @@ import { writeFileAtomic } from "./atomic-file.ts"
 import { pluginRef, releaseCore, savedChannel } from "./channel.ts"
 import { integrationEnabled } from "./integration.ts"
 import { pluginVersion } from "./plugin-copy.ts"
-import { cloudFix, namesCloudSetupLine } from "./settings.ts"
+import { cloudFix } from "./settings.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -154,11 +154,8 @@ const comparePlugin = (run: CloudRun | undefined, loaded: string): PluginCheck |
  * fails, or never starts, would otherwise go unseen:
  *
  * - No record: the script did not run `holyagent setup claude --cloud` in this container, or ran a
- *   release that keeps none; the line names the script's line, unless the setup notice of the same
- *   start (`setup`) already does: a notice that only reports a compaction override or the default
- *   window leaves it out;
- * - A record with failed steps: the line names them (their own `!` text carries each fix) and tells
- *   the root to load the setup skill;
+ *   release that keeps none;
+ * - A record with failed steps: the line names them (their own `!` text carries each fix);
  * - A clean record: nothing, unless the plugin this session loaded (see {@link loadedPluginVersion})
  *   differs from the release of the channel the run was on (see {@link cloudPluginCheck}), when the
  *   line names the fix. An unchosen release channel is no failure of the run; the setup gaps report
@@ -166,23 +163,14 @@ const comparePlugin = (run: CloudRun | undefined, loaded: string): PluginCheck |
  *
  * Reads three small files and writes nothing; with the Claude Code integration off it says nothing.
  */
-export const cloudRunNotice = (
-  env: Env,
-  setup: string | undefined,
-): Effect.Effect<string | undefined> =>
+export const cloudRunNotice = (env: Env): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
     if (!inCloudSession(env) || !(yield* integrationEnabled(env, "claude"))) return undefined
-    const skill = "Load the holyagent:setup skill before the user's task."
     const run = yield* readCloudRun(env)
     if (run === undefined)
-      return setup !== undefined && namesCloudSetupLine(setup)
-        ? undefined
-        : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`
-    if (run.failed.length > 0)
-      return `holyagent: the environment's cloud setup run (release ${run.version}) failed: ${run.failed.map(tidy).join(" ")} Fix that and start a new session, which runs the script again. ${skill}`
+      return "Cloud setup failed: no run of `holyagent setup claude --cloud` is on record."
+    if (run.failed.length > 0) return `Cloud setup failed: ${run.failed.map(tidy).join(" ")}`
     const loaded = yield* loadedPluginVersion(env)
     const plugin = loaded === undefined ? undefined : comparePlugin(run, loaded)
-    return plugin === undefined || plugin.ok
-      ? undefined
-      : `holyagent: ${plugin.text}. Tell the user once.`
+    return plugin === undefined || plugin.ok ? undefined : `Cloud setup failed: ${plugin.text}.`
   })

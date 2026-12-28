@@ -6,7 +6,6 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
-import { Dimension } from "../../../core/src/domain/assignment.ts"
 import { methodLine, ROLE_METHODS } from "../../../core/src/domain/methods.ts"
 import {
   type AgentKind,
@@ -16,24 +15,18 @@ import {
   type RoleTask,
   routeFor,
   ROUTES,
-  TIER_MODELS,
   ROOT_EFFORTS,
 } from "../../../core/src/domain/route.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
-import { REQUIREMENT_COVERAGE } from "../../../runtime/src/instructions/coverage.ts"
 import { OWNED_SKILLS, SKILL_CATEGORIES } from "../../../runtime/src/instructions/skills.ts"
-import { readFamily } from "../../../runtime/tests/family-files.ts"
 import { build } from "../build.ts"
-import { CONDITIONAL_SECTIONS, INSPECTION_SECTION } from "../src/agents.ts"
-import { CLAUDE_FAMILY, familyOfModel, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
+import { ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { generate, MARKETPLACE_PATH } from "../src/generate.ts"
 import { field, freshPlugin, PLUGIN, ROOT } from "./built.ts"
 import { isExecutable } from "./host.ts"
 import "../../../runtime/tests/fixtures.ts"
 
 const read = (...path: Array<string>) => readFileSync(join(ROOT, ...path), "utf8")
-/** A text source of the family the root, the skills and the heavier agents are built from. */
-const sourceText = (...path: Array<string>) => readFamily(CLAUDE_FAMILY, path.join("/"))
 /** Owned skills in the generated plugin. */
 const SKILLS = OWNED_SKILLS.map(({ name }) => name).toSorted()
 
@@ -42,29 +35,10 @@ const SPECIALISTS = BASE_AGENTS.map(({ name }) => name)
 /** The base agents a role may launch as; the role's own name is Pi's and Codex's. */
 const launchable = (roleTask: RoleTask): ReadonlyArray<string> =>
   agentsFor(routeFor(roleTask), undefined).filter((name) => baseAgentNamed(name) !== undefined)
-/** The tier of a specialist file. */
-const tierOfAgent = (name: string) => baseAgentNamed(name)?.tier ?? "default"
-/** The instruction family of a specialist file: that of the model its tier runs. */
-const familyOfAgent = (name: string) => familyOfModel(TIER_MODELS[tierOfAgent(name)])
-
 /** The kinds of agent that edit files: the writers and the visual agents. */
 const WRITING_KINDS: ReadonlyArray<AgentKind> = ["writer", "visual"]
 /** The kinds of agent that drive a browser or the screen: the visual agents and the inspectors. */
 const INSPECTING_KINDS: ReadonlyArray<AgentKind> = ["visual", "inspector"]
-/**
- * What a specialist file can do, which decides the conditional sections of its prompt. It judges
- * code unless it is the light reader, which explores, looks up and validates, or an inspector,
- * which judges a render.
- */
-const shapeOf = (name: string) => {
-  const kind = baseAgentNamed(name)?.kind ?? "reader"
-  return {
-    writes: WRITING_KINDS.includes(kind),
-    judges: name !== "light-reader" && kind !== "inspector",
-    inspects: INSPECTING_KINDS.includes(kind),
-  }
-}
-
 const generated = await generate()
 const agent = (name: string) => generated.find((file) => file.path.endsWith(`agents/${name}.md`))
 const frontmatter = (text: string) => text.split("\n---\n")[0] ?? ""
@@ -233,41 +207,6 @@ describe("agents", () => {
     }
   })
 
-  test("every requirement reaches the agents of the section that carries it", () => {
-    const coverage = REQUIREMENT_COVERAGE[CLAUDE_FAMILY]
-    for (const [id, entry] of Object.entries(coverage)) {
-      // A requirement that code or documentation carries has no section to reach agents; the
-      // runtime tests check that file.
-      if ("carriedBy" in entry) continue
-      const { section, phrase } = entry
-      const conditional = CONDITIONAL_SECTIONS.find(({ file }) => section === `specialist/${file}`)
-      if (section.startsWith("skills/")) {
-        const skill = generated.find((file) => file.path === `${ROOT_PLUGIN_DIRECTORY}/${section}`)
-        expect({ id, skill: skill?.content.includes(phrase) }).toEqual({ id, skill: true })
-        continue
-      }
-      // The materiality definition is embedded where the inspection rules are, so it reaches the
-      // roles that get them.
-      const inspection = CONDITIONAL_SECTIONS.find(({ file }) => file === INSPECTION_SECTION)
-      const reached = section.startsWith("root/")
-        ? ["holyagent"]
-        : section === "shared/materiality.md"
-          ? SPECIALISTS.filter((name) => inspection?.applies(shapeOf(name)))
-          : section.startsWith("shared/")
-            ? ["holyagent", ...SPECIALISTS]
-            : SPECIALISTS.filter((name) => conditional?.applies(shapeOf(name)) ?? true)
-      for (const name of reached) {
-        const family = name === "holyagent" ? CLAUDE_FAMILY : familyOfAgent(name)
-        const words = REQUIREMENT_COVERAGE[family][id]?.phrase ?? phrase
-        expect({ id, name, reaches: agent(name)?.content.includes(words) }).toEqual({
-          id,
-          name,
-          reaches: true,
-        })
-      }
-    }
-  })
-
   test("the base agents leave the background and the cache lifetime to the launch and the user", () => {
     for (const name of SPECIALISTS) {
       // The field would win over `run_in_background: false`, which a T3 Code thread needs.
@@ -337,14 +276,5 @@ describe("agents", () => {
         expect(line).toContain(path)
       }
     }
-  })
-
-  test("the mergeability table names exactly the dimensions the runtime stores", () => {
-    const table = sourceText("specialist", "merge-ready.md")
-      .split("\n")
-      .filter((line) => line.startsWith("| ") && !line.startsWith("| Dimension"))
-      .map((line) => line.split("|")[1]?.trim() ?? "")
-      .filter((name) => /^[a-z][a-z-]*$/.test(name))
-    expect(table).toEqual([...Dimension.literals])
   })
 })

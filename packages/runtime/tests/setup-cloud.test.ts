@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { chmod, mkdir, rm } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
-import { setupNotice } from "@holyagent/core/setup/check.ts"
 import { PLUGIN_VERSION_FILE } from "@holyagent/core/setup/plugin-copy.ts"
 import {
   CLOUD_SETUP_COMMAND,
@@ -457,7 +456,7 @@ describe("the cloud command the environment runs", () => {
     )
   })
 
-  test("the setup notice and doctor in a cloud session print the line of the saved channel", async () => {
+  test("doctor in a cloud session prints the line of the saved channel", async () => {
     const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
     const saved = async (value: string | undefined) => {
       await mkdir(join(home, ".holyagent"), { recursive: true })
@@ -469,8 +468,6 @@ describe("the cloud command the environment runs", () => {
     for (const channel of [undefined, "latest", "dev", "0.5.0"]) {
       await saved(channel)
       const line = cloudSetupLine("claude", channel)
-      const notice = await Effect.runPromise(setupNotice(environment(CLOUD), home))
-      expect({ channel, text: notice }).toEqual({ channel, text: expect.stringContaining(line) })
       const doctor = await internalCli(["doctor"], CLOUD)
       expect({ channel, text: doctor.stdout }).toEqual({
         channel,
@@ -479,8 +476,6 @@ describe("the cloud command the environment runs", () => {
     }
     // A saved value that is no channel is not trusted: the default line stands.
     await saved("^0.5.0")
-    expect(await Effect.runPromise(setupNotice(environment(CLOUD), home))).toContain(
-      CLOUD_SETUP_COMMAND,
-    )
+    expect((await internalCli(["doctor"], CLOUD)).stdout).toContain(CLOUD_SETUP_COMMAND)
   })
 })
