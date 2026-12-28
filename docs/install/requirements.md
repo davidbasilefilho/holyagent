@@ -1,83 +1,67 @@
 # Requirements
 
-What you need depends on where you work. Install what your row names, then go back to your [install guide](../../INSTALL.md).
+Before installing HolyAgent, make sure you have the tools required by the coding agent you use. Then follow its guide in [INSTALL.md](../../INSTALL.md).
 
-| You work in              | You need                                                                                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code              | Claude Code 2.1.295 or later, Bun, Node.js LTS, Git, and `gh` signed in                                                                  |
-| T3 Code with Pi          | T3 Code, Pi, Node.js 22.19 or newer, Bun, Git, and `gh` signed in. On Windows, also Git Bash if you turn [just-bash](../pi/shell.md) off |
-| Native Codex             | The Codex CLI ([versions](../../packages/integrations/codex/README.md)), Bun, Node.js LTS, Git, and `gh` signed in                       |
-| This repository's source | mise, which installs the rest                                                                                                            |
+| Integration             | What you need                                                                                                                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code             | Claude Code 2.1.295 or later, Bun, Node.js LTS (22.13+), Git, and `gh` signed in                                                                                                  |
+| T3 Code with Pi         | T3 Code, Pi (0.80.5+), Node.js 22.19 or later, Bun, Git, and `gh` signed in. On Windows, Git Bash is needed only if you turn [just-bash](../guide/pi.md#shell-with-just-bash) off |
+| Native Codex            | Codex CLI 0.177.0 or later ([details](../../packages/integrations/codex/README.md)), Bun, Node.js LTS (22.13+), Git, and `gh` signed in                                           |
+| Antigravity CLI (`agy`) | `agy` signed in with a Google account, Bun, Node.js LTS, Git, and `gh` signed in                                                                                                  |
+| Developing HolyAgent    | mise, which installs the rest of the development toolchain                                                                                                                        |
 
-## What each one is for
+Optional Pi capabilities (such as browser automation or desktop control) have additional requirements listed in [Pi capabilities](../guide/settings.md#pi-capabilities).
 
-**Bun** runs HolyAgent's hooks and its command line. The Claude Code plugin starts `bun` directly, with no shell, so Bun's folder must be on the `PATH` of the Claude Code process. If it is not, you see the system's own error, not a message from HolyAgent ([hooks](../guide/hooks.md)). Bun does not install Pi.
+## What each tool is for
 
-**Node.js LTS** runs ctx7, the documentation lookup, which needs 22.13 or later, and Pi, which needs 22.19 or later. Use your system's usual installer: NodeSource on WSL Ubuntu, `winget` on Windows. ctx7's own Context7 rule also calls `npx ctx7@latest` while you work.
-
-**Pi** is only for T3 Code. Keep a compatible one on your `PATH`. For a new one, use the [official installer](https://docs.pi.dev/latest/quickstart) or `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest`, then follow the [quickstart](../guide/usage.md#install).
-
-**Git** makes every commit, branch and push.
-
-**`gh`** opens pull requests and follows CI. Sign in with `gh auth login` or set `GH_TOKEN`. Commits use the identity in your Git config, and HolyAgent [refuses to commit as an agent](../guide/commit-authorship.md).
-
-**mise** is for developing this repository. It holds the repository's commands and pins stable Bun and hk; Node follows `lts`. The commands are Bun scripts, so they run on Windows too.
-
-Optional capabilities have [requirements of their own](../pi/configuration.md#capabilities).
+- **Bun** runs HolyAgent's hooks and CLI. Because the Claude Code plugin invokes `bun` directly without a shell, Bun's bin folder must be on Claude Code's `PATH`. Bun does not install Pi.
+- **Node.js LTS** runs `ctx7` (needs 22.13 or later) and Pi (needs 22.19 or later). Install it using your operating system's normal installer (for example, NodeSource on WSL Ubuntu or `winget` on Windows).
+- **Pi** is needed only for T3 Code with Pi. Install it from the [official Pi quickstart](https://docs.pi.dev/latest/quickstart) or with `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest`, then follow [T3 Code with Pi](t3-pi.md).
+- **Git** and **`gh`** handle commits, branches, pull requests, and CI checks. Sign in with `gh auth login` or set `GH_TOKEN`. Commits always go out under your own Git identity ([commit authorship](../guide/commit-authorship.md)).
+- **mise** is needed only if you develop HolyAgent itself; it manages this repository's commands and pinned tools.
 
 ## Supported environments
 
-HolyAgent maintains official support for [Claude Code, on your machine and in its cloud](claude-code.md), [T3 Code with Pi](../guide/usage.md#install), and [native Codex](codex-native.md). T3 Code is the supported way to use Pi. The [Antigravity CLI](antigravity.md) has a first version, tried on Linux only.
+HolyAgent officially supports [Claude Code](claude-code.md) (both local and in Anthropic's cloud), [T3 Code with Pi](t3-pi.md), and [native Codex](codex-native.md). Using Pi inside T3 Code is the supported way to run Pi. The [Antigravity CLI](antigravity.md) integration is an initial version tested on Linux only, and [Managed Codex Cloud](codex-cloud.md) is experimental and untested.
 
-Codex Cloud is untested (pull requests welcome) and has [its own setup and checks](codex-cloud.md).
+## Host versions
 
-## Versions of the tools you already have
+Install your host's current stable release if you do not have one yet, and update through your original installer if yours is too old. HolyAgent checks for the features it needs rather than locking you to one exact version:
 
-If your Claude Code, Codex or Pi works, keep it. If one is missing, install the vendor's stable release. If one is too old, update it the way you installed it, and check first that the stable release really is newer.
-
-HolyAgent's releases and tests may name exact versions, so that others can repeat them. That is no reason to replace a working one. Nothing compares your version with a single exact number:
-
-- **Pi:** the extension asks for the features it needs and stays off where one is missing.
-- **Claude Code:** [documented minimums](#claude-code-version), and no pin.
-- **Codex:** setup checks that the commands it calls exist and take its flags.
-
-Three optional parts of Codex setup need stable Codex 0.172.0 or newer: the root-only mode (`--root-only-catalog`), the config repair, and the question input for a new profile. That was the first release they were checked against, and no feature test can show whether Codex really enforces a delegation limit. Older and prerelease versions keep the ordinary setup, which leaves delegation to your Codex settings ([Codex setup guide](../../packages/integrations/codex/README.md)).
+- **Pi:** the extension checks for the features it needs at startup and stays inactive if one is missing.
+- **Claude Code:** requires [2.1.295 or later](#claude-code-version).
+- **Codex:** setup checks that your Codex CLI includes its marketplace and plugin commands. Engineering and review specialists run GPT-6.3 Astra, which requires Codex CLI 0.177.0 or later. Three optional setup features (`--root-only-catalog`, repairing old defaults, and new-profile prompts) require stable Codex 0.172.0 or later ([Codex startup guide](../../packages/integrations/codex/README.md)).
 
 ## Claude Code version
 
-You need Claude Code 2.1.295 or later. Install or update it with [Anthropic's instructions](https://code.claude.com/docs/en/setup). The `stable` channel can be behind `latest`, and even behind the version you have. HolyAgent never changes your channel or downgrades you.
+Install or update Claude Code to 2.1.295 or later ([Anthropic's setup guide](https://code.claude.com/docs/en/setup)). HolyAgent never switches your Claude Code release channel or downgrades your install.
 
-| Feature                                                                     | Needs   |
-| --------------------------------------------------------------------------- | ------- |
-| `subagentPromptCacheTtl`                                                    | 2.1.242 |
-| `effortLevel` per model in `modelSettings`                                  | 2.1.251 |
-| The short form `attribution: false` (setup writes the longer, older form)   | 2.1.281 |
-| `autoCompactWindow` per model in `modelSettings` (100000 to 1000000 tokens) | 2.1.288 |
-| A hook's `onFailure: "block"`                                               | 2.1.295 |
+| Feature HolyAgent uses                                               | Minimum Claude Code version |
+| -------------------------------------------------------------------- | --------------------------- |
+| `subagentPromptCacheTtl`                                             | 2.1.242                     |
+| Per-model `effortLevel` in `modelSettings`                           | 2.1.251                     |
+| Shorthand `attribution: false` (setup writes the object form)        | 2.1.281                     |
+| Per-model `autoCompactWindow` in `modelSettings` (100000 to 1000000) | 2.1.288                     |
+| Hook `onFailure: "block"` (used by the `workflow` hook)              | 2.1.295                     |
 
-These come from Claude Code's [hooks](https://code.claude.com/docs/en/hooks.md), [sub-agents](https://code.claude.com/docs/en/sub-agents.md) and settings pages. What setup writes is under [User settings](../guide/usage.md#user-settings).
-
-**Which models you get.** The root and the `default` and `heavy` agents use the `opus` alias, and the `light` agents use `sonnet`. Claude Code 2.1.354 turns those into Opus 5.6 and Sonnet 5.6 on the Anthropic API (observed on 2026-12-21). An earlier version runs Opus 5.5 and Sonnet 5.5.
-
-**What is tested.** CI uses the `@anthropic-ai/claude-code` version in `bun.lock`. On Linux it runs `claude plugin validate` on the plugins and the marketplace and fails on any error or warning except the missing version, which is [on purpose](../reference/decisions.md#the-plugins-version-is-its-commit). It does so with a fresh home, no credentials and an isolated network. Unit tests do not start Claude Code. The hooks' `if` patterns and the way they start were also tried by hand on 2.1.310. Anthropic's hooks page gives no minimum version for either.
-
-**Workflows** depend on your plan and settings. `enableWorkflows: false`, `disableWorkflows: true` or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns them off, and `plan` then recommends launching agents directly ([workflows](../reference/cache-and-workflows.md)). Only the `workflow` hook uses `onFailure: "block"`.
-
-**The agent setting.** Setup writes the root agent to your settings where `agent` is unset. The plugin does not set it, because Claude Code is retiring that. You can also [start the root by name](claude-code.md#start-the-root-by-name).
+- **Models:** the root agent and the `default` and `heavy` specialists use Claude Code's `opus` alias, while `light` specialists use `sonnet`. On Claude Code 2.1.354 (observed 2026-12-21), those aliases resolve to Opus 5.6 and Sonnet 5.6 on the Anthropic API; earlier versions resolve to 5.5.
+- **Workflows:** workflow support depends on your plan and Claude Code settings. Setting `enableWorkflows: false`, `disableWorkflows: true`, or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns workflows off, and HolyAgent's `plan` command recommends direct specialist launches instead ([cache and workflows](../reference/cache-and-workflows.md)).
+- **Root agent:** because Claude Code is retiring plugin-set default agents, setup writes `agent: "holyagent:holyagent"` to your settings whenever `agent` is unset. You can also [start the root by name](claude-code.md#start-the-root-by-name).
 
 ## Native Windows
 
-Claude Code runs the plugin on Windows without WSL and without a POSIX shell. The maintainer has tested it on a Windows machine.
+Claude Code runs the HolyAgent plugin natively on Windows—no WSL or POSIX shell is required.
 
-Open a normal PowerShell window (5.1 or 7), not an elevated one. Install Git, Node LTS and `gh` with `winget`, and Bun with its [official script](https://bun.com/install). Then start Claude Code from a window that sees Bun.
+In a standard PowerShell window (5.1 or 7), install Git, Node.js LTS, and `gh` using `winget`, and install Bun using its [official installer](https://bun.com/install). Start Claude Code from a shell where `bun.exe` is on your `PATH`.
 
-- **Hooks** need `bun.exe` on `PATH`, and no Git Bash. Claude Code's own Bash tool uses Git Bash when you have it, and PowerShell otherwise.
-- **The agent CLI** by hand: npm installs a native `holyagent-cli`. The Bun form in [How the hooks start](../guide/hooks.md#how-the-hooks-start) works in PowerShell, cmd and bash.
-- **Pi**'s own `bash` tool needs Git Bash from Git for Windows. HolyAgent replaces that tool with [just-bash](../pi/shell.md) by default, which does not, so you need Git Bash only if you turn just-bash off. HolyAgent's own calls start Bun directly, and Pi's instructions name the installed `scripts/holyagent-cli.js` and its Bun config by full path ([Pi on Windows](../pi/orchestration.md#ci-and-windows)).
-- **Developing here** needs no `grep`, `env` or `/dev/null`, because the tasks (such as `scripts/prepare.ts`) and Git hooks run on Bun.
+- **Hooks** run `bun.exe` directly and do not need Git Bash.
+- **Agent CLI:** installing HolyAgent with npm provides a native `holyagent-cli` command. You can also run the plugin's bundled CLI directly with Bun ([How the hooks start](../guide/hooks.md#how-the-hooks-start)).
+- **Pi:** Pi's built-in `bash` tool requires Git Bash, but you do not need Git Bash while [just-bash](../guide/pi.md#shell-with-just-bash) is enabled (the default).
+- **Developing HolyAgent:** all `mise` tasks and Git hooks run on Bun, so POSIX utilities are not required.
 
-One thing to watch: HolyAgent assumes ctx7 keeps its files where it does on Linux (`~/.config`), and ctx7 may not put them there on Windows. The path handling is also unit tested with Windows separators, and the way the hooks start follows Claude Code's documentation.
+One Windows caveat: HolyAgent assumes `ctx7` stores its config under `~/.config` as on Linux; `ctx7` may use a different folder on Windows.
 
-## Development toolchain
+## For contributors and maintainers
 
-mise installs stable Bun, at the version `mise.lock` records (1.5 or later). Bun installs the dependencies, builds, tests, checks types (`bun check`, which follows TypeScript 7.1), lints (`bun lint`) and formats (`bun fmt`). The one other lint tool is `eslint-plugin-jsdoc`, pinned in Bun's lockfile and loaded by `bun lint` for `require-jsdoc`. The tasks are in [development](../maintain/development.md#commands).
+- **Development toolchain:** `mise` installs the pinned versions from `mise.lock`: Bun 1.5+ (package manager, runtime, test runner, bundler, `bun check` on TypeScript 7.1, `bun lint`, and `bun fmt`), Node.js LTS, `hk` 2, and `arbitre` 3. `eslint-plugin-jsdoc` is the only extra lint plugin loaded by `bun lint`. See [Development](../maintain/development.md#commands).
+- **Claude Code CI validation:** Linux CI runs `claude plugin validate` on the plugins and marketplace using the `@anthropic-ai/claude-code` version in `bun.lock` with a fresh home and isolated network, allowing only the expected missing-version warning ([decisions](../reference/decisions.md#the-plugins-version-is-its-commit)).

@@ -8379,7 +8379,7 @@ var HINTS = {
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
   CorruptRecord: "Fix or delete the file the message names, or restore it from version control.",
-  ConfigInvalid: "Fix the field the message names in that config.json (the keys and values are listed in docs/pi/configuration.md), or delete the file to use the defaults.",
+  ConfigInvalid: "Fix the field the message names in that config.json (the keys and values are listed in docs/guide/settings.md), or delete the file to use the defaults.",
   ...VCS_HINTS
 };
 var hasHint = (error) => typeof error === "object" && error !== null && "hint" in error && typeof error.hint === "string";

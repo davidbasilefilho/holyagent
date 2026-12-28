@@ -1,38 +1,26 @@
 # Saved hillclimbs
 
-A hillclimb is a loop that makes something better step by step: measure, try a small change, keep it only if the measurement improves, repeat. When you want to run the same loop again, such as "make the build faster", save it. The next run starts from the same objective, the same checks and the same rules for when to stop, and sets its own goals.
+A **hillclimb** is an iterative improvement loop: measure a starting baseline, try one small change, keep it only when measurements improve without hurting anything else, and repeat. Saving a hillclimb lets you reuse the same goal, checks, and stopping rules across future runs, while each run sets its own target and stretch goals once its baseline is measured.
 
 ```sh
-holyagent-cli hillclimb save --from faster-build.md   # save a loop you described in a file
-holyagent-cli hillclimb list                          # see what is saved
-holyagent-cli hillclimb start faster-build            # start a run
+holyagent-cli hillclimb save --from faster-build.md   # validate, save, approve locally, generate skill
+holyagent-cli hillclimb list                          # list saved hillclimbs and approval status
+holyagent-cli hillclimb start faster-build            # start a new run and create its Intent
 ```
 
-A saved hillclimb is a template. `start` makes a run from it, which is an ordinary Intent (HolyAgent's record of what you asked for), and a generated skill tells the model how to loop.
+This repository ships two examples: [`benchmark/hillclimb.md`](../../benchmark/hillclimb.md) for the frontend [benchmark](../maintain/benchmark.md) and [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md) for instruction [ablation](../maintain/ablation.md).
 
-This repository has two. In both, the maintainer approves the result:
+## Built-in codebase cleanup and past conversations
 
-- **The frontend benchmark**, in [`benchmark/hillclimb.md`](../../benchmark/hillclimb.md). It runs a round, judges it blind, fixes HolyAgent's instructions where the judge found problems, and runs the next round ([benchmark](../maintain/benchmark.md), [more below](#the-benchmark-hillclimb)).
-- **The instructions loop**, in [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md). It changes the instructions and measures the change against the base commit in a registered, blinded ablation, and prunes only by the registered rule ([ablation](../maintain/ablation.md)).
+- **Codebase cleanup:** you do not need a saved definition to clean up a repository—just ask in plain words (such as "clean up this code" or "remove redundant tests"). The built-in `hillclimb` skill removes dead code, duplication, redundant comments, and tests proven redundant by another test, landing small pull requests and reporting before-and-after size.
 
-## Clean up a code base
+### Learn from past conversations
 
-You do not have to describe this one. Ask for it in your own words, such as "clean up this code" or "remove the redundant tests", and the `hillclimb` skill has the goal ready: less code to read and maintain, with the same behavior.
+Instruction hillclimbs can scan past sessions on your machine for places where an agent stalled or failed, turning those cases into failing-then-passing tests before trimming instruction rules one at a time. Conversations stay strictly on your machine and nothing from them is copied into tests. Claude Code deletes local transcripts after 30 days unless you extend `cleanupPeriodDays` ([conversation history](usage.md#claude-codes-git-instructions-and-conversation-history)).
 
-- It looks for code nothing uses, work done in two places, needless layers and checks, comments that repeat the code, and tests that protect nothing.
-- It deletes a test only after it shows that another test catches the same failure.
-- It works in small pull requests, with one commit for each kind of cleanup.
-- At the end it reports the size before and after, and the doubtful cases it left for you.
+## Writing a hillclimb file
 
-## Learn from past conversations
-
-A hillclimb on instructions can start from what went wrong in real use. It searches this project's past conversations on your machine for the places where an agent got stuck or slow, and turns them into tests. A test counts only after it fails the way the conversation did, in the real harness. Once it passes, rules can be cut one at a time, for as long as it keeps passing.
-
-The conversations stay on your machine, and nothing from them is copied into a test. Claude Code deletes them after 30 days, so setup asks once whether to [keep them longer](usage.md#how-long-conversations-are-kept).
-
-## Write one
-
-Describe the loop in a Markdown file. You can commit it and review it like any other file.
+Describe a reusable hillclimb in a Markdown file using these exact section headings (unknown headings, duplicate sections, or home-directory paths fail validation with line numbers; text between the title and the first `##` heading is ignored):
 
 ```markdown
 # Faster build
@@ -89,120 +77,38 @@ Cut the build time without changing what it produces.
 docs/faster-build
 ```
 
-| Section     | What to write                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Name`      | Lower-case words joined by hyphens, at most 54 characters, without `claude` or `anthropic`. The skill is called `hillclimb-<name>`                            |
-| `Use when`  | The situation that should load the skill. It completes the sentence "Use when ..."                                                                            |
-| `Objective` | What the loop is for                                                                                                                                          |
-| `Criteria`  | What you want, in your words. Each takes a `kind` (`metric`, `check`, `rubric` or `observation`; `check` if you leave it out), and the `checks` that judge it |
-| `Additions` | Criteria that are not from you, with the same fields and a `why`: `checkable` or `guardrail`                                                                  |
-| `Checks`    | `k1`, `k2` and so on. Each is a `command`, a `rubric` or an `observation`, with optional `repeat` and `cost`                                                  |
-| `Levers`    | What a try may change                                                                                                                                         |
-| `Frozen`    | What must stay the same, because changing it would change the judge                                                                                           |
-| `Stop`      | Optional: a number of tries with `no gain`, and a `ceiling`, the point at which to ask you                                                                    |
-| `Record`    | The path in the repository where tries are logged                                                                                                             |
-
-The format is strict. An unknown section, an unknown field or a repeated one is refused with its line number. Each criterion must name a check that exists, so nothing is left that nobody can judge. The text may not name a folder in someone's home, because the file can be shared. Text between the title and the first section is ignored, so use it to say how to use the file.
+- **`Name`:** lowercase letters, digits, and hyphens, up to 54 characters, never containing `claude` or `anthropic`. Saving it generates a skill named `hillclimb-<name>`.
+- **`Use when`:** the condition completing `"Use when ..."`, so agents know when to pick the skill.
+- **`Criteria` and `Additions`:** set `kind` (`check` by default, or `metric`, `rubric`, `observation`), list the `checks` ids (`k*`) that measure it, and set `why` (`checkable` or `guardrail`) on additions. Do not hardcode `threshold`, `stretch`, or stop `target` values in the reusable file—each run sets those after measuring its baseline.
+- **`Checks`:** set `how` (`command`, `rubric`, or `observation`), plus optional `repeat` and `cost`.
+- **`Levers`, `Frozen`, `Stop`, and `Record`:** list what trials may change (`Levers`), what must stay untouched (`Frozen`), optional stop limits (`no gain`, `ceiling`), and a repository-relative folder for notes (`Record`).
 
 ## Commands
 
-| Command                                                    | What it does                                                                              |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `hillclimb save --from <file> [--force]`                   | Checks the file, saves the hillclimb, approves it on this clone and generates its skill   |
-| `hillclimb list`                                           | Lists them: approved or pending, the size of each description and the state of each skill |
-| `hillclimb show <name>`                                    | Prints one in full                                                                        |
-| `hillclimb approve <name> --user-answer <words> [--force]` | Approves one that came from another clone, with your own words, and generates its skill   |
-| `hillclimb remove <name> [--force]`                        | Removes it, this clone's approval and the generated skills of this work tree              |
-| `hillclimb start <name> [--force]`                         | Makes sure the skill exists in this work tree and starts a run                            |
+| Command                                                    | What it does                                                                         |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `hillclimb save --from <file> [--force]`                   | Validates the file, saves `hillclimbs/<name>.json`, approves locally, makes skill    |
+| `hillclimb list`                                           | Lists saved hillclimbs, whether each is approved locally, and skill status           |
+| `hillclimb show <name>`                                    | Prints one saved hillclimb in full                                                   |
+| `hillclimb approve <name> --user-answer <words> [--force]` | Approves a hillclimb pulled from another clone and generates its skill               |
+| `hillclimb remove <name> [--force]`                        | Removes the saved record, local approval, and generated skill files in this checkout |
+| `hillclimb start <name> [--force]`                         | Ensures the skill exists, creates an Intent from the definition, and names the skill |
 
-The commands take flags and one name, not JSON. On Pi the same work is done by native tools (`holyagent_hillclimb_save`, `_list`, `_show`, `_remove` and `_start`), which take the hillclimb as fields or as `from`. Approving is only on the CLI, because it needs your words.
+On Pi, `save`, `list`, `show`, `remove`, and `start` are also available as [native `holyagent_hillclimb_*` tools](native-tools.md). `approve` stays CLI-only because it requires `--user-answer`.
 
-Save the file again after you change it. The revision moves and the skill follows. Saving the same content changes nothing.
+## Running a hillclimb and setting goals
 
-## Start a run
+Running `hillclimb start <name>` creates an Intent from the saved objective, criteria, and additions, and prints the generated skill path for the agent to read immediately. (In Claude Code and Codex the skill loads automatically on the next turn; Pi reloads skills automatically after the turn settles, and Codex also prints a `/goal` prompt.)
 
-`hillclimb start <name>` creates an Intent with the objective, the saved criteria unchanged, the additions with their reasons, and one requirement that names the hillclimb and its revision. The skill then has the model record the starting point with `intent baseline`, set the goals of the run, log each try under the record path, and close the Intent once every criterion has evidence against that starting point.
-
-### The goals of a run
-
-A saved hillclimb holds one objective and no numbers to reach, because a good number depends on where a run starts. Each run sets two goals for each thing it measures or looks at:
-
-- **The target** already makes the work worth it: a clear and realistic gain over the starting point.
-- **The stretch** goes further on the same measure, towards the best result there can be.
+After measuring and recording the baseline with `intent baseline`, set a **target** (a worthwhile win over baseline) and an optional **stretch** goal on the run's criteria:
 
 ```sh
 holyagent-cli intent update --material --edit-criterion 'c1=[metric|under 30 seconds|under 15 seconds]'
 ```
 
-You can say the goals yourself. If you only give the direction, the model proposes them and goes on. The run ends when both goals are reached everywhere, or when the tries stop bringing a gain.
+The loop stops once both goals are met or trials stop producing gains.
 
-A file that still names a `threshold`, a `stretch` or a stop `target` is refused with its line. A hillclimb saved with them by 0.5.1 or earlier still works, and they are ignored.
+## Approvals and generated skills
 
-Coding tools list their skills when a session starts, so a new one may not show up at once. You do not have to wait. The output names the file to `read` now and what happens `next`:
-
-| Tool        | Reads                | When the skill is listed                                 |
-| ----------- | -------------------- | -------------------------------------------------------- |
-| Claude Code | `.claude/skills/...` | From the next turn. If it is not there, `/reload-skills` |
-| Pi          | `.agents/skills/...` | After HolyAgent reloads Pi, once the turn ends           |
-| Codex       | `.agents/skills/...` | From a later turn                                        |
-
-`skillChanged: true` in the output means a skill file was written or removed. On Pi, the extension sees it and sends `/holyagent-reload-skills` when the turn settles. A specialist's session, a session with HolyAgent off and an aborted run send nothing.
-
-On Codex, `start` also prints a `goal`: text you can paste after `/goal` to let the hillclimb run until its stop rule. It fits Codex's 4,000-character limit. HolyAgent cannot turn that mode on for you, and other tools get no goal.
-
-## When a hillclimb comes from someone else
-
-A hillclimb becomes instructions a model follows. So one that arrives from another clone does nothing until you approve it here. Until then it is `pending`: it shows in `list` and `show`, has no skill, and `start` refuses it (`HillclimbPending`, exit 3). The model shows it to you and runs `approve` with your answer, which is kept with the approval.
-
-- **Approvals stay on your clone**, in `holyagent/hillclimb-approvals.json` of its git common directory (`.git/holyagent/` in a plain checkout), shared by its work trees. Without a Git repository, they are in the state folder's `local/hillclimb-approvals.json`. No checkout, fetched branch or commit can supply that file. Approvals an earlier build kept in `local/` of a Git clone are not read.
-- **An approval covers exact content**, through a SHA-256 of the record. If the record changes, it is pending again.
-- **Saving approves.** A hillclimb you save was made here. Saving the same content again also approves a pending one, without asking for your words, so a model that can run `save` can approve a record whose content it has.
-- **Your words are not verified.** `--user-answer` makes `approve` require them and keeps them as a trail. Nothing checks that you wrote them.
-
-## Where things are kept
-
-The hillclimb itself is `hillclimbs/<name>.json` in the [state folder](state.md), checked when it is saved and again when it is read. Only `holyagent-cli` writes it. It travels the way your other records do: on the state branch in `branch` mode, with your commits in `work` mode, and not at all in `local`. If you have not chosen a mode, `save` tells you it will not reach other clones.
-
-`hillclimbs/` must be a real directory. A link or a file in its place is refused with `StateIo` (exit 4), because a write through it would leave the state folder.
-
-### The generated skills
-
-Each approved hillclimb becomes `hillclimb-<name>/SKILL.md`, in `.claude/skills/` for Claude Code and `.agents/skills/` for Pi and Codex. The text is the same for all, and it loads on its description like any other skill. Skills never travel. Git ignores both folders through `.git/info/exclude`, and those lines stay after you remove a hillclimb, since another work tree may still need them. In another work tree, `approve` or `start` generates what is missing.
-
-HolyAgent keeps a hash in each skill to know whether you changed it:
-
-| State      | Meaning                               | What a save or start does                                                           |
-| ---------- | ------------------------------------- | ----------------------------------------------------------------------------------- |
-| `current`  | Matches the hillclimb                 | Nothing                                                                             |
-| `outdated` | Generated, untouched, now out of date | Replaces it                                                                         |
-| `edited`   | You changed it by hand                | Refuses with `HillclimbSkillRefused` (exit 3) before writing; `--force` replaces it |
-| `foreign`  | Not made from a hillclimb             | Never overwrites it, even with `--force`                                            |
-
-`remove` deletes only the `SKILL.md` it generated, and the folder when nothing else is in it. It says what it kept.
-
-Every path is resolved to its real location first. One that leads out of the repository's real `.claude/skills` and `.agents/skills` is refused with `StateIo` (exit 4) before anything is written, with or without `--force`. A link between those two folders works, such as this repository's `.agents/skills -> ../.claude/skills`. `list` shows a skill behind a link that leads elsewhere as `outside`, and `remove` keeps it.
-
-### If you have many
-
-Every session lists the description of every approved hillclimb. Past 20 on a clone, `save`, `approve` and `list` suggest removing the ones you no longer use. Pending ones do not count, and nothing is refused.
-
-## The benchmark hillclimb
-
-Save it with `holyagent-cli hillclimb save --from benchmark/hillclimb.md`, and again after you change the file. Its checks are the real commands of [`scripts/benchmark`](../../scripts/benchmark):
-
-| Command                         | For                                |
-| ------------------------------- | ---------------------------------- |
-| `mise run benchmark -- run`     | One round                          |
-| `mise run benchmark -- capture` | A run whose capture could not run  |
-| `mise run benchmark -- view`    | The maintainer's side-by-side look |
-| `mise run verify`               | The change to the instructions     |
-
-Each round is judged on:
-
-- **The gap.** A judge who does not know which run is which, and did not write the changes, scores HolyAgent's runs above the baseline's.
-- **The weak spots.** HolyAgent's Layout and its worst design of the round reach the level of the reference sites, which sit near 800 of 1000.
-- **The maintainer** approves the round's result. No score replaces that.
-
-Before a new round, the judge also has to agree better with the maintainer's own scores. The rubric and the other versions in use are in [`scripts/benchmark/types/web/spec.ts`](../../scripts/benchmark/types/web/spec.ts), and the scores are in each round's `judge/scores.json`.
-
-Tries are recorded under `benchmark/rounds`, next to the benchmark's other results.
+- **Clone-local approval:** hillclimbs synced from another machine or clone start as `pending` and cannot run until you approve them with `hillclimb approve`. Each approval is tied to the exact SHA-256 of the saved definition and stored locally in `.git/holyagent/hillclimb-approvals.json` (or `.holyagent/local/hillclimb-approvals.json` outside Git).
+- **Generated skill files:** HolyAgent writes `.claude/skills/hillclimb-<name>/SKILL.md` and `.agents/skills/hillclimb-<name>/SKILL.md` and hides them in `.git/info/exclude` (refusing symlink escapes). Each skill is tracked as `current`, `outdated` (replaced automatically), `edited` (kept unless `--force` is passed), or `foreign` (never overwritten). Past 20 approved hillclimbs on one clone, the CLI suggests pruning ones you no longer use.

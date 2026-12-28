@@ -176,11 +176,11 @@ const KIMI_SPECIALIST = "kimi-for-coding"
 const kimi = (model: string, thinking: Thinking): RouteChoice => ({ model, thinking })
 
 /**
- * The default route table, the Kimi table of `docs/pi/providers.md`: the root, the two visual and
- * the two writing specialists (research and artifact review) on `k3.1-pro`, the maintainer's pick
- * for writing; every other specialist on `kimi-for-coding`. Every row runs at high: neither Kimi
- * model has a medium level, Pi maps only high and max for them, and no route runs at low or above
- * `xhigh` (the maintainer's standing ceiling), so high is the only level a row can take.
+ * The default route table, the Kimi table of `docs/guide/pi-providers.md`: the root, the two visual
+ * and the two writing specialists (research and artifact review) on `k3.1-pro`, the maintainer's
+ * pick for writing; every other specialist on `kimi-for-coding`. Every row runs at high: neither
+ * Kimi model has a medium level, Pi maps only high and max for them, and no route runs at low or
+ * above `xhigh` (the maintainer's standing ceiling), so high is the only level a row can take.
  */
 export const KIMI_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   // plans, decides and makes the final pass
