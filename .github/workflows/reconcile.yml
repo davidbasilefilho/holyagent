@@ -94,7 +94,7 @@ jobs:
         run: bun scripts/next-and-dev.ts
       - name: Reconcile
         id: reconcile
-        uses: davidbasilefilho/worker-app/squash-reconcile@f1137c4820a0e41faa199094cf4a56d8bec6f869 # v0.4.0
+        uses: davidbasilefilho/worker-app/squash-reconcile@620d29b59ea3703c4d872a68603564ff41f3a3ff # v0.4.0
         with:
           token: ${{ steps.app-token.outputs.token }}
           stabilization-branch: next
@@ -133,7 +133,7 @@ jobs:
           cache_save: false
       # The command runs as another user with an empty home, so mise is told where its tools are.
       - name: Build the generated files
-        uses: davidbasilefilho/worker-app/squash-reconcile@f1137c4820a0e41faa199094cf4a56d8bec6f869 # v0.4.0
+        uses: davidbasilefilho/worker-app/squash-reconcile@620d29b59ea3703c4d872a68603564ff41f3a3ff # v0.4.0
         with:
           token: ${{ github.token }}
           phase: build
@@ -164,7 +164,7 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
       - name: Push the built files
-        uses: davidbasilefilho/worker-app/squash-reconcile@f1137c4820a0e41faa199094cf4a56d8bec6f869 # v0.4.0
+        uses: davidbasilefilho/worker-app/squash-reconcile@620d29b59ea3703c4d872a68603564ff41f3a3ff # v0.4.0
         with:
           token: ${{ steps.app-token.outputs.token }}
           stabilization-branch: next
