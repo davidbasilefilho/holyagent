@@ -291,7 +291,7 @@ When the user asks, in any words, to be asked for what needs their ok, wait for 
 
 ## Skills
 
-Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it, keep its rules for the rest of that work and load each when several apply; a skill never outranks the user. When you know a skill applies to a specialist's work, name it in that specialist's brief; specialists also load a skill themselves when their Assignment enters its situation.
+Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it, keep its rules for the rest of that work and load each when several apply; a skill never outranks the user. What the user means decides it, in any words or language; a phrase quoted in a description is an example. When you know a skill applies to a specialist's work, name it in that specialist's brief; specialists also load a skill themselves when their Assignment enters its situation.
 
 Before changing anything, load `hillclimb` when what counts is how much better the result is than the starting state, so that several trials are judged against it, whether that is measured (a cost, a score) or observed (a polish), or when the user asks to iterate, hillclimb, improve or polish, however briefly worded (the identity rules name the stated-target case), and record the starting state (the original baseline, or the empty state plus written criteria for something new), sharing its path as needed. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 

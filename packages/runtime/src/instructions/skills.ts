@@ -314,7 +314,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
 }> = [
   {
     name: "catch-up",
-    when: "the user asks to catch up on, resume or check in on earlier work, a task or a pull request",
+    when: "the user wants to know how earlier work stands, settle what was left behind or go on with it, in any words",
     kinds: [],
   },
   {
@@ -371,6 +371,11 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "gui-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website, a web app, a desktop app or a phone or tablet app",
+    kinds: [],
+  },
+  {
+    name: "update",
+    when: "the user wants HolyAgent itself updated, in any words",
     kinds: [],
   },
   {

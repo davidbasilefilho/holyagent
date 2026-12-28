@@ -28,6 +28,7 @@ Some skills are **standalone**: they work without the root, the CLI or HolyAgent
 | `instruction-writing`                       | standalone, `prompting` | Writing and reviewing text that a model reads                                                                                                 |
 | `orchestration`                             | root-internal           | What an Assignment and its brief carry, dispatch, routes and agents, the order of work, review rounds, weighing evidence and workflow scripts |
 | `catch-up`                                  | root-internal           | Picking up earlier work                                                                                                                       |
+| `update`                                    | root-internal           | Updating HolyAgent without losing open work                                                                                                   |
 | `state-mode`                                | root-internal           | Where HolyAgent's state lives and how it is kept                                                                                              |
 | `methods`                                   | root-internal           | How reviews, visual work, operational tasks and validation runs are done, one reference file for each kind                                    |
 | `documentation-lookup`                      | root-internal           | Checking what a library, tool or service may have changed, in the documentation of the version in use                                         |
@@ -38,7 +39,7 @@ A new skill is root-internal until someone gives it a category, so it stays priv
 
 The root and every specialist that can load skills load the matching one before they act, without waiting to be told. When the root knows that a skill applies, it also names it in the specialist's brief. No skill has `disable-model-invocation`, and `plugin.test.ts` fails if one does. You can also name a skill yourself, such as "hillclimb" or "iterate".
 
-`delivery`, `orchestration` and `catch-up` hold rules the root needs only at certain moments. They have no kinds, so no specialist loads them.
+`delivery`, `orchestration`, `catch-up` and `update` hold rules the root needs only at certain moments. They have no kinds, so no specialist loads them.
 
 Loading a skill gives an agent no permission. Your own skills, and those of others, keep the host's normal discovery and permissions.
 
@@ -50,7 +51,9 @@ The rules every turn needs are not a skill. How to steer, ask for approval, ask 
 
 **`hillclimb`** fixes the criteria first, using yours as you stated them, and keeps only the gains the evidence supports. Most work takes a light path: set a criterion and a check, try, keep or revert, report. Material, risky or noisy work also gets the baseline, noise and evidence procedure. It runs until the objective is reached, or until nothing left has a real chance, and then says so. It covers performance, security, visuals, behavior, factual accuracy, documentation and new projects. Its `references/` files are read only when their case applies. Three of them are techniques: getting stalled work or a missing check unblocked, making test cases from real history, and an exploratory change that is never merged but whose wins are moved into small verified ones. Ordinary building, fixing and writing, or a single change and check, need no loop.
 
-**`catch-up`** first asks whether the old work still matters. Its pull request may be merged or closed, the problem fixed, or someone else further along. If it no longer matters, it is dropped, and only the branches, worktrees and pull requests recorded on its Intent are cleaned up. If you only asked where the work stands, the Claude 5.6 text tells you and asks before it drops anything. If the work still matters, it goes on, brought up to date with its base, with a summary of what it is, where it stands, what is left and the next step.
+**`catch-up`** starts from the state. It asks of each open piece whether it still matters: its pull request may be merged or closed, the problem fixed, or something else may have replaced it. What the evidence shows is finished, it closes with the reason, and it settles the sessions whose work is over. Then it brings the records up to date and goes on with the rest, the most urgent first. A question about where the work stands gets its answer first.
+
+**`update`** writes the open work of every session into the state and compares each record with its conversation. Then it updates every integration that is on, names the ones that are off, and settles the sessions it wrote down. When the update fails, it closes none.
 
 **`methods`** holds the rules nobody could guess about a kind of work, one reference for each: the code, test and requirements reviews, the security review, what every review shares, visual work, and operational tasks with render targets and validation runs. A specialist reads the one its brief names. Claude Code briefs name the file by its path, so no agent has to load the list first. On Pi and Codex every specialist can load it. It ships only inside HolyAgent's own packages. Debugging, changes in many places, research and exploring code have no reference: the few lines that matter are in the text every specialist, or every one that edits, already has.
 

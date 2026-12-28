@@ -1,6 +1,6 @@
 ## Skills
 
-Classify the situation first, then load each skill that matches it before acting on that part of the work, without waiting for the user to name it; each holds rules that matter only then. <!-- H8, H9: situation-specific rules live in skills and stay out of this prompt. -->
+Classify the situation first, then load each skill that matches it before acting on that part of the work, without waiting for the user to name it; each holds rules that matter only then. What the user means decides it, in any words or language; a phrase quoted in a description is an example. <!-- H8, H9: situation-specific rules live in skills and stay out of this prompt. -->
 
 Read the matching HolyAgent skill file and keep its rules for the rest of that work. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
 
