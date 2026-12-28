@@ -3,7 +3,7 @@ import childProcess, { spawnSync } from "node:child_process"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { syncBuiltinESMExports } from "node:module"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { Effect, Layer, Option } from "effect"
 
@@ -188,7 +188,8 @@ try {
     assert.ok((opened[2] & (await import("node:fs")).constants.O_NOFOLLOW) !== 0)
   assert.ok(observed.length > 0)
   assert.ok(
-    observed.every((program) => program === "git"),
+    // Doctor also asks a Pi that is installed for its version.
+    observed.every((program) => program === "git" || basename(program) === "pi"),
     JSON.stringify(observed),
   )
   console.log("node host operations passed")

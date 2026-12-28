@@ -81,6 +81,20 @@ describe("vcs pr", () => {
     })
   })
 
+  test("--repo opens it in the original project, from the branch of the fork", async () => {
+    const dir = await withOrigin()
+    const gh = prGithub()
+    const pr = (repo: string) =>
+      vcs(dir, ["vcs", "pr", "--base", "main", "--title", "Add parser", "--repo", repo], gh.layer)
+
+    expect(toon(await pr("upstream/project"))).toMatchObject({ number: 7, created: true })
+    const post = gh.calls.find((call) => call.route === "POST repos/upstream/project/pulls")
+    expect(post?.body).toMatchObject({ base: "main", head: "octo:feature" })
+
+    expect((await pr("../../user")).code).not.toBe(0)
+    expect(gh.calls).toHaveLength(1)
+  })
+
   test("--update changes the pull request in place", async () => {
     const dir = await withOrigin()
     const gh = prGithub()

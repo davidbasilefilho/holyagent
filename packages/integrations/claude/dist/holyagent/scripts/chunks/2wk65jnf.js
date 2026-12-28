@@ -90,11 +90,11 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./sffw1tyt.js";
+} from "./qdtt1k3s.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
-} from "./kppvhr6j.js";
+} from "./396jns0s.js";
 import {
   enabledPiProviders,
   inCloudSession
@@ -189,11 +189,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./3pkp2fqw.js";
+} from "./ag5gxzgx.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./h8scj6k3.js";
+} from "./vyd2s3sg.js";
 import"./d21v5eec.js";
 import"./sn89rdee.js";
 import {
@@ -455,8 +455,8 @@ var councilDoctorLines = (env, cwd) => gen(function* () {
   return statuses.map((status) => status.eligible ? pass(`council ${status.member}`, `can take part as ${status.roles.join(", ")}`) : hint(`council ${status.member}: skipped, ${status.reason}`));
 });
 
-import { lstat, rm, rmdir } from "fs/promises";
-import { dirname as dirname2, join as join3 } from "path";
+import { lstat, realpath, rm, rmdir } from "fs/promises";
+import { basename, dirname as dirname2, join as join3 } from "path";
 
 var setup_skill_default = "---\nname: setup\ndescription: Use when the user asks to finish, repair or review HolyAgent's setup for the Antigravity CLI (for example the root instructions are missing from a session or from a T3 Code thread), or to undo it. Previews and applies `holyagent setup agy`.\n---\n\nRun HolyAgent's Antigravity CLI setup with the installed `holyagent` command. It writes the HolyAgent plugin into the Antigravity configuration folder and records what it wrote. It never installs `agy`, never touches the account, the permissions or another plugin, and never changes a running session.\n\n1. Preview first, always: `holyagent setup agy --dry-run`. It writes nothing. Show the report as printed. A line starting with `+` is a change setup would make, `=` is already in place, `~` is kept or needs the user, `-` is removed and `!` is a failed step.\n2. T3 Code gives each Antigravity account a folder of its own, which the plugin in `~/.gemini` does not reach. When the preview says such a folder exists without the plugin, ask the user whether to install it there too, and pass `--t3-code true` only when they choose it.\n3. Apply when the user asked to set up or repair HolyAgent, or authorizes the preview: run the same command without `--dry-run`.\n4. Report in one or two lines what changed and say that a new conversation is needed: the plugin does not change one that is already open. In a terminal, `agy --agent holyagent` starts with the root's own instructions; any other conversation is told to read them first.\n5. If `holyagent` is not on PATH, tell the user to install the HolyAgent package from its install guide instead of running another copy.\n\nT3 Code's own settings: when a report the user asked for ends with a `~ t3 settings:` line, run `holyagent setup t3-code`, which lists the settings and writes nothing. Ask which ones to write with `ask_question`, several at once, with none chosen for them and with `cleanup` described by what it deletes. Then run it with `--settings <name>,<name>`; when they want none, say that nothing was written. `--undo` takes them back. In a repair the user did not ask for, leave the line alone.\n\nState that setup is complete only from the output of `holyagent doctor` run in this session. To undo, run `holyagent settings set agy.enable false` when the user asks: it removes the files setup recorded while they are unchanged and names each one it keeps.\n";
 
@@ -483,7 +483,7 @@ Consult [Google's prompt design strategies](https://ai.google.dev/gemini-api/doc
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
-- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
+- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Say what normally happens and let how and how much depend on the situation: a condition such as "where it helps" reads as leave to skip it, although it helps whenever it is done well. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - Before you write a rule because something went wrong, look for the change to the code, the type or the check that makes the rule unnecessary, and for the existing text (an instruction, a criterion, an example) that caused the mistake: a useless test usually comes from text that asks for one. Write the rule only when neither holds: it works only while someone reads it.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. An existing HolyAgent specialist already has those rules.
@@ -738,6 +738,14 @@ var undoAgy = fn("undoAgy")(function* (env, dryRun) {
     lines.push(hint("Antigravity plugin: setup has no record of writing one, so nothing was removed"));
   return { ok: true, lines };
 });
+var untrustedNode = fn("untrustedNode")(function* (node) {
+  if (isNone(node))
+    return [];
+  const program = yield* optional2(node.value, () => realpath(node.value));
+  return program === undefined || basename(program) !== "mise" ? [] : [
+    hint("Antigravity: node comes from mise, which runs nothing in a folder whose mise.toml it does not trust, and holyagent-cli needs it; to trust the projects in a folder of yours, run mise settings add trusted_config_paths <folder>")
+  ];
+});
 var checkAgy = fn("checkAgy")(function* (env) {
   const shell = yield* Shell;
   const user = agyUserTarget(env);
@@ -754,10 +762,12 @@ var checkAgy = fn("checkAgy")(function* (env) {
     const plan = yield* planOf(target, agyPluginFiles());
     lines.push(plan.write.length + plan.drop.length === 0 ? pass(target.label, target.folder) : `FAIL ${target.label}: ${target.folder} is not this version's plugin; run holyagent setup agy`, ...keptLines(target, plan.kept));
   }
+  if (lines.length > 0)
+    lines.push(...yield* untrustedNode(yield* shell.which("node")));
   return lines;
 });
 
-import { realpath, stat as stat2 } from "fs/promises";
+import { realpath as realpath2, stat as stat2 } from "fs/promises";
 import { release } from "os";
 import { isAbsolute, win32 as win325 } from "path";
 
@@ -1635,7 +1645,7 @@ import { dirname as dirname4, join as join6 } from "path";
 
 import { lstat as lstat2, mkdir as mkdir2, mkdtemp as mkdtemp2, readdir, rename, rm as rm3, stat, writeFile } from "fs/promises";
 import { userInfo } from "os";
-import { basename, dirname as dirname3, join as join5, posix as posix3, win32 as win324 } from "path";
+import { basename as basename2, dirname as dirname3, join as join5, posix as posix3, win32 as win324 } from "path";
 import { pathToFileURL } from "url";
 
 var TUI_BUNDLE = "setup-tui.js";
@@ -2733,7 +2743,7 @@ var newestChange = (path) => gen(function* () {
 });
 var sweepStale = (directory, uid) => gen(function* () {
   const parent = dirname3(directory);
-  const prefix = `.${basename(directory)}-`;
+  const prefix = `.${basename2(directory)}-`;
   const cutoff = Date.now() - STALE_AFTER_MS;
   const names = yield* tryPromise(() => readdir(parent));
   yield* forEach(names.filter((name) => name.startsWith(prefix)), (name) => gen(function* () {
@@ -2743,7 +2753,7 @@ var sweepStale = (directory, uid) => gen(function* () {
       yield* remove2(path);
   }).pipe(ignore));
 }).pipe(ignore);
-var installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease(sweepStale(directory, uid).pipe(andThen(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp2(join5(dirname3(directory), `.${basename(directory)}-`))))), (temporary) => gen(function* () {
+var installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease(sweepStale(directory, uid).pipe(andThen(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp2(join5(dirname3(directory), `.${basename2(directory)}-`))))), (temporary) => gen(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
@@ -3058,7 +3068,7 @@ var planTerminalBrowse = fn("planTerminalBrowse")(function* (env, cwd, requested
     catch: () => failure("the detected browser executable changed or is unavailable")
   });
   const actual = yield* tryPromise({
-    try: () => realpath(executable),
+    try: () => realpath2(executable),
     catch: () => failure("the detected browser executable changed or is unavailable")
   });
   const file = yield* inspect(actual);
@@ -3262,7 +3272,7 @@ import {
   open,
   readdir as readdir2,
   readFile,
-  realpath as realpath2,
+  realpath as realpath3,
   rename as rename2,
   rm as rm4,
   rmdir as rmdir2,
@@ -3270,7 +3280,7 @@ import {
 } from "fs/promises";
 import { tmpdir as tmpdir2 } from "os";
 import {
-  basename as basename2,
+  basename as basename3,
   dirname as dirname6,
   isAbsolute as isAbsolute3,
   join as join9,
@@ -3480,10 +3490,10 @@ var canonicalProfile = fn("canonicalCodexSetupProfile")(function* (candidate) {
   let ancestor = target;
   const suffix = [];
   while ((yield* statOptional(ancestor)) === undefined) {
-    suffix.unshift(basename2(ancestor));
+    suffix.unshift(basename3(ancestor));
     ancestor = dirname6(ancestor);
   }
-  return join9(yield* io2(ancestor, () => realpath2(ancestor)), ...suffix);
+  return join9(yield* io2(ancestor, () => realpath3(ancestor)), ...suffix);
 });
 var inside = fn("codexSetupPath")(function* (home, relativePath) {
   let path = home;
@@ -3566,7 +3576,7 @@ var sameCodexMarketplacePath = (first, second, platform = process.platform) => {
     return false;
   return platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 };
-var resolvedLocalPath = (path) => io2(path, () => realpath2(path)).pipe(map3((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed(() => {
+var resolvedLocalPath = (path) => io2(path, () => realpath3(path)).pipe(map3((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed(() => {
   return;
 }));
 var sameResolvedMarketplace = fn("sameResolvedCodexMarketplace")(function* (left, right) {

@@ -1,5 +1,6 @@
 {
   "vcs": {
+    "allowWords": ["Claude Code"],
     "stateMode": "branch"
   },
   "intents": {

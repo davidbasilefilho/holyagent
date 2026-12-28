@@ -1,5 +1,5 @@
-import { lstat, rm, rmdir } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { lstat, realpath, rm, rmdir } from "node:fs/promises"
+import { basename, dirname, join } from "node:path"
 
 import { readText, sha256Hex, writeFileAt } from "@holyagent/core/platform/index.ts"
 import { type AgyTarget, agyT3Targets, agyUserTarget } from "@holyagent/core/setup/agy-folders.ts"
@@ -236,6 +236,23 @@ export const undoAgy = Effect.fn("undoAgy")(function* (env: Env, dryRun: boolean
 })
 
 /**
+ * A `~` line when `node` is a shim of mise. The `holyagent-cli` of the npm package starts with that
+ * `node`, and the shim refuses to run in a folder whose `mise.toml` is not trusted, a new worktree
+ * included: the conversation there starts without HolyAgent's rules and says nothing.
+ */
+const untrustedNode = Effect.fn("untrustedNode")(function* (node: Option.Option<string>) {
+  if (Option.isNone(node)) return []
+  const program = yield* optional(node.value, () => realpath(node.value))
+  return program === undefined || basename(program) !== "mise"
+    ? []
+    : [
+        hint(
+          "Antigravity: node comes from mise, which runs nothing in a folder whose mise.toml it does not trust, and holyagent-cli needs it; to trust the projects in a folder of yours, run mise settings add trusted_config_paths <folder>",
+        ),
+      ]
+})
+
+/**
  * What doctor says of the integration: nothing on a machine with neither `agy` nor the plugin, else
  * one line for each folder. A plugin that differs from this version fails; one that is not
  * installed is a `~` line, since having `agy` does not mean the user wants HolyAgent in it.
@@ -265,5 +282,6 @@ export const checkAgy = Effect.fn("checkAgy")(function* (env: Env) {
       ...keptLines(target, plan.kept),
     )
   }
+  if (lines.length > 0) lines.push(...(yield* untrustedNode(yield* shell.which("node"))))
   return lines
 })

@@ -200,7 +200,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/sffw1tyt.js";
+} from "./chunks/qdtt1k3s.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -212,7 +212,7 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/kppvhr6j.js";
+} from "./chunks/396jns0s.js";
 import {
   providerEnv,
   inCloudSession
@@ -249,7 +249,7 @@ import"./chunks/nw7vvhnk.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/h8scj6k3.js";
+} from "./chunks/vyd2s3sg.js";
 import"./chunks/w8cysp3n.js";
 import {
   savedRemoteProblem,
@@ -262,7 +262,7 @@ import"./chunks/d21v5eec.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/0k17bz2z.js";
+} from "./chunks/ww0fmv8x.js";
 import {
   shellLive
 } from "./chunks/g86eyxd6.js";
@@ -621,7 +621,7 @@ var arguments_ = (call, usage, spec, positionals) => readFlags(call.args.positio
 })));
 var short = (sha) => sha.slice(0, 7);
 var COMMIT_USAGE = "vcs commit -m <headline> [-m <body>] -- <paths\u2026>";
-var PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>]";
+var PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>] [--repo <owner/name>]";
 var VCS_COMMANDS = [
   {
     path: ["vcs", "commit"],
@@ -684,6 +684,7 @@ var VCS_COMMANDS = [
     summary: "Create a pull request from the current branch, or update one, through the REST API, and record it on the Intent in use",
     notes: [
       "the title and body get the same message check as a commit",
+      "from a fork, --repo names the original project, so the pull request opens there from the branch of origin; its base is a branch of the original",
       "--body takes the text itself, line breaks included, so no file has to be written; in a shell, single-quote it, so that backticks and $ stay text; --body-file reads one inside the project that Git does not ignore",
       "a notice field appears when the new pull request's branch changes stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide"
     ],
@@ -696,7 +697,8 @@ var VCS_COMMANDS = [
         title: { kind: "one" },
         body: { kind: "one" },
         "body-file": { kind: "one" },
-        update: { kind: "one" }
+        update: { kind: "one" },
+        repo: { kind: "one" }
       }, 0);
       const updating = valueOf(args, "update");
       const update = updating === undefined ? undefined : Number(updating);
@@ -710,10 +712,12 @@ var VCS_COMMANDS = [
         yield* requiredValue(args, "title", PR_USAGE);
       }
       const base = valueOf(args, "base");
+      const repo = valueOf(args, "repo");
       const title = valueOf(args, "title");
       const body = valueOf(args, "body");
       const bodyFile = valueOf(args, "body-file");
       return yield* pr(yield* coreContext(call), call.root, call, {
+        ...repo === undefined ? {} : { repo },
         ...base === undefined ? {} : { base },
         ...title === undefined ? {} : { title },
         ...body === undefined ? {} : { body },
@@ -796,10 +800,10 @@ var usages = {
     ]
   },
   "intent update": {
-    usage: "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+    usage: "intent update [id] [--objective <text>] [--status <text> | <status line flags>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
-      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
+      "Item flags edit one requirement, assumption or line of the status without resending the rest: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same; the status: --add-status-line, --remove-status-line, --remove-status-line-at and --replace-status-line, on the lines as `intent show --status` prints them, blank ones counted). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
@@ -998,6 +1002,7 @@ var intentInput = (command, argv, usage) => gen(function* () {
       "clear-requirements": toggle,
       "edit-criterion": many,
       "remove-criterion": many,
+      ...itemFlags("status-line"),
       ...itemFlags("requirement"),
       ...itemFlags("assumption", false),
       ...fixedFlags(IMMUTABLE_INTENT_FIELDS)
@@ -1010,6 +1015,7 @@ var intentInput = (command, argv, usage) => gen(function* () {
   const id = create ? undefined : yield* optionalIntentId(args, usage);
   const objective = value(args, "objective");
   const status = value(args, "status");
+  const statusEdit = create ? undefined : yield* itemEdit(args, usage, "status-line");
   const ship = value(args, "ship");
   const clearShip = args.switches.has("clear-ship");
   const requested = args.values["requirement"];
@@ -1026,11 +1032,12 @@ var intentInput = (command, argv, usage) => gen(function* () {
   if (requirementEdit !== undefined && requirements !== undefined)
     return yield* invalid(usage, "--clear-requirements drops the whole list, so it cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other, or give the new list with --requirement");
   const goal = yield* goalFields(args, usage);
-  if (objective === undefined && status === undefined && ship === undefined && !clearShip && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
-    return yield* invalid(usage, "Supply --objective, --status, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
+  if (objective === undefined && status === undefined && statusEdit === undefined && ship === undefined && !clearShip && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
+    return yield* invalid(usage, "Supply --objective, --status, --add-status-line, --remove-status-line, --remove-status-line-at, --replace-status-line, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
     ...status === undefined ? {} : { status },
+    ...statusEdit === undefined ? {} : { editStatus: statusEdit },
     ...ship === undefined ? clearShip ? { ship: null } : {} : { ship },
     ...requirements === undefined ? {} : { requirements },
     ...requirementEdit === undefined ? {} : { editRequirements: requirementEdit },
@@ -2877,7 +2884,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/zmzptgjf.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/a5g1dcef.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2900,7 +2907,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/gygfg3ck.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/2wk65jnf.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3917,12 +3924,12 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, editStatus?: ${ITEM_EDIT}, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
     notes: [
-      "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
+      "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging; editStatus edits single lines of it, as `intent show --status` prints them, blank ones counted",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
       "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision, and clears the baseline when the text or kind of a criterion changes; editing or removing a user criterion is refused without it. assumptions are not material",
-      "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+      "requirements replaces the whole list; editRequirements, editAssumptions and editStatus edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, council (intent council), goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
       SHIP_NOTE2,
@@ -5443,7 +5450,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/r9exxtjs.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/3kcwmpg9.js"));
+var meterModule = () => promise(() => import("./chunks/ny2c49e4.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -17,7 +17,7 @@ const scripts = join(REPOSITORY, DIST_DIRECTORY, "scripts")
  * lookup by name nor the install-folder fallback finds Bun and the launcher falls back to Node.
  */
 const withoutBun = async (launcher: string) => {
-  const node = Bun.which("node")
+  const node = Bun.which("node", { PATH: process.env.PATH ?? "" })
   if (node === null) return undefined
   const empty = await mkdtemp(join(tmpdir(), "holyagent-launcher-"))
   try {
@@ -66,7 +66,7 @@ const fromSource = async (
   env: Record<string, string>,
   preload?: string,
 ): Promise<{ stdout: string; stderr: string; code: number } | undefined> => {
-  const node = Bun.which("node")
+  const node = Bun.which("node", { PATH: process.env.PATH ?? "" })
   if (node === null) return undefined
   const child = Bun.spawn(
     [
@@ -116,7 +116,7 @@ describe("the launcher's choice of runtime", () => {
   test.skipIf(process.platform === "win32")(
     "a signal that ends the launcher ends the bundle it started",
     async () => {
-      const node = Bun.which("node")
+      const node = Bun.which("node", { PATH: process.env.PATH ?? "" })
       if (node === null) return
       const root = await mkdtemp(join(tmpdir(), "holyagent-launcher-"))
       try {

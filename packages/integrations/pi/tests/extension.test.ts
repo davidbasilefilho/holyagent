@@ -353,6 +353,9 @@ interface Delivered {
   readonly systemPrompt?: string
 }
 
+/** A home with nothing in it, so that the settings of whoever runs the tests decide nothing. */
+const NO_HOME = join(tmpdir(), "holyagent-no-home")
+
 /** Starts the extension on a fake API, runs `start`, and returns what the next run is told. */
 const run = async (
   responder: Responder,
@@ -379,7 +382,7 @@ const run = async (
     deadlineMs?: number
     /** Starts the session and stops there, so no run takes what the start produced. */
     startOnly?: boolean
-    /** The environment the extension writes to; a fresh empty one by default. */
+    /** The environment the extension writes to; one that holds an empty home by default. */
     env?: Record<string, string | undefined>
     systemPrompt?: string
     packageRoot?: string
@@ -406,7 +409,7 @@ const run = async (
     ...(options.mcpFail === undefined ? {} : { mcpFail: options.mcpFail }),
     ...(options.flagValues === undefined ? {} : { flagValues: options.flagValues }),
   })
-  const env = options.env ?? {}
+  const env = options.env ?? { HOME: NO_HOME }
   createExtension({
     packageRoot: options.packageRoot ?? PACKAGE_ROOT,
     env,
@@ -932,6 +935,7 @@ describe("telling a child from the root", () => {
       packageRoot: "C:\\Users\\me\\pkg",
       platformPath: win32,
       platform: "win32",
+      env: {},
     })
     expect(delivered?.systemPrompt).toBe(fillPackageRoot(prompt, "C:\\Users\\me\\pkg", win32))
     expect(delivered?.systemPrompt).toBe(
@@ -1056,7 +1060,7 @@ describe("the host and process variables", () => {
   })
 
   test("before the root's run: host pi, workflows from the active tools, the worker cap and the long cache", async () => {
-    const { env } = await run(healthy("/missing"), { activeTools: TOOLS })
+    const { env } = await run(healthy("/missing"), { activeTools: TOOLS, env: {} })
     expect(env).toEqual({
       HOLYAGENT_HOST: "pi",
       HOLYAGENT_WORKFLOWS: "1",
@@ -2877,7 +2881,10 @@ describe("profile routing host gate", () => {
   test("explicit profile stays fail-closed if configuration cannot be read", async () => {
     const { api } = await run(
       healthy("/missing", { config: { code: 4, stderr: "invalid config" } }),
-      { env: { HOLYAGENT_ROUTING_PROFILE: "fast" }, members: { modelRegistry: registry } },
+      {
+        env: { HOME: NO_HOME, HOLYAGENT_ROUTING_PROFILE: "fast" },
+        members: { modelRegistry: registry },
+      },
     )
     expect(await api.emit("tool_call", call("Agent", "kimi-coding/gpt-6.1-sol"))).toEqual([
       expect.objectContaining({ block: true }),

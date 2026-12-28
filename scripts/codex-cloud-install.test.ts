@@ -119,7 +119,7 @@ const fixture = async (configuration: {
   readonly docsFailure?: boolean
   readonly transport?: Readonly<Record<string, string>>
 }) => {
-  const node = Bun.which("node")
+  const node = Bun.which("node", { PATH: process.env.PATH ?? "" })
   if (node === null) throw new Error("The installer fixture requires Node")
   const scratch = await mkdtemp(join(tmpdir(), "holyagent-cloud-install-"))
   const bin = join(scratch, "bin")
@@ -837,7 +837,7 @@ installTest(
       expect(events.at(-1)).toMatchObject({ profileId, reason: "installation-not-verified" })
       expect(await f.profiles()).toEqual([])
       expect(await readdir(f.root)).toEqual([])
-      const node = Bun.which("node")!
+      const node = Bun.which("node", { PATH: process.env.PATH ?? "" })!
       const installer = new URL(installerModule).pathname
       const identify = (path: string) => {
         const readOnly = Bun.spawnSync([node, installer, "--profile-id", path], {

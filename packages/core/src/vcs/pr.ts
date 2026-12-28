@@ -94,6 +94,11 @@ const readBodyFile = (root: string, file: string) => {
 export interface PullRequestRequest {
   readonly state: VcsState
   readonly root: string
+  /**
+   * The `owner/name` the pull request belongs to, when it is not `origin`: `origin` is a fork of
+   * it.
+   */
+  readonly repo?: string | undefined
   readonly base: string | undefined
   readonly title: string | undefined
   /** The body itself; `bodyFile` is not read when it is given. */
@@ -118,14 +123,21 @@ export interface PullRequested {
 
 /**
  * Creates a pull request from the current branch, or updates the one named by `update`, through the
- * REST API. Title and body are cleaned and checked like a commit message. The pull request, its
- * branch and base are then recorded on the Intent in use, as a record of their own in the state.
+ * REST API, in the repository of `origin` or in the one `repo` names. Title and body are cleaned
+ * and checked like a commit message. The pull request, its branch and base are then recorded on the
+ * Intent in use, as a record of their own in the state.
  */
 export const pullRequest = (request: PullRequestRequest) =>
   Effect.gen(function* () {
-    const repo = repoSlug(yield* originUrl)
-    if (repo === undefined)
+    const origin = repoSlug(yield* originUrl)
+    if (origin === undefined)
       return yield* new RemoteMismatch({ reason: "origin does not name a GitHub repository" })
+    const repo = request.repo ?? origin
+    if (repo.includes(":") || repoSlug(`/${repo}`) !== repo)
+      return yield* new Usage({
+        message: `--repo ${repo} is not a repository`,
+        hint: "Name it as <owner>/<name>, such as octo/project.",
+      })
 
     const title =
       request.title === undefined
@@ -160,7 +172,8 @@ export const pullRequest = (request: PullRequestRequest) =>
         ? github.rest({
             method: "POST",
             path: `repos/${repo}/pulls`,
-            body: { ...fields, head },
+            // GitHub finds a branch of a fork by its owner.
+            body: { ...fields, head: repo === origin ? head : `${origin.split("/")[0]}:${head}` },
           })
         : github.rest({
             method: "PATCH",

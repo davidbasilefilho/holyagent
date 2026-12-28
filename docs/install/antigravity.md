@@ -23,6 +23,8 @@ It was tried with `agy` 1.6.4 on Linux, in a terminal and in T3 Code, with a sig
 
 5. Start a new conversation. `agy plugin list` shows `holyagent`, and `holyagent doctor` has a line for it.
 
+**With mise.** If `node` comes from [mise](https://mise.jdx.dev), it does not run in a folder whose `mise.toml` you have not trusted, and neither does `holyagent-cli`. A conversation there starts without HolyAgent's rules, in a new worktree too. To trust every project in a folder of yours, run `mise settings add trusted_config_paths ~/dev` with the folder where you keep them. `holyagent doctor` reminds you.
+
 In a terminal, any conversation is told to read the root's rules first; in T3 Code it gets them at the start. `agy --agent holyagent` starts with them.
 
 ## Models

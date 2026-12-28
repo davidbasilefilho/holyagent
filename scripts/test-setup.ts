@@ -1,6 +1,16 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, statfsSync, statSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statfsSync,
+  statSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, delimiter, dirname, join } from "node:path"
+
+import { $ } from "bun"
 
 // Preloaded by `bun test` (see bunfig.toml). The writer budget is derived from the machine's load
 // at dispatch time, so a busy machine would refuse the second writer a test dispatches; the tests
@@ -32,4 +42,14 @@ if (
         rmSync(path, { recursive: true, force: true, maxRetries: 3 })
     }
   }
+}
+
+// A `node` that is a shim of mise reads its configuration again on every start, and a test gives
+// its commands another home, where there is none: the shim then runs nothing. The tests start the
+// Node it stands for instead. `Bun.which` keeps the PATH its process began with, so a test that looks
+// `node` up passes the current one.
+const node = Bun.which("node")
+if (node !== null && basename(realpathSync(node)) === "mise") {
+  const real = (await $`mise which node`.quiet().nothrow().text()).trim()
+  if (real !== "") process.env.PATH = `${dirname(real)}${delimiter}${process.env.PATH}`
 }
