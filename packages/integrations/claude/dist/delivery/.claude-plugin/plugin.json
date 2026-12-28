@@ -1,6 +1,6 @@
 {
   "name": "delivery",
-  "description": "Deliver a change: branch, commit, push and write the pull request (version-control), and take a finished change through its pull request, CI and review to a verified merge (babysit).",
+  "description": "Deliver a change: branch, commit, push and write the pull request, then take it through CI and review to a verified merge.",
   "author": {
     "name": "davidbasilefilho"
   },

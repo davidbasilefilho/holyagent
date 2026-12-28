@@ -16,9 +16,7 @@ const makeRoot = async (): Promise<string> => {
   roots.push(root)
   const family = join(root, "claude-5.5")
   await mkdir(join(family, "shared"), { recursive: true })
-  await mkdir(join(family, "design-core"), { recursive: true })
   await writeFile(join(family, "shared", "materiality.md"), "definition\n")
-  await writeFile(join(family, "design-core", "core.md"), "core\n")
   return root
 }
 

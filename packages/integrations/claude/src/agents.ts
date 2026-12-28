@@ -394,18 +394,18 @@ const sharedOf = async (family: Family): Promise<Shared> => {
 }
 
 /**
- * Where a base agent finds the platform design skill for a change that renders, for the few briefs
- * that name no design file: a visual brief names it in its criteria and the method files repeat it.
- * The light writer gets no such line, since specified mechanical work judges no design.
+ * Where a base agent finds the design skills for a change that renders, for the few briefs that
+ * name no design file: a visual brief names it in its criteria and the method files repeat it. The
+ * light writer gets no such line, since specified mechanical work judges no design.
  */
 const designSkills = (
   { kind, tier }: BaseAgent,
   { reference }: SkillAccess,
 ): ReadonlyArray<string> => {
   if (kind === "reader" || (kind === "writer" && tier === "light")) return []
-  const skills = DESIGN_SKILLS.map(reference).join(", ")
+  const [common = "", ...platforms] = DESIGN_SKILLS.map(reference)
   return [
-    `- ${kind === "inspector" ? "you judge" : "your change alters"} what an interface renders and the brief names no design file: the one skill of that platform among ${skills}`,
+    `- ${kind === "inspector" ? "you judge" : "your change alters"} what an interface renders and the brief names no design file: ${common} together with ${platforms.join(" or, for a terminal, ")}`,
   ]
 }
 
@@ -477,13 +477,6 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 }
 
 /**
- * The line that sends an agent with a shell to the library documentation reference by its path, so
- * a fact that turns up mid-work costs one read and no router.
- */
-const LIBRARY_FACTS =
-  "When your work turns on a library fact that may have changed, read `${CLAUDE_PLUGIN_ROOT}/skills/methods/references/library-documentation.md` before relying on it."
-
-/**
  * The plugin's base agents, each with the text of the family of the model it runs. The head leaves
  * `background` out: Claude Code runs an agent in the background unless the launch says otherwise,
  * and `background: true` here would overrule a launch with `run_in_background: false`, which a T3
@@ -502,7 +495,6 @@ const CLAUDE_HOST: SpecialistHost = {
       toolsLine(agent.kind),
     ]),
   runs: ({ model, tier }) => `Runs on ${model}${TIER_RUNS[tier]}`,
-  appendix: ({ kind }) => (kind === "inspector" ? [] : [LIBRARY_FACTS]),
 }
 
 /** The root agent and the ten base agents, below the plugin folder. */

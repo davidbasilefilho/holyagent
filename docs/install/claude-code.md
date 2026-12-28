@@ -187,19 +187,19 @@ A dry run, an undo and a run outside the cloud write no record.
 
 You can take some of HolyAgent's skills without HolyAgent. They come in four plugins, with no root, hooks or settings:
 
-| Plugin      | Skills                                                                      |
-| ----------- | --------------------------------------------------------------------------- |
-| `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
-| `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `version-control`                                                |
-| `prompting` | `instruction-writing`                                                       |
+| Plugin      | Skills                                                    |
+| ----------- | --------------------------------------------------------- |
+| `design`    | `common-design`, `gui-design`, `tui-design`, `dev-server` |
+| `iteration` | `hillclimb`                                               |
+| `delivery`  | `delivery`                                                |
+| `prompting` | `instruction-writing`                                     |
 
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent
 claude plugin install design@holyagent --scope user
 ```
 
-Claude loads a skill when its description fits. You can also call one, as in `/design:web-design`. Install only the ones you want, because each skill adds its description to every session.
+Claude loads a skill when its description fits. You can also call one, as in `/design:gui-design`. Install only the ones you want, because each skill adds its description to every session.
 
 The `holyagent` plugin has its own copies of these skills, which work with the root, its specialists and its records. The standalone copies mention none of that. Neither install brings the other. The remaining skills depend on the root and [are not published alone](../maintain/owned-skills.md#standalone-skills).
 
@@ -212,7 +212,7 @@ In a new session, check that:
 1. Claude Code shows the plugin enabled, at the version you expect.
 2. The session has the HolyAgent root and at least one named specialist.
 3. A session hook added HolyAgent's context.
-4. The root can load a skill from the plugin, such as `babysit`.
+4. The root can load a skill from the plugin, such as `delivery`.
 
 Try the thing you installed it for; do not count files. HolyAgent's packaging checks cover the instructions, agents and hooks it ships, not native startup or execution in the hosted service.
 

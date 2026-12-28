@@ -41,7 +41,7 @@ import { readRunRecords } from "./telemetry.ts"
 import { aCapture, aManifest, aMetrics, aTuiCapture } from "./testing.ts"
 import { tui } from "./types/tui/spec.ts"
 
-const HOLYAGENT_LOADED = { skills: ["holyagent:web-design"], plugins: ["holyagent"], agents: [] }
+const HOLYAGENT_LOADED = { skills: ["holyagent:gui-design"], plugins: ["holyagent"], agents: [] }
 const BASELINE_LOADED = {
   skills: ["frontend-design:frontend-design"],
   plugins: ["frontend-design"],
@@ -964,13 +964,13 @@ describe("the preflight", () => {
       async (rig) => {
         const { problems } = await failure(rig, { preflight: linux })
         expect(problems).toEqual([
-          "the Skill tool did not load holyagent:web-design: Permission to use Skill has been denied",
+          "the Skill tool did not load holyagent:gui-design: Permission to use Skill has been denied",
         ])
         const prompt = await readFile(
           join(rig.out, "r1", "preflight", "holyagent", "prompt.md"),
           "utf8",
         )
-        expect(prompt).toContain("With the Skill tool, load the skill holyagent:web-design.")
+        expect(prompt).toContain("With the Skill tool, load the skill holyagent:gui-design.")
       },
     )
     await withRig(
@@ -978,7 +978,7 @@ describe("the preflight", () => {
       async (rig) => {
         const { problems } = await failure(rig, { preflight: linux })
         expect(problems).toEqual([
-          "the Skill tool did not load holyagent:web-design: the session made no such call",
+          "the Skill tool did not load holyagent:gui-design: the session made no such call",
         ])
       },
     )

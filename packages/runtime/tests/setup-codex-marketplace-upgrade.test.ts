@@ -434,7 +434,7 @@ test("missing Codex suggests a manual install, and preview still works", async (
   }
 })
 
-test.each(["current", "three-skill", "previous-way"])(
+test.each(["current", "0.5.1", "three-skill", "previous-way"])(
   "a verified %s HolyAgent marketplace is relinked without changing its profile or unrelated settings",
   async (catalog) => {
     const fixture = await scratch("holyagent-codex-move-marketplace-")
@@ -442,7 +442,51 @@ test.each(["current", "three-skill", "previous-way"])(
       const root = await realpath(fixture.directory)
       const old = await profile(root, "previous profile")
       await old.apply()
-      if (catalog !== "current") {
+      if (catalog === "0.5.1") {
+        // The release that still had the skills `delivery` and `gui-design` replaced.
+        const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
+          files: Record<string, string>
+        }
+        const changes = [
+          { added: ["delivery"], dropped: ["babysit", "version-control"], plugin: "delivery" },
+          {
+            added: ["common-design", "gui-design"],
+            dropped: ["desktop-design", "mobile-design", "web-design"],
+            plugin: "design",
+          },
+        ]
+        for (const { added, dropped, plugin } of changes.flatMap((change) => [
+          change,
+          { ...change, plugin: "holyagent" },
+        ])) {
+          const skills = join(CODEX_STARTUP_MARKETPLACE, "plugins", plugin, "skills")
+          for (const name of added) {
+            await rm(join(old.home, skills, name), { recursive: true })
+            for (const path of Object.keys(receipt.files))
+              if (path.startsWith(`${join(skills, name)}${sep}`)) delete receipt.files[path]
+          }
+          for (const name of dropped) {
+            const path = join(skills, name, "SKILL.md")
+            await Bun.write(join(old.home, path), "earlier\n")
+            receipt.files[path] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")
+          }
+        }
+        const own = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills")
+        await rm(join(old.home, own, "documentation-lookup"), { recursive: true })
+        delete receipt.files[join(own, "documentation-lookup", "SKILL.md")]
+        for (const guide of [
+          "changes",
+          "debugging",
+          "instruction-text",
+          "library-documentation",
+          "research",
+        ]) {
+          const path = join(own, "methods", "references", `${guide}.md`)
+          await Bun.write(join(old.home, path), "earlier\n")
+          receipt.files[path] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")
+        }
+        await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
+      } else if (catalog !== "current") {
         const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
           files: Record<string, string>
         }
@@ -468,6 +512,11 @@ test.each(["current", "three-skill", "previous-way"])(
           catalog === "three-skill"
             ? ["instruction-writing"]
             : ["babysit", "hillclimb", "instruction-writing"]
+        if (catalog === "previous-way") {
+          const babysit = join(source, "babysit", "SKILL.md")
+          await Bun.write(join(old.home, babysit), "earlier\n")
+          receipt.files[babysit] = Bun.CryptoHasher.hash("sha256", "earlier\n", "hex")
+        }
         const keep = new Set(names.map((name) => join(source, name, "SKILL.md")))
         for (const path of Object.keys(receipt.files)) {
           if (!path.startsWith(`${source}${sep}`) || keep.has(path)) continue

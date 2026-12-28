@@ -4,7 +4,6 @@ import { AgentKind } from "@holyagent/core/domain/route.ts"
 import { readText } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
-import babysit from "./babysit.md" with { type: "text" }
 import { type Family, familyFile, holderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listFamily } from "./requirements.ts"
 import { withCatalogDescription } from "./skill-catalog.ts"
@@ -36,13 +35,6 @@ export const MATERIALITY_PATH = "shared/materiality.md"
 /** The line of an instruction source that a generator replaces with the materiality definition. */
 export const MATERIALITY_MARKER = "<!-- materiality -->"
 
-/**
- * The one source of the shared design core, relative to a family folder. A generator embeds its
- * text into each of the {@link DESIGN_SKILLS}, so every one of them is self-contained and the core
- * still has a single source. The core itself embeds the materiality definition first.
- */
-export const DESIGN_CORE_PATH = "design-core/core.md"
-
 /** The family file that holds the rules every role works by, relative to a family folder. */
 const RECORDS_PATH = "shared/records.md"
 
@@ -53,14 +45,11 @@ const RECORDS_PATH = "shared/records.md"
  */
 export const TEXT_HEADING = "## Text and consistency"
 
-/** The line of a design skill's source that a generator replaces with the shared design core. */
-export const DESIGN_CORE_MARKER = "<!-- design-core -->"
-
 /**
- * The instruction comments a generator keeps: the lines that mark where a generator embeds shared
+ * The instruction comments a generator keeps: the line that marks where a generator embeds shared
  * text. Every other HTML comment is a maintainer's note.
  */
-const MARKERS: ReadonlySet<string> = new Set([MATERIALITY_MARKER, DESIGN_CORE_MARKER])
+const MARKERS: ReadonlySet<string> = new Set([MATERIALITY_MARKER])
 
 // Code stays as written, so a `<!--` in a code span, a fenced block or an indented block never pairs
 // with a later `-->`. The alternatives are an indented code block (lines of four or more spaces or a
@@ -92,14 +81,14 @@ const isRemoved = (line: string | undefined) =>
 
 /**
  * The text with its maintainers' notes removed: every HTML comment in prose except the marker lines
- * of {@link MATERIALITY_MARKER} and {@link DESIGN_CORE_MARKER}. A source cites the guide point a
- * rule follows in such a comment, for the people who edit it; the comment says nothing to the model
- * that reads the generated text, so every family's generator strips it. Code is not prose, so a
- * comment inside an inline code span, a fenced code block or an indented code block stays. A
- * comment on a line of its own is removed with the line, and the blank line after the removed lines
- * goes too when the lines before them are blank or start the text, so the removal never leaves a
- * run of blank lines that was not there. A comment after text takes the spaces before it. Lines end
- * in LF or CRLF. Text without a comment is returned as it is.
+ * of {@link MATERIALITY_MARKER}. A source cites the guide point a rule follows in such a comment,
+ * for the people who edit it; the comment says nothing to the model that reads the generated text,
+ * so every family's generator strips it. Code is not prose, so a comment inside an inline code
+ * span, a fenced code block or an indented code block stays. A comment on a line of its own is
+ * removed with the line, and the blank line after the removed lines goes too when the lines before
+ * them are blank or start the text, so the removal never leaves a run of blank lines that was not
+ * there. A comment after text takes the spaces before it. Lines end in LF or CRLF. Text without a
+ * comment is returned as it is.
  */
 export const stripCitations = (text: string): string => {
   const marked = text.replace(
@@ -177,13 +166,8 @@ export const forVariant = (
   return Effect.succeed(output)
 }
 
-/** The platform design skills, which carry the shared design core. */
-export const DESIGN_SKILLS: ReadonlyArray<string> = [
-  "web-design",
-  "mobile-design",
-  "desktop-design",
-  "tui-design",
-]
+/** The design skills: what every interface shares, then the two kinds of platform. */
+export const DESIGN_SKILLS: ReadonlyArray<string> = ["common-design", "gui-design", "tui-design"]
 
 /** The folder of a family that holds its skills, relative to the family folder. */
 export const SKILLS_PATH = "skills"
@@ -212,33 +196,6 @@ export const embedMateriality = (
   )
 }
 
-/** Replace a required single marker with its shared section. Missing or duplicate markers fail. */
-const withSection = (text: string, marker: string, section: string, source: string) => {
-  const lines = text.split("\n")
-  const at = lines.indexOf(marker)
-  if (at === -1 || lines.indexOf(marker, at + 1) !== -1)
-    return sourceProblem(source, `must hold the line ${marker} exactly once`)
-  return Effect.succeed([...lines.slice(0, at), section.trim(), ...lines.slice(at + 1)].join("\n"))
-}
-
-/**
- * A skill's generated body, from its path below the skills folder. A design skill gets the shared
- * core; any other skill holding the marker line fails, because the marker would ship as literal
- * text with no core.
- */
-export const skillBody = (
-  path: string,
-  text: string,
-  core: string,
-  source: string,
-): Effect.Effect<string, InstructionsError> => {
-  if (DESIGN_SKILLS.includes(path.split("/")[0] ?? ""))
-    return withSection(text, DESIGN_CORE_MARKER, core, source)
-  if (text.split("\n").includes(DESIGN_CORE_MARKER))
-    return sourceProblem(source, `holds ${DESIGN_CORE_MARKER} but is not listed in DESIGN_SKILLS`)
-  return Effect.succeed(text)
-}
-
 /**
  * Puts a note into Markdown that starts with frontmatter as a YAML comment on the line after the
  * opening `---`, so the body, which is the prompt, stays as it was.
@@ -255,25 +212,15 @@ export interface SkillFile {
 }
 
 /**
- * Shared delivery skill for every family guide and the native Codex marketplace. Its content is the
- * source with the catalog description: {@link skillFiles} resolves the variant blocks of each
- * copy.
- */
-export const BABYSIT_SKILL: SkillFile = {
-  path: "babysit/SKILL.md",
-  content: withCatalogDescription("babysit", babysit),
-}
-
-/**
  * The files below a family's `skills/` folder, inherited ones included, in path order, ready to
- * write below a harness's skills folder. Each `SKILL.md` gets the materiality definition and, for a
- * design skill, the shared design core. `note(source)` uses the file's path from the repository
- * root and becomes a frontmatter comment after {@link stripCitations} drops maintainer notes. The
- * `variant` picks the HolyAgent copy (the default) or the standalone copy (see {@link forVariant}).
- * Other Markdown files, such as a skill's `references/`, get the same variant and citation handling
- * without a catalog description or note; a script gets the note as its first line; every other file
- * is carried as it is, except dotfiles and symbolic links. `root` is the folder of the family
- * folders. A failed read or an invalid marker is an `InstructionsError`.
+ * write below a harness's skills folder. A `SKILL.md` with the marker line gets the materiality
+ * definition. `note(source)` uses the file's path from the repository root and becomes a
+ * frontmatter comment after {@link stripCitations} drops maintainer notes. The `variant` picks the
+ * HolyAgent copy (the default) or the standalone copy (see {@link forVariant}). Other Markdown
+ * files, such as a skill's `references/`, get the same variant and citation handling without a
+ * catalog description or note; a script gets the note as its first line; every other file is
+ * carried as it is, except dotfiles and symbolic links. `root` is the folder of the family folders.
+ * A failed read or an invalid marker is an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -292,13 +239,8 @@ export const skillFiles = (
           new InstructionsError({ path: instructionsFile(family, path, root), cause }),
       })
     const materiality = yield* read(MATERIALITY_PATH)
-    const core = yield* embedMateriality(
-      yield* read(DESIGN_CORE_PATH),
-      materiality,
-      instructionsFile(family, DESIGN_CORE_PATH, root),
-    )
     const files = yield* listFamily(family, SKILLS_PATH, root, { plain: true })
-    const familyFiles = yield* Effect.forEach(files, (path) =>
+    return yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
         const source = instructionsFile(family, `${SKILLS_PATH}/${path}`, root)
         const text = yield* read(`${SKILLS_PATH}/${path}`)
@@ -311,12 +253,7 @@ export const skillFiles = (
           }
         if (path.endsWith(".mjs")) return { path, content: `// ${note(source)}\n${text}` }
         if (!path.endsWith("SKILL.md")) return { path, content: text }
-        const body = yield* skillBody(
-          path,
-          yield* embedMateriality(text, materiality, source),
-          core,
-          source,
-        )
+        const body = yield* embedMateriality(text, materiality, source)
         const prose = stripCitations(yield* forVariant(body, variant, source))
         return {
           path,
@@ -327,18 +264,6 @@ export const skillFiles = (
         }
       }),
     )
-    if (!ownedCatalog) return familyFiles
-    const babysitSource = `${INSTRUCTIONS_PATH}/babysit.md`
-    return [
-      ...familyFiles,
-      {
-        path: BABYSIT_SKILL.path,
-        content: noteInFrontmatter(
-          stripCitations(yield* forVariant(BABYSIT_SKILL.content, variant, babysitSource)),
-          note(babysitSource),
-        ),
-      },
-    ].toSorted((a, b) => a.path.localeCompare(b.path))
   })
 
 /**
@@ -363,7 +288,7 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
   {
     name: "delivery",
     description:
-      "Deliver a change: branch, commit, push and write the pull request (version-control), and take a finished change through its pull request, CI and review to a verified merge (babysit).",
+      "Deliver a change: branch, commit, push and write the pull request, then take it through CI and review to a verified merge.",
   },
   {
     name: "prompting",
@@ -388,12 +313,6 @@ export const OWNED_SKILLS: ReadonlyArray<{
   readonly standalone?: string
 }> = [
   {
-    name: "babysit",
-    standalone: "delivery",
-    when: "a pull request is open and its checks, reviews, merge or authorized outputs need following: you have just opened or updated it, are about to merge it, or take over someone else's",
-    kinds: [],
-  },
-  {
     name: "catch-up",
     when: "the user asks to catch up on, resume or check in on earlier work, a task or a pull request",
     kinds: [],
@@ -414,11 +333,16 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    kinds: ["writer"],
+    kinds: ["writer", "reader"],
+  },
+  {
+    name: "documentation-lookup",
+    when: "your work depends on something a library, tool or service may have changed (an API, a flag, a default, a version, a limit), however sure you feel",
+    kinds: ["writer", "visual", "reader"],
   },
   {
     name: "methods",
-    when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
+    when: "your Assignment is a review of code, tests, stated requirements, security, a render or an artifact, building a rendered interface, an operational task, a render target or a validation run",
     kinds: AgentKind.literals,
   },
   {
@@ -432,27 +356,21 @@ export const OWNED_SKILLS: ReadonlyArray<{
     kinds: [],
   },
   {
-    name: "version-control",
+    name: "delivery",
     standalone: "delivery",
-    when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work",
+    when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work, or a pull request is open and still has to reach its merge",
     kinds: [],
   },
   {
-    name: "web-design",
+    name: "common-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a website or web app",
+    when: "the work builds, changes or reviews any interface, together with the skill of its platform",
     kinds: [],
   },
   {
-    name: "mobile-design",
+    name: "gui-design",
     standalone: "design",
-    when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    kinds: [],
-  },
-  {
-    name: "desktop-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+    when: "the work builds, changes or reviews a website, a web app, a desktop app or a phone or tablet app",
     kinds: [],
   },
   {
@@ -523,7 +441,8 @@ const foreignSkills = (name: string): RegExp => {
   const names = OWNED_SKILLS.filter((entry) => entry.name !== name && entry.standalone !== own).map(
     (entry) => entry.name,
   )
-  return new RegExp(`\\b(?:${names.join("|")})\\b`)
+  // A name counts as code or before "skill", because "delivery" and "methods" are ordinary words too.
+  return new RegExp(`[\`:](?:${names.join("|")})\`|\\b(?:${names.join("|")}) skill\\b`)
 }
 
 /**
@@ -549,12 +468,12 @@ export const checkStandaloneSkills = (
 
 /**
  * The standalone skills whose work leaves text that people read: an interface, a commit, a pull
- * request, a report or an instruction. `dev-server` writes none.
+ * request, a report or an instruction. `dev-server` writes none, and a platform's design skill
+ * opens with `common-design`.
  */
 export const WRITING_SKILLS: ReadonlyArray<string> = [
-  ...DESIGN_SKILLS,
-  "babysit",
-  "version-control",
+  "common-design",
+  "delivery",
   "hillclimb",
   "instruction-writing",
 ]

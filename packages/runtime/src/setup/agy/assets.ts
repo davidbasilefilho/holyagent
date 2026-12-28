@@ -98,10 +98,7 @@ const specialist = (base: BaseAgent): AgyAsset =>
     agySpecialistInstructions(base.name),
   )
 
-/**
- * How much of a skill's body `agy` loads: `agy plugin validate` says the rest is left out, and the
- * design skills are longer.
- */
+/** How much of a skill's body `agy` loads: `agy plugin validate` says the rest is left out. */
 export const AGY_SKILL_BYTES = 24_000
 
 const REST = "references/continued.md"

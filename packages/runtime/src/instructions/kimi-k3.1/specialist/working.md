@@ -9,5 +9,7 @@ You call tools from codemode scripts: raw JavaScript that calls `tools.bash`, `t
 - Read the ranges you need, not whole large files.
 - Run a long command with the watching tool of `@aliou/pi-processes` if your tool list includes it, otherwise in the foreground with `timeout_ms` set in the script's first-line `// @options:`; never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- Look up what the makers of a library, tool or service may have changed (a version, a flag, a default, a limit) even when you feel sure, because memory goes stale without a sign; the `documentation-lookup` skill says how.
+- Give each claim its source, a path and line or a URL and version, and keep what you inferred apart from what you read. Confirm a claim that decides a choice with a second, independent source. When you find nothing, say what you searched, so the root can tell absence from a weak search.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem under `blockers:` when it stops a criterion, under `notes:` when you worked around it.

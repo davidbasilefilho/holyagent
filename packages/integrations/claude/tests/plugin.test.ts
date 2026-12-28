@@ -21,11 +21,7 @@ import {
 } from "../../../core/src/domain/route.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import { REQUIREMENT_COVERAGE } from "../../../runtime/src/instructions/coverage.ts"
-import {
-  DESIGN_SKILLS,
-  OWNED_SKILLS,
-  SKILL_CATEGORIES,
-} from "../../../runtime/src/instructions/skills.ts"
+import { OWNED_SKILLS, SKILL_CATEGORIES } from "../../../runtime/src/instructions/skills.ts"
 import { readFamily } from "../../../runtime/tests/family-files.ts"
 import { build } from "../build.ts"
 import { CONDITIONAL_SECTIONS, INSPECTION_SECTION } from "../src/agents.ts"
@@ -71,9 +67,6 @@ const shapeOf = (name: string) => {
 
 const generated = await generate()
 const agent = (name: string) => generated.find((file) => file.path.endsWith(`agents/${name}.md`))
-/** An owned skill as the plugin ships it: a native skill below the plugin's `skills/` folder. */
-const ownedSkill = (name: string) =>
-  generated.find((file) => file.path === `${ROOT_PLUGIN_DIRECTORY}/skills/${name}/SKILL.md`)
 const frontmatter = (text: string) => text.split("\n---\n")[0] ?? ""
 /** The tools an agent's frontmatter lists under `key`, found by the agent file's path. */
 const toolList = (path: string, key: "tools" | "disallowedTools"): ReadonlyArray<string> =>
@@ -248,17 +241,6 @@ describe("agents", () => {
       if ("carriedBy" in entry) continue
       const { section, phrase } = entry
       const conditional = CONDITIONAL_SECTIONS.find(({ file }) => section === `specialist/${file}`)
-      if (section === "design-core/core.md") {
-        for (const name of DESIGN_SKILLS) {
-          const skill = ownedSkill(name)
-          expect({ id, name, reaches: skill?.content.includes(phrase) }).toEqual({
-            id,
-            name,
-            reaches: true,
-          })
-        }
-        continue
-      }
       if (section.startsWith("skills/")) {
         const skill = generated.find((file) => file.path === `${ROOT_PLUGIN_DIRECTORY}/${section}`)
         expect({ id, skill: skill?.content.includes(phrase) }).toEqual({ id, skill: true })
@@ -346,9 +328,8 @@ describe("agents", () => {
   test("a method reaches the specialist by path, for files the plugin ships", async () => {
     const folder = join(await freshPlugin(), "skills", "methods", "references")
     for (const { roleTask } of ROUTES) {
-      const { always = [], when = [] } = ROLE_METHODS[roleTask]
+      const named = ROLE_METHODS[roleTask] ?? []
       const line = methodLine(roleTask, folder)
-      const named = [...always, ...when.map(({ file }) => file)]
       expect({ roleTask, line: line !== undefined }).toEqual({ roleTask, line: named.length > 0 })
       for (const file of named) {
         const path = join(folder, `${file}.md`)

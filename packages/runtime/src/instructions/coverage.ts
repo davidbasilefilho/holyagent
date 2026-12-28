@@ -21,28 +21,28 @@ export type Coverage =
 const EXISTING_COVERAGE = {
   "claude-5.5": {
     "R-DESIGN-QUALITY": {
-      section: "design-core/core.md",
-      phrase: "fluid component and route animation",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the axis in every finding, so the next pass knows what to change",
     },
     "R-DESIGN-AUDIT": {
-      section: "design-core/core.md",
-      phrase: "name the component and state",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the component and state behind each finding",
     },
     "R-DESIGN-SIGNATURE": {
-      section: "design-core/core.md",
-      phrase: "recurring detail that belongs",
+      section: "skills/common-design/SKILL.md",
+      phrase: "one or two focal points or one recurring detail that belongs to the subject",
     },
     "R-DESIGN-DEPENDENCIES": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "after layout and states are stable",
     },
     "R-DESIGN-SCALE": {
-      section: "design-core/core.md",
-      phrase: "A local change to an existing design needs no plan",
+      section: "skills/common-design/SKILL.md",
+      phrase: "local change to an existing design needs no",
     },
     "R-DESIGN-RECORD": {
-      section: "design-core/core.md",
-      phrase: "Create one only when the brief or the project's conventions ask for it",
+      section: "skills/common-design/SKILL.md",
+      phrase: "create one only when the brief or the project asks for it",
     },
     "R-SKILLS": {
       section: "skills/dev-server/SKILL.md",
@@ -190,16 +190,16 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI-SLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      section: "skills/delivery/SKILL.md",
       phrase: "a pipeline spends its time waiting",
     },
     "R-PR-FOLLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Follow an open PR until it is merged or closed",
+      section: "skills/delivery/SKILL.md",
+      phrase: "follow an open PR until it is merged or closed",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "the merge ends that PR's follow-up",
+      section: "skills/delivery/SKILL.md",
+      phrase: "The merge ends the PR's follow-up",
     },
     "R-NOASK": {
       section: "root/asking.md",
@@ -262,28 +262,6 @@ const EXISTING_COVERAGE = {
       section: "specialist/code-quality.md",
       phrase: "the occurrences enforce the same invariant and sharing makes the result simpler",
     },
-    "R-EL": {
-      section: "skills/methods/references/research.md",
-      phrase: "Locate with the search tools you have",
-    },
-    "R-EM": { section: "skills/methods/references/research.md", phrase: "Cite a path" },
-    "R-ET": { section: "skills/methods/references/research.md", phrase: "Begin at the trigger" },
-    "R-LL": {
-      section: "skills/methods/references/research.md",
-      phrase: "Look in the project first",
-    },
-    "R-LR": {
-      section: "skills/methods/references/research.md",
-      phrase: "Prefer accessible official documentation",
-    },
-    "R-RA": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "Give each acceptance criterion a verdict",
-    },
-    "R-RA-CONTEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "an existing file's departure from this is a finding only when the user asked",
-    },
     "R-RAU": {
       section: "skills/methods/references/code-review.md",
       phrase: "verified, discrepant or unverified",
@@ -313,34 +291,27 @@ const EXISTING_COVERAGE = {
       section: "shared/materiality.md",
       phrase: "A discrepancy is material, and starts a repair whatever its size",
     },
-    "R-WD": { section: "skills/methods/references/debugging.md", phrase: "Reproduce" },
     "R-WI": {
       section: "specialist/writers.md",
       phrase: "smallest complete change",
     },
-    "R-WI-TEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "writing bar",
-    },
-    "R-WI-CONTEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "change an existing file that departs from this only when the user asks",
-    },
-    "R-WIN": { section: "skills/methods/references/changes.md", phrase: "end to end" },
-    "R-WM": { section: "skills/methods/references/changes.md", phrase: "Find every site" },
     "R-WO": { section: "skills/methods/references/operations.md", phrase: "documented workflow" },
     "R-WO-DEV": {
       section: "skills/methods/references/operations.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
+    "R-WV": {
+      section: "skills/methods/references/operations.md",
+      phrase: "run the real check that exercises it",
+    },
     "R-WVI": {
       section: "skills/methods/references/visual.md",
       phrase: "until the inspection is clean",
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file first, then build and inspect against its checklist and capture list",
+      phrase:
+        "read those files first, then build and inspect against their checklist and capture list",
     },
 
     "R-CACHE-STATIC": {
@@ -373,28 +344,28 @@ const EXISTING_COVERAGE = {
   },
   "kimi-k3.1": {
     "R-DESIGN-QUALITY": {
-      section: "design-core/core.md",
-      phrase: "fluid component and route animation",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the axis in every finding, so the next pass knows what to change",
     },
     "R-DESIGN-AUDIT": {
-      section: "design-core/core.md",
-      phrase: "choose the scope from",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the component and state behind each finding",
     },
     "R-DESIGN-SIGNATURE": {
-      section: "design-core/core.md",
-      phrase: "repeated detail drawn",
+      section: "skills/common-design/SKILL.md",
+      phrase: "one or two focal points or one recurring detail that belongs to the subject",
     },
     "R-DESIGN-DEPENDENCIES": {
-      section: "design-core/core.md",
-      phrase: "stabilize layout and states before tuning motion",
+      section: "skills/common-design/SKILL.md",
+      phrase: "after layout and states are stable",
     },
     "R-DESIGN-SCALE": {
-      section: "design-core/core.md",
-      phrase: "a local change to an existing design needs none",
+      section: "skills/common-design/SKILL.md",
+      phrase: "local change to an existing design needs no",
     },
     "R-DESIGN-RECORD": {
-      section: "design-core/core.md",
-      phrase: "Create one only when the brief or the project's conventions ask for it",
+      section: "skills/common-design/SKILL.md",
+      phrase: "create one only when the brief or the project asks for it",
     },
     "R-SKILLS": {
       section: "skills/dev-server/SKILL.md",
@@ -625,28 +596,6 @@ const EXISTING_COVERAGE = {
       phrase: "A discrepancy is material, and starts a repair whatever its size",
     },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
-    "R-EL": {
-      section: "skills/methods/references/research.md",
-      phrase: "Locate the fact with `tools.grep` and `tools.find`",
-    },
-    "R-EM": { section: "skills/methods/references/research.md", phrase: "Cite a path" },
-    "R-ET": { section: "skills/methods/references/research.md", phrase: "Begin at the trigger" },
-    "R-LL": {
-      section: "skills/methods/references/research.md",
-      phrase: "Look in the project first",
-    },
-    "R-LR": {
-      section: "skills/methods/references/research.md",
-      phrase: "Prefer accessible official documentation",
-    },
-    "R-RA": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "Give each acceptance criterion a verdict",
-    },
-    "R-RA-CONTEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "an existing file's departure from this is a finding only when the user asked",
-    },
     "R-RAU": {
       section: "skills/methods/references/code-review.md",
       phrase: "verified, discrepant or unverified",
@@ -668,53 +617,43 @@ const EXISTING_COVERAGE = {
       section: "skills/methods/references/visual.md",
       phrase: "judge the design quality of a new or reshaped interface against that checklist",
     },
-    "R-WD": {
-      section: "skills/methods/references/debugging.md",
-      phrase: "Reproduce: build a deterministic reproduction",
-    },
     "R-WI": {
       section: "specialist/writers.md",
       phrase: "smallest complete change",
     },
-    "R-WI-TEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "meet the writing bar below",
-    },
-    "R-WI-CONTEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "change an existing file that departs from this only when the user asks",
-    },
-    "R-WIN": { section: "skills/methods/references/changes.md", phrase: "end to end" },
-    "R-WM": { section: "skills/methods/references/changes.md", phrase: "Find every site" },
     "R-WO": { section: "skills/methods/references/operations.md", phrase: "documented workflow" },
     "R-WO-DEV": {
       section: "skills/methods/references/operations.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
+    "R-WV": {
+      section: "skills/methods/references/operations.md",
+      phrase: "run the real check that exercises it",
+    },
     "R-WVI": {
       section: "skills/methods/references/visual.md",
       phrase: "until the inspection is clean",
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file first, then build and inspect against its checklist and capture list",
+      phrase:
+        "read those files first, then build and inspect against their checklist and capture list",
     },
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI-SLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      section: "skills/delivery/SKILL.md",
       phrase: "a pipeline spends its time waiting",
     },
     "R-PR-FOLLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Follow an open PR until it is merged or closed",
+      section: "skills/delivery/SKILL.md",
+      phrase: "follow an open PR until it is merged or closed",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "the merge ends that PR's follow-up",
+      section: "skills/delivery/SKILL.md",
+      phrase: "The merge ends the PR's follow-up",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -731,28 +670,28 @@ const EXISTING_COVERAGE = {
   },
   "gpt-6": {
     "R-DESIGN-QUALITY": {
-      section: "design-core/core.md",
-      phrase: "fluid component and route animation",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the axis in every finding, so the next pass knows what to change",
     },
     "R-DESIGN-AUDIT": {
-      section: "design-core/core.md",
-      phrase: "Name the component and state",
+      section: "skills/common-design/SKILL.md",
+      phrase: "name the component and state behind each finding",
     },
     "R-DESIGN-SIGNATURE": {
-      section: "design-core/core.md",
-      phrase: "surrounding chrome supporting",
+      section: "skills/common-design/SKILL.md",
+      phrase: "one or two focal points or one recurring detail that belongs to the subject",
     },
     "R-DESIGN-DEPENDENCIES": {
-      section: "design-core/core.md",
-      phrase: "motion follows stable layout and states",
+      section: "skills/common-design/SKILL.md",
+      phrase: "after layout and states are stable",
     },
     "R-DESIGN-SCALE": {
-      section: "design-core/core.md",
-      phrase: "a local change to an existing design needs none",
+      section: "skills/common-design/SKILL.md",
+      phrase: "local change to an existing design needs no",
     },
     "R-DESIGN-RECORD": {
-      section: "design-core/core.md",
-      phrase: "Create one only when the brief or the project's conventions ask for it",
+      section: "skills/common-design/SKILL.md",
+      phrase: "create one only when the brief or the project asks for it",
     },
     "R-SKILLS": {
       section: "skills/dev-server/SKILL.md",
@@ -983,28 +922,6 @@ const EXISTING_COVERAGE = {
       phrase: "A discrepancy is material, and starts a repair whatever its size",
     },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
-    "R-EL": {
-      section: "skills/methods/references/research.md",
-      phrase: "Locate the fact with a search, then read the exact lines",
-    },
-    "R-EM": { section: "skills/methods/references/research.md", phrase: "Cite a path" },
-    "R-ET": { section: "skills/methods/references/research.md", phrase: "Begin at the trigger" },
-    "R-LL": {
-      section: "skills/methods/references/research.md",
-      phrase: "Look in the project first",
-    },
-    "R-LR": {
-      section: "skills/methods/references/research.md",
-      phrase: "Prefer accessible official documentation",
-    },
-    "R-RA": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "Give each acceptance criterion a verdict",
-    },
-    "R-RA-CONTEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "an existing file's departure from this is a finding only when the user asked",
-    },
     "R-RAU": {
       section: "skills/methods/references/code-review.md",
       phrase: "verified, discrepant or unverified",
@@ -1026,53 +943,43 @@ const EXISTING_COVERAGE = {
       section: "skills/methods/references/visual.md",
       phrase: "judge the design quality of a new or reshaped interface against that checklist",
     },
-    "R-WD": {
-      section: "skills/methods/references/debugging.md",
-      phrase: "Reproduce: build a deterministic reproduction",
-    },
     "R-WI": {
       section: "specialist/writers.md",
       phrase: "smallest complete change",
     },
-    "R-WI-TEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "meet the writing bar below",
-    },
-    "R-WI-CONTEXT": {
-      section: "skills/methods/references/instruction-text.md",
-      phrase: "change an existing file that departs from this only when the user asks",
-    },
-    "R-WIN": { section: "skills/methods/references/changes.md", phrase: "end to end" },
-    "R-WM": { section: "skills/methods/references/changes.md", phrase: "Find every site" },
     "R-WO": { section: "skills/methods/references/operations.md", phrase: "documented workflow" },
     "R-WO-DEV": {
       section: "skills/methods/references/operations.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
+    "R-WV": {
+      section: "skills/methods/references/operations.md",
+      phrase: "run the real check that exercises it",
+    },
     "R-WVI": {
       section: "skills/methods/references/visual.md",
       phrase: "until the inspection is clean",
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file first, then build and inspect against its checklist and capture list",
+      phrase:
+        "read those files first, then build and inspect against their checklist and capture list",
     },
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI-SLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      section: "skills/delivery/SKILL.md",
       phrase: "a pipeline spends its time waiting",
     },
     "R-PR-FOLLOW": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Follow an open PR until it is merged or closed",
+      section: "skills/delivery/SKILL.md",
+      phrase: "follow an open PR until it is merged or closed",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "the merge ends that PR's follow-up",
+      section: "skills/delivery/SKILL.md",
+      phrase: "The merge ends the PR's follow-up",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -1272,156 +1179,153 @@ const CONSOLIDATED = {
     section: "skills/dev-server/SKILL.md",
     phrase: "never a reason to swap the visual route for writers and code review",
   },
-  "R-DOCLOOKUP": {
-    section: "skills/methods/references/library-documentation.md",
-    phrase: "run `holyagent doctor --fix` to install it, then continue",
-  },
 } as const satisfies Record<string, Coverage>
 
 /**
- * The design core's named quality axes, the mobile touch-target figure and the hillclimb rules that
- * judge and expand them.
+ * The shared design skill's named quality axes, the mobile touch-target figure and the hillclimb
+ * rules that judge and expand them.
  */
 const QUALITY_AXES_COVERAGE = {
   "R-DESIGN-BOXES": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "not the default way to lay out an interface",
   },
   "R-DESIGN-REGION": {
-    section: "design-core/core.md",
-    phrase: "a region that goes on past its edge shows it",
+    section: "skills/common-design/SKILL.md",
+    phrase: "A region that goes on past its edge shows it",
   },
   "R-DESIGN-WEIGHT": {
-    section: "design-core/core.md",
-    phrase: "enough weight to read as solid",
+    section: "skills/common-design/SKILL.md",
+    phrase: "Text and drawn lines read as solid",
   },
   "R-DESIGN-MOTION-LAYOUT": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "what stays slides to its new place",
   },
   "R-DESIGN-COMPOSITION": {
-    section: "design-core/core.md",
-    phrase: "visual weight spread across the view on purpose",
+    section: "skills/common-design/SKILL.md",
+    phrase: "a reading order that follows the task, and visual weight spread on purpose",
   },
   "R-DESIGN-REACTIVE": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "rolls back with an inline error and a way to retry",
   },
   "R-DESIGN-ACCESS": {
-    section: "design-core/core.md",
-    phrase: "by pointer alone where the platform has one, and with a screen reader",
+    section: "skills/common-design/SKILL.md",
+    phrase: "by pointer alone where there is one, and with a screen reader",
   },
   "R-DESIGN-MOTION-ORIGIN": {
-    section: "design-core/core.md",
-    phrase: "Transitions are origin-aware",
+    section: "skills/common-design/SKILL.md",
+    phrase: "what opens from a trigger grows from it and returns to it",
   },
   "R-DESIGN-MOTION-EXIT": {
-    section: "design-core/core.md",
-    phrase: "Every enter has a matching exit",
+    section: "skills/common-design/SKILL.md",
+    phrase: "every enter has a matching exit that suits the element",
   },
   "R-DESIGN-MOTION-RESIZE": {
-    section: "design-core/core.md",
-    phrase: "lay the content out once at its final size, and reveal it as the element grows",
+    section: "skills/common-design/SKILL.md",
+    phrase: "a resize is animated with the content laid out once at its final size and revealed",
   },
   "R-DESIGN-MOTION-SPRING": {
-    section: "design-core/core.md",
-    phrase: "arrives with a light spring",
+    section: "skills/common-design/SKILL.md",
+    phrase: "settles with a light spring",
   },
   "R-DESIGN-MOTION-PRINCIPLES": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "a vocabulary, not a checklist",
   },
   "R-DESIGN-WORK-OBJECT": {
-    section: "design-core/core.md",
-    phrase: "is the largest element at its real readable scale",
+    section: "skills/common-design/SKILL.md",
+    phrase: "is the largest element, at its real readable scale",
   },
   "R-DESIGN-COLUMNS": {
-    section: "design-core/core.md",
-    phrase: "stays in view while that area scrolls and shares its top edge",
+    section: "skills/common-design/SKILL.md",
+    phrase:
+      "A side column is no taller than the area it serves and stays in view while that area scrolls",
   },
   "R-DESIGN-PRIMARY-ACTION": {
-    section: "design-core/core.md",
-    phrase: "One primary action per view",
+    section: "skills/common-design/SKILL.md",
+    phrase: "**One primary action** per view",
   },
   "R-DESIGN-SUMMARY-AGREES": {
-    section: "design-core/core.md",
-    phrase: "A summary count or total agrees with what the view shows",
+    section: "skills/common-design/SKILL.md",
+    phrase: "A count or total agrees with what the view shows",
   },
   "R-DESIGN-DIALOG-FIT": {
-    section: "design-core/core.md",
-    phrase: "Controls fit inside whatever holds them",
+    section: "skills/common-design/SKILL.md",
+    phrase: "controls fit inside what holds them at every width",
   },
   "R-DESIGN-MARKER-CLEAR": {
-    section: "design-core/core.md",
-    phrase: "Nothing laid over the content",
+    section: "skills/common-design/SKILL.md",
+    phrase: "A badge covers no label",
   },
   "R-DESIGN-ONE-COMPONENT": {
-    section: "design-core/core.md",
-    phrase: "and any other) share one component and one style",
+    section: "skills/common-design/SKILL.md",
+    phrase: "of one kind share one component and one style",
   },
   "R-DESIGN-STATES": {
-    section: "design-core/core.md",
-    phrase: "report every element whose captures match",
+    section: "skills/common-design/SKILL.md",
+    phrase: "report every one whose captures match",
   },
   "R-DESIGN-OVERVIEW": {
-    section: "design-core/core.md",
-    phrase: "gives the count and the next item instead of a control for every item",
+    section: "skills/common-design/SKILL.md",
+    phrase: "An overview gives the count and the next item",
   },
   "R-DESIGN-TYPE-ROLES": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "display, section heading, body and label differ clearly in size or weight",
   },
   "R-DESIGN-ICONS": {
-    section: "design-core/core.md",
-    phrase: "one icon per meaning, used the same way everywhere",
+    section: "skills/common-design/SKILL.md",
+    phrase: "One icon has one meaning everywhere",
   },
   "R-DESIGN-AFFORDANCE": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "only what acts looks like a button",
   },
   "R-DESIGN-ONE-SCALE": {
-    section: "design-core/core.md",
-    phrase: "one value shows on one scale, never two at once",
+    section: "skills/common-design/SKILL.md",
+    phrase: "One value shows on one scale",
   },
   "R-DESIGN-ACCENT": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "every accent comes from the palette and means one thing",
   },
   "R-DESIGN-INFER": {
-    section: "design-core/core.md",
-    phrase: "the gesture decides the target",
+    section: "skills/common-design/SKILL.md",
+    phrase: "selects it, with no mode to pick first",
   },
   "R-DESIGN-SELF-EXPLAINING": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "at most one short hint where a gesture starts",
   },
   "R-DESIGN-FOLLOWS-USE": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "a required sequence cannot be skipped",
   },
   "R-DESIGN-CRITIQUE": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "with each popover, menu, sheet and dialog open",
   },
   "R-DESIGN-STABLE": {
-    section: "design-core/core.md",
-    phrase: "overlays the content, anchors to what it acts on or opens into space reserved for it",
+    section: "skills/common-design/SKILL.md",
+    phrase: "overlays the content or opens in space kept for it",
   },
   "R-DESIGN-REACH": {
-    section: "design-core/core.md",
-    phrase: "a time-based view opens at the relevant time, usually now, with content in view",
+    section: "skills/common-design/SKILL.md",
+    phrase: "a view of time opens at the relevant time, usually now",
   },
   "R-DESIGN-LABEL-IN-NAME": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "a name that contains its visible label",
   },
   "R-DESIGN-PASSES": {
-    section: "design-core/core.md",
-    phrase: "recapture only what those fixes can affect",
+    section: "skills/common-design/SKILL.md",
+    phrase: "Recapture only what the repairs can affect",
   },
   "R-MOBILE-TARGET-SIZE": {
-    section: "skills/mobile-design/SKILL.md",
-    phrase: "with the hit area grown around the drawing rather than the drawing enlarged",
+    section: "skills/gui-design/references/mobile.md",
+    phrase: "with the hit area grown around the drawing",
   },
   "R-HILLCLIMB-QUALITIES": {
     section: HILLCLIMB,
@@ -1445,13 +1349,9 @@ const QUALITY_AXES_COVERAGE = {
   },
 } as const satisfies Record<string, Coverage>
 
-/**
- * The web-design skill's rules for defects that a render shows, worded the same way in every family
- * except for the capture items, which the Claude text sets in a sentence and the other families in
- * a list.
- */
-const webDesign = (family: Family): Record<string, Coverage> => {
-  const section = "skills/web-design/SKILL.md"
+/** The web rules for defects that a render shows, worded the same way in every family. */
+const WEB_DESIGN = (() => {
+  const section = "skills/gui-design/references/web.md"
   return {
     "R-WEB-BRIEF-FEATURES": {
       section,
@@ -1469,15 +1369,15 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     },
     "R-WEB-DESKTOP-WIDTH": {
       section,
-      phrase: "measure the main content's width against the viewport",
+      phrase: "measure the main content's width and where it ends",
     },
     "R-WEB-DESKTOP-FILL": {
       section,
-      phrase: "the work also fills the viewport's height",
+      phrase: "fills the height, with no large empty band",
     },
     "R-WEB-DESKTOP-LAYOUT": {
-      section: "skills/web-design/SKILL.md",
-      phrase: "Give the desktop a layout of its own",
+      section: "skills/gui-design/references/web.md",
+      phrase: "The desktop has a layout of its own, not the phone's stretched",
     },
     "R-WEB-SYSTEM-CHARACTER": {
       section,
@@ -1485,7 +1385,7 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     },
     "R-WEB-ROUTE-ENTRY": {
       section,
-      phrase: "A page or route has a short entry transition when it loads or the route changes",
+      phrase: "has a short entry when the page loads or a route brings in a new main view",
     },
     "R-WEB-KEYBOARD-DRAG": {
       section,
@@ -1494,123 +1394,80 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     },
     "R-WEB-TARGET-SIZE": {
       section,
-      phrase: "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
+      phrase: "Pointer targets are at least 24 by 24 px, shapes on charts and dials included",
     },
     "R-WEB-TOUCH-TARGET": {
       section,
       phrase:
-        "where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
+        "at least 44 by 44 px where touch is the input (any phone width, or a coarse pointer)",
     },
     "R-WEB-CAPTURE-FRAMES": {
       section,
-      phrase:
-        family === "claude-5.5"
-          ? "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame"
-          : "- a phone capture mid-scroll with the fixed chrome in place;",
+      phrase: "a phone capture mid-scroll with the fixed chrome in place",
     },
-  }
-}
-
-/**
- * The design skills' UI and UX rules, worded the same way in every family: the UX scope, the
- * control states, alignment, the direct toggle, the context menu and the one-step action of each
- * platform skill that has them, with the capture frames that show them.
- */
-const DESIGN_UX = (() => {
-  const skill = (name: string, phrase: string): Coverage => ({
-    section: `skills/${name}-design/SKILL.md`,
-    phrase,
-  })
-  const scope = "covers UX (task flow, friction and steps) as well as UI"
-  const states = "drawn inside the control's bounds"
-  const shared = "wherever elements share an edge or a baseline"
-  const oneStep = "sits where it is used and takes one step"
-  const pointer = "opens the same actions at the pointer"
-  return {
-    "R-WEB-UX-SCOPE": skill("web", scope),
-    "R-WEB-CONTROL-STATES": skill("web", states),
-    "R-WEB-ALIGNMENT": skill("web", shared),
-    "R-WEB-DIRECT-TOGGLE": skill("web", "changes state directly on each press"),
-    "R-WEB-CONTEXT-MENU": skill("web", pointer),
-    "R-WEB-ONE-STEP": skill("web", oneStep),
-    "R-WEB-BUILD-TIME": skill(
-      "web",
-      "works out in the browser, after it loads, whatever depends on the visit",
-    ),
-    "R-DESKTOP-UX-SCOPE": skill("desktop", scope),
-    "R-DESKTOP-CONTROL-STATES": skill("desktop", states),
-    "R-DESKTOP-ALIGNMENT": skill("desktop", shared),
-    "R-DESKTOP-DIRECT-TOGGLE": skill("desktop", "changes state directly on each activation"),
-    "R-DESKTOP-CONTEXT-MENU": skill("desktop", pointer),
-    "R-DESKTOP-ONE-STEP": skill("desktop", oneStep),
-    "R-DESKTOP-CAPTURE-FRAMES": skill("desktop", "before and after one activation"),
-    "R-MOBILE-UX-SCOPE": skill("mobile", scope),
-    "R-MOBILE-ALIGNMENT": skill("mobile", shared),
-    "R-MOBILE-DIRECT-TOGGLE": skill("mobile", "changes state directly on each tap"),
-    "R-MOBILE-CONTEXT-MENU": skill("mobile", "anchored at the pressed item"),
-    "R-MOBILE-ONE-STEP": skill("mobile", oneStep),
-    "R-MOBILE-CAPTURE-FRAMES": skill("mobile", "before and after one tap"),
-    "R-TUI-UX-SCOPE": skill("tui", scope),
-    "R-TUI-ALIGNMENT": skill("tui", "along every edge that elements share"),
-    "R-TUI-DIRECT-TOGGLE": skill("tui", "changes state directly on each press of its key"),
-    "R-TUI-ONE-STEP": skill("tui", "has its own key, shown in the key bar"),
-    "R-TUI-CAPTURE-FRAMES": skill("tui", "before and after one press of its key"),
   } as const satisfies Record<string, Coverage>
 })()
 
-/** The librarians' web tools, which each harness names in its own words. */
-const LIBRARIAN_WEB = {
-  "claude-5.5": {
-    "R-LIBRARIAN-WEB": {
-      section: "skills/methods/references/research.md",
-      phrase: "Search the web with `WebSearch` and read a known page with `WebFetch`",
-    },
-  },
-  "kimi-k3.1": {
-    "R-LIBRARIAN-WEB": {
-      section: "skills/methods/references/research.md",
-      phrase:
-        "the search tool (`moonshot_search` with Moonshot's tools, or `web_search` with `pi-web-kit`)",
-    },
-  },
-  "gpt-6": {
-    "R-LIBRARIAN-WEB": {
-      section: "skills/methods/references/research.md",
-      phrase: "use the search tool to find pages and the fetch tool to read a known URL in full",
-    },
-  },
-  "gpt-6.2": {
-    "R-LIBRARIAN-WEB": {
-      section: "skills/methods/references/research.md",
-      phrase:
-        "use the host's search tool to find pages and its fetch tool to read a known URL in full",
-    },
-  },
-} as const satisfies Record<string, Record<string, Coverage>>
-
 /**
- * The librarians' web tools in the Pi families whose providers offer none (MiniMax and Z.ai), which
- * read `pi-web-kit`'s tools.
+ * The UI and UX rules every family's design skills word the same way: the scope they share, and the
+ * alignment, control states, context menu and captures of each kind of interface.
  */
-const LIBRARIAN_WEB_KIT = {
-  "R-LIBRARIAN-WEB": {
-    section: "skills/methods/references/research.md",
-    phrase: "the search tool (`web_search` from `pi-web-kit`)",
-  },
-} as const satisfies Record<string, Coverage>
+const DESIGN_UX = (() => {
+  const skill = (path: string, phrase: string): Coverage => ({ section: `skills/${path}`, phrase })
+  const common = (phrase: string) => skill("common-design/SKILL.md", phrase)
+  const gui = (phrase: string) => skill("gui-design/SKILL.md", phrase)
+  const reference = (platform: string, phrase: string) =>
+    skill(`gui-design/references/${platform}.md`, phrase)
+  const tui = (phrase: string) => skill("tui-design/SKILL.md", phrase)
+  return {
+    "R-COMMON-DESIGN": common("Load it with `gui-design` for a web, desktop or mobile interface"),
+    "R-DESIGN-UX-SCOPE": common("(its flow, friction and steps) as much as the look"),
+    "R-DESIGN-DIRECT-TOGGLE": common("changes on each press and shows the new state on itself"),
+    "R-DESIGN-ONE-STEP": common("a frequent action takes one step"),
+    "R-GUI-PLATFORM": gui("Read the reference of the platform you work on and no other"),
+    "R-GUI-ALIGNMENT": gui("wherever elements share an edge, a baseline or a center"),
+    "R-GUI-CONTROL-STATES": gui("inside the control's bounds"),
+    "R-GUI-CONTEXT-MENU": gui("opens the same actions at the pointer"),
+    "R-GUI-CAPTURE-FRAMES": gui("a control with few states before and after one press"),
+    "R-WEB-BUILD-TIME": reference(
+      "web",
+      "works out in the browser, after it loads, whatever depends on the visit",
+    ),
+    "R-MOBILE-CAPTURE-FRAMES": reference("mobile", "a refresh in progress"),
+    "R-DESKTOP-CONVENTIONS": reference("desktop", "keep the native window chrome in every capture"),
+    "R-DESKTOP-CAPTURE-FRAMES": reference("desktop", "Add an inactive window"),
+    "R-TUI-ALIGNMENT": tui("along every edge that elements share"),
+    "R-TUI-ONE-STEP": tui("has its own key, shown in the key bar"),
+    "R-TUI-CAPTURE-FRAMES": tui("before and after one press of its key"),
+  } as const satisfies Record<string, Coverage>
+})()
 
-/**
- * The requirements of the on-demand methods skill and of the routing by tier and effort. The Claude
- * family names its tiers and passes effort on each launch; the other families' agent profiles pin
- * both, so they route by the light and default routes of their own text.
- */
-const methodsAndTiers = (family: Family): Record<string, Coverage> => ({
+/** The methods skill, and the rules on how to work that stand in each agent's own text instead. */
+const METHODS_COVERAGE = {
   "R-METHODS": {
     section: "skills/methods/SKILL.md",
     phrase: "Each reference holds how one kind of Assignment is done well",
   },
-  ...(family === "claude-5.5" ? {} : {}),
-})
+  "R-RA": {
+    section: "skills/methods/references/reviewing.md",
+    phrase: "met, gap or unverified, with the location that decides it",
+  },
+  "R-DOCLOOKUP": {
+    section: "skills/documentation-lookup/SKILL.md",
+    phrase: "run `holyagent doctor --fix` to install it, then continue",
+  },
+  "R-S-LOOKUP": { section: "specialist/working.md", phrase: "even when you feel sure" },
+  "R-S-SOURCES": {
+    section: "specialist/working.md",
+    phrase: "so the root can tell absence from a weak search",
+  },
+  "R-WD": {
+    section: "specialist/writers.md",
+    phrase: "After three failed fixes, stop and report what the attempts showed",
+  },
+  "R-WM": { section: "specialist/writers.md", phrase: "is done when a search finds none left" },
+  "R-WIN": { section: "specialist/writers.md", phrase: "crosses the seam end to end" },
+} as const satisfies Record<string, Coverage>
 
 /** The session reminder each family's hook adds at session start. */
 const reminder = (family: Family): Record<string, Coverage> => ({
@@ -1630,8 +1487,8 @@ const DELIVERY_COVERAGE = {
     phrase: "Do not ask about Claude Code's built-in git instructions",
   },
   "R-GIT-COEXIST": {
-    carriedBy: "packages/runtime/src/instructions/claude-5.5/skills/version-control/SKILL.md",
-    phrase: "not a HEREDOC `git commit` or `gh pr create`",
+    carriedBy: "packages/runtime/src/instructions/claude-5.5/skills/delivery/SKILL.md",
+    phrase: "Claude Code's own git instructions stay in force",
   },
   "R-GIT-DELIVER": {
     carriedBy: "packages/runtime/src/instructions/claude-5.5/root/version-control.md",
@@ -1645,17 +1502,13 @@ const DELIVERY_COVERAGE = {
     carriedBy: "packages/runtime/src/instructions/skills.ts",
     phrase: 'name: "prompting"',
   },
-  "R-DELIVERY-STANDALONE": {
-    carriedBy: "packages/runtime/src/instructions/babysit.md",
-    phrase: "such as the pull request description or a handoff note",
-  },
   "R-SKILL-DESCRIPTION": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "describe both the concrete situation that calls for it and what it does there",
   },
   "R-PR-DELIVERY": {
-    carriedBy: "packages/runtime/src/instructions/babysit.md",
-    phrase: "Use that exact merge or squash SHA for post-merge CI",
+    section: "skills/delivery/SKILL.md",
+    phrase: "follow the merge or squash commit itself, not the old head",
   },
 } as const satisfies Record<string, Coverage>
 
@@ -1708,7 +1561,7 @@ const APPROVAL_COVERAGE = {
 const ORCHESTRATION_COVERAGE = {
   "R-RC-WHOLE": {
     section: "skills/methods/references/code-review.md",
-    phrase: "A whole-codebase review names an explicit range",
+    phrase: "A whole-codebase review or audit names its range",
   },
   "R-RC-LIBRARY-CHECK": {
     section: "skills/methods/references/code-review.md",
@@ -1720,11 +1573,11 @@ const ORCHESTRATION_COVERAGE = {
   },
   "R-RAU-WHOLE": {
     section: "skills/methods/references/code-review.md",
-    phrase: "A whole-codebase audit names an explicit range",
+    phrase: "A whole-codebase review or audit names its range",
   },
   "R-S-REVIEW-REPORT": {
     section: "skills/methods/references/reviewing.md",
-    phrase: "with no limit on the report's length",
+    phrase: "The report has no length limit",
   },
   "R-CTX-SECTIONS": {
     section: "root/context.md",
@@ -1767,7 +1620,7 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "with credit to its author",
   },
   "R-PR-TAKEOVER": {
-    carriedBy: "packages/runtime/src/instructions/babysit.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "Put each correction in a separate commit of its own on top",
   },
   "R-REPORT-MISSING": {
@@ -1783,15 +1636,15 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "concrete list of patterns to avoid in each of those briefs",
   },
   "R-DESIGN-AVOID": {
-    section: "design-core/core.md",
-    phrase: "concrete list of patterns to avoid, stated for this brief",
+    section: "skills/common-design/SKILL.md",
+    phrase: "concrete list of patterns to avoid for this brief",
   },
   "R-DESIGN-LOOK-AROUND": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "study a few real products that do the same job",
   },
   "R-DESIGN-TRIED": {
-    section: "design-core/core.md",
+    section: "skills/common-design/SKILL.md",
     phrase: "Note in the plan the directions this work already tried",
   },
   "R-STATE-DURABILITY": {
@@ -1882,8 +1735,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
+      section: "skills/delivery/SKILL.md",
+      phrase: "its guidance files, else its recent branches",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "select:AskUserQuestion" },
     "R-DELEGATE": {
@@ -1895,23 +1748,11 @@ const REVISED: Readonly<
       phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
-    "R-DOCLOOKUP": {
-      section: "skills/methods/references/library-documentation.md",
-      phrase: "doctor --fix` to install it, then continue",
-    },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
-    "R-LL-PURPOSE": {
-      section: "skills/methods/references/research.md",
-      phrase: "project, library, tool or product documentation",
-    },
-    "R-LR-PURPOSE": {
-      section: "skills/methods/references/research.md",
-      phrase: "separate sourced facts from inference",
-    },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
       section: "root/asking.md",
@@ -1990,8 +1831,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
+      section: "skills/delivery/SKILL.md",
+      phrase: "its guidance files, else its recent branches",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
@@ -2003,23 +1844,11 @@ const REVISED: Readonly<
       phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
-    "R-DOCLOOKUP": {
-      section: "skills/methods/references/library-documentation.md",
-      phrase: "doctor --fix` to install it, then continue",
-    },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-LL-PURPOSE": {
-      section: "skills/methods/references/research.md",
-      phrase: "project, library, tool or product documentation",
-    },
-    "R-LR-PURPOSE": {
-      section: "skills/methods/references/research.md",
-      phrase: "separate sourced facts from inference",
-    },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
       section: "root/asking.md",
@@ -2088,8 +1917,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
+      section: "skills/delivery/SKILL.md",
+      phrase: "its guidance files, else its recent branches",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
@@ -2101,23 +1930,11 @@ const REVISED: Readonly<
       phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
-    "R-DOCLOOKUP": {
-      section: "skills/methods/references/library-documentation.md",
-      phrase: "doctor --fix` to install it, then continue",
-    },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-LL-PURPOSE": {
-      section: "skills/methods/references/research.md",
-      phrase: "project, library, tool or product documentation",
-    },
-    "R-LR-PURPOSE": {
-      section: "skills/methods/references/research.md",
-      phrase: "separate sourced facts from inference",
-    },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
       section: "root/asking.md",
@@ -2190,8 +2007,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
+      section: "skills/delivery/SKILL.md",
+      phrase: "its guidance files, else its recent branches",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
@@ -2203,23 +2020,11 @@ const REVISED: Readonly<
       phrase: "so both advance",
     },
     "R-DESIGN-BRIEF": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
-    "R-DOCLOOKUP": {
-      section: "skills/methods/references/library-documentation.md",
-      phrase: "doctor --fix` to install it, then continue",
-    },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-LL-PURPOSE": {
-      section: "skills/methods/references/research.md",
-      phrase: "project, library, tool or product documentation",
-    },
-    "R-LR-PURPOSE": {
-      section: "skills/methods/references/research.md",
-      phrase: "separate sourced facts from inference",
-    },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
       section: "root/asking.md",
@@ -2280,10 +2085,10 @@ const REVISED: Readonly<
 }
 
 /**
- * The standalone copies of the dev-server, version-control and instruction-writing skills, by
- * family. The first two read the same in every family; the writing guidance names the host's own
- * settings in the words of each family's text. Their text is marked standalone-only in the family's
- * source, so the source file carries it and the HolyAgent plugin copy does not.
+ * The standalone copies of the dev-server, delivery and instruction-writing skills, by family. The
+ * first two read the same in every family; the writing guidance names the host's own settings in
+ * the words of each family's text. Their text is marked standalone-only in the family's source, so
+ * the source file carries it and the HolyAgent plugin copy does not.
  */
 const standaloneSkills = (family: string, writing: string): Record<string, Coverage> => {
   const source = (skill: string): string =>
@@ -2294,8 +2099,8 @@ const standaloneSkills = (family: string, writing: string): Record<string, Cover
       phrase: "Capture and inspect from that target, and tell anyone else who inspects the work",
     },
     "R-VCS-STANDALONE": {
-      carriedBy: source("version-control"),
-      phrase: "merge-ready as the `babysit` skill defines it",
+      carriedBy: source("delivery"),
+      phrase: "such as the pull request description or a handoff note",
     },
     "R-WRITING-STANDALONE": { carriedBy: source("instruction-writing"), phrase: writing },
   }
@@ -2349,10 +2154,10 @@ const WRITING_COVERAGE = {
 const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 
 /**
- * Where the requirements of the version-control, orchestration and catch-up skills are carried,
- * with the root rules that name those skills. The skills hold detail the root needs only at the
- * moment each names, so it stays out of the root text every turn reads. The destructive-Git rule
- * rides here too: its root text names the catch-up drop.
+ * Where the requirements of the delivery, orchestration and catch-up skills are carried, with the
+ * root rules that name those skills. The skills hold detail the root needs only at the moment each
+ * names, so it stays out of the root text every turn reads. The destructive-Git rule rides here
+ * too: its root text names the catch-up drop.
  */
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {
@@ -2427,19 +2232,27 @@ const SKILL_MOVES_SHARED = {
     phrase: "under these four labels",
   },
   "R-CLOUD-CHECKOUT": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "leave the primary checkout on the assigned branch at its start commit",
   },
   "R-COMMIT-UPSTREAM": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "In a repository the user does not maintain",
   },
   "R-COMMIT-CONVENTION": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "The target repository's conventions",
   },
+  "R-COMMIT-ATOMIC": {
+    section: "skills/delivery/SKILL.md",
+    phrase: "Each commit is atomic",
+  },
+  "R-COMMIT-PR": {
+    section: "skills/delivery/SKILL.md",
+    phrase: "PR text says what changed and why, how it was checked",
+  },
   "R-COMMIT-OWNER": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "Commits and PR text read as the account owner wrote them",
   },
   "R-SUGGEST-DESTRUCTIVE": {
@@ -2459,17 +2272,16 @@ const SKILL_MOVES_SHARED = {
     phrase: "only when their attempts are independent and take different approaches",
   },
   "R-MERGE-METHOD": {
-    section: "skills/version-control/SKILL.md",
-    phrase:
-      "Choose the repository method first, then the user’s choice, then HolyAgent’s squash default",
+    section: "skills/delivery/SKILL.md",
+    phrase: "Choose the repository's method first, then the user's choice, then a squash",
   },
   "R-MERGE-READY": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "a taste or optional finding never holds it",
   },
   "R-MERGEREVIEW": {
-    section: "skills/version-control/SKILL.md",
-    phrase: "gets a review of that head before any push",
+    section: "skills/delivery/SKILL.md",
+    phrase: "read each conflict resolution before the push",
   },
   "R-MERGEWAIT": {
     section: "root/version-control.md",
@@ -2573,7 +2385,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-S-REVIEW-FILE": {
     section: "skills/methods/references/reviewing.md",
-    phrase: "Read the target repository's `REVIEW.md` when it has one",
+    phrase: "Follow the target repository's `REVIEW.md` when it has one",
   },
   "R-FILE-CONVENTIONS": {
     section: "specialist/merge-ready.md",
@@ -2596,7 +2408,7 @@ const SKILL_MOVES_SHARED = {
     phrase: "Before you call a change ready, a local commit included",
   },
   "R-OTHER-FORGE": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "On a forge other than GitHub",
   },
   "R-TEST-CHECK": {
@@ -2636,17 +2448,16 @@ const SKILL_MOVES_SHARED = {
     phrase: "Say why an existing test changed",
   },
   "R-PR-HELD": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "a new commit can throw it out of their queue",
   },
   "R-STACK": {
-    section: "skills/version-control/SKILL.md",
+    section: "skills/delivery/SKILL.md",
     phrase: "Stack only when the upper PR needs the lower one unmerged",
   },
   "R-VCS-SKILL": {
     section: "root/version-control.md",
-    phrase:
-      "`version-control` skill before the first branch or worktree, commit, push, PR or merge",
+    phrase: "`delivery` skill before the first branch or worktree, commit, push, PR or merge",
   },
   "R-VCS-SKILL-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
@@ -2665,12 +2476,12 @@ const SKILL_MOVES_SHARED = {
 /** The skill anchors Kimi K3.1, MiniMax M4 and GLM-5.4 share, since their skill text is one. */
 const SKILL_MOVES_KIMI = {
   "R-COMMIT-ATOMIC": {
-    section: "skills/version-control/SKILL.md",
-    phrase: "each commit on a branch is atomic",
+    section: "skills/delivery/SKILL.md",
+    phrase: "Each commit is atomic",
   },
   "R-COMMIT-PR": {
-    section: "skills/version-control/SKILL.md",
-    phrase: "Say what changed and why, how it was checked",
+    section: "skills/delivery/SKILL.md",
+    phrase: "PR text says what changed and why, how it was checked",
   },
   "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
   "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
@@ -2689,18 +2500,6 @@ const SKILL_MOVES: Readonly<
 > = {
   "claude-5.5": {
     ...SKILL_MOVES_SHARED,
-    "R-MERGEREVIEW": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "read each conflict resolution before the push",
-    },
-    "R-COMMIT-ATOMIC": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "commit on a branch is atomic",
-    },
-    "R-COMMIT-PR": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "says what changed and why, how it was checked",
-    },
     "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "A hook records a spawn" },
     "R-EFFORT": {
       section: "skills/orchestration/SKILL.md",
@@ -2717,14 +2516,6 @@ const SKILL_MOVES: Readonly<
   },
   "gpt-6": {
     ...SKILL_MOVES_SHARED,
-    "R-COMMIT-ATOMIC": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "each commit on a branch is atomic",
-    },
-    "R-COMMIT-PR": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "Say what changed and why, how it was checked",
-    },
     "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
     "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
     "R-ROUTE": {
@@ -2738,14 +2529,6 @@ const SKILL_MOVES: Readonly<
   },
   "gpt-6.2": {
     ...SKILL_MOVES_SHARED,
-    "R-COMMIT-ATOMIC": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "each commit on a branch is atomic",
-    },
-    "R-COMMIT-PR": {
-      section: "skills/version-control/SKILL.md",
-      phrase: "Say what changed and why, how it was checked",
-    },
     "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
     "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
     "R-ROUTE": {
@@ -2924,9 +2707,8 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
   ...QUALITY_AXES_COVERAGE,
   ...PI_TOOL_NAMES,
   ...PI_NATIVE_TOOLS_CARRIED,
-  ...LIBRARIAN_WEB["claude-5.5"],
-  ...methodsAndTiers("claude-5.5"),
-  ...webDesign("claude-5.5"),
+  ...METHODS_COVERAGE,
+  ...WEB_DESIGN,
   ...DESIGN_UX,
   ...reminder("claude-5.5"),
   ...SMALL_MACHINE_COVERAGE,
@@ -2957,9 +2739,8 @@ const GPT_6_2_COVERAGE: Readonly<Record<string, Coverage>> = {
   ...QUALITY_AXES_COVERAGE,
   ...PI_TOOL_NAMES,
   ...PI_NATIVE_TOOLS,
-  ...LIBRARIAN_WEB["gpt-6.2"],
-  ...methodsAndTiers("gpt-6.2"),
-  ...webDesign("gpt-6.2"),
+  ...METHODS_COVERAGE,
+  ...WEB_DESIGN,
   ...DESIGN_UX,
   ...reminder("gpt-6.2"),
   ...SMALL_MACHINE_COVERAGE,
@@ -3047,12 +2828,8 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       section: "skills/methods/references/code-review.md",
       phrase: "start a first review with the built-in `/code-review`",
     },
-    "R-WD": {
-      section: "skills/methods/references/debugging.md",
-      phrase: "a reproduction that fails before the repair and passes after it",
-    },
     "R-DESIGN-CRITIQUE": {
-      section: "design-core/core.md",
+      section: "skills/common-design/SKILL.md",
       phrase: "an entry for each axis the change can affect",
     },
     "R-CATCHUP-CONTINUE": {
@@ -3094,9 +2871,8 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...PI_NATIVE_TOOLS,
-    ...LIBRARIAN_WEB["gpt-6"],
-    ...methodsAndTiers("gpt-6"),
-    ...webDesign("gpt-6"),
+    ...METHODS_COVERAGE,
+    ...WEB_DESIGN,
     ...DESIGN_UX,
     ...reminder("gpt-6"),
     ...SMALL_MACHINE_COVERAGE,
@@ -3147,9 +2923,8 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...PI_NATIVE_TOOLS,
-    ...LIBRARIAN_WEB["kimi-k3.1"],
-    ...methodsAndTiers("kimi-k3.1"),
-    ...webDesign("kimi-k3.1"),
+    ...METHODS_COVERAGE,
+    ...WEB_DESIGN,
     ...DESIGN_UX,
     ...reminder("kimi-k3.1"),
     ...SMALL_MACHINE_COVERAGE,
@@ -3164,9 +2939,8 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
   "minimax-m4": {
     ...KIMI_BASED,
     ...standaloneSkills("minimax-m4", "the request setting"),
-    ...LIBRARIAN_WEB_KIT,
-    ...methodsAndTiers("minimax-m4"),
-    ...webDesign("minimax-m4"),
+    ...METHODS_COVERAGE,
+    ...WEB_DESIGN,
     ...DESIGN_UX,
     ...reminder("minimax-m4"),
     ...SMALL_MACHINE_COVERAGE,
@@ -3181,9 +2955,8 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
   "glm-5.4": {
     ...KIMI_BASED,
     ...standaloneSkills("glm-5.4", "the request setting"),
-    ...LIBRARIAN_WEB_KIT,
-    ...methodsAndTiers("glm-5.4"),
-    ...webDesign("glm-5.4"),
+    ...METHODS_COVERAGE,
+    ...WEB_DESIGN,
     ...DESIGN_UX,
     ...reminder("glm-5.4"),
     ...SMALL_MACHINE_COVERAGE,

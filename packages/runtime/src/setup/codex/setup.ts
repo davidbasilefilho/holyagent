@@ -129,6 +129,44 @@ const retiredSkillDigests = {
     "7d7bc93109364ae5f961fb895cde38e4d10556212f27c09004de6dad3297c62d",
   ],
 } as const satisfies Record<string, ReadonlyArray<string>>
+const pluginsRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins")
+const inPlugins = (plugins: ReadonlyArray<string>, skills: ReadonlyArray<string>) =>
+  plugins.flatMap((plugin) => skills.map((skill) => join(pluginsRoot, plugin, "skills", skill)))
+const pluginOf = (path: string) => relative(pluginsRoot, path).split(sep)[0]
+// How the marketplace of 0.5.1 differs from the one shipped now, so that setup recognizes it as
+// HolyAgent's when a profile moves to another folder.
+const since051 = {
+  added: [
+    ...inPlugins(["holyagent", "delivery"], [join("delivery", "SKILL.md")]),
+    ...inPlugins(["holyagent"], [join("documentation-lookup", "SKILL.md")]),
+    ...inPlugins(
+      ["holyagent", "design"],
+      [
+        join("common-design", "SKILL.md"),
+        join("gui-design", "SKILL.md"),
+        ...["desktop", "mobile", "web"].map((platform) =>
+          join("gui-design", "references", `${platform}.md`),
+        ),
+      ],
+    ),
+  ],
+  dropped: [
+    ...inPlugins(
+      ["holyagent", "delivery"],
+      [join("babysit", "SKILL.md"), join("version-control", "SKILL.md")],
+    ),
+    ...inPlugins(
+      ["holyagent", "design"],
+      ["desktop", "mobile", "web"].map((platform) => join(`${platform}-design`, "SKILL.md")),
+    ),
+    ...inPlugins(
+      ["holyagent"],
+      ["changes", "debugging", "instruction-text", "library-documentation", "research"].map(
+        (guide) => join("methods", "references", `${guide}.md`),
+      ),
+    ),
+  ],
+}
 const fail = (detail: string) => new StartupStageError({ detail })
 const installCodex =
   "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup."
@@ -429,17 +467,29 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
       retiredWorkflow,
       legacySkill,
     ]
-    const previousWayPaths = new Set(
-      ["babysit", "hillclimb", "instruction-writing"].map((name) =>
-        join(pluginRoot, "skills", name, "SKILL.md"),
-      ),
-    )
     const previousWay = [
       ...core,
-      ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
+      ...["babysit", "hillclimb", "instruction-writing"].map((name) => ({
+        path: join(pluginRoot, "skills", name, "SKILL.md"),
+        content: "",
+      })),
       retiredWorkflow,
     ]
-    return [current, [...current, retiredWorkflow], legacy, previousWay]
+    const of051 = [
+      ...current.filter(({ path }) => !since051.added.includes(path)),
+      ...since051.dropped
+        // A layout from before the standalone plugins never held their copies.
+        .filter((path) => current.some((file) => pluginOf(file.path) === pluginOf(path)))
+        .map((path) => ({ path, content: "" })),
+    ]
+    return [
+      current,
+      [...current, retiredWorkflow],
+      of051,
+      [...of051, retiredWorkflow],
+      legacy,
+      previousWay,
+    ]
   }
   // Normalize only for counting records; the ownership check uses each exact native key.
   const recordedPaths = Object.keys(receipt.files).filter((path) =>
@@ -449,7 +499,7 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   // files, so the layout counts only when the manifest on disk is the one it ships.
   const named = [
     ...layoutsOf(codexMarketplaceFiles()),
-    ...layoutsOf(codexTwoCategoryMarketplaceFiles()).slice(0, 2),
+    ...layoutsOf(codexTwoCategoryMarketplaceFiles()).slice(0, 4),
     ...layoutsOf(codexHolyAgentOnlyMarketplaceFiles()),
   ].filter(
     (layout) =>
@@ -1406,6 +1456,20 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       return yield* fail(`Kept edited or unowned legacy skill ${name}. Review it before migrating.`)
     retired.push({ path, content })
   }
+  // A skill file that setup wrote for an earlier version and this one no longer ships. Left there, it
+  // would stand beside the skill that replaced it, so it goes while it is as the receipt records it.
+  for (const [path, recorded] of Object.entries(receipt.files)) {
+    if (!path.startsWith(`${pluginsRoot}${sep}`) || retired.some((old) => old.path === path))
+      continue
+    if (assets.some((asset) => asset.path === path)) continue
+    const content = yield* read(home, path)
+    if (content === undefined) continue
+    if (digest(content) !== recorded)
+      return yield* fail(
+        `Kept edited legacy skill file: ${join(home, path)}. Review it before migrating.`,
+      )
+    retired.push({ path, content })
+  }
   // The profile an earlier version wrote for each role. One that is as setup wrote it goes, and one
   // that is not stays as the user's own file, since HolyAgent no longer launches it.
   const replaced: Array<CodexAsset & { readonly by: string; readonly owned: boolean }> = []
@@ -1414,7 +1478,11 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     if (content !== undefined)
       replaced.push({ path, content, by, owned: digest(content) === receipt.files[path] })
   }
-  const beforePlugin = [...pluginAssets, ...retired]
+  const beforePlugin = [
+    ...pluginAssets,
+    // The check walks up to the main plugin's folder, which a file of another plugin is not under.
+    ...retired.filter(({ path }) => path.startsWith(`${sourceRoot}${sep}`)),
+  ]
   yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
   // An AGENTS.md that setup left as the user wrote it is not setup's to take back, so the receipt
   // does not claim it: turning Codex off would otherwise delete the user's file.
@@ -1678,7 +1746,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
                 `Profile changed during setup: ${join(home, path)}. Review it again.`,
               )
         if (retired.length > 0) yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
-        for (const asset of retired) {
+        for (const [index, asset] of retired.entries()) {
           const legacyPath = yield* inside(home, asset.path)
           const backupRelative = join(backupRoot, asset.path)
           const backup = yield* inside(home, backupRelative)
@@ -1690,7 +1758,20 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             const removed = yield* Effect.gen(function* () {
               if ((yield* read(home, backupRelative)) !== asset.content)
                 return yield* fail("The legacy skill was edited during migration.")
-              yield* io(legacyPath, () => rmdir(dirname(legacyPath)))
+              // The folders it leaves empty go too, up to the marketplace's `plugins/`; one that
+              // holds a file this version ships, or one still to retire, stays.
+              const holds = (folder: string) =>
+                [...assets, ...retired.slice(index + 1)].some(({ path }) =>
+                  path.startsWith(`${folder}${sep}`),
+                )
+              for (
+                let folder = dirname(asset.path);
+                folder !== pluginsRoot && !holds(folder);
+                folder = dirname(folder)
+              ) {
+                const emptied = yield* inside(home, folder)
+                yield* io(emptied, () => rmdir(emptied))
+              }
             }).pipe(Effect.result)
             if (removed._tag === "Failure") {
               // Never replace a newly created file or remove anything added to the directory.

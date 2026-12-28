@@ -81,7 +81,7 @@ packages/
     src/telemetry/              telemetry and its sync
     src/instructions/
       requirements/             what each instruction file must say
-      claude-5.5/               a model family: root/, specialist/, shared/, design-core/, skills/, root-core.ts, guide.md
+      claude-5.5/               a model family: root/, specialist/, shared/, skills/, root-core.ts, guide.md
       claude-5.6/               only the files that differ from claude-5.5/, and its own guide.md
       kimi-k3.1/ gpt-6/ gpt-6.2/ minimax-m4/ glm-5.4/   the same layout, written to each vendor's guidance
       gemini-4/                 only the files that differ from gpt-6.2/, and its own guide.md; serves agy
@@ -233,7 +233,7 @@ The requirements have the same files and paths as a family, except `root-core.ts
 
 `families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` and `gemini-4`. `claude-5.6` inherits from `claude-5.5` and `gemini-4` from `gpt-6.2` (`FAMILY_BASES`), so their folders have only what differs.
 
-A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The two markers `<!-- materiality -->` and `<!-- design-core -->` stay until the build replaces them with shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
+A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The marker `<!-- materiality -->` stays until the build replaces it with the shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
 
 ### Review skill discovery
 
@@ -267,7 +267,7 @@ What goes in:
 
 - **The agents**, from `claude-5.6` over `claude-5.5`. The root agent is the files of `root/` in the order of `ROOT_SECTIONS`. The ten base agents are the files of `specialist/` in the order of `SPECIALIST_SECTIONS`, and then the sections their capability needs: `writers.md` for those that edit, `merge-ready.md` and `code-quality.md` for all but light readers and inspectors, and `interface-inspection.md` for visual agents and inspectors. An agent gets the family of the model it runs (`familyOfModel` in `src/files.ts`).
 - **Text that every agent shares**, from `shared/`: the order of precedence, how to write, what a record may hold and how to search.
-- **The skills**, from `skills/`. Skills, hooks and session texts have one copy, in the root's family. How to do each kind of work is a reference of the `methods` skill, and a brief names the ones its role needs (`ROLE_METHODS` in `packages/core/src/domain/methods.ts`).
+- **The skills**, from `skills/`. Skills, hooks and session texts have one copy, in the root's family. How reviews, visual work, operational tasks and validation runs are done is a reference of the `methods` skill, and a brief names the ones its role needs (`ROLE_METHODS` in `packages/core/src/domain/methods.ts`).
 - **The setup skill**, from `packages/integrations/claude/src/setup-skill.md`, and one more plugin for each [skill category](owned-skills.md#standalone-skills).
 - **The models, efforts and tools** of each agent, from the route table in `packages/core/src/domain/route.ts`.
 - **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the workflow hook), so a hook loads only what it needs. The bundles are the `<name>.bundle.js` files. The script of the plain name chooses between its bundle and [the build made ahead of time](aot-builds.md). The hook table is in `generate.ts`.

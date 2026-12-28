@@ -55,12 +55,12 @@ export const holyagentWorkspaceSettings = (): JsonObject =>
 
 /**
  * The setup of the HolyAgent condition: the plugin built at the named commit, and nothing else.
- * `skill` is the HolyAgent skill of the round's type the preflight loads (`holyagent:web-design`
- * for web, `holyagent:tui-design` for the terminal).
+ * `skill` is the HolyAgent skill of the round's type the preflight loads (`holyagent:gui-design`
+ * for web and desktop, `holyagent:tui-design` for the terminal).
  */
 export const holyagentSetup = (
   pluginDir: string,
-  skill: string = "holyagent:web-design",
+  skill: string = "holyagent:gui-design",
 ): ConditionSetup => ({
   condition: "holyagent",
   pluginDirs: [pluginDir],
@@ -91,7 +91,7 @@ export const SONNET_SUBAGENTS: Readonly<Record<string, string>> = {
  */
 export const holyagentSonnetSetup = (
   pluginDir: string,
-  skill: string = "holyagent:web-design",
+  skill: string = "holyagent:gui-design",
 ): ConditionSetup => ({
   ...holyagentSetup(pluginDir, skill),
   condition: "holyagent-sonnet",

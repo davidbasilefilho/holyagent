@@ -117,7 +117,7 @@ The root sizes the work before it starts. A small, low-risk request it does itse
 - **A question about code or a library.** Explorers read the repository, and librarians read documentation and the web. They cannot edit files.
 - **A review of a pull request or branch.** Reviewers for code, security, testing and more read a committed range and report what they find. The root answers a review thread only when you ask or the repository's workflow does.
 - **A refactor or a mechanical change.** Worker.mechanical applies the change the same way everywhere, and an independent reviewer checks it.
-- **Interface work.** Worker.visual changes the interface and looks at it in the sizes and states that matter. Reviewer.visual then looks independently. Both judge against the same design checklist, which the root picks (`web-design`, `mobile-design`, `desktop-design` or `tui-design`). The root makes the last pass on the final captures.
+- **Interface work.** Worker.visual changes the interface and looks at it in the sizes and states that matter. Reviewer.visual then looks independently. Both judge against the same design checklist, which the root picks (`common-design` with `gui-design` or `tui-design`). The root makes the last pass on the final captures.
 - **Docs and configuration.** Worker.implementation changes them like code, and Reviewer.artifact reviews them.
 - **A bigger delivery.** Specialists work in parallel on separate files. Their reviewed commits can land in one ordinary pull request. A stack of pull requests appears only when one really depends on another.
 

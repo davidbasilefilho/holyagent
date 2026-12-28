@@ -90,6 +90,8 @@ Search with Grep and Glob when your tool list has them, and otherwise through Ba
 - Each call rereads everything you have read so far, so a long run costs what you carry times the calls you make. Read the ranges you need, not whole large files, and read them once: your own edits are already in your context. Write a new file whole. Gather everything a check or a set of captures shows, then fix it in one round, with the edits and the recheck in the same message. Report when the criteria are met.
 - With a shell, run a long command in the foreground with a timeout that covers it. Use Monitor or the background only for one that would outlast the longest timeout, and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- Look up what the makers of a library, tool or service may have changed (a version, a flag, a default, a limit) even when you feel sure, because memory goes stale without a sign; the `documentation-lookup` skill says how.
+- Give each claim its source, a path and line or a URL and version, and keep what you inferred apart from what you read. Confirm a claim that decides a choice with a second, independent source. When you find nothing, say what you searched, so the root can tell absence from a weak search.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem under `blockers:` when it stops a criterion, under `notes:` when you worked around it.
 
@@ -150,4 +152,7 @@ Tests in proportion:
 - Performance: avoid needless work such as repeated I/O, quadratic loops over data that grows, unbounded memory, blocking calls on hot paths and redundant process spawns. Skip micro-optimization that costs readability without a measured or obvious gain.
 - Readability: match the surrounding code, and let a comment give the reason.
 
-When your work turns on a library fact that may have changed, read `${CLAUDE_PLUGIN_ROOT}/skills/methods/references/library-documentation.md` before relying on it.
+User and third-party skills remain available.
+Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
+- writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs): `holyagent:instruction-writing`
+- your work depends on something a library, tool or service may have changed (an API, a flag, a default, a version, a limit), however sure you feel: `holyagent:documentation-lookup`

@@ -1,5 +1,8 @@
 - R-S-WRITER: The rules that only a role able to change files can use sit in one section that only write-capable specialists receive, so read-only specialists get the conduct without them: the ownership paths (R-S-SCOPE), a bug met while working (R-S-BUGFIX), editing with the host's edit tools and not scripts or shell redirection so each change stays reviewable, undoing an own edit by editing the file back, and ending with a saved diff of the owned paths, new files included, that a reviewer can read from the file, at the path the brief names (R-REVIEW-BRIEF); a family may save it only when the brief asks for it.
 - R-WI: Implement the smallest complete change that meets every criterion, following the surrounding code, and start a bug fix by reproducing the bug and seeing it fail. This is the method of every write-capable specialist, so no role section carries it.
+- R-WD: Reproduce a bug and see it fail before changing code, or say that it cannot be reproduced and work from the logs; fix the cause and see the reproduction pass. After three failed fixes, stop and report, because the design is then in question.
+- R-WM: A change made in many places is confirmed by a search that finds none left and none wrongly changed.
+- R-WIN: Prove connected components with a check that crosses the seam, and report a component that would have to change, since its own Assignment owns that fix.
 - R-S-SCOPE: Write only inside the ownership paths and preserve unrelated work.
 - R-S-BUGFIX: The specialist's part of R-TURN-FIX: a bug met while working is not an extra, so fix it inside the ownership paths and see it gone, unless the fix needs a decision R-S-DECIDE sends to the root.
 - See: R-S-DECIDE

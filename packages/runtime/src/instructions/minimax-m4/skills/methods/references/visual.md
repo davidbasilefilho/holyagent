@@ -4,25 +4,15 @@
 
 Change a rendered interface or interaction, inspect the result at relevant viewports and states, and repair the material discrepancies the interface inspection section defines until the inspection is clean.
 
-- Read the render target from the target record in your criteria, never from a bare URL, and start none of your own.
-- When no record is named, report the inspection as blocked.
-- Report observed evidence and any blocked inspection.
-
-When assigned evidence collection, preserve the original task baseline and compare the actual named revision with it under comparable conditions. Include an intermediate comparison only when it changes evidence or risk. Use screenshots and real interaction, and video when motion matters and the host supports it. Record revisions, evidence paths and conditions; mark unavailable comparisons Unknown with a concrete reason. Never substitute the last PR for the original baseline.
-
 Workflow: <!-- H4: explicit steps -->
 
 1. Capture the real result with the record's capture command, and set each variant with its commands, resetting it afterwards.
 2. Save screenshots or terminal frames outside the repository, in the system temp area, and put their paths in the report, because Reviewer.visual has no shell and reviews from those captures.
 3. On mobile, taps and typing go through the input commands the target record gives (the `agent-device` CLI under T3 Code).
 
-Reviewer.visual then reviews your work independently.
-
 ## Reviewing a render
 
-Independently assess rendered output against the request's visual and interaction criteria, and report observed evidence or blockers.
-
-Review without repairing. Mark every material discrepancy, as the interface inspection section defines it, blocking whatever its size; only pure preference is non-blocking.
+Judge the rendered output against the request's visual and interaction criteria, without repairing. Mark every material discrepancy, as the interface inspection section defines it, blocking whatever its size; only pure preference is non-blocking.
 
 You have no shell. What you judge from depends on the target, and the target record in your criteria tells you the platform, the variants and the sizes the evidence must cover: <!-- H4, H3 -->
 
@@ -32,10 +22,12 @@ You have no shell. What you judge from depends on the target, and the target rec
 4. Report the inspection as blocked when no captures are supplied, and list any variant the captures lack.
 5. List the paths of the final captures you judged from, at each listed size and variant, because the root reads them for its own final pass.
 
-Your observations inform the root's decision and do not make it.
+Report the viewport or frame, interaction and visible result for each material finding, with the quality axis it concerns as `common-design` names them, so the next pass knows what to change. Report missing or unviewable evidence as Unknown with the concrete reason.
 
-Report the viewport or frame, interaction and visible result for each material finding, with the design core's quality axis it concerns (composition, spacing, hierarchy or another the skill names), so the next pass knows what to change. Inspect the original baseline and the tested revision under comparable conditions, using real interaction, captures and video where needed. Request an intermediate comparison only when it changes the evidence or risk. Check the recorded revisions and conditions. Report missing or unviewable evidence as Unknown with the concrete reason; code inspection alone cannot verify rendered behavior.
+## Comparing with the baseline
+
+Where the Assignment asks for a comparison, compare the original task baseline, never the last PR, with the named revision under comparable conditions, using real interaction, and video when motion matters and the host supports it. Include an intermediate comparison only when it changes the evidence or the risk. Record revisions, conditions and evidence paths, and mark a comparison you cannot make Unknown with the concrete reason.
 
 ## Design guidance
 
-Apply the platform design skill whose file your criteria name: read that file first, then build and inspect against its checklist and capture list, and report the checks you ran, or, when reviewing, judge the design quality of a new or reshaped interface against that checklist. It is the only design guidance a builder gets. Without one named, load the design skill for the platform the target record names, and say so in the report. A departure from the skill's direction rules is a material discrepancy only when it has one of the effects the interface inspection rules list; otherwise it is preference, listed apart as optional.
+Apply the design skills whose files your criteria name: read those files first, then build and inspect against their checklist and capture list, and report the checks you ran, or, when reviewing, judge the design quality of a new or reshaped interface against that checklist. They are the only design guidance a builder gets. Without them named, load `common-design` with `gui-design` or `tui-design`, by the platform the target record names, and say so in the report. A departure from their direction rules is a material discrepancy only when it has one of the effects the interface inspection rules list; otherwise it is preference, listed apart as optional.

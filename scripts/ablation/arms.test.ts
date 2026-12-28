@@ -66,7 +66,7 @@ describe("an arm is a git ref with a filter", () => {
           true,
         )
         expect(
-          await readFile(join(scratch, "domain-only", "skills", "web-design", "SKILL.md"), "utf8"),
+          await readFile(join(scratch, "domain-only", "skills", "gui-design", "SKILL.md"), "utf8"),
         ).toContain("Layout, spacing and motion")
       })
     })

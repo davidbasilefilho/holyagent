@@ -8,8 +8,6 @@ import { Effect } from "effect"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import {
-  DESIGN_CORE_PATH,
-  instructionsFile,
   type SkillFile,
   skillFiles,
   skillCategories,
@@ -273,12 +271,6 @@ const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     },
   ]
 }
-
-/**
- * The one source of the shared design core, relative to the repository root: the Claude family's
- * copy of the runtime's {@link DESIGN_CORE_PATH}.
- */
-export const DESIGN_CORE_FILE = instructionsFile(CLAUDE_FAMILY, DESIGN_CORE_PATH)
 
 const AUDIT_SECTION = /^## Auditing instructions\n[\s\S]*?(?=^## |(?![\s\S]))/m
 

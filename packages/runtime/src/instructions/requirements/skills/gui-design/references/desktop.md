@@ -1,0 +1,2 @@
+- R-DESKTOP-CONVENTIONS: The rules of each desktop platform apply to that platform alone, and one platform's conventions are never carried to another. Every capture keeps the native window chrome, because the title bar and its buttons are part of what is judged.
+- R-DESKTOP-CAPTURE-FRAMES: The capture checklist asks for narrow, default and wide window widths in light, dark and high contrast, at 150% or 200% text scale where the platform has one, and an inactive window.
