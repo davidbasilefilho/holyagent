@@ -7,6 +7,9 @@ bun = "1"
 hk = "2"
 # Checks the GitHub Actions workflows; the `lint:workflows` task runs it.
 arbitre = "3"
+# The compiler of the Blood code, exact because before 1.0 any release can break it. After an upgrade
+# run `mise run skill:blood`, so the skill in .claude/skills describes the version in use.
+blood = "0.0.25"
 
 [settings]
 # mise.lock records what the ranges above resolved to, as bun.lock does for package.json. The
@@ -147,6 +150,17 @@ run = ["bun scripts/bump-version.ts patch", { task = "build" }]
 
 # Dependencies move only through the updater (see AGENTS.md): it keeps every pin on the newest
 # stable release line, never a prerelease.
+
+[tasks."skill:blood"]
+description = "Copy the Blood skill of the installed version into .claude/skills/blood (run it after an upgrade of Blood)"
+run = """
+set -eu
+blood_dir="$(dirname "$(mise which blood)")"
+rm -rf .claude/skills/blood
+mkdir -p .claude/skills/blood
+cp -R "$blood_dir/share/skill/SKILL.md" "$blood_dir/share/skill/examples" "$blood_dir/share/skill/references" "$blood_dir/LICENSE" .claude/skills/blood/
+chmod -R u+w .claude/skills/blood
+"""
 
 [tasks."deps:update"]
 description = "Move every pinned dependency to its newest stable release and refresh the lockfiles (--dry-run prints current -> next and writes nothing)"

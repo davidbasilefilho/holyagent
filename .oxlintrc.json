@@ -208,6 +208,7 @@
     "/packages/designbench-app/src/routeTree.gen.ts",
     "/packages/designbench-app/drizzle/**",
     "/.agents/skills/**",
+    "/.claude/skills/blood/**",
     "/.claude/skills/bun-prefs/**",
     "/.claude/skills/bun-stack-prefs/**",
     "/.claude/skills/upgrade-deps/**"
