@@ -555,7 +555,7 @@ Two warnings about old rounds. Their `turns` may be too low: `2026-12-web-4` was
 
 Each HolyAgent run records what its own hooks and commands did, apart from your everyday telemetry. Nothing of yours is read or written, and the records leave only with the committed round.
 
-It works through a folder. The runner puts `.holyagent-telemetry` in the workspace, which [tells HolyAgent to record there](../guide/telemetry.md#a-directory-that-keeps-its-own): the name of the command or hook, its duration, exit code and error, and no text. After the session, the folder moves to `telemetry/`, out of the agent's reach. The baseline has none.
+It works through a folder. The runner puts `.holyagent-telemetry` in the workspace, which [tells HolyAgent to record there](../guide/telemetry.md#a-directory-that-keeps-its-own): the name of the command or hook, its duration, exit code and error, and no text. After the session, the folder moves to `telemetry/`, out of the agent's reach. The baseline has none, and so has a run on a machine where [recording is off](../guide/telemetry.md).
 
 `telemetry.json` holds:
 
