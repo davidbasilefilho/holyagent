@@ -137,6 +137,7 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 - **Slot limit:** 1 slot per 4 cores, capped at `freeMem / 2 GiB`, and always at least 1 slot.
 - **Order of the line:** first what you ordered with `lease order`, then `--first`, then the job that has waited longest for its length. A short job passes a long measurement, and the measurement still gets its turn. In Claude Code, a wait counts four times for the project you wrote to last. What is already running is left to finish.
+- **Memory:** on Linux with systemd, a command gets the memory that is free when it starts, less 2 GiB for your own programs. Past that its own memory goes to swap, and in the end it is killed, instead of slowing down everything else. A measurement is not held back this way.
 - **Processor priority:** commands run at low priority so your own programs stay responsive, except with `--first` or `--measure`.
 - **Disk:** one job that mostly writes to the disk runs at a time: an install of dependencies, or anything started with `--disk`. On Linux, nothing new starts beside a running job while the disk is what everything waits for.
 - **Special modes:** `--card` runs GPU work in its own slot alongside CPU jobs (requiring 2 GiB free memory); `--measure` runs exclusively with no other heavy jobs.

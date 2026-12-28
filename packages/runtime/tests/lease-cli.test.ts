@@ -72,11 +72,21 @@ describe("lease run", () => {
     /\/user@\d+\.service\//.test(readFileSync("/proc/self/cgroup", "utf8"))
   test.skipIf(!userSystemd)("a command that runs away meets a ceiling of its own", async () => {
     const group = "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)"
-    const result = await lease(
-      ["--", "sh", "-c", `cat ${group}/pids.max ${group}/memory.swap.max; exit 7`],
-      { PATH: process.env.PATH ?? "", XDG_RUNTIME_DIR: runtime },
-    )
-    expect(result).toMatchObject({ code: 7, stdout: "4096\n0\n" })
+    const limits = async (...flags: ReadonlyArray<string>) => {
+      const files = ["pids.max", "memory.max", "memory.swap.max"].map((name) => `${group}/${name}`)
+      const { code, stdout } = await lease(
+        [...flags, "--", "sh", "-c", `cat ${files.join(" ")}; exit 7`],
+        { PATH: process.env.PATH ?? "", XDG_RUNTIME_DIR: runtime },
+      )
+      expect(code).toBe(7)
+      return stdout.trim().split("\n").map(Number)
+    }
+    const [processes, memory = 0, swap = 0] = await limits()
+    expect(processes).toBe(4096)
+    expect(memory).toBeGreaterThanOrEqual(2 * 1024 ** 3)
+    expect(swap).toBeGreaterThan(0)
+    const [, , measuring] = await limits("--measure")
+    expect(measuring).toBe(0)
   })
 
   test("waits for a free slot, says why, and runs when it frees", async () => {

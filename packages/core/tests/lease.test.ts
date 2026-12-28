@@ -5,6 +5,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { limitsOf } from "../src/lease/ceiling.ts"
 import { noteSpoken } from "../src/lease/conversation.ts"
 import {
   acquireLease,
@@ -39,6 +40,18 @@ const deadPid = async () => {
   await child.exited
   return child.pid
 }
+
+test("a heavy command gets what is free less a part for the person, and a measurement never swaps", () => {
+  const GIB = 1024 ** 3
+  const memory = (free: number, measure = false) =>
+    limitsOf({ total: 16 * GIB, free: free * GIB }, measure)
+      .slice(1)
+      .map((limit) => Number(limit.split("=")[1]) / GIB)
+  expect(memory(8)).toEqual([6, 4])
+  expect(memory(1)).toEqual([2, 4])
+  expect(memory(15)).toEqual([12, 4])
+  expect(memory(8, true)).toEqual([12, 0])
+})
 
 describe("heavy-check lease", () => {
   test("lives in a folder of the OS temp folder and holds the process id of its holder", async () => {
