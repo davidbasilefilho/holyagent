@@ -34,7 +34,7 @@ Only running `holyagent doctor` in the current session confirms setup is complet
 - When output includes `~ t3 settings:`, run `setup t3-code` (read-only) to inspect T3 Code settings, then write only what the person selects via `--settings <name>,<name>`. Because `cleanup` deletes things, state clearly what it removes before asking.
 - With `--scope project`, `--compaction apply|keep` changes when Claude Code compacts for every collaborator on the repository—let the person decide and recommend `keep`. Only the person can type `/autocompact auto all`.
 - Pass `--git-instructions apply|keep` only when the person asks.
-- Turn the integration off with `holyagent settings set claude.enable false`, and back on with `true`.
+- Turn the integration off with `holyagent settings set claude.enable false --user-answer "<their words>"`, and back on with `true`.
 
 ## Cloud environments
 

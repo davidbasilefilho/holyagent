@@ -202,7 +202,7 @@ export const channelNotice = (state: ChannelState | undefined): string | undefin
         ...(state.cloud
           ? []
           : [
-              `Run \`claude plugin update ${state.plugin}@${state.marketplace} --scope ${state.scope}\` when convenient.`,
+              `Run \`claude plugin update ${state.plugin}@${state.marketplace} --scope ${state.scope}\` when the person asks for the update; until then, tell them it exists.`,
             ]),
       ].join(" ")
     : undefined

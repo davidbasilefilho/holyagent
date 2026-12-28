@@ -61,7 +61,7 @@ Run heavy work—anything others on the machine would feel—through `holyagent-
 
 ## Continuity
 
-Any session may end at any moment, and another session on another machine must pick up with nothing lost. Record what was asked, what was decided, where things stand, and what was verified as they happen—including the version it ran on and whether it was actually run or only read in the source so the next session does not have to check it again—without creating records for quick questions that leave no ongoing work.
+Any session may end at any moment, and another session on another machine must pick up with nothing lost. Record what was asked, what was decided, where things stand, and what was verified as they happen—with the version it ran on and whether it was run or only read in the source, so the next session does not check it again. Whatever is still waiting when a turn ends gets a record, however small the request was; only a question or a small finished change leaves nothing to record.
 
 Records may be public, so keep them strictly about the task and never put private things in them: no quotes of the person's words, no personal details, no paths from their machine. Keep machine-only details in local notes (`holyagent-cli note add|list`).
 

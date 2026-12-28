@@ -90,11 +90,11 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./12sveqw5.js";
+} from "./cz9bmf35.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
-} from "./zxndnzga.js";
+} from "./jxd37wg4.js";
 import {
   enabledPiProviders
 } from "./kfdm2yjk.js";
@@ -188,11 +188,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./ads5whrw.js";
+} from "./bfmad1k4.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./hmh24zpk.js";
+} from "./79780z6h.js";
 import"./d21v5eec.js";
 import"./sn89rdee.js";
 import {
@@ -7058,7 +7058,7 @@ var PUBLIC_SETUP_COMMANDS = [
       COUNCIL_NOTE,
       "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
-      "An integration can be switched off with `holyagent settings set claude.enable false` (also pi.enable, codex.enable and agy.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again."
+      'An integration can be switched off with `holyagent settings set claude.enable false --user-answer "<their words>"` (also pi.enable, codex.enable and agy.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again.'
     ]
   }), "claude"),
   publicPiSetup()
