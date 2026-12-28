@@ -121,6 +121,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
       "reads a hook payload and what a tool of T3 Code answered, to which each adds fields between versions",
   },
   "packages/runtime/src/cli/public-maintenance.ts": { count: 1, reason: TOOL_OUTPUT },
+  "packages/runtime/src/cli/push-hook.ts": { count: 1, reason: TOOL_OUTPUT },
   "packages/runtime/src/cli/root-rules-hook.ts": {
     count: 1,
     reason: "reads a line of the host's transcript, whose other fields are the host's own",

@@ -44350,7 +44350,8 @@ var CAPABILITIES2 = {
   "hook cloud-child": hook,
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
-  "hook workflow": hook
+  "hook workflow": hook,
+  "hook push-check": hook
 };
 
 class NativeDenied extends TaggedError2("NativeDenied") {
