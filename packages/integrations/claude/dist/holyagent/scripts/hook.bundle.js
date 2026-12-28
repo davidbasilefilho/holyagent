@@ -29499,6 +29499,13 @@ class Streamed {
   }
 }
 
+class Passed {
+  code;
+  constructor(code) {
+    this.code = code;
+  }
+}
+
 init_platform();
 import { dirname as dirname15 } from "path";
 
@@ -29885,6 +29892,8 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
     };
   if (output instanceof Presented)
     return { stdout: output.text, stderr: "", code: 0, presented: output.lines };
+  if (output instanceof Passed)
+    return { stdout: "", stderr: "", code: output.code };
   if (output instanceof Bare)
     return { stdout: `${plainText(output.text)}
 `, stderr: "", code: 0 };

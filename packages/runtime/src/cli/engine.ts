@@ -32,6 +32,7 @@ import {
   type CliSurface,
   type Command,
   type Host,
+  Passed,
   Presented,
   Streamed,
   Verbatim,
@@ -590,6 +591,7 @@ const execute = (
       }
     if (output instanceof Presented)
       return { stdout: output.text, stderr: "", code: 0, presented: output.lines }
+    if (output instanceof Passed) return { stdout: "", stderr: "", code: output.code }
     if (output instanceof Bare)
       return { stdout: `${plainText(output.text)}\n`, stderr: "", code: 0 }
     if (surface === "agent") {
