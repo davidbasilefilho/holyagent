@@ -26,9 +26,11 @@ let other: string
 let home: string
 let linked: string
 let writers: string
+let thread: Record<string, string>
 
 beforeEach(async () => {
   writers = "8"
+  thread = {}
   const base = async (prefix: string) => realpath(await mkdtemp(join(tmpdir(), prefix)))
   main = await base("holyagent-wt-main-")
   other = await base("holyagent-wt-other-")
@@ -52,7 +54,7 @@ afterEach(() =>
 
 const host = (stdin?: unknown) => ({
   cwd: main,
-  env: { HOME: home, HOLYAGENT_WRITER_BUDGET: writers },
+  env: { HOME: home, HOLYAGENT_WRITER_BUDGET: writers, ...thread },
   stdin:
     stdin === undefined
       ? Effect.fail(new StdinMissing({ reason: "no stdin in this test" }))
@@ -103,6 +105,16 @@ describe("the work tree of a dispatch", () => {
     expect(brief).not.toContain(main)
     // The brief file and the state stay with the checkout the command ran in.
     expect(/at (\S+\.md) with/.exec(promptOf(result))?.[1]).toContain(join(main, ".git"))
+  })
+
+  test("in a T3 Code thread a brief leaves room for the work tree T3 Code makes, unless one was asked for", async () => {
+    thread = { CLAUDE_CODE_ENTRYPOINT: "t3-code", T3CODE_THREAD_ID: "thread:root" }
+    await createIntent()
+    const open = await briefOf(await cli(["assignment", "dispatch"], writer()))
+    // The specialist knows a work tree made for it by its absence from the ones there were.
+    expect(open).toContain(`${main}, ${linked}.`)
+    const asked = writer({ workTree: main, ownershipPaths: ["src/lexer.ts"] })
+    expect(await briefOf(await cli(["assignment", "dispatch"], asked))).not.toContain(linked)
   })
 
   test("the flag works for a dispatch by id, on both command lines, and a relative path counts from the command's folder", async () => {

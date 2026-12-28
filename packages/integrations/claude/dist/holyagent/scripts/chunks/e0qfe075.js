@@ -61,6 +61,8 @@ import {
   withDecodingDefaultKey,
   makeFilter,
   isPattern,
+  Finite,
+  isGreaterThan,
   isBetween,
   Int,
   fromJsonString
@@ -1229,6 +1231,9 @@ var VcsSettings = Struct({
 var IntentSettings = Struct({
   requireShip: defaulted(Boolean2, false)
 });
+var T3Settings = Struct({
+  plans: defaulted(Record(String2, Finite.check(isGreaterThan(0))), {})
+});
 var CouncilMember = Struct({
   integration: Literals(COUNCIL_INTEGRATIONS),
   roles: optionalKey(NonEmptyArray(CouncilRole).check(makeFilter((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
@@ -1401,6 +1406,7 @@ var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
   council: defaulted(CouncilSettings, {}),
+  t3: defaulted(T3Settings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
@@ -1443,7 +1449,8 @@ var USER_ONLY = [
   ["claude", "enable"],
   ["codex", "enable"],
   ["agy", "enable"],
-  ["council"]
+  ["council"],
+  ["t3"]
 ];
 var isUserOnly = (path) => USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word));
 var lockedOffValue = (path) => FINAL_OFF.find((entry) => entry.path.join(".") === path.join("."));

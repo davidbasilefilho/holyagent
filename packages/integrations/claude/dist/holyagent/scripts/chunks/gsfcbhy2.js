@@ -21,7 +21,7 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./pv7v1kvf.js";
+} from "./e0qfe075.js";
 import {
   INTEGRATIONS2
 } from "./1mmr8qr4.js";
@@ -31,7 +31,7 @@ import {
 } from "./8w8anezz.js";
 import {
   refuseLinks
-} from "./dycd0fxr.js";
+} from "./jsvm5s4a.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -176,6 +176,10 @@ var DESCRIPTIONS = [
   [
     "council.members",
     'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three, except that Pi takes delegate only when its entry names it, since Pi has no sandbox), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role'
+  ],
+  [
+    "t3.plans",
+    'What each of your plans costs a month, as JSON by provider ({"claude": 100, "agy": 20}), so that a dispatch in T3 Code knows that 50% of a small plan is less than 50% of a large one; with fewer than two prices every plan counts as the same size'
   ],
   [
     "claude.enable",

@@ -294,7 +294,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             const started = yield* assignment.dispatch(context, input as never)
             // The checkout the brief sends the specialist to is the one dispatch ran in, so the root
             // sees it here and can dispatch again from the writer's own worktree when it is wrong.
-            const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`
+            const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}${started.workTree.threadsOwn ? ", or the one T3 Code makes for the thread" : ""}`
             const directive = present({
               tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
               agent: started.agent,
