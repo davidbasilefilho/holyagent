@@ -4421,7 +4421,8 @@ var leaseOrder = {
   ],
   flags: { said: "string" },
   stateless: true,
-  positionals: 64,
+  positionals: 1,
+  repeats: true,
   run: (call) => gen(function* () {
     const { said } = call.args.flags;
     const ids = call.args.positionals;

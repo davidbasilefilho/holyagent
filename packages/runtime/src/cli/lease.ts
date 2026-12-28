@@ -374,7 +374,8 @@ const leaseOrder: Command = {
   ],
   flags: { said: "string" },
   stateless: true,
-  positionals: 64,
+  positionals: 1,
+  repeats: true,
   run: (call) =>
     Effect.gen(function* () {
       const { said } = call.args.flags
