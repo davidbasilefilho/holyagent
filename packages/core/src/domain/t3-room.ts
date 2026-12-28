@@ -3,10 +3,12 @@ import { DOMAIN_ORDER, ROLE_DOMAIN } from "../pi/domains.ts"
 import { PROVIDERS } from "../pi/provider.ts"
 import type { AgentHost } from "./host.ts"
 import { type RoleTask, routeFor, type Tier } from "./route.ts"
-import { T3_DRIVERS, T3_MODELS, type T3Target } from "./t3.ts"
+import { T3_DRIVERS, T3_MODELS, T3_OTHER_MODELS, type T3Target } from "./t3.ts"
 
 /** One limit of a plan, as T3 Code last read it from the provider. */
 export interface T3Window {
+  /** T3 Code's own name of the limit, which may name the models where the label does not. */
+  readonly id?: string
   readonly label: string
   readonly usedPercent: number
   readonly resetsAt?: string
@@ -57,6 +59,8 @@ export interface T3Place {
     readonly resetsAt?: string
   }>
   readonly use: Use
+  /** The size of its plan beside the largest one, up to 1; 1 as well when it is not known. */
+  readonly share: number
   /** Its place in the order of who does this kind of work best; the last for one with no evidence. */
   readonly rank: number
 }
@@ -69,6 +73,14 @@ const DAY_MS = 24 * HOUR_MS
 /** Under this much left a provider gets small pieces only, and under the second none. */
 const NEAR = 20
 const SPENT = 5
+
+/**
+ * The same two for a plan far smaller than the largest. One piece of work takes a larger part of a
+ * small plan, so it needs more left to finish there, but a plan with most of its room still
+ * serves.
+ */
+const NEAR_SMALL = 60
+const SPENT_SMALL = 30
 
 /** Under this pace (percent gone minus percent used), a plan is running out early. */
 const AHEAD = -10
@@ -89,18 +101,23 @@ const periodMs = ({ windowDurationMins, kind, label }: T3Window): number | undef
   return undefined
 }
 
+/** The families of models a limit's id may name; any other word there says nothing of a model. */
+const FAMILY = /^(?:claude|fable|gemini|glm|gpt|haiku|kimi|minimax|opus|sonnet)$/
+
 /**
  * Whether a limit counts for `model`: by the ids it lists, else by its label, since some providers
- * name the models only there ("Claude and GPT weekly").
+ * name the models only there ("Claude and GPT weekly"), else by its own id ("gemini-weekly", whose
+ * label is only "Weekly"). A provider may have a limit apart for any of its models.
  */
 const counts = (window: T3Window, model: string | undefined): boolean => {
   const slug = model?.toLowerCase() ?? ""
   if (window.modelIds !== undefined) return window.modelIds.includes(model ?? "")
   if (window.providerIds !== undefined)
     return window.providerIds.includes(slug.split("/", 1)[0] ?? "")
-  const named = (window.label.toLowerCase().match(/[a-z]+/g) ?? []).filter(
-    (word) => !PERIOD.test(word),
-  )
+  const words = (text = ""): ReadonlyArray<string> => text.toLowerCase().match(/[a-z]+/g) ?? []
+  const labelled = words(window.label).filter((word) => !PERIOD.test(word))
+  const named =
+    labelled.length === 0 ? words(window.id).filter((word) => FAMILY.test(word)) : labelled
   return named.length === 0 || named.some((word) => slug.includes(word))
 }
 
@@ -109,6 +126,7 @@ const roomOf = (
   { limits }: T3Provider,
   model: string | undefined,
   now: Date,
+  share: number,
 ): Pick<T3Place, "left" | "pace" | "cutsWork" | "limits" | "use"> => {
   const age = limits === undefined ? NaN : now.getTime() - Date.parse(limits.checkedAt)
   const measured =
@@ -142,12 +160,14 @@ const roomOf = (
   const left = Math.min(...measured.map((window) => window.left))
   const paces = measured.flatMap(({ paceRaw }) => (paceRaw === undefined ? [] : [paceRaw]))
   const pace = paces.length === 0 ? undefined : Math.round(Math.min(...paces)) || 0
+  const near = Math.min(NEAR_SMALL, NEAR / share)
+  const spent = Math.min(SPENT_SMALL, SPENT / share)
   return {
     left,
     ...(pace === undefined ? {} : { pace }),
     cutsWork: measured.some(({ short, paceRaw }) => short && (paceRaw ?? 0) < AHEAD),
     limits: measured.map(({ paceRaw: _paceRaw, short: _short, ...limit }) => limit),
-    use: left >= NEAR ? "any" : left >= SPENT ? "small" : "none",
+    use: left >= near ? "any" : left >= spent ? "small" : "none",
   }
 }
 
@@ -172,15 +192,19 @@ const rankOf = (role: RoleTask, key: string): number => {
  * Every place a specialist of `role` can run on the providers that are on, with what is left there.
  * Pi has one for each model provider that serves the role with one of `piModels`, the
  * `provider/model` ids it is signed in to; a driver HolyAgent does not know runs on its own default
- * model.
+ * model. `plans` holds what the user pays for each, by the name of the place.
  */
 export const t3Places = (
   providers: ReadonlyArray<T3Provider>,
   role: RoleTask,
   piModels: ReadonlyArray<string>,
   now: Date,
+  plans: Readonly<Record<string, number>>,
 ): ReadonlyArray<T3Place> => {
   const tier: Tier = routeFor(role).tier
+  const largest = Math.max(...Object.values(plans))
+  const shareOf = (name: string, plan = name): number =>
+    (plans[name] ?? plans[plan] ?? largest) / largest || 1
   return providers.flatMap((provider): ReadonlyArray<T3Place> => {
     const { driver, instanceId } = provider
     const several = providers.filter((other) => other.driver === driver).length > 1
@@ -188,6 +212,7 @@ export const t3Places = (
     const known = hostOf(driver)
     const name = instanceId === driver ? (known ?? driver) : instanceId
     if (driver === "pi")
+      // A plan of Pi is its model provider's, so its price goes by that name.
       return (Object.keys(PROVIDERS) as Array<PiProvider>).flatMap((id) => {
         const route = PROVIDER_ROUTES[id][role]
         const model = `${PROVIDERS[id].id}/${route.model}`
@@ -204,21 +229,45 @@ export const t3Places = (
                   options: { thinking: route.thinking },
                 },
                 rank: rankOf(role, id),
-                ...roomOf(provider, model, now),
+                share: shareOf(`${name}/${PROVIDERS[id].id}`),
+                ...roomOf(provider, model, now, shareOf(`${name}/${PROVIDERS[id].id}`)),
               },
             ]
           : []
       })
     const model = known === "claude" || known === "agy" ? T3_MODELS[known][tier] : undefined
+    const place: T3Place = {
+      name,
+      host: known ?? "pi",
+      driver,
+      target: known === undefined ? { driverKind: driver, ...account } : account,
+      rank: rankOf(role, known === "codex" ? "openai-codex" : (known ?? "")),
+      share: shareOf(name),
+      ...roomOf(provider, model, now, shareOf(name)),
+    }
+    const others = known === undefined ? [] : (T3_OTHER_MODELS[known]?.[tier] ?? [])
     return [
-      {
-        name,
-        host: known ?? "pi",
-        driver,
-        target: known === undefined ? { driverKind: driver, ...account } : account,
-        rank: rankOf(role, known === "codex" ? "openai-codex" : (known ?? "")),
-        ...roomOf(provider, model, now),
-      },
+      place,
+      // The provider's other models are a place of their own only while a limit apart covers them.
+      ...others.flatMap(({ family, model: other }): ReadonlyArray<T3Place> => {
+        const apart = provider.limits?.windows.some(
+          (window) => counts(window, other) && !counts(window, model),
+        )
+        const otherName = `${name}/${family}`
+        return apart === true
+          ? [
+              {
+                ...place,
+                name: otherName,
+                target: { ...account, model: other },
+                // The limit apart is the smaller one, so it comes after the provider's own models.
+                rank: place.rank + 0.5,
+                share: shareOf(otherName, name),
+                ...roomOf(provider, other, now, shareOf(otherName, name)),
+              },
+            ]
+          : []
+      }),
     ]
   })
 }
@@ -227,13 +276,13 @@ export const t3Places = (
  * The place to run a specialist of `role`, with the reason; undefined when none has room. Each plan
  * is judged by what is used against how much of its period has passed, keeping the 20% and 5%
  * floors so work sent before a reset does not hit a nearly spent limit. Small work goes where pace
- * leaves the most room; work that needs judgment keeps the order of who does it best, except that a
- * plan more than 10 points ahead of its pace gives way to one with room (or the one least ahead
- * when all are). A limit of hours that runs out early counts before one of weeks, because it stops
- * the work half done. When period or reset is unknown, pace falls back to assuming half the period
- * has passed. An unknown reading comes after a known one and before a provider that is near its
- * limit, because T3 Code may not be signed in there; `own`, the driver of the session, is known to
- * be.
+ * leaves the most room, which in a smaller plan counts for less; work that needs judgment keeps the
+ * order of who does it best, except that a plan more than 10 points ahead of its pace gives way to
+ * one with room (or the one least ahead when all are). A limit of hours that runs out early counts
+ * before one of weeks, because it stops the work half done. When period or reset is unknown, pace
+ * falls back to assuming half the period has passed. An unknown reading comes after a known one and
+ * before a provider that is near its limit, because T3 Code may not be signed in there; `own`, the
+ * driver of the session, is known to be.
  */
 export const recommendedPlace = (
   places: ReadonlyArray<T3Place>,
@@ -241,8 +290,10 @@ export const recommendedPlace = (
   own: string,
 ): { readonly place: T3Place; readonly reason: string } | undefined => {
   const light = routeFor(role).tier === "light"
-  const paceScore = ({ left, pace }: T3Place): number =>
-    pace ?? (left === undefined ? 0 : left - 50)
+  const paceScore = ({ left, pace, share }: T3Place): number => {
+    const score = pace ?? (left === undefined ? 0 : left - 50)
+    return score > 0 ? score * share : score
+  }
   const ahead = (place: T3Place): boolean => place.left !== undefined && paceScore(place) < AHEAD
   const unsure = ({ left, driver }: T3Place) => Number(left === undefined && driver !== own)
   const bucket = ({ left, use, driver }: T3Place): number => {

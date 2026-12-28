@@ -110,6 +110,26 @@ export const T3_MODELS: Readonly<Record<"claude" | "agy", Readonly<Record<Tier, 
 }
 
 /**
+ * The models of a provider that may have a limit apart from the one of {@link T3_MODELS}, so that
+ * work can go on there. None for light work, which a cheaper model does.
+ */
+export const T3_OTHER_MODELS: Readonly<
+  Partial<
+    Record<
+      T3Host,
+      Readonly<
+        Partial<Record<Tier, ReadonlyArray<{ readonly family: string; readonly model: string }>>>
+      >
+    >
+  >
+> = {
+  agy: {
+    default: [{ family: "claude", model: "claude-opus-5-5" }],
+    heavy: [{ family: "claude", model: "claude-opus-5-5" }],
+  },
+}
+
+/**
  * Where `delegate_task` runs an agent of `tier` on `host`. The provider is named only when it is
  * not the calling thread's own, whose account the child then keeps. `profile` is what a Codex agent
  * profile pins, since Codex's models come from there.

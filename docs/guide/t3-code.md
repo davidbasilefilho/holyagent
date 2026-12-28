@@ -33,15 +33,15 @@ A `claude` or `agy` you type in T3 Code's own terminal is not a thread. It has n
 
 ## Specialists as threads
 
-When the root hands out a piece of work, `holyagent-cli assignment dispatch` prints the call that opens a thread for it, with the model and effort of the specialist. It also chooses the provider, [by what is left of your plans](#which-provider-a-specialist-uses), unless you name one. The first message also names the project that holds the record of the work, so a thread that starts in another folder still finds it and its report is saved there.
+When the root hands out a piece of work, `holyagent-cli assignment dispatch` prints the call that opens a thread for it, with the model and effort of the specialist. It also chooses the provider, [by what is left of your plans](#which-provider-a-specialist-uses), unless you name one. The first message also names the project that holds the record of the work, so a thread that starts in another folder still finds it and its report is saved there. When T3 Code gives the thread a work tree of its own, the brief sends it to work there.
 
 T3 Code starts every thread the same way, so HolyAgent makes this one the specialist:
 
-| Step                   | Claude Code                                                                                             | `agy`                                                             | Codex                                                    |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------- |
-| **Its rules**          | A hook tells it that it is the specialist and not the root, and it reads the specialist's file          | The hook sends the specialist's rules, and none of the root's     | The first message sends it to its profile's instructions |
-| **What it may not do** | Start other agents, stop to ask you, or edit files when its role only reads. A hook refuses these tools | Start other agents or stop to ask you. A hook refuses these tools | Its instructions say it                                  |
-| **Its report**         | Its last message is saved, and `assignment close --from-agent` takes it                                 | The same                                                          | The root copies it from the thread                       |
+| Step                   | Claude Code                                                                                             | `agy`                                                                  | Codex                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
+| **Its rules**          | A hook tells it that it is the specialist and not the root, and it reads the specialist's file          | The hook sends the specialist's rules, and none of the root's          | The first message sends it to its profile's instructions |
+| **What it may not do** | Start other agents, stop to ask you, or edit files when its role only reads. A hook refuses these tools | Start other agents or stop to ask you. A hook refuses these tools      | Its instructions say it                                  |
+| **Its report**         | Its last message is saved, and `assignment close --from-agent` takes it                                 | The same, and without HolyAgent there it is read from the conversation | The root copies it from the thread                       |
 
 You can write to it while it works. It does what you ask and says so in its report. A thread the root opens for another request of yours, with no Assignment, works as a root.
 
