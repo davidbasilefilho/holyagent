@@ -19,9 +19,10 @@ lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
 
 # Package scripts and hk delegate to these tasks. Tools resolve from the frozen lockfile.
 
-# The heavy gates (type-check, lint, the full suite) run under the machine's heavy-check lease, so
-# parallel work trees queue them instead of running them all at once. The lease is a file in the OS
-# temp folder that dies with its process; `lease run` passes the command's exit code through.
+# The test runs take the machine's heavy-check lease, so parallel work trees queue them instead of
+# running them all at once. The type-check and the lint take about a second and do not wait in it.
+# The lease is a file in the OS temp folder that dies with its process; `lease run` passes the
+# command's exit code through.
 [vars]
 lease = "bun packages/runtime/src/cli/main.ts lease run --"
 
@@ -35,11 +36,11 @@ run = "bun scripts/prepare.ts"
 
 [tasks.check]
 description = "Type-check the repository with bun check (TypeScript 7.1)"
-run = "{{vars.lease}} bun check --no-script"
+run = "bun check --no-script"
 
 [tasks.lint]
 description = "Lint the repository with bun lint and its type-aware rules, without fixing"
-run = "{{vars.lease}} bun lint --no-script"
+run = "bun lint --no-script"
 
 [tasks."lint:fix"]
 description = "Lint the repository and write fixes (extra arguments go to bun lint)"

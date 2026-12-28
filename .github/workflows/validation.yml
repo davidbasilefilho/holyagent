@@ -106,7 +106,7 @@ jobs:
       # scripts/commit-title.test.ts keeps these equal to it. Into main only next may come, protected
       # and at the commit it has now.
       - name: Check the title and the branches
-        uses: davidbasilefilho/worker-app/check-pull-request@d93c709c85a51aaa2c7e553561dde891285b982e # v0.4.1
+        uses: davidbasilefilho/worker-app/check-pull-request@b5b581d481a813c2d3037e9bac5df3eef88271b0 # v0.4.1
         with:
           emojis: |
             :tada: feat, perf, release
