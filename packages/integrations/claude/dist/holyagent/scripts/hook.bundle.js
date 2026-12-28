@@ -19473,9 +19473,20 @@ var GoalCriterion = Struct({
   source: Literals(["user", "addition"]),
   why: optionalKey2(AdditionWhy),
   kind: CriterionKind,
-  threshold: optionalKey2(Text),
+  target: optionalKey2(Text),
   stretch: optionalKey2(Text)
-}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.target !== undefined ? undefined : "a stretch goes with a target"));
+var StoredCriterion = Struct({
+  ...GoalCriterion.fields,
+  threshold: optionalKey2(Text)
+}).pipe(decodeTo2(GoalCriterion, {
+  decode: transform(({ threshold, stretch, ...criterion }) => ({
+    ...threshold === undefined ? {} : { target: threshold },
+    ...criterion,
+    ...stretch === undefined ? {} : { stretch }
+  })),
+  encode: transform((criterion) => criterion)
+}));
 var Baseline = Struct({
   summary: Text,
   evidence: Text,
@@ -19484,7 +19495,7 @@ var Baseline = Struct({
   at: Timestamp
 });
 var Goal = Struct({
-  criteria: ArraySchema(GoalCriterion),
+  criteria: ArraySchema(StoredCriterion),
   issued: Int.check(isGreaterThanOrEqualTo2(0)),
   assumptions: TextList,
   baseline: optionalKey2(Baseline)
@@ -19499,7 +19510,7 @@ var Goal = Struct({
 var CriterionInput = Struct({
   text: Text,
   kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text),
+  target: optionalKey2(Text),
   stretch: optionalKey2(Text)
 });
 var AdditionInput = Struct({
@@ -19510,7 +19521,7 @@ var CriterionEdit = Struct({
   id: CriterionId,
   text: optionalKey2(Text),
   kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text),
+  target: optionalKey2(Text),
   stretch: optionalKey2(Text)
 });
 var GoalDraftFields = {
@@ -30095,11 +30106,11 @@ var assignmentRow = (row) => ({
   objective: oneLine(row.objective)
 });
 var goalView = (goal) => present3({
-  criteria: goal.criteria.map(({ id, source, why, kind, threshold, stretch, text }) => present3({
+  criteria: goal.criteria.map(({ id, source, why, kind, target, stretch, text }) => present3({
     id,
     source: source === "user" ? "user" : `addition: ${why ?? ""}`,
     kind,
-    threshold,
+    target,
     stretch,
     text
   })),

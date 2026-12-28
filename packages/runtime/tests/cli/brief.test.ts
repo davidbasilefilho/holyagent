@@ -72,7 +72,7 @@ describe("briefText", () => {
 
   test("lists the goal criteria the Assignment serves, under the goal's definition of better, on every host", () => {
     const goal = [
-      { id: "c1", text: "p95 drops", source: "user", kind: "metric", threshold: "p95 -10%" },
+      { id: "c1", text: "p95 drops", source: "user", kind: "metric", target: "p95 -10%" },
     ] as const
     const task = assignment({ roleTask: "Worker.implementation", serves: ["c1"] })
     for (const host of ["claude", "pi"] as const) {
