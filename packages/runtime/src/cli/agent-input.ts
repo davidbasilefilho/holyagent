@@ -44,7 +44,7 @@ const SHIP_NOTE =
 
 const GOAL_NOTES = [
   "Goal criteria: --criterion '<text>' (repeatable) holds what the user asked for, whole and in your words, and is stored as you give it; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
-  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<threshold>]` or `[<kind>|<threshold>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The threshold is the target, which has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
+  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<target>]` or `[<kind>|<target>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The target has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
   "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material.",
 ]
 
@@ -64,7 +64,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement, assumption or line of the status without resending the rest: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same; the status: --add-status-line, --remove-status-line, --remove-status-line-at and --replace-status-line, on the lines as `intent show --status` prints them, blank ones counted). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, target or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES,
@@ -163,13 +163,13 @@ const withoutPositionals = (args: FlagArgs, usage: string) =>
     ? Effect.void
     : Effect.fail(invalid(usage, "Unexpected positional arguments. Pass values with named flags."))
 
-/** `[<kind>|<threshold>|<stretch>]`, the last two optional, before a text; no marker means a check. */
+/** `[<kind>|<target>|<stretch>]`, the last two optional, before a text; no marker means a check. */
 const CRITERION_MARKER =
   /^\[(metric|check|rubric|observation)(?:\|([^\]|]*)(?:\|([^\]]*))?)?\]\s*([\s\S]*)$/
 const ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/
 const CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/
 
-/** A criterion as typed: the marker's kind, threshold and stretch, and the text after it, verbatim. */
+/** A criterion as typed: the marker's kind, target and stretch, and the text after it, verbatim. */
 const criterionSpec = (raw: string) => {
   const parts = CRITERION_MARKER.exec(raw)
   if (parts === null) return { text: raw }
@@ -177,7 +177,7 @@ const criterionSpec = (raw: string) => {
   return {
     ...(text.trim() === "" ? {} : { text }),
     kind: parts[1],
-    ...(parts[2] === undefined ? {} : { threshold: parts[2].trim() }),
+    ...(parts[2] === undefined ? {} : { target: parts[2].trim() }),
     ...(parts[3] === undefined ? {} : { stretch: parts[3].trim() }),
   }
 }
@@ -209,7 +209,7 @@ const goalFields = (args: FlagArgs, usage: string) =>
       if (parts === null || ((spec.text ?? "").trim() === "" && !("kind" in spec)))
         return yield* invalid(
           usage,
-          "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>|<stretch>]<text>, for example c1=[metric|p95 -20%]",
+          "--edit-criterion expects cN=<text> or cN=[<kind>|<target>|<stretch>]<text>, for example c1=[metric|p95 -20%]",
         )
       edits.push({ id: parts[1] ?? "", ...spec })
     }

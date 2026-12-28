@@ -39,10 +39,10 @@ var start = () => {
   if (!["", "--smol"].includes(process.env["BUN_OPTIONS"] ?? ""))
     return;
   const data = pluginData(process.env, Bun.main);
-  if (!fitsBun("1.5.0-70d665d5490f") || data === undefined)
+  if (!fitsBun("1.5.0-9187808c9356") || data === undefined)
     return;
   const folder = join3(data, "aot");
-  const program = programFile(folder, "1.5.0-70d665d5490f");
+  const program = programFile(folder, "1.5.0-9187808c9356");
   if (args[0] === "hook" && args[1] === "session-start")
     Bun.spawn({
       cmd: [process.execPath, ...process.execArgv, join3(dirname(here), "aot-fetch.js"), folder],

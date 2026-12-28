@@ -330,7 +330,7 @@ Use hillclimb when only comparing trials reveals what makes the result genuinely
 Put criteria on the Intent before changing anything (\`holyagent-cli intent create\` / \`intent update\`; \`help\` prints exact flags). User-stated criteria come first and stay primary\u2014never replace, narrow, or loosen them\u2014while any criterion you add is marked \`:checkable\` or \`:guardrail\`.
 
 
-Criteria accept an optional \`[<kind>|<threshold>|<stretch>]\` prefix (\`metric\`, \`check\`, \`rubric\`, or \`observation\`, defaulting to \`check\`; \`stretch\` needs \`threshold\`), and ids (\`c1\`, \`c2\`, \u2026) are never reused. Any criterion change requires \`--material\` so revisions track the shift; assumptions are non-material.
+Criteria accept an optional \`[<kind>|<target>|<stretch>]\` prefix (\`metric\`, \`check\`, \`rubric\`, or \`observation\`, defaulting to \`check\`; \`stretch\` needs \`target\`), and ids (\`c1\`, \`c2\`, \u2026) are never reused. Any criterion change requires \`--material\` so revisions track the shift; assumptions are non-material.
 
 
 Capture the starting point before the first trial with \`holyagent-cli intent baseline\` (recorded once per revision, noting the version it ran on and whether it was run or only read). Changing a kept criterion's text or kind, or removing all criteria, clears the baseline so you re-measure against the new bar; adding criteria, removing one while at least one remains, or adjusting only thresholds keeps the existing baseline intact.
