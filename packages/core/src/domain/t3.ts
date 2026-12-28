@@ -167,20 +167,20 @@ const LAUNCH_TOOLS =
 const QUESTION_TOOLS = /^(?:AskUserQuestion|ask_question)$/
 
 /**
- * Why a specialist's thread may not use a tool, or undefined when it may. The agent files of a host
- * leave these tools out, and a T3 Code child starts with all of them. `agent` is the one it was
- * dispatched to, whose kind decides whether it edits files or runs commands.
+ * What a specialist's thread is told when it calls a tool it may not use, or undefined when it may.
+ * The agent files of a host leave these tools out, and a T3 Code child starts with all of them.
+ * `agent` is the one it was dispatched to, whose kind decides whether it edits files or runs
+ * commands.
  */
 export const specialistDenial = (agent: string, tool: string): string | undefined => {
   const kind: AgentKind | undefined = baseAgentNamed(agent.replace(/^holyagent[:-]/, ""))?.kind
-  if (LAUNCH_TOOLS.test(tool))
-    return "This thread is a specialist, which starts no other agent: do the work here, and name in your report what needs another one."
-  if (QUESTION_TOOLS.test(tool))
-    return "This thread is a specialist, and nobody waits here to answer: take the reading the brief supports, and put the question in your report."
-  if (EDIT_TOOLS.test(tool) && (kind === "reader" || kind === "inspector"))
-    return `This thread is a ${kind}, which changes no file: put what should change in your report.`
-  // On `agy` an inspector keeps its shell, which it gets its brief through.
-  if (tool === "Bash" && kind === "inspector")
-    return "This thread is an inspector, which runs no commands: judge the render with the browser and screen tools, and name in your report what needs a command."
-  return undefined
+  const refused =
+    LAUNCH_TOOLS.test(tool) ||
+    QUESTION_TOOLS.test(tool) ||
+    (EDIT_TOOLS.test(tool) && (kind === "reader" || kind === "inspector")) ||
+    // On `agy` an inspector keeps its shell, which it gets its brief through.
+    (tool === "Bash" && kind === "inspector")
+  return refused
+    ? `Refused: \`${tool}\` is outside a ${kind === undefined ? "" : `\`${kind}\` `}specialist's role. Report this in \`blockers\` or \`questions\`.`
+    : undefined
 }

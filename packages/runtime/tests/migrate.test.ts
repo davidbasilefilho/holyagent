@@ -702,7 +702,7 @@ describe("refusals", () => {
     expect(await exists(".holyagent")).toBe(false)
 
     await holyclaudeTree()
-    expect(await sessionStart()).toContain(".holyclaude/")
+    expect(await sessionStart()).toContain("holyagent-cli migrate --dry-run")
     expect(data(await cli(["migrate", "--dry-run"]))).toHaveProperty("holyclaude")
   })
 })

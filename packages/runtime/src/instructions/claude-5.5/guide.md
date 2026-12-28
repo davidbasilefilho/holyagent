@@ -1,6 +1,6 @@
 # Prompting guide: Claude 5.5
 
-Every point of Anthropic's prompting guidance for Claude models that bears on instruction text, with the page and section it comes from. A translation of `requirements/` into `claude-5.5/` follows this guide: apply each point that fits the file, and treat the points marked API or harness as outside instruction text.
+Every point of Anthropic's prompting guidance for Claude models that bears on instruction text, with the page and section it comes from. A file this family holds in place of the shared text follows this guide: apply each point that fits the file, and treat the points marked API or harness as outside instruction text.
 
 ## Pages
 
@@ -135,7 +135,6 @@ Reading for HolyAgent (inference from G80 and G81, and the maintainer's observat
 The thirteen bullets of `skills/instruction-writing/SKILL.md`, in file order, with the points they apply. A rule with no counterpart in Anthropic's pages is a HolyAgent convention.
 
 - Rule 1, US English and terse (G65): the terseness part matches the guidance; US English is a HolyAgent convention.
-- Rule 2, write each model's set from `requirements/` (no point): a HolyAgent convention.
 - Rule 3, one file per prompt section (G70 in part): a HolyAgent convention.
 - Rule 4, the full task with reasons, positive phrasing and scoped rules (G1, G4, G14; S5 by inference).
 - Rule 5, calm imperatives and concrete thresholds (G23, G25, G49).
@@ -147,7 +146,7 @@ The thirteen bullets of `skills/instruction-writing/SKILL.md`, in file order, wi
 - Rule 11, outside text as data (G63).
 - Rule 12, tags or headings, long inputs first, three to five examples (G5, G7, G9).
 - Rule 13, context files (no point): Gloaguen et al., arXiv 2602.11988, a study and not an Anthropic page.
-- Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE). It extends G4: the reason is what the reader generalizes from. The wording is HolyAgent's.
+- Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it. It extends G4: the reason is what the reader generalizes from. The wording is HolyAgent's.
 
 ## Gaps
 

@@ -29,8 +29,6 @@ export const workflowReply = (payload: typeof Payload.Type): Effect.Effect<strin
             hookSpecificOutput: {
               hookEventName: "PreToolUse",
               permissionDecision: "allow",
-              permissionDecisionReason:
-                "Inline workflow script whose every agent() call is a holyagent specialist.",
             },
           })}\n`
         : "",

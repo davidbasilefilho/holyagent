@@ -173,7 +173,8 @@ const unsentReminder = (tree: StateTree, env: Environment, sessionId: string) =>
     if (origin.code !== 0) return undefined
     const unsent = yield* gitOut(worktree, env, [
       "log",
-      "--format=%cI",
+      "--format=%h",
+      "-1",
       "HEAD",
       "--not",
       `--remotes=${REMOTE}`,
@@ -182,7 +183,7 @@ const unsentReminder = (tree: StateTree, env: Environment, sessionId: string) =>
     ])
     if (unsent === "") return undefined
     yield* markFired(tree.directory, told).pipe(Effect.ignore)
-    return `holyagent: records of this clone are on this machine only, the oldest since ${unsent.split("\n").at(-1)}. Run \`holyagent-cli state sync\` now. If something holds them back, check now whether it still does; hold only the record it names, and tell the user that it is not on the remote.`
+    return "Local state commits are not pushed. Run `holyagent-cli state sync`."
   })
 
 /**

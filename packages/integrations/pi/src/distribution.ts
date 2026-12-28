@@ -6,10 +6,10 @@ import {
   DistributionError,
   type ExpectedFile,
   expectedSkillFiles,
+  expectedStandaloneFiles,
   verifyDistribution,
 } from "../../../runtime/src/instructions/distribution.ts"
-import { type InstructionsError, listTree } from "../../../runtime/src/instructions/requirements.ts"
-import { STANDALONE_SKILLS } from "../../../runtime/src/instructions/skills.ts"
+import { type InstructionsError, listTree } from "../../../runtime/src/instructions/files.ts"
 import { PI_SKILLS_FOLDER } from "../../../runtime/src/pi/skills.ts"
 import { EXTRA_PI_FAMILIES, familySkills } from "./families.ts"
 import { DIST_DIRECTORY, PI_FAMILY, STANDALONE_DIRECTORY } from "./files.ts"
@@ -46,11 +46,8 @@ export const expectedPiStandaloneFiles = (): Effect.Effect<
   ReadonlyArray<ExpectedFile>,
   InstructionsError
 > =>
-  expectedSkillFiles(PI_FAMILY, PI_SKILLS_FOLDER).pipe(
-    Effect.map((skills) => [
-      { path: "package.json" },
-      ...skills.filter(({ skill = "" }) => STANDALONE_SKILLS.includes(skill.split("/")[0] ?? "")),
-    ]),
+  expectedStandaloneFiles(PI_FAMILY, PI_SKILLS_FOLDER).pipe(
+    Effect.map((skills) => [{ path: "package.json" }, ...skills]),
   )
 
 /**

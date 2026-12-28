@@ -3,16 +3,13 @@ import { join } from "node:path"
 import { toPosix } from "@holyagent/core/domain/paths.ts"
 import type { AgentModel } from "@holyagent/core/domain/route.ts"
 
-import { type Family, FAMILY_BASES } from "../../../runtime/src/instructions/families.ts"
+import type { Family } from "../../../runtime/src/instructions/families.ts"
 import {
   type GeneratedFile as BaseFile,
   generatedNote as noteFor,
   jsonText,
 } from "../../../runtime/src/instructions/generated.ts"
-import {
-  instructionsDirectory,
-  noteInFrontmatter as noteInMarkdown,
-} from "../../../runtime/src/instructions/skills.ts"
+import { noteInFrontmatter as noteInMarkdown } from "../../../runtime/src/instructions/skills.ts"
 
 /** The plugin's folder, relative to the repository root. */
 export const PLUGIN_DIRECTORY = "packages/integrations/claude"
@@ -51,16 +48,6 @@ const MODEL_FAMILIES = {
 
 /** The family of the agents that run on `model`. */
 export const familyOfModel = (model: AgentModel): Family => MODEL_FAMILIES[model]
-
-/**
- * The folder a prompt is joined from, for its generated note: the family's own and, for a family
- * that inherits, the base's folder that holds the rest.
- */
-export const sourceFolder = (family: Family, folder: string): string => {
-  const base = FAMILY_BASES[family]
-  const own = `${instructionsDirectory(family)}/${folder}`
-  return base === undefined ? own : `${own} over ${sourceFolder(base, folder)}`
-}
 
 /** The repository root. */
 export const REPOSITORY = join(import.meta.dir, "../../../..")

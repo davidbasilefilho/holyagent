@@ -60,7 +60,7 @@ await Effect.runPromise(
 // The root text of the profile's `AGENTS.md` and the instructions of each specialist's profile, built
 // from the same GPT-6.2 sources with Codex's own words. Each is a Markdown file, so a change to the
 // text reads as a diff.
-const instructions = await codexInstructionFiles()
+const instructions = codexInstructionFiles()
 
 // The payloads are the only output: packaged skills stay out of the checkout's skill directory.
 if (Bun.argv[2] === "--stage") {

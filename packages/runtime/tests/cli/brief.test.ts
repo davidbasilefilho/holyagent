@@ -21,13 +21,9 @@ const AGENT = "reviewer-code"
 
 describe("briefText", () => {
   test("starts a Pi Reviewer.code or Reviewer.security brief with its first-pass prompt, then the Assignment", () => {
-    for (const [roleTask, name] of [
-      ["Reviewer.code", "code-review"],
-      ["Reviewer.security", "security-review"],
-    ] as const) {
+    for (const roleTask of ["Reviewer.code", "Reviewer.security"] as const) {
       const review = assignment({ roleTask, objective: "Review <base>...<head>" })
       const text = briefText(review, AGENT, "pi")
-      expect(text).toStartWith(`First pass: ${name}.`)
       expect(text).toBe(
         `${firstPassPrompt(roleTask)}\n\n## Assignment\n\n${renderPrompt(review, AGENT)}`,
       )
@@ -190,7 +186,7 @@ describe("the method line", () => {
 describe("assignment dispatch", () => {
   test("under Pi writes the first-pass prompt at the start of a code or security reviewer's brief", async () => {
     const code = await dispatched("Reviewer.code", "pi")
-    expect(code.brief).toStartWith("First pass: code-review.")
+    expect(code.brief).toStartWith(firstPassPrompt("Reviewer.code") ?? "no prompt")
     expect(code.brief).toContain(
       `## Assignment\n\nRole: Reviewer.code (default-reader). Assignment: ${code.id}.`,
     )

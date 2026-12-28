@@ -72,10 +72,10 @@ export const unrecordedReminder = (
     // The session's own file is written with every change it makes to a record.
     const file = touchedFile(directory, sessionId)
     const recorded = (yield* io(file, () => stat(file))).mtimeMs
-    const count = (yield* readTail(transcript))
+    const newer = (yield* readTail(transcript))
       .split("\n")
-      .filter((line) => (messageTime(line) ?? 0) > recorded).length
-    if (count === 0) return undefined
+      .some((line) => (messageTime(line) ?? 0) > recorded)
+    if (!newer) return undefined
     yield* markFired(directory, told).pipe(Effect.ignore)
-    return `holyagent: ${count} message${count === 1 ? "" : "s"} came after this session last changed its Intent. Record what a later session needs from ${count === 1 ? "it" : "them"}: a request, a limit, a correction, an order to stop, and what it replaces in the status. When there is nothing to record, go on and say nothing about it.`
+    return "Newer user messages are not yet reflected in the active Intent. Update it before stopping."
   })

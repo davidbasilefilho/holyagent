@@ -163,7 +163,7 @@ describe("the launch hook records what the launch ran as", () => {
 
     const note = await launched(started.prompt, "holyagent:heavy-reader", "xhigh", "agent-heavy")
 
-    expect(note).toStartWith(`holyagent: recorded agent agent-heavy for ${started.assignment.id}.`)
+    expect(note).toContain("launched above its dispatched tier")
     const found = await shown(ctx, started.assignment.id)
     expect(found.specialist).toMatchObject({
       agentId: "agent-heavy",
@@ -182,7 +182,9 @@ describe("the launch hook records what the launch ran as", () => {
 
     const note = await launched(started.prompt, "holyagent:heavy-writer", "high", "agent-wrong")
 
-    expect(note).toContain("AgentMismatch")
+    // Recording it by hand would bind the wrong agent.
+    expect(note).toContain(`assignment record ${started.assignment.id} --failed`)
+    expect(note).not.toContain("--agent")
     expect((await shown(ctx, started.assignment.id)).specialist?.agentId).toBeUndefined()
   })
 
@@ -228,9 +230,6 @@ const holy = (...argv: Array<string>) =>
 
 describe("a launch above the tier dispatch printed", () => {
   // Reviewer.code is dispatched as a default-tier agent.
-  const recordedLine = (id: string, agent: string) =>
-    `holyagent: recorded agent ${agent} for ${id}.`
-
   test("with no reason recorded, the hook tells the root and the record keeps both tiers", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
@@ -239,9 +238,6 @@ describe("a launch above the tier dispatch printed", () => {
 
     const note = await launched(started.prompt, "holyagent:heavy-reader", "high", "agent-heavy")
 
-    expect(note).toStartWith(recordedLine(id, "agent-heavy"))
-    expect(note).toContain("heavy tier")
-    expect(note).toContain("default")
     expect(note).toContain(`assignment raise ${id} --reason`)
     expect((await shown(ctx, id)).specialist).toMatchObject({
       agentId: "agent-heavy",
@@ -250,7 +246,7 @@ describe("a launch above the tier dispatch printed", () => {
     })
   })
 
-  test("with the reason recorded before the launch, the hook only records the agent", async () => {
+  test("with the reason recorded before the launch, the hook records the agent and says nothing", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
     const started = await dispatched(ctx)
@@ -268,7 +264,7 @@ describe("a launch above the tier dispatch printed", () => {
     expect(raised.code, raised.stdout + raised.stderr).toBe(0)
     const note = await launched(started.prompt, "holyagent:heavy-reader", "high", "agent-heavy")
 
-    expect(note).toBe(recordedLine(id, "agent-heavy"))
+    expect(note).toBeUndefined()
     expect((await shown(ctx, id)).specialist).toMatchObject({
       tier: "heavy",
       dispatchedTier: "default",

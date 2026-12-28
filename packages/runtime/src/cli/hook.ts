@@ -37,7 +37,7 @@ import { Clock, Effect, Option, Schema } from "effect"
 
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { sessionRecordNotice } from "../hooks/state-mode-notice.ts"
-import { CLAUDE_T3_WORDS, t3Rules } from "../instructions/t3-code.ts"
+import { T3_RULES } from "../instructions/t3-code.ts"
 import { setupGaps } from "../setup/gaps.ts"
 import { scheduleNotice } from "../telemetry/notice.ts"
 import { recordedLaunch, safeAgentId } from "./agent-launch.ts"
@@ -46,7 +46,7 @@ import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { putOnPath } from "./plugin-root.ts"
 import { pushReply } from "./push-hook.ts"
-import { isMainThread, rootCore, rootFileReadable, rootRulesReply } from "./root-rules-hook.ts"
+import { isMainThread, rootFileReadable, rootLead, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
   CLOUD_IDENTITY,
@@ -56,7 +56,7 @@ import {
   sessionContext,
 } from "./sessioncontext.ts"
 import { cloudCheckoutNotice } from "./status.ts"
-import { claudeSpecialistLead, threadTask } from "./t3-child.ts"
+import { specialistLead, threadTask } from "./t3-child.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
 import { BUNDLED_VERSION } from "./version.ts"
 import { workflowReply } from "./workflow-hook.ts"
@@ -197,9 +197,6 @@ export const isIdleStop = (payload: typeof Payload.Type): boolean =>
   isEmptyList(payload.session_crons) &&
   isMainThread(payload)
 
-/** The rules a session inside T3 Code gets on top of the root's (`instructions/t3-code.md`). */
-const T3_RULES = t3Rules(CLAUDE_T3_WORDS)
-
 /** The end of the id T3 Code's `delegate_task` has as a tool, whatever its server is called. */
 const DELEGATE_TOOL = /__delegate_task$/
 
@@ -232,15 +229,13 @@ const delegated = (response: unknown) => {
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file, or the root text itself when that file cannot be read; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
     (payload, call) => {
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
-      const start = (core: string | undefined, rootReadable: boolean) =>
+      const start = (lead: string | undefined, rootReadable: boolean) =>
         Effect.gen(function* () {
           // Reads files and looks commands up; it installs and writes nothing (`holyagent setup` does).
-          // One in-process detector finds the missing items and the open questions; the one line
-          // names them, and the setup skill's `setup status` says what is known about each.
           const incomplete = yield* setupNotice(
             call.env,
             call.cwd,
@@ -248,13 +243,13 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           )
           const notices = [
             incomplete,
-            yield* cloudRunNotice(call.env, incomplete),
+            yield* cloudRunNotice(call.env),
             yield* pluginNotice(call),
             yield* scheduleNotice(call.env),
             yield* cloudCheckoutNotice(call),
             // Last, so the T3 Code rules never stand between two lines the root must act on, and left
-            // out where the core rules take the room, since a longer context is cut by the host.
-            inT3Thread("claude", call.env) && (core === undefined || rootReadable)
+            // out where the root text takes the room, since a longer context is cut by the host.
+            inT3Thread("claude", call.env) && (lead === undefined || rootReadable)
               ? T3_RULES
               : undefined,
           ]
@@ -271,18 +266,18 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             // incomplete setup is the only other thing worth saying.
             if (found.length === 0) {
               const notice = joined(yield* record(true))
-              if (core === undefined)
+              if (lead === undefined)
                 return notice === undefined
                   ? NOTHING
                   : output({ hookEventName: "SessionStart", additionalContext: notice })
               return output({
                 hookEventName: "SessionStart",
-                additionalContext: bareContext(core, cloud, notice),
+                additionalContext: bareContext(lead, cloud, notice),
               })
             }
             return output({
               hookEventName: "SessionStart",
-              additionalContext: legacyContext(found, core, cloud, joined()),
+              additionalContext: legacyContext(lead, cloud, joined()),
             })
           }
           // One read of the state serves the status, the reconcile result, the requirements and the
@@ -319,7 +314,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           const build = (listed: string | undefined) =>
             sessionContext(
               statusFrom(snapshot, { requireShip }),
-              core,
+              lead,
               reconcile,
               requirements,
               cloud,
@@ -336,15 +331,15 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           // A main thread that is not the root still gets the rules and is told what failed, since
           // exit 1 would leave it with nothing; the root has the rules in its prompt, so it keeps the
           // visible failure.
-          core === undefined
+          lead === undefined
             ? (effect) => effect
             : Effect.catch((error) =>
                 Effect.succeed(
                   output({
                     hookEventName: "SessionStart",
                     additionalContext: [
-                      bareContext(core, cloud),
-                      `holyagent: the project state could not be read (${describeFailure(error).tag}), so no status is shown. Run \`holyagent-cli status\` to see the error.`,
+                      bareContext(lead, cloud),
+                      `Project state could not be read (${describeFailure(error).tag}): treat what is already recorded as unknown rather than empty.`,
                     ].join("\n\n"),
                   }),
                 ),
@@ -352,7 +347,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           // Later events of the session skip the rules once this event has carried them; a marker
           // that cannot be written costs one more delivery, never the hook.
           Effect.tap(() =>
-            core !== undefined && isSessionId(payload.session_id)
+            lead !== undefined && isSessionId(payload.session_id)
               ? markRulesDelivered(payload.session_id).pipe(Effect.ignore)
               : Effect.void,
           ),
@@ -373,18 +368,16 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
       const child = t3ChildThread(call.env) !== undefined
       const folder = call.env.CLAUDE_PLUGIN_ROOT
       if (child && !RESUMED.has(payload.source)) return started.pipe(Effect.as(NOTHING))
-      // A main thread that is not the root is sent to the root file by the takeover line, and that
-      // file opens with the core, so the core is added only where the file cannot be read.
       return Effect.gen(function* () {
         yield* started
         const task = child ? yield* threadTask(call.env) : undefined
         if (task !== undefined && folder !== undefined)
           return output({
             hookEventName: "SessionStart",
-            additionalContext: claudeSpecialistLead(task, folder),
+            additionalContext: specialistLead(task, folder),
           })
         const readable = yield* rootFileReadable(call.env)
-        return yield* start(rootCore(payload, call.env, !readable), readable)
+        return yield* start(rootLead(payload, call.env, readable), readable)
       })
     },
   ),

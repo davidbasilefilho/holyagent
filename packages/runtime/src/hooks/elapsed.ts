@@ -43,10 +43,10 @@ export const clockText = (at: number): string => {
 export const pauseLine = (repliedAt: number | undefined, now: number): string | undefined =>
   repliedAt === undefined || !(now - repliedAt >= ELAPSED_MS)
     ? undefined
-    : `it is ${clockText(now)}, ${spanText(now - repliedAt)} after your last reply. What you saw before then may have changed.`
+    : `Now ${clockText(now)} (${spanText(now - repliedAt)} since last reply).`
 
 /** The line for a call that ran for a while, or undefined when it took less than {@link ELAPSED_MS}. */
 export const longCallLine = (startedAt: number | undefined, now: number): string | undefined =>
   startedAt === undefined || !(now - startedAt >= ELAPSED_MS)
     ? undefined
-    : `this call took ${spanText(now - startedAt)}, and it is now ${clockText(now)}.`
+    : `Command ran for ${spanText(now - startedAt)}.`

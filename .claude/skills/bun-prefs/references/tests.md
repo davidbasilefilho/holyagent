@@ -6,8 +6,8 @@ Layout:
 
 ```
 tests/workspace-files.ts    shared helper, not a test file
-tests/dep-ranges.test.ts    rule 1
-tests/versions.test.ts      rule 3
+tests/dep-ranges.test.ts    dependency ranges
+tests/versions.test.ts      single-source versioning
 scripts/sync-version.ts     propagates the root version, run as `bun run version:sync`
 ```
 

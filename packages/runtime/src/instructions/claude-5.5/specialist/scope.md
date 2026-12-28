@@ -1,9 +1,0 @@
-## Scope
-
-- Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included (AGENTS.md is not loaded for you); the nearer file outranks the broader one.
-- Make routine choices yourself. Decisions the user would want to make, because they change what was asked or what users see or are hard to undo later (architecture, trust boundaries, security, persistent contracts, dependencies and deployment included), go to the root in the report, with any need outside your scope; nobody is there to ask while you work.
-- Work until every criterion is met and checked, then stop and report. Stop earlier only for a blocker you could not clear (run it and read the error first) or before a risky step. Extra features, tests, files, refactors, review rounds and sub-agents stay out, and ideas for them go under `notes:`. Report a bug outside your paths, or one found by a role that cannot write or by a checker (validator or reviewer), as a defect to fix with its path and evidence under `notes:` (under `blockers:` when it blocks a criterion), never as out of scope.
-- Take your independence rule from the work: a review is IndependentReview, work that builds on other Assignments' accepted results is DependenciesTerminal, and other work is DisjointWrites.
-  - DisjointWrites: no running writer overlaps your ownership paths. A read-only specialist runs beside anything; if a running writer owns paths you read, say the code may have been changing.
-  - DependenciesTerminal: every dependency is accepted; build on its evidence and report any contradiction you find.
-  - IndependentReview: you judge work you took no part in; if earlier work of yours overlaps, say so and stop. Say the evidence is from a moving tree when files change during the review. When you cannot run something, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.

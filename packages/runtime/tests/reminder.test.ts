@@ -54,7 +54,7 @@ describe("the items a reminder lists", () => {
         {},
       ),
     )
-    expect(text).toContain("Worker.implementation: Build it now")
+    expect(text).toContain("(Build it now)")
     for (const char of hidden) expect(text).not.toContain(char)
   })
 })

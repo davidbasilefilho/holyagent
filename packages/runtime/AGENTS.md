@@ -1,7 +1,11 @@
 # Instruction text
 
-Load the `instruction-writing` skill before changing any of it. When an agent got something wrong, first find the text that already covers it and why it did not work: the fix is usually in the code or in that text. Add a rule only for what neither holds.
+Open the `instruction-writing` skill before creating, editing, moving, or removing any model-facing instruction text. Full procedures live in [docs/maintain/development.md#instruction-text](../../docs/maintain/development.md#instruction-text).
 
-Change instruction text requirements-first, so the requirements stay the source and the model sets cannot drift from them: edit `src/instructions/requirements/` before any family's files, then translate and cover each id in every family listed in `src/instructions/families.ts`.
+## Authoring model and rewrites
 
-Keep each prompt section in its own file, so a situation loads only the sections it needs. The steps, and what is particular to a skill, are in `docs/maintain/development.md`, and the tests name what is missing.
+Since 2026-12-28, Gemini 4 Neon at high effort through `agy` writes the instruction text, because the maintainer found its writing the clearest. Keep this date and reason here so a later model can be compared against it. When rewriting instruction text, do it in a clean room from verified facts rather than editing the old phrasing.
+
+## Workflow and layout
+
+- Edit `packages/runtime/src/instructions/shared/`, which every family listed in `packages/runtime/src/instructions/families.ts` reads. A family folder holds only a file that has to differ, and its `guide.md`.

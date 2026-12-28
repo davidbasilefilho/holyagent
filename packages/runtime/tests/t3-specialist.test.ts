@@ -114,7 +114,7 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
       model: "claude-sonnet-5-6",
       options: [{ id: "effort", value: "medium" }],
     }),
-  ).toContain(`for ${id}`)
+  ).toBe("")
   expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
     launch: { model: "sonnet", effort: "medium", tier: "light" },
   })
@@ -128,7 +128,7 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
     prompt: received(prompt),
   })
   expect(first).toContain("/plugin/agents/light-reader.md")
-  expect(first).not.toContain("## In T3 Code")
+  expect(first).not.toContain("# T3 Code")
   for (const tool of ["Agent", "mcp__t3-code__delegate_task", "AskUserQuestion", "Edit"])
     expect(await use(tool), tool).toContain('"permissionDecision":"deny"')
   expect(await use("Bash")).toBe("")
@@ -148,7 +148,7 @@ test("a thread opened with a request of its own works as a root in T3 Code", asy
   const session_id = crypto.randomUUID()
   const ask = (prompt: string) =>
     claude("root-rules", { session_id, hook_event_name: "UserPromptSubmit", prompt })
-  expect(await ask(received("Rename the button."))).toContain("## In T3 Code")
+  expect(await ask(received("Rename the button."))).toContain("# T3 Code")
   expect(await ask("And its test.")).toBe("")
   const use = { hook_event_name: "PreToolUse", tool_name: "Agent" }
   expect(await claude("root-rules", use)).toBe("")
@@ -159,7 +159,7 @@ test("the status of a Codex thread holds the rules for T3 Code, and a terminal's
   const codex = { ...base, HOLYAGENT_HOST: "codex" }
   const rules = async (env: Record<string, string>) =>
     (decode(await call("agent", env, ["status"])) as { rules?: string }).rules
-  expect(await rules({ ...codex, T3CODE_THREAD_ID: "thread:root" })).toStartWith("## In T3 Code")
+  expect(await rules({ ...codex, T3CODE_THREAD_ID: "thread:root" })).toStartWith("# T3 Code")
   expect(await rules(codex)).toBeUndefined()
 })
 

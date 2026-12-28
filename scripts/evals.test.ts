@@ -5,14 +5,12 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { REQUIREMENT_COVERAGE } from "../packages/runtime/src/instructions/coverage.ts"
 import { caseFolders, caseProblems } from "./evals.ts"
 
 const EVALS = join(import.meta.dir, "..", "evals")
-const requirements = new Set(Object.keys(REQUIREMENT_COVERAGE["claude-5.5"]))
 
 const problemsOf = (folder: string, history: boolean) =>
-  Effect.runPromise(caseProblems(folder, { history, requirements }))
+  Effect.runPromise(caseProblems(folder, { history }))
 
 const root = await Effect.runPromise(caseFolders(join(EVALS, "root")))
 const history = await Effect.runPromise(caseFolders(join(EVALS, "history")))

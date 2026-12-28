@@ -26,7 +26,7 @@ The `common-design`, `gui-design` and `tui-design` skills take ideas from the so
 
 Anthropic's `frontend-design` skill (Apache-2.0) was embedded in the visual specialists up to 0.2.1, with its license. Since 0.2.2 neither its text nor its license travels with the plugin. Its ideas live on in `common-design` and in the web reference of `gui-design`, rewritten.
 
-`common-design` holds the rules every interface shares, and `gui-design` has a reference for each platform. Each model family has its own version of them, in `packages/runtime/src/instructions/<family>/skills/`.
+`common-design` holds the rules every interface shares, and `gui-design` has a reference for each platform. Their source is `packages/runtime/src/instructions/shared/skills/`.
 
 Their audit, restraint and ordering ideas are adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted them for web, mobile, desktop and terminal interfaces, and includes none of its scripts or assets.
 
