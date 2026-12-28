@@ -444,6 +444,57 @@ describe("the report across machines", () => {
   })
 })
 
+describe("who the commits are from", () => {
+  const FALLBACK = "HolyAgent telemetry <telemetry@holyagent.invalid>"
+  const ADA = "[user]\n\tname = Ada Example\n\temail = ada@example.test\n"
+  const CLAUDE = "[user]\n\tname = Claude\n\temail = noreply@anthropic.com\n"
+
+  /** The authors and committers of every commit on the remote's main, each once. */
+  const people = async () => [
+    ...new Set((await git(remote, "log", "--format=%an <%ae>%n%cn <%ce>", "main")).split("\n")),
+  ]
+
+  test("the person's own identity, on merges too, and no file holds it", async () => {
+    const [laptop, desk] = [await machine("laptop"), await machine("desk")]
+    for (const on of [laptop, desk]) {
+      await writeFile(join(on.home, ".gitconfig"), ADA)
+      await connect(on)
+      await syncs(on)
+    }
+    expect(Number(await git(remote, "rev-list", "--count", "--merges", "main"))).toBe(1)
+    expect(await people()).toEqual(["Ada Example <ada@example.test>"])
+    for (const path of await filesAt(remote, "main"))
+      expect(await git(remote, "show", `main:${path}`)).not.toMatch(/ada/i)
+  })
+
+  test.each([
+    ["none is set", ""],
+    ["it is an agent's", CLAUDE],
+    ["git would refuse it", '[user]\n\tname = "."\n\temail = ada@example.test\n'],
+  ])("the fixed identity when %s", async (_, config) => {
+    const laptop = await machine("laptop")
+    await writeFile(join(laptop.home, ".gitconfig"), config)
+    await connect(laptop)
+    await syncs(laptop)
+    expect(await people()).toEqual([FALLBACK])
+  })
+
+  test("in a cloud container the author of the project's clone, and elsewhere never the project's", async () => {
+    const container = await machine("container")
+    await writeFile(join(container.home, ".gitconfig"), CLAUDE)
+    const project = join(root, "project")
+    await git(root, "init", "-q", project)
+    await git(project, "config", "author.name", "Ada Example")
+    await git(project, "config", "author.email", "ada@example.test")
+    await connect(container)
+    await syncs(container, { env: { CLAUDE_PROJECT_DIR: project } })
+    expect(await people()).toEqual([FALLBACK])
+    await record(container)
+    await syncs(container, { env: { CLAUDE_PROJECT_DIR: project, CLAUDE_CODE_REMOTE: "true" } })
+    expect(await people()).toEqual(["Ada Example <ada@example.test>", FALLBACK])
+  })
+})
+
 describe("what the sync decides by platform, checked on any platform", () => {
   test("git and gh start in the system folder on Windows, never in a folder of the project, and in the root elsewhere", () => {
     expect(neutralFolder("win32", { SystemRoot: "D:\\Windows" })).toBe("D:\\Windows")

@@ -112,13 +112,4 @@ var webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] 
   tools: [...PROVIDERS2["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
 };
 
-var AGENT_EMAILS = ["noreply@anthropic.com", "noreply@openai.com"];
-var AGENT_NAMES = ["claude", "claude code", "codex"];
-var looksLikeAgent = (identity) => AGENT_EMAILS.includes(identity.email.trim().toLowerCase()) || AGENT_NAMES.includes(identity.name.replace(/\s+/g, " ").trim().toLowerCase());
-var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
-var parseIdent = (line) => {
-  const match = /^(.*) <([^<>]*)> \d+ [+-]\d{4}$/.exec(line.trim());
-  return match === null ? undefined : { name: match[1] ?? "", email: match[2] ?? "" };
-};
-
-export { PROVIDERS2, providerProfile, routeModel, enabledProviderRoute, ROOT_MODEL_PAIR, rootModelSettings, ROOT_MODEL_KEYS, subagentModel, enabledPiProviders, providerEnv, webChoice, looksLikeAgent, inCloudSession, parseIdent };
+export { PROVIDERS2, providerProfile, routeModel, enabledProviderRoute, ROOT_MODEL_PAIR, rootModelSettings, ROOT_MODEL_KEYS, subagentModel, enabledPiProviders, providerEnv, webChoice };

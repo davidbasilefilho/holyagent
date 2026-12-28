@@ -16,6 +16,7 @@ import { which } from "@holyagent/core/platform/index.ts"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
+import { authorSettings, CommitAuthor, commitAuthor } from "./author.ts"
 import { type Harness, harnessOf } from "./folder.ts"
 import {
   MAX_FILE_BYTES,
@@ -229,20 +230,16 @@ const runProgram = (
 }
 
 /**
- * Identity and signing for the commits of the repository, given on the command line so no user or
- * global configuration is needed or read for them, and no hook runs for them. The same line turns
- * off what a repository's own files could use to run something or reach elsewhere (hooks, the file
- * system monitor, redirects, links in the working tree) and restricts the working tree to the
- * events folder: a remote's other top-level files are kept in git's objects and never written here,
- * where a reader or a program could pick them up. Git's automatic maintenance stays in the
- * foreground: left in the background, its repack removes object folders while the next command of
- * the sync writes into them, and that command fails.
+ * What every git command of the repository gets on its command line, beside the author of its
+ * commits (see `commitAuthor`): no signing and no hook for them. The same line turns off what a
+ * repository's own files could use to run something or reach elsewhere (hooks, the file system
+ * monitor, redirects, links in the working tree) and restricts the working tree to the events
+ * folder: a remote's other top-level files are kept in git's objects and never written here, where
+ * a reader or a program could pick them up. Git's automatic maintenance stays in the foreground:
+ * left in the background, its repack removes object folders while the next command of the sync
+ * writes into them, and that command fails.
  */
-const IDENTITY = [
-  "-c",
-  "user.name=HolyAgent telemetry",
-  "-c",
-  "user.email=telemetry@holyagent.invalid",
+const GIT_SETTINGS = [
   "-c",
   "commit.gpgsign=false",
   "-c",
@@ -269,7 +266,17 @@ const git = (
   folder: string,
   env: Readonly<Record<string, string | undefined>>,
   args: ReadonlyArray<string>,
-) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args])
+) =>
+  Effect.flatMap(CommitAuthor, (author) =>
+    runProgram("git", env, [
+      "--literal-pathspecs",
+      "-C",
+      resolve(folder),
+      ...authorSettings(author),
+      ...GIT_SETTINGS,
+      ...args,
+    ]),
+  )
 
 /**
  * What git prints when another git process is writing the same repository at that moment: a held
@@ -292,7 +299,7 @@ const gitConfigWrite = (
   env: Readonly<Record<string, string | undefined>>,
   args: ReadonlyArray<string>,
   attempt = 1,
-): ReturnType<typeof git> =>
+): Effect.Effect<Finished> =>
   git(folder, env, args).pipe(
     Effect.flatMap((result) =>
       result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr)
@@ -329,7 +336,7 @@ const ensureFolder = (folder: string) =>
  * The files of the repository's own `info` folder, which no remote can set: no filter, diff driver,
  * line-ending conversion or ident expansion for any file (a remote's own attributes cannot switch
  * one on), the plain text merge, and a working tree of the events folder alone (see
- * {@link IDENTITY}).
+ * {@link GIT_SETTINGS}).
  */
 const INFO_FILES: Readonly<Record<string, string>> = {
   attributes: "* -filter -diff -text -ident merge=text\n",
@@ -1382,9 +1389,9 @@ const MERGE_ATTEMPTS = 3
  * the merge, which puts the folder back as it was except for the runs recorded since the merge
  * stopped, and the sync fails with the reason. A remote without that branch yet has nothing to
  * bring. Only the events folder of the remote is ever written to the working tree (see
- * {@link IDENTITY}): its other top-level files stay in git's objects, whatever their names. Links
- * are never made in the working tree (`core.symlinks=false`), so a link a remote holds becomes a
- * plain file that no reader follows.
+ * {@link GIT_SETTINGS}): its other top-level files stay in git's objects, whatever their names.
+ * Links are never made in the working tree (`core.symlinks=false`), so a link a remote holds
+ * becomes a plain file that no reader follows.
  */
 const integrate = (folder: string, env: Env, machine: string, branch: string = BRANCH) =>
   Effect.gen(function* () {
@@ -1614,13 +1621,27 @@ const publish = (folder: string, env: Env, machine: string, label: string) =>
  * has nothing to conflict on), then pushes `main`. When `main` refuses the push for a reason other
  * than being behind, the records go to `machines/<id>` and a pull request is opened for them (see
  * {@link proposeBranch}). The outcome is kept in the folder and shown by `telemetry`; a failed sync
- * fails the command, and the next one tries again. With recording off, by `telemetry off` or by the
- * environment, nothing is done.
+ * fails the command, and the next one tries again. The commits carry the person's own git identity
+ * (see `commitAuthor`). With recording off, by `telemetry off` or by the environment, nothing is
+ * done.
  */
 export const sync = (folder: string, env: Env) =>
   Effect.gen(function* () {
     if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
+    const author = yield* commitAuthor(
+      (args) =>
+        runProgram("git", env, args).pipe(
+          Effect.map(({ code, stdout }) => (code === 0 ? stdout : "")),
+        ),
+      env,
+    )
+    return yield* syncRuns(folder, env).pipe(Effect.provideService(CommitAuthor, author))
+  })
+
+/** The steps of {@link sync}, once there are runs to share. */
+const syncRuns = (folder: string, env: Env) =>
+  Effect.gen(function* () {
     const startedAt = Date.now()
     yield* clearStaleLocks(folder)
     yield* ensureRepository(folder, env)
