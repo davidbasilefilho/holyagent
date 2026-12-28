@@ -63,6 +63,8 @@ jobs:
     environment: reconcile
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      rebuilds: ${{ steps.reconcile.outputs.rebuilds }}
     steps:
       # The tools of .github/squash-reconcile/after-merge.sh, which the action runs after a merge of
       # next. The action merges in a clone of its own, never in this checkout.
@@ -91,10 +93,12 @@ jobs:
           RECONCILE_TOKEN: ${{ steps.app-token.outputs.token }}
         run: bun scripts/next-and-dev.ts
       - name: Reconcile
-        uses: davidbasilefilho/worker-app/squash-reconcile@ee8687ba83edbb3f28ec894d6a411fcf208e905c # v0.2.0
+        id: reconcile
+        uses: davidbasilefilho/worker-app/squash-reconcile@f1137c4820a0e41faa199094cf4a56d8bec6f869 # v0.4.0
         with:
           token: ${{ steps.app-token.outputs.token }}
           stabilization-branch: next
+          rebuild-generated: "true"
           skip-branches: |
             holyagent/state
             release/*/integration
@@ -103,3 +107,66 @@ jobs:
         env:
           RECONCILE_TOKEN: ${{ steps.app-token.outputs.token }}
         run: bun scripts/next-and-dev.ts
+
+  # Builds the files .gitattributes marks as generated for each pull request where they are the only
+  # conflict. It runs the pull request's code, so it holds no secret and pushes nothing.
+  build:
+    needs: reconcile
+    if: needs.reconcile.outputs.rebuilds != '' && needs.reconcile.outputs.rebuilds != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        pull: ${{ fromJSON(needs.reconcile.outputs.rebuilds) }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      # The command runs as another user with an empty home, so mise is told where its tools are.
+      - name: Build the generated files
+        uses: davidbasilefilho/worker-app/squash-reconcile@f1137c4820a0e41faa199094cf4a56d8bec6f869 # v0.4.0
+        with:
+          token: ${{ github.token }}
+          phase: build
+          rebuilds: ${{ toJSON(matrix.pull) }}
+          build-command: |
+            export MISE_DATA_DIR=/home/runner/.local/share/mise MISE_TRUSTED_CONFIG_PATHS="$PWD"
+            bun install --frozen-lockfile --ignore-scripts
+            mise run build
+
+  # Checks each build against the base branch, then pushes it to its own pull request.
+  push:
+    needs: [reconcile, build]
+    if: >-
+      !cancelled() && needs.reconcile.result == 'success' &&
+      needs.reconcile.outputs.rebuilds != '' && needs.reconcile.outputs.rebuilds != '[]' &&
+      (needs.build.result == 'success' || needs.build.result == 'failure')
+    environment: reconcile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Mint the GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+      - name: Push the built files
+        uses: davidbasilefilho/worker-app/squash-reconcile@f1137c4820a0e41faa199094cf4a56d8bec6f869 # v0.4.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          stabilization-branch: next
+          skip-branches: |
+            holyagent/state
+            release/*/integration
+          phase: push
+          rebuilds: ${{ needs.reconcile.outputs.rebuilds }}

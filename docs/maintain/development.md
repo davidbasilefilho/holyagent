@@ -538,6 +538,7 @@ It takes only squashes of pull requests into `next`, and the merges it made itse
 - If `dev` merges cleanly, it leaves the branch alone. Updating it would only start its checks again, and `dev` does not ask for an up-to-date branch.
 - If it merges cleanly but still holds commits that were already squashed, it adds a merge commit, never by force, so that the pull request shows only its own changes.
 - If it conflicts only because of commits that were already squashed, it resolves the conflict and keeps the branch's files.
+- If the only files in conflict are the ones `mise run build` writes (`.gitattributes` lists them), it merges the base, builds them again and pushes the result. The build runs the pull request's code, so it has a job of its own with no secret. If the build fails, the comment says so.
 - Otherwise it leaves the branch alone and comments with the files in conflict, once for each state of the branch.
 
 Forks, protected branches, `holyagent/state` and pull requests into another base are left alone. You can run it again at any time: it looks at the branches as they are now, not at the event that started it.

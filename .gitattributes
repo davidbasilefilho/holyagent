@@ -6,3 +6,6 @@ packages/integrations/*/dist/** linguist-generated
 packages/integrations/pi/dist-standalone/** linguist-generated
 packages/runtime/src/setup/codex/*.generated.json linguist-generated
 packages/runtime/src/setup/codex/instructions/** linguist-generated
+packages/runtime/src/setup/agy/*.generated.json linguist-generated
+packages/runtime/src/setup/agy/instructions/** linguist-generated
+packages/runtime/src/setup/instructions.generated.json linguist-generated
