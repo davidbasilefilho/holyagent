@@ -1,14 +1,39 @@
 import { existsSync, readFileSync } from "node:fs"
+import { freemem, totalmem } from "node:os"
 import { join } from "node:path"
 
 import { which } from "../platform/index.ts"
 
+/** The memory of the machine as a command starts, in bytes. */
+export interface Memory {
+  readonly total: number
+  readonly free: number
+}
+
+const GIB = 1024 ** 3
+
+/** The most memory a heavy command may have, however much is free. */
+const MOST = 0.75
+
+/** What stays free for the person's own programs, and the least a command gets when little is. */
+const KEPT_BYTES = 2 * GIB
+
 /**
  * What one heavy command may use. A parallel build or a suite with browsers stays far below this
  * many processes and threads, and a program that starts others without end reaches it in seconds.
- * Without a limit on swap the machine would slow to a stop before the memory limit acted.
+ *
+ * Its memory is what is free as it starts, less {@link KEPT_BYTES}. Past that the command's own
+ * pages go to swap, up to a quarter of the machine's memory, and then it is killed: a command that
+ * may take all and never swap pushes the pages of the programs in use out instead, and the machine
+ * stops answering. A measurement keeps the plain ceiling, since swapping would change its figures.
  */
-const LIMITS = ["TasksMax=4096", "MemoryMax=75%", "MemorySwapMax=0"]
+export const limitsOf = ({ total, free }: Memory, measure: boolean): ReadonlyArray<string> => {
+  const most = Math.floor(total * MOST)
+  const [memory, swap] = measure
+    ? [most, 0]
+    : [Math.min(most, Math.max(KEPT_BYTES, free - KEPT_BYTES)), Math.floor(total / 4)]
+  return ["TasksMax=4096", `MemoryMax=${memory}`, `MemorySwapMax=${swap}`]
+}
 
 /**
  * Whether the user's systemd started this process, directly or not. `--slice-inherit` refuses any
@@ -29,7 +54,11 @@ const underUserSystemd = (): boolean =>
  */
 export const withCeiling = (
   argv: ReadonlyArray<string>,
-  call: { readonly cwd: string; readonly env: Readonly<Record<string, string>> },
+  call: {
+    readonly cwd: string
+    readonly env: Readonly<Record<string, string>>
+    readonly measure: boolean
+  },
 ): ReadonlyArray<string> => {
   const [program = ""] = argv
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env
@@ -44,7 +73,10 @@ export const withCeiling = (
     "--quiet",
     "--collect",
     "--slice-inherit",
-    ...LIMITS.flatMap((limit) => ["-p", limit]),
+    ...limitsOf({ total: totalmem(), free: freemem() }, call.measure).flatMap((limit) => [
+      "-p",
+      limit,
+    ]),
     "--",
     ...argv,
   ]

@@ -304,7 +304,7 @@ const leaseRun: Command = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
-    "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
+    "on Linux, in a session the user's systemd started, the command has a ceiling of its own: 4096 processes and threads, and the memory that is free as it starts less 2 GiB for the user's programs, at least 2 GiB and at most 75% of the machine's. Past it the command's own memory goes to swap, up to a quarter of the machine's memory, and then it is killed (exit code 137, or the failure of the part that was killed): run it with fewer parallel jobs then. With --measure it is 75% and no swap, whatever is free",
     "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it",
   ],
@@ -331,7 +331,10 @@ const leaseRun: Command = {
           lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
         )
         // Inside another lease the outer command's ceiling already holds.
-        const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env })
+        const command =
+          lease === undefined
+            ? argv
+            : withCeiling(argv, { cwd: call.cwd, env, measure: switches.has("measure") })
         const onStart = first || switches.has("measure") ? undefined : giveWay
         const stdin = call.surface === "agent" ? "ignore" : "inherit"
         return inherited(command, { cwd: call.cwd, env, stdin, onStart }, group).pipe(
