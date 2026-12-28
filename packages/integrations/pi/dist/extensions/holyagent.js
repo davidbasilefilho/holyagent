@@ -42392,15 +42392,12 @@ var HillclimbCriterion = Struct({
   source: Literals(["user", "addition"]),
   why: optionalKey2(AdditionWhy),
   kind: CriterionKind,
-  threshold: optionalKey2(Line3),
-  stretch: optionalKey2(Line3),
   checks: ArraySchema(CheckId).check(isMinLength(1), isMaxLength(20))
-}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
 var HillclimbStop = Struct({
-  target: optionalKey2(Line3),
   noGain: optionalKey2(Int.check(isBetween2({ minimum: 1, maximum: 50 }))),
   ceiling: optionalKey2(Line3)
-}).check(makeFilter2((stop) => stop.target !== undefined || stop.noGain !== undefined ? undefined : "a stop rule names a target, a number of trials with no gain, or both"));
+});
 var RecordPath = String6.check(isMaxLength(200), makeFilter2((path) => pathProblem(path) ?? undefined));
 var HillclimbDraftFields = {
   name: HillclimbName,
@@ -42420,7 +42417,7 @@ var textsOf = (fields) => [
   fields.trigger,
   fields.objective,
   fields.record,
-  ...fields.criteria.flatMap((c) => [c.text, c.threshold, c.stretch].filter((text) => text !== undefined)),
+  ...fields.criteria.map((c) => c.text),
   ...fields.checks.flatMap((c) => [
     c.judges,
     ...c.command === undefined ? [] : [c.command],
@@ -42428,7 +42425,6 @@ var textsOf = (fields) => [
   ]),
   ...fields.levers,
   ...fields.frozen,
-  ...fields.stop.target === undefined ? [] : [fields.stop.target],
   ...fields.stop.ceiling === undefined ? [] : [fields.stop.ceiling]
 ];
 var hillclimbProblem = (fields) => {
@@ -42502,21 +42498,17 @@ var intentDraftOf = (record) => ({
   ],
   criteria: record.criteria.filter((criterion) => criterion.source === "user").map((criterion) => ({
     text: criterion.text,
-    kind: criterion.kind,
-    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold },
-    ...criterion.stretch === undefined ? {} : { stretch: criterion.stretch }
+    kind: criterion.kind
   })),
   additions: record.criteria.filter((criterion) => criterion.source === "addition").map((criterion) => ({
     text: criterion.text,
     kind: criterion.kind,
-    why: criterion.why ?? "guardrail",
-    ...criterion.threshold === undefined ? {} : { threshold: criterion.threshold },
-    ...criterion.stretch === undefined ? {} : { stretch: criterion.stretch }
+    why: criterion.why ?? "guardrail"
   }))
 });
 var codexGoal = (record, where) => {
   const stops = [
-    ...record.stop.target === undefined ? [] : [`the target is reached (${record.stop.target})`],
+    "every criterion of the Intent holds and every target and stretch goal in it is reached",
     ...record.stop.noGain === undefined ? [] : [`${record.stop.noGain} trials in a row bring no gain`]
   ].join(", or ");
   return [
@@ -42608,9 +42600,13 @@ var items = (section, block) => gen2(function* () {
   }
   return found;
 });
+var GOALS = ["threshold", "stretch", "target"];
+var NO_GOALS = "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`";
 var fieldsOf = (item, allowed) => gen2(function* () {
   const values = new Map;
   for (const { line, key, value } of item.fields) {
+    if (GOALS.includes(key))
+      return yield* fail11(line, NO_GOALS);
     if (!allowed.includes(key))
       return yield* fail11(line, `"${key}" is not a field here; the fields are ${allowed.join(", ")}`);
     if (values.has(key))
@@ -42625,14 +42621,12 @@ var unticked = (value) => {
 };
 var list4 = (value) => value === undefined ? [] : value.split(",").map((part) => part.trim()).filter((part) => part !== "");
 var criteria = (section, entries) => forEach2(entries, (item) => gen2(function* () {
-  const values = yield* fieldsOf(item, section === "criteria" ? ["kind", "threshold", "stretch", "checks"] : ["why", "kind", "threshold", "stretch", "checks"]);
+  const values = yield* fieldsOf(item, section === "criteria" ? ["kind", "checks"] : ["why", "kind", "checks"]);
   return {
     text: item.head,
     source: section === "criteria" ? "user" : "addition",
     ...values.has("why") ? { why: values.get("why") } : {},
     kind: values.get("kind") ?? "check",
-    ...values.has("threshold") ? { threshold: values.get("threshold") } : {},
-    ...values.has("stretch") ? { stretch: values.get("stretch") } : {},
     checks: list4(values.get("checks"))
   };
 }));
@@ -42657,9 +42651,11 @@ var plain2 = (entries) => forEach2(entries, (item) => item.fields.length === 0 ?
 var stop = (entries) => gen2(function* () {
   const values = new Map;
   for (const item of entries) {
-    const match = /^(target|no gain|ceiling):\s*(.+)$/i.exec(item.head);
+    if (/^target:/i.test(item.head))
+      return yield* fail11(item.line, NO_GOALS);
+    const match = /^(no gain|ceiling):\s*(.+)$/i.exec(item.head);
     if (match === null)
-      return yield* fail11(item.line, 'a stop entry is "- target: ...", "- no gain: <trials>" or "- ceiling: ..."');
+      return yield* fail11(item.line, 'a stop entry is "- no gain: <trials>" or "- ceiling: ..."');
     const key = (match[1] ?? "").toLowerCase();
     if (values.has(key))
       return yield* fail11(item.line, `"${key}" is given twice`);
@@ -42669,7 +42665,6 @@ var stop = (entries) => gen2(function* () {
   if (noGain !== undefined && !/^\d+$/.test(noGain))
     return yield* fail11(entries[0]?.line ?? 1, "no gain is a whole number of trials");
   return {
-    ...values.has("target") ? { target: values.get("target") } : {},
     ...noGain === undefined ? {} : { noGain: Number(noGain) },
     ...values.has("ceiling") ? { ceiling: values.get("ceiling") } : {}
   };
@@ -42717,9 +42712,7 @@ var criterionLine = (record, index) => {
     return "";
   const kind = [
     criterion.source === "user" ? "user" : `addition: ${criterion.why ?? "guardrail"}`,
-    criterion.kind,
-    ...criterion.threshold === undefined ? [] : [`threshold: ${flat(criterion.threshold)}`],
-    ...criterion.stretch === undefined ? [] : [`stretch: ${flat(criterion.stretch)}`]
+    criterion.kind
   ].join(", ");
   return `- c${index + 1} (${kind}): ${flat(criterion.text)} Judged by ${criterion.checks.join(", ")}.`;
 };
@@ -42730,7 +42723,7 @@ var checkLines = (record) => record.checks.flatMap((check) => [
   ...check.cost === undefined ? [] : [`  Cost: ${flat(check.cost)}`]
 ]);
 var stopLines = (record) => [
-  ...record.stop.target === undefined ? [] : [`- The target is reached: ${flat(record.stop.target)}`],
+  "- Every criterion holds and every target and stretch goal of this run is reached.",
   ...record.stop.noGain === undefined ? [] : [`- ${record.stop.noGain} trials in a row bring no gain.`],
   ...record.stop.ceiling === undefined ? [] : [
     `- Ask the user before going on when this ceiling is reached: ${flat(record.stop.ceiling)}`
@@ -42758,6 +42751,10 @@ var body = (record) => [
   "## Baseline",
   "",
   `Before any change, run every check once and write the result to \`${record.record}\`. Compare every later candidate with the best verified result there, not with the baseline alone.`,
+  "",
+  "## Goals of this run",
+  "",
+  "Right after recording the baseline, set two goals—a target and a stretch—on each measured or observed criterion with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`, which keeps the criterion text and baseline intact (yes/no checks need neither, and a stretch requires a target). Make the target a clear, realistic gain over the baseline that already makes the run worthwhile, and push the stretch further on the same measure and scope toward the best result achievable without putting the ideal in the target or widening scope. If the person gave only a direction, state how you will judge it in a line or two, record it with the goals, and proceed without waiting—adjusting a self-set goal only if the first real comparison proves it too easy or unreachable, and never changing or loosening a goal the person stated. Reaching the targets does not end the run: keep pushing toward the stretches while a change still has a real chance.",
   "",
   "## What a trial may change",
   "",
@@ -42906,6 +42903,18 @@ var Approval = Struct({
   answer: optionalKey2(Text)
 });
 var ApprovalsFile = Struct({ approved: Record(HillclimbName, Approval) });
+var JsonValue2 = fromJsonString2(Unknown2);
+var without2 = (value, keys) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key))) : value;
+var withoutGoals = (value) => {
+  if (typeof value !== "object" || value === null)
+    return value;
+  const { criteria, stop } = value;
+  return {
+    ...value,
+    ...Array.isArray(criteria) ? { criteria: criteria.map((criterion) => without2(criterion, ["threshold", "stretch"])) } : {},
+    ...stop === undefined ? {} : { stop: without2(stop, ["target"]) }
+  };
+};
 var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map5((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join50(folder, APPROVALS)));
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap2((path) => readJson(ApprovalsFile, path)), map5((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen2(function* () {
@@ -42916,9 +42925,9 @@ var readHillclimbs = (directory) => gen2(function* () {
     const text = yield* readText(path);
     if (text === undefined)
       return [];
-    const record = yield* decodeUnknownEffect2(fromJsonString2(Hillclimb), {
+    const record = yield* decodeUnknownEffect2(JsonValue2, {
       onExcessProperty: "error"
-    })(text).pipe(mapError2((error) => new CorruptRecord({ path, reason: error.message })));
+    })(text).pipe(map5(withoutGoals), flatMap2(decodeUnknownEffect2(Hillclimb, { onExcessProperty: "error" })), mapError2((error) => new CorruptRecord({ path, reason: error.message })));
     if (path !== hillclimbFile(directory, record.name))
       return yield* new CorruptRecord({
         path,

@@ -14,6 +14,8 @@ Put criteria on record before changing anything. User-stated criteria come first
 
 Capture the starting point before the first trial (noting the version it ran on and whether it was run or only read).
 
+After recording the baseline, give each measured or observed criterion two goals—a target and a stretch (yes/no checks need neither, and a stretch exists only with a target). The target is a clear, realistic gain over the baseline that already makes the work worthwhile; the stretch pushes further on the same measure and scope toward the best result achievable—putting the ideal in the target and widening scope to invent a stretch turns a strong run into a false failure. When the person gives only a direction, state how you will judge it in a line or two, record it alongside the goals, and proceed without waiting, adjusting a self-set goal only if the first real comparison shows it is too easy or unreachable; never replace or loosen a goal the person stated. Reaching the targets does not end the run—keep pushing toward the stretches while a change still has a real chance of improving them.
+
 ## Run honest, reversible trials
 
 Make every trial reversible, compare against the baseline, and watch unmeasured qualities for regressions (such as visual defects introduced during speed work). Do not stop at the first small gain, and fix underlying causes rather than tuning to holdout examples.
