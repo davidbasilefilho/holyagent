@@ -8,16 +8,16 @@ This page is the design, for whoever builds the next step. [telemetry.md](../gui
 
 The work is split into eight steps, V1 to V8. **Nothing writes a v2 record yet.** The parts that exist are a library with tests, and no command or sync uses them.
 
-| Step | What it adds                                                                                   | State                                                      |
-| ---- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| V1   | The session record, the histograms, the session key, building a session and adding sessions up | Built, in `packages/runtime/src/telemetry/v2/`             |
-| V2   | The cost of a session at API list prices                                                       | Not built. Until it is, every request counts as `unpriced` |
-| V3   | Sync commits under your own name                                                               | Not built                                                  |
-| V4   | The new folder layout, merging, migration and the README pages                                 | The paths and the README text are built, the sync is not   |
-| V5   | Reading Claude Code sessions, and the `telemetry collect` command                              | Not built                                                  |
-| V6   | Reading Pi sessions                                                                            | Not built                                                  |
-| V7   | Reading Codex sessions                                                                         | Not built                                                  |
-| V8   | Exact times from hooks, and the `fork` fix                                                     | Not built                                                  |
+| Step | What it adds                                                                                   | State                                                    |
+| ---- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| V1   | The session record, the histograms, the session key, building a session and adding sessions up | Built, in `packages/runtime/src/telemetry/v2/`           |
+| V2   | The cost of a session at API list prices                                                       | Built, in `v2/price.ts`                                  |
+| V3   | Sync commits under your own name                                                               | Not built                                                |
+| V4   | The new folder layout, merging, migration and the README pages                                 | The paths and the README text are built, the sync is not |
+| V5   | Reading Claude Code sessions, and the `telemetry collect` command                              | Not built                                                |
+| V6   | Reading Pi sessions                                                                            | Not built                                                |
+| V7   | Reading Codex sessions                                                                         | Not built                                                |
+| V8   | Exact times from hooks, and the `fork` fix                                                     | Not built                                                |
 
 [The steps in detail](#the-steps-in-detail) is at the end.
 
@@ -272,10 +272,7 @@ Build them in order, unless a step says it can move. Each is one change that pas
 
 **V1, built.** `src/telemetry/v2/` holds `session.ts`, `histogram.ts`, `build.ts`, `aggregate.ts`, `layout.ts` and `render.ts`. The last two belong to V4 and are not used yet. The tests are `telemetry-v2-schema.test.ts`, `telemetry-v2-aggregate.test.ts` and `telemetry-v2-readme.test.ts`.
 
-**V2, cost.** Needs V1.
-
-- Add a pricer for `buildSession` that wraps `requestCost` and loads the price table only when needed. Do not touch the table: only `mise run pricing:refresh` changes it.
-- Test a request per vendor worked out by hand (the Opus 5.5 and Sonnet 5.5 figures in `packages/core/tests/pricing.test.ts`), the long tier chosen per request, fast mode, an unknown model as `unpriced` and never 0, an OpenAI cache write as `partial`, a `final` record that keeps its price date, and a missing table that keeps the tokens.
+**V2, cost, built.** `loadPricer` in `src/telemetry/v2/price.ts` wraps `requestCost` for `buildSession` and loads the price table only when it is called. Its test is `telemetry-v2-price.test.ts`. Only `mise run pricing:refresh` changes the table. That a `final` record keeps its price date depends on the collector not making it again, so V5 tests it.
 
 **V3, the commit author.** Can be built now.
 
@@ -290,7 +287,7 @@ Build them in order, unless a step says it can move. Each is one change that pas
 **V5, Claude Code.** Needs V1 and V2, and may land before V4. Until V4, its records stay on the machine, because the sync adds only `events/`.
 
 - Add `collect/claude.ts`, `collect/cursor.ts` and `collect/index.ts` in `src/telemetry/`, one call in the sync, and the command. Extend the reader in `src/usage/claude.ts` instead of adding a third: `packages/core/src/usage/claude-agent.ts` already reads the same transcript for other fields, and joining the two is a later change.
-- Test over made-up transcripts with totals worked out by hand: each kind of prompt, each token type and the cost, one entry per `message.id`, tool and hook times, agents, a fork counted once, a transcript over the limit, a second run that reads nothing, transcripts with and without the undocumented fields, and the leak scan.
+- Test over made-up transcripts with totals worked out by hand: each kind of prompt, each token type and the cost, one entry per `message.id`, tool and hook times, agents, a fork counted once, a transcript over the limit, a second run that reads nothing, a `final` record that keeps its cost and price date after a price refresh, transcripts with and without the undocumented fields, and the leak scan.
 
 **V6, Pi.** Needs V4 and V5.
 
