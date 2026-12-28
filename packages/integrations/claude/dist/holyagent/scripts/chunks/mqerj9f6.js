@@ -35,8 +35,10 @@ import {
   map3,
   as,
   catch_,
+  tapError,
   ignore,
   orElseSucceed,
+  sleep,
   ensuring
 } from "./7dbqpggx.js";
 
@@ -53,7 +55,7 @@ import {
   writeFileSync
 } from "fs";
 import { homedir } from "os";
-import { dirname, join } from "path";
+import { basename, dirname, join } from "path";
 
 var MAX_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
@@ -135,43 +137,70 @@ var place = (file, id, replace = false) => {
   }).pipe(andThen(replace ? overwrite : put), map3(() => id), catch_((failure) => readIdFile(file).pipe(flatMap((known) => known !== undefined ? succeed3(known) : existsSync(file) ? as(overwrite, id) : fail3(failure)))), ensuring(try_(() => rmSync(temporary, { force: true })).pipe(ignore)));
 };
 var DAY_FILE2 = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
-var MOVING = ".moving";
+var CLAIM = /\.moving-(\d+)-[0-9a-f]+$/;
+var STALE_CLAIM_MS = 60 * 1000;
+var SETTLE_MS = 20;
 var daysIn2 = (source) => [
-  ...new Set(readdirSync(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name.endsWith(MOVING) ? name.slice(0, -MOVING.length) : name).filter((name) => DAY_FILE2.test(name)))
+  ...new Set(readdirSync(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name.replace(CLAIM, "")).filter((name) => DAY_FILE2.test(name)))
 ];
-var moveDay2 = (source, target) => {
-  const taken = `${source}${MOVING}`;
-  const join = try_(() => {
-    if (!existsSync(taken))
-      return;
-    const text = existsSync(target) ? readFileSync(target, "utf8") : "";
-    const known = new Set(text.split(`
+var claimsIn = (source) => readdirSync(source).flatMap((name) => {
+  const at = CLAIM.exec(name)?.[1];
+  return at === undefined ? [] : [{ name, at: Number(at) }];
+});
+var joinDay = (from, target) => {
+  const text = existsSync(target) ? readFileSync(target, "utf8") : "";
+  const known = new Set(text.split(`
 `));
-    const missing = readFileSync(taken, "utf8").split(`
+  const missing = readFileSync(from, "utf8").split(`
 `).filter((line) => line.trim() !== "" && !known.has(line));
-    mkdirSync(dirname(target), { recursive: true });
-    if (missing.length > 0)
-      appendFileSync(target, `${text === "" || text.endsWith(`
+  mkdirSync(dirname(target), { recursive: true });
+  if (missing.length > 0)
+    appendFileSync(target, `${text === "" || text.endsWith(`
 `) ? "" : `
 `}${missing.join(`
 `)}
 `);
-    rmSync(taken);
-  }).pipe(ensuring(try_(() => {
-    if (existsSync(taken) && !existsSync(source))
-      renameSync(taken, source);
-  }).pipe(ignore)));
-  const take = try_(() => {
-    if (existsSync(source) && sizeOf(source) + sizeOf(target) <= MAX_FILE_BYTES)
-      renameSync(source, taken);
+};
+var moveDay2 = (source, target) => {
+  const move = (from) => gen(function* () {
+    if (!existsSync(from))
+      return;
+    const fits = sizeOf(from) + sizeOf(target) <= MAX_FILE_BYTES;
+    if (from === source && !fits)
+      return;
+    const claim = `${source}.moving-${Date.now()}-${newId()}`;
+    const taken = yield* try_(() => renameSync(from, claim)).pipe(as(true), catch_((error) => existsSync(from) ? fail3(error) : succeed3(false)));
+    if (!taken)
+      return;
+    if (basename(source).startsWith(new Date().toISOString().slice(0, 10)))
+      yield* sleep(SETTLE_MS);
+    if (fits)
+      yield* try_(() => {
+        joinDay(claim, target);
+        rmSync(claim);
+      }).pipe(tapError(() => putBack(claim)));
+    else
+      yield* putBack(claim);
   });
-  return join.pipe(andThen(take), andThen(join));
+  const putBack = (claim) => try_(() => {
+    linkSync(claim, source);
+    rmSync(claim);
+  }).pipe(ignore);
+  return gen(function* () {
+    const folder = dirname(source);
+    const left = (yield* try_(() => claimsIn(folder))).filter(({ name, at }) => name.replace(CLAIM, "") === basename(source) && Date.now() - at > STALE_CLAIM_MS);
+    for (const { name } of left)
+      yield* move(join(folder, name));
+    yield* move(source);
+  });
 };
 var moveRuns = (folder, from, to) => forEach([join(folder, from), join(folder, EVENTS_FOLDER, from)], (source) => gen(function* () {
   if (!existsSync(source))
     return;
   for (const name of yield* try_(() => daysIn2(source)))
     yield* moveDay2(join(source, name), join(folder, to, name));
+  if ((yield* try_(() => claimsIn(source))).length > 0)
+    return yield* new MachineFailed2({ detail: `${source} is still being moved` });
   yield* try_(() => rmSync(join(source, MACHINE_META_FILE2), { force: true }));
 }).pipe(andThen(try_(() => rmdirSync(source)).pipe(ignore))), { discard: true });
 var ensureMachineId2 = (folder, shared, preferred) => gen(function* () {

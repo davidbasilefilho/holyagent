@@ -23,6 +23,7 @@ import {
   connect,
   filesAt,
   git,
+  gitThatDies,
   idOf,
   machine,
   protect,
@@ -98,6 +99,7 @@ const linesIn = async (file: string) => (await readFile(file, "utf8")).split("\n
 const pushed = async (
   files: Readonly<Record<string, string>>,
   removed: ReadonlyArray<string> = [],
+  submodules: ReadonlyArray<string> = [],
 ) => {
   const clone = join(root, "clone")
   await $`git clone -q ${remote} ${clone}`.quiet().nothrow()
@@ -106,8 +108,10 @@ const pushed = async (
     await mkdir(dirname(join(clone, name)), { recursive: true })
     await writeFile(join(clone, name), text)
   }
-  for (const name of removed) await rm(join(clone, name))
+  for (const name of removed) await rm(join(clone, name), { recursive: true })
   await git(clone, "add", "-A", "-f", ".")
+  for (const name of submodules)
+    await git(clone, "update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},${name}`)
   await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "files")
   await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
   await rm(clone, { recursive: true })
@@ -154,7 +158,7 @@ describe("the move from events/<id>/ to the machine's own folder", () => {
     await mkdir(old, { recursive: true })
     // The move had copied the first record and was killed before it removed the file it took.
     await writeFile(join(desk.folder, id, day), `${recordAt(1)}\n`)
-    await writeFile(join(old, `${day}.moving`), `${recordAt(1)}\n${recordAt(2)}\n`)
+    await writeFile(join(old, `${day}.moving-0-ab`), `${recordAt(1)}\n${recordAt(2)}\n`)
     await writeFile(join(old, day), `${recordAt(3)}\n`)
     await syncs(desk)
     // An older version of another harness writes there again.
@@ -314,6 +318,55 @@ describe("what this machine already has", () => {
     expect(await totalsOnMain()).toEqual({ sessions: 1, prompts: 2 })
   })
 
+  test("what a remote takes away comes back also when the sync is killed after its merge", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = await idOf(desk)
+    const [gone, large] = [`${id}/2026-01-02.jsonl`, `${id}/2026-01-03.jsonl`]
+    await writeFile(join(desk.folder, gone), `${recordAt(1)}\n${recordAt(2)}\n`)
+    await writeFile(join(desk.folder, large), `${recordAt(3)}\n`)
+    await syncs(desk)
+    await pushed({ [large]: `${"x".repeat(99)}\n`.repeat(170_000) }, [gone])
+    // The first command after the merge asks what changed in this machine's folder.
+    expect((await sync(desk, await gitThatDies("--diff-filter=MDT"))).code).not.toBe(0)
+    expect(existsSync(join(desk.folder, gone))).toBe(false)
+    await appendFile(join(desk.folder, large), `${recordAt(4)}\n`)
+    await syncs(desk)
+    expect(await held(id)).toHaveLength(4)
+    expect(await linesIn(join(desk.folder, large))).toEqual([recordAt(3), recordAt(4)])
+  })
+
+  test("a submodule an older version merged in the place of a day file does not stop the recording", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const [id, today] = [await idOf(desk), new Date().toISOString().slice(0, 10)]
+    const day = `${id}/${today}.jsonl`
+    await writeFile(join(desk.folder, id, "2026-01-02.jsonl"), `${recordAt(1)}\n`)
+    await syncs(desk)
+    await pushed({}, [], [day])
+    await git(desk.folder, "fetch", "-q", remote, "main")
+    await git(desk.folder, "update-ref", "refs/heads/main", "FETCH_HEAD")
+    // It had patterns of its own, so git marks the entry as one that is not on the disk.
+    await rm(join(desk.folder, day))
+    await writeFile(join(desk.folder, ".git", "info", "sparse-checkout"), "/events/\n")
+    await git(desk.folder, "-c", "core.sparseCheckout=true", "read-tree", "-m", "-u", "FETCH_HEAD")
+    await rm(join(desk.folder, ".git", "holyagent-patterns"))
+    await mkdir(join(desk.folder, "events", id), { recursive: true })
+    await writeFile(join(desk.folder, "events", id, "2026-01-03.jsonl"), `${recordAt(2)}\n`)
+    const refused = await sync(desk)
+    expect(refused.stderr).toContain("it has a link where a telemetry file belongs")
+    expect((await cli(desk, ["telemetry"])).stdout).toContain("it has a link where")
+    await record(desk)
+    expect((await linesIn(join(desk.folder, day))).length).toBeGreaterThan(0)
+    // Once the remote is put right, the runs recorded meanwhile are sent.
+    await pushed({}, [day])
+    const lines = await linesIn(join(desk.folder, day))
+    await syncs(desk)
+    expect((await git(remote, "show", `main:${day}`)).split("\n")).toEqual(
+      expect.arrayContaining(lines),
+    )
+  })
+
   test("a copy that is not the session of its path never replaces the real one", async () => {
     const desk = await machine("desk")
     await connect(desk)
@@ -425,6 +478,51 @@ describe("what a remote holds beside the telemetry", () => {
     expect(await totalsOnMain()).toEqual({ sessions: 1, prompts: 1 })
     expect(await filesAt(remote, "main")).toContain("run.sh")
     expect(await filesAt(remote, "main")).not.toContain(`${id}/notes.txt`)
+  })
+
+  test("a tree that a few objects stand for is not read, in the last commit or in an older one", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    await syncs(desk)
+    const clone = join(root, "expanding")
+    await $`git clone -q -b main ${remote} ${clone}`.quiet()
+    const tree = async (entries: ReadonlyArray<string>) =>
+      (await $`git -C ${clone} mktree < ${new Response(entries.join("\n"))}`.quiet().text()).trim()
+    const small = await git(clone, "rev-parse", "HEAD^{tree}")
+    const blob = await git(clone, "rev-parse", `HEAD:${await idOf(desk)}/meta.json`)
+    const ten = (entry: string) => Array.from({ length: 10 }, (_, index) => `${entry}\tf${index}`)
+    let grown = await tree(ten(`100644 blob ${blob}`))
+    for (let level = 1; level < 6; level += 1) grown = await tree(ten(`040000 tree ${grown}`))
+    const top = (await git(clone, "ls-tree", "HEAD")).split("\n")
+    const large = await tree([...top, `040000 tree ${grown}\tdocs`])
+    const commit = (held: string, parent: string) =>
+      git(
+        clone,
+        "-c",
+        "user.name=x",
+        "-c",
+        "user.email=x@x",
+        "commit-tree",
+        held,
+        "-p",
+        parent,
+        "-m",
+        crypto.randomUUID(),
+      )
+    const older = await commit(large, "HEAD")
+    const [first, second] = [await commit(small, older), await commit(small, older)]
+    for (const [tip, said] of [
+      [older, "it holds more files than the sync reads"],
+      [first, undefined],
+      [second, "an older commit of it holds more files"],
+    ] as const) {
+      await git(clone, "push", "-q", "-f", remote, `${tip}:refs/heads/main`)
+      const { code, stderr } = await sync(desk)
+      expect([code === 0, said === undefined || stderr.includes(said)]).toEqual([
+        said === undefined,
+        true,
+      ])
+    }
   })
 
   test("a tree over a limit, or with a folder named like a page, says why it is not merged", () => {

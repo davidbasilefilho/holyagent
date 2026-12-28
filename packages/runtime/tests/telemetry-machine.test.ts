@@ -301,7 +301,7 @@ describe("the id Pi and Codex make the shared id from", () => {
     const { pi } = folders()
     await writeId(sharedFile(), NEW)
     await writeId(join(pi, MACHINE_FILE), OLD)
-    await writeRuns(pi, join("events", OLD), "taken\n", `${DAY}.moving`)
+    await writeRuns(pi, join("events", OLD), "taken\n", `${DAY}.moving-0-ab`)
     await writeRuns(pi, NEW, "already there\n")
     const large = "2026-01-02.jsonl"
     for (const id of [OLD, NEW])
@@ -311,6 +311,19 @@ describe("the id Pi and Codex make the shared id from", () => {
     expect(await runs(pi, NEW)).toBe("already there\ntaken\n")
     expect(await readdir(join(pi, "events", OLD))).toEqual([large])
     expect(await readFile(join(pi, NEW, large), "utf8")).toBe(`${NEW}\n`)
+  })
+
+  test("a day that another process is moving is left to it, and looked at again by a later run", async () => {
+    const { pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    const taken = `${DAY}.moving-${Date.now()}-ab`
+    await writeRuns(pi, OLD, "taken\n", taken)
+    await writeRuns(pi, OLD, "since\n")
+    await ensure(pi)
+    expect(await runs(pi, NEW)).toBe("since\n")
+    expect(await readdir(join(pi, OLD))).toEqual([taken])
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(OLD)
   })
 
   test("a join that cannot append puts the old file back where it was", async () => {

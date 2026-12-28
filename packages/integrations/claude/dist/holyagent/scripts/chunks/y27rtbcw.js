@@ -90,7 +90,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./vme8x01f.js";
+} from "./2nrsbcps.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
@@ -194,16 +194,16 @@ import {
   agySpecialistInstructions
 } from "./j42jnbt1.js";
 import"./0ztr2vts.js";
-import"./d9t728a1.js";
+import"./mqerj9f6.js";
 import {
   savedRemoteProblem,
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./hndaee2r.js";
+} from "./v8pczk32.js";
 import {
   reconcileSchedule2
-} from "./petxt1hd.js";
+} from "./rjqkw8ap.js";
 import"./w8cysp3n.js";
 import {
   telemetryDecided,
@@ -212,7 +212,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./tzv1v0m4.js";
+} from "./d2yt8ygq.js";
 import {
   shellLive
 } from "./g86eyxd6.js";
@@ -5801,7 +5801,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./kx2y9c4n.js"));
+var repository = () => promise(() => import("./jesyc877.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

@@ -357,7 +357,7 @@ Every fetch, push and `gh` call has 60 seconds. The result is kept in `push.json
 
 **What the remote can put on your disk.** Only files with a name and a place from [the list above](#where-the-files-are) are written to the folder, and those under `events/` from older versions. Anything else, such as a `.gitattributes` or a program, stays inside Git. Links are never made. In the same way, only such files leave your machine: anything else you put in the folder is not sent.
 
-**What a remote cannot take away.** If someone removes this machine's notes or sessions from the remote, or shortens a file of notes, the next sync puts back what this machine has and sends it again. To delete them for good, delete the folder on this machine too.
+**What a remote cannot take away.** If someone removes this machine's notes or sessions from the remote, shortens a file of notes or replaces it with one too large to read, the next sync puts back what this machine has and sends it again. To delete them for good, delete the folder on this machine too.
 
 A remote over one of these limits is not merged at all, and the sync says which:
 
@@ -367,7 +367,7 @@ A remote over one of these limits is not merged at all, and the sync says which:
 | `events/`, of older versions | 21,000  | 256 MiB |
 | The whole remote             | 100,000 | 1 GiB   |
 
-The last line counts every file in the remote, and the size of those that HolyAgent knows. A remote is not merged either when a link, a submodule or a folder stands where one of these files belongs, or a file stands where a machine's folder belongs. Your own folder is checked the same way before it is sent, so a sync never sends what the next one would refuse. In each case your notes stay on the machine, and the sync goes on once the problem is gone from the remote.
+The last line counts every file in the remote, and the size of those that HolyAgent knows. A remote is not merged either when a link, a submodule or a folder stands where one of these files belongs, or a file stands where a machine's folder belongs. Your own folder is checked the same way before it is sent, so a sync never sends what the next one would refuse. The older commits that a merge compares with are checked too, so a remote cannot hide a tree of any size there. In each case your notes stay on the machine, and the sync goes on once the problem is gone from the remote.
 
 **How Git and `gh` are run.** They are started by absolute path, found only on absolute entries of `PATH`, from a folder the remote cannot write to. They get a short environment and no prompts. Git's hooks, file system monitor, redirects and links are off, and so is the `file` transport.
 

@@ -38,7 +38,7 @@ import {
   bunRuns,
   registrationFailure,
   optedOut
-} from "./hndaee2r.js";
+} from "./v8pczk32.js";
 import {
   telemetryAutosyncAny2,
   telemetrySyncInterval2

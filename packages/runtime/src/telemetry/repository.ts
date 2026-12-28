@@ -26,6 +26,7 @@ import {
   DAY_FILE,
   daysIn,
   ensureMachineId,
+  isMachineId,
   MACHINE_META_FILE,
   moveDay,
   readMachineId,
@@ -43,7 +44,7 @@ import {
   telemetryMachineName,
 } from "./setting.ts"
 import { adoptableRemote } from "./shared-remote.ts"
-import { treeProblem } from "./tree.ts"
+import { misplacedPaths, treeProblem } from "./tree.ts"
 import { compareCopies } from "./v2/aggregate.ts"
 import { classifyPath, machineMetaPath, SPARSE_PATTERNS } from "./v2/layout.ts"
 import type { Session } from "./v2/session.ts"
@@ -370,7 +371,10 @@ const writeInfoFiles = (folder: string) =>
       mkdirSync(info, { recursive: true })
       for (const [name, body] of Object.entries(INFO_FILES)) {
         const file = join(info, name)
-        if (!existsSync(file) || readFileSync(file, "utf8") !== body) writeFileSync(file, body)
+        if (existsSync(file) && readFileSync(file, "utf8") === body) continue
+        writeFileSync(file, body)
+        // An older version that syncs this folder sets its own patterns and takes files off the disk.
+        rmSync(join(folder, ".git", APPLIED_FILE), { force: true })
       }
     },
     catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) }),
@@ -378,6 +382,32 @@ const writeInfoFiles = (folder: string) =>
 
 /** The file below `.git` that holds the patterns the working tree was last made with. */
 const APPLIED_FILE = "holyagent-patterns"
+
+/**
+ * Takes out of the last commit what `treeProblem` refuses for its place, such as a submodule named
+ * like a day file. An older version merged such entries without writing them; none is a record, and
+ * the working tree of this version would get a folder where a run is recorded.
+ */
+const dropMisplaced = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const paths = misplacedPaths((yield* listTree(folder, env, "HEAD")) ?? "")
+    if (paths.length === 0) return
+    // `git rm` leaves alone the entries that are not on the disk. A command line holds a few hundred.
+    for (let at = 0; at < paths.length; at += 200)
+      yield* gitOk("move", folder, env, [
+        "update-index",
+        "--force-remove",
+        "--",
+        ...paths.slice(at, at + 200),
+      ])
+    yield* gitOk("commit", folder, env, [
+      "commit",
+      "-q",
+      "--no-verify",
+      "-m",
+      "telemetry: leave out links and files that are no records",
+    ])
+  })
 
 /**
  * Applies new patterns of the working tree to a repository an older version made: git marks the
@@ -390,7 +420,13 @@ const applyPatterns = (folder: string, env: Env) =>
     const patterns = INFO_FILES["sparse-checkout"] ?? ""
     if (existsSync(applied) && readFileSync(applied, "utf8") === patterns) return
     const commits = (yield* git(folder, env, ["rev-parse", "-q", "--verify", "HEAD"])).code === 0
-    if (commits && (yield* git(folder, env, ["read-tree", "-m", "-u", "HEAD"])).code !== 0) return
+    if (commits) {
+      const merging =
+        (yield* mergeRecorded(folder, env)) || (yield* unmergedPaths(folder, env)).length > 0
+      if (merging) return
+      yield* dropMisplaced(folder, env)
+      if ((yield* git(folder, env, ["read-tree", "-m", "-u", "HEAD"])).code !== 0) return
+    }
     yield* Effect.try(() => writeFileSync(applied, patterns)).pipe(Effect.ignore)
   })
 
@@ -791,12 +827,21 @@ const moveEvents = (folder: string, machine: string) =>
     if (!existsSync(from)) return
     for (const name of yield* Effect.try(() => daysIn(from)))
       yield* moveDay(join(from, name), join(folder, machine, name))
+    // Removed only when empty; another sync may be doing the same.
     yield* Effect.try(() => {
       rmSync(join(from, MACHINE_META_FILE), { force: true })
-      for (const emptied of [from, dirname(from)])
-        if (readdirSync(emptied).length === 0) rmdirSync(emptied)
-    })
-  }).pipe(Effect.mapError((cause) => new TelemetryFailed({ step: "move", detail: String(cause) })))
+      rmdirSync(from)
+      rmdirSync(dirname(from))
+    }).pipe(Effect.ignore)
+  }).pipe(
+    Effect.mapError(
+      (error) =>
+        new TelemetryFailed({
+          step: "move",
+          detail: String(error instanceof Error ? (error.cause ?? error) : error),
+        }),
+    ),
+  )
 
 /**
  * Writes this machine's `meta.json` (its id and name) when it differs from what is there. The file
@@ -1338,9 +1383,17 @@ const changedPaths = (folder: string, env: Env) =>
 
 /**
  * Puts back into the working files what the commit `ref` holds of them and they lack: the lines of
- * a run file, which only ever grows, and a session file that is gone or an earlier copy.
+ * a run file, which only ever grows, and a session file that is gone or an earlier copy. A file
+ * over {@link MAX_FILE_BYTES} goes to `large` when there is one, and else stays as it is: it can be
+ * a day this machine really filled.
  */
-const keepHeld = (folder: string, env: Env, ref: string, paths: ReadonlyArray<string>) =>
+const keepHeld = (
+  folder: string,
+  env: Env,
+  ref: string,
+  paths: ReadonlyArray<string>,
+  large?: (path: string, held: string) => Effect.Effect<void, TelemetryFailed>,
+) =>
   Effect.forEach(
     paths,
     (path) =>
@@ -1348,12 +1401,14 @@ const keepHeld = (folder: string, env: Env, ref: string, paths: ReadonlyArray<st
         const session = classifyPath(path)?.kind === "session"
         if (!session && !isRunFile(path)) return
         const file = join(folder, path)
-        if (sizeOf(file) > MAX_FILE_BYTES) return
+        const over = sizeOf(file) > MAX_FILE_BYTES
+        if (over && large === undefined) return
         // One that is too large to be a run file is no loss to the reports, which leave it out.
         const held = yield* blobAt(folder, env, path, `${ref}:${path}`).pipe(
           Effect.orElseSucceed(() => ""),
         )
         if (held === "") return
+        if (over) return yield* large?.(path, held) ?? Effect.void
         const text = yield* Effect.try({
           try: () => (existsSync(file) ? readFileSync(file, "utf8") : ""),
           catch: (cause) => new TelemetryFailed({ step: "keep", detail: String(cause) }),
@@ -1470,39 +1525,116 @@ const MERGE_ATTEMPTS = 3
 const MAX_LISTING_BYTES = 32 * 1024 * 1024
 
 /**
- * What is wrong with the tree of a commit (see `treeProblem`). A few objects can stand for a tree
- * of any size, so the list is cut at {@link MAX_LISTING_BYTES} and at the time a remote has.
+ * The files in the tree of a commit, as `git ls-tree -r -l -z` gives them. A few objects can stand
+ * for a tree of any size, so there is no list past {@link MAX_LISTING_BYTES} or the time a remote
+ * has.
  */
-const treeProblemAt = (folder: string, env: Env, ref: string) =>
+const listTree = (folder: string, env: Env, ref: string) =>
   git(folder, env, ["ls-tree", "-r", "-l", "-z", ref], MAX_LISTING_BYTES).pipe(
     Effect.timeoutOption(REMOTE_TIMEOUT),
     Effect.flatMap((listed) => {
-      if (Option.isNone(listed) || listed.value.truncated === true)
-        return Effect.succeed("it holds more files than the sync reads")
+      if (Option.isNone(listed) || listed.value.truncated === true) return Effect.succeed(undefined)
       const { code, stdout, stderr } = listed.value
       return code === 0
-        ? Effect.succeed(treeProblem(stdout))
+        ? Effect.succeed(stdout)
         : Effect.fail(new TelemetryFailed({ step: "ls-tree", detail: stderr || `exit ${code}` }))
     }),
   )
 
+/** What is wrong with the tree of a commit (see `treeProblem`). */
+const treeProblemAt = (folder: string, env: Env, ref: string) =>
+  listTree(folder, env, ref).pipe(
+    Effect.map((listing) =>
+      listing === undefined ? "it holds more files than the sync reads" : treeProblem(listing),
+    ),
+  )
+
+/** The most older commits a merge may compare with; two histories have one, rarely two. */
+const MAX_MERGE_BASES = 64
+
+/**
+ * What is wrong with the older commits that git reads in a merge with `ref`, or undefined. Git
+ * compares both sides with the last commit they share, and when there are several it first merges
+ * those with one another, by what they share in turn. A remote chooses these commits, so each needs
+ * a tree of a size git can read.
+ */
+const historyProblem = (folder: string, env: Env, ref: string) =>
+  Effect.gen(function* () {
+    const seen = new Set<string>()
+    const pairs: Array<readonly [string, string]> = [["HEAD", ref]]
+    // The list grows while it is read.
+    for (const [ours, theirs] of pairs) {
+      const { stdout } = yield* git(folder, env, ["merge-base", "--all", ours, theirs])
+      const bases = stdout.split("\n").filter((base) => base !== "")
+      const added = bases.filter((base) => !seen.has(base))
+      if (seen.size + added.length > MAX_MERGE_BASES)
+        return "its history has too many branches that cross"
+      for (const base of added) {
+        seen.add(base)
+        if ((yield* listTree(folder, env, base)) === undefined)
+          return "an older commit of it holds more files than the sync reads"
+      }
+      if (added.length > 0)
+        for (const [index, base] of bases.entries())
+          for (const other of bases.slice(index + 1)) pairs.push([base, other])
+    }
+    return undefined
+  })
+
+/**
+ * Puts the copy `held` of one of this machine's files back in the place of a file over the size
+ * limit that came from the remote. A day file that has every line of `held` stays, because this
+ * machine can have filled it. The runs that landed after the merge follow the lines of `held`.
+ */
+const replaceLarge = (folder: string, env: Env) => (path: string, held: string) =>
+  Effect.gen(function* () {
+    const file = join(folder, path)
+    const merged = Number(yield* gitOk("keep", folder, env, ["cat-file", "-s", `HEAD:${path}`]))
+    yield* Effect.try({
+      try: () => {
+        if (!isRunFile(path)) return writeFileSync(file, `${held}\n`)
+        if (newLines(readFileSync(file, "utf8"), held).length === 0) return
+        const aside = join(folder, ".git", "holyagent-large")
+        renameSync(file, aside)
+        appendFileSync(file, `${held}\n`)
+        appendFileSync(file, readFileSync(aside).subarray(merged))
+        rmSync(aside)
+      },
+      catch: (cause) => new TelemetryFailed({ step: "keep", detail: String(cause) }),
+    })
+  })
+
+/** The file below `.git` that says what this machine had before a merge: a commit and its id. */
+const BEFORE_FILE = "holyagent-before-merge"
+
 /**
  * Gives this machine back what a merge took from its own folder. Only this machine writes there, so
- * a line or a session that `before` held and the remote removed is still a record of it. Git keeps
- * the history, but the reports read the files.
+ * a line or a session that it held before and the remote removed is still a record of it. Git keeps
+ * the history, but the reports read the files. {@link BEFORE_FILE} names the commit from before the
+ * merge and goes only once this is done, so the next sync does it when this one is killed.
  */
-const keepOwn = (folder: string, env: Env, machine: string, before: string) =>
-  gitOk("merge", folder, env, [
-    "diff",
-    "--no-renames",
-    "--name-only",
-    "--diff-filter=MDT",
-    "-z",
-    before,
-    "HEAD",
-    "--",
-    machine,
-  ]).pipe(Effect.flatMap((listed) => keepHeld(folder, env, before, listed.split("\0"))))
+const keepOwn = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const file = join(folder, ".git", BEFORE_FILE)
+    const [before = "", machine = ""] = existsSync(file)
+      ? readFileSync(file, "utf8").trim().split(" ")
+      : []
+    if (/^[0-9a-f]{40,64}$/.test(before) && isMachineId(machine)) {
+      const listed = yield* gitOk("merge", folder, env, [
+        "diff",
+        "--no-renames",
+        "--name-only",
+        "--diff-filter=MDT",
+        "-z",
+        before,
+        "HEAD",
+        "--",
+        machine,
+      ])
+      yield* keepHeld(folder, env, before, listed.split("\0"), replaceLarge(folder, env))
+    }
+    rmSync(file, { force: true })
+  })
 
 /**
  * Brings a branch of the remote into this repository, `main` unless a machine's own branch is asked
@@ -1538,18 +1670,23 @@ const integrate = (folder: string, env: Env, machine: string, branch: string = B
       if (/couldn't find remote ref/i.test(fetched.stderr)) return
       return yield* new TelemetryFailed({ step: "fetch", detail: clean(fetched.stderr) })
     }
-    // What the merge would bring into the folder is bounded before anything is written.
-    const tooBig = yield* treeProblemAt(folder, env, tracking)
+    // What the merge would read and bring into the folder is bounded before anything is written.
+    const tooBig =
+      (yield* treeProblemAt(folder, env, tracking)) ??
+      (yield* historyProblem(folder, env, tracking))
     if (tooBig !== undefined)
       return yield* new TelemetryFailed({
         step: "merge",
         detail: `the remote's ${branch} was not merged: ${tooBig}`,
       })
-    let before = ""
     let merged = { code: 0, stdout: "", stderr: "" }
     for (let left = MERGE_ATTEMPTS; left > 0; left -= 1) {
       yield* commitRuns(folder, env)
-      before = yield* gitOk("merge", folder, env, ["rev-parse", "HEAD"])
+      const before = yield* gitOk("merge", folder, env, ["rev-parse", "HEAD"])
+      yield* Effect.try({
+        try: () => writeFileSync(join(folder, ".git", BEFORE_FILE), `${before} ${machine}`),
+        catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) }),
+      })
       merged = yield* git(folder, env, [
         "merge",
         "-q",
@@ -1560,7 +1697,7 @@ const integrate = (folder: string, env: Env, machine: string, branch: string = B
         `telemetry: merge origin/${branch}`,
         tracking,
       ])
-      if (merged.code === 0) return yield* keepOwn(folder, env, machine, before)
+      if (merged.code === 0) return yield* keepOwn(folder, env)
       if (!WOULD_OVERWRITE.test(merged.stderr)) break
     }
     // Every attempt was refused before it changed anything: nothing conflicted and there is nothing
@@ -1576,7 +1713,7 @@ const integrate = (folder: string, env: Env, machine: string, branch: string = B
         (error) => new TelemetryFailed({ step: error.step, detail: clean(error.detail) }),
       ),
     )
-    if (concluded) return yield* keepOwn(folder, env, machine, before)
+    if (concluded) return yield* keepOwn(folder, env)
     return yield* new TelemetryFailed({
       step: "merge",
       detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`,
@@ -1786,7 +1923,16 @@ export const sync = (folder: string, env: Env) =>
         ),
       env,
     )
-    return yield* syncRuns(folder, env).pipe(Effect.provideService(CommitAuthor, author))
+    return yield* syncRuns(folder, env).pipe(
+      // Kept for `telemetry` to show (see saveOutcome).
+      Effect.tapError((error) =>
+        saveOutcome(folder, {
+          at: new Date().toISOString(),
+          error: `${error.step}: ${clean(error.detail)}`,
+        }),
+      ),
+      Effect.provideService(CommitAuthor, author),
+    )
   })
 
 /** The steps of {@link sync}, once there are runs to share. */
@@ -1798,18 +1944,9 @@ const syncRuns = (folder: string, env: Env) =>
     // A repository with no remote takes the one chosen at setup, so this sync shares its runs.
     const adoptable = yield* adoptableRemote(folder, env)
     if (adoptable !== undefined) yield* adoptRemote(folder, env, adoptable).pipe(Effect.ignore)
-    // A failure of the sync is kept for `telemetry` to show (see saveOutcome).
-    const kept = <A, R>(attempt: Effect.Effect<A, TelemetryFailed, R>) =>
-      attempt.pipe(
-        Effect.tapError((error) =>
-          saveOutcome(folder, {
-            at: new Date().toISOString(),
-            error: `${error.step}: ${error.detail}`,
-          }),
-        ),
-      )
     // Before anything is committed: see finishOpenMerge.
-    yield* kept(finishOpenMerge(folder, env, yield* readMachineId(folder, sharedMachineFile(env))))
+    yield* finishOpenMerge(folder, env, yield* readMachineId(folder, sharedMachineFile(env)))
+    yield* keepOwn(folder, env)
     const machine = yield* ensureMachineId(
       folder,
       sharedMachineFile(env),
@@ -1840,7 +1977,7 @@ const syncRuns = (folder: string, env: Env) =>
     const harness = harnessOf(env)
     const who = name === machine ? machine : `${name} (${machine})`
     const label = harness === "claude" ? who : `${who}, ${harness}`
-    const published: Published = yield* kept(publish(folder, env, machine, label))
+    const published: Published = yield* publish(folder, env, machine, label)
     const note = [skipped, published.note].filter((part) => part !== undefined).join("; ")
     const reported: Published = note === "" ? published : { ...published, note }
     yield* saveOutcome(folder, { at: new Date().toISOString(), ...reported })

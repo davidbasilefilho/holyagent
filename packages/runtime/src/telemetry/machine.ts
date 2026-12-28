@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 
 import { firstNonEmpty } from "@holyagent/core/config/environment.ts"
 import { holyagentHome, userConfigFile } from "@holyagent/core/config/user-file.ts"
@@ -151,55 +151,94 @@ const place = (file: string, id: string, replace = false): Effect.Effect<string,
 /** The name of a file that holds a machine's runs of one UTC day. */
 export const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/
 
-/** The ending of a day file that {@link moveDay} has taken and not yet joined to its new place. */
-const MOVING = ".moving"
+/** The ending of a day file that a {@link moveDay} has taken: when it did, and a name of its own. */
+const CLAIM = /\.moving-(\d+)-[0-9a-f]+$/
 
-/** The day files in a folder by name, those that a move cut short has left half way included. */
+/** How old a taken file must be to count as left by a process that ended. A move takes milliseconds. */
+const STALE_CLAIM_MS = 60 * 1000
+
+/** How long a run that has opened today's file gets to write its line before the file is read. */
+const SETTLE_MS = 20
+
+/** The day files in a folder by name, those that a move has taken and not joined yet included. */
 export const daysIn = (source: string): ReadonlyArray<string> => [
   ...new Set(
     readdirSync(source, { withFileTypes: true })
       .filter((entry) => entry.isFile())
-      .map(({ name }) => (name.endsWith(MOVING) ? name.slice(0, -MOVING.length) : name))
+      .map(({ name }) => name.replace(CLAIM, ""))
       .filter((name) => DAY_FILE.test(name)),
   ),
 ]
 
+/** The files that moves have taken in a folder, with when they did. */
+const claimsIn = (source: string) =>
+  readdirSync(source).flatMap((name) => {
+    const at = CLAIM.exec(name)?.[1]
+    return at === undefined ? [] : [{ name, at: Number(at) }]
+  })
+
+/** Adds the lines of `from` that `target` lacks to it. */
+const joinDay = (from: string, target: string) => {
+  const text = existsSync(target) ? readFileSync(target, "utf8") : ""
+  const known = new Set(text.split("\n"))
+  const missing = readFileSync(from, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !known.has(line))
+  mkdirSync(dirname(target), { recursive: true })
+  if (missing.length > 0)
+    appendFileSync(
+      target,
+      `${text === "" || text.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`,
+    )
+}
+
 /**
  * Moves a day file into another folder and joins it to the one that is there, each line once. The
- * file is renamed beside itself before it is read, so a run recorded meanwhile makes a file of its
- * own, which the next move takes, and only lines the target lacks are added, so a move that was cut
- * short anywhere loses and doubles nothing when it runs again. A file whose join would pass
- * {@link MAX_FILE_BYTES} stays, and is read, where it is.
+ * file is first renamed beside itself, to a name no other process uses, so of several that move it
+ * at once only one gets it, and a run recorded meanwhile makes a file of its own, which the next
+ * move takes. A file that a process took and never joined is taken over after
+ * {@link STALE_CLAIM_MS}, and only lines the target lacks are added, so a move that was cut short
+ * anywhere loses and doubles nothing. A file whose join would pass {@link MAX_FILE_BYTES} stays,
+ * and is read, where it is.
  */
 export const moveDay = (source: string, target: string): Effect.Effect<void, unknown> => {
-  const taken = `${source}${MOVING}`
-  const join = Effect.try(() => {
-    if (!existsSync(taken)) return
-    const text = existsSync(target) ? readFileSync(target, "utf8") : ""
-    const known = new Set(text.split("\n"))
-    const missing = readFileSync(taken, "utf8")
-      .split("\n")
-      .filter((line) => line.trim() !== "" && !known.has(line))
-    mkdirSync(dirname(target), { recursive: true })
-    if (missing.length > 0)
-      appendFileSync(
-        target,
-        `${text === "" || text.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`,
+  const move = (from: string) =>
+    Effect.gen(function* () {
+      if (!existsSync(from)) return
+      const fits = sizeOf(from) + sizeOf(target) <= MAX_FILE_BYTES
+      if (from === source && !fits) return
+      const claim = `${source}.moving-${Date.now()}-${newId()}`
+      const taken = yield* Effect.try(() => renameSync(from, claim)).pipe(
+        Effect.as(true),
+        // Gone: another process took it first.
+        Effect.catch((error) => (existsSync(from) ? Effect.fail(error) : Effect.succeed(false))),
       )
-    rmSync(taken)
-  }).pipe(
-    // One that could not be joined goes back to where it is read.
-    Effect.ensuring(
-      Effect.try(() => {
-        if (existsSync(taken) && !existsSync(source)) renameSync(taken, source)
-      }).pipe(Effect.ignore),
-    ),
-  )
-  const take = Effect.try(() => {
-    if (existsSync(source) && sizeOf(source) + sizeOf(target) <= MAX_FILE_BYTES)
-      renameSync(source, taken)
+      if (!taken) return
+      // A run writes to the day it is, and may have opened the file just before it was renamed.
+      if (basename(source).startsWith(new Date().toISOString().slice(0, 10)))
+        yield* Effect.sleep(SETTLE_MS)
+      if (fits)
+        yield* Effect.try(() => {
+          joinDay(claim, target)
+          rmSync(claim)
+        }).pipe(Effect.tapError(() => putBack(claim)))
+      else yield* putBack(claim)
+    })
+  // A link, unlike a rename, never replaces a file that a run has begun there since.
+  const putBack = (claim: string) =>
+    Effect.try(() => {
+      linkSync(claim, source)
+      rmSync(claim)
+    }).pipe(Effect.ignore)
+  return Effect.gen(function* () {
+    const folder = dirname(source)
+    const left = (yield* Effect.try(() => claimsIn(folder))).filter(
+      ({ name, at }) =>
+        name.replace(CLAIM, "") === basename(source) && Date.now() - at > STALE_CLAIM_MS,
+    )
+    for (const { name } of left) yield* move(join(folder, name))
+    yield* move(source)
   })
-  return join.pipe(Effect.andThen(take), Effect.andThen(join))
 }
 
 /**
@@ -217,6 +256,9 @@ const moveRuns = (folder: string, from: string, to: string): Effect.Effect<void,
         if (!existsSync(source)) return
         for (const name of yield* Effect.try(() => daysIn(source)))
           yield* moveDay(join(source, name), join(folder, to, name))
+        // Another process is moving one, or ended in the middle: a later run looks again.
+        if ((yield* Effect.try(() => claimsIn(source))).length > 0)
+          return yield* new MachineFailed({ detail: `${source} is still being moved` })
         yield* Effect.try(() => rmSync(join(source, MACHINE_META_FILE), { force: true }))
       }).pipe(
         // Removed only when empty: a file left behind keeps its folder.

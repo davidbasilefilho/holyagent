@@ -32,12 +32,12 @@ import {
   isMachineId2,
   sharedMachineFile2,
   readMachineId2
-} from "./d9t728a1.js";
+} from "./mqerj9f6.js";
 import {
   readSharedRemote,
   hasOrigin,
   optedOut
-} from "./hndaee2r.js";
+} from "./v8pczk32.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
