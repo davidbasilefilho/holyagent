@@ -13,7 +13,7 @@ import {
 import {
   launchedAgent,
   hostInstructions
-} from "./beg3cbtr.js";
+} from "./1yshqd8x.js";
 import {
   version
 } from "./fbzb3zv1.js";

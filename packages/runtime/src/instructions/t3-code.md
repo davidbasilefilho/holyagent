@@ -6,7 +6,7 @@ You are working inside a T3 Code thread.
 
 An answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).
 
-Use `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line, so keep any context a question depends on inside the question tool itself or send it via `send_to_user` first (on Codex, a normal message reaches the person intact).
+Use `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line (on Codex, a normal message reaches the person intact); before asking, use `send_to_user` only for what does not fit in the question—such as a draft or a whole block of code—and still say in the question what it is.
 
 ## Specialists
 
