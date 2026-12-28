@@ -14219,7 +14219,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.5.2", package_default;
+var version = "0.5.3", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -21619,6 +21619,7 @@ var readLocal = (directory) => gen2(function* () {
     workTrees: workTrees?.workTrees ?? {}
   };
 });
+var keepSessionIntent = (directory, sessionId, intentId) => encodeJson(ActiveIntentFile, { intentId }).pipe(flatMap2((text) => commitFile(sessionIntentFile(directory, sessionId), text)));
 var encodeLocal = (directory, change) => gen2(function* () {
   const files = [];
   if (change.activeIntent !== undefined) {
@@ -21694,7 +21695,12 @@ var readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).
 
 init_files2();
 init_layout();
-var SESSION_VARIABLES = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
+var SESSION_VARIABLES = [
+  "CLAUDE_CODE_SESSION_ID",
+  "PI_SESSION_ID",
+  "CODEX_THREAD_ID",
+  "ANTIGRAVITY_CONVERSATION_ID"
+];
 var sessionOf = (env) => {
   for (const name of SESSION_VARIABLES) {
     const value = env[name]?.trim();
@@ -25619,11 +25625,11 @@ var artifactFile = (env, root, directory, kind, id) => spawn("git", ["rev-parse"
   const common = new TextDecoder().decode(stdout).trim();
   return code === 0 && isAbsolute5(common) ? join16(resolve7(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
 }));
-var EVIDENCE_HEADING = /^\s*evidence:\s*$/im;
+var hasEvidence = (text) => /^\s*evidence:\s*$/im.test(text);
 var saveReport = (cwd, env, id, text) => gen2(function* () {
   const { root, directory } = yield* resolveState(cwd, env, "peek", false);
   const path = yield* artifactFile(env, root, directory, "reports", id);
-  if (EVIDENCE_HEADING.test(text) || (yield* readText2(path)) === undefined)
+  if (hasEvidence(text) || (yield* readText2(path)) === undefined)
     yield* commitFile(path, `${text.trim()}
 `);
 });
@@ -28231,6 +28237,11 @@ var Cached = fromJsonString2(Struct({
 var ON_BY_DEFAULT = [T3_DRIVERS.claude, T3_DRIVERS.codex];
 
 init_dist();
+
+init_files2();
+init_environment();
+
+init_dist();
 init_environment();
 var Tokens = optional2(NullOr(Number6));
 var Name = optional2(NullOr(String6));
@@ -28273,6 +28284,16 @@ var pricer = tryPromise2(() => Promise.resolve().then(() => (init_prices(), expo
   return;
 }));
 
+var Step = Struct({
+  step_index: optionalKey2(Int),
+  type: Literals(["PLANNER_RESPONSE", "USER_INPUT"]),
+  content: optionalKey2(String6),
+  created_at: optionalKey2(String6),
+  tool_calls: optionalKey2(ArraySchema(Unknown2)),
+  truncated_fields: optionalKey2(ArraySchema(String6))
+});
+var decodeStep = decodeUnknownOption2(fromJsonString2(Step));
+
 init_dist();
 init_input();
 init_errors2();
@@ -28287,6 +28308,13 @@ class NoActiveIntent extends TaggedError2("NoActiveIntent") {
   }
 }
 var openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
+var followIntent = (directory, snapshot) => gen2(function* () {
+  const session = yield* Session;
+  const open = openIntents(snapshot);
+  const chosen = open.find(({ id }) => id === snapshot.activeIntent);
+  if (session !== undefined && chosen !== undefined && !open.some(({ id }) => id === snapshot.sessionIntent))
+    yield* keepSessionIntent(directory, session, chosen.id);
+}).pipe(ignore2);
 var intentInUse = (snapshot) => {
   const open = openIntents(snapshot);
   return open.find((item) => item.id === snapshot.activeIntent) ?? open.find((item) => item.id === snapshot.sessionIntent) ?? (open.length === 1 ? open[0] : undefined);
@@ -28314,10 +28342,6 @@ import { join as join23 } from "path";
 init_primitives();
 init_route();
 init_platform();
-
-init_files2();
-init_environment();
-
 init_environment();
 init_files2();
 init_layout();
@@ -40114,6 +40138,7 @@ var HOOK_COMMANDS = [
         });
       }
       const snapshot = yield* readOpenState(call.directory);
+      yield* followIntent(call.directory, snapshot);
       const empty = snapshot.project.intents.length === 0 && (yield* readState(call.directory).pipe(map5((all) => all.project.intents.length === 0), orElseSucceed2(() => false)));
       const inUse = intentInUse(snapshot);
       const notice = joined(inUse === undefined && (empty || resumed) ? yield* record(empty) : undefined);

@@ -118,6 +118,7 @@ import {
   readStateMode,
   readStateBranch,
   saveReport,
+  lastAgyAnswer,
   recordThreadTask,
   readThreadTask,
   sessionOf,
@@ -200,7 +201,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/tk9d8ezk.js";
+} from "./chunks/p3z5mj9d.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -227,7 +228,7 @@ import {
 } from "./chunks/swjebh2p.js";
 import {
   detectForm
-} from "./chunks/wttet7yf.js";
+} from "./chunks/d2rvh0hk.js";
 import"./chunks/7rctqwcr.js";
 import {
   Usage
@@ -255,7 +256,7 @@ import {
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/ea87k925.js";
+} from "./chunks/74q56syx.js";
 import"./chunks/hex6qtb3.js";
 import"./chunks/13cwxjnb.js";
 import {
@@ -274,7 +275,7 @@ import {
 } from "./chunks/cqsywks3.js";
 import {
   version
-} from "./chunks/b22h60wr.js";
+} from "./chunks/fbzb3zv1.js";
 import {
   is,
   decodeUnknownEffect,
@@ -1498,25 +1499,11 @@ var AGY_TOOL_GATE = agyHook("agy-tool-gate", "PreToolUse of the Antigravity CLI:
   const reason = reasons.find((text) => text !== undefined);
   return reason === undefined ? {} : { decision: "deny", reason };
 })));
-var Step = fromJsonString(Struct({
-  type: Literal("PLANNER_RESPONSE"),
-  content: String2,
-  tool_calls: optionalKey(ArraySchema(Unknown))
-}));
-var lastMessage = (transcript) => {
-  for (const line of transcript.split(`
-`).toReversed()) {
-    const step = getOrUndefined(decodeUnknownOption(Step)(line));
-    if (step !== undefined && (step.tool_calls ?? []).length === 0)
-      return step.content;
-  }
-  return;
-};
 var AGY_STOP = agyHook("agy-stop", "Stop of the Antigravity CLI: in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads", (env, { cwd, transcriptPath }) => gen(function* () {
   const task = yield* threadTask(env);
   if (task === undefined || cwd === undefined || transcriptPath === undefined)
     return;
-  const report = lastMessage(yield* tryPromise(() => readFile(transcriptPath, "utf8")));
+  const report = yield* lastAgyAnswer(transcriptPath);
   if (report !== undefined)
     yield* saveReport(task.folder ?? cwd, env, task.assignmentId, report);
 }).pipe(ignore, as({})));
@@ -1947,7 +1934,7 @@ var coreCommand = (name) => (call) => gen(function* () {
           ...asked === undefined ? {} : { workTree: asked }
         };
         const started = yield* dispatch(context, input);
-        const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`;
+        const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}${started.workTree.threadsOwn ? ", or the one T3 Code makes for the thread" : ""}`;
         const directive = present({
           tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
           agent: started.agent,
@@ -2903,7 +2890,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/555fdggj.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/ks3sy8kd.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2926,7 +2913,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/d68nwat4.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/ycdgew9m.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4750,7 +4737,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/2mpakyk7.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/5ckgknzx.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5224,11 +5211,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/rtwkvz2f.js"));
-var scheduler = () => promise(() => import("./chunks/0hs61mbf.js"));
+var repository = () => promise(() => import("./chunks/a5vjmdda.js"));
+var scheduler = () => promise(() => import("./chunks/zs9rgjvd.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/0dsapxyq.js")),
+  promise(() => import("./chunks/wm94dj5c.js")),
   promise(() => import("./chunks/ygzyz4y6.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5435,7 +5422,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/xy0jkrwm.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/h9sh5gx3.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5466,10 +5453,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/jhpgz6f2.js")),
+  promise(() => import("./chunks/b9pbm69z.js")),
   promise(() => import("./chunks/b9jt7czg.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/0b397mcq.js"));
+var meterModule = () => promise(() => import("./chunks/q662qjzg.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -30,7 +30,8 @@ export const WorkTree = Context.Reference<string | undefined>("holyagent/state/W
 
 /**
  * The id of the session a command runs in. A session that works in several work trees chose its
- * Intent in one of them, and its choice then holds in the others that made none.
+ * Intent in one of them, or found it chosen there, and that Intent then holds in the others that
+ * made no choice.
  */
 export const Session = Context.Reference<string | undefined>("holyagent/state/Session", {
   defaultValue: () => undefined,
@@ -175,6 +176,12 @@ export const readLocal = (directory: string) =>
       workTrees: workTrees?.workTrees ?? {},
     } satisfies Local
   })
+
+/** Keeps an Intent as the one a session works on; see {@link Session}. */
+export const keepSessionIntent = (directory: string, sessionId: string, intentId: string) =>
+  encodeJson(ActiveIntentFile, { intentId }).pipe(
+    Effect.flatMap((text) => commitFile(sessionIntentFile(directory, sessionId), text)),
+  )
 
 /**
  * What to change in the per-clone state; an absent field stays as it is. The Intent in use is set

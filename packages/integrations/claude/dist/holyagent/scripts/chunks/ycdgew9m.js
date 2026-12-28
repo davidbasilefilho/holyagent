@@ -90,7 +90,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./tk9d8ezk.js";
+} from "./p3z5mj9d.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
@@ -149,7 +149,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./wttet7yf.js";
+} from "./d2rvh0hk.js";
 import {
   SetupFailure,
   errorMessage,
@@ -188,7 +188,7 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./wps2q81h.js";
+} from "./025pfx6s.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
@@ -200,10 +200,10 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./ea87k925.js";
+} from "./74q56syx.js";
 import {
   reconcileSchedule2
-} from "./ykf7az8f.js";
+} from "./f856p07d.js";
 import"./f93s455w.js";
 import {
   telemetryDecided,
@@ -212,7 +212,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./xz20pvr0.js";
+} from "./fhqc8qds.js";
 import {
   shellLive
 } from "./pjkb4swh.js";
@@ -227,7 +227,7 @@ import {
 } from "./cqsywks3.js";
 import {
   version
-} from "./b22h60wr.js";
+} from "./fbzb3zv1.js";
 import {
   is,
   decodeUnknownEffect,
@@ -5801,7 +5801,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./rtwkvz2f.js"));
+var repository = () => promise(() => import("./a5vjmdda.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

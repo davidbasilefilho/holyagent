@@ -3,7 +3,8 @@ import { join } from "node:path"
 
 import { type DispatchedTask, inT3Thread } from "@holyagent/core/domain/t3.ts"
 import { saveReport } from "@holyagent/core/state/artifacts.ts"
-import { Effect, Option, Schema } from "effect"
+import { lastAgyAnswer } from "@holyagent/core/usage/agy-thread.ts"
+import { Effect, Schema } from "effect"
 
 import { AGY_T3_WORDS, t3Rules } from "../instructions/t3-code.ts"
 import { AGY_MESSAGE_BYTES } from "../setup/agy/instructions.ts"
@@ -189,23 +190,6 @@ export const AGY_TOOL_GATE: Command = agyHook(
     ),
 )
 
-const Step = Schema.fromJsonString(
-  Schema.Struct({
-    type: Schema.Literal("PLANNER_RESPONSE"),
-    content: Schema.String,
-    tool_calls: Schema.optionalKey(Schema.Array(Schema.Unknown)),
-  }),
-)
-
-/** The last message of a transcript of `agy`: the text of its last step that calls no tool. */
-const lastMessage = (transcript: string): string | undefined => {
-  for (const line of transcript.split("\n").toReversed()) {
-    const step = Option.getOrUndefined(Schema.decodeUnknownOption(Step)(line))
-    if (step !== undefined && (step.tool_calls ?? []).length === 0) return step.content
-  }
-  return undefined
-}
-
 /** The hook of the end of a turn, whose payload names the transcript and not the last message. */
 export const AGY_STOP: Command = agyHook(
   "agy-stop",
@@ -214,7 +198,7 @@ export const AGY_STOP: Command = agyHook(
     Effect.gen(function* () {
       const task = yield* threadTask(env)
       if (task === undefined || cwd === undefined || transcriptPath === undefined) return
-      const report = lastMessage(yield* Effect.tryPromise(() => readFile(transcriptPath, "utf8")))
+      const report = yield* lastAgyAnswer(transcriptPath)
       if (report !== undefined)
         yield* saveReport(task.folder ?? cwd, env, task.assignmentId, report)
     }).pipe(Effect.ignore, Effect.as({})),

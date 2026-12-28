@@ -96,6 +96,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "packages/core/src/state/settings.ts": { count: 1, reason: PARTIAL },
   "packages/core/src/state/t3-providers.ts": { count: 3, reason: HOST_FILE },
   "packages/core/src/state/unrecorded.ts": { count: 2, reason: HOST_FILE },
+  "packages/core/src/usage/agy-thread.ts": { count: 1, reason: HOST_FILE },
   "packages/core/src/usage/claude-agent.ts": { count: 3, reason: HOST_FILE },
   "packages/core/src/vcs/github.ts": { count: 3, reason: TOOL_OUTPUT },
   "packages/core/src/vcs/settings-notice.ts": { count: 1, reason: PARTIAL },
@@ -103,8 +104,8 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "packages/designbench-app/src/server/evaluations.ts": { count: 1, reason: CALLER },
   "packages/integrations/pi/src/extension.ts": { count: 1, reason: LEAF },
   "packages/runtime/src/cli/agy-session-hook.ts": {
-    count: 2,
-    reason: "reads a hook payload and a transcript, to which the host adds fields between versions",
+    count: 1,
+    reason: "reads a hook payload, to which the host adds fields between versions",
   },
   "packages/runtime/src/cli/args.ts": { count: 1, reason: CALLER },
   "packages/runtime/src/cli/cloud-children.ts": { count: 1, reason: LEAF },
