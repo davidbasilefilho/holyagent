@@ -28,7 +28,8 @@ export const artifactFile = (
     }),
   )
 
-const EVIDENCE_HEADING = /^\s*evidence:\s*$/im
+/** Whether a text has the `evidence:` block a brief asks its report to end with. */
+export const hasEvidence = (text: string): boolean => /^\s*evidence:\s*$/im.test(text)
 
 /**
  * Keeps the last message of a T3 Code thread as the report of the Assignment it works on, beside
@@ -40,6 +41,6 @@ export const saveReport = (cwd: string, env: Environment, id: string, text: stri
   Effect.gen(function* () {
     const { root, directory } = yield* resolveState(cwd, env, "peek", false)
     const path = yield* artifactFile(env, root, directory, "reports", id)
-    if (EVIDENCE_HEADING.test(text) || (yield* readText(path)) === undefined)
+    if (hasEvidence(text) || (yield* readText(path)) === undefined)
       yield* commitFile(path, `${text.trim()}\n`)
   })

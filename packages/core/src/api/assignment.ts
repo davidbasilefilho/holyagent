@@ -1,6 +1,6 @@
 import { readFile, realpath, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { basename, join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 
 import { Clock, Data, Effect, Schema } from "effect"
 
@@ -68,6 +68,7 @@ import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
 import { t3Providers } from "../state/t3-providers.ts"
 import { isWorkTreeTop, operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
+import { agyThreadReport } from "../usage/agy-thread.ts"
 import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { councilFor } from "./council.ts"
@@ -437,12 +438,21 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               ? undefined
               : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir()))))
           const asked = "workTree" in request ? request.workTree : undefined
-          const workTree = yield* requestedWorkTree(
-            context,
-            root,
-            asked ??
-              ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined),
-          )
+          const given =
+            asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined)
+          const workTree = yield* requestedWorkTree(context, root, given)
+          // T3 Code can make a work tree for the thread, after this brief is written. Those there
+          // are now tell it from the folder of the thread that opened it.
+          const known =
+            inThread && given === undefined
+              ? yield* operationalWorktrees(root, context.env).pipe(
+                  // The state worktree is no place to work, and no thread starts there.
+                  Effect.map((paths) =>
+                    paths.filter((path) => path === root || path !== dirname(directory)),
+                  ),
+                  Effect.orElseSucceed(() => undefined),
+                )
+              : undefined
           const branch = yield* workTreeBranch(workTree, context.env)
           const result = yield* update((snapshot) =>
             Effect.gen(function* () {
@@ -555,7 +565,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 launchHost,
                 firstPass,
                 yield* servedGoal(project, started.assignment),
-                { root: workTree, branch },
+                { root: workTree, branch, known },
                 // The method files name the tools of the host they are written for.
                 launchHost === context.host ? context.methods : undefined,
                 (yield* findIntent(project, started.assignment.intentId)).requirements,
@@ -575,7 +585,11 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               return {
                 ...started,
                 briefPath: path,
-                workTree: { root: workTree, ...(branch === undefined ? {} : { branch }) },
+                workTree: {
+                  root: workTree,
+                  ...(branch === undefined ? {} : { branch }),
+                  threadsOwn: known !== undefined,
+                },
                 prompt: [prompt, inThread ? recordsLine(root) : undefined, rules]
                   .filter((line) => line !== undefined)
                   .join("\n"),
@@ -789,9 +803,10 @@ const spentBy = (context: Context, found: Assignment) =>
 
 /**
  * The final report of the Assignment's agent, so the root never copies it: from the agent's
- * transcript, or from the file a T3 Code thread saved it to (see `saveReport`). A success needs one
- * and is refused with the reason when there is none; any other outcome takes the report when it is
- * there and none when it is not, since a stopped or errored agent often has nothing to return.
+ * transcript, or from the file a T3 Code thread saved it to (see `saveReport`), else from the
+ * transcript of a thread on `agy`. A success needs one and is refused with the reason when there is
+ * none; any other outcome takes the report when it is there and none when it is not, since a
+ * stopped or errored agent often has nothing to return.
  */
 const agentsReport = (context: Context, id: string, required: boolean) =>
   withState(context, "assignment.show", "ifPresent", ({ root, directory, read }) =>
@@ -811,6 +826,9 @@ const agentsReport = (context: Context, id: string, required: boolean) =>
       if (isT3Child(agentId))
         return (
           (yield* readText(yield* artifactFile(context.env, root, directory, "reports", id))) ??
+          (found.specialist?.host === "agy"
+            ? yield* agyThreadReport(context.env, id, found.specialist.startedAt)
+            : undefined) ??
           (yield* refuse(
             "its T3 Code thread has saved none (it has not finished, or it runs without HolyAgent's hooks, as Codex does; task_status gives its last message)",
           ))
