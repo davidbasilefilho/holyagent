@@ -253,24 +253,20 @@ export const recordRun = (context: RunContext): Effect.Effect<void> => {
     context.command === REGISTER_COMMAND
   )
     return Effect.void
-  // A directory that opted in (see `localTelemetryFolder`) keeps its runs to itself: no account
-  // folder, user setting, remote, sync or background job is looked at, so the run can neither mix
-  // into the account's records nor start anything that sends them. Only the environment's `off`
-  // above still stops it.
-  const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env)
-  if (local !== undefined)
-    return ensureMachineId(local).pipe(
-      Effect.flatMap((machine) => write(context, local, machine)),
-      Effect.ignore,
-    )
   const script = context.script ?? mainScript()
   const folder = telemetryFolder(context.harness, context.env, script)
   if (existsSync(join(folder, OFF_FILE))) return Effect.void
   // One read of the user config gives both settings.
   return telemetryFlags(context.env, context.harness).pipe(
-    Effect.flatMap(({ enable, autosync }) =>
-      enable ? append(context, folder, script, autosync) : Effect.void,
-    ),
+    Effect.flatMap(({ enable, autosync }) => {
+      // Off means off everywhere: a repository can carry the folder that opts a directory in, and it
+      // must not record for a person who turned recording off.
+      if (!enable) return Effect.void
+      const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env)
+      return local === undefined
+        ? append(context, folder, script, autosync)
+        : appendLocal(context, local)
+    }),
   )
 }
 
@@ -407,6 +403,17 @@ const write = (
     Effect.as({ directory, line: line.trimEnd() }),
   )
 }
+
+/**
+ * Appends the record of a run whose directory opted in (see `localTelemetryFolder`) to the
+ * directory's own folder. Nothing of the account is written and no sync or background job starts,
+ * so the run can neither mix into the account's records nor start anything that sends them.
+ */
+const appendLocal = (context: RunContext, folder: string): Effect.Effect<void> =>
+  ensureMachineId(folder).pipe(
+    Effect.flatMap((machine) => write(context, folder, machine)),
+    Effect.ignore,
+  )
 
 const append = (
   context: RunContext,
