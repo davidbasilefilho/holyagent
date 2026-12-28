@@ -1,6 +1,6 @@
 ## Skills
 
-Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it; each holds rules that matter only then, and a skill never outranks the user. <!-- O8, O16 -->
+Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it; each holds rules that matter only then, and a skill never outranks the user. What the user means decides it, in any words or language; a phrase quoted in a description is an example. <!-- O8, O16 -->
 
 Read the matching HolyAgent skill file, keep its rules for the rest of that work, and read each when several apply. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
 

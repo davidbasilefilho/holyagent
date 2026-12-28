@@ -1,6 +1,6 @@
 Load skills proactively by their descriptions, because each holds rules that matter only in its situation.
 
-When a situation a skill's description names arises, load that skill by name before acting on that part of the work, without waiting for the user to name it, and keep its rules for the rest of that work. When several situations apply, load each. When you know a skill applies to a specialist's work, name it in that specialist's brief; specialists also load a skill themselves when their Assignment enters its situation. User and third-party skills remain available.
+When a situation a skill's description names arises, load that skill by name before acting on that part of the work, without waiting for the user to name it, and keep its rules for the rest of that work. When several situations apply, load each. What the user means decides it, in any words or language; a phrase quoted in a description is an example. When you know a skill applies to a specialist's work, name it in that specialist's brief; specialists also load a skill themselves when their Assignment enters its situation. User and third-party skills remain available.
 
 State whether HolyAgent setup is complete only from the output of `holyagent doctor` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (`holyagent doctor --fix`, a cloud session included). Never infer completeness from a silent SessionStart.
 
