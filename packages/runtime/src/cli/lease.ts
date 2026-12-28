@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path"
 
 import { heavySlots } from "@holyagent/core/domain/budget.ts"
 import { withCeiling } from "@holyagent/core/lease/ceiling.ts"
+import { conversationOf } from "@holyagent/core/lease/conversation.ts"
 import { graphicsCards } from "@holyagent/core/lease/graphics.ts"
 import {
   cancelTurn,
@@ -144,11 +145,12 @@ const shortened = (command: string) => {
   return line.length > 120 ? `${line.slice(0, 119)}…` : line
 }
 
-/** What the job says of itself beyond its command: a measurement, the graphics card, its length. */
+/** What the job says of itself beyond its command: a measurement, the card, the disk, its length. */
 const traits = (job: HeavyJob) => ({
   ...(job.first ? { first: true } : {}),
   ...(job.measure === true ? { measuring: true } : {}),
   ...(job.card === true ? { graphicsCard: true } : {}),
+  ...(job.disk === true ? { disk: true } : {}),
   ...(job.minutes === undefined
     ? {}
     : {
@@ -246,6 +248,7 @@ const JOB_FLAGS = {
   first: { kind: "switch" },
   measure: { kind: "switch" },
   card: { kind: "switch" },
+  disk: { kind: "switch" },
   minutes: { kind: "one" },
 } as const
 
@@ -273,11 +276,18 @@ const splitCommand = (args: ReadonlyArray<string>) => {
   return { own: args.slice(0, at), argv: args.slice(args[at] === "--" ? at + 1 : at) }
 }
 
+/**
+ * An install of dependencies, which writes tens of thousands of files: several at once keep the
+ * disk busy enough to slow the whole machine, and few callers would think of `--disk` for one.
+ */
+const INSTALL =
+  /(?:^|[\s/])(?:npm|pnpm|yarn|bun|deno|vp|pip3?|uv|cargo|composer|bundle|poetry)\s+(?:pip\s+)?(?:i|ci|install|add|sync|fetch)(?:\s|$)/
+
 /** A command shorter than this is not worth remembering for whoever waits. */
 const RECORDED_FROM_MINUTES = 0.1
 
 const RUN_USAGE =
-  "lease run [--measure] [--card] [--minutes <n>] [--first] -- <command> [arguments…]"
+  "lease run [--measure] [--card] [--disk] [--minutes <n>] [--first] -- <command> [arguments…]"
 
 const leaseRun: Command = {
   path: ["lease", "run"],
@@ -286,11 +296,13 @@ const leaseRun: Command = {
     "Run heavy work (a full test suite, a build, a job on the graphics card) under the machine's heavy-check lease and return its exit code",
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
-    "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "waits for a free slot without polling and says why it waits, what holds the slots and since when; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "the line, whatever session or repository a job is from: what the person ordered with `lease order`, then --first, then the longest wait against the time the job takes, so a short job passes a long one and a long one still gets its turn; a wait counts four times for the repository or session the person wrote to last (known in Claude Code only). What runs is left to finish",
     "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
     "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
+    "--disk is for work that mostly writes to the disk, such as a large download or copy: one such job runs at a time. An install of dependencies (`bun install`, `npm ci` and the like) counts as one by itself. While things wait on the disk half of the time or more, nothing starts beside what runs (only Linux says so)",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
-    "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
+    "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
     "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
@@ -335,6 +347,7 @@ const leaseRun: Command = {
       const inside =
         held !== "" && dirname(resolve(held)) === resolve(directory) && (yield* isLiveLease(held))
       const named = { command: shortened(argv.join(" ")), folder: call.cwd }
+      const from = yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID)
       const last = said ?? (inside ? undefined : yield* lastDuration(directory, named))
       const timed = (lease: Lease, group: Group) =>
         Effect.gen(function* () {
@@ -353,8 +366,10 @@ const leaseRun: Command = {
               first,
               job: {
                 ...named,
+                from,
                 ...(switches.has("measure") ? { measure: true } : {}),
                 ...(switches.has("card") ? { card: true } : {}),
+                ...(switches.has("disk") || INSTALL.test(named.command) ? { disk: true } : {}),
                 ...(last === undefined ? {} : { minutes: last }),
                 ...(last === undefined || said !== undefined ? {} : { asLastTime: true }),
               },
@@ -433,6 +448,7 @@ const leaseReserve: Command = {
       const id = yield* reserveTurn(directory, {
         command: "",
         folder: call.cwd,
+        from: yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID),
         first: flags.first === true,
         ...(flags.measure === true ? { measure: true } : {}),
         ...(flags.card === true ? { card: true } : {}),
