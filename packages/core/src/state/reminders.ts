@@ -17,13 +17,18 @@ import { ensureLocalDirectory } from "./local.ts"
 // state lock by the command that changed the work; the hook writes only the other two files.
 
 /** The environment variables that carry the id of the session a command runs in, in order. */
-const SESSION_VARIABLES: ReadonlyArray<string> = ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"]
+const SESSION_VARIABLES: ReadonlyArray<string> = [
+  "CLAUDE_CODE_SESSION_ID",
+  "PI_SESSION_ID",
+  "CODEX_THREAD_ID",
+  "ANTIGRAVITY_CONVERSATION_ID",
+]
 
 /**
  * The id of the session a command runs in: `CLAUDE_CODE_SESSION_ID`, which Claude Code sets in
  * every Bash tool process and hook to the `session_id` of the hook payloads, else `PI_SESSION_ID`,
- * which Pi's bash tool sets to the session id its extensions see. Undefined when neither holds a
- * usable id.
+ * which Pi's bash tool sets to the session id its extensions see, else the id Codex or `agy` sets
+ * in the shells of a conversation. Undefined when none holds a usable id.
  */
 export const sessionOf = (
   env: Readonly<Record<string, string | undefined>>,

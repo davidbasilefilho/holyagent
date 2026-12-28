@@ -118,6 +118,7 @@ import {
   readStateMode,
   readStateBranch,
   saveReport,
+  lastAgyAnswer,
   recordThreadTask,
   readThreadTask,
   sessionOf,
@@ -200,7 +201,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/cqyxd28n.js";
+} from "./chunks/vxrhqbfq.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -1496,25 +1497,11 @@ var AGY_TOOL_GATE = agyHook("agy-tool-gate", "PreToolUse of the Antigravity CLI:
   const reason = reasons.find((text) => text !== undefined);
   return reason === undefined ? {} : { decision: "deny", reason };
 })));
-var Step = fromJsonString(Struct({
-  type: Literal("PLANNER_RESPONSE"),
-  content: String2,
-  tool_calls: optionalKey(ArraySchema(Unknown))
-}));
-var lastMessage = (transcript) => {
-  for (const line of transcript.split(`
-`).toReversed()) {
-    const step = getOrUndefined(decodeUnknownOption(Step)(line));
-    if (step !== undefined && (step.tool_calls ?? []).length === 0)
-      return step.content;
-  }
-  return;
-};
 var AGY_STOP = agyHook("agy-stop", "Stop of the Antigravity CLI: in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads", (env, { cwd, transcriptPath }) => gen(function* () {
   const task = yield* threadTask(env);
   if (task === undefined || cwd === undefined || transcriptPath === undefined)
     return;
-  const report = lastMessage(yield* tryPromise(() => readFile(transcriptPath, "utf8")));
+  const report = yield* lastAgyAnswer(transcriptPath);
   if (report !== undefined)
     yield* saveReport(task.folder ?? cwd, env, task.assignmentId, report);
 }).pipe(ignore, as({})));
@@ -1945,7 +1932,7 @@ var coreCommand = (name) => (call) => gen(function* () {
           ...asked === undefined ? {} : { workTree: asked }
         };
         const started = yield* dispatch(context, input);
-        const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`;
+        const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}${started.workTree.threadsOwn ? ", or the one T3 Code makes for the thread" : ""}`;
         const directive = present({
           tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
           agent: started.agent,
@@ -2924,7 +2911,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/n5w5sscv.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/jcvx4hkw.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({

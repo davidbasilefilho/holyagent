@@ -199,6 +199,45 @@ test("an Assignment dispatched to another provider runs as its specialist on agy
   expect(await cli("assignment", "show", id, "--full")).toContain("src/a.ts line 1")
 }, 60_000)
 
+test("the report of an agy thread without HolyAgent's hooks is read from its transcript", async () => {
+  const { cli, dispatch, launched } = await threads()
+  const { id, prompt } = await dispatch("--provider", "agy")
+  await launched(prompt, { model: "gemini-helium" })
+  const brain = join(folder, ".t3/userdata/providers/antigravity", "a".repeat(64))
+  const write = (conversation: string, file: string, steps: ReadonlyArray<object>) =>
+    Bun.write(
+      join(brain, "antigravity-acp/brain", conversation, ".system_generated/logs", file),
+      steps.map((step, step_index) => JSON.stringify({ step_index, ...step })).join("\n"),
+    )
+  const opened = (task: string, ms = 0) => ({
+    type: "USER_INPUT",
+    content: `<USER_REQUEST>\n${received(task)}\n</USER_REQUEST>`,
+    created_at: new Date(Date.now() + ms).toISOString(),
+  })
+  const said = (content: string, more: object = {}) => ({
+    type: "PLANNER_RESPONSE",
+    content,
+    ...more,
+  })
+  const close = () =>
+    cli("assignment", "close", id, "--outcome=success", "--accept=It is there", "--from-agent")
+
+  // Neither an earlier run of the Assignment nor another one's thread is this thread.
+  await write("earlier", "transcript.jsonl", [opened(prompt, -3_600_000), said(REPORT)])
+  const other = prompt.replaceAll(id, "assignment-other")
+  await write("other", "transcript.jsonl", [opened(other), said(REPORT)])
+  const looking = said("Looking.", { tool_calls: [{ name: "read_file" }] })
+  await write("own", "transcript.jsonl", [opened(prompt), said("I start."), looking])
+  expect(await close()).toContain("--from-agent cannot read the report")
+
+  const long = REPORT.replace("result: read it", `result: ${"read it ".repeat(2000)}`)
+  const cut = said("result: read it <truncated 16000 bytes>", { truncated_fields: ["content"] })
+  await write("own", "transcript.jsonl", [opened(prompt), looking, cut])
+  await write("own", "transcript_full.jsonl", [opened(prompt), looking, said(long)])
+  await close()
+  expect(await cli("assignment", "show", id, "--full")).toContain("src/a.ts line 1")
+}, 60_000)
+
 /** T3 Code's cache of one provider with the given windows. */
 const cachedWindows = async (
   driver: string,
