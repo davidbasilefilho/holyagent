@@ -1,0 +1,21 @@
+{
+  "id": "1.5.0-2902dd65bdf6",
+  "bun": "9749a871ac9f4fec0bc51eea60116890314e5e37",
+  "systems": {
+    "darwin-arm64": {
+      "url": "https://github.com/davidbasilefilho/holyagent/releases/download/holyagent-aot-1.5.0-2902dd65bdf6/darwin-arm64.aot.gz",
+      "sha256": "3c59385b9bd8dc4635d39955a69f4d0e9e77a7990e56a96dd0306dbb9a600470",
+      "size": 24772988
+    },
+    "linux-x64": {
+      "url": "https://github.com/davidbasilefilho/holyagent/releases/download/holyagent-aot-1.5.0-2902dd65bdf6/linux-x64.aot.gz",
+      "sha256": "ee9d4dd9457208d35b542eb440f86399e14e870233dbf0e6b93d175eada86c1e",
+      "size": 23363961
+    },
+    "win32-x64": {
+      "url": "https://github.com/davidbasilefilho/holyagent/releases/download/holyagent-aot-1.5.0-2902dd65bdf6/win32-x64.aot.gz",
+      "sha256": "0922eeedc888bdffc7fe70bee1f2baaefd127ad38d344f8b044f484ed81c9873",
+      "size": 23150969
+    }
+  }
+}
