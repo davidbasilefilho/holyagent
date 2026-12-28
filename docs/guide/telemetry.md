@@ -231,9 +231,9 @@ mkdir .holyagent-telemetry
 
 Every run in that directory or below it then records there and nowhere else. The nearest such folder wins. It must be a real folder, not a link. For a hook, the project folder (`CLAUDE_PROJECT_DIR`) counts too, since the agent may have moved.
 
-- The notes have the same format, but a machine id of their own. Your account's folder, id and config are not read or written.
+- The notes have the same format, but a machine id of their own. Nothing is written to your account's folder, id or config.
 - There is no Git repository, no remote and no sync. If the directory is in a repository, committing the notes is up to you.
-- The folder replaces `telemetry.enable` for that directory. `HOLYAGENT_TELEMETRY=off` still stops it.
+- It says only where the notes go. When you turned recording off, nothing is recorded there either.
 - Only the folder does this, never a setting in a project file. A repository that has the folder committed records into your checkout, where only you can read it.
 - `holyagent-cli telemetry` and its report do not show these notes. Read them as JSON lines, or with `loadRecords` in `packages/runtime/src/telemetry/load.ts`.
 

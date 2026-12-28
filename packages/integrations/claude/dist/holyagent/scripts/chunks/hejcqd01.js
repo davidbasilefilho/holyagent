@@ -465,14 +465,16 @@ var syncSoon = (folder, context, script) => claimStart(join4(folder, SYNCED_FILE
 var recordRun = (context) => {
   if (optedOut(context.env) || context.command === SCHEDULED_COMMAND || context.command === REGISTER_COMMAND)
     return void_;
-  const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env);
-  if (local !== undefined)
-    return ensureMachineId2(local).pipe(flatMap((machine) => write(context, local, machine)), ignore);
   const script = context.script ?? mainScript();
   const folder = telemetryFolder(context.harness, context.env, script);
   if (existsSync3(join4(folder, OFF_FILE)))
     return void_;
-  return telemetryFlags2(context.env, context.harness).pipe(flatMap(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_));
+  return telemetryFlags2(context.env, context.harness).pipe(flatMap(({ enable, autosync }) => {
+    if (!enable)
+      return void_;
+    const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env);
+    return local === undefined ? append(context, folder, script, autosync) : appendLocal(context, local);
+  }));
 };
 var ADOPT_COMMAND = "telemetry remote";
 var ADOPTING_FILE = "adopting";
@@ -536,6 +538,7 @@ var write = (context, folder, machine) => {
     appendFileSync(file, line);
   })), as({ directory, line: line.trimEnd() }));
 };
+var appendLocal = (context, folder) => ensureMachineId2(folder).pipe(flatMap((machine) => write(context, folder, machine)), ignore);
 var append = (context, folder, script, autosync) => ensureMachineId2(folder, sharedMachineFile2(context.env), claudeMachineId2(context.env)).pipe(flatMap((machine) => write(context, folder, machine)), tap(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen(registerSoon(context, script))) : void_), flatMap(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_), ignore);
 var Sent = Struct({ at: String2, command: String2 });
 var decodeLine = decodeUnknownOption(fromJsonString(Sent));
