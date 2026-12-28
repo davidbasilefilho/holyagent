@@ -168,6 +168,7 @@ describe("heavy-check lease", () => {
     command: string,
     traits: Partial<Pick<HeavyJob, "measure" | "card">> = {},
     folder = "/work/demo",
+    slots = 4,
   ) => {
     const { promise, resolve } = Promise.withResolvers<void>()
     const done = run(
@@ -178,7 +179,7 @@ describe("heavy-check lease", () => {
             log.push(`${command} starts`)
             return promise.then(() => void log.push(`${command} ends`))
           }),
-        { slots: () => 4, job: { command, folder, ...traits } },
+        { slots: () => slots, job: { command, folder, ...traits } },
       ),
     )
     return {
@@ -233,6 +234,23 @@ describe("heavy-check lease", () => {
     await settled()
     expect(log.at(-1)).toBe("render starts")
     await Promise.all([render.finish(), build.finish()])
+  })
+
+  test("the graphics card needs no slot of the processor, whichever comes first", async () => {
+    for (const card of [true, false]) {
+      const log: Array<string> = []
+      const one = (command: string, traits = {}) => job(log, command, traits, "/work/demo", 1)
+      const running = one("first", { card })
+      await settled()
+      const beside = one("beside", { card: !card })
+      await settled()
+      expect(log).toEqual(["first starts", "beside starts"])
+      // Each still counts for the next of its own kind.
+      const next = [one("train", { card: true }), one("build")]
+      await settled()
+      expect(log).toHaveLength(2)
+      await Promise.all([running, beside, ...next].map((each) => each.finish()))
+    }
   })
 
   test("a reserved turn holds its place for the folder that prepares the work, until its time ends", async () => {

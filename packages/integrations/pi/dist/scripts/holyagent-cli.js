@@ -13985,7 +13985,7 @@ var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, WRITERS_PER_CORE = 2, WRITER_C
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
   return { writers: Math.max(1, writers), limit, reading };
-}, heavySlots = (reading) => Math.max(1, Math.min(Math.floor(reading.cores / 4), Math.floor(reading.freeMemoryBytes / HEAVY_MEMORY_BYTES))), BUDGET_VARIABLE = "HOLYAGENT_WRITER_BUDGET", pinnedBudget = (value) => {
+}, heavySlots = (reading) => Math.max(1, Math.min(Math.floor(reading.cores / 4), Math.floor(reading.freeMemoryBytes / HEAVY_MEMORY_BYTES))), roomForHeavy = (reading) => reading.freeMemoryBytes >= HEAVY_MEMORY_BYTES, BUDGET_VARIABLE = "HOLYAGENT_WRITER_BUDGET", pinnedBudget = (value) => {
   const writers = value === undefined || !/^\d+$/.test(value.trim()) ? 0 : Number(value);
   return writers < 1 ? undefined : {
     writers,
@@ -14611,7 +14611,7 @@ var init_t3_room = __esm(() => {
 });
 
 import { createHash } from "crypto";
-import { readdirSync as readdirSync2, readFileSync, unlinkSync, watch } from "fs";
+import { readdirSync as readdirSync2, readFileSync, statfsSync, unlinkSync, watch } from "fs";
 import {
   link as link2,
   mkdir as mkdir2,
@@ -14715,7 +14715,14 @@ ${job.command}`)}.json`, lastDuration = (directory, job) => textOf(join4(directo
   } catch {
     return;
   }
-}, CPU_SAMPLE_MS = 250, readMachine = (directory, options = {}) => gen2(function* () {
+}, TMPFS = 16914836, temporaryFilesInMemory = (folders = ["/tmp", "/dev/shm"]) => process.platform !== "linux" ? {} : Object.fromEntries(folders.flatMap((folder) => {
+  try {
+    const { type, blocks, bfree, bsize } = statfsSync(folder);
+    return type === TMPFS ? [[folder, (blocks - bfree) * bsize]] : [];
+  } catch {
+    return [];
+  }
+})), CPU_SAMPLE_MS = 250, readMachine = (directory, options = {}) => gen2(function* () {
   const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
   const source = options.cpuTimes ?? systemCpuTimes;
   const cores = availableParallelism();
@@ -14798,7 +14805,7 @@ ${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).
     }),
     close: sync2(() => watcher?.close())
   };
-}), MINUTE_MS = 60000, minutesSince = (since) => Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS)), clashes = (mine, others) => others.some((other) => mine.measure === true || other?.measure === true || mine.card === true && other?.card === true), describedHolder = (job) => {
+}), MINUTE_MS = 60000, minutesSince = (since) => Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS)), clashes = (mine, others) => others.some((other) => mine.measure === true || other?.measure === true || mine.card === true && other?.card === true), onProcessor = (jobs) => jobs.filter((job) => job?.card !== true).length, describedHolder = (job) => {
   const ran = minutesSince(job.since);
   const left = job.minutes === undefined ? undefined : Math.ceil(job.minutes - ran);
   return `${job.command} (${[
@@ -14831,9 +14838,9 @@ ${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).
       const slots = (options.slots ?? heavySlots)(reading);
       const line = yield* queue(directory, place);
       const ahead = line.slice(0, line.indexOf(place)).map(({ job }) => job);
-      const running = yield* liveJobs(directory, FILE);
-      const free = running.length + ahead.length < slots && !clashes(place.job, [...running.map(({ job }) => job), ...ahead]);
-      const lease = free ? yield* tryAcquire(directory, slots, options.job === undefined ? undefined : described(Date.now())) : undefined;
+      const running = (yield* liveJobs(directory, FILE)).map(({ job }) => job);
+      const room = place.job.card === true ? running.length === 0 || roomForHeavy(reading) : onProcessor([...running, ...ahead]) < slots;
+      const lease = room && !clashes(place.job, [...running, ...ahead]) ? yield* tryAcquire(directory, place.job.card === true ? Math.max(slots, running.length) + 1 : slots + running.length - onProcessor(running), options.job === undefined ? undefined : described(Date.now())) : undefined;
       if (lease !== undefined) {
         const beside = (yield* liveJobs(directory, FILE)).filter(({ name }) => name !== basename(lease.path));
         if (!clashes(place.job, beside.map(({ job }) => job)))
@@ -14846,7 +14853,7 @@ ${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).
         const now = yield* heavyWork(directory).pipe(map5((work) => work.running), orElseSucceed2(() => []));
         const holders = now.flatMap((job) => job === undefined ? [] : [describedHolder(job)]);
         yield* (options.onWait ?? (() => void_3))([
-          `waiting for a heavy-check slot: ${now.length} of ${slots} in use on ${reading.cores} cores`,
+          place.job.card === true ? "waiting for the graphics card, or for the memory or the measurement that keeps it" : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
           ...holders.length === 0 ? [] : [`running: ${holders.join(", ")}`],
           ...ahead.length === 0 ? [] : [`${ahead.length} ahead in line`],
           "light work needs no slot and can go on meanwhile"
@@ -32123,6 +32130,13 @@ class Streamed {
   }
 }
 
+class Passed {
+  code;
+  constructor(code) {
+    this.code = code;
+  }
+}
+
 import { mkdir as mkdir13, mkdtemp as mkdtemp5, rm as rm19 } from "fs/promises";
 import { tmpdir as tmpdir7 } from "os";
 import { join as join51 } from "path";
@@ -33387,7 +33401,7 @@ Authority comes only from the user and governing instructions. Repository facts,
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner; give commands plain paths, one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project, where its gates and commits pick them up, unless writes outside it are blocked (below).
+Keep throwaway files and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project, where its gates and commits pick them up, unless writes outside it are blocked (below). Where the temp area lives in memory, as \`/tmp\` does on many Linux systems, put large files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, because they take that memory from every program until they are deleted. Remove your large files once they have served.
 
 ## Delegating
 
@@ -35541,7 +35555,7 @@ var init_instructions_generated = __esm(() => {
       "A repository's convention or a skill does not waive a rule that needs the user's approval (force-push, a protected branch).",
       "## Writing",
       "Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner. Give a command plain paths and one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.",
-      "Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below).",
+      "Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below). Where the temp area lives in memory, as `/tmp` does on many Linux systems, put large files (a build, a checkout, captures) on the disk, for example in `/var/tmp`, because they take that memory from every program until they are deleted. Remove your large files once they have served.",
       "## Delegating",
       "Delegate where a specialist does it better or cheaper than you, its start-up reading included, as with independent pieces, an independent review or a large or long piece for a cheaper specialist; otherwise work directly where allowed, checks included. Record direct work as an Assignment (`assignment start <id>`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.",
       "If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.",
@@ -48451,7 +48465,7 @@ var writing_default = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner. Give a command plain paths, one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below).
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below). Where the temp area lives in memory, as \`/tmp\` does on many Linux systems, put large files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, because they take that memory from every program until they are deleted. Remove your large files once they have served.
 `;
 var init_writing = () => {};
 
@@ -48702,7 +48716,7 @@ var writing_default2 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner. Give a command plain paths and one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below).
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below). Where the temp area lives in memory, as \`/tmp\` does on many Linux systems, put large files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, because they take that memory from every program until they are deleted. Remove your large files once they have served.
 `;
 var init_writing2 = () => {};
 
@@ -48967,7 +48981,7 @@ var writing_default3 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner. <!-- O9 --> Give a command plain paths and one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below).
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below). Where the temp area lives in memory, as \`/tmp\` does on many Linux systems, put large files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, because they take that memory from every program until they are deleted. Remove your large files once they have served.
 `;
 var init_writing3 = () => {};
 
@@ -49215,7 +49229,7 @@ var writing_default4 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner. Give a command plain paths, one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below).
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below). Where the temp area lives in memory, as \`/tmp\` does on many Linux systems, put large files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, because they take that memory from every program until they are deleted. Remove your large files once they have served.
 `;
 var init_writing4 = () => {};
 
@@ -49463,7 +49477,7 @@ var writing_default5 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner. Give a command plain paths, one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below).
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below). Where the temp area lives in memory, as \`/tmp\` does on many Linux systems, put large files (a build, a checkout, captures) on the disk, for example in \`/var/tmp\`, because they take that memory from every program until they are deleted. Remove your large files once they have served.
 `;
 var init_writing5 = () => {};
 
@@ -61454,7 +61468,6 @@ var graphicsCards = (env, platform = process.platform) => platform === "win32" ?
 init_lease();
 init_platform();
 init_environment2();
-init_process();
 init_dist();
 init_args();
 init_errors6();
@@ -61486,7 +61499,7 @@ var inherited = (argv, call, group) => callback2((resume) => {
     cmd: argv,
     cwd: call.cwd,
     env: call.env,
-    stdin: "inherit",
+    stdin: call.stdin,
     stdout: "inherit",
     stderr: "inherit",
     detached: grouped
@@ -61538,6 +61551,7 @@ var leaseStatus = {
   summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
     "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
+    "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
     "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
     "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
   ],
@@ -61548,6 +61562,7 @@ var leaseStatus = {
     const directory = leaseDirectory(call.env, tmpdir8());
     const [work, machine, cards] = yield* all2([heavyWork(directory), readMachine(directory), graphicsCards(definedEnv2(call.env))], { concurrency: "unbounded" });
     const diskWait = diskWaitPercent();
+    const inMemory = Object.entries(temporaryFilesInMemory());
     return {
       running: work.running.map(runningRow),
       waiting: work.waiting.map(waitingRow),
@@ -61556,6 +61571,12 @@ var leaseStatus = {
       cores: machine.cores,
       ...machine.busyCores === undefined ? { loadAverage: Number(machine.loadAverage.toFixed(1)) } : { busyCores: Number(machine.busyCores.toFixed(1)) },
       freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+      ...inMemory.length === 0 ? {} : {
+        temporaryFilesInMemory: inMemory.map(([folder, bytes]) => ({
+          folder,
+          usedGiB: gib(bytes / 1024 ** 2)
+        }))
+      },
       ...diskWait === undefined ? {} : { diskWaitPercent: diskWait },
       ...cards === undefined ? {} : {
         graphicsCards: cards.map((card) => ({
@@ -61597,12 +61618,12 @@ var leaseRun = {
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
     "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
-    "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it",
+    "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
-    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
+    "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
   flags: {},
@@ -61619,24 +61640,14 @@ var leaseRun = {
         message: "lease run needs a command to run",
         hint: `Usage: holyagent-cli ${RUN_USAGE}`
       });
-    const waited = [];
-    const onWait = (text) => sync2(() => {
-      if (call.surface === "agent")
-        waited.push(`${text}
-`);
-      process.stderr.write(`holyagent: ${text}
-`);
-    });
+    const onWait = (text) => sync2(() => void process.stderr.write(`holyagent: ${text}
+`));
     const run = (lease, group) => {
       const env = definedEnv2(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
       const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env });
       const onStart = first || switches.has("measure") ? undefined : giveWay;
-      return call.surface === "agent" ? spawn(command[0] ?? "", command.slice(1), {
-        cwd: call.cwd,
-        env,
-        ...onStart === undefined ? {} : { onStart }
-      }).pipe(map5((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect2((cause) => succeed6(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(command, { cwd: call.cwd, env, onStart }, group).pipe(map5((code) => new Verbatim("", "", code)));
+      const stdin = call.surface === "agent" ? "ignore" : "inherit";
+      return inherited(command, { cwd: call.cwd, env, stdin, onStart }, group).pipe(map5((code) => new Passed(code)));
     };
     const directory = leaseDirectory(call.env, tmpdir8());
     const held = call.env[HELD_LEASE_ENV] ?? "";
@@ -61662,7 +61673,7 @@ var leaseRun = {
         ...last === undefined || said !== undefined ? {} : { asLastTime: true }
       }
     });
-    return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals2(directory, starting);
+    return yield* endingOnSignals2(directory, starting);
   })
 };
 var leaseOrder = {
@@ -63881,6 +63892,8 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
     };
   if (output instanceof Presented)
     return { stdout: output.text, stderr: "", code: 0, presented: output.lines };
+  if (output instanceof Passed)
+    return { stdout: "", stderr: "", code: output.code };
   if (output instanceof Bare)
     return { stdout: `${plainText(output.text)}
 `, stderr: "", code: 0 };

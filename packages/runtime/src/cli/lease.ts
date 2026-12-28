@@ -21,17 +21,17 @@ import {
   releaseOwnLeasesSync,
   reserveTurn,
   signalGroup,
+  temporaryFilesInMemory,
   type WaitingJob,
   withLease,
 } from "@holyagent/core/lease/lease.ts"
 import { spawnProcess } from "@holyagent/core/platform/index.ts"
 import { definedEnv } from "@holyagent/core/setup/environment.ts"
-import { spawn } from "@holyagent/core/state/process.ts"
 import { Effect } from "effect"
 
 import { readFlags } from "./args.ts"
 import { Usage } from "./errors.ts"
-import { type Command, Verbatim } from "./types.ts"
+import { type Command, Passed } from "./types.ts"
 
 /**
  * The signals that end this process while the command runs; the command, everything it started and
@@ -93,13 +93,19 @@ const endingOnSignals = <A, E, R>(
 export const HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD"
 
 /**
- * Runs the command with this process's terminal; the exit code is the command's. Where the system
- * has process groups the command leads its own, so that a signal reaches what it started too and
- * not the command alone. The command's group is handed to `group`, which stops it on a signal.
+ * Runs the command with this process's output; the exit code is the command's. Where the system has
+ * process groups the command leads its own, so that a signal reaches what it started too and not
+ * the command alone. The command's group is handed to `group`, which stops it on a signal.
  */
 const inherited = (
   argv: ReadonlyArray<string>,
-  call: { cwd: string; env: Record<string, string>; onStart: ((pid: number) => void) | undefined },
+  call: {
+    cwd: string
+    env: Record<string, string>
+    /** An agent's open pipe is ignored, since a command that reads it would never end. */
+    stdin: "inherit" | "ignore"
+    onStart: ((pid: number) => void) | undefined
+  },
   group: Group,
 ) =>
   Effect.callback<number>((resume) => {
@@ -108,7 +114,7 @@ const inherited = (
       cmd: argv,
       cwd: call.cwd,
       env: call.env,
-      stdin: "inherit",
+      stdin: call.stdin,
       stdout: "inherit",
       stderr: "inherit",
       detached: grouped,
@@ -180,6 +186,7 @@ const leaseStatus: Command = {
     "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
     "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
+    "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
     "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
     "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card",
   ],
@@ -194,6 +201,7 @@ const leaseStatus: Command = {
         { concurrency: "unbounded" },
       )
       const diskWait = diskWaitPercent()
+      const inMemory = Object.entries(temporaryFilesInMemory())
       return {
         running: work.running.map(runningRow),
         waiting: work.waiting.map(waitingRow),
@@ -206,6 +214,14 @@ const leaseStatus: Command = {
           ? { loadAverage: Number(machine.loadAverage.toFixed(1)) }
           : { busyCores: Number(machine.busyCores.toFixed(1)) }),
         freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+        ...(inMemory.length === 0
+          ? {}
+          : {
+              temporaryFilesInMemory: inMemory.map(([folder, bytes]) => ({
+                folder,
+                usedGiB: gib(bytes / 1024 ** 2),
+              })),
+            }),
         ...(diskWait === undefined ? {} : { diskWaitPercent: diskWait }),
         ...(cards === undefined
           ? {}
@@ -272,12 +288,12 @@ const leaseRun: Command = {
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
     "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
-    "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it",
+    "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
-    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
+    "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it",
   ],
   flags: {},
@@ -295,14 +311,9 @@ const leaseRun: Command = {
           message: "lease run needs a command to run",
           hint: `Usage: holyagent-cli ${RUN_USAGE}`,
         })
-      const waited: Array<string> = []
-      // Said at once on stderr on every surface, so a caller watching a long wait sees why it waits;
-      // the agent surface also returns it in the result.
+      // Said at once, so a caller watching a long wait sees why it waits.
       const onWait = (text: string) =>
-        Effect.sync(() => {
-          if (call.surface === "agent") waited.push(`${text}\n`)
-          process.stderr.write(`holyagent: ${text}\n`)
-        })
+        Effect.sync(() => void process.stderr.write(`holyagent: ${text}\n`))
       const run = (lease: Lease | undefined, group: Group) => {
         const env = definedEnv(
           lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
@@ -310,29 +321,10 @@ const leaseRun: Command = {
         // Inside another lease the outer command's ceiling already holds.
         const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env })
         const onStart = first || switches.has("measure") ? undefined : giveWay
-        return call.surface === "agent"
-          ? spawn(command[0] ?? "", command.slice(1), {
-              cwd: call.cwd,
-              env,
-              ...(onStart === undefined ? {} : { onStart }),
-            }).pipe(
-              Effect.map(
-                (result) =>
-                  new Verbatim(
-                    new TextDecoder().decode(result.stdout),
-                    `${waited.join("")}${result.stderr}`,
-                    result.code,
-                  ),
-              ),
-              Effect.catchDefect((cause) =>
-                Effect.succeed(
-                  new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}\n`, 127),
-                ),
-              ),
-            )
-          : inherited(command, { cwd: call.cwd, env, onStart }, group).pipe(
-              Effect.map((code) => new Verbatim("", "", code)),
-            )
+        const stdin = call.surface === "agent" ? "ignore" : "inherit"
+        return inherited(command, { cwd: call.cwd, env, stdin, onStart }, group).pipe(
+          Effect.map((code) => new Passed(code)),
+        )
       }
       // Already inside a lease this process tree holds: run under it instead of waiting for it. The
       // variable counts only while the lease it names is held: a process that outlived its lease
@@ -367,10 +359,7 @@ const leaseRun: Command = {
                 ...(last === undefined || said !== undefined ? {} : { asLastTime: true }),
               },
             })
-      // The agent CLI returns the command's output and has no group of its own to stop.
-      return yield* call.surface === "agent"
-        ? starting({ stop: undefined })
-        : endingOnSignals(directory, starting)
+      return yield* endingOnSignals(directory, starting)
     }),
 }
 
