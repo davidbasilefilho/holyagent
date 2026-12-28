@@ -22755,7 +22755,7 @@ var applyDefaults = (existing, defaults) => {
 
 init_dist();
 import { join as join22, resolve as resolve9 } from "node:path";
-var version = "0.5.2";
+var version = "0.5.3";
 var package_default = {
   name: "holyagent",
   version,

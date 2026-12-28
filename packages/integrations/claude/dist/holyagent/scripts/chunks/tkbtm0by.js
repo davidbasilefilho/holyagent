@@ -34,7 +34,7 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./6axe18c3.js";
+} from "./c2v3dh3p.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2,

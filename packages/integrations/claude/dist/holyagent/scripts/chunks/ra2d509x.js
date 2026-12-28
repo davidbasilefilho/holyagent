@@ -274,7 +274,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./rx9fmspj.js";
+} from "./g3hmkgtg.js";
 import {
   SetupFailure,
   errorMessage
@@ -314,7 +314,7 @@ import {
 } from "./fmk6a5d7.js";
 import {
   package_default
-} from "./b22h60wr.js";
+} from "./fbzb3zv1.js";
 import {
   transform,
   is,
@@ -11238,7 +11238,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./n5w5sscv.js"));
+var setupCommands = () => promise(() => import("./6a939k11.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

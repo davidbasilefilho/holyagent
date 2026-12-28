@@ -20690,7 +20690,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.5.2", package_default;
+var version = "0.5.3", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
