@@ -45289,7 +45289,8 @@ var init_lease2 = __esm(() => {
     ],
     flags: { said: "string" },
     stateless: true,
-    positionals: 64,
+    positionals: 1,
+    repeats: true,
     run: (call) => gen2(function* () {
       const { said } = call.args.flags;
       const ids = call.args.positionals;

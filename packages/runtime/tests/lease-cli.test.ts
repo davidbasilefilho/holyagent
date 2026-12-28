@@ -149,6 +149,34 @@ describe("lease run", () => {
   })
 })
 
+test("lease order moves the named jobs to the head of the line", async () => {
+  const run = async (folder: string, ...argv: ReadonlyArray<string>) => {
+    const cwd = join(base, folder)
+    await mkdir(cwd, { recursive: true })
+    const cli = Bun.spawn([process.execPath, BUNDLE, "lease", ...argv], {
+      cwd,
+      env: { HOME: base, TMPDIR: base, TEMP: base, TMP: base },
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [stdout, code] = await Promise.all([new Response(cli.stdout).text(), cli.exited])
+    expect({ code, stdout }).toMatchObject({ code: 0 })
+    return stdout
+  }
+  const inLine = (text: string) =>
+    [...text.matchAll(/(first|second|third)\b/g)].map(([name]) => name)
+  for (const folder of ["first", "second", "third"]) await run(folder, "reserve")
+  const status = await run(".", "status")
+  expect(inLine(status)).toEqual(["first", "second", "third"])
+  // An id that reads as a number is quoted in the output.
+  const [, second = "", third = ""] = [...status.matchAll(/^ {2}"?([0-9a-f]{8})"?,/gm)].map(
+    ([, id]) => id,
+  )
+  expect(
+    inLine(await run(".", "order", third, second, "--said", "the last one goes ahead")),
+  ).toEqual(["third", "second", "first"])
+})
+
 describe("lease run when a signal ends it", () => {
   /**
    * Whether the process still runs. A signal-0 probe also succeeds on a zombie, a process that has
