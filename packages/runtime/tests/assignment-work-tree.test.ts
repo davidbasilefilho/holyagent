@@ -9,7 +9,7 @@ import {
 } from "bun:test"
 import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
@@ -125,12 +125,12 @@ describe("the work tree of a dispatch", () => {
     const three = String(
       data(await cli(["assignment", "create"], writer({ ownershipPaths: ["src/c.ts"] }))).id,
     )
-    const relative = join("..", "..", "..", linked.slice(1))
+    const fromMain = relative(main, linked)
     const viaAgent = await agent(
       "assignment",
       "dispatch",
       `--id=${three}`,
-      `--work-tree=${relative}`,
+      `--work-tree=${fromMain}`,
     )
     expect(data(viaAgent)).toMatchObject({ workTree: `${linked} (branch feature)` })
   })
