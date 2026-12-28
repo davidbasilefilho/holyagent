@@ -35477,8 +35477,11 @@ Say in one sentence what the person should see, then choose the form that shows 
 | Change over time                                         | A line or marks along the time, with the turning point named                                                                                                                   |
 | Options against criteria                                 | One grid with each option named once, and in each cell a mark, a length or a rank that can be compared across the row, with the figure or the two to four words that decide it |
 | How parts connect                                        | The parts, with lines that say what passes between them                                                                                                                        |
+| Who does what with whom, over time                       | One column for each party, with time running down and an arrow for each message                                                                                                |
 | Before and after                                         | Both states in the same frame and scale, with the difference marked                                                                                                            |
 | Something that depends on the person's numbers or choice | A control beside the result it changes                                                                                                                                         |
+
+When several rows fit, take the one that answers the question and fold the others into it.
 
 Then cover the sentences in your mind. If what is left still tells the answer, the form is right. If what is left is headings, rows and boxes, you have laid out text: find the relation between the items and draw that, or leave the visual out and write the text in the reply.
 
@@ -35489,7 +35492,7 @@ A length, an area or a position is a claim, so it comes from a real figure or a 
 - What repeats in every row moves to the axis, the column head or the legend, so a row holds only what is its own.
 - One thing has the strongest contrast: what answers the question, or what waits for the person. What is finished or only gives context steps back in weight and color, and stays readable.
 - A color means one thing in the whole visual and always comes with a shape or a word. Most need one accent, one color for done and one for attention. The best of each row and the choice over all are two meanings: give the color to one and size or weight to the other. A legend is one line and covers every mark that does not explain itself.
-- Text is names, figures and a few words. A fact that needs a sentence belongs in the reply, as do the reason, the caveat and the next step. Leave out a title that repeats the reply; the name of what is measured, with its unit, stays.
+- Text is names, figures and a few words. A fact that needs a sentence belongs in the reply, as do the reason, the caveat and the next step. Leave out a title that repeats the reply; the figure that is the answer and the name of what is measured, with its unit, stay.
 
 ## Draw it with care
 
@@ -35503,7 +35506,7 @@ The difference between a drawing and styled text is in the parts, so build each 
 
 ## The frame
 
-It is about 728 px wide on a desktop and 360 on a phone, and as tall as its content. Lay the phone out for its own width: turn an axis that no longer fits on its side, give each item two lines, and in a grid put the criterion on a line of its own above the cells, so the options stay side by side. Shrinking or scrolling sideways hides the relation the visual exists for. Up to about 600 px tall, 800 on a phone, it is seen whole; past that, show the part that answers and give the rest in the reply.
+It is about 728 px wide on a desktop and 360 on a phone, 8 px less on each side for the drawing, and as tall as its content. Lay the phone out for its own width: turn an axis that no longer fits on its side, give each item two lines, and in a grid put the criterion on a line of its own above the cells, so the options stay side by side. A diagram gets shorter labels or a second drawing for the narrow width, and what it drops there goes in the reply. Shrinking or scrolling sideways hides the relation the visual exists for. Up to about 600 px tall, 800 on a phone, it is seen whole; past that, show the part that answers and give the rest in the reply.
 
 ## Look before you show it
 
