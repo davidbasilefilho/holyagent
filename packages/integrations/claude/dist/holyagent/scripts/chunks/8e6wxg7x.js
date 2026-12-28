@@ -31,6 +31,7 @@ import {
   remoteProblem,
   githubRepository,
   adoptableRemote,
+  inCloud,
   optedOut,
   SYNCED_FILE,
   SENT_FILE
@@ -41,6 +42,9 @@ import {
   telemetryMachineName2,
   telemetryConfigProblem2
 } from "./d21v5eec.js";
+import {
+  looksLikeAgent
+} from "./t89eyzan.js";
 import {
   EVENTS_FOLDER,
   harnessOf
@@ -58,6 +62,7 @@ import {
 } from "./jk1rn0b5.js";
 import {
   getOrUndefined,
+  Reference,
   forEach,
   succeed3,
   void_,
@@ -77,6 +82,7 @@ import {
   orElseSucceed,
   timeoutOrElse,
   sleep,
+  provideService,
   ensuring
 } from "./7dbqpggx.js";
 
@@ -92,7 +98,49 @@ import {
   utimesSync,
   writeFileSync
 } from "fs";
-import { delimiter, dirname, isAbsolute, join, resolve } from "path";
+import { delimiter, dirname, isAbsolute as isAbsolute2, join, resolve } from "path";
+
+import { isAbsolute } from "path";
+var FALLBACK_AUTHOR = {
+  name: "HolyAgent telemetry",
+  email: "telemetry@holyagent.invalid"
+};
+var CommitAuthor = Reference("holyagent/telemetry/CommitAuthor", {
+  defaultValue: () => FALLBACK_AUTHOR
+});
+var authorSettings = ({ name, email }) => ["user", "author", "committer"].flatMap((section) => [
+  "-c",
+  `${section}.name=${name}`,
+  "-c",
+  `${section}.email=${email}`
+]);
+var usable = ({ name, email }) => /[\p{L}\p{N}]/u.test(name) && /^[^\s@]+@[^\s@]+$/.test(email) && !/[<>\p{Cc}]/u.test(name + email) && !looksLikeAgent({ name, email });
+var identityIn = (listed) => {
+  const values = new Map(listed.split("\x00").flatMap((entry) => {
+    const at = entry.indexOf(`
+`);
+    return at < 0 ? [] : [[entry.slice(0, at), entry.slice(at + 1).trim()]];
+  }));
+  const found = {
+    name: values.get("author.name") ?? values.get("user.name") ?? "",
+    email: values.get("author.email") ?? values.get("user.email") ?? ""
+  };
+  return usable(found) ? found : undefined;
+};
+var commitAuthor = (git, env, cwd = process.cwd()) => gen(function* () {
+  const read = (from) => git([...from, "--includes", "-z", "--get-regexp", "^(author|user)\\.(name|email)$"]);
+  if (inCloud(env)) {
+    const given = env["CLAUDE_PROJECT_DIR"];
+    const project = given !== undefined && isAbsolute(given) ? given : cwd;
+    const own = identityIn(yield* read(["-C", project, "config", "--local"]));
+    if (own !== undefined)
+      return own;
+  }
+  const system = yield* read(["config", "--system"]);
+  const global = yield* read(["config", "--global"]);
+  return identityIn(system + global) ?? FALLBACK_AUTHOR;
+});
+
 class TelemetryFailed2 extends TaggedError("TelemetryFailed") {
   get message() {
     return `Telemetry ${this.step} failed: ${this.detail}`;
@@ -151,7 +199,7 @@ var GH_VARIABLES = new Set([
   "GH_HOST",
   "GH_CONFIG_DIR"
 ]);
-var absoluteEntries = (value) => value.split(delimiter).filter((directory) => isAbsolute(directory)).join(delimiter);
+var absoluteEntries = (value) => value.split(delimiter).filter((directory) => isAbsolute2(directory)).join(delimiter);
 var gitEnvironment = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -184,11 +232,7 @@ var runProgram = (name, env, args, more = {}) => {
     stderr: stderr.trim()
   })), catchDefect(() => succeed3({ code: -2, stdout: "", stderr: `${name} could not be started` })));
 };
-var IDENTITY = [
-  "-c",
-  "user.name=HolyAgent telemetry",
-  "-c",
-  "user.email=telemetry@holyagent.invalid",
+var GIT_SETTINGS = [
   "-c",
   "commit.gpgsign=false",
   "-c",
@@ -210,7 +254,14 @@ var IDENTITY = [
   "-c",
   "gc.autoDetach=false"
 ];
-var git = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args]);
+var git = (folder, env, args) => flatMap(CommitAuthor, (author) => runProgram("git", env, [
+  "--literal-pathspecs",
+  "-C",
+  resolve(folder),
+  ...authorSettings(author),
+  ...GIT_SETTINGS,
+  ...args
+]));
 var CONCURRENT_WRITE = /could not lock config file|\.lock': File exists|cannot copy '[^']*' to '[^']*': File exists/;
 var gitConfigWrite = (folder, env, args, attempt = 1) => git(folder, env, args).pipe(flatMap((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep("25 millis").pipe(andThen(gitConfigWrite(folder, env, args, attempt + 1))) : succeed3(result)));
 var gitOk = (step, folder, env, args) => git(folder, env, args).pipe(flatMap((result) => result.code === 0 ? succeed3(result.stdout) : fail3(new TelemetryFailed2({ step, detail: result.stderr || `exit ${result.code}` }))));
@@ -914,6 +965,10 @@ var publish = (folder, env, machine, label) => gen(function* () {
 var sync2 = (folder, env) => gen(function* () {
   if (!(yield* recordingAllowed2(folder, env)) || runFiles(folder).length === 0)
     return { committed: false, pushed: false };
+  const author = yield* commitAuthor((args) => runProgram("git", env, args).pipe(map3(({ code, stdout }) => code === 0 ? stdout : "")), env);
+  return yield* syncRuns(folder, env).pipe(provideService(CommitAuthor, author));
+});
+var syncRuns = (folder, env) => gen(function* () {
   const startedAt = Date.now();
   yield* clearStaleLocks(folder);
   yield* ensureRepository(folder, env);

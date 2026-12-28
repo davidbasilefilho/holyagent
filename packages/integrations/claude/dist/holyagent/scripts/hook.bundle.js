@@ -12850,6 +12850,15 @@ var init_mode = __esm(() => {
   StateMode = Literals(["branch", "work", "local"]);
 });
 
+var AGENT_EMAILS, AGENT_NAMES, looksLikeAgent = (identity) => AGENT_EMAILS.includes(identity.email.trim().toLowerCase()) || AGENT_NAMES.includes(identity.name.replace(/\s+/g, " ").trim().toLowerCase()), inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true", parseIdent = (line) => {
+  const match = /^(.*) <([^<>]*)> \d+ [+-]\d{4}$/.exec(line.trim());
+  return match === null ? undefined : { name: match[1] ?? "", email: match[2] ?? "" };
+};
+var init_identity = __esm(() => {
+  AGENT_EMAILS = ["noreply@anthropic.com", "noreply@openai.com"];
+  AGENT_NAMES = ["claude", "claude code", "codex"];
+});
+
 var Usage;
 var init_usage = __esm(() => {
   init_dist();
@@ -17347,6 +17356,49 @@ var init_marker = __esm(() => {
   };
 });
 
+import { isAbsolute as isAbsolute15 } from "path";
+var FALLBACK_AUTHOR, CommitAuthor, authorSettings = ({ name, email }) => ["user", "author", "committer"].flatMap((section) => [
+  "-c",
+  `${section}.name=${name}`,
+  "-c",
+  `${section}.email=${email}`
+]), usable = ({ name, email }) => /[\p{L}\p{N}]/u.test(name) && /^[^\s@]+@[^\s@]+$/.test(email) && !/[<>\p{Cc}]/u.test(name + email) && !looksLikeAgent({ name, email }), identityIn = (listed) => {
+  const values = new Map(listed.split("\x00").flatMap((entry) => {
+    const at = entry.indexOf(`
+`);
+    return at < 0 ? [] : [[entry.slice(0, at), entry.slice(at + 1).trim()]];
+  }));
+  const found = {
+    name: values.get("author.name") ?? values.get("user.name") ?? "",
+    email: values.get("author.email") ?? values.get("user.email") ?? ""
+  };
+  return usable(found) ? found : undefined;
+}, commitAuthor = (git, env, cwd = process.cwd()) => gen2(function* () {
+  const read = (from) => git([...from, "--includes", "-z", "--get-regexp", "^(author|user)\\.(name|email)$"]);
+  if (inCloud(env)) {
+    const given = env["CLAUDE_PROJECT_DIR"];
+    const project = given !== undefined && isAbsolute15(given) ? given : cwd;
+    const own = identityIn(yield* read(["-C", project, "config", "--local"]));
+    if (own !== undefined)
+      return own;
+  }
+  const system = yield* read(["config", "--system"]);
+  const global = yield* read(["config", "--global"]);
+  return identityIn(system + global) ?? FALLBACK_AUTHOR;
+});
+var init_author = __esm(() => {
+  init_identity();
+  init_dist();
+  init_cloud();
+  FALLBACK_AUTHOR = {
+    name: "HolyAgent telemetry",
+    email: "telemetry@holyagent.invalid"
+  };
+  CommitAuthor = Reference("holyagent/telemetry/CommitAuthor", {
+    defaultValue: () => FALLBACK_AUTHOR
+  });
+});
+
 var exports_repository = {};
 __export(exports_repository, {
   TelemetryFailed: () => TelemetryFailed,
@@ -17376,8 +17428,8 @@ import {
   utimesSync,
   writeFileSync as writeFileSync5
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname24, isAbsolute as isAbsolute15, join as join47, resolve as resolve17 } from "path";
-var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute15(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
+import { delimiter as delimiter3, dirname as dirname24, isAbsolute as isAbsolute16, join as join47, resolve as resolve17 } from "path";
+var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute16(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
     if (value === undefined || !(PASSED_VARIABLES.has(key) || forGh && GH_VARIABLES.has(key)))
@@ -17403,7 +17455,14 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     stdout: new TextDecoder().decode(stdout).trim(),
     stderr: stderr.trim()
   })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
-}, IDENTITY, git4 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve17(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git4(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git4(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+}, GIT_SETTINGS, git4 = (folder, env, args) => flatMap2(CommitAuthor, (author) => runProgram("git", env, [
+  "--literal-pathspecs",
+  "-C",
+  resolve17(folder),
+  ...authorSettings(author),
+  ...GIT_SETTINGS,
+  ...args
+])), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git4(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git4(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
   try: () => void mkdirSync6(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
@@ -18021,6 +18080,9 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), sync4 = (folder, env) => gen2(function* () {
   if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
     return { committed: false, pushed: false };
+  const author = yield* commitAuthor((args) => runProgram("git", env, args).pipe(map5(({ code, stdout }) => code === 0 ? stdout : "")), env);
+  return yield* syncRuns(folder, env).pipe(provideService2(CommitAuthor, author));
+}), syncRuns = (folder, env) => gen2(function* () {
   const startedAt = Date.now();
   yield* clearStaleLocks(folder);
   yield* ensureRepository(folder, env);
@@ -18058,6 +18120,7 @@ var init_repository = __esm(() => {
   init_platform();
   init_process();
   init_dist();
+  init_author();
   init_folder();
   init_limits();
   init_machine();
@@ -18119,11 +18182,7 @@ var init_repository = __esm(() => {
     "GH_CONFIG_DIR"
   ]);
   NEUTRAL_FOLDER = neutralFolder(process.platform, process.env);
-  IDENTITY = [
-    "-c",
-    "user.name=HolyAgent telemetry",
-    "-c",
-    "user.email=telemetry@holyagent.invalid",
+  GIT_SETTINGS = [
     "-c",
     "commit.gpgsign=false",
     "-c",
@@ -18620,11 +18679,11 @@ if (import.meta.main) await main(process.argv.slice(2), account())
 var init_launcher = () => {};
 
 import { existsSync as existsSync13, readdirSync as readdirSync9, readFileSync as readFileSync10, realpathSync as realpathSync5, statSync as statSync7 } from "fs";
-import { dirname as dirname25, isAbsolute as isAbsolute16, join as join48, relative as relative6, sep as sep6 } from "path";
+import { dirname as dirname25, isAbsolute as isAbsolute17, join as join48, relative as relative6, sep as sep6 } from "path";
 var below = (path, home) => {
   const windows = process.platform === "win32";
   const from = windows ? relative6(home.toLowerCase(), path.toLowerCase()) : relative6(home, path);
-  return from !== "" && from !== ".." && !from.startsWith(`..${sep6}`) && !isAbsolute16(from);
+  return from !== "" && from !== ".." && !from.startsWith(`..${sep6}`) && !isAbsolute17(from);
 }, printed = (command) => {
   const done = spawnProcessSync(command, { env: {} });
   return done.exitCode === 0 ? done.stdout.toString().trim().split(`
@@ -18661,7 +18720,7 @@ var below = (path, home) => {
     return "writable by its group";
   return;
 }, found = (where, why) => why === undefined || why === MISSING3 ? why : `${where} is ${why}`, cliFlaw = (script, home, privateGid) => {
-  if (!isAbsolute16(script))
+  if (!isAbsolute17(script))
     return "not an absolute path";
   return runSync2(try_2(() => {
     const real = realpathSync5(script);
@@ -21789,15 +21848,7 @@ var runMigrationTransaction = (options) => gen2(function* () {
 
 init_mode();
 
-var AGENT_EMAILS = ["noreply@anthropic.com", "noreply@openai.com"];
-var AGENT_NAMES = ["claude", "claude code", "codex"];
-var looksLikeAgent = (identity) => AGENT_EMAILS.includes(identity.email.trim().toLowerCase()) || AGENT_NAMES.includes(identity.name.replace(/\s+/g, " ").trim().toLowerCase());
-var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
-var parseIdent = (line) => {
-  const match = /^(.*) <([^<>]*)> \d+ [+-]\d{4}$/.exec(line.trim());
-  return match === null ? undefined : { name: match[1] ?? "", email: match[2] ?? "" };
-};
-
+init_identity();
 var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 
 init_process();
@@ -24156,8 +24207,9 @@ init_filesystem();
 import { win32 as win325 } from "path";
 
 init_capabilities();
-import { release as release2 } from "os";
+init_identity();
 init_environment();
+import { release as release2 } from "os";
 var FORM_CHOICES = CAPABILITY_FORMS;
 var DEFAULT_FORM_CHOICE = {
   form: "normal",
@@ -27023,11 +27075,13 @@ init_dist();
 init_layout();
 
 init_usage();
+init_identity();
 
 init_dist();
 init_usage();
 init_layout();
 init_mode();
+init_identity();
 
 init_dist();
 init_layout();
@@ -27085,7 +27139,10 @@ var changedState = gen2(function* () {
   return ran.stdout.split("\x00").filter((entry) => entry.length > 3).map((entry) => entry.slice(3));
 });
 
+init_identity();
+
 init_usage();
+init_identity();
 var SESSION_TRAILER = /^\s*claude-session\s*:/i;
 var GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\b.*\bclaude\s+code\b/iu;
 var PI_GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?pi(?:[\s-]coding[\s-]agent)?\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu;
@@ -27171,6 +27228,7 @@ init_dist();
 init_schema();
 
 init_dist();
+init_identity();
 init_channel();
 
 init_dist();
@@ -27622,6 +27680,7 @@ init_shell();
 
 init_dist();
 init_capabilities();
+init_identity();
 
 init_dist();
 init_capabilities();
@@ -30145,8 +30204,9 @@ var reconcileRows = (rows, words, intents = []) => {
 init_platform();
 
 init_dist();
-import { basename as basename8 } from "path";
+init_identity();
 init_channel();
+import { basename as basename8 } from "path";
 init_environment();
 init_scope();
 init_settings2();
@@ -30206,10 +30266,11 @@ var setupNotice = (env, cwd, found) => {
 
 init_dist();
 init_user_file();
-import { readFileSync as readFileSync7 } from "fs";
-import { dirname as dirname21, join as join41 } from "path";
+init_identity();
 init_atomic_file();
 init_channel();
+import { readFileSync as readFileSync7 } from "fs";
+import { dirname as dirname21, join as join41 } from "path";
 init_settings2();
 var MAX_LINE2 = 200;
 var CloudRun = Struct({
@@ -30266,9 +30327,10 @@ var cloudRunNotice = (env, setup) => gen2(function* () {
 });
 
 init_dist();
+init_identity();
+init_environment();
 import { existsSync as existsSync10, readFileSync as readFileSync8 } from "fs";
 import { join as join42, sep as sep5 } from "path";
-init_environment();
 init_shell();
 var HOLYAGENT = "holyagent";
 var REMOTE_WAIT = "10 seconds";
@@ -30493,6 +30555,7 @@ var stopReminder = (tree, env, sessionId, gapMs, transcript) => all2([
 
 `) || undefined));
 
+init_identity();
 init_dist();
 
 init_files2();
@@ -30553,6 +30616,7 @@ init_environment();
 init_json_file();
 init_scope();
 init_settings2();
+init_identity();
 init_dist();
 
 init_platform();
@@ -30858,6 +30922,7 @@ var pushReply = (payload, { cwd, env }) => gen2(function* () {
 
 import { dirname as dirname23, join as join44 } from "path";
 init_platform();
+init_identity();
 init_dist();
 
 var ELAPSED_MS = 5 * 60000;
@@ -31177,6 +31242,7 @@ var rootRulesReply = (payload, env) => {
   });
 };
 
+init_identity();
 init_dist();
 var REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
 var FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;

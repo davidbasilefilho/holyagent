@@ -223,11 +223,8 @@ import {
   rootModelSettings,
   ROOT_MODEL_KEYS,
   subagentModel,
-  enabledPiProviders,
-  looksLikeAgent,
-  inCloudSession,
-  parseIdent
-} from "./45a2ttxy.js";
+  enabledPiProviders
+} from "./g9r3tf2z.js";
 import {
   parseToml,
   readTextPrefix,
@@ -275,7 +272,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./4se7f9yd.js";
+} from "./5v39t0qx.js";
 import {
   SetupFailure,
   errorMessage
@@ -293,7 +290,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./sy6wzpbt.js";
+} from "./0dnqg0f6.js";
 import {
   SCOPES,
   refuseLinks,
@@ -308,6 +305,11 @@ import {
   oneLine,
   decode2
 } from "./qb5rag25.js";
+import {
+  looksLikeAgent,
+  inCloudSession,
+  parseIdent
+} from "./t89eyzan.js";
 import {
   HARNESSES,
   harnessOf,
@@ -11273,7 +11275,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./kad3nkgv.js"));
+var setupCommands = () => promise(() => import("./5gd0q5pp.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -56654,6 +56654,49 @@ var init_switch = __esm(() => {
   init_dist2();
 });
 
+import { isAbsolute as isAbsolute24 } from "path";
+var FALLBACK_AUTHOR, CommitAuthor, authorSettings = ({ name, email }) => ["user", "author", "committer"].flatMap((section) => [
+  "-c",
+  `${section}.name=${name}`,
+  "-c",
+  `${section}.email=${email}`
+]), usable = ({ name, email }) => /[\p{L}\p{N}]/u.test(name) && /^[^\s@]+@[^\s@]+$/.test(email) && !/[<>\p{Cc}]/u.test(name + email) && !looksLikeAgent({ name, email }), identityIn = (listed) => {
+  const values = new Map(listed.split("\x00").flatMap((entry) => {
+    const at = entry.indexOf(`
+`);
+    return at < 0 ? [] : [[entry.slice(0, at), entry.slice(at + 1).trim()]];
+  }));
+  const found = {
+    name: values.get("author.name") ?? values.get("user.name") ?? "",
+    email: values.get("author.email") ?? values.get("user.email") ?? ""
+  };
+  return usable(found) ? found : undefined;
+}, commitAuthor = (git, env, cwd = process.cwd()) => gen2(function* () {
+  const read = (from) => git([...from, "--includes", "-z", "--get-regexp", "^(author|user)\\.(name|email)$"]);
+  if (inCloud(env)) {
+    const given = env["CLAUDE_PROJECT_DIR"];
+    const project = given !== undefined && isAbsolute24(given) ? given : cwd;
+    const own = identityIn(yield* read(["-C", project, "config", "--local"]));
+    if (own !== undefined)
+      return own;
+  }
+  const system = yield* read(["config", "--system"]);
+  const global = yield* read(["config", "--global"]);
+  return identityIn(system + global) ?? FALLBACK_AUTHOR;
+});
+var init_author2 = __esm(() => {
+  init_identity();
+  init_dist2();
+  init_cloud();
+  FALLBACK_AUTHOR = {
+    name: "HolyAgent telemetry",
+    email: "telemetry@holyagent.invalid"
+  };
+  CommitAuthor = Reference("holyagent/telemetry/CommitAuthor", {
+    defaultValue: () => FALLBACK_AUTHOR
+  });
+});
+
 var exports_repository = {};
 __export(exports_repository, {
   TelemetryFailed: () => TelemetryFailed,
@@ -56683,8 +56726,8 @@ import {
   utimesSync,
   writeFileSync as writeFileSync5
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname40, isAbsolute as isAbsolute24, join as join81, resolve as resolve23 } from "path";
-var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute24(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
+import { delimiter as delimiter3, dirname as dirname40, isAbsolute as isAbsolute25, join as join81, resolve as resolve23 } from "path";
+var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute25(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
     if (value === undefined || !(PASSED_VARIABLES.has(key) || forGh && GH_VARIABLES.has(key)))
@@ -56710,7 +56753,14 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     stdout: new TextDecoder().decode(stdout).trim(),
     stderr: stderr.trim()
   })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
-}, IDENTITY, git4 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve23(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git4(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git4(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+}, GIT_SETTINGS, git4 = (folder, env, args) => flatMap2(CommitAuthor, (author) => runProgram("git", env, [
+  "--literal-pathspecs",
+  "-C",
+  resolve23(folder),
+  ...authorSettings(author),
+  ...GIT_SETTINGS,
+  ...args
+])), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git4(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git4(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
   try: () => void mkdirSync6(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
@@ -57328,6 +57378,9 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), sync4 = (folder, env) => gen2(function* () {
   if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
     return { committed: false, pushed: false };
+  const author = yield* commitAuthor((args) => runProgram("git", env, args).pipe(map5(({ code, stdout }) => code === 0 ? stdout : "")), env);
+  return yield* syncRuns(folder, env).pipe(provideService2(CommitAuthor, author));
+}), syncRuns = (folder, env) => gen2(function* () {
   const startedAt = Date.now();
   yield* clearStaleLocks(folder);
   yield* ensureRepository(folder, env);
@@ -57365,6 +57418,7 @@ var init_repository = __esm(() => {
   init_platform();
   init_process();
   init_dist2();
+  init_author2();
   init_folder();
   init_limits();
   init_machine();
@@ -57426,11 +57480,7 @@ var init_repository = __esm(() => {
     "GH_CONFIG_DIR"
   ]);
   NEUTRAL_FOLDER = neutralFolder(process.platform, process.env);
-  IDENTITY = [
-    "-c",
-    "user.name=HolyAgent telemetry",
-    "-c",
-    "user.email=telemetry@holyagent.invalid",
+  GIT_SETTINGS = [
     "-c",
     "commit.gpgsign=false",
     "-c",
@@ -63314,7 +63364,7 @@ __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
 import { lstat as lstat16, realpath as realpath12, stat as stat16, writeFile as writeFile10 } from "fs/promises";
-import { basename as basename18, dirname as dirname42, extname, isAbsolute as isAbsolute25, join as join88, relative as relative11, resolve as resolve24, sep as sep12 } from "path";
+import { basename as basename18, dirname as dirname42, extname, isAbsolute as isAbsolute26, join as join88, relative as relative11, resolve as resolve24, sep as sep12 } from "path";
 var failed6 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -63365,7 +63415,7 @@ var failed6 = (message) => new SetupFailure({ message }), portableFiles = (versi
   return Buffer.concat([...body, central, end]);
 }, inside4 = (root, path) => {
   const rest = relative11(root, path);
-  return rest !== ".." && !rest.startsWith(`..${sep12}`) && !isAbsolute25(rest);
+  return rest !== ".." && !rest.startsWith(`..${sep12}`) && !isAbsolute26(rest);
 }, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename18(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed6(failure)))), canonicalHome, destination, exportCodexCloud;
 var init_cloud2 = __esm(() => {
   init_platform();
@@ -63458,7 +63508,7 @@ var init_cloud2 = __esm(() => {
   });
 });
 
-import { isAbsolute as isAbsolute26 } from "path";
+import { isAbsolute as isAbsolute27 } from "path";
 var USAGE = "setup codex cloud [--instructions | --apply | --output <path.zip>] [--dry-run]", guide = "https://github.com/davidbasilefilho/holyagent/blob/dev/docs/install/codex-cloud.md", CodexCloudExportFailure, CodexCloudProfileFailure, CODEX_CLOUD_SETUP;
 var init_codex_cloud = __esm(() => {
   init_environment();
@@ -63514,7 +63564,7 @@ var init_codex_cloud = __esm(() => {
           ]
         };
       const home = nativeEnvValue(env, "CODEX_HOME");
-      if (!home || !isAbsolute26(home))
+      if (!home || !isAbsolute27(home))
         return yield* new Usage({
           message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
           hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
@@ -64205,7 +64255,7 @@ var init_public_help = __esm(() => {
   };
 });
 
-import { isAbsolute as isAbsolute27, join as join89, relative as relative12 } from "path";
+import { isAbsolute as isAbsolute28, join as join89, relative as relative12 } from "path";
 var RELEASE3, VERSION_RESPONSE, REGISTRY = "https://registry.npmjs.org/", USAGE2 = "update [--version <0.x.y>] [--dry-run]", failure3 = (message, result) => {
   const details = result?.stderr.trim() || result?.stdout.trim();
   return new Verbatim("", details ? `${message}
@@ -64245,7 +64295,7 @@ var init_public_maintenance = __esm(() => {
         continue;
       }
       const local = piLocalSourcePath(env, settings, source);
-      if (local !== undefined && installedPackageRoot !== undefined && isAbsolute27(installedPackageRoot) && relative12(installedPackageRoot, local) === "") {
+      if (local !== undefined && installedPackageRoot !== undefined && isAbsolute28(installedPackageRoot) && relative12(installedPackageRoot, local) === "") {
         managed++;
         continue;
       }
@@ -64260,7 +64310,7 @@ var init_public_maintenance = __esm(() => {
       if (root.exitCode !== 0)
         return failure3("Could not verify npm's global installation path.", root);
       const location = root.stdout.trim();
-      if (!isAbsolute27(location) || relative12(registeredRoot, join89(location, "holyagent")) !== "")
+      if (!isAbsolute28(location) || relative12(registeredRoot, join89(location, "holyagent")) !== "")
         return failure3("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
     }
     const selected = yield* shell.run("npm", ["view", `holyagent@${target ?? "latest"}`, "version", "--json", "--registry", REGISTRY], { cwd });
