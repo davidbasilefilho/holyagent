@@ -2675,7 +2675,7 @@ var windowsAclProblem = async (parent, options = {}) => {
         ...options.create === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_CREATE: "1" }
       },
       windowsHide: true,
-      timeout: 15000
+      timeout: 60000
     });
     const result = stdout.trim();
     if (result === "ok")
@@ -11352,7 +11352,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./vphkv0x5.js"));
+var setupCommands = () => promise(() => import("./tn3j1pt9.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

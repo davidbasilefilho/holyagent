@@ -18685,7 +18685,7 @@ var windowsAclProblem = async (parent, options = {}) => {
         ...options.create === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_CREATE: "1" }
       },
       windowsHide: true,
-      timeout: 15000
+      timeout: 60000
     });
     const result = stdout.trim();
     if (result === "ok")
