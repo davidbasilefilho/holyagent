@@ -5,7 +5,7 @@ This page shows why each agent runs the model it runs. HolyAgent picks a model a
 **Effort** is how hard a model thinks: `low`, `medium`, `high`, `xhigh` or `max`. A **role** is a kind of work, such as `Worker.implementation` or `Reviewer.code`. A **route** is the provider, model and effort a role runs on.
 
 - To change a model, or to rank models with your own evidence, read [routing](../guide/routing.md).
-- To set up providers on Pi, read [providers](../pi/providers.md).
+- To set up providers on Pi, read [providers](../guide/pi-providers.md).
 - To update the data on this page, follow [refresh the routing data](../maintain/routing-data-refresh.md). It is the only way: no score or cost here is edited by hand.
 
 ## The picks at a glance
@@ -222,7 +222,7 @@ What is known about it, all from the refresh of 2026-12-22:
 - **Pi 1.10.0 or later.** The 1.8.0 catalog does not list it, and the check at launch then says the model is missing. Update Pi, or name another model for the role in `pi.routes`.
 - **Codex CLI 0.177.0 or later** for native Codex, because the agent files name the model.
 
-It gets the instructions of the `gpt-6.2` family, which serve both Astra and Sol ([providers](../pi/providers.md#codex-openai-codex)).
+It gets the instructions of the `gpt-6.2` family, which serve both Astra and Sol ([providers](../guide/pi-providers.md#codex-openai-codex)).
 
 ## Per-domain provider orders
 
@@ -1033,4 +1033,4 @@ What could not be read elsewhere:
 - **AA** has no entry for MiniMax M4, M3.1 Flash, GLM-5.4 or `kimi-for-coding`.
 - **MyPriors.** No page was read for M3.1 Flash or GLM-5.4. The one figure for GLM-5.4 on 2026-12-07 (2.1) was API pricing, so it is not used.
 - **whichai.dev.** The only page read is an undated ranking of taste, of models HolyAgent does not route to.
-- **Pi's catalog.** `MiniMax-M4` and OpenCode Go's `minimax-m4` are missing from the 1.5.0 and 1.8.0 catalogs. Their ids come from the documentation of MiniMax and OpenCode ([providers](../pi/providers.md#minimax)), and a launch moves to the next provider until the catalog has them.
+- **Pi's catalog.** `MiniMax-M4` and OpenCode Go's `minimax-m4` are missing from the 1.5.0 and 1.8.0 catalogs. Their ids come from the documentation of MiniMax and OpenCode ([providers](../guide/pi-providers.md#minimax)), and a launch moves to the next provider until the catalog has them.

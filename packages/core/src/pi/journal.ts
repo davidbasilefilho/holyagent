@@ -266,7 +266,7 @@ export const agentRecordIn = (session: string, source: string, agentId: string) 
  */
 export type PiOutcome = "ok" | "error" | "aborted" | "stopped" | "length" | "empty" | "exit"
 
-/** The Assignment status of the table in `docs/pi/orchestration.md`, and how to close it. */
+/** The Assignment status of the table in `docs/maintain/pi-integration.md`, and how to close it. */
 export interface PiAssignmentStatus {
   /** The row of the table: `done` (reported), `failed` or `interrupted`. */
   readonly status: "done" | "failed" | "interrupted"
@@ -285,12 +285,12 @@ const STATUS_OF: Readonly<Record<PiOutcome, PiAssignmentStatus>> = {
 }
 
 /**
- * The Assignment status of an outcome, per the table of events in `docs/pi/orchestration.md`: `ok`
- * is done; `error`, `length`, `empty`, `exit` and `aborted` are failed, closed as `errored` because
- * no usable report came back; `aborted` is failed too (the package's hard abort after the turn
- * limit is a failed run, not one the root should resume); only `stopped`, the root's own stop, is
- * interrupted. The package counts a `length` stop that produced text as completed, so a record
- * cannot show it: whoever sees the stop reason passes `length`.
+ * The Assignment status of an outcome, per the table of events in
+ * `docs/maintain/pi-integration.md`: `ok` is done; `error`, `length`, `empty`, `exit` and `aborted`
+ * are failed, closed as `errored` because no usable report came back; `aborted` is failed too (the
+ * package's hard abort after the turn limit is a failed run, not one the root should resume); only
+ * `stopped`, the root's own stop, is interrupted. The package counts a `length` stop that produced
+ * text as completed, so a record cannot show it: whoever sees the stop reason passes `length`.
  */
 export const assignmentStatusOf = (outcome: PiOutcome): PiAssignmentStatus => STATUS_OF[outcome]
 

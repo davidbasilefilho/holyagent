@@ -356,7 +356,7 @@ const startupModelRefusal: NonNullable<Unit["refuse"]> = (existing, recorded) =>
  * The units setup writes, from the config switches and the device answer. Each key carries T3's
  * default, and {@link wantedKeys} leaves one out when its value equals it. Source: T3 Code's
  * `packages/contracts/src/settings.ts` and `packages/shared/src/backgroundActivitySettings.ts`
- * (`main`, read 2026-11-08; see docs/pi/t3-code.md).
+ * (`main`, read 2026-11-08; see docs/guide/t3-code.md).
  *
  * - `providerInstances.pi`: the Pi driver is off until an instance enables it.
  * - `backgroundActivity`: T3 applies `overrides` only under the `custom` profile, on a base profile;
