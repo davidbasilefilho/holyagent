@@ -18121,6 +18121,14 @@ import {
 } from "node:fs/promises";
 import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "node:os";
 import { basename, dirname as dirname2, join as join5 } from "node:path";
+
+init_dist();
+var Conversation = Struct({
+  project: optionalKey2(String6),
+  session: optionalKey2(String6)
+});
+var decodeSpoken = decodeUnknownOption2(fromJsonString2(Conversation));
+
 class LeaseIo extends TaggedError2("LeaseIo") {
   get message() {
     return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
@@ -18156,10 +18164,12 @@ var HeavyJob = Struct({
   first: Boolean3,
   measure: optionalKey2(Boolean3),
   card: optionalKey2(Boolean3),
+  disk: optionalKey2(Boolean3),
   minutes: optionalKey2(Finite),
   asLastTime: optionalKey2(Boolean3),
   turn: optionalKey2(String6),
-  until: optionalKey2(Finite)
+  until: optionalKey2(Finite),
+  from: optionalKey2(Conversation)
 });
 var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob));
 var Order = Struct({

@@ -351,8 +351,10 @@ There is one slot for every four cores, limited to what free memory carries at 2
 
 Every session you run on the machine shares these slots, whatever its repository, and nobody manages the line. `holyagent-cli lease status` shows what runs, what waits and how much of the processor, memory and graphics cards is in use, so a session can do something light or leave the work to CI when the machine is full. Graphics cards of any maker show on Linux, macOS and Windows, with the figures their driver gives (an Intel card on Linux shows only its name), and they do not change the number of slots. On Linux it also shows how much memory the files in the temp folders hold, where those folders live in memory.
 
-- **The line** follows the order of arrival. `lease run --first -- <command>` goes ahead of it, for something you are using or waiting for.
+- **The line** serves what you are waiting for before work nobody waits for. Each job earns its turn by how long it has waited against how long it takes: a short job passes a long measurement, and the measurement still gets its turn. In Claude Code, a wait counts four times for the project you wrote to last.
+- **You can change the line.** `lease run --first -- <command>` goes ahead of it, for something you are using or waiting for, and `lease order <id>… --said <words>` puts the jobs you name at its head. What is already running is left to finish.
 - **The graphics card** has a turn of its own. `lease run --card -- <command>` waits only for another job on the card or for a measurement, and starts beside the work on the processor as long as 2 GiB of memory are free.
+- **The disk** has one job at a time too: an install of dependencies, or anything started with `lease run --disk`. On Linux, nothing new starts beside what runs while the disk is what everything waits for.
 - **Your own programs come first.** The command runs at a low processor priority, except with `--first`.
 - **Interrupting it** stops the whole command and frees the slot. It exits 130 for SIGINT, 143 for SIGTERM and 129 for SIGHUP.
 - **If a holder dies**, the next one in line clears its slot once the process is gone or has shown no life for 30 seconds.

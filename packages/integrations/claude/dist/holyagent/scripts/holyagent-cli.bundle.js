@@ -80,6 +80,7 @@ import {
   IMMUTABLE_ASSIGNMENT_FIELDS,
   heavySlots,
   raiseTier,
+  conversationOf,
   isLiveLease,
   leaseDirectory,
   heavyWork,
@@ -201,7 +202,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/cepn8mvf.js";
+} from "./chunks/3bp1cm6n.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -256,7 +257,7 @@ import {
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/2ggr0zmw.js";
+} from "./chunks/hejcqd01.js";
 import"./chunks/vtbjmtr1.js";
 import"./chunks/0ztr2vts.js";
 import {
@@ -2839,7 +2840,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/d5bb3xwq.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/263je8rj.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4260,6 +4261,7 @@ var traits = (job) => ({
   ...job.first ? { first: true } : {},
   ...job.measure === true ? { measuring: true } : {},
   ...job.card === true ? { graphicsCard: true } : {},
+  ...job.disk === true ? { disk: true } : {},
   ...job.minutes === undefined ? {} : {
     expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`
   }
@@ -4327,6 +4329,7 @@ var JOB_FLAGS = {
   first: { kind: "switch" },
   measure: { kind: "switch" },
   card: { kind: "switch" },
+  disk: { kind: "switch" },
   minutes: { kind: "one" }
 };
 var minutesOf = (text, usage, most) => {
@@ -4342,19 +4345,22 @@ var splitCommand = (args) => {
     at += args[at] === "--minutes" ? 2 : 1;
   return { own: args.slice(0, at), argv: args.slice(args[at] === "--" ? at + 1 : at) };
 };
+var INSTALL = /(?:^|[\s/])(?:npm|pnpm|yarn|bun|deno|vp|pip3?|uv|cargo|composer|bundle|poetry)\s+(?:pip\s+)?(?:i|ci|install|add|sync|fetch)(?:\s|$)/;
 var RECORDED_FROM_MINUTES = 0.1;
-var RUN_USAGE = "lease run [--measure] [--card] [--minutes <n>] [--first] -- <command> [arguments\u2026]";
+var RUN_USAGE = "lease run [--measure] [--card] [--disk] [--minutes <n>] [--first] -- <command> [arguments\u2026]";
 var leaseRun = {
   path: ["lease", "run"],
   usage: RUN_USAGE,
   summary: "Run heavy work (a full test suite, a build, a job on the graphics card) under the machine's heavy-check lease and return its exit code",
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
-    "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "waits for a free slot without polling and says why it waits, what holds the slots and since when; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "the line, whatever session or repository a job is from: what the person ordered with `lease order`, then --first, then the longest wait against the time the job takes, so a short job passes a long one and a long one still gets its turn; a wait counts four times for the repository or session the person wrote to last (known in Claude Code only). What runs is left to finish",
     "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
     "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
+    "--disk is for work that mostly writes to the disk, such as a large download or copy: one such job runs at a time. An install of dependencies (`bun install`, `npm ci` and the like) counts as one by itself. While things wait on the disk half of the time or more, nothing starts beside what runs (only Linux says so)",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
-    "--first goes ahead of the others in line, for work the user is using or waiting for now. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
+    "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "on Linux, in a session the user's systemd started, the command has a ceiling of its own, 4096 processes and threads and 75% of the machine's memory: past it the command fails to start more or is killed (exit code 137), and the rest of the machine goes on",
     "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
@@ -4387,6 +4393,7 @@ var leaseRun = {
     const held = call.env[HELD_LEASE_ENV] ?? "";
     const inside = held !== "" && dirname4(resolve2(held)) === resolve2(directory) && (yield* isLiveLease(held));
     const named = { command: shortened(argv.join(" ")), folder: call.cwd };
+    const from = yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID);
     const last = said ?? (inside ? undefined : yield* lastDuration(directory, named));
     const timed = (lease, group) => gen(function* () {
       const started = Date.now();
@@ -4401,8 +4408,10 @@ var leaseRun = {
       first,
       job: {
         ...named,
+        from,
         ...switches.has("measure") ? { measure: true } : {},
         ...switches.has("card") ? { card: true } : {},
+        ...switches.has("disk") || INSTALL.test(named.command) ? { disk: true } : {},
         ...last === undefined ? {} : { minutes: last },
         ...last === undefined || said !== undefined ? {} : { asLastTime: true }
       }
@@ -4469,6 +4478,7 @@ var leaseReserve = {
     const id = yield* reserveTurn(directory, {
       command: "",
       folder: call.cwd,
+      from: yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID),
       first: flags.first === true,
       ...flags.measure === true ? { measure: true } : {},
       ...flags.card === true ? { card: true } : {},
@@ -4673,7 +4683,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/8dh7dm9j.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/w7mhptgm.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5147,11 +5157,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/x4ft8151.js"));
-var scheduler = () => promise(() => import("./chunks/jgz2e8q7.js"));
+var repository = () => promise(() => import("./chunks/30hy2732.js"));
+var scheduler = () => promise(() => import("./chunks/04bqag0p.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/5gpagb22.js")),
+  promise(() => import("./chunks/dmnq36dx.js")),
   promise(() => import("./chunks/04naph2a.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5358,7 +5368,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/b3a4ece2.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/xgbtahpt.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
