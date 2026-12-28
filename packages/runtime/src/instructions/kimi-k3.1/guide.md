@@ -79,7 +79,7 @@ Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writin
 
 ## HolyAgent's own choices
 
-- H1: Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE).
+- H1: Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE).
 
 ## Related pages
 

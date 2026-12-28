@@ -139,11 +139,11 @@ const EXISTING_COVERAGE = {
     },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate where a specialist does it better or cheaper than you",
+      phrase: "Work runs side by side",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
-      phrase: "so both advance",
+      phrase: "keeps moving",
     },
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
@@ -469,11 +469,11 @@ const EXISTING_COVERAGE = {
     },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate where a specialist does it better or cheaper than you",
+      phrase: "Work runs side by side",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
-      phrase: "so both advance",
+      phrase: "keeps moving",
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
@@ -795,11 +795,11 @@ const EXISTING_COVERAGE = {
     },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate where a specialist does it better or cheaper than you",
+      phrase: "Work runs side by side",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
-      phrase: "so both advance",
+      phrase: "keeps moving",
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
@@ -1754,11 +1754,11 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "select:AskUserQuestion" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate where a specialist does it better or cheaper than you",
+      phrase: "Work runs side by side",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
-      phrase: "so both advance",
+      phrase: "keeps moving",
     },
     "R-DESIGN-BRIEF": {
       section: "skills/common-design/SKILL.md",
@@ -1850,11 +1850,11 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate where a specialist does it better or cheaper than you",
+      phrase: "Work runs side by side",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
-      phrase: "so both advance",
+      phrase: "keeps moving",
     },
     "R-DESIGN-BRIEF": {
       section: "skills/common-design/SKILL.md",
@@ -1936,11 +1936,11 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate where a specialist does it better or cheaper than you",
+      phrase: "Work runs side by side",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
-      phrase: "so both advance",
+      phrase: "keeps moving",
     },
     "R-DESIGN-BRIEF": {
       section: "skills/common-design/SKILL.md",
@@ -2026,11 +2026,11 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Delegate where a specialist does it better or cheaper than you",
+      phrase: "Work runs side by side",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
-      phrase: "so both advance",
+      phrase: "keeps moving",
     },
     "R-DESIGN-BRIEF": {
       section: "skills/common-design/SKILL.md",
@@ -2805,11 +2805,11 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "one specialist, several or none can each be right",
+      phrase: "Work runs side by side",
     },
     "R-KEEP-GOING": {
       section: "root/user-messages.md",
-      phrase: "so both advance",
+      phrase: "keeps moving",
     },
     "R-S-CONTEXT": {
       section: "specialist/working.md",

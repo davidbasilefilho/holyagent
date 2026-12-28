@@ -27,7 +27,7 @@ The URL of P1 without its `/gpt-6.3-astra` segment serves the same page. The seg
 - A requirement outranks a point of this guide. R-TASKLIST and R-ACK keep progress narration out of replies, so N5 informs a skill that says when an update is due, and the host sets any interval.
 - N2 is the removal rule: a GPT-6.2 file shrinks one broad instruction at a time, judged on the same tasks, and the conventions, design requirements and output formats stay.
 - A limit, a conflict-avoidance rule or a repeated warning is phrased as the habit that gives the result, at the point of action and once; most rules carry no such risk and stay plain. This is an inference from N2 (broad instructions are removed, not repeated) and the maintainer's observation, not an OpenAI statement.
-- Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE). It is HolyAgent's own rule.
+- Say what a rule is for, never the list of cases it was written for: a reader takes the listed cases as the only ones, and a missed case is fixed by rewriting the purpose, not by adding the case; say what normally happens and let how and how much vary, because a condition reads as leave to skip it (`skills/instruction-writing/SKILL.md`, R-RULE-PURPOSE). It is HolyAgent's own rule.
 
 ## Gaps
 
