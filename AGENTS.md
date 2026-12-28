@@ -8,6 +8,8 @@ Project-specific rules for working in this repository live here. How this file l
 
 Naturalness is doing the right thing without ceremony. When priorities pull against mergeability, mergeability wins.
 
+Whoever makes a change here holds it against this line unasked: read the diff with it in mind before each commit, and take out what is ceremony.
+
 History, code, and docs stay human-first so a person can read, search, and review them without knowing which tool wrote them. This repository follows the commit titles and code habits of [Elysia](https://github.com/elysiajs/elysia) and [Eden](https://github.com/elysiajs/eden) unless a rule below overrides them. That convention applies only to this repository; distributed instructions and messages written into other repositories follow each target repository's own convention.
 
 ## Session setup and state

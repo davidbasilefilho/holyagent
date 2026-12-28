@@ -60,10 +60,10 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "intent update": {
     usage:
-      "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+      "intent update [id] [--objective <text>] [--status <text> | <status line flags>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
-      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
+      "Item flags edit one requirement, assumption or line of the status without resending the rest: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same; the status: --add-status-line, --remove-status-line, --remove-status-line-at and --replace-status-line, on the lines as `intent show --status` prints them, blank ones counted). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
@@ -351,6 +351,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
               "clear-requirements": toggle,
               "edit-criterion": many,
               "remove-criterion": many,
+              ...itemFlags("status-line"),
               ...itemFlags("requirement"),
               ...itemFlags("assumption", false),
               ...fixedFlags(IMMUTABLE_INTENT_FIELDS),
@@ -363,6 +364,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     const id = create ? undefined : yield* optionalIntentId(args, usage)
     const objective = value(args, "objective")
     const status = value(args, "status")
+    const statusEdit = create ? undefined : yield* itemEdit(args, usage, "status-line")
     const ship = value(args, "ship")
     const clearShip = args.switches.has("clear-ship")
     const requested = args.values["requirement"]
@@ -389,6 +391,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     if (
       objective === undefined &&
       status === undefined &&
+      statusEdit === undefined &&
       ship === undefined &&
       !clearShip &&
       requirements === undefined &&
@@ -399,11 +402,12 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     )
       return yield* invalid(
         usage,
-        "Supply --objective, --status, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material",
+        "Supply --objective, --status, --add-status-line, --remove-status-line, --remove-status-line-at, --replace-status-line, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material",
       )
     const fields = {
       ...(objective === undefined ? {} : { objective }),
       ...(status === undefined ? {} : { status }),
+      ...(statusEdit === undefined ? {} : { editStatus: statusEdit }),
       ...(ship === undefined ? (clearShip ? { ship: null } : {}) : { ship }),
       ...(requirements === undefined ? {} : { requirements }),
       ...(requirementEdit === undefined ? {} : { editRequirements: requirementEdit }),

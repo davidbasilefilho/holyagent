@@ -133,7 +133,11 @@ const named = (snapshot: Parameters<typeof resolveIntent>[0], id: string | undef
 
 /** The list edits of an update; an item to remove keeps its exact stored text, old paths included. */
 const editsAsRecordText = (
-  { editRequirements, editAssumptions }: Pick<IntentUpdate, "editRequirements" | "editAssumptions">,
+  {
+    editStatus,
+    editRequirements,
+    editAssumptions,
+  }: Pick<IntentUpdate, "editStatus" | "editRequirements" | "editAssumptions">,
   env: Env,
   root: string,
 ) => {
@@ -142,6 +146,7 @@ const editsAsRecordText = (
     ...(given.remove === undefined ? {} : { remove: given.remove }),
   })
   return {
+    ...(editStatus === undefined ? {} : { editStatus: edit(editStatus) }),
     ...(editRequirements === undefined ? {} : { editRequirements: edit(editRequirements) }),
     ...(editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }),
   }

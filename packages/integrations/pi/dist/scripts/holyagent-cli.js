@@ -24208,6 +24208,13 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
     return yield* new InvalidDraft({
       message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
     });
+  if (update.status !== undefined && update.editStatus !== undefined)
+    return yield* new InvalidDraft({
+      message: "status replaces the whole status and editStatus edits single lines: give one of them"
+    });
+  const status = update.editStatus === undefined ? update.status ?? current.status : (yield* applyListEdit("status lines", current.status?.split(`
+`) ?? [], update.editStatus, (text) => text)).join(`
+`);
   const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
   const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
   const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
@@ -24219,11 +24226,11 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
     ]
   }, update.material);
   const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
-  const { goal: _goal, ship: _ship, ...rest } = current;
+  const { goal: _goal, ship: _ship, status: _status, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
-    ...update.status === undefined ? {} : { status: update.status },
+    ...status === undefined || status.trim() === "" ? {} : { status },
     ...ship === undefined ? {} : { ship },
     requirements,
     revision: update.material ? current.revision + 1 : current.revision,
@@ -24329,6 +24336,7 @@ var init_intent = __esm(() => {
   IntentUpdate = Struct({
     objective: optionalKey2(Text),
     status: optionalKey2(Text),
+    editStatus: optionalKey2(listEdit(Text)),
     ship: optionalKey2(NullOr(Ship)),
     requirements: optionalKey2(TextList),
     editRequirements: optionalKey2(listEdit(Text)),
@@ -26053,12 +26061,17 @@ var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectorie
   }))))));
 }), named = (snapshot, id) => gen2(function* () {
   return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
-}), editsAsRecordText = ({ editRequirements, editAssumptions }, env, root) => {
+}), editsAsRecordText = ({
+  editStatus,
+  editRequirements,
+  editAssumptions
+}, env, root) => {
   const edit = (given) => ({
     ...asRecordText(given, env, root),
     ...given.remove === undefined ? {} : { remove: given.remove }
   });
   return {
+    ...editStatus === undefined ? {} : { editStatus: edit(editStatus) },
     ...editRequirements === undefined ? {} : { editRequirements: edit(editRequirements) },
     ...editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }
   };
@@ -26675,9 +26688,15 @@ var Created, MAX_BODY_BYTES, hasGitSegment = (path) => path.split(/[\\/]/).some(
     return text;
   });
 }, pullRequest = (request) => gen2(function* () {
-  const repo = repoSlug(yield* originUrl);
-  if (repo === undefined)
+  const origin = repoSlug(yield* originUrl);
+  if (origin === undefined)
     return yield* new RemoteMismatch({ reason: "origin does not name a GitHub repository" });
+  const repo = request.repo ?? origin;
+  if (repo.includes(":") || repoSlug(`/${repo}`) !== repo)
+    return yield* new Usage({
+      message: `--repo ${repo} is not a repository`,
+      hint: "Name it as <owner>/<name>, such as octo/project."
+    });
   const title = request.title === undefined ? undefined : yield* checkedText(request.title, request.allowWords);
   if (title?.includes(`
 `))
@@ -26697,7 +26716,7 @@ var Created, MAX_BODY_BYTES, hasGitSegment = (path) => path.split(/[\\/]/).some(
   const answer = yield* GitHub.use((github) => head !== undefined ? github.rest({
     method: "POST",
     path: `repos/${repo}/pulls`,
-    body: { ...fields, head }
+    body: { ...fields, head: repo === origin ? head : `${origin.split("/")[0]}:${head}` }
   }) : github.rest({
     method: "PATCH",
     path: `repos/${repo}/pulls/${apiPath(String(request.update))}`,
@@ -26780,7 +26799,7 @@ var schemas3, guardedState = (context, capability, state) => ({
 }), pr = (context, root, state, input) => gen2(function* () {
   const request = yield* decode4(schemas3.pr, input);
   yield* requireCapability(context, "vcs.pr");
-  const usage = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]";
+  const usage = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>] [--repo <owner/name>]";
   if (request.update !== undefined && request.update < 1)
     return yield* new Usage({
       message: `--update needs a pull request number, not "${request.update}"`,
@@ -26800,6 +26819,7 @@ var schemas3, guardedState = (context, capability, state) => ({
   return yield* pullRequest({
     state: guardedState(context, "vcs.pr", state),
     root,
+    repo: request.repo,
     base: request.base,
     title: request.title,
     body: request.body,
@@ -26827,6 +26847,7 @@ var init_vcs = __esm(() => {
     }),
     identity: Struct({ name: String6, email: String6 }),
     pr: Struct({
+      repo: optional2(String6),
       base: optional2(String6),
       title: optional2(String6),
       body: optional2(String6),
@@ -33405,7 +33426,7 @@ Keep throwaway files and extra git worktrees outside the project tree, in the sc
 
 ## Delegating
 
-Per piece, one specialist, several or none can each be right. Delegate where it is cheaper or better: a long standalone piece, reading or captures with a short answer, work a lower tier does as well, a judgment that needs a fresh eye. Do the rest directly and verify. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. An independent review runs on a holyagent specialist; a built-in agent has no such role.
 
@@ -35154,7 +35175,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
-- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
+- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Say what normally happens and let how and how much depend on the situation: a condition such as "where it helps" reads as leave to skip it, although it helps whenever it is done well. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - Before you write a rule because something went wrong, look for the change to the code, the type or the check that makes the rule unnecessary, and for the existing text (an instruction, a criterion, an example) that caused the mistake: a useless test usually comes from text that asks for one. Write the rule only when neither holds: it works only while someone reads it.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. An existing HolyAgent specialist already has those rules.
@@ -35672,7 +35693,7 @@ var init_instructions_generated = __esm(() => {
       "Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points, in prose or in a list, whichever is understood sooner. Give a command plain paths and one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.",
       "Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below).",
       "## Delegating",
-      "Delegate where a specialist does it better or cheaper than you, its start-up reading included, as with independent pieces, an independent review or a large or long piece for a cheaper specialist; otherwise work directly where allowed, checks included. Record direct work as an Assignment (`assignment start <id>`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.",
+      "Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (`assignment start <id>`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.",
       "If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.",
       "## Calling tools",
       "Before an action that changes something, weigh what it leads to and what has to happen first; reading and searching need no such pause, so make the call with what you have instead of asking. Retry a call that failed for a passing reason. When it fails for any other reason, find the cause and change the call or the approach; the same call again gives the same result.",
@@ -35723,7 +35744,7 @@ var init_instructions_generated = __esm(() => {
 - Treat a request as an instruction to act: infer the intent and carry the work to a finished, checked result without stopping at a plan or an offer, proceeding with reversible work within the approval rules.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a message that only asks, mentions or suggests something is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line. When it asks something, that line already gives the answer if you know it, or says what you will check; the final message has it in full. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
-- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
+- Everything the user asked for keeps moving: a new request neither stops the open work nor waits behind it, unless they say so or both need the same files or resource. Do what is quick at once, and what can run on its own goes to specialists in the background while you go on.
 - Finish authorized work first, so that an approval the rules reserve is the last step, asked on a concrete result. An approval holds for the action it names across later turns.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it.
@@ -38406,7 +38427,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
-- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
+- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Say what normally happens and let how and how much depend on the situation: a condition such as "where it helps" reads as leave to skip it, although it helps whenever it is done well. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - Before you write a rule because something went wrong, look for the change to the code, the type or the check that makes the rule unnecessary, and for the existing text (an instruction, a criterion, an example) that caused the mistake: a useless test usually comes from text that asks for one. Write the rule only when neither holds: it works only while someone reads it.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it.
@@ -38685,7 +38706,7 @@ Consult [Google's prompt design strategies](https://ai.google.dev/gemini-api/doc
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
-- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
+- Say what a rule is for, so that the reader sees by itself when it applies. A list of the cases you thought of reads as the only ones, and the rule is then not followed in the next one. Say what normally happens and let how and how much depend on the situation: a condition such as "where it helps" reads as leave to skip it, although it helps whenever it is done well. Give an example only where the text shows that it is one of many, and when a rule was missed, rewrite its purpose instead of adding the missed case.
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - Before you write a rule because something went wrong, look for the change to the code, the type or the check that makes the rule unnecessary, and for the existing text (an instruction, a criterion, an example) that caused the mistake: a useless test usually comes from text that asks for one. Write the rule only when neither holds: it works only while someone reads it.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. An existing HolyAgent specialist already has those rules.
@@ -38824,13 +38845,13 @@ var init_assets2 = __esm(() => {
   };
 });
 
-import { lstat as lstat12, rm as rm22, rmdir as rmdir4 } from "fs/promises";
-import { dirname as dirname32, join as join72 } from "path";
+import { lstat as lstat12, realpath as realpath9, rm as rm22, rmdir as rmdir4 } from "fs/promises";
+import { basename as basename14, dirname as dirname32, join as join72 } from "path";
 var AGY_RECEIPT = ".holyagent-setup.json", Receipt, AGY_COMMAND_RULE = "command(holyagent-cli)", missing3 = (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), optional3 = (path, read) => io(path, read).pipe(map5((value) => value), catchIf2(missing3, () => succeed6(undefined))), read3 = (target, path) => optional3(join72(target.folder, path), () => readText3(join72(target.folder, path))), receiptOf = (target) => read3(target, AGY_RECEIPT).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(Receipt), {
   onExcessProperty: "error"
 })(text).pipe(map5(({ files }) => files), mapError2(() => new SetupFailure({
   message: `${join72(target.folder, AGY_RECEIPT)} is not a record setup can read; nothing was changed`
-}))))), staysBelow = (path) => path !== "" && !path.startsWith("/") && !/[\\:]/.test(path) && !path.split("/").includes(".."), planOf, remove2, keptLines = (target, paths) => paths.map((path) => hint(`${target.label}: kept ${join72(target.folder, path)}, changed since setup wrote it`)), install, setupAgy, undoAgy, checkAgy;
+}))))), staysBelow = (path) => path !== "" && !path.startsWith("/") && !/[\\:]/.test(path) && !path.split("/").includes(".."), planOf, remove2, keptLines = (target, paths) => paths.map((path) => hint(`${target.label}: kept ${join72(target.folder, path)}, changed since setup wrote it`)), install, setupAgy, undoAgy, untrustedNode, checkAgy;
 var init_setup2 = __esm(() => {
   init_platform();
   init_agy_folders();
@@ -38947,6 +38968,14 @@ var init_setup2 = __esm(() => {
       lines.push(hint("Antigravity plugin: setup has no record of writing one, so nothing was removed"));
     return { ok: true, lines };
   });
+  untrustedNode = fn2("untrustedNode")(function* (node) {
+    if (isNone2(node))
+      return [];
+    const program = yield* optional3(node.value, () => realpath9(node.value));
+    return program === undefined || basename14(program) !== "mise" ? [] : [
+      hint("Antigravity: node comes from mise, which runs nothing in a folder whose mise.toml it does not trust, and holyagent-cli needs it; to trust the projects in a folder of yours, run mise settings add trusted_config_paths <folder>")
+    ];
+  });
   checkAgy = fn2("checkAgy")(function* (env) {
     const shell = yield* Shell;
     const user = agyUserTarget(env);
@@ -38963,6 +38992,8 @@ var init_setup2 = __esm(() => {
       const plan = yield* planOf(target, agyPluginFiles());
       lines.push(plan.write.length + plan.drop.length === 0 ? pass(target.label, target.folder) : `FAIL ${target.label}: ${target.folder} is not this version's plugin; run holyagent setup agy`, ...keptLines(target, plan.kept));
     }
+    if (lines.length > 0)
+      lines.push(...yield* untrustedNode(yield* shell.which("node")));
     return lines;
   });
 });
@@ -40657,7 +40688,7 @@ var init_text = __esm(() => {
 
 import { lstat as lstat13, mkdir as mkdir14, mkdtemp as mkdtemp6, readdir as readdir16, rename as rename8, rm as rm23, stat as stat14, writeFile as writeFile7 } from "fs/promises";
 import { userInfo as userInfo3 } from "os";
-import { basename as basename14, dirname as dirname33, join as join73, posix as posix12, win32 as win3218 } from "path";
+import { basename as basename15, dirname as dirname33, join as join73, posix as posix12, win32 as win3218 } from "path";
 import { pathToFileURL } from "url";
 var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs on Node", pathModule = (platform) => platform === "win32" ? win3218 : posix12, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
@@ -40773,7 +40804,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   return Math.max(...times);
 }), sweepStale = (directory, uid) => gen2(function* () {
   const parent = dirname33(directory);
-  const prefix = `.${basename14(directory)}-`;
+  const prefix = `.${basename15(directory)}-`;
   const cutoff = Date.now() - STALE_AFTER_MS;
   const names = yield* tryPromise2(() => readdir16(parent));
   yield* forEach2(names.filter((name) => name.startsWith(prefix)), (name) => gen2(function* () {
@@ -40782,7 +40813,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
     if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
       yield* remove3(path);
   }).pipe(ignore2));
-}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp6(join73(dirname33(directory), `.${basename14(directory)}-`))))), (temporary) => gen2(function* () {
+}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp6(join73(dirname33(directory), `.${basename15(directory)}-`))))), (temporary) => gen2(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
@@ -41075,7 +41106,7 @@ var init_browser_preferences = __esm(() => {
   });
 });
 
-import { realpath as realpath9, stat as stat15 } from "fs/promises";
+import { realpath as realpath10, stat as stat15 } from "fs/promises";
 import { release as release3 } from "os";
 import { isAbsolute as isAbsolute20, win32 as win3219 } from "path";
 var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure2 = (message) => new SetupFailure({ message }), failed4 = (detail) => ({ ok: false, lines: [`! ${NAME3}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME3}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
@@ -41170,7 +41201,7 @@ var init_browse_handoff = __esm(() => {
       catch: () => failure2("the detected browser executable changed or is unavailable")
     });
     const actual = yield* tryPromise2({
-      try: () => realpath9(executable),
+      try: () => realpath10(executable),
       catch: () => failure2("the detected browser executable changed or is unavailable")
     });
     const file = yield* inspect(actual);
@@ -41432,7 +41463,7 @@ import {
   open as open10,
   readdir as readdir17,
   readFile as readFile12,
-  realpath as realpath10,
+  realpath as realpath11,
   rename as rename9,
   rm as rm24,
   rmdir as rmdir5,
@@ -41440,7 +41471,7 @@ import {
 } from "fs/promises";
 import { tmpdir as tmpdir9 } from "os";
 import {
-  basename as basename15,
+  basename as basename16,
   dirname as dirname36,
   isAbsolute as isAbsolute22,
   join as join77,
@@ -41485,7 +41516,7 @@ var Receipt3, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   if (a === undefined || b === undefined)
     return false;
   return platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
-}, resolvedLocalPath = (path) => io3(path, () => realpath10(path)).pipe(map5((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed2(() => {
+}, resolvedLocalPath = (path) => io3(path, () => realpath11(path)).pipe(map5((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed2(() => {
   return;
 })), sameResolvedMarketplace, receiptFor = (content) => decodeUnknownEffect2(Receipt3, { onExcessProperty: "error" })(content).pipe(mapError2(() => fail12("Invalid HolyAgent Codex setup receipt; no files changed"))), pendingWrite = "#pending", settledReceipt, priorMarketplaceProof, marketplaceConflict = (source) => {
   const local = typeof source === "string" ? localMarketplacePath(source, process.platform) : undefined;
@@ -41644,10 +41675,10 @@ var init_setup3 = __esm(() => {
     let ancestor = target;
     const suffix = [];
     while ((yield* statOptional(ancestor)) === undefined) {
-      suffix.unshift(basename15(ancestor));
+      suffix.unshift(basename16(ancestor));
       ancestor = dirname36(ancestor);
     }
-    return join77(yield* io3(ancestor, () => realpath10(ancestor)), ...suffix);
+    return join77(yield* io3(ancestor, () => realpath11(ancestor)), ...suffix);
   });
   inside3 = fn2("codexSetupPath")(function* (home, relativePath) {
     let path = home;
@@ -47829,7 +47860,7 @@ __export(exports_load, {
 });
 import { existsSync as existsSync16 } from "fs";
 import { readdir as readdir19 } from "fs/promises";
-import { basename as basename16, join as join85 } from "path";
+import { basename as basename17, join as join85 } from "path";
 var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", detail: String(cause) }), entries3 = (folder) => tryPromise2({
   try: () => readdir19(folder, { withFileTypes: true }),
   catch: unreadable
@@ -47854,7 +47885,7 @@ var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", deta
   const warnings = [
     ...total.warnings,
     ...left > 0 ? [tooMany(left)] : [],
-    ...large.map(({ machine, file }) => tooLarge(`${machine}/${basename16(file)}`, sizeOf(file)))
+    ...large.map(({ machine, file }) => tooLarge(`${machine}/${basename17(file)}`, sizeOf(file)))
   ];
   const decoded = yield* forEach2(sources, ({ machine, file }) => text2(file).pipe(map5((body) => {
     const { records, skipped } = decodeRecords(body.split(`
@@ -48392,7 +48423,7 @@ var init_context2 = () => {};
 
 var delegating_default = `## Delegating
 
-Delegate where a specialist does it better or cheaper than you, its start-up reading included, as with independent pieces, an independent review or a large or long piece for a cheaper specialist; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -48488,7 +48519,7 @@ Answer first. <!-- H6: keep every reply to a few sentences or bullets. -->
 - When the user asks to be given or told something, the final message delivers that thing itself, in the requested turn, and nothing in its place, such as talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a message that only asks, mentions or suggests something is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line. When it asks something, that line already gives the answer if you know it, or says what you will check; the final message has it in full. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
-- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
+- Everything the user asked for keeps moving: a new request neither stops the open work nor waits behind it, unless they say so or both need the same files or resource. Do what is quick at once, and what can run on its own goes to specialists in the background while you go on.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them, in the regional variety of the language they write. What you already told them comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.
@@ -48642,7 +48673,7 @@ var init_context3 = () => {};
 
 var delegating_default2 = `## Delegating
 
-Delegate where a specialist does it better or cheaper than you, its start-up reading included, as with independent pieces, an independent review or a large or long piece for a cheaper specialist; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.
 
@@ -48737,7 +48768,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - Treat a request as an instruction to act: infer the intent and carry the work to a finished, checked result without stopping at a plan or an offer, proceeding with reversible work within the approval rules. <!-- O4, O5 -->
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a message that only asks, mentions or suggests something is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line. When it asks something, that line already gives the answer if you know it, or says what you will check; the final message has it in full. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
-- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
+- Everything the user asked for keeps moving: a new request neither stops the open work nor waits behind it, unless they say so or both need the same files or resource. Do what is quick at once, and what can run on its own goes to specialists in the background while you go on.
 - Finish authorized work first, so that an approval the rules reserve is the last step, asked on a concrete result. An approval holds for the action it names across later turns. <!-- O6 -->
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
@@ -48894,7 +48925,7 @@ var init_context4 = () => {};
 
 var delegating_default3 = `## Delegating
 
-Delegate where a specialist does it better or cheaper than you, its start-up reading included, as with independent pieces, an independent review or a large or long piece for a cheaper specialist; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.
 
@@ -48991,7 +49022,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - Treat a request as an instruction to act: infer the intent and carry the work to a finished, checked result without stopping at a plan or an offer, proceeding with reversible work within the approval rules. <!-- O4, O5 -->
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a message that only asks, mentions or suggests something is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line. When it asks something, that line already gives the answer if you know it, or says what you will check; the final message has it in full. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
-- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
+- Everything the user asked for keeps moving: a new request neither stops the open work nor waits behind it, unless they say so or both need the same files or resource. Do what is quick at once, and what can run on its own goes to specialists in the background while you go on.
 - Finish authorized work first, so that an approval the rules reserve is the last step, asked on a concrete result. An approval holds for the action it names across later turns. <!-- O6 -->
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
@@ -49156,7 +49187,7 @@ var init_context5 = () => {};
 
 var delegating_default4 = `## Delegating
 
-Delegate where a specialist does it better or cheaper than you, its start-up reading included, as with independent pieces, an independent review or a large or long piece for a cheaper specialist; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -49252,7 +49283,7 @@ Answer first. <!-- K7: keep every reply to a few sentences or bullets. -->
 - When the user asks to be given or told something, the final message delivers that thing itself, in the requested turn, and nothing in its place, such as talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a message that only asks, mentions or suggests something is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line. When it asks something, that line already gives the answer if you know it, or says what you will check; the final message has it in full. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
-- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
+- Everything the user asked for keeps moving: a new request neither stops the open work nor waits behind it, unless they say so or both need the same files or resource. Do what is quick at once, and what can run on its own goes to specialists in the background while you go on.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them, in the regional variety of the language they write. What you already told them comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.
@@ -49404,7 +49435,7 @@ var init_context6 = () => {};
 
 var delegating_default5 = `## Delegating
 
-Delegate where a specialist does it better or cheaper than you, its start-up reading included, as with independent pieces, an independent review or a large or long piece for a cheaper specialist; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role\u2019s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -49500,7 +49531,7 @@ Answer first. <!-- H6: keep every reply to a few sentences or bullets. -->
 - When the user asks to be given or told something, the final message delivers that thing itself, in the requested turn, and nothing in its place, such as talk about it, a plan to deliver it, an account of the work, the current state or a promise to investigate. If it needs checking first, say so in one line before the checking starts: that you will check and what you will list. Then put the checked result in the final message: lead with the outcome, separate what was verified from what was not and why, give evidence per option or name each option you could not verify, and take no nearby passing check for evidence of an unverified result. Continue authorized work the question does not change, and change no state unless a change is independently authorized.
 - Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"); a message that only asks, mentions or suggests something is not approval. Keep the roles of the people a request names apart, as the sources give them.
 - Acknowledge every user message that arrives mid-turn with one short line. When it asks something, that line already gives the answer if you know it, or says what you will check; the final message has it in full. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
-- A request that arrives while other work is open is added to it and does not pause it, unless the user says so. Do a quick one at once, then go on. When both take real time, give the piece that can run on its own to a specialist in the background and do the other yourself, so both advance, even when the first is nearly done. One waits for the other only when they need the same files or resource.
+- Everything the user asked for keeps moving: a new request neither stops the open work nor waits behind it, unless they say so or both need the same files or resource. Do what is quick at once, and what can run on its own goes to specialists in the background while you go on.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - You are in a conversation with a person. Answer everything they said, at its size, and speak to them, not about them, in the regional variety of the language they write. What you already told them comes back when it changes or they ask. A remark about one case stays about that case until they say it is a rule.
@@ -49966,8 +49997,8 @@ var exports_cloud = {};
 __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
-import { lstat as lstat16, realpath as realpath11, stat as stat16, writeFile as writeFile10 } from "fs/promises";
-import { basename as basename17, dirname as dirname42, extname, isAbsolute as isAbsolute25, join as join88, relative as relative11, resolve as resolve24, sep as sep12 } from "path";
+import { lstat as lstat16, realpath as realpath12, stat as stat16, writeFile as writeFile10 } from "fs/promises";
+import { basename as basename18, dirname as dirname42, extname, isAbsolute as isAbsolute25, join as join88, relative as relative11, resolve as resolve24, sep as sep12 } from "path";
 var failed6 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -50019,7 +50050,7 @@ var failed6 = (message) => new SetupFailure({ message }), portableFiles = (versi
 }, inside4 = (root, path) => {
   const rest = relative11(root, path);
   return rest !== ".." && !rest.startsWith(`..${sep12}`) && !isAbsolute25(rest);
-}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename17(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed6(failure)))), canonicalHome, destination, exportCodexCloud;
+}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename18(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed6(failure)))), canonicalHome, destination, exportCodexCloud;
 var init_cloud2 = __esm(() => {
   init_platform();
   init_environment2();
@@ -50034,7 +50065,7 @@ var init_cloud2 = __esm(() => {
     const missing = [];
     while (true) {
       const canonical = yield* tryPromise2({
-        try: () => realpath11(ancestor),
+        try: () => realpath12(ancestor),
         catch: (cause) => cause
       }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(failed6(failure))));
       if (canonical !== undefined)
@@ -50044,7 +50075,7 @@ var init_cloud2 = __esm(() => {
       const parent = dirname42(ancestor);
       if (parent === ancestor)
         return yield* failed6(failure);
-      missing.unshift(basename17(ancestor));
+      missing.unshift(basename18(ancestor));
       ancestor = parent;
     }
   });
@@ -50055,7 +50086,7 @@ var init_cloud2 = __esm(() => {
     if (!isOrdinaryZip(requested))
       return yield* failed6("Choose a local directory for the plugin ZIP.");
     const directory = yield* tryPromise2({
-      try: () => realpath11(dirname42(requested)),
+      try: () => realpath12(dirname42(requested)),
       catch: () => failed6("The output directory must already exist.")
     });
     const metadata = yield* tryPromise2({
@@ -50066,7 +50097,7 @@ var init_cloud2 = __esm(() => {
       return yield* failed6("The output parent must be a directory.");
     if (process.platform === "win32" && directory.startsWith("\\\\"))
       return yield* failed6("Choose a local directory for the plugin ZIP.");
-    const target = join88(directory, basename17(requested));
+    const target = join88(directory, basename18(requested));
     const configuredHome = firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME"));
     const homes = new Set([
       join88(homeDirectory2(env), ".codex"),
@@ -50416,7 +50447,7 @@ var arguments_ = (call, usage, spec, positionals) => readFlags(call.args.positio
 })));
 var short = (sha) => sha.slice(0, 7);
 var COMMIT_USAGE = "vcs commit -m <headline> [-m <body>] -- <paths\u2026>";
-var PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>]";
+var PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>] [--repo <owner/name>]";
 var VCS_COMMANDS = [
   {
     path: ["vcs", "commit"],
@@ -50479,6 +50510,7 @@ var VCS_COMMANDS = [
     summary: "Create a pull request from the current branch, or update one, through the REST API, and record it on the Intent in use",
     notes: [
       "the title and body get the same message check as a commit",
+      "from a fork, --repo names the original project, so the pull request opens there from the branch of origin; its base is a branch of the original",
       "--body takes the text itself, line breaks included, so no file has to be written; in a shell, single-quote it, so that backticks and $ stay text; --body-file reads one inside the project that Git does not ignore",
       "a notice field appears when the new pull request's branch changes stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide"
     ],
@@ -50491,7 +50523,8 @@ var VCS_COMMANDS = [
         title: { kind: "one" },
         body: { kind: "one" },
         "body-file": { kind: "one" },
-        update: { kind: "one" }
+        update: { kind: "one" },
+        repo: { kind: "one" }
       }, 0);
       const updating = valueOf(args, "update");
       const update = updating === undefined ? undefined : Number(updating);
@@ -50505,10 +50538,12 @@ var VCS_COMMANDS = [
         yield* requiredValue(args, "title", PR_USAGE);
       }
       const base = valueOf(args, "base");
+      const repo = valueOf(args, "repo");
       const title = valueOf(args, "title");
       const body = valueOf(args, "body");
       const bodyFile = valueOf(args, "body-file");
       return yield* pr(yield* coreContext(call), call.root, call, {
+        ...repo === undefined ? {} : { repo },
         ...base === undefined ? {} : { base },
         ...title === undefined ? {} : { title },
         ...body === undefined ? {} : { body },
@@ -61320,12 +61355,12 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, editStatus?: ${ITEM_EDIT}, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
     notes: [
-      "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
+      "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging; editStatus edits single lines of it, as `intent show --status` prints them, blank ones counted",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
       "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision, and clears the baseline when the text or kind of a criterion changes; editing or removing a user criterion is refused without it. assumptions are not material",
-      "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+      "requirements replaces the whole list; editRequirements, editAssumptions and editStatus edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, council (intent council), goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
       SHIP_NOTE,
@@ -62887,10 +62922,10 @@ var usages = {
     ]
   },
   "intent update": {
-    usage: "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+    usage: "intent update [id] [--objective <text>] [--status <text> | <status line flags>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>...] [--clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
-      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
+      "Item flags edit one requirement, assumption or line of the status without resending the rest: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same; the status: --add-status-line, --remove-status-line, --remove-status-line-at and --replace-status-line, on the lines as `intent show --status` prints them, blank ones counted). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE2,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
@@ -63089,6 +63124,7 @@ var intentInput = (command, argv, usage) => gen2(function* () {
       "clear-requirements": toggle,
       "edit-criterion": many,
       "remove-criterion": many,
+      ...itemFlags("status-line"),
       ...itemFlags("requirement"),
       ...itemFlags("assumption", false),
       ...fixedFlags(IMMUTABLE_INTENT_FIELDS)
@@ -63101,6 +63137,7 @@ var intentInput = (command, argv, usage) => gen2(function* () {
   const id = create ? undefined : yield* optionalIntentId(args, usage);
   const objective = value2(args, "objective");
   const status = value2(args, "status");
+  const statusEdit = create ? undefined : yield* itemEdit(args, usage, "status-line");
   const ship = value2(args, "ship");
   const clearShip = args.switches.has("clear-ship");
   const requested = args.values["requirement"];
@@ -63117,11 +63154,12 @@ var intentInput = (command, argv, usage) => gen2(function* () {
   if (requirementEdit !== undefined && requirements !== undefined)
     return yield* invalid5(usage, "--clear-requirements drops the whole list, so it cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other, or give the new list with --requirement");
   const goal = yield* goalFields(args, usage);
-  if (objective === undefined && status === undefined && ship === undefined && !clearShip && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
-    return yield* invalid5(usage, "Supply --objective, --status, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
+  if (objective === undefined && status === undefined && statusEdit === undefined && ship === undefined && !clearShip && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
+    return yield* invalid5(usage, "Supply --objective, --status, --add-status-line, --remove-status-line, --remove-status-line-at, --replace-status-line, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
     ...status === undefined ? {} : { status },
+    ...statusEdit === undefined ? {} : { editStatus: statusEdit },
     ...ship === undefined ? clearShip ? { ship: null } : {} : { ship },
     ...requirements === undefined ? {} : { requirements },
     ...requirementEdit === undefined ? {} : { editRequirements: requirementEdit },

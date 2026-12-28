@@ -8,7 +8,7 @@ import { scratch } from "./setup-fixture.ts"
 
 const scripts = join(import.meta.dir, "../../integrations/pi/dist/scripts")
 const launcher = join(scripts, "holyagent-public-bin.js")
-const node = Bun.which("node") ?? "node"
+const node = Bun.which("node", { PATH: process.env.PATH ?? "" }) ?? "node"
 // eslint-disable-next-line no-control-regex -- Match only the tested terminal style sequences.
 const terminalCodes = /\x1b\[(?:[0-9]+;)*[0-9]+m/g
 const posix = process.platform !== "win32"
@@ -20,6 +20,9 @@ beforeEach(async () => {
   const made = await scratch("holyagent-public-output-")
   directory = made.directory
   remove = made.remove
+  // A Pi installed on the machine would be set up too, and these runs are not about it.
+  await mkdir(join(directory, ".holyagent"))
+  await writeFile(join(directory, ".holyagent", "config.json"), '{ "pi": { "enable": false } }')
   env = {
     ...process.env,
     HOME: directory,
@@ -31,6 +34,7 @@ beforeEach(async () => {
     TERM: "xterm-256color",
     COLORFGBG: "15;0",
     LANG: "C.UTF-8",
+    LC_ALL: "",
     NO_COLOR: "",
     FORCE_COLOR: "1",
     CI: "",

@@ -786,7 +786,8 @@ function linkTaskBin(result, target) {
       maxBuffer: 4096,
       stdio: ["ignore", "pipe", "ignore"],
     })
-    if (result.error || (result.status !== 0 && result.status !== 127))
+    // For a name that is not there, bash answers 1 and dash 127.
+    if (result.error || ![0, 1, 127].includes(result.status))
       fail(`Could not check the task PATH for ${name}.`)
     return result.status === 0 ? result.stdout.trim() : undefined
   }

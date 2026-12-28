@@ -110,6 +110,22 @@ describe("the Intent status", () => {
     })
   })
 
+  test("a line of the status changes without sending the rest again", async () => {
+    const id = await create()
+    await agent("intent", "update", id, "--status=PR 12 open\n\nNext: merge it\nWaits: nothing")
+    await agent(
+      "intent",
+      "update",
+      id,
+      "--replace-status-line=3=Next: release",
+      "--remove-status-line-at=4",
+    )
+    expect((await shown(id))["status"]).toBe("PR 12 open\n\nNext: release")
+    const refused = await agent("intent", "update", id, "--status=new", "--add-status-line=more")
+    expect(refused.code).not.toBe(0)
+    expect((await shown(id))["status"]).toBe("PR 12 open\n\nNext: release")
+  })
+
   test("intent show --status prints the status alone, with its line breaks", async () => {
     const id = await create()
     const empty = await agent("intent", "show", id, "--status")

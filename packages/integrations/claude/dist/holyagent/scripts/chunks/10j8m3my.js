@@ -212,7 +212,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./kppvhr6j.js";
+} from "./b7y8s7kt.js";
 import {
   PROVIDERS2,
   providerProfile,
@@ -306,7 +306,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./h8scj6k3.js";
+} from "./k05ad10d.js";
 import {
   HARNESSES,
   harnessOf,
@@ -5560,6 +5560,7 @@ var IMMUTABLE_INTENT_FIELDS = {
 var IntentUpdate = Struct({
   objective: optionalKey(Text),
   status: optionalKey(Text),
+  editStatus: optionalKey(listEdit(Text)),
   ship: optionalKey(NullOr(Ship)),
   requirements: optionalKey(TextList),
   editRequirements: optionalKey(listEdit(Text)),
@@ -5577,6 +5578,13 @@ var updateIntent = (project, intentId, input) => gen(function* () {
     return yield* new InvalidDraft({
       message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
     });
+  if (update.status !== undefined && update.editStatus !== undefined)
+    return yield* new InvalidDraft({
+      message: "status replaces the whole status and editStatus edits single lines: give one of them"
+    });
+  const status = update.editStatus === undefined ? update.status ?? current.status : (yield* applyListEdit("status lines", current.status?.split(`
+`) ?? [], update.editStatus, (text) => text)).join(`
+`);
   const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
   const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
   const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
@@ -5588,11 +5596,11 @@ var updateIntent = (project, intentId, input) => gen(function* () {
     ]
   }, update.material);
   const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
-  const { goal: _goal, ship: _ship, ...rest } = current;
+  const { goal: _goal, ship: _ship, status: _status, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
-    ...update.status === undefined ? {} : { status: update.status },
+    ...status === undefined || status.trim() === "" ? {} : { status },
     ...ship === undefined ? {} : { ship },
     requirements,
     revision: update.material ? current.revision + 1 : current.revision,
@@ -7355,12 +7363,17 @@ var list2 = (context, input) => gen(function* () {
 var named = (snapshot, id) => gen(function* () {
   return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
 });
-var editsAsRecordText = ({ editRequirements, editAssumptions }, env, root) => {
+var editsAsRecordText = ({
+  editStatus,
+  editRequirements,
+  editAssumptions
+}, env, root) => {
   const edit = (given) => ({
     ...asRecordText(given, env, root),
     ...given.remove === undefined ? {} : { remove: given.remove }
   });
   return {
+    ...editStatus === undefined ? {} : { editStatus: edit(editStatus) },
     ...editRequirements === undefined ? {} : { editRequirements: edit(editRequirements) },
     ...editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }
   };
@@ -7936,9 +7949,15 @@ var readBodyFile = (root, file) => {
   });
 };
 var pullRequest = (request) => gen(function* () {
-  const repo = repoSlug(yield* originUrl);
-  if (repo === undefined)
+  const origin = repoSlug(yield* originUrl);
+  if (origin === undefined)
     return yield* new RemoteMismatch({ reason: "origin does not name a GitHub repository" });
+  const repo = request.repo ?? origin;
+  if (repo.includes(":") || repoSlug(`/${repo}`) !== repo)
+    return yield* new Usage({
+      message: `--repo ${repo} is not a repository`,
+      hint: "Name it as <owner>/<name>, such as octo/project."
+    });
   const title = request.title === undefined ? undefined : yield* checkedText(request.title, request.allowWords);
   if (title?.includes(`
 `))
@@ -7958,7 +7977,7 @@ var pullRequest = (request) => gen(function* () {
   const answer = yield* GitHub.use((github) => head !== undefined ? github.rest({
     method: "POST",
     path: `repos/${repo}/pulls`,
-    body: { ...fields, head }
+    body: { ...fields, head: repo === origin ? head : `${origin.split("/")[0]}:${head}` }
   }) : github.rest({
     method: "PATCH",
     path: `repos/${repo}/pulls/${apiPath(String(request.update))}`,
@@ -7990,6 +8009,7 @@ var schemas3 = {
   }),
   identity: Struct({ name: String2, email: String2 }),
   pr: Struct({
+    repo: optional(String2),
     base: optional(String2),
     title: optional(String2),
     body: optional(String2),
@@ -8034,7 +8054,7 @@ var identity = (context, input) => gen(function* () {
 var pr = (context, root, state, input) => gen(function* () {
   const request = yield* decode(schemas3.pr, input);
   yield* requireCapability(context, "vcs.pr");
-  const usage = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]";
+  const usage = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>] [--repo <owner/name>]";
   if (request.update !== undefined && request.update < 1)
     return yield* new Usage({
       message: `--update needs a pull request number, not "${request.update}"`,
@@ -8054,6 +8074,7 @@ var pr = (context, root, state, input) => gen(function* () {
   return yield* pullRequest({
     state: guardedState(context, "vcs.pr", state),
     root,
+    repo: request.repo,
     base: request.base,
     title: request.title,
     body: request.body,
@@ -11217,7 +11238,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./gygfg3ck.js"));
+var setupCommands = () => promise(() => import("./sb63eb9w.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

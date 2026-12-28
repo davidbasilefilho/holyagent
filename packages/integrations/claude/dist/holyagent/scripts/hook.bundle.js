@@ -20285,6 +20285,7 @@ var IMMUTABLE_INTENT_FIELDS = {
 var IntentUpdate = Struct({
   objective: optionalKey2(Text),
   status: optionalKey2(Text),
+  editStatus: optionalKey2(listEdit(Text)),
   ship: optionalKey2(NullOr(Ship)),
   requirements: optionalKey2(TextList),
   editRequirements: optionalKey2(listEdit(Text)),
@@ -27148,6 +27149,7 @@ var schemas3 = {
   }),
   identity: Struct({ name: String6, email: String6 }),
   pr: Struct({
+    repo: optional2(String6),
     base: optional2(String6),
     title: optional2(String6),
     body: optional2(String6),
@@ -30891,7 +30893,7 @@ Keep throwaway files and extra git worktrees outside the project tree, in the sc
 
 ## Delegating
 
-Per piece, one specialist, several or none can each be right. Delegate where it is cheaper or better: a long standalone piece, reading or captures with a short answer, work a lower tier does as well, a judgment that needs a fresh eye. Do the rest directly and verify. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Work runs side by side: what can go on by itself goes to specialists while you go on with the rest. How many you use, none included, follows from how much is independent. Verify every result. Record direct work as an Assignment only when a writer's paths overlap it or a later one depends on it. Stay out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a role is unavailable, stop that dispatch, claim neither its authority nor its review and report it; go on with other authorized work. An independent review runs on a holyagent specialist; a built-in agent has no such role.
 

@@ -46,7 +46,8 @@ const arguments_ = (
 const short = (sha: string) => sha.slice(0, 7)
 
 const COMMIT_USAGE = "vcs commit -m <headline> [-m <body>] -- <paths…>"
-const PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>]"
+const PR_USAGE =
+  "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>] [--repo <owner/name>]"
 
 /**
  * The `vcs` commands: the steps that carry a rule of their own. Branches, pushes, merges and CI are
@@ -134,6 +135,7 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
       "Create a pull request from the current branch, or update one, through the REST API, and record it on the Intent in use",
     notes: [
       "the title and body get the same message check as a commit",
+      "from a fork, --repo names the original project, so the pull request opens there from the branch of origin; its base is a branch of the original",
       "--body takes the text itself, line breaks included, so no file has to be written; in a shell, single-quote it, so that backticks and $ stay text; --body-file reads one inside the project that Git does not ignore",
       "a notice field appears when the new pull request's branch changes stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
     ],
@@ -151,6 +153,7 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
             body: { kind: "one" },
             "body-file": { kind: "one" },
             update: { kind: "one" },
+            repo: { kind: "one" },
           },
           0,
         )
@@ -166,10 +169,12 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
           yield* requiredValue(args, "title", PR_USAGE)
         }
         const base = valueOf(args, "base")
+        const repo = valueOf(args, "repo")
         const title = valueOf(args, "title")
         const body = valueOf(args, "body")
         const bodyFile = valueOf(args, "body-file")
         return yield* vcs.pr(yield* coreContext(call), call.root, call, {
+          ...(repo === undefined ? {} : { repo }),
           ...(base === undefined ? {} : { base }),
           ...(title === undefined ? {} : { title }),
           ...(body === undefined ? {} : { body }),
