@@ -45091,7 +45091,7 @@ var init_session2 = __esm(() => {
       return `Telemetry ${this.what} record is invalid: ${this.detail}`;
     }
   };
-  Harness = Literals(["claude", "pi", "codex"]);
+  Harness = Literals(["claude", "pi", "codex", "agy"]);
   Environment = Literals(["local", "cloud", "benchmark"]);
   Os = Literals(["linux", "darwin", "win32"]);
   SessionState = Literals(["open", "final"]);
@@ -45358,7 +45358,7 @@ var init_layout2 = __esm(() => {
     machineToRoot: `../${README}`,
     toMachine: `../../${README}`
   };
-  SESSION_FILE = /^(claude|pi|codex)-([0-9a-f]{16})\.(json|md)$/;
+  SESSION_FILE = new RegExp(`^(${Harness.literals.join("|")})-([0-9a-f]{16})\\.(json|md)$`);
   DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
   MACHINE_GLOB = HEX.repeat(12);
   MONTH_GLOB = `${DIGIT.repeat(4)}-${DIGIT.repeat(2)}`;
@@ -45368,7 +45368,7 @@ var init_layout2 = __esm(() => {
     ...[README, SUMMARY, META, `${MONTH_GLOB}-${DIGIT.repeat(2)}.jsonl`].map((name) => `${MACHINE_GLOB}/${name}`),
     ...[
       README,
-      ...["claude", "pi", "codex"].flatMap((harness) => ["json", "md"].map((extension) => `${harness}-${HEX.repeat(16)}.${extension}`))
+      ...Harness.literals.flatMap((harness) => ["json", "md"].map((extension) => `${harness}-${HEX.repeat(16)}.${extension}`))
     ].map((name) => `${MACHINE_GLOB}/${SESSIONS}/${MONTH_GLOB}/${name}`)
   ].map((pattern) => `/${pattern}`);
 });

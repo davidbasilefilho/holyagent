@@ -270,7 +270,7 @@ class TelemetryRecordInvalid extends TaggedError("TelemetryRecordInvalid") {
     return `Telemetry ${this.what} record is invalid: ${this.detail}`;
   }
 }
-var Harness = Literals(["claude", "pi", "codex"]);
+var Harness = Literals(["claude", "pi", "codex", "agy"]);
 var Environment = Literals(["local", "cloud", "benchmark"]);
 var Os = Literals(["linux", "darwin", "win32"]);
 var SessionState = Literals(["open", "final"]);
@@ -584,7 +584,7 @@ var links = {
   machineToRoot: `../${README}`,
   toMachine: `../../${README}`
 };
-var SESSION_FILE = /^(claude|pi|codex)-([0-9a-f]{16})\.(json|md)$/;
+var SESSION_FILE = new RegExp(`^(${Harness.literals.join("|")})-([0-9a-f]{16})\\.(json|md)$`);
 var DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 var classifyPath = (path) => {
   if (path === ROOT_README)
@@ -631,7 +631,7 @@ var SPARSE_PATTERNS = [
   ...[README, SUMMARY, META, `${MONTH_GLOB}-${DIGIT.repeat(2)}.jsonl`].map((name) => `${MACHINE_GLOB}/${name}`),
   ...[
     README,
-    ...["claude", "pi", "codex"].flatMap((harness) => ["json", "md"].map((extension) => `${harness}-${HEX.repeat(16)}.${extension}`))
+    ...Harness.literals.flatMap((harness) => ["json", "md"].map((extension) => `${harness}-${HEX.repeat(16)}.${extension}`))
   ].map((name) => `${MACHINE_GLOB}/${SESSIONS}/${MONTH_GLOB}/${name}`)
 ].map((pattern) => `/${pattern}`);
 

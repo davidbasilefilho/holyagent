@@ -31,8 +31,8 @@ export class TelemetryRecordInvalid extends Data.TaggedError("TelemetryRecordInv
 
 // --- Closed vocabularies ------------------------------------------------------------------------
 
-/** The harnesses a session can come from. */
-export const Harness = Schema.Literals(["claude", "pi", "codex"])
+/** The harnesses a session can come from; `agy` is Antigravity. */
+export const Harness = Schema.Literals(["claude", "pi", "codex", "agy"])
 /** One harness. */
 export type Harness = typeof Harness.Type
 

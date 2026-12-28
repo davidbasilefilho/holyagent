@@ -117,6 +117,15 @@ describe("layout", () => {
       harness: "claude",
       key: one.key,
     })
+    // Every harness has a place, or its first session would change what the sync admits.
+    for (const harness of ["claude", "pi", "codex", "agy"])
+      expect(classifyPath(`${MACHINE}/sessions/2026-12/${harness}-0123456789abcdef.json`)).toEqual({
+        kind: "session",
+        machine: MACHINE,
+        month: "2026-12",
+        harness: harness as Session["harness"],
+        key: "0123456789abcdef",
+      })
     expect(classifyPath("README.md")?.kind).toBe("rootReadme")
     expect(classifyPath(`${MACHINE}/2026-12-03.jsonl`)?.kind).toBe("day")
     expect(classifyPath(`${MACHINE}/sessions/2026-12/README.md`)?.kind).toBe("monthReadme")

@@ -90,7 +90,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./p3z5mj9d.js";
+} from "./zjmgzpdj.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
@@ -5801,7 +5801,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./a5vjmdda.js"));
+var repository = () => promise(() => import("./vn5p6ghs.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

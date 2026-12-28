@@ -6,7 +6,7 @@ This page is the design, for whoever builds the next step. [telemetry.md](../gui
 
 ## Where it stands
 
-The work is split into eight steps, V1 to V8. **Nothing writes a v2 record yet.** The parts that exist are a library with tests, and no command or sync uses them.
+The work is split into nine steps, V1 to V9. **Nothing writes a v2 record yet.** The parts that exist are a library with tests, and no command or sync uses them.
 
 | Step | What it adds                                                                                   | State                                                |
 | ---- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -18,6 +18,7 @@ The work is split into eight steps, V1 to V8. **Nothing writes a v2 record yet.*
 | V6   | Reading Pi sessions                                                                            | Not built                                            |
 | V7   | Reading Codex sessions                                                                         | Not built                                            |
 | V8   | Exact times from hooks, and the `fork` fix                                                     | Not built                                            |
+| V9   | Reading Antigravity sessions                                                                   | Not built                                            |
 
 [The steps in detail](#the-steps-in-detail) is at the end.
 
@@ -51,7 +52,7 @@ These choices were settled with it:
 - **Prompt**: a message a person sends while the agent is idle, with everything the agent does until it stops. It is not a model request, and steering sent while the agent runs does not start one.
 - **Request**: one call to the model. A prompt makes many.
 - **Agent**: a subagent the main thread launched.
-- **Harness**: the program the agent runs in: Claude Code, Pi or Codex.
+- **Harness**: the program the agent runs in: Claude Code, Pi, Codex or Antigravity (`agy`).
 
 ## Privacy
 
@@ -81,7 +82,7 @@ It is checked with Effect Schema, which refuses unknown fields. A file may be at
 | `schema`                             | `2`                                                                                                                                                          |
 | `key`                                | The session key, explained below                                                                                                                             |
 | `machine`                            | The machine id, twelve hex digits                                                                                                                            |
-| `harness`                            | `claude`, `pi` or `codex`                                                                                                                                    |
+| `harness`                            | `claude`, `pi`, `codex` or `agy`                                                                                                                             |
 | `environment`                        | `local`, `cloud` or `benchmark`                                                                                                                              |
 | `os`                                 | `linux`, `darwin` or `win32`                                                                                                                                 |
 | `versions`                           | `holyagent`, the version that collected, and `host`, the harness's version when it writes one                                                                |
@@ -260,6 +261,8 @@ A **collector** reads one harness's files into a neutral list of events, and `bu
 - A session that belongs to a subagent names its parent thread and is folded into it.
 - HolyAgent registers no Codex hook, because Codex runs one only after you review and trust it ([hooks.md](../guide/hooks.md#codex-hooks)). V7 therefore reads files only. It also teaches `telemetry usage` to count Codex.
 
+**Antigravity** (`agy`) keeps a transcript of each conversation in `transcript.jsonl`, with the whole text of long fields in `transcript_full.jsonl` beside it. `packages/core/src/usage/agy-thread.ts` already reads the messages, their times and the tool calls. What else a session holds is not known yet, tokens included, so V9 starts by finding out, on sessions made for it. What Antigravity does not give is shown as not measured, never as zero. HolyAgent does not record its own runs under Antigravity either.
+
 ## The benchmark and single directories
 
 The benchmark already writes `metrics.json` for each run, and that stays. If it wants the same figures as v2, it can call `buildSession` on the run's own transcript and keep a record with `environment: "benchmark"` in the run's folder. A benchmark's figures never enter a machine's folder, its totals or a sync. That change belongs to `scripts/benchmark/` and needs only V1 and V5.
@@ -292,6 +295,12 @@ Build them in order, unless a step says it can move. Each is one change that pas
 
 - Add `collect/codex.ts` and a Codex source for `telemetry usage`.
 - Test totals by difference, repeated and null `token_count` events, cached tokens not counted twice, partial cost, turn durations, and a subagent folded into its parent.
+
+**V9, Antigravity.** Needs V1, V2, V4 and the shared parts of V5, like V7, and may land before V6, V7 or V8. Its harness name, `agy`, is already in the record, so no record has to change for it.
+
+- Find out first what its sessions record, on made-up ones: requests, tokens, models, times, tools, agents and how a message was sent. Write it under [How sessions are collected](#how-sessions-are-collected).
+- Add `collect/agy.ts`. A session with no token counts has to show them as not measured, which the record cannot say yet if a request must have tokens.
+- Test over made-up transcripts, with what is missing shown as not measured.
 
 **V8, exact times and `fork`.** Needs V4, V5 and V6.
 

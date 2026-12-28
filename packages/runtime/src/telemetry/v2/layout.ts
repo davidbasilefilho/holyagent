@@ -1,4 +1,4 @@
-import { DAY, MACHINE_ID, SESSION_KEY, type Harness } from "./session.ts"
+import { DAY, Harness, MACHINE_ID, SESSION_KEY } from "./session.ts"
 
 /**
  * The paths of the v2 telemetry repository, relative to its root and always with `/`:
@@ -117,7 +117,7 @@ export type TelemetryPath =
       readonly key: string
     }
 
-const SESSION_FILE = /^(claude|pi|codex)-([0-9a-f]{16})\.(json|md)$/
+const SESSION_FILE = new RegExp(`^(${Harness.literals.join("|")})-([0-9a-f]{16})\\.(json|md)$`)
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/
 
 /**
@@ -168,7 +168,7 @@ export const SPARSE_PATTERNS: ReadonlyArray<string> = [
   ),
   ...[
     README,
-    ...["claude", "pi", "codex"].flatMap((harness) =>
+    ...Harness.literals.flatMap((harness) =>
       ["json", "md"].map((extension) => `${harness}-${HEX.repeat(16)}.${extension}`),
     ),
   ].map((name) => `${MACHINE_GLOB}/${SESSIONS}/${MONTH_GLOB}/${name}`),
