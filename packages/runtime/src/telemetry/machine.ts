@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 
 import { firstNonEmpty } from "@holyagent/core/config/environment.ts"
 import { holyagentHome, userConfigFile } from "@holyagent/core/config/user-file.ts"
@@ -148,63 +148,133 @@ const place = (file: string, id: string, replace = false): Effect.Effect<string,
   )
 }
 
-/**
- * Moves the run files a machine id wrote in this telemetry folder, `events/<from>/`, into the
- * folder of the id that replaces it, `events/<to>/`, so no record is left under an id the machine
- * no longer uses. A day both ids have is joined by appending (the file of `to` keeps its own lines,
- * so a process appending to it meanwhile loses nothing) unless the result would pass
- * {@link MAX_FILE_BYTES}, in which case that file stays where it is. The old `meta.json` goes: the
- * sync writes the new one. Fails when a file cannot be moved, so the caller tries again next run.
- */
-const moveRuns = (folder: string, from: string, to: string): Effect.Effect<void, unknown> =>
-  Effect.try(() => {
-    const source = join(folder, EVENTS_FOLDER, from)
-    if (!existsSync(source)) return []
-    mkdirSync(join(folder, EVENTS_FOLDER, to), { recursive: true })
-    return readdirSync(source, { withFileTypes: true })
+/** The name of a file that holds a machine's runs of one UTC day. */
+export const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/
+
+/** The ending of a day file that a {@link moveDay} has taken: when it did, and a name of its own. */
+const CLAIM = /\.moving-(\d+)-[0-9a-f]+$/
+
+/** How old a taken file must be to count as left by a process that ended. A move takes milliseconds. */
+const STALE_CLAIM_MS = 60 * 1000
+
+/** How long a run that has opened today's file gets to write its line before the file is read. */
+const SETTLE_MS = 20
+
+/** The day files in a folder by name, those that a move has taken and not joined yet included. */
+export const daysIn = (source: string): ReadonlyArray<string> => [
+  ...new Set(
+    readdirSync(source, { withFileTypes: true })
       .filter((entry) => entry.isFile())
-      .map((entry) => entry.name)
-  }).pipe(
-    Effect.flatMap((names) =>
-      Effect.forEach(names, (name) => moveRun(folder, from, to, name), { discard: true }),
-    ),
-    // Removed only when empty: a file left behind keeps its folder.
-    Effect.andThen(
-      Effect.try(() => rmdirSync(join(folder, EVENTS_FOLDER, from))).pipe(Effect.ignore),
-    ),
-  )
+      .map(({ name }) => name.replace(CLAIM, ""))
+      .filter((name) => DAY_FILE.test(name)),
+  ),
+]
+
+/** The files that moves have taken in a folder, with when they did. */
+const claimsIn = (source: string) =>
+  readdirSync(source).flatMap((name) => {
+    const at = CLAIM.exec(name)?.[1]
+    return at === undefined ? [] : [{ name, at: Number(at) }]
+  })
+
+/** Adds the lines of `from` that `target` lacks to it. */
+const joinDay = (from: string, target: string) => {
+  const text = existsSync(target) ? readFileSync(target, "utf8") : ""
+  const known = new Set(text.split("\n"))
+  const missing = readFileSync(from, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !known.has(line))
+  mkdirSync(dirname(target), { recursive: true })
+  if (missing.length > 0)
+    appendFileSync(
+      target,
+      `${text === "" || text.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`,
+    )
+}
 
 /**
- * Moves one file of {@link moveRuns}. A file joined into another is first claimed by renaming it out
- * of the events folder (a folder the sync never commits), so a failure to delete it afterwards
- * cannot leave its lines to be appended a second time on the next run: a claim that cannot be
- * joined goes back where it was, and one that is joined and cannot be deleted is only a stray copy
- * outside the records.
+ * Moves a day file into another folder and joins it to the one that is there, each line once. The
+ * file is first renamed beside itself, to a name no other process uses, so of several that move it
+ * at once only one gets it, and a run recorded meanwhile makes a file of its own, which the next
+ * move takes. A file that a process took and never joined is taken over after
+ * {@link STALE_CLAIM_MS}, and only lines the target lacks are added, so a move that was cut short
+ * anywhere loses and doubles nothing. A file whose join would pass {@link MAX_FILE_BYTES} stays,
+ * and is read, where it is.
  */
-const moveRun = (
-  folder: string,
-  from: string,
-  to: string,
-  name: string,
-): Effect.Effect<void, unknown> => {
-  const file = join(folder, EVENTS_FOLDER, from, name)
-  const into = join(folder, EVENTS_FOLDER, to, name)
-  if (name === MACHINE_META_FILE) return Effect.try(() => rmSync(file, { force: true }))
-  if (!name.endsWith(".jsonl")) return Effect.void
-  if (!existsSync(into)) return Effect.try(() => renameSync(file, into))
-  if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES) return Effect.void
-  // A short name of its own: one built from `name` can pass a file system's limit for a long one.
-  const claim = join(folder, `.joining-${process.pid}-${newId()}`)
-  return Effect.try(() => renameSync(file, claim)).pipe(
-    Effect.andThen(
-      Effect.try(() => {
-        const text = readFileSync(claim, "utf8")
-        appendFileSync(into, text.endsWith("\n") ? text : `${text}\n`)
-      }).pipe(Effect.tapError(() => Effect.try(() => renameSync(claim, file)).pipe(Effect.ignore))),
-    ),
-    Effect.andThen(Effect.try(() => rmSync(claim, { force: true })).pipe(Effect.ignore)),
-  )
+export const moveDay = (source: string, target: string): Effect.Effect<void, unknown> => {
+  const move = (from: string) =>
+    Effect.gen(function* () {
+      if (!existsSync(from)) return
+      const fits = sizeOf(from) + sizeOf(target) <= MAX_FILE_BYTES
+      if (from === source && !fits) return
+      const claim = `${source}.moving-${Date.now()}-${newId()}`
+      const taken = yield* Effect.try(() => renameSync(from, claim)).pipe(
+        Effect.as(true),
+        // Gone: another process took it first.
+        Effect.catch((error) => (existsSync(from) ? Effect.fail(error) : Effect.succeed(false))),
+      )
+      if (!taken) return
+      // A run writes to the day it is, and may have opened the file just before it was renamed.
+      if (basename(source).startsWith(new Date().toISOString().slice(0, 10)))
+        yield* Effect.sleep(SETTLE_MS)
+      if (fits)
+        yield* Effect.try(() => {
+          joinDay(claim, target)
+          rmSync(claim)
+        }).pipe(Effect.tapError(() => putBack(claim)))
+      else yield* putBack(claim)
+    })
+  // A link, unlike a rename, never replaces a file that a run has begun there since: the lines then
+  // join that one. A file that does not fit there either waits for the next move.
+  const putBack = (claim: string) =>
+    Effect.try(() => linkSync(claim, source)).pipe(
+      Effect.as(true),
+      Effect.catch(() =>
+        Effect.try(() => {
+          const fits = sizeOf(claim) + sizeOf(source) <= MAX_FILE_BYTES
+          if (fits) joinDay(claim, source)
+          return fits
+        }),
+      ),
+      Effect.andThen((back) => (back ? Effect.try(() => rmSync(claim)) : Effect.void)),
+      Effect.ignore,
+    )
+  return Effect.gen(function* () {
+    const folder = dirname(source)
+    const left = (yield* Effect.try(() => claimsIn(folder))).filter(
+      ({ name, at }) =>
+        name.replace(CLAIM, "") === basename(source) && Date.now() - at > STALE_CLAIM_MS,
+    )
+    for (const { name } of left) yield* move(join(folder, name))
+    yield* move(source)
+  })
 }
+
+/**
+ * Moves the run files a machine id wrote in this telemetry folder, in `<from>/` and, by an older
+ * version, in `events/<from>/`, into the folder of the id that replaces it, `<to>/`, so no record
+ * is left under an id the machine no longer uses (see {@link moveDay}). The old `meta.json` goes:
+ * the sync writes the new one. Fails when a file cannot be moved, so the caller tries again next
+ * run.
+ */
+const moveRuns = (folder: string, from: string, to: string): Effect.Effect<void, unknown> =>
+  Effect.forEach(
+    [join(folder, from), join(folder, EVENTS_FOLDER, from)],
+    (source) =>
+      Effect.gen(function* () {
+        if (!existsSync(source)) return
+        for (const name of yield* Effect.try(() => daysIn(source)))
+          yield* moveDay(join(source, name), join(folder, to, name))
+        // Another process is moving one, or ended in the middle: a later run looks again.
+        if ((yield* Effect.try(() => claimsIn(source))).length > 0)
+          return yield* new MachineFailed({ detail: `${source} is still being moved` })
+        yield* Effect.try(() => rmSync(join(source, MACHINE_META_FILE), { force: true }))
+      }).pipe(
+        // Removed only when empty: a file left behind keeps its folder.
+        Effect.andThen(Effect.try(() => rmdirSync(source)).pipe(Effect.ignore)),
+      ),
+    { discard: true },
+  )
 
 /**
  * This machine's id: a stable random one, made the first time. It is twelve hex digits from a
@@ -291,7 +361,9 @@ export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
             found.push({
               id,
               used:
-                existsSync(join(candidate, ".git")) || existsSync(join(candidate, EVENTS_FOLDER)),
+                existsSync(join(candidate, ".git")) ||
+                existsSync(join(candidate, id)) ||
+                existsSync(join(candidate, EVENTS_FOLDER)),
             })
         }
         // The default folder of a checkout and an installed plugin's folder can hold different ids:
@@ -300,7 +372,7 @@ export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
       })
 
 /**
- * The file in a machine's folder below `events` that names the machine (`{"id", "name"}`); the sync
- * writes it so the name travels with the records.
+ * The file in a machine's folder that names the machine (`{"id", "name"}`); the sync writes it so
+ * the name travels with the records.
  */
 export const MACHINE_META_FILE = "meta.json"

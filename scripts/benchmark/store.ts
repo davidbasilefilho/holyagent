@@ -29,9 +29,9 @@ export const METRICS_FILE = "metrics.json"
 export const TELEMETRY_FILE = "telemetry.json"
 /**
  * The folder, inside a run's folder, that holds the HolyAgent hook and CLI records of the run (the
- * layout of the account's telemetry folder, `events/<machine id>/<day>.jsonl`). Only the run's own
- * records are in it: the session wrote them to a telemetry folder of its workspace's own, which the
- * runner moves here after the session.
+ * layout of the account's telemetry folder, `<machine id>/<day>.jsonl`). Only the run's own records
+ * are in it: the session wrote them to a telemetry folder of its workspace's own, which the runner
+ * moves here after the session.
  */
 export const TELEMETRY_DIR = "telemetry"
 /** The derived telemetry of a whole round, in the round's folder. */

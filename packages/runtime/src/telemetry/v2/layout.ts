@@ -1,4 +1,4 @@
-import { DAY, MACHINE_ID, SESSION_KEY, type Harness } from "./session.ts"
+import { DAY, Harness, MACHINE_ID, SESSION_KEY } from "./session.ts"
 
 /**
  * The paths of the v2 telemetry repository, relative to its root and always with `/`:
@@ -117,7 +117,7 @@ export type TelemetryPath =
       readonly key: string
     }
 
-const SESSION_FILE = /^(claude|pi|codex)-([0-9a-f]{16})\.(json|md)$/
+const SESSION_FILE = new RegExp(`^(${Harness.literals.join("|")})-([0-9a-f]{16})\\.(json|md)$`)
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/
 
 /**
@@ -150,6 +150,29 @@ export const classifyPath = (path: string): TelemetryPath | undefined => {
     key: match[2] ?? "",
   }
 }
+
+const HEX = "[0-9a-f]"
+const DIGIT = "[0-9]"
+const MACHINE_GLOB = HEX.repeat(12)
+const MONTH_GLOB = `${DIGIT.repeat(4)}-${DIGIT.repeat(2)}`
+
+/**
+ * The files of the repository that may be written to disk, as the patterns of git's sparse
+ * checkout: the ones {@link classifyPath} knows, and no other name a remote may hold.
+ */
+export const SPARSE_PATTERNS: ReadonlyArray<string> = [
+  ROOT_README,
+  ROOT_SUMMARY,
+  ...[README, SUMMARY, META, `${MONTH_GLOB}-${DIGIT.repeat(2)}.jsonl`].map(
+    (name) => `${MACHINE_GLOB}/${name}`,
+  ),
+  ...[
+    README,
+    ...Harness.literals.flatMap((harness) =>
+      ["json", "md"].map((extension) => `${harness}-${HEX.repeat(16)}.${extension}`),
+    ),
+  ].map((name) => `${MACHINE_GLOB}/${SESSIONS}/${MONTH_GLOB}/${name}`),
+].map((pattern) => `/${pattern}`)
 
 /** True for a file the sync regenerates and never merges by hand: a README or a summary. */
 export const isDerived = (path: TelemetryPath): boolean =>

@@ -1140,7 +1140,7 @@ describe("telemetry of a run", () => {
           "intent show",
         ])
         expect((await readdir(join(dir, TELEMETRY_DIR))).toSorted()).toEqual([
-          "events",
+          expect.stringMatching(/^[0-9a-f]{12}$/),
           "machine.json",
         ])
         // The account's telemetry repository and home were not written.
@@ -1173,7 +1173,10 @@ describe("telemetry of a run", () => {
         ])
           expect(await exists(join(holyagent, name))).toBe(true)
         // The raw records and both summaries are in the copy; the transcript is not.
-        expect((await readdir(join(holyagent, "telemetry", "events"))).length).toBe(1)
+        const { id } = JSON.parse(
+          await readFile(join(holyagent, "telemetry", "machine.json"), "utf8"),
+        ) as { id: string }
+        expect((await readdir(join(holyagent, "telemetry", id))).length).toBe(1)
         expect(await exists(join(holyagent, SESSION_FILE))).toBe(false)
         const summary = await Effect.runPromise(
           decodeRoundTelemetry("t", await readFile(join(to, "r1", ROUND_TELEMETRY_FILE), "utf8")),

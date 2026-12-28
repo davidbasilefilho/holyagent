@@ -143,7 +143,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   },
   "packages/runtime/src/setup/codex/setup.ts": { count: 3, reason: TOOL_OUTPUT },
   "packages/runtime/src/setup/tui/lock.ts": { count: 1, reason: LEAF },
-  "packages/runtime/src/telemetry/load.ts": { count: 1, reason: NEWER_RECORD },
+  "packages/runtime/src/telemetry/runs.ts": { count: 1, reason: NEWER_RECORD },
   "packages/runtime/src/telemetry/record.ts": { count: 1, reason: NEWER_RECORD },
   "packages/runtime/src/telemetry/report.ts": { count: 1, reason: NEWER_RECORD },
   "packages/runtime/src/telemetry/repository.ts": { count: 2, reason: TOOL_OUTPUT },

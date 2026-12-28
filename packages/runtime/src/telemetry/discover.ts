@@ -16,7 +16,8 @@ type Env = Readonly<Record<string, string | undefined>>
  *   found;
  * - `NoRepository`: the account has no repository named `holyagent-telemetry`;
  * - `Found`: it has one. `isPrivate` is its visibility, and `machines` the ids of other machines that
- *   have a folder under `events/`, each meaning that machine records into it.
+ *   have a folder in it, at the root or below `events/` of older versions, each meaning that
+ *   machine records into it.
  */
 export type Discovery =
   | { readonly _tag: "NoGh" }
@@ -43,7 +44,7 @@ const ownMachine = (env: Env) =>
 /**
  * Looks for the `holyagent-telemetry` repository of the account `gh` is signed in to, and for the
  * machines that already record into it. It only reads, and only through `gh` against github.com:
- * `auth status`, `api user` and a repository's own visibility and `events/` listing, the first two
+ * `auth status`, `api user` and a repository's own visibility and folder listings, the first two
  * being the calls setup makes to create the repository. Nothing but the account's own repository
  * name is sent, no file is written and nothing is cloned. A repository that is not private is
  * reported as such and never offered. Every failure is a value, never an error, so the questions
@@ -76,22 +77,22 @@ export const discoverTelemetryRepository = (env: Env): Effect.Effect<Discovery> 
     const [url = "", visibility = ""] = view.stdout.trim().split(" ")
     if (url !== `https://github.com/${slug}`)
       return { _tag: "Unavailable", detail: "gh repo view named another repository" } as const
-    const listed = yield* gh(env, [
-      "api",
-      "--hostname",
-      "github.com",
-      `repos/${slug}/contents/events`,
-      "--jq",
-      '.[] | select(.type == "dir") | .name',
-    ])
+    const foldersAt = (path: string) =>
+      gh(env, [
+        "api",
+        "--hostname",
+        "github.com",
+        `repos/${slug}/contents${path}`,
+        "--jq",
+        '.[] | select(.type == "dir") | .name',
+      ]).pipe(
+        // An empty repository or one with no `events/` is an error of `gh`: no machine either.
+        Effect.map((listed) => (listed.exitCode === 0 ? listed.stdout.split("\n") : [])),
+      )
     const own = yield* ownMachine(env)
-    // An empty repository has no `events/` yet, which `gh` reports as an error: no machine either.
-    const machines =
-      listed.exitCode === 0
-        ? listed.stdout
-            .split("\n")
-            .map((line) => line.trim())
-            .filter((id) => isMachineId(id) && id !== own)
-        : []
+    const listed = [...(yield* foldersAt("")), ...(yield* foldersAt("/events"))]
+    const machines = [...new Set(listed.map((line) => line.trim()))]
+      .filter((id) => isMachineId(id) && id !== own)
+      .toSorted()
     return { _tag: "Found", login, slug, url, isPrivate: visibility === "true", machines } as const
   }).pipe(Effect.provide(Shell.live(env)))

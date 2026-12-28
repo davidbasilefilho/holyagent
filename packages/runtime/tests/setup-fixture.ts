@@ -74,7 +74,7 @@ export const writeGhStub = async (home: string, options: GhOptions = {}) => {
     signedIn
       ? "    exit 0 ;;"
       : `    echo "You are not logged into any GitHub hosts. To log in, run: gh auth login" >&2; exit 1 ;;`,
-    `  api) case "$*" in *contents/events*) ${events} ;; *) echo '${login}'; exit 0 ;; esac ;;`,
+    `  api) case "$*" in *contents*) ${events} ;; *) echo '${login}'; exit 0 ;; esac ;;`,
     `  repo) case "$2" in view) ${view} ;; *) ${creation} ;; esac ;;`,
     "esac",
     "exit 64",

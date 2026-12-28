@@ -174,8 +174,8 @@ describe("setup telemetry flags", () => {
 
     /** The run files of a telemetry folder, as one text. */
     const recorded = async (folder: string) => {
-      if (!existsSync(join(folder, "events"))) return ""
-      const files = await Array.fromAsync(new Bun.Glob("events/*/*.jsonl").scan({ cwd: folder }))
+      if (!existsSync(folder)) return ""
+      const files = await Array.fromAsync(new Bun.Glob("*/*.jsonl").scan({ cwd: folder }))
       return (await Promise.all(files.map((file) => Bun.file(join(folder, file)).text()))).join("")
     }
 
@@ -600,7 +600,10 @@ describe.skipIf(process.platform === "win32")(
         "api --hostname github.com user --jq .login",
         expect.stringMatching(/^repo view octo\/holyagent-telemetry --json url,isPrivate/),
         expect.stringContaining(
-          "api --hostname github.com repos/octo/holyagent-telemetry/contents/events",
+          "api --hostname github.com repos/octo/holyagent-telemetry/contents --jq",
+        ),
+        expect.stringContaining(
+          "api --hostname github.com repos/octo/holyagent-telemetry/contents/events --jq",
         ),
       ])
     })

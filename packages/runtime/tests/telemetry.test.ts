@@ -92,20 +92,14 @@ const cliProcess = async (
   }
 }
 
-/**
- * The run files below a telemetry folder's events, as paths relative to events
- * (`<id>/<day>.jsonl`).
- */
+/** The run files of a telemetry folder, as paths from it (`<id>/<day>.jsonl`). */
 const runFiles = async (folder: string): Promise<ReadonlyArray<string>> => {
-  const events = join(folder, "events")
-  if (!existsSync(events)) return []
-  return (await readdir(events, { recursive: true }))
-    .filter((name) => name.endsWith(".jsonl"))
-    .toSorted()
+  if (!existsSync(folder)) return []
+  return (await Array.fromAsync(new Bun.Glob("**/*.jsonl").scan({ cwd: folder }))).toSorted()
 }
 
 const records = async (): Promise<ReadonlyArray<RunRecord>> => {
-  const folder = join(telemetry(), "events")
+  const folder = telemetry()
   const files = await runFiles(telemetry())
   const lines = await Promise.all(files.map((name) => readFile(join(folder, name), "utf8")))
   return lines
@@ -122,9 +116,7 @@ const syncsEnded = async (folder: string, count = 1) => {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     const files = await runFiles(folder)
-    const texts = await Promise.all(
-      files.map((name) => readFile(join(folder, "events", name), "utf8")),
-    )
+    const texts = await Promise.all(files.map((name) => readFile(join(folder, name), "utf8")))
     const ended = texts.join("").split('"command":"telemetry sync"').length - 1
     if (ended >= count) return
     await Bun.sleep(100)
@@ -323,10 +315,10 @@ describe("the telemetry commands", () => {
     const [file] = await runFiles(telemetry())
     expect(file).toMatch(/^[0-9a-f]{12}\/\d{4}-\d\d-\d\d\.jsonl$/)
     expect((await git(remote, "ls-tree", "-r", "--name-only", "main")).split("\n")).toEqual([
-      `events/${file}`,
-      `events/${file?.split("/")[0]}/meta.json`,
+      `${file}`,
+      `${file?.split("/")[0]}/meta.json`,
     ])
-    const sent = await git(remote, "show", `main:events/${file}`)
+    const sent = await git(remote, "show", `main:${file}`)
     for (const line of sent.split("\n")) {
       expect(Object.keys(JSON.parse(line) as object).toSorted()).toEqual(
         ["at", "command", "exit", "harness", "machine", "ms", "os", "version"].toSorted(),
@@ -618,9 +610,7 @@ describe("the background sync under Pi and Codex", () => {
     // It syncs the repository it found, and leaves no record of its own run behind.
     const commands = (
       await Promise.all(
-        (await runFiles(host.folder())).map((name) =>
-          readFile(join(host.folder(), "events", name), "utf8"),
-        ),
+        (await runFiles(host.folder())).map((name) => readFile(join(host.folder(), name), "utf8")),
       )
     )
       .flatMap((text) => text.split("\n").filter(Boolean))
@@ -643,7 +633,7 @@ describe("Claude Code's CLI runs and hook runs of one machine", () => {
   const commandsIn = async (folder: string) =>
     (
       await Promise.all(
-        (await runFiles(folder)).map((name) => readFile(join(folder, "events", name), "utf8")),
+        (await runFiles(folder)).map((name) => readFile(join(folder, name), "utf8")),
       )
     )
       .flatMap((text) => text.split("\n").filter(Boolean))
@@ -701,9 +691,8 @@ describe("the telemetry.enable setting", () => {
       }),
     )
   const countIn = async (folder: string) => {
-    const events = join(folder, "events")
     const files = await runFiles(folder)
-    const texts = await Promise.all(files.map((name) => readFile(join(events, name), "utf8")))
+    const texts = await Promise.all(files.map((name) => readFile(join(folder, name), "utf8")))
     return texts.flatMap((text) => text.split("\n").filter(Boolean)).length
   }
   const recorded = async () => ({

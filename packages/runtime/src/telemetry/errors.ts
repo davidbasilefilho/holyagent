@@ -27,6 +27,7 @@ export const ERROR_NAMES = [
   "CriterionLocked",
   "DeadlineExceeded",
   "DependencyNotAccepted",
+  "DeriveFailed",
   "DetachedHead",
   "DirectStartRefused",
   "DistributionError",
