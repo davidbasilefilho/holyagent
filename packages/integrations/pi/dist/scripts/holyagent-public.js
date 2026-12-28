@@ -34918,7 +34918,7 @@ description: "Craft standards, layout geometry, theme contrast, and preview chec
 
 # Thread visuals in T3 Code
 
-A visual inside a thread deserves the same taste and care as a product screen, following the same way of seeing as \`common-design\`. Start from the person's questions: give each distinct question its own drawn form ordered by what it answers rather than tucking a second question into loose numbers or generic containers. Make the takeaway visible at a glance, draw any reference point or threshold that gives the measure meaning, and use color deliberately to separate kinds or states instead of draining the frame to near-monochrome\u2014keeping every mark true and useful, and judging the result with your eyes on the rendered preview.
+A visual inside a thread deserves the same finish, character, and care as a product screen, following the same way of seeing as \`common-design\`. Start from the person's questions: put the direct answer first as the largest, clearest element in the frame, and give each distinct question its own drawn form ordered by what it answers rather than leaving a second question as loose numbers. Draw any threshold or reference point that gives a measure meaning, let color mark meaningful shifts across kinds or sides of a boundary, and judge the finished look with your eyes on the rendered preview.
 
 The visual and the text beside it form one answer, each carrying what it does best. Let the visual carry the figures and comparison while the text states the conclusion, what changes how to read the visual, and what the person would not see in it. Include a table only for values they need to look up that the visual omits, and keep from the method only what would change their conclusion.
 
@@ -34940,8 +34940,8 @@ Choose the form that expresses each relationship directly:
 ## Frame, themes, and typography
 
 - Design for both thread widths without shrinking or horizontal scrolling: desktop around 728 px wide (~712 px inside 8 px insets, ~600 px tall visible whole) and phone around 360 px wide (~344 px inside 8 px insets, ~800 px tall visible whole). Reflow cleanly for phone width.
-- Style with the theme CSS variables listed in \`html_render\`'s description (such as \`--foreground\`, \`--font-mono\`, and \`color-mix\` tints). Status colors in light theme often need mixing toward \`--foreground\` to hold contrast.
-- Keep text solid and easy to read: at least 4.5:1 for text and 3:1 for graphical marks (including quiet labels and gridlines). Default to 16 px body text, reserving larger sizes for the main answer figure, and use tabular numerals or \`--font-mono\` for numbers and identifiers. Honor reduced motion.
+- Build clear structure with the theme CSS variables listed in \`html_render\`'s description (such as \`--foreground\`, \`--font-mono\`, and \`color-mix\` tints). Give distinct groups subtle tinted surfaces, quiet hairlines, and generous breathing room so sections separate naturally. Show the full range behind every measure so empty space informs too, keep reference lines subtle so they guide without shouting, place legends cleanly beside their heading, and mix status colors toward \`--foreground\` in light theme where needed to hold contrast.
+- Create clear hierarchy in size, weight, and tone across three levels: the main answer leads in size and weight, primary labels and figures read crisp and solid (using \`--font-mono\` with aligned columns for numbers and technical identifiers), and secondary figures, captions, and footnotes step back into a smaller, quieter tone. Keep text at least 4.5:1 and graphical marks at least 3:1 (including quiet labels and reference lines), and honor reduced motion.
 
 ## Preview before showing
 
