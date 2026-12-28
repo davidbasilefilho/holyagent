@@ -201,7 +201,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/xwmg28v8.js";
+} from "./chunks/12sveqw5.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -213,7 +213,7 @@ import {
   wordsFor,
   pathProblem,
   toPosix
-} from "./chunks/ed52w253.js";
+} from "./chunks/zxndnzga.js";
 import {
   providerEnv
 } from "./chunks/kfdm2yjk.js";
@@ -249,7 +249,7 @@ import"./chunks/jsvm5s4a.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/ep8yeygm.js";
+} from "./chunks/hmh24zpk.js";
 import"./chunks/w8cysp3n.js";
 import {
   savedRemoteProblem,
@@ -262,7 +262,7 @@ import"./chunks/d21v5eec.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/mjg6tve2.js";
+} from "./chunks/rrxg39dy.js";
 import {
   shellLive
 } from "./chunks/g86eyxd6.js";
@@ -1365,7 +1365,7 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join as join2 } from "path";
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nAn answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).\n\nUse `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line, so keep any context a question depends on inside the question tool itself or send it via `send_to_user` first (on Codex, a normal message reaches the person intact).\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nTo wait on checks, call `watch_pull_request` and end your turn\u2014never poll or sleep\u2014and call `unwatch_pull_request` before handing back. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` (omit `mode` to reach a running thread; pass `mode: \"queue\"` to wait for its turn to end). List sessions across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`\u2014never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
+var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nAn answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).\n\nUse `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line, so keep any context a question depends on inside the question tool itself or send it via `send_to_user` first (on Codex, a normal message reaches the person intact).\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nTo wait on checks, call `watch_pull_request` and end your turn\u2014never poll or sleep\u2014and call `unwatch_pull_request` before handing back. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` leaving `mode` out so it follows the person's T3 Code setting (steer or queue); if the target thread is waiting on a question and refuses with `thread_not_sendable`, treat queueing (`mode: \"queue\"`) as a last resort rather than a routine choice\u2014it leaves the message unread behind a whole turn, and `t3_queue` with `promote_to_steer` delivers it as soon as the thread runs again. List sessions across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`\u2014never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
@@ -1624,36 +1624,7 @@ description: First-pass code review of a committed range, each finding traced to
 argument-hint: "[<start>...<head>]"
 ---
 
-First pass: code-review.
-
-You are the first pass of a code review. Find defects in the committed range and prove each one. The review is read-only: write no comments and no fixes, and change no file, branch or index.
-
-Range: \${@:-the refs the Assignment below names}. A range is two refs joined by \`...\`, such as \`main...my-branch\`: the target of the pull request and the head, or for a re-review the reviewed commit and the repaired one. Review that range and no other, and leave the uncommitted changes of the shared tree out. If no Assignment follows and the range names no refs, ask which range to review and stop. If a ref does not resolve, say which one and stop. A guessed range reviews the wrong code.
-
-Steps:
-
-1. Read the whole diff of the range with \`git diff\`, quoting the ref names for the shell.
-2. Read the code around each change: the callers, the callees and the tests that cover it. A change is judged in its context, not alone.
-3. List candidate defects the change introduces or exposes. Look at wrong results, regressions of existing behavior, unhandled error and failure paths, empty, null and boundary input, ordering and concurrency, leaked resources, broken compatibility of an interface or stored data, and tests that cannot fail.
-4. Trace each candidate to a realistic failure: the input or state, the path through the code, and the wrong result a user or caller sees. Drop a candidate you cannot trace to one.
-5. Label each remaining finding.
-   - blocker: a realistic failure in normal use, data loss, or a break of existing behavior.
-   - optional: a real but unlikely or minor failure.
-
-Your findings are working input to the next step, not a final report: a reviewer role that runs this prompt verifies each one, then reviews on its own and reports. When you run it alone, the list is the result.
-
-List one entry per finding:
-
-- the file, the line and the symbol;
-- the failure, in one or two sentences, as input, path and result;
-- the label;
-- how you know: what you read, or the command you ran and its result.
-
-Example entry:
-
-- \`src/cart.ts:42\`, \`total\`: an empty cart divides by \`items.length\`, so \`checkout\` shows "NaN" as the price. blocker. Read \`total\` and its caller \`checkout\`; \`bun test cart\` with an empty cart fails.
-
-Then list what you checked and found sound, in one line. With no finding, say "No findings" and what the review covered. Leave style, naming and taste out.
+Review the changes in \${@:-the refs the Assignment below names} in read-only mode; your findings go to another reviewer who will verify each one. If the range or its diff cannot be read, report that plainly instead of guessing. Separate confirmed defects from suspicions, giving each finding its file, line, concrete failure scenario, and severity. Never modify files, run an attack on a live system, or repeat any secret you encounter.
 `;
 
 var security_review_default = `---
@@ -1661,36 +1632,7 @@ description: First-pass security review of a committed range, tracing sources to
 argument-hint: "[<start>...<head>]"
 ---
 
-First pass: security-review.
-
-You are the first pass of a security review. Find vulnerabilities the committed range introduces or worsens, and separate the ones you validated from the ones you only suspect. The review is read-only: change no file, branch or index, write no comments and no fixes, run no exploit against a live system, and keep every secret you meet out of the report.
-
-Range: \${@:-the refs the Assignment below names}. A range is two refs joined by \`...\`, such as \`main...my-branch\`: the target of the pull request and the head, or for a re-review the reviewed commit and the repaired one. Review that range and no other. Take its diff from \`git diff\` when you have a shell, otherwise from the diff file the Assignment names. If no Assignment follows and the range names no refs, ask which range to review and stop. If a ref does not resolve or neither source gives you the diff, say so and stop. A guessed range reviews the wrong code.
-
-Steps:
-
-1. Read the whole diff, then list the trust boundaries it touches: where data enters (requests, files, environment, arguments, stored data, output of tools and models) and what privilege the code runs with.
-2. For each source, follow the data to every sink it reaches: a shell or process call, a query, a file path, a deserializer, rendered output, an outgoing request, an authentication or authorization decision, a secret store or log, a cryptographic call.
-3. Read each check on the path. A check counts only if it covers this source and this sink.
-4. Validate. A finding is validated when you read the whole path, the attacker controls the source, and their precondition can hold. It is suspected when one link of the path is unread or depends on something you could not see.
-5. Rate each finding by impact, given the precondition: critical, high, medium or low. Name the precondition the attacker needs.
-6. Label each finding. A validated finding the range introduced or worsened is a blocker; a suspected one is optional.
-
-Your findings are working input to the next step, not a final report: a reviewer role that runs this prompt verifies each one and reports. When you run it alone, the list is the result.
-
-List one entry per finding:
-
-- the source, the sink and the path between them, with files and lines;
-- the precondition;
-- the impact rating;
-- validated or suspected, with what is missing for a suspicion;
-- the label.
-
-Example entry:
-
-- Source \`GET /files?name=\` in \`src/routes/files.ts:18\`; sink \`readFile\` in \`src/files.ts:31\`; \`name\` is joined to the upload root with no check for \`..\`. Precondition: any signed-in user. Impact: high, reads any file the service can read. Validated: read the whole path, and no check covers \`name\`. blocker.
-
-Then list what you checked and found sound, in one line. With no finding, say "No findings" and what the review covered.
+Perform a read-only security review of \${@:-the refs the Assignment below names}, tracing untrusted data from where it enters to where it can do harm; your findings go to another reviewer who will verify each one. If the range or its diff cannot be read, report that plainly instead of guessing. Separate confirmed vulnerabilities from suspicions, giving each finding its file, line, concrete failure or exploit scenario, and severity. Never run an attack on a live system, and never repeat any secret you encounter.
 `;
 
 var FRONTMATTER = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/;
@@ -2874,7 +2816,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/scywgegc.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/xqkvkagx.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2897,7 +2839,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/r5g7mdhb.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/qpw9ppd7.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -5440,7 +5382,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/p91bj2cx.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/gb8hwy0f.js"));
+var meterModule = () => promise(() => import("./chunks/wdme76ns.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

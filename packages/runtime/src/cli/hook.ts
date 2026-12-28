@@ -339,7 +339,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
                     hookEventName: "SessionStart",
                     additionalContext: [
                       bareContext(lead, cloud),
-                      `holyagent: the project state could not be read (${describeFailure(error).tag}), so no status is shown. Run \`holyagent-cli status\` to see the error.`,
+                      `Project state could not be read (${describeFailure(error).tag}): treat what is already recorded as unknown rather than empty.`,
                     ].join("\n\n"),
                   }),
                 ),

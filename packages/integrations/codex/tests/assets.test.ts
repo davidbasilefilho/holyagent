@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 
-import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
 import { SKILL_CATEGORIES } from "../../../runtime/src/instructions/skills.ts"
 import { CODEX_ROOT_TEXT, codexMarketplaceFiles, codexRoleFiles } from "../src/assets.ts"
 
@@ -12,23 +11,6 @@ test("no Codex text offers a control only another host has", () => {
   expect(CODEX_ROOT_TEXT).not.toMatch(OTHER_HOST_CONTROLS)
   for (const { path, content } of codexRoleFiles())
     expect(content, path).not.toMatch(OTHER_HOST_CONTROLS)
-})
-
-test("a reader's or inspector's developer_instructions says it inspects and reports without editing project files", () => {
-  // A Codex profile cannot restrict a tool or the sandbox, so the agent's own text is the only thing
-  // that keeps a read-only one from editing the tree it shares with a running writer.
-  const rule = "Inspect and report without editing project files;"
-  const instructions = new Map(
-    codexRoleFiles().map(({ path, content }) => [
-      path,
-      (Bun.TOML.parse(content) as Record<string, string>).developer_instructions ?? "",
-    ]),
-  )
-  for (const { name, kind } of BASE_AGENTS) {
-    // A writer edits inside its ownership paths, so it is not its.
-    const text = instructions.get(`agents/holyagent-${name}.toml`) ?? ""
-    expect(text.includes(rule), name).toBe(kind === "reader" || kind === "inspector")
-  }
 })
 
 // Codex renews its copy of a plugin from a local marketplace only when the plugin's version differs.

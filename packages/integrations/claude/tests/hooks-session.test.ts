@@ -868,8 +868,7 @@ describe("hook session-start, when the project state cannot be read", () => {
       expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
       const text = additionalOf(result.stdout)
       expect(text).toContain(ROOT_TEXT)
-      expect(text).toContain("the project state could not be read (CorruptRecord)")
-      expect(text).toContain("Run `holyagent-cli status`")
+      expect(text).toContain("Project state could not be read (CorruptRecord)")
     } finally {
       await rm(directory, { recursive: true, force: true })
     }

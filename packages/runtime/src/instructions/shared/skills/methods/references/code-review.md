@@ -4,7 +4,7 @@ Read `reviewing.md` alongside this guide.
 
 ## Using `/code-review`
 
-On first committed reviews (outside exploration depth), invoke the built-in `/code-review` skill with the depth first—`medium` for routine or unspecified work, `high` for critical work (omitting depth reuses the previous level; critical reviews also read the final head in full)—and always pass the target commit range (`<start>...<head>`). On re-reviews, skip `/code-review` and inspect `<reviewed>...<repaired>` directly.
+In Claude Code, on first committed reviews (outside exploration depth), invoke the built-in `/code-review` skill with the depth first—`medium` for routine or unspecified work, `high` for critical work (omitting depth reuses the previous level; critical reviews also read the final head in full)—and always pass the target commit range (`<start>...<head>`). On re-reviews, and on hosts without `/code-review` such as Codex and `agy`, inspect the commit range directly yourself.
 
 - Never pass `--comment` or `--fix` (they write).
 - Never call `/code-review` without a target range (it would inspect uncommitted edits in the shared tree), and skip it when reviewing uncommitted work (read the diff file directly).

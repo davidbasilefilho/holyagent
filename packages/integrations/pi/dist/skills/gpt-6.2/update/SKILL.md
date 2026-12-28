@@ -6,7 +6,7 @@ description: "Check installed HolyAgent versions, save open work from active and
 
 # Update HolyAgent
 
-A running session keeps the version of HolyAgent it started with until a new session begins or the host restarts it (in cloud sessions, starting a new session is the update). Updating or closing sessions before saving open work loses unpushed changes and followed pull requests, so preservation always comes first.
+A running session keeps the version of HolyAgent it started with until a new session begins or the host restarts it (in cloud sessions, starting a new session is the update). Never act on a newer-version notice on your own—an update can disturb other open sessions, so tell the person and update only when they ask. Updating or closing sessions before saving open work loses unpushed changes and followed pull requests, so preservation always comes first.
 
 ## Check, then save every open session
 

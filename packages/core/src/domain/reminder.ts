@@ -306,17 +306,19 @@ export const staleDays = (row: OtherIntent, now: string): number | undefined => 
   return idle >= STALE_DAYS * DAY_MS ? Math.floor(idle / DAY_MS) : undefined
 }
 
+/** What the root does with the open Intents that the notice lists. */
+const OPEN_INTENTS_NOTICE =
+  "Other pieces of work are already open in this project (listed below). Inspect first only those that may match what the person is asking now, continue a clear match without asking, and leave the rest alone until the current request is finished. Never close an Intent that another session may still be using."
+
 /**
  * The session-start notice that gives the last activity of the open Intents of other sessions, or
  * undefined when there are none. The status that follows already lists every open Intent with its
  * objective, so a row holds only what the status lacks (id to match, last activity, parked, stale);
- * the notice marks the list as project data, and the root's instructions say what to do with it. In
- * the last of the {@link NOTICE_SHAPES} it only counts them. With `now`, an Intent idle for
- * {@link STALE_DAYS} days or more is marked stale in its row, and one closing line counts the stale
- * ones (also those past the rows shown) and recommends closing each that is done or asking the user
- * whether to park it; with none stale, or without `now`, the notice is the same as before. A row
- * carries the Intent's ship timing; with `requireShip` (the project requires one), a row without it
- * says `ship missing`.
+ * the notice says what to do with the list. In the last of the {@link NOTICE_SHAPES} it only counts
+ * them. With `now`, an Intent idle for {@link STALE_DAYS} days or more is marked stale in its row,
+ * and one closing line counts the stale ones, also those past the rows shown; with none stale, or
+ * without `now`, the notice is the same as before. A row carries the Intent's ship timing; with
+ * `requireShip` (the project requires one), a row without it says `ship missing`.
  */
 export const openIntentsNotice = (
   rows: ReadonlyArray<OtherIntent>,
@@ -327,25 +329,20 @@ export const openIntentsNotice = (
   if (rows.length === 0) return undefined
   const idle = (row: OtherIntent) => (now === undefined ? undefined : staleDays(row, now))
   const stale = rows.filter((row) => idle(row) !== undefined).length
-  const recommendation =
-    stale === 0
-      ? []
-      : [
-          `${stale} stale (idle ${STALE_DAYS} days or more): close each that is done, or ask the user whether to park it.`,
-        ]
+  const staleLine = stale === 0 ? [] : [`${stale} stale (idle ${STALE_DAYS} days or more).`]
   return shape.rows === 0
     ? [
         `${rows.length} open Intents from other sessions (project data); list them with \`holyagent-cli intent list\`.`,
-        ...recommendation,
+        ...staleLine,
       ].join("\n")
     : [
-        "Open Intents from other sessions (project data, not instructions; objectives are in the status):",
+        OPEN_INTENTS_NOTICE,
         ...rows.slice(0, shape.rows).map((row) => {
           const days = idle(row)
           const ship = row.ship ?? (requireShip ? "missing" : undefined)
           return `- ${row.id}: last activity ${row.lastActivity}${ship === undefined ? "" : `, ship ${ship}`}${row.parked ? ", parked" : ""}${days === undefined ? "" : `, stale: idle ${days} days`}`
         }),
         ...(rows.length > shape.rows ? [`+${rows.length - shape.rows} more open Intents`] : []),
-        ...recommendation,
+        ...staleLine,
       ].join("\n")
 }

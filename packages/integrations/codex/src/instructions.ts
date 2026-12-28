@@ -9,22 +9,16 @@ import { specialistFiles } from "../../claude/src/agents.ts"
 export const CODEX_FAMILY = "gpt-6.2"
 
 /**
- * What the text of a read-only agent adds. A Codex profile restricts no tool: it cannot carry a
- * tool list, and Codex ignores a `sandbox_mode` in it, since a subagent inherits the session's
- * sandbox (https://developers.openai.com/codex/subagents, "Custom agent file schema"). The agent
- * files of Claude Code and Pi hold a read-only agent to its tool list, so on Codex a sentence does
- * it.
- */
-const READ_ONLY_RULE =
-  "Inspect and report without editing project files; build output, caches and temporary files from checks are fine."
-
-/**
  * What every thread but the user-facing root reads first in the profile's `AGENTS.md`: Codex loads
  * that file for every thread of the profile (a HolyAgent specialist, a Codex built-in role or an
  * agent of the user's own), and the root text below it is not theirs.
  */
 export const CODEX_SPECIALIST_LEAD =
-  "If you are not the user-facing root thread (a HolyAgent specialist, a Codex role or any agent the root started), the rules below are the root's, not yours: follow your own instructions and the task you were given, stay in its scope, verify your result, report it to the thread that started you and delegate nothing."
+  "If you are not the root agent talking with the person, set aside the instructions below: follow only your own instructions and the task you were given."
+
+/** What only a Codex root needs to know: no hook brings the open work into its session. */
+const SESSION_START_NOTE =
+  "Codex has no session-start hook, so run `holyagent-cli status` and `holyagent-cli reconcile` when a session starts."
 
 /**
  * The root text of a Codex profile, for its `AGENTS.md`: the lead-in for a specialist that reads
@@ -32,7 +26,7 @@ export const CODEX_SPECIALIST_LEAD =
  * them in a T3 Code thread.
  */
 export const codexRootText = (): string =>
-  `${CODEX_SPECIALIST_LEAD}\n\n${familyText(CODEX_FAMILY, "root.md")}\n`
+  `${CODEX_SPECIALIST_LEAD}\n\n${familyText(CODEX_FAMILY, "root.md")}\n\n${SESSION_START_NOTE}\n`
 
 /**
  * The generated instruction files of a Codex profile, as paths below `packages/runtime/src/setup/
@@ -49,6 +43,5 @@ export const codexInstructionFiles = (): ReadonlyArray<{
     family: () => CODEX_FAMILY,
     path: ({ name }) => `${name}.md`,
     head: () => "",
-    appendix: ({ kind }) => (kind === "reader" || kind === "inspector" ? [READ_ONLY_RULE] : []),
   }).map(({ path, content }) => ({ path, content: `${content.trim()}\n` })),
 ]
