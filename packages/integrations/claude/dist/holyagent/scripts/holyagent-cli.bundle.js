@@ -3415,7 +3415,9 @@ var readHillclimbs = (directory) => gen(function* () {
     const text = yield* readText(path);
     if (text === undefined)
       return [];
-    const record = yield* decodeUnknownEffect(JsonValue)(text).pipe(map3(withoutGoals), flatMap(decodeUnknownEffect(Hillclimb, { onExcessProperty: "error" })), mapError((error) => new CorruptRecord({ path, reason: error.message })));
+    const record = yield* decodeUnknownEffect(JsonValue, {
+      onExcessProperty: "error"
+    })(text).pipe(map3(withoutGoals), flatMap(decodeUnknownEffect(Hillclimb, { onExcessProperty: "error" })), mapError((error) => new CorruptRecord({ path, reason: error.message })));
     if (path !== hillclimbFile(directory, record.name))
       return yield* new CorruptRecord({
         path,

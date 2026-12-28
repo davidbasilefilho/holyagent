@@ -130,7 +130,9 @@ export const readHillclimbs = (directory: string) =>
           const path = join(directory, file)
           const text = yield* readText(path)
           if (text === undefined) return []
-          const record = yield* Schema.decodeUnknownEffect(JsonValue)(text).pipe(
+          const record = yield* Schema.decodeUnknownEffect(JsonValue, {
+            onExcessProperty: "error",
+          })(text).pipe(
             Effect.map(withoutGoals),
             Effect.flatMap(Schema.decodeUnknownEffect(Hillclimb, { onExcessProperty: "error" })),
             Effect.mapError((error) => new CorruptRecord({ path, reason: error.message })),

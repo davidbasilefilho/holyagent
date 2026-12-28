@@ -34890,7 +34890,9 @@ var APPROVALS = "hillclimb-approvals.json", Approval, ApprovalsFile, JsonValue2,
     const text = yield* readText2(path);
     if (text === undefined)
       return [];
-    const record = yield* decodeUnknownEffect2(JsonValue2)(text).pipe(map5(withoutGoals), flatMap2(decodeUnknownEffect2(Hillclimb, { onExcessProperty: "error" })), mapError2((error) => new CorruptRecord({ path, reason: error.message })));
+    const record = yield* decodeUnknownEffect2(JsonValue2, {
+      onExcessProperty: "error"
+    })(text).pipe(map5(withoutGoals), flatMap2(decodeUnknownEffect2(Hillclimb, { onExcessProperty: "error" })), mapError2((error) => new CorruptRecord({ path, reason: error.message })));
     if (path !== hillclimbFile(directory, record.name))
       return yield* new CorruptRecord({
         path,
