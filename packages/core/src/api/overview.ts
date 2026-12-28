@@ -17,7 +17,14 @@ import {
   setStateBranch,
   setStateMode,
 } from "../state/tree.ts"
-import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
+import {
+  type Context,
+  decode,
+  followIntent,
+  requireCapability,
+  resolveIntent,
+  withState,
+} from "./context.ts"
 import { councilFor } from "./council.ts"
 import { requiresShip } from "./intent.ts"
 
@@ -47,6 +54,7 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
     const found = yield* withState(context, "plan", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const snapshot = yield* readOpenState(directory)
+        yield* followIntent(directory, snapshot)
         const intent = yield* resolveIntent(snapshot)
         const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim()
         const requested =
@@ -117,6 +125,7 @@ export const status = (context: Context, input: typeof schemas.status.Encoded) =
     return yield* withState(context, "status", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const snapshot = yield* readOpenState(directory)
+        yield* followIntent(directory, snapshot)
         const requireShip = yield* requiresShip(context.env, root)
         return { ...snapshot, requireShip }
       }),

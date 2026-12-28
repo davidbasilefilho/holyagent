@@ -345,6 +345,12 @@ export const CI_RULE_LINE =
 export interface BriefWorkTree {
   readonly root: string
   readonly branch?: string | undefined
+  /**
+   * The work trees of the repository at the dispatch of a T3 Code thread, given when nobody asked
+   * for one by name. A thread that starts in another one works there: T3 Code made it for the
+   * thread (`isolation: "worktree"`).
+   */
+  readonly known?: ReadonlyArray<string> | undefined
 }
 
 /**
@@ -379,6 +385,11 @@ export const renderPrompt = (
       ? []
       : [
           `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`,
+          ...(workTree.known === undefined
+            ? []
+            : [
+                `One exception: run \`git rev-parse --show-toplevel\` in the folder your session starts in. If that is a work tree of this repository that is not in the list below, T3 Code made it for this Assignment: work only there, and read ${workTree.root} as that folder in the rest of this brief, the ownership paths included. The work trees that were there before: ${workTree.known.join(", ")}.`,
+              ]),
         ]),
     ...(assignment.roleTask.startsWith("Reviewer.") ? section(REQUESTED, requested) : []),
     ...section("Scope", assignment.scope),

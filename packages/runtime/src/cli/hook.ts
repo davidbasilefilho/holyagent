@@ -1,4 +1,4 @@
-import { intentInUse, resolveIntent } from "@holyagent/core/api/context.ts"
+import { followIntent, intentInUse, resolveIntent } from "@holyagent/core/api/context.ts"
 import { requiresShip } from "@holyagent/core/api/intent.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
@@ -288,6 +288,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           // One read of the state serves the status, the reconcile result, the requirements and the
           // notice of other sessions' Intents.
           const snapshot = yield* readOpenState(call.directory)
+          yield* followIntent(call.directory, snapshot)
           // A project with only closed Intents has already begun, so its missing state mode is not
           // named. The full read comes only when no Intent is open.
           const empty =

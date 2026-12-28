@@ -10,7 +10,7 @@ import { oneLine } from "../domain/project-data.ts"
 import type { RoleTask } from "../domain/route.ts"
 import type { PiRoutingAvailability } from "../routing/selection.ts"
 import { StateIo } from "../state/errors.ts"
-import { Session, WorkTree } from "../state/local.ts"
+import { keepSessionIntent, Session, WorkTree } from "../state/local.ts"
 import { sessionOf } from "../state/reminders.ts"
 import { readState, type Snapshot, type StateChange, updateState } from "../state/store.ts"
 import { type Ensure, migrationReadCheckpoint, type Resolved, resolveState } from "../state/tree.ts"
@@ -185,7 +185,8 @@ export const withState = <A, E, R>(
       directory: state.directory,
       resolved: state.resolved,
       authorize: authorizeInitialization,
-      read: readState,
+      read: (...input) =>
+        readState(...input).pipe(Effect.tap((snapshot) => followIntent(state.directory, snapshot))),
       update: (transition, after) =>
         updateState(
           state.directory,
@@ -193,6 +194,7 @@ export const withState = <A, E, R>(
             Effect.gen(function* () {
               if (context.authorize(capability) !== true)
                 return yield* new Unauthorized({ capability })
+              yield* followIntent(state.directory, snapshot)
               const result = yield* transition(snapshot)
               yield* requireCapability(context, capability)
               return result
@@ -225,8 +227,26 @@ export const openIntents = (snapshot: Snapshot): ReadonlyArray<Intent> =>
     .toSorted((a, b) => a.id.localeCompare(b.id))
 
 /**
- * The Intent in use: the one chosen in this work tree, else the one this session chose in another,
- * else the only one open.
+ * Makes the Intent chosen in this work tree the session's own when the session has no open one, so
+ * the work it takes to another work tree stays on it. A choice of the session itself always wins. A
+ * file that cannot be written only leaves the other work tree without an Intent, as before.
+ */
+export const followIntent = (directory: string, snapshot: Snapshot): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const session = yield* Session
+    const open = openIntents(snapshot)
+    const chosen = open.find(({ id }) => id === snapshot.activeIntent)
+    if (
+      session !== undefined &&
+      chosen !== undefined &&
+      !open.some(({ id }) => id === snapshot.sessionIntent)
+    )
+      yield* keepSessionIntent(directory, session, chosen.id)
+  }).pipe(Effect.ignore)
+
+/**
+ * The Intent in use: the one chosen in this work tree, else the one this session chose or found in
+ * another, else the only one open.
  */
 export const intentInUse = (snapshot: Snapshot): Intent | undefined => {
   const open = openIntents(snapshot)

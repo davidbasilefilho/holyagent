@@ -93,6 +93,31 @@ describe("the state branch", () => {
     expect((await as("session-b", idle, ["intent", "show"])).code).toBe(2)
   })
 
+  test("a commit in another worktree goes on the Intent of the worktree its session came from", async () => {
+    const { dir } = await seeded.create()
+    const first = await createIntent(dir, "Ship the parser")
+    const second = await createIntent(dir, "Ship the printer")
+    const as = (session: string, where: string, argv: ReadonlyArray<string>) =>
+      vcs(where, argv, fakeGitHub().layer, undefined, { CLAUDE_CODE_SESSION_ID: session })
+    /** Commits in a worktree as a session, and gives the Intent the commit went on. */
+    const commit = async (session: string, where: string) => {
+      await put(where, { "a.txt": `${session}\n` })
+      const argv = ["vcs", "commit", "-m", "Change a", "--", "a.txt"]
+      return toon(await as(session, where, argv))["intent"]
+    }
+
+    // Both read the main checkout, where an earlier session chose the second Intent.
+    toon(await as("session-a", dir, ["status"]))
+    toon(await as("session-b", dir, ["status"]))
+    toon(await as("session-b", dir, ["intent", "use", first]))
+    await holy(dir, ["intent", "use", second])
+    toon(await as("session-b", dir, ["status"]))
+
+    expect(await commit("session-a", await linkedTree(dir, "of-a"))).toBe(second)
+    expect(await commit("session-b", await linkedTree(dir, "of-b"))).toBe(first)
+    expect(await commit("session-c", await linkedTree(dir, "of-c"))).toBeUndefined()
+  })
+
   test("each transition is a commit that touches only .holyagent, and local changes make none", async () => {
     const { dir, intent, assignment } = await planned.create()
     const before = (await sh(dir, ["git", "rev-parse", STATE])).trim()
