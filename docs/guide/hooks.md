@@ -10,12 +10,13 @@ You do not set them up. They come with the plugin and need only [Bun](../install
 | [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work still marked as running and unsaved records   |
 | [`agent-launch`](#agent-launch)        | After the `Agent` tool, and T3 Code's `delegate_task`         | Records which agent took an Assignment                        |
 | [`workflow`](#workflow)                | Before the `Workflow` tool                                    | Skips the permission prompt for a script it has checked       |
+| [`push-check`](#push-check)            | Before a `git push`                                           | Shows the agent who may have the pull request in hand         |
 | [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them, and the time   |
 | [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                | Remembers child sessions, so the stop reminder waits for them |
 
-No hook stands between a shell command and its run, except in [a T3 Code thread that works as a specialist](t3-code.md#specialists-as-threads). They add context, record something or allow a checked workflow.
+Only `push-check` holds a shell command, once, so that the agent reads something first. In [a T3 Code thread that works as a specialist](t3-code.md#specialists-as-threads), some tools are held too. They add context, record something or allow a checked workflow.
 
-There is also a Git hook, [`commit-msg`](#commit-msg), that you can install yourself. `hooks/hooks.json` in the plugin has the exact registration of the six.
+There is also a Git hook, [`commit-msg`](#commit-msg), that you can install yourself. `hooks/hooks.json` in the plugin has the exact registration of the seven.
 
 ## When a hook fails
 
@@ -275,6 +276,20 @@ The same check guards `SubagentWorkflow` scripts, with some differences. The age
 
 None of these apply in Claude Code ([pi/extensions.md](../pi/extensions.md)).
 
+## `push-check`
+
+Someone may have taken your pull request on: a maintainer put a label on it, wrote a comment or set it to merge. A new commit at that moment can throw it out of their queue. The agent has a rule to look before each push, and this hook makes sure that it does.
+
+Before a `git push` from a branch with an open pull request on GitHub, the hook reads that pull request with `gh`. It stops the push and lists what it found, when there is one of these:
+
+- a label, whatever its name;
+- the pull request is set to merge by itself;
+- a comment by another person of the project (its owner, a member or a collaborator), the last three at most.
+
+The agent then decides. If someone has the pull request in hand, it keeps the change on your computer and tells you. If not, it runs the same push again, and that one goes through. The hook stops a push once per session for the same facts, and again only when something new appears.
+
+It says nothing for any other command, for a branch with no open pull request, on another forge, or when `gh` is missing or takes more than 8 seconds. The push then goes on as it would without the hook. A script that pushes from inside is not seen, because the hook reads only the command itself.
+
 ## `root-rules`
 
 A cloud session can start before the plugin's hooks have joined. The agent then works without HolyAgent's rules. This hook delivers them late, once per session, at the first moment it can.
@@ -371,7 +386,7 @@ This is Claude Code's exec form ([hooks reference](https://code.claude.com/docs/
 The hooks are in `packages/runtime/src/cli`:
 
 - `hook.ts` has `session-start`, `agent-launch`, `cloud-child`, `stop-reminder` and `commit-msg`. `sessioncontext.ts` fits the text of `session-start` into its limit, and `agent-launch.ts` records a launch, for Pi too.
-- `root-rules-hook.ts` and `workflow-hook.ts` have the other two. The scripts that start them are the `-main.ts` files beside them.
+- `root-rules-hook.ts`, `push-hook.ts` and `workflow-hook.ts` have the other three. The scripts that start them are the `-main.ts` files beside them.
 - `hook-main.ts` is the start of `hook.js`.
 
 The setup line is found by `packages/runtime/src/setup/gaps.ts` and worded in `packages/core/src/setup/check.ts`. The cloud setup line is in `packages/core/src/setup/cloud-run.ts`, and the state mode line in `packages/runtime/src/hooks/state-mode-notice.ts`.
