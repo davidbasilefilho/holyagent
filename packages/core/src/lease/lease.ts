@@ -18,6 +18,7 @@ import { Data, Effect, Option, Schema } from "effect"
 
 import { heavySlots, type MachineReading, roomForHeavy } from "../domain/budget.ts"
 import { commitFile, hasCode } from "../state/files.ts"
+import { Conversation, lastSpoken, sameConversation } from "./conversation.ts"
 
 /** The lease folder or a lease file could not be read or written. */
 export class LeaseIo extends Data.TaggedError("LeaseIo")<{
@@ -147,6 +148,8 @@ export const HeavyJob = Schema.Struct({
   measure: Schema.optionalKey(Schema.Boolean),
   /** Whether it uses the graphics card, which one job has at a time. */
   card: Schema.optionalKey(Schema.Boolean),
+  /** Whether it mostly writes to the disk, which one job does at a time. */
+  disk: Schema.optionalKey(Schema.Boolean),
   /** How long it should take. */
   minutes: Schema.optionalKey(Schema.Finite),
   /** Whether `minutes` is what the same command took the last time, and not what its caller said. */
@@ -155,6 +158,8 @@ export const HeavyJob = Schema.Struct({
   turn: Schema.optionalKey(Schema.String),
   /** When a reservation ends, in epoch milliseconds; a job has none. */
   until: Schema.optionalKey(Schema.Finite),
+  /** The conversation it belongs to; a version before it gives none. */
+  from: Schema.optionalKey(Conversation),
 })
 /** A decoded description of a heavy check. */
 export type HeavyJob = typeof HeavyJob.Type
@@ -202,11 +207,36 @@ const reservedAs = (id: string) => `reserved-${id}.hold`
 const placeId = ({ name, job }: Place): string =>
   job.turn ?? WAITING.exec(name)?.[1] ?? RESERVED.exec(name)?.[1] ?? name
 
-/** The places in the order of service: as the person ordered, then `first`, then who came first. */
+const MINUTE_MS = 60_000
+
+/** How long a job counts as taking when nothing says it. */
+const USUAL_MINUTES = 5
+
+/** How much more a minute in line counts for the conversation the person wrote to last. */
+const SPOKEN_WEIGHT = 4
+
+/**
+ * How much a job in line has earned its turn: how long it waited against how long it takes, so that
+ * a short one passes a long one, and a long one still gets there by waiting. Work of the
+ * conversation the person wrote to last earns it faster, since that is what they are looking at.
+ */
+const earned = (job: HeavyJob, spoken: Conversation | undefined, now: number): number => {
+  // A turn has no length yet, and the job that takes it over keeps the place the turn had.
+  const known = job.until === undefined && job.turn === undefined ? job.minutes : undefined
+  const minutes = Math.max(known ?? USUAL_MINUTES, 0.5)
+  const ratio = 1 + Math.max(0, now - job.since) / MINUTE_MS / minutes
+  return job.from !== undefined && sameConversation(job.from, spoken)
+    ? ratio * SPOKEN_WEIGHT
+    : ratio
+}
+
+/** The places in the order of service: as the person ordered, then `first`, then {@link earned}. */
 const inOrder = (
   places: ReadonlyArray<Place>,
   ids: ReadonlyArray<string>,
+  spoken: Conversation | undefined,
 ): ReadonlyArray<Place> => {
+  const now = Date.now()
   const rank = (place: Place) => {
     const at = ids.indexOf(placeId(place))
     return at === -1 ? ids.length : at
@@ -217,6 +247,7 @@ const inOrder = (
     (a, b) =>
       rank(a) - rank(b) ||
       Number(b.job.first) - Number(a.job.first) ||
+      earned(b.job, spoken, now) - earned(a.job, spoken, now) ||
       a.job.since - b.job.since ||
       (stands(a) < stands(b) ? -1 : 1),
   )
@@ -261,7 +292,11 @@ const queue = (directory: string, mine?: Place) =>
     const others = [...waiting, ...kept].filter(
       ({ name, job }) => name !== mine?.name && (mine === undefined || !isTurnOf(name, job, mine)),
     )
-    return inOrder(mine === undefined ? others : [...others, mine], order?.ids ?? [])
+    return inOrder(
+      mine === undefined ? others : [...others, mine],
+      order?.ids ?? [],
+      yield* lastSpoken(directory),
+    )
   })
 
 /** Whether the place is the reservation that `mine` takes over. */
@@ -661,25 +696,29 @@ export interface LeaseOptions {
   /** What the check is, for the other sessions of the machine to see. */
   readonly job?: Pick<
     HeavyJob,
-    "command" | "folder" | "measure" | "card" | "minutes" | "asLastTime"
+    "command" | "folder" | "measure" | "card" | "disk" | "minutes" | "asLastTime" | "from"
   >
+  /** Reads how long things wait on the disk; {@link diskWaitPercent} when absent. */
+  readonly diskWait?: () => number | undefined
   /** Goes before the others in line, for work the user is using or waiting for. */
   readonly first?: boolean
 }
-
-const MINUTE_MS = 60_000
 
 /** How long ago `since` was, in whole minutes. */
 export const minutesSince = (since: number): number =>
   Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS))
 
-/** Whether `mine` may not run beside `others`: a measurement runs alone, a card has one job. */
+/**
+ * Whether `mine` may not run beside `others`: a measurement runs alone, and the card and the disk
+ * have one job each.
+ */
 const clashes = (mine: HeavyJob, others: ReadonlyArray<HeavyJob | undefined>): boolean =>
   others.some(
     (other) =>
       mine.measure === true ||
       other?.measure === true ||
-      (mine.card === true && other?.card === true),
+      (mine.card === true && other?.card === true) ||
+      (mine.disk === true && other?.disk === true),
   )
 
 /** How many of the jobs take a slot of the processor; one for the graphics card takes none. */
@@ -698,6 +737,9 @@ const describedHolder = (job: HeavyJob): string => {
   ].join(", ")})`
 }
 
+/** From this share of time spent waiting on the disk, one more job makes the machine hard to use. */
+const DISK_BUSY_PERCENT = 50
+
 let waits = 0
 
 /**
@@ -706,12 +748,14 @@ let waits = 0
  * changes, with a timer only to notice a holder that died, so it never polls; `onWait` runs once
  * with the reason when the first attempt fails.
  *
- * Contenders are served as the person ordered them, then those with `first`, then in the order they
- * came: one that has to wait leaves a file in the folder that says so, and the ones after it start
- * only when a slot is left over for them. A measurement waits until nothing else runs, and nothing
- * starts beside it or ahead of its turn; a job for the graphics card waits for the one that has it
- * and takes no slot of the processor, so it needs only memory to run beside the others. A turn that
- * `job.folder` reserved is taken over with its place.
+ * Contenders are served as the person ordered them, then those with `first`, then by what they
+ * {@link earned}: one that has to wait leaves a file in the folder that says so, and the ones after
+ * it start only when a slot is left over for them. A measurement waits until nothing else runs, and
+ * nothing starts beside it or ahead of its turn; a job for the graphics card waits for the one that
+ * has it and takes no slot of the processor, so it needs only memory to run beside the others.
+ * While the disk is busy nothing starts beside a job that runs; with none running it is another
+ * program's doing, and waiting for that could take forever. A turn that `job.folder` reserved is
+ * taken over with its place.
  */
 export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
   Effect.gen(function* () {
@@ -749,8 +793,10 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
           place.job.card === true
             ? running.length === 0 || roomForHeavy(reading)
             : onProcessor([...running, ...ahead]) < slots
+        const diskBusy =
+          running.length > 0 && ((options.diskWait ?? diskWaitPercent)() ?? 0) >= DISK_BUSY_PERCENT
         const lease =
-          room && !clashes(place.job, [...running, ...ahead])
+          room && !diskBusy && !clashes(place.job, [...running, ...ahead])
             ? yield* tryAcquire(
                 directory,
                 // The jobs on the graphics card hold a file too, beside the slots.
@@ -787,9 +833,11 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
           const holders = now.flatMap((job) => (job === undefined ? [] : [describedHolder(job)]))
           yield* (options.onWait ?? (() => Effect.void))(
             [
-              place.job.card === true
-                ? "waiting for the graphics card, or for the memory or the measurement that keeps it"
-                : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
+              diskBusy
+                ? "waiting for the disk, which what runs keeps busy"
+                : place.job.card === true
+                  ? "waiting for the graphics card, or for the memory or the measurement that keeps it"
+                  : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
               ...(holders.length === 0 ? [] : [`running: ${holders.join(", ")}`]),
               ...(ahead.length === 0 ? [] : [`${ahead.length} ahead in line`]),
               "light work needs no slot and can go on meanwhile",

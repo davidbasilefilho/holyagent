@@ -5,6 +5,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { noteSpoken } from "../src/lease/conversation.ts"
 import {
   acquireLease,
   cancelTurn,
@@ -166,7 +167,7 @@ describe("heavy-check lease", () => {
   const job = (
     log: Array<string>,
     command: string,
-    traits: Partial<Pick<HeavyJob, "measure" | "card">> = {},
+    traits: Partial<Pick<HeavyJob, "measure" | "card" | "disk" | "minutes" | "from">> = {},
     folder = "/work/demo",
     slots = 4,
   ) => {
@@ -253,6 +254,68 @@ describe("heavy-check lease", () => {
       expect(log).toHaveLength(2)
       await Promise.all([running, beside, ...next].map((each) => each.finish()))
     }
+  })
+
+  test("one job writes to the disk at a time, and the processor goes on beside it", async () => {
+    const log: Array<string> = []
+    const install = job(log, "install", { disk: true })
+    await settled()
+    const other = job(log, "other install", { disk: true })
+    await settled()
+    const build = job(log, "build")
+    await settled()
+    expect(log).toEqual(["install starts", "build starts"])
+    await install.finish()
+    await settled()
+    expect(log.at(-1)).toBe("other install starts")
+    await Promise.all([other.finish(), build.finish()])
+  })
+
+  test("a busy disk holds back what would start beside a job, and never the only one", async () => {
+    const busy = { slots: () => 4, diskWait: () => 80 }
+    const notes: Array<string> = []
+    const alone = await run(acquireLease(directory, busy))
+    const second = run(
+      acquireLease(directory, {
+        ...busy,
+        onWait: (note) => Effect.sync(() => void notes.push(note)),
+      }),
+    )
+    await settled()
+    expect(notes[0]).toStartWith("waiting for the disk")
+    await run(releaseLease(alone))
+    await run(releaseLease(await second))
+  })
+
+  test("a short job passes a long one, waiting makes up for it, and the person's project goes faster", async () => {
+    const log: Array<string> = []
+    const theirs = { project: "theirs" }
+    const held = job(log, "held", { measure: true })
+    await settled()
+    const jobs = [
+      job(log, "long", { minutes: 20 }),
+      job(log, "short", { minutes: 1 }),
+      job(log, "spoken to", { minutes: 20, from: theirs }),
+    ]
+    await settled()
+    const line = async () => (await run(heavyWork(directory))).waiting.map(({ command }) => command)
+    /** Makes each job in line look as if it had waited for so many minutes. */
+    const waited = async (minutes: Record<string, number>) => {
+      for (const name of (await files()).filter((name) => name.startsWith("waiting-"))) {
+        const [pid, text = "{}"] = (await readFile(join(directory, name), "utf8")).split("\n")
+        const job = JSON.parse(text) as HeavyJob
+        const since = Date.now() - (minutes[job.command] ?? 0) * 60_000
+        await writeFile(join(directory, name), `${pid}\n${JSON.stringify({ ...job, since })}`)
+      }
+    }
+    await waited({ long: 4, short: 1, "spoken to": 2 })
+    expect(await line()).toEqual(["short", "long", "spoken to"])
+    await run(noteSpoken(directory, theirs))
+    expect(await line()).toEqual(["spoken to", "short", "long"])
+    await waited({ long: 100, short: 1, "spoken to": 2 })
+    expect(await line()).toEqual(["long", "spoken to", "short"])
+    await held.finish()
+    await Promise.all(jobs.map((each) => each.finish()))
   })
 
   test("a reserved turn holds its place for the folder that prepares the work, until its time ends", async () => {

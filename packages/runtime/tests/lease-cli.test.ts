@@ -177,6 +177,47 @@ test("lease order moves the named jobs to the head of the line", async () => {
   ).toEqual(["third", "second", "first"])
 })
 
+test("the work of the project the person wrote to last goes ahead, in any of its work trees", async () => {
+  const [mine, other] = [join(base, "mine"), join(base, "other")]
+  const env = { PATH: process.env.PATH ?? "", HOME: base, TMPDIR: base, TEMP: base, TMP: base }
+  const run = async (cwd: string, argv: ReadonlyArray<string>, input = "") => {
+    const child = Bun.spawn([...argv], { cwd, env, stdin: new Blob([input]), stdout: "pipe" })
+    const [stdout, code] = await Promise.all([new Response(child.stdout).text(), child.exited])
+    expect(code).toBe(0)
+    return stdout
+  }
+  for (const folder of [mine, other]) {
+    await mkdir(folder, { recursive: true })
+    await run(folder, ["git", "init", "--quiet"])
+  }
+  const identity = ["-c", "user.name=a", "-c", "user.email=a@example.com"]
+  await run(mine, ["git", ...identity, "commit", "--quiet", "--allow-empty", "-m", "a"])
+  await run(mine, ["git", "worktree", "add", "--quiet", "../mine-tree"])
+  const cli = [process.execPath, BUNDLE]
+  await run(other, [...cli, "lease", "reserve"])
+  await run(join(base, "mine-tree"), [...cli, "lease", "reserve"])
+  const says = async (cwd: string, prompt: string) =>
+    run(
+      cwd,
+      [process.execPath, await cliBundle(), "hook", "root-rules"],
+      JSON.stringify({
+        hook_event_name: "UserPromptSubmit",
+        session_id: crypto.randomUUID(),
+        cwd,
+        prompt,
+      }),
+    )
+  const line = async () =>
+    [...(await run(base, [...cli, "lease", "status"])).matchAll(/(mine-tree|other)\b/g)].map(
+      ([name]) => name,
+    )
+  expect(await line()).toEqual(["other", "mine-tree"])
+  await says(mine, "and now the button")
+  expect(await line()).toEqual(["mine-tree", "other"])
+  await says(other, "<task-notification>done</task-notification>")
+  expect(await line()).toEqual(["mine-tree", "other"])
+})
+
 describe("lease run when a signal ends it", () => {
   /**
    * Whether the process still runs. A signal-0 probe also succeeds on a zombie, a process that has
