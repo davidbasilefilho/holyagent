@@ -379,6 +379,11 @@ export const OWNED_SKILLS: ReadonlyArray<{
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
     kinds: [],
   },
+  {
+    name: "t3code-design",
+    when: "you are about to draw a visual for the user inside a T3 Code thread, a simple one included",
+    kinds: [],
+  },
 ]
 
 /** The skills that work without the root, in the order of {@link OWNED_SKILLS}. */

@@ -213,6 +213,8 @@ describe("heavy-check lease", () => {
     for (let round = 0; round < 5; round += 1) {
       const log: Array<string> = []
       const jobs = [job(log, "measure", { measure: true }), job(log, "build")]
+      // On a busy machine both can step back once before either starts.
+      for (let tries = 0; log.length === 0 && tries < 100; tries += 1) await Bun.sleep(50)
       await settled()
       expect(log).toHaveLength(1)
       const [first, second] = log[0] === "measure starts" ? jobs : jobs.toReversed()
