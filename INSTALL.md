@@ -2,7 +2,7 @@
 
 Follow this guide, along with the host guides it links to, from the GitHub release tag of the version you are installing.
 
-## Follow one release channel
+## Follow one channel
 
 - **Read from GitHub, not from a local checkout.** The installation source is `https://github.com/davidbasilefilho/holyagent` at the tag `holyagent-VERSION`, where `VERSION` is the channel's current release (or the exact version the person requested). A repository checked out in the current working directory is the person's project, not an installation source.
 - **Pick the channel before resolving a version.** Use the channel or exact version the person asked for: `latest` for the stable release, `next` for the release currently being finalized, `dev` for the next release in development, or an exact version such as `0.5.2`. If the person did not choose one, ask using your host's question tool and recommend `latest`. In managed Codex Cloud, ask nothing and use `latest`.
