@@ -10899,7 +10899,7 @@ var HINTS = {
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
   CorruptRecord: "Fix or delete the file the message names, or restore it from version control.",
-  ConfigInvalid: "Fix the field the message names in that config.json (the keys and values are listed in docs/pi/configuration.md), or delete the file to use the defaults.",
+  ConfigInvalid: "Fix the field the message names in that config.json (the keys and values are listed in docs/guide/settings.md), or delete the file to use the defaults.",
   ...VCS_HINTS
 };
 var hasHint = (error) => typeof error === "object" && error !== null && "hint" in error && typeof error.hint === "string";
@@ -11363,7 +11363,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./wxehhg3w.js"));
+var setupCommands = () => promise(() => import("./2c45qx1y.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
