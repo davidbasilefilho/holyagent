@@ -29,7 +29,6 @@ Cut the build time without changing what it produces.
 ## Criteria
 - The build takes under 30 seconds on a clean checkout.
   - kind: metric
-  - threshold: under 30 seconds
   - checks: k1
 
 ## Additions
@@ -54,7 +53,6 @@ Cut the build time without changing what it produces.
 - the source files
 
 ## Stop
-- target: the build takes under 30 seconds
 - no gain: 5
 
 ## Record

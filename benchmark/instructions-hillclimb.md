@@ -20,18 +20,12 @@ Make HolyAgent's instructions smaller or sharper without making the work they st
 
 - Quality does not fall: the pass rate of the after arm on the registered cases is not below the before arm's by the registered margin, and the registered quality metric (the revert rate, with the fix-follow-up rate as its companion) does not rise.
   - kind: metric
-  - threshold: a drop of less than the registered margin in percentage points of pass rate, and no rise in the revert rate
-  - stretch: a higher pass rate, by more than the margin, and a lower revert rate
   - checks: k2, k3
 - Speed does not suffer: the registered speed metric (the median hours from first commit to merge) does not rise, and the eval cost and turns per run of the after arm are not above the before arm's.
   - kind: metric
-  - threshold: no rise in the lead time, in the eval cost per run or in the turns per run
-  - stretch: 10% less eval cost per run, with no more turns
   - checks: k2, k3
 - Size does not grow: the after arm has fewer words than the before arm, or the same, in total and in each file the trial touched.
   - kind: metric
-  - threshold: words of the after arm at or below the words of the before arm
-  - stretch: 15% fewer words in the root text and the skills together
   - checks: k4
 - The maintainer approves the result as good.
   - kind: observation
@@ -96,7 +90,6 @@ Make HolyAgent's instructions smaller or sharper without making the work they st
 
 ## Stop
 
-- target: every target is met and the maintainer approves the result of a run as good; then the stretch goals, for as long as a change still has a real chance
 - no gain: 3
 - ceiling: the registered cost ceiling stopped the eval tool (exit code 2) more than once, which needs the maintainer before another try
 

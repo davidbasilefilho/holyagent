@@ -96,7 +96,6 @@ const draft = {
       text: "The build takes under 30 seconds on a clean checkout",
       source: "user",
       kind: "metric",
-      threshold: "under 30 seconds",
       checks: ["k1"],
     },
     {
@@ -120,7 +119,7 @@ const draft = {
   ],
   levers: ["the bundler options", "the order of the build steps"],
   frozen: ["the source files"],
-  stop: { target: "the build takes under 30 seconds", noGain: 5, ceiling: "two hours of trials" },
+  stop: { noGain: 5, ceiling: "two hours of trials" },
   record: "docs/faster-build",
 } as const satisfies HillclimbDraft
 
@@ -143,7 +142,7 @@ describe("the hillclimb schema", () => {
       "command check",
     ],
     ["an addition that does not say why", { criteria: [user, unexplained] }],
-    ["a stop rule with only a ceiling", { stop: { ceiling: "an hour" } }, "stop rule"],
+    ["a stretch, which each run sets", { criteria: [{ ...user, stretch: "15 s" }, addition] }],
     [
       "a criterion with a check the record does not list",
       { criteria: [{ ...user, checks: ["k9"] }, addition] },
@@ -236,6 +235,12 @@ describe("the committed definition", () => {
       "not a field here",
     ],
     [
+      "a target",
+      minimal().replace("  - checks: k1", "  - threshold: 9\n  - checks: k1"),
+      "each run",
+    ],
+    ["a stop target", minimal().replace("- no gain: 3", "- target: done"), "each run"],
+    [
       "a check without an id",
       minimal().replace("- k1: whether it is done", "- whether it is done"),
       "starts with its id",
@@ -295,7 +300,7 @@ describe("the Codex goal", () => {
         trigger: "t".repeat(500),
         objective: "o".repeat(2000),
         record: `${"r".repeat(100)}/${"r".repeat(99)}`,
-        stop: { target: long, noGain: 50, ceiling: long },
+        stop: { noGain: 50, ceiling: long },
       }),
       undefined,
       "2026-01-01T00:00:00.000Z",
@@ -503,6 +508,29 @@ describe("trust: a record from another clone", () => {
 
     expect(saved).toMatchObject({ revision: 1, changed: false, state: "approved" })
     expect((await run(hillclimb.list(context, {}))).hillclimbs[0]?.state).toBe("approved")
+  })
+
+  test("a record saved with the goals of a run is read without them", async () => {
+    const { clone, context } = await arrive()
+    const file = join(clone, ".holyagent", "hillclimbs", "faster-build.json")
+    const record = JSON.parse(await readFile(file, "utf8"))
+    const [first, ...others] = record.criteria
+    await writeFile(
+      file,
+      JSON.stringify({
+        ...record,
+        criteria: [{ ...first, threshold: "under 30 s", stretch: "under 15 s" }, ...others],
+        stop: { target: "under 30 s" },
+      }),
+    )
+    await run(hillclimb.approve(context, { name: "faster-build", userAnswer: "yes" }))
+
+    const started = await run(hillclimb.start(context, { name: "faster-build" }))
+    const created = await run(intent.show(context, { id: started.intent.id }))
+
+    expect(created.goal?.criteria[0]).toMatchObject({ id: "c1", text: first.text })
+    expect(created.goal?.criteria[0]).not.toHaveProperty("threshold")
+    expect(created.goal?.criteria[0]).not.toHaveProperty("stretch")
   })
 
   test("a record that is not a valid hillclimb is refused, not skipped", async () => {

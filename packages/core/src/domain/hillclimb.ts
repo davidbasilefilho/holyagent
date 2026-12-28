@@ -70,15 +70,14 @@ export type HillclimbCheck = typeof HillclimbCheck.Type
 /**
  * One criterion of a saved hillclimb, as the goal of an Intent holds it: a `user` criterion in the
  * user's own words, or an `addition` that says why it is there. `checks` names the checks that
- * judge it, so no criterion is left that nothing can judge.
+ * judge it, so no criterion is left that nothing can judge. It holds no target and no stretch: each
+ * run sets its own, from its own baseline.
  */
 export const HillclimbCriterion = Schema.Struct({
   text: Line,
   source: Schema.Literals(["user", "addition"]),
   why: Schema.optionalKey(AdditionWhy),
   kind: CriterionKind,
-  threshold: Schema.optionalKey(Line),
-  stretch: Schema.optionalKey(Line),
   checks: Schema.Array(CheckId).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
 }).check(
   Schema.makeFilter((criterion) =>
@@ -86,30 +85,18 @@ export const HillclimbCriterion = Schema.Struct({
       ? undefined
       : "an addition says why it was added, and a user criterion does not",
   ),
-  Schema.makeFilter((criterion) =>
-    criterion.stretch === undefined || criterion.threshold !== undefined
-      ? undefined
-      : "a stretch goes with a target",
-  ),
 )
 /** One criterion of a saved hillclimb. */
 export type HillclimbCriterion = typeof HillclimbCriterion.Type
 
 /**
- * When the loop ends: a `target` to reach, a number of trials in a row with no gain, or both. The
- * `ceiling` is the cost or time at which the loop stops and asks the user.
+ * When the loop ends before every goal of the run is reached: after a number of trials in a row
+ * with no gain. The `ceiling` is the cost or time at which the loop stops and asks the user.
  */
 export const HillclimbStop = Schema.Struct({
-  target: Schema.optionalKey(Line),
   noGain: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
   ceiling: Schema.optionalKey(Line),
-}).check(
-  Schema.makeFilter((stop) =>
-    stop.target !== undefined || stop.noGain !== undefined
-      ? undefined
-      : "a stop rule names a target, a number of trials with no gain, or both",
-  ),
-)
+})
 /** The stop rule of a saved hillclimb. */
 export type HillclimbStop = typeof HillclimbStop.Type
 
@@ -157,9 +144,7 @@ const textsOf = (fields: Fields): ReadonlyArray<string> => [
   fields.trigger,
   fields.objective,
   fields.record,
-  ...fields.criteria.flatMap((c) =>
-    [c.text, c.threshold, c.stretch].filter((text) => text !== undefined),
-  ),
+  ...fields.criteria.map((c) => c.text),
   ...fields.checks.flatMap((c) => [
     c.judges,
     ...(c.command === undefined ? [] : [c.command]),
@@ -167,7 +152,6 @@ const textsOf = (fields: Fields): ReadonlyArray<string> => [
   ]),
   ...fields.levers,
   ...fields.frozen,
-  ...(fields.stop.target === undefined ? [] : [fields.stop.target]),
   ...(fields.stop.ceiling === undefined ? [] : [fields.stop.ceiling]),
 ]
 
@@ -324,8 +308,6 @@ export const intentDraftOf = (record: Hillclimb) => ({
     .map((criterion) => ({
       text: criterion.text,
       kind: criterion.kind,
-      ...(criterion.threshold === undefined ? {} : { threshold: criterion.threshold }),
-      ...(criterion.stretch === undefined ? {} : { stretch: criterion.stretch }),
     })),
   additions: record.criteria
     .filter((criterion) => criterion.source === "addition")
@@ -333,8 +315,6 @@ export const intentDraftOf = (record: Hillclimb) => ({
       text: criterion.text,
       kind: criterion.kind,
       why: criterion.why ?? "guardrail",
-      ...(criterion.threshold === undefined ? {} : { threshold: criterion.threshold }),
-      ...(criterion.stretch === undefined ? {} : { stretch: criterion.stretch }),
     })),
 })
 
@@ -352,7 +332,7 @@ export const codexGoal = (
   where: { readonly intentId: string; readonly skillPath: string },
 ): string => {
   const stops = [
-    ...(record.stop.target === undefined ? [] : [`the target is reached (${record.stop.target})`]),
+    "every criterion of the Intent holds and every target and stretch goal in it is reached",
     ...(record.stop.noGain === undefined
       ? []
       : [`${record.stop.noGain} trials in a row bring no gain`]),
