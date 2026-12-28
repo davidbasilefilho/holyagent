@@ -201,7 +201,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/ha8n6cd9.js";
+} from "./chunks/553jchqr.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -1650,6 +1650,25 @@ var FIRST_PASS = {
 var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
 
+var PRICES = {
+  pro: 20,
+  max_5x: 100,
+  max_20x: 200,
+  ultra: 200
+};
+var Status = fromJsonString(Struct({ planTier: String2 }));
+var claudePlanPrice = (cwd, env) => gen(function* () {
+  const executable = findCommand(env, "claude", { includeBunBin: true, strict: { cwd } });
+  if (isNone(executable))
+    return;
+  const { stdout } = yield* spawn(executable.value, ["auth", "status", "--json"], {
+    cwd: homeDirectory(env),
+    env: definedEnv(env)
+  });
+  const { planTier } = yield* decodeUnknownEffect(Status)(new TextDecoder().decode(stdout));
+  return PRICES[planTier];
+}).pipe(timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }), catchCause(() => succeed3(undefined)));
+
 var REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
 var FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
@@ -1770,7 +1789,10 @@ var coreCommand = (name) => (call) => gen(function* () {
     firstPass,
     ...methods === undefined ? {} : { methods },
     ...root === undefined ? {} : { agents: join4(root, "agents") },
-    ...name === "assignment dispatch" ? { signedInPiModels: signedInPiModels(call.cwd, call.env) } : {},
+    ...name === "assignment dispatch" ? {
+      signedInPiModels: signedInPiModels(call.cwd, call.env),
+      claudePlanPrice: claudePlanPrice(call.cwd, call.env)
+    } : {},
     ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {},
     council: (config) => memberStatuses({ config, env: call.env, root: host }).pipe(provide(shellLive(call.env)))
   }) : {
@@ -2839,7 +2861,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/a1jezhn5.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/nxp2dsjm.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({

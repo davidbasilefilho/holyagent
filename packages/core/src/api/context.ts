@@ -86,6 +86,8 @@ export interface Context {
   readonly agents?: string
   /** The `provider/model` ids Pi is signed in to, asked only when Pi is on in T3 Code. */
   readonly signedInPiModels?: Effect.Effect<ReadonlyArray<string>>
+  /** What the user's Claude plan costs a month; undefined when Claude Code does not say. */
+  readonly claudePlanPrice?: Effect.Effect<number | undefined>
 }
 
 /** A host did not establish authority for an operation. */

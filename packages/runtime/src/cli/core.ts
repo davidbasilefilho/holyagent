@@ -36,6 +36,7 @@ import { cliPiModelCatalog, signedInPiModels } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { shellLive } from "../setup/shell.ts"
 import { booleanFlag, choiceFlag, requiredFlag, stringFlag } from "./args.ts"
+import { claudePlanPrice } from "./claude-plan.ts"
 import { agentHostOf } from "./config.ts"
 import { describeFailure, Usage } from "./errors.ts"
 import { claudeRootOf, methodsFolder } from "./plugin-root.ts"
@@ -181,7 +182,10 @@ export const coreCommand = (name: string) => (call: Call) =>
           ...(methods === undefined ? {} : { methods }),
           ...(root === undefined ? {} : { agents: join(root, "agents") }),
           ...(name === "assignment dispatch"
-            ? { signedInPiModels: signedInPiModels(call.cwd, call.env) }
+            ? {
+                signedInPiModels: signedInPiModels(call.cwd, call.env),
+                claudePlanPrice: claudePlanPrice(call.cwd, call.env),
+              }
             : {}),
           ...(host === "pi" && name === "assignment dispatch"
             ? { piModels: cliPiModelCatalog(call.cwd, call.env) }

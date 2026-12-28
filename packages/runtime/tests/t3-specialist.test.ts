@@ -404,6 +404,14 @@ test("dispatch weighs use against reset for small and judged work", async () => 
   const config = join(folder, ".holyagent/config.json")
   await Bun.write(config, JSON.stringify({ t3: { plans: { claude: 100, agy: 20 } } }))
   expect((await dispatch(...judged)).provider).toBe("claude")
+  // Claude Code says which plan it has, so its price can be left out.
+  await Bun.write(config, JSON.stringify({ t3: { plans: { agy: 20 } } }))
+  if (process.platform !== "win32") {
+    const status = JSON.stringify({ subscriptionType: "max", planTier: "max_5x" })
+    await mkdir(`${folder}-bin`, { recursive: true })
+    await writeFile(`${folder}-bin/claude`, `#!/bin/sh\necho '${status}'\n`, { mode: 0o755 })
+    expect((await dispatch(...judged)).provider).toBe("claude")
+  }
   await rm(config)
 
   // A limit apart for other models of the same provider is a place of its own, with its own room.

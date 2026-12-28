@@ -25737,7 +25737,10 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
     const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at), providers.length < 2 ? {} : yield* loadConfig({
       projectDirectories: [stateDirectory(root)],
       env: context.env
-    }).pipe(map5(({ t3 }) => t3.plans), orElseSucceed2(() => ({}))));
+    }).pipe(flatMap2(({ t3: { plans } }) => {
+      const lookup = Object.keys(plans).length > 0 && plans["claude"] === undefined && providers.some(({ driver }) => driver === T3_DRIVERS.claude) ? context.claudePlanPrice : undefined;
+      return (lookup ?? succeed6(undefined)).pipe(map5((claude) => claude === undefined ? plans : { ...plans, claude }));
+    }), orElseSucceed2(() => ({}))));
     const { launchHost, place, reason } = yield* launchPlace(context, places, roleTask, request.provider);
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir4()))));
     const asked = "workTree" in request ? request.workTree : undefined;
@@ -31646,7 +31649,8 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass },
     ...options.methods === undefined ? {} : { methods: options.methods },
     ...options.agents === undefined ? {} : { agents: options.agents },
-    ...options.signedInPiModels === undefined ? {} : { signedInPiModels: options.signedInPiModels }
+    ...options.signedInPiModels === undefined ? {} : { signedInPiModels: options.signedInPiModels },
+    ...options.claudePlanPrice === undefined ? {} : { claudePlanPrice: options.claudePlanPrice }
   };
 });
 var init_construct = __esm(() => {
@@ -34212,7 +34216,7 @@ var init_settings6 = __esm(() => {
     ],
     [
       "t3.plans",
-      'What each of your plans costs a month, as JSON by provider ({"claude": 100, "agy": 20}), so that a dispatch in T3 Code knows that 50% of a small plan is less than 50% of a large one; with fewer than two prices every plan counts as the same size'
+      'What each of your plans costs a month, as JSON by provider ({"claude": 100, "agy": 20}), so that a dispatch in T3 Code knows that 50% of a small plan is less than 50% of a large one; the price of a Claude plan is looked up when it is not here, and with fewer than two prices every plan counts as the same size'
     ],
     [
       "claude.enable",
@@ -47037,6 +47041,30 @@ var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS
 
 init_shell2();
 init_args();
+
+init_environment2();
+init_process();
+init_dist();
+init_shell2();
+var PRICES = {
+  pro: 20,
+  max_5x: 100,
+  max_20x: 200,
+  ultra: 200
+};
+var Status = fromJsonString2(Struct({ planTier: String6 }));
+var claudePlanPrice = (cwd, env) => gen2(function* () {
+  const executable = findCommand(env, "claude", { includeBunBin: true, strict: { cwd } });
+  if (isNone2(executable))
+    return;
+  const { stdout } = yield* spawn(executable.value, ["auth", "status", "--json"], {
+    cwd: homeDirectory2(env),
+    env: definedEnv2(env)
+  });
+  const { planTier } = yield* decodeUnknownEffect2(Status)(new TextDecoder().decode(stdout));
+  return PRICES[planTier];
+}).pipe(timeoutOrElse2({ duration: 2000, orElse: () => succeed6(undefined) }), catchCause2(() => succeed6(undefined)));
+
 init_errors6();
 init_plugin_root();
 
@@ -47199,7 +47227,10 @@ var coreCommand = (name) => (call) => gen2(function* () {
     firstPass,
     ...methods === undefined ? {} : { methods },
     ...root === undefined ? {} : { agents: join50(root, "agents") },
-    ...name === "assignment dispatch" ? { signedInPiModels: signedInPiModels(call.cwd, call.env) } : {},
+    ...name === "assignment dispatch" ? {
+      signedInPiModels: signedInPiModels(call.cwd, call.env),
+      claudePlanPrice: claudePlanPrice(call.cwd, call.env)
+    } : {},
     ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {},
     council: (config) => memberStatuses({ config, env: call.env, root: host }).pipe(provide4(shellLive(call.env)))
   }) : {

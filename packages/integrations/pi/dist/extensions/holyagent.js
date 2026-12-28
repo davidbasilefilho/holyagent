@@ -26769,7 +26769,10 @@ var dispatch2 = (context, input) => gen2(function* () {
     const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at), providers.length < 2 ? {} : yield* loadConfig({
       projectDirectories: [stateDirectory(root)],
       env: context.env
-    }).pipe(map5(({ t3 }) => t3.plans), orElseSucceed2(() => ({}))));
+    }).pipe(flatMap2(({ t3: { plans } }) => {
+      const lookup = Object.keys(plans).length > 0 && plans["claude"] === undefined && providers.some(({ driver }) => driver === T3_DRIVERS.claude) ? context.claudePlanPrice : undefined;
+      return (lookup ?? succeed6(undefined)).pipe(map5((claude) => claude === undefined ? plans : { ...plans, claude }));
+    }), orElseSucceed2(() => ({}))));
     const { launchHost, place, reason } = yield* launchPlace(context, places, roleTask, request.provider);
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir3()))));
     const asked = "workTree" in request ? request.workTree : undefined;
@@ -32062,7 +32065,8 @@ var makeContext = (options) => gen2(function* () {
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass },
     ...options.methods === undefined ? {} : { methods: options.methods },
     ...options.agents === undefined ? {} : { agents: options.agents },
-    ...options.signedInPiModels === undefined ? {} : { signedInPiModels: options.signedInPiModels }
+    ...options.signedInPiModels === undefined ? {} : { signedInPiModels: options.signedInPiModels },
+    ...options.claudePlanPrice === undefined ? {} : { claudePlanPrice: options.claudePlanPrice }
   };
 });
 var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
