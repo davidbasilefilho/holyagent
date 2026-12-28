@@ -12812,13 +12812,13 @@ var init_key = __esm(() => {
   LEADING = /^(?:[\s*_`>\u2022+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
 });
 
-var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, CriterionInput, AdditionInput, CriterionEdit, GoalDraftFields, GoalUpdateFields, BaselineInput, criterionOf = (id, input, source) => ({
+var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, StoredCriterion, Baseline, Goal, CriterionInput, AdditionInput, CriterionEdit, GoalDraftFields, GoalUpdateFields, BaselineInput, criterionOf = (id, input, source) => ({
   id,
   text: input.text,
   source,
   ...source === "addition" && input.why !== undefined ? { why: input.why } : {},
   kind: input.kind ?? "check",
-  ...input.threshold === undefined ? {} : { threshold: input.threshold },
+  ...input.target === undefined ? {} : { target: input.target },
   ...input.stretch === undefined ? {} : { stretch: input.stretch }
 }), changeGoal = (intentId, current, change, material) => gen2(function* () {
   const additions = change.additions ?? [];
@@ -12840,11 +12840,11 @@ var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, Crit
     });
   const idle = edits.find((edit) => {
     const criterion = existing.find(({ id }) => id === edit.id);
-    return (edit.text === undefined || edit.text === criterion?.text) && (edit.kind === undefined || edit.kind === criterion?.kind) && (edit.threshold === undefined || edit.threshold === criterion?.threshold) && (edit.stretch === undefined || edit.stretch === criterion?.stretch);
+    return (edit.text === undefined || edit.text === criterion?.text) && (edit.kind === undefined || edit.kind === criterion?.kind) && (edit.target === undefined || edit.target === criterion?.target) && (edit.stretch === undefined || edit.stretch === criterion?.stretch);
   });
   if (idle !== undefined)
     return yield* new InvalidDraft({
-      message: `The edit of criterion ${idle.id} changes nothing: give a text, kind, threshold or stretch that differs from its own`
+      message: `The edit of criterion ${idle.id} changes nothing: give a text, kind, target or stretch that differs from its own`
     });
   const added = [...change.criteria ?? [], ...additions];
   const changesCriteria = added.length + edits.length + removals.length > 0;
@@ -12867,7 +12867,7 @@ var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, Crit
       ...criterion,
       text: edit.text ?? criterion.text,
       kind: edit.kind ?? criterion.kind,
-      ...edit.threshold === undefined ? {} : { threshold: edit.threshold },
+      ...edit.target === undefined ? {} : { target: edit.target },
       ...edit.stretch === undefined ? {} : { stretch: edit.stretch }
     };
   });
@@ -12882,10 +12882,10 @@ var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, Crit
     })
   ];
   const criteria = [...kept, ...created];
-  const loose = criteria.find(({ threshold, stretch }) => stretch !== undefined && threshold === undefined);
+  const loose = criteria.find(({ target, stretch }) => stretch !== undefined && target === undefined);
   if (loose !== undefined)
     return yield* new InvalidDraft({
-      message: `Criterion ${loose.id} has a stretch and no target: give the threshold that has to be met first`
+      message: `Criterion ${loose.id} has a stretch and no target: give the target, which has to be met first`
     });
   const texts = criteria.map((criterion) => criterion.text);
   const keys = texts.map(normalizedKey);
@@ -12917,9 +12917,20 @@ var init_goal = __esm(() => {
     source: Literals(["user", "addition"]),
     why: optionalKey2(AdditionWhy),
     kind: CriterionKind,
-    threshold: optionalKey2(Text),
+    target: optionalKey2(Text),
     stretch: optionalKey2(Text)
-  }).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
+  }).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.target !== undefined ? undefined : "a stretch goes with a target"));
+  StoredCriterion = Struct({
+    ...GoalCriterion.fields,
+    threshold: optionalKey2(Text)
+  }).pipe(decodeTo2(GoalCriterion, {
+    decode: transform(({ threshold, stretch, ...criterion }) => ({
+      ...threshold === undefined ? {} : { target: threshold },
+      ...criterion,
+      ...stretch === undefined ? {} : { stretch }
+    })),
+    encode: transform((criterion) => criterion)
+  }));
   Baseline = Struct({
     summary: Text,
     evidence: Text,
@@ -12928,7 +12939,7 @@ var init_goal = __esm(() => {
     at: Timestamp
   });
   Goal = Struct({
-    criteria: ArraySchema(GoalCriterion),
+    criteria: ArraySchema(StoredCriterion),
     issued: Int.check(isGreaterThanOrEqualTo2(0)),
     assumptions: TextList,
     baseline: optionalKey2(Baseline)
@@ -12943,7 +12954,7 @@ var init_goal = __esm(() => {
   CriterionInput = Struct({
     text: Text,
     kind: optionalKey2(CriterionKind),
-    threshold: optionalKey2(Text),
+    target: optionalKey2(Text),
     stretch: optionalKey2(Text)
   });
   AdditionInput = Struct({
@@ -12954,7 +12965,7 @@ var init_goal = __esm(() => {
     id: CriterionId,
     text: optionalKey2(Text),
     kind: optionalKey2(CriterionKind),
-    threshold: optionalKey2(Text),
+    target: optionalKey2(Text),
     stretch: optionalKey2(Text)
   });
   GoalDraftFields = {
@@ -25507,7 +25518,7 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     ...assignment.criteria.map(({ text, blocking, dimension }, index) => `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)
   ],
   ...section2("Required evidence", assignment.evidence),
-  ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, threshold, stretch }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`)),
+  ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, target, stretch }) => `${id} [${kind}${target === undefined ? "" : `, ${target}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`)),
   ...goal.length === 0 ? [] : [
     "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
   ],
@@ -34701,7 +34712,7 @@ Use hillclimb when only comparing trials reveals what makes the result genuinely
 Put criteria on the Intent before changing anything (\`holyagent-cli intent create\` / \`intent update\`; \`help\` prints exact flags). User-stated criteria come first and stay primary\u2014never replace, narrow, or loosen them\u2014while any criterion you add is marked \`:checkable\` or \`:guardrail\`.
 
 
-Criteria accept an optional \`[<kind>|<threshold>|<stretch>]\` prefix (\`metric\`, \`check\`, \`rubric\`, or \`observation\`, defaulting to \`check\`; \`stretch\` needs \`threshold\`), and ids (\`c1\`, \`c2\`, \u2026) are never reused. Any criterion change requires \`--material\` so revisions track the shift; assumptions are non-material.
+Criteria accept an optional \`[<kind>|<target>|<stretch>]\` prefix (\`metric\`, \`check\`, \`rubric\`, or \`observation\`, defaulting to \`check\`; \`stretch\` needs \`target\`), and ids (\`c1\`, \`c2\`, \u2026) are never reused. Any criterion change requires \`--material\` so revisions track the shift; assumptions are non-material.
 
 
 Capture the starting point before the first trial with \`holyagent-cli intent baseline\` (recorded once per revision, noting the version it ran on and whether it was run or only read). Changing a kept criterion's text or kind, or removing all criteria, clears the baseline so you re-measure against the new bar; adding criteria, removing one while at least one remains, or adjusting only thresholds keeps the existing baseline intact.
@@ -48018,11 +48029,11 @@ var assignmentRow = (row) => ({
   objective: oneLine(row.objective)
 });
 var goalView = (goal) => present3({
-  criteria: goal.criteria.map(({ id, source, why, kind, threshold, stretch, text }) => present3({
+  criteria: goal.criteria.map(({ id, source, why, kind, target, stretch, text }) => present3({
     id,
     source: source === "user" ? "user" : `addition: ${why ?? ""}`,
     kind,
-    threshold,
+    target,
     stretch,
     text
   })),
@@ -49264,7 +49275,7 @@ var fenceFor = (text) => {
     longest = Math.max(longest, run[0].length);
   return "`".repeat(longest + 1);
 };
-var goalLines = (goal) => goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`);
+var goalLines = (goal) => goal.map(({ id, text, kind, target }) => `${id} [${kind}${target === undefined ? "" : `, ${target}`}] ${text}`);
 var reviewPrompt = (assignment, goal, change) => {
   const fence = fenceFor(change.diff);
   return [
@@ -59075,10 +59086,10 @@ var REMINDER_NOTES = [
   "the end-of-work reminder lists the running Assignments this session dispatched or used, when nothing runs. An Intent snooze has no effect on it today: use `assignment snooze`, or `intent park` for a whole Intent. Both are for items the user chooses to leave open, and need their answer in --user-answer"
 ];
 var SHIP_NOTE = "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first";
-var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?, stretch?}], assumptions?: [text]";
+var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, target?, stretch?}], additions?: [{text, why: checkable|guardrail, kind?, target?, stretch?}], assumptions?: [text]";
 var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES = [
-  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check; threshold is the target, which has to be met, and stretch what to try for after it (it needs a threshold). Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
+  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check; target has to be met, and stretch is what to try for after it (it needs a target). Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
 ];
 var INTENT_COMMANDS = [
   {
@@ -59120,7 +59131,7 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, editStatus?: ${ITEM_EDIT}, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?, stretch?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, editStatus?: ${ITEM_EDIT}, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, target?, stretch?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging; editStatus edits single lines of it, as `intent show --status` prints them, blank ones counted",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
@@ -60674,7 +60685,7 @@ var DRAFT_NOTES2 = [
 var SHIP_NOTE2 = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.";
 var GOAL_NOTES2 = [
   "Goal criteria: --criterion '<text>' (repeatable) holds what the user asked for, whole and in your words, and is stored as you give it; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
-  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<threshold>]` or `[<kind>|<threshold>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The threshold is the target, which has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
+  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]`, `[<kind>|<target>]` or `[<kind>|<target>|<stretch>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%|p95 -20%] p95 latency of /search'. The target has to be met; the stretch is what to try for after it. Both are optional, and a stretch needs a target. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
   "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material."
 ];
 var usages = {
@@ -60691,7 +60702,7 @@ var usages = {
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement appends to the recorded list; with --clear-requirements it replaces the list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement, assumption or line of the status without resending the rest: --add-requirement <text> (the same as --requirement), --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same; the status: --add-status-line, --remove-status-line, --remove-status-line-at and --replace-status-line, on the lines as `intent show --status` prints them, blank ones counted). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --clear-requirements are ambiguous and refused.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, threshold or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind, target or stretch with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision, and clears the baseline when the text or kind of a criterion changes; a new or removed criterion or another target keeps it). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE2,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES2
@@ -60781,7 +60792,7 @@ var criterionSpec = (raw) => {
   return {
     ...text.trim() === "" ? {} : { text },
     kind: parts[1],
-    ...parts[2] === undefined ? {} : { threshold: parts[2].trim() },
+    ...parts[2] === undefined ? {} : { target: parts[2].trim() },
     ...parts[3] === undefined ? {} : { stretch: parts[3].trim() }
   };
 };
@@ -60800,7 +60811,7 @@ var goalFields = (args, usage) => gen2(function* () {
     const parts = CRITERION_EDIT.exec(raw);
     const spec = criterionSpec(parts?.[2] ?? "");
     if (parts === null || (spec.text ?? "").trim() === "" && !("kind" in spec))
-      return yield* invalid6(usage, "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>|<stretch>]<text>, for example c1=[metric|p95 -20%]");
+      return yield* invalid6(usage, "--edit-criterion expects cN=<text> or cN=[<kind>|<target>|<stretch>]<text>, for example c1=[metric|p95 -20%]");
     edits.push({ id: parts[1] ?? "", ...spec });
   }
   const removals = args.values["remove-criterion"];

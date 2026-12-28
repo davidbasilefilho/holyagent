@@ -89,7 +89,7 @@ describe("intent flags on the agent surface", () => {
             id: "c1",
             source: "user",
             kind: "metric",
-            threshold: "p95 -10%",
+            target: "p95 -10%",
             stretch: "p95 -25%",
             text: "p95 latency of /search drops",
           },
@@ -136,7 +136,7 @@ describe("intent flags on the agent surface", () => {
           {
             id: "c1",
             kind: "metric",
-            threshold: "p95 -20%",
+            target: "p95 -20%",
             stretch: "p95 -25%",
             text: "p95 drops 20%",
           },
@@ -261,7 +261,7 @@ describe("goal flag parsing", () => {
         criteria: [{ text: "c9=brand new" }],
         editCriteria: [
           { id: "c1", text: "new text" },
-          { id: "c2", text: "faster", kind: "metric", threshold: "<5ms" },
+          { id: "c2", text: "faster", kind: "metric", target: "<5ms" },
           { id: "c4", kind: "rubric" },
         ],
         removeCriteria: ["c3"],

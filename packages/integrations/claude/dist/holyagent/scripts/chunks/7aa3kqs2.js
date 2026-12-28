@@ -460,9 +460,20 @@ var GoalCriterion = Struct({
   source: Literals(["user", "addition"]),
   why: optionalKey(AdditionWhy),
   kind: CriterionKind,
-  threshold: optionalKey(Text),
+  target: optionalKey(Text),
   stretch: optionalKey(Text)
-}).check(makeFilter((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter((criterion) => criterion.stretch === undefined || criterion.threshold !== undefined ? undefined : "a stretch goes with a target"));
+}).check(makeFilter((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter((criterion) => criterion.stretch === undefined || criterion.target !== undefined ? undefined : "a stretch goes with a target"));
+var StoredCriterion = Struct({
+  ...GoalCriterion.fields,
+  threshold: optionalKey(Text)
+}).pipe(decodeTo(GoalCriterion, {
+  decode: transform(({ threshold, stretch, ...criterion }) => ({
+    ...threshold === undefined ? {} : { target: threshold },
+    ...criterion,
+    ...stretch === undefined ? {} : { stretch }
+  })),
+  encode: transform((criterion) => criterion)
+}));
 var Baseline = Struct({
   summary: Text,
   evidence: Text,
@@ -471,7 +482,7 @@ var Baseline = Struct({
   at: Timestamp
 });
 var Goal = Struct({
-  criteria: ArraySchema(GoalCriterion),
+  criteria: ArraySchema(StoredCriterion),
   issued: Int.check(isGreaterThanOrEqualTo(0)),
   assumptions: TextList,
   baseline: optionalKey(Baseline)
@@ -486,7 +497,7 @@ var Goal = Struct({
 var CriterionInput = Struct({
   text: Text,
   kind: optionalKey(CriterionKind),
-  threshold: optionalKey(Text),
+  target: optionalKey(Text),
   stretch: optionalKey(Text)
 });
 var AdditionInput = Struct({
@@ -497,7 +508,7 @@ var CriterionEdit = Struct({
   id: CriterionId,
   text: optionalKey(Text),
   kind: optionalKey(CriterionKind),
-  threshold: optionalKey(Text),
+  target: optionalKey(Text),
   stretch: optionalKey(Text)
 });
 var GoalDraftFields = {
@@ -521,7 +532,7 @@ var criterionOf = (id, input, source) => ({
   source,
   ...source === "addition" && input.why !== undefined ? { why: input.why } : {},
   kind: input.kind ?? "check",
-  ...input.threshold === undefined ? {} : { threshold: input.threshold },
+  ...input.target === undefined ? {} : { target: input.target },
   ...input.stretch === undefined ? {} : { stretch: input.stretch }
 });
 var changeGoal = (intentId, current, change, material) => gen(function* () {
@@ -544,11 +555,11 @@ var changeGoal = (intentId, current, change, material) => gen(function* () {
     });
   const idle = edits.find((edit) => {
     const criterion = existing.find(({ id }) => id === edit.id);
-    return (edit.text === undefined || edit.text === criterion?.text) && (edit.kind === undefined || edit.kind === criterion?.kind) && (edit.threshold === undefined || edit.threshold === criterion?.threshold) && (edit.stretch === undefined || edit.stretch === criterion?.stretch);
+    return (edit.text === undefined || edit.text === criterion?.text) && (edit.kind === undefined || edit.kind === criterion?.kind) && (edit.target === undefined || edit.target === criterion?.target) && (edit.stretch === undefined || edit.stretch === criterion?.stretch);
   });
   if (idle !== undefined)
     return yield* new InvalidDraft({
-      message: `The edit of criterion ${idle.id} changes nothing: give a text, kind, threshold or stretch that differs from its own`
+      message: `The edit of criterion ${idle.id} changes nothing: give a text, kind, target or stretch that differs from its own`
     });
   const added = [...change.criteria ?? [], ...additions];
   const changesCriteria = added.length + edits.length + removals.length > 0;
@@ -571,7 +582,7 @@ var changeGoal = (intentId, current, change, material) => gen(function* () {
       ...criterion,
       text: edit.text ?? criterion.text,
       kind: edit.kind ?? criterion.kind,
-      ...edit.threshold === undefined ? {} : { threshold: edit.threshold },
+      ...edit.target === undefined ? {} : { target: edit.target },
       ...edit.stretch === undefined ? {} : { stretch: edit.stretch }
     };
   });
@@ -586,10 +597,10 @@ var changeGoal = (intentId, current, change, material) => gen(function* () {
     })
   ];
   const criteria = [...kept, ...created];
-  const loose = criteria.find(({ threshold, stretch }) => stretch !== undefined && threshold === undefined);
+  const loose = criteria.find(({ target, stretch }) => stretch !== undefined && target === undefined);
   if (loose !== undefined)
     return yield* new InvalidDraft({
-      message: `Criterion ${loose.id} has a stretch and no target: give the threshold that has to be met first`
+      message: `Criterion ${loose.id} has a stretch and no target: give the target, which has to be met first`
     });
   const texts = criteria.map((criterion) => criterion.text);
   const keys = texts.map(normalizedKey);
@@ -6834,7 +6845,7 @@ var renderPrompt = (assignment, agent, goal = [], workTree, methods, requested =
     ...assignment.criteria.map(({ text, blocking, dimension }, index) => `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)
   ],
   ...section2("Required evidence", assignment.evidence),
-  ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, threshold, stretch }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`)),
+  ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, target, stretch }) => `${id} [${kind}${target === undefined ? "" : `, ${target}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`)),
   ...goal.length === 0 ? [] : [
     "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
   ],
@@ -11352,7 +11363,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./kwaan9yt.js"));
+var setupCommands = () => promise(() => import("./wxehhg3w.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -419,8 +419,8 @@ export const renderPrompt = (
     ...section(
       "Goal criteria this Assignment serves (the goal's definition of better)",
       goal.map(
-        ({ id, text, kind, threshold, stretch }) =>
-          `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`,
+        ({ id, text, kind, target, stretch }) =>
+          `${id} [${kind}${target === undefined ? "" : `, ${target}`}${stretch === undefined ? "" : `, then try for ${stretch}`}] ${text}`,
       ),
     ),
     ...(goal.length === 0
