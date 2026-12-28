@@ -490,6 +490,9 @@ function isString(input) {
 function isNumber(input) {
   return typeof input === "number";
 }
+function isBoolean(input) {
+  return typeof input === "boolean";
+}
 function isSymbol(input) {
   return typeof input === "symbol";
 }
@@ -3899,6 +3902,7 @@ var catch_2 = catch_;
 var catchCause2 = catchCause;
 var catchDefect2 = catchDefect;
 var catchIf2 = catchIf;
+var mapError2 = mapError;
 var tapError2 = tapError;
 var ignore2 = ignore;
 var orElseSucceed2 = orElseSucceed;
@@ -4688,6 +4692,185 @@ function hasCheck(checks, id) {
   return checks.some((check) => check.annotations?.representation?.id === id || check._tag === "FilterGroup" && hasCheck(check.checks, id));
 }
 var number2 = /* @__PURE__ */ new Number4;
+var Boolean2 = class extends ASTNodeImpl {
+  _tag = "Boolean";
+  getParser() {
+    return fromRefinement(this, isBoolean);
+  }
+  getExpected() {
+    return "boolean";
+  }
+};
+var boolean = /* @__PURE__ */ new Boolean2;
+var Arrays = class extends ASTNodeImpl {
+  _tag = "Arrays";
+  isMutable;
+  elements;
+  rest;
+  encodingChecks;
+  constructor(isMutable, elements, rest, annotations, checks, encoding, context, encodingChecks) {
+    super(annotations, checks, encoding, context);
+    this.isMutable = isMutable;
+    this.elements = elements;
+    this.rest = rest;
+    this.encodingChecks = encodingChecks;
+    let hasOptional = false;
+    for (let i = 0;i < elements.length; i++) {
+      if (isOptional(elements[i])) {
+        hasOptional = true;
+      } else if (hasOptional) {
+        throw new Error("A required element cannot follow an optional element. ts(1257)");
+      }
+    }
+    if (hasOptional && rest.length > 1) {
+      throw new Error("A required element cannot follow an optional element. ts(1257)");
+    }
+    for (let i = 1;i < rest.length; i++) {
+      if (isOptional(rest[i])) {
+        throw new Error("An optional element cannot follow a rest element. ts(1266)");
+      }
+    }
+  }
+  getParser(compile, compileField = compile) {
+    const ast = this;
+    let elements;
+    let rest;
+    let itemRefinement;
+    const elementLen = ast.elements.length;
+    const tailLen = Math.max(0, ast.rest.length - 1);
+    function getParser(tailThreshold, index) {
+      if (index < elementLen) {
+        return elements[index];
+      } else if (index >= tailThreshold) {
+        return rest[index - tailThreshold + 1];
+      }
+      return rest[0];
+    }
+    const finish = (state) => {
+      const {
+        input,
+        len,
+        options
+      } = state;
+      if (ast.rest.length === 0 && len > elementLen) {
+        for (let i = elementLen;i < len; i++) {
+          const unexpected = new UnexpectedKey(ast, input[i], options);
+          const failure = addIssue(state, ast, new Pointer([i], unexpected));
+          if (failure)
+            return failure;
+        }
+      }
+      if (state.issues) {
+        return fail5(new Composite(ast, state.issues, input, options));
+      }
+      return succeed7(state.output);
+    };
+    const parse = (input, options) => {
+      const len = input.length;
+      const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency);
+      const output = [];
+      const refinement = concurrency === 1 ? itemRefinement : undefined;
+      let start = 0;
+      let item;
+      if (refinement !== undefined) {
+        while (start < len && refinement(item = input[start]))
+          output[start++] = item;
+        if (start === len)
+          return succeed7(output);
+      }
+      const state = {
+        ast,
+        getParser,
+        input,
+        len,
+        tailThreshold: Math.max(elementLen, len - tailLen),
+        output,
+        issues: undefined,
+        options
+      };
+      if (refinement !== undefined) {
+        const exit = rest[0].parser(item, options);
+        const terminal = stepArray(state, item, exit, start++);
+        if (terminal)
+          return terminal;
+      }
+      const end = ast.rest.length === 0 ? elementLen : Math.max(len, elementLen + tailLen);
+      const eff = concurrency === 1 ? parseArray(state, input, start, end) : parseArrayConcurrent(state, input, {
+        concurrency,
+        end
+      });
+      if (!eff)
+        return finish(state);
+      if (effectIsExit(eff))
+        return flatMapEager2(eff, () => finish(state));
+      let first = true;
+      return suspend2(() => {
+        if (!first)
+          return parse(input, options);
+        first = false;
+        return flatMap2(eff, () => finish(state));
+      });
+    };
+    return (input, options) => {
+      if (input === missing)
+        return missingExit;
+      try {
+        if (!Array.isArray(input)) {
+          return fail5(new InvalidType(ast, input, options));
+        }
+        if (!elements) {
+          elements = ast.elements.map((ast) => ({
+            ast,
+            parser: compileField(ast)
+          }));
+          rest = ast.rest.map((ast) => ({
+            ast,
+            parser: compileField(ast)
+          }));
+          if (elementLen === 0 && rest.length === 1)
+            itemRefinement = refinements.get(rest[0].parser);
+        }
+        return parse(input, options);
+      } catch (error) {
+        return die3(error);
+      }
+    };
+  }
+  recur(recur) {
+    const elements = mapOrSame(this.elements, recur);
+    const rest = mapOrSame(this.rest, recur);
+    return elements === this.elements && rest === this.rest ? this : new Arrays(this.isMutable, elements, rest, this.annotations, this.checks, undefined, this.context, this.encodingChecks);
+  }
+  flip(recur) {
+    return flipChecks(this.recur(recur));
+  }
+  getExpected() {
+    return "array";
+  }
+};
+function stepArray(s, item, exit, i) {
+  if (exit._tag === "Failure") {
+    return wrapPropertyKeyIssue(s, s.ast, i, exit);
+  }
+  const value = isSameExit(exit) ? item : exit[args];
+  if (value !== missing) {
+    s.output[i] = value;
+  } else {
+    const p = s.getParser(s.tailThreshold, i);
+    if (isOptional(p.ast))
+      return;
+    return addIssue(s, s.ast, new Pointer([i], new MissingKey(p.ast.context?.annotations)));
+  }
+}
+var parseArrayOptions = {
+  onItem(s, item, i) {
+    const value = i < s.len ? item : missing;
+    return s.getParser(s.tailThreshold, i).parser(value, s.options);
+  },
+  step: stepArray
+};
+var parseArray = /* @__PURE__ */ iterateEager()(parseArrayOptions);
+var parseArrayConcurrent = /* @__PURE__ */ iterateConcurrent()(parseArrayOptions);
 var wrapPropertyKeyIssue = (s, ast, key, exit) => {
   if (exit.cause.reasons.length === 0) {
     return exit;
@@ -6521,6 +6704,7 @@ function Literal2(literal) {
 var Unknown2 = /* @__PURE__ */ make6(unknown);
 var String5 = /* @__PURE__ */ make6(string2);
 var Number5 = /* @__PURE__ */ make6(number2);
+var Boolean3 = /* @__PURE__ */ make6(boolean);
 function makeStruct(ast, fields) {
   return make6(ast, {
     fields,
@@ -6539,6 +6723,9 @@ function Record(key, value) {
     value
   });
 }
+var ArraySchema = /* @__PURE__ */ lambda((schema) => make6(new Arrays(false, [], [schema.ast]), {
+  value: schema
+}));
 function makeUnion(ast, members) {
   return make6(ast, {
     members,
@@ -6616,6 +6803,7 @@ function isBase64(annotations) {
     ...annotations
   });
 }
+var Finite = /* @__PURE__ */ make6(finite);
 function isInt(annotations) {
   return makeFilter2((n) => globalThis.Number.isSafeInteger(n), {
     expected: "an integer",
@@ -6749,14 +6937,14 @@ var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import {
   appendFileSync as appendFileSync2,
   existsSync as existsSync7,
-  mkdirSync as mkdirSync3,
+  mkdirSync as mkdirSync4,
   readdirSync as readdirSync5,
-  renameSync as renameSync2,
-  rmSync as rmSync3,
+  renameSync as renameSync3,
+  rmSync as rmSync4,
   statSync as statSync4,
-  writeFileSync as writeFileSync2
+  writeFileSync as writeFileSync3
 } from "fs";
-import { basename as basename3, dirname as dirname7, join as join9 } from "path";
+import { basename as basename3, dirname as dirname8, join as join9 } from "path";
 
 var bunRuntime = () => globalThis.Bun;
 var script;
@@ -7970,14 +8158,37 @@ var telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync3(userCo
 }), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL));
 var decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 
-import { readFileSync as readFileSync4, rmSync as rmSync2 } from "fs";
-import { dirname as dirname6, join as join8 } from "path";
+import { readFileSync as readFileSync4, rmSync as rmSync3 } from "fs";
+import { dirname as dirname7, join as join8 } from "path";
 
+import { mkdirSync as mkdirSync3, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "fs";
+import { dirname as dirname6 } from "path";
 class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
   get message() {
     return `cannot write ${this.path}: ${this.detail}`;
   }
 }
+var writeFileAtomic = (file, text, options = {}) => {
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}${options.suffix ?? ""}`;
+  const step = (run) => try_2({
+    try: run,
+    catch: (cause) => new AtomicWriteFailed({
+      path: file,
+      detail: cause instanceof Error ? cause.message : String(cause),
+      cause
+    })
+  });
+  return step(() => {
+    mkdirSync3(dirname6(file), {
+      recursive: true,
+      ...options.folderMode === undefined ? {} : { mode: options.folderMode }
+    });
+    writeFileSync2(temporary, text, {
+      flag: "wx",
+      ...options.mode === undefined ? {} : { mode: options.mode }
+    });
+  }).pipe(andThen2(step(() => renameSync2(temporary, file))), ensuring2(try_2(() => rmSync2(temporary, { force: true })).pipe(ignore2)));
+};
 
 var FORMS = "give an https:// or ssh:// URL, or user@host:path";
 var remoteProblem = (url) => {
@@ -8032,7 +8243,7 @@ var decodeFile2 = decodeUnknownOption2(fromJsonString2(SharedRemote), {
 });
 var sharedRemoteFile = (env) => {
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : join8(dirname6(machine), SHARED_REMOTE_FILE);
+  return machine === undefined ? undefined : join8(dirname7(machine), SHARED_REMOTE_FILE);
 };
 var readSharedRemote = (env) => {
   const file = sharedRemoteFile(env);
@@ -8062,23 +8273,23 @@ var SYNC_COMMAND = "telemetry sync";
 var SCHEDULED_COMMAND = "telemetry scheduled";
 var REGISTER_COMMAND = "telemetry register";
 var REGISTERING_FILE = "registering";
-var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename3(dirname7(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
+var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename3(dirname8(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_2(() => {
   if (existsSync7(marker)) {
     if (Date.now() - statSync4(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
-    renameSync2(marker, stale);
+    renameSync3(marker, stale);
     const fresh = Date.now() - statSync4(stale).mtimeMs < intervalMs;
     if (fresh && !existsSync7(marker))
-      renameSync2(stale, marker);
+      renameSync3(stale, marker);
     else
-      rmSync3(stale, { force: true });
+      rmSync4(stale, { force: true });
     if (fresh)
       return false;
   }
-  writeFileSync2(marker, "", { flag: "wx", mode: 384 });
+  writeFileSync3(marker, "", { flag: "wx", mode: 384 });
   return true;
 }).pipe(orElseSucceed2(() => false));
 var syncSoon = (folder, context, script) => claimStart(join9(folder, SYNCED_FILE), CLOUD_COOLDOWN_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => spawnProcess({
@@ -8088,18 +8299,20 @@ var syncSoon = (folder, context, script) => claimStart(join9(folder, SYNCED_FILE
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join9(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2);
+}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join9(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2);
 var recordRun = (context) => {
   if (optedOut(context.env) || context.command === SCHEDULED_COMMAND || context.command === REGISTER_COMMAND)
     return void_3;
-  const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env);
-  if (local !== undefined)
-    return ensureMachineId(local).pipe(flatMap2((machine) => write(context, local, machine)), ignore2);
   const script = context.script ?? mainScript();
   const folder = telemetryFolder(context.harness, context.env, script);
   if (existsSync7(join9(folder, OFF_FILE)))
     return void_3;
-  return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_3));
+  return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => {
+    if (!enable)
+      return void_3;
+    const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env);
+    return local === undefined ? append(context, folder, script, autosync) : appendLocal(context, local);
+  }));
 };
 var ADOPT_COMMAND = "telemetry remote";
 var ADOPTING_FILE = "adopting";
@@ -8118,7 +8331,7 @@ var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join9(folder, ADOPTING_FILE), { force: true })).pipe(ignore2))) : void_3))), ignore2);
+}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join9(folder, ADOPTING_FILE), { force: true })).pipe(ignore2))) : void_3))), ignore2);
 var registerSoon = (context, script) => gen2(function* () {
   const user = userTelemetryFolder(context.env);
   if (user === undefined || inCloud(context.env) || !(yield* telemetryAutosyncAny(context.env)))
@@ -8139,7 +8352,7 @@ var registerSoon = (context, script) => gen2(function* () {
     stdout: "ignore",
     stderr: "ignore",
     detached: true
-  }).unref()).pipe(tapError2(() => try_2(() => rmSync3(marker, { force: true })).pipe(ignore2)));
+  }).unref()).pipe(tapError2(() => try_2(() => rmSync4(marker, { force: true })).pipe(ignore2)));
 }).pipe(ignore2);
 var write = (context, folder, machine) => {
   const at = new Date().toISOString();
@@ -8159,10 +8372,11 @@ var write = (context, folder, machine) => {
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
-    mkdirSync3(directory, { recursive: true });
+    mkdirSync4(directory, { recursive: true });
     appendFileSync2(file, line);
   })), as2({ directory, line: line.trimEnd() }));
 };
+var appendLocal = (context, folder) => ensureMachineId(folder).pipe(flatMap2((machine) => write(context, folder, machine)), ignore2);
 var append = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => write(context, folder, machine)), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_3), ignore2);
 var Sent = Struct({ at: String5, command: String5 });
 var decodeLine = decodeUnknownOption2(fromJsonString2(Sent));
@@ -8502,62 +8716,13 @@ var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(de
   env: process.env
 }))));
 
-import { dirname as dirname9, join as join13 } from "path";
-
-import { existsSync as existsSync8, readdirSync as readdirSync6, readFileSync as readFileSync5, statSync as statSync5 } from "fs";
-import { basename as basename4, dirname as dirname8, join as join10 } from "path";
-
-var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-var isReleaseChannel = (value) => value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value);
-var RELEASE_CHANNEL_RULE = "a release channel is latest, next, dev or an exact version such as 0.5.0";
-var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
-
-var decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String5) })));
-var releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
-
-var PLUGIN_VERSION_FILE = "scripts/version.txt";
-var REPLACED_FILE = ".orphaned_at";
-var FOLDER = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
-var isCopyFolder = (text) => FOLDER.test(text);
-var cachePlace = (root) => {
-  if (root === undefined || root === "")
-    return;
-  const folder = basename4(root);
-  const plugin = dirname8(root);
-  const marketplace = dirname8(plugin);
-  const cache = dirname8(marketplace);
-  return basename4(cache) === "cache" && isCopyFolder(folder) ? {
-    plugins: dirname8(cache),
-    marketplace: basename4(marketplace),
-    plugin: basename4(plugin),
-    folder
-  } : undefined;
-};
-var versionIn = (text) => releaseCore(text) === undefined ? undefined : text;
-var pluginVersion = (root) => try_2(() => readFileSync5(join10(root, PLUGIN_VERSION_FILE), "utf8").trim()).pipe(map4(versionIn), orElseSucceed2(() => {
-  return;
-}));
-var pluginCopy = (parent, folder) => pluginVersion(join10(parent, folder)).pipe(map4((said) => said ?? versionIn(folder)), map4((version) => version === undefined ? { folder } : { folder, version }));
-var copyName = ({ folder, version }) => version === undefined || version === folder ? folder : `${version} (${folder})`;
-var installedCopy = (root) => {
-  const place = cachePlace(root);
-  if (root === undefined || place === undefined)
-    return succeed6(undefined);
-  const parent = dirname8(root);
-  const replaced = (folder) => existsSync8(join10(parent, folder, REPLACED_FILE));
-  return try_2(() => {
-    if (!replaced(place.folder))
-      return place.folder;
-    return readdirSync6(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory() && isCopyFolder(entry.name) && !replaced(entry.name)).map(({ name }) => ({ name, at: statSync5(join10(parent, name)).mtimeMs })).toSorted((a, b) => b.at - a.at)[0]?.name;
-  }).pipe(flatMap2((folder) => folder === undefined ? succeed6(undefined) : pluginCopy(parent, folder)), orElseSucceed2(() => {
-    return;
-  }));
-};
+import { tmpdir as tmpdir2 } from "os";
+import { dirname as dirname12, join as join15 } from "path";
 
 import { createHash } from "crypto";
-import { lstat as lstat2, mkdir as mkdir3, open as open3, rm as rm2, writeFile as writeFile2 } from "fs/promises";
-import { tmpdir, userInfo as userInfo2 } from "os";
-import { join as join11 } from "path";
+import { readFileSync as readFileSync5, statSync as statSync5 } from "fs";
+import { mkdir as mkdir3, readFile as readFile3 } from "fs/promises";
+import { dirname as dirname9, join as join10, resolve as resolve6 } from "path";
 
 class StateIo extends TaggedError2("StateIo") {
   get message() {
@@ -8591,15 +8756,276 @@ class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
 
 var io = (path, run) => tryPromise2({ try: run, catch: (cause) => new StateIo({ path, cause }) });
 var hasCode = (cause, code) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === code;
+var commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError2(({ cause }) => new StateIo({ path, cause })));
 
+var Conversation = Struct({
+  project: optionalKey2(String5),
+  session: optionalKey2(String5)
+});
+var SPOKEN = "spoken.json";
+var decodeSpoken = decodeUnknownOption2(fromJsonString2(Conversation));
+var keyOf = (text) => createHash("sha1").update(text).digest("hex").slice(0, 12);
+var gitDirectory = (folder) => {
+  for (let at = resolve6(folder);; at = dirname9(at)) {
+    const git = join10(at, ".git");
+    const found = statSync5(git, { throwIfNoEntry: false });
+    if (found?.isDirectory() === true)
+      return git;
+    if (found?.isFile() === true) {
+      const [, target] = /^gitdir: (.+)$/m.exec(readFileSync5(git, "utf8")) ?? [];
+      return target === undefined ? undefined : resolve6(at, target.trim()).replace(/[\\/]worktrees[\\/][^\\/]+$/, "");
+    }
+    if (dirname9(at) === at)
+      return;
+  }
+};
+var conversationOf = (folder, session) => try_2(() => gitDirectory(folder)).pipe(orElseSucceed2(() => {
+  return;
+}), map4((project) => ({
+  ...project === undefined ? {} : { project: keyOf(project) },
+  ...session === undefined || session === "" ? {} : { session: keyOf(session) }
+})));
+var noteSpoken = (directory, conversation) => tryPromise2(() => mkdir3(directory, { recursive: true, mode: 448 })).pipe(andThen2(commitFile(join10(directory, SPOKEN), JSON.stringify(conversation))));
+
+import { basename as basename4, dirname as dirname10, join as join11 } from "path";
+
+var SHIP_WORDS = ["future", "whenever"];
+var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
+var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
+var Ship = String5.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+
+class UnknownRecord extends TaggedError2("UnknownRecord") {
+  get message() {
+    return `Unknown ${this.kind} ${this.id}`;
+  }
+}
+
+class DuplicateRecord extends TaggedError2("DuplicateRecord") {
+  get message() {
+    return `A ${this.kind} with id ${this.id} already exists`;
+  }
+}
+
+class InvalidPath extends TaggedError2("InvalidPath") {
+  get message() {
+    return `Invalid path "${this.path}": ${this.reason}`;
+  }
+}
+
+class InvalidDraft extends TaggedError2("InvalidDraft") {
+}
+
+class MissingOwnership extends TaggedError2("MissingOwnership") {
+  get message() {
+    return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+  }
+}
+
+class StaleRevision extends TaggedError2("StaleRevision") {
+  get message() {
+    return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
+  }
+}
+
+class IntentClosed extends TaggedError2("IntentClosed") {
+  get message() {
+    return `Intent ${this.intentId} is closed; reopen it first`;
+  }
+}
+
+class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
+  get message() {
+    return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
+  }
+}
+
+class InvalidTransition extends TaggedError2("InvalidTransition") {
+  get message() {
+    return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
+  }
+}
+
+class DirectStartRefused extends TaggedError2("DirectStartRefused") {
+  get message() {
+    return `${this.id} cannot be started as direct work: ${this.reason}`;
+  }
+}
+
+class OwnershipConflict extends TaggedError2("OwnershipConflict") {
+  get message() {
+    return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
+  }
+}
+
+class OverBudget extends TaggedError2("OverBudget") {
+  get message() {
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
+  }
+}
+
+class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
+  get message() {
+    return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
+  }
+}
+
+class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
+  get message() {
+    return `Acceptance of ${this.id} rejected: ${this.detail}`;
+  }
+}
+
+class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
+  get message() {
+    return `Specialist ${this.agentId}: ${this.detail}`;
+  }
+}
+
+class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
+  get message() {
+    return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
+  }
+}
+
+class CriterionLocked extends TaggedError2("CriterionLocked") {
+  get message() {
+    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+  }
+}
+
+class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+  get message() {
+    return "Changing the goal criteria is a material change: it moves the revision, and a criterion whose text or kind changes clears the baseline, so pass --material";
+  }
+}
+
+class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+  get message() {
+    return `The addition "${this.text}" needs a why: checkable or guardrail`;
+  }
+}
+
+class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+  }
+}
+
+class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+  get message() {
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a new revision allows another`;
+  }
+}
+
+class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+class ShipRequired extends TaggedError2("ShipRequired") {
+  get message() {
+    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+  }
+}
+
+var GIB = 1024 ** 3;
+var WRITER_MEMORY_BYTES = 1.5 * GIB;
+var HEAVY_MEMORY_BYTES = 2 * GIB;
+
+class LeaseIo extends TaggedError2("LeaseIo") {
+  get message() {
+    return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
+  }
+}
+var leaseDirectory = (env, temp) => join11(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
+var HeavyJob = Struct({
+  command: String5,
+  folder: String5,
+  since: Finite,
+  first: Boolean3,
+  measure: optionalKey2(Boolean3),
+  card: optionalKey2(Boolean3),
+  disk: optionalKey2(Boolean3),
+  minutes: optionalKey2(Finite),
+  asLastTime: optionalKey2(Boolean3),
+  turn: optionalKey2(String5),
+  until: optionalKey2(Finite),
+  from: optionalKey2(Conversation)
+});
+var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob));
+var Order = Struct({
+  ids: ArraySchema(String5),
+  said: String5,
+  at: Finite
+});
+var decodeOrder = decodeUnknownOption2(fromJsonString2(Order));
+var Took = Struct({ minutes: Finite });
+var decodeTook = decodeUnknownOption2(fromJsonString2(Took));
+
+import { existsSync as existsSync8, readdirSync as readdirSync6, readFileSync as readFileSync6, statSync as statSync6 } from "fs";
+import { basename as basename5, dirname as dirname11, join as join12 } from "path";
+
+var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+var isReleaseChannel = (value) => value === "latest" || value === "next" || value === "dev" || EXACT_VERSION.test(value);
+var RELEASE_CHANNEL_RULE = "a release channel is latest, next, dev or an exact version such as 0.5.0";
+var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
+
+var decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String5) })));
+var releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
+
+var PLUGIN_VERSION_FILE = "scripts/version.txt";
+var REPLACED_FILE = ".orphaned_at";
+var FOLDER = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
+var isCopyFolder = (text) => FOLDER.test(text);
+var cachePlace = (root) => {
+  if (root === undefined || root === "")
+    return;
+  const folder = basename5(root);
+  const plugin = dirname11(root);
+  const marketplace = dirname11(plugin);
+  const cache = dirname11(marketplace);
+  return basename5(cache) === "cache" && isCopyFolder(folder) ? {
+    plugins: dirname11(cache),
+    marketplace: basename5(marketplace),
+    plugin: basename5(plugin),
+    folder
+  } : undefined;
+};
+var versionIn = (text) => releaseCore(text) === undefined ? undefined : text;
+var pluginVersion = (root) => try_2(() => readFileSync6(join12(root, PLUGIN_VERSION_FILE), "utf8").trim()).pipe(map4(versionIn), orElseSucceed2(() => {
+  return;
+}));
+var pluginCopy = (parent, folder) => pluginVersion(join12(parent, folder)).pipe(map4((said) => said ?? versionIn(folder)), map4((version) => version === undefined ? { folder } : { folder, version }));
+var copyName = ({ folder, version }) => version === undefined || version === folder ? folder : `${version} (${folder})`;
+var installedCopy = (root) => {
+  const place = cachePlace(root);
+  if (root === undefined || place === undefined)
+    return succeed6(undefined);
+  const parent = dirname11(root);
+  const replaced = (folder) => existsSync8(join12(parent, folder, REPLACED_FILE));
+  return try_2(() => {
+    if (!replaced(place.folder))
+      return place.folder;
+    return readdirSync6(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory() && isCopyFolder(entry.name) && !replaced(entry.name)).map(({ name }) => ({ name, at: statSync6(join12(parent, name)).mtimeMs })).toSorted((a, b) => b.at - a.at)[0]?.name;
+  }).pipe(flatMap2((folder) => folder === undefined ? succeed6(undefined) : pluginCopy(parent, folder)), orElseSucceed2(() => {
+    return;
+  }));
+};
+
+import { createHash as createHash2 } from "crypto";
+import { lstat as lstat2, mkdir as mkdir4, open as open3, rm as rm2, writeFile as writeFile2 } from "fs/promises";
+import { tmpdir, userInfo as userInfo2 } from "os";
+import { join as join13 } from "path";
 var SAFE_SESSION = /^[\w.-]{1,80}$/;
 var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-var markers = () => join11(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo2().username).toString().replace(/[^\w.-]/g, "_")}`);
-var markerOf = (sessionId) => join11(markers(), sessionId);
+var markers = () => join13(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo2().username).toString().replace(/[^\w.-]/g, "_")}`);
+var markerOf = (sessionId) => join13(markers(), sessionId);
 var ensureMarkers = () => {
   const folder = markers();
   const uid = process.getuid?.();
-  return io(folder, () => mkdir3(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat2(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
+  return io(folder, () => mkdir4(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat2(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
     path: folder,
     cause: new Error("not a private directory owned by the current user")
   })));
@@ -8613,7 +9039,7 @@ var readMarker = (file, bytes) => ensureMarkers().pipe(andThen2(io(file, () => r
 var startedOf = (sessionId) => markerOf(`${sessionId}.started`);
 var STARTED_BYTES = 80;
 var readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES);
-var threadOf = (threadId) => markerOf(`${createHash("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
+var threadOf = (threadId) => markerOf(`${createHash2("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
 var THREAD_BYTES = 8192;
 var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), [task.agent, task.assignmentId, task.folder ?? ""].join(`
 `));
@@ -8651,7 +9077,7 @@ var pauseLine = (repliedAt, now) => repliedAt === undefined || !(now - repliedAt
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String5 });
 var versionChangeNotice = (running, installed) => `Installed HolyAgent changed (${running} -> ${installed}). Tell the person in one sentence; this session keeps the previous version until restarted.`;
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nAn answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).\n\nUse `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line, so keep any context a question depends on inside the question tool itself or send it via `send_to_user` first (on Codex, a normal message reaches the person intact).\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nTo wait on checks, call `watch_pull_request` and end your turn\u2014never poll or sleep\u2014and call `unwatch_pull_request` before handing back. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` leaving `mode` out so it follows the person's T3 Code setting (steer or queue); if the target thread is waiting on a question and refuses with `thread_not_sendable`, treat queueing (`mode: \"queue\"`) as a last resort rather than a routine choice\u2014it leaves the message unread behind a whole turn, and `t3_queue` with `promote_to_steer` delivers it as soon as the thread runs again.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`\u2014never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
+var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nAn answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).\n\nUse `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line (on Codex, a normal message reaches the person intact); before asking, use `send_to_user` only for what does not fit in the question\u2014such as a draft or a whole block of code\u2014and still say in the question what it is.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nTo wait on checks, call `watch_pull_request` and end your turn\u2014never poll or sleep\u2014and call `unwatch_pull_request` before handing back. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` leaving `mode` out so it follows the person's T3 Code setting (steer or queue); if the target thread is waiting on a question and refuses with `thread_not_sendable`, treat queueing (`mode: \"queue\"`) as a last resort rather than a routine choice\u2014it leaves the message unread behind a whole turn, and `t3_queue` with `promote_to_steer` delivers it as soon as the thread runs again.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`\u2014never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
@@ -8689,7 +9115,7 @@ The person writes short, often rough messages, sometimes several in a row, in th
 
 Decide anything reversible yourself, state which interpretation you chose, and adjust later if they want something else; asking costs them more than correcting.
 
-Ask only for a fixed approval below, something that cannot be undone, or a fact only they know. Hold questions until the end unless nothing else can move forward, and use the tool the app gives for questions. Write each question so it stands on its own in plain words for someone outside the code, putting the recommended choice first with its reason and stating what each choice leads to. An approval covers what was named, counts in any words, and is never asked twice; silence is never a yes\u2014the step that needs approval waits while the rest of the work goes on.
+Ask only for a fixed approval below, something that cannot be undone, or a fact only they know. Hold questions until the end unless nothing else can move forward; every question, including whatever still depends on the person when a turn ends, goes through the app's question tool rather than in your reply. Because the person often reads only the question, not what came before, write each one in plain words for someone outside the code so it stands on its own: what it is about, why you are asking, what each choice leads to, and the recommended choice first with its reason. An approval covers what was named, counts in any words, and is never asked twice; silence is never a yes\u2014the step that needs approval waits while the rest of the work goes on.
 
 ## Fixed limits
 
@@ -8754,7 +9180,7 @@ var bareContext = (lead, cloud, notice) => [lead, cloud, notice].filter((text) =
 
 `);
 
-import { join as join12 } from "path";
+import { join as join14 } from "path";
 var threadTask = (env) => {
   const thread = t3ChildThread(env);
   return thread === undefined ? succeed6(undefined) : readThreadTask(thread);
@@ -8764,7 +9190,7 @@ var takeThreadTask = (env, message) => {
   const task = message === undefined ? undefined : t3DispatchedTask(message);
   return thread === undefined || task === undefined ? succeed6(undefined) : recordThreadTask(thread, task).pipe(ignore2, as2(task));
 };
-var agentFile = (folder, { agent }) => join12(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
+var agentFile = (folder, { agent }) => join14(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
 var specialistLead = (task, folder) => `You are a specialist on \`${task.assignmentId}\`, not the root. Follow \`${agentFile(folder, task)}\` and make your final message the plain-text report.`;
 var threadDenial = (env, tool) => tool === undefined ? succeed6(undefined) : threadTask(env).pipe(map4((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
 
@@ -8778,7 +9204,7 @@ var rootFileReadable = (env) => {
   const root = env.CLAUDE_PLUGIN_ROOT;
   if (root === undefined || root === "")
     return succeed6(false);
-  const file = join13(root, "agents", "holyagent.md");
+  const file = join15(root, "agents", "holyagent.md");
   return tryPromise2(() => fileExists(file)).pipe(orElseSucceed2(() => false));
 };
 var rootLead = (payload, env, readable) => ROOT_AGENTS.has(payload.agent_type) ? undefined : readable ? ROOT_TAKEOVER.replaceAll("${CLAUDE_PLUGIN_ROOT}", () => env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}") : ROOT_TEXT;
@@ -8797,7 +9223,7 @@ var versionNoticeFor = (sessionId, env) => gen2(function* () {
   const first = yield* claimRulesDelivery(`${sessionId}.update-${installed.folder}`);
   if (!first)
     return;
-  const old = yield* pluginCopy(dirname9(root), started);
+  const old = yield* pluginCopy(dirname12(root), started);
   return versionChangeNotice(copyName(old), copyName(installed));
 }).pipe(orElseSucceed2(() => {
   return;
@@ -8822,6 +9248,8 @@ var pauseNoticeFor = (transcript) => typeof transcript !== "string" || transcrip
 }).pipe(orElseSucceed2(() => {
   return;
 }));
+var NOT_PERSON = /^\s*(?:\[T3 Code: |\[SYSTEM NOTIFICATION|<task-notification>|<system-reminder>|Delegated task|Update on pull request)/;
+var noteMessage = (payload, env) => payload.prompt === undefined || NOT_PERSON.test(payload.prompt) ? void_3 : conversationOf(env.CLAUDE_PROJECT_DIR ?? payload.cwd ?? process.cwd(), payload.session_id).pipe(flatMap2((conversation) => noteSpoken(leaseDirectory(env, tmpdir2()), conversation)), ignore2);
 var threadReply = (payload, env) => gen2(function* () {
   if (payload.hook_event_name === "PreToolUse") {
     const reason = yield* threadDenial(env, payload.tool_name);
@@ -8859,6 +9287,8 @@ var rootRulesReply = (payload, env) => {
   if (!(event === "UserPromptSubmit" || event === "PreToolUse" && cloud !== undefined) || !isMainThread(payload) || !isSessionId(sessionId))
     return succeed6("");
   return gen2(function* () {
+    if (event === "UserPromptSubmit")
+      yield* noteMessage(payload, env);
     const lead = !ROOT_AGENTS.has(payload.agent_type) && (yield* claimRulesDelivery(sessionId).pipe(orElseSucceed2(() => false))) ? rootLead(payload, env, yield* rootFileReadable(env)) : undefined;
     const notices = event === "UserPromptSubmit" ? [yield* pauseNoticeFor(payload.transcript_path), yield* versionNoticeFor(sessionId, env)] : [];
     const notice = notices.filter((text) => text !== undefined).join(`

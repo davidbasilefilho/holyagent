@@ -154,17 +154,26 @@ describe("a run that a directory keeps to itself", () => {
     ).toBe(false)
   })
 
-  test("records although the user config turns the account's telemetry off, and `off` still stops it", async () => {
+  test("records nothing for a person who turned recording off, whichever way", async () => {
+    const config = join(home, ".holyagent", "config.json")
+    const marker = join(account, "telemetry", "off")
     await mkdir(join(home, ".holyagent"), { recursive: true })
-    await writeFile(
-      join(home, ".holyagent", "config.json"),
-      JSON.stringify({ telemetry: { enable: false } }),
-    )
-    await Effect.runPromise(recordRun(context()))
-    expect((await records(local)).length).toBe(1)
+    for (const settings of [
+      { telemetry: { enable: false } },
+      { telemetry: { enable: true }, claude: { telemetry: { enable: false } } },
+    ]) {
+      await writeFile(config, JSON.stringify(settings))
+      await Effect.runPromise(recordRun(context()))
+    }
+    await rm(config)
     await Effect.runPromise(
       recordRun(context({ env: { ...sessionEnv(), HOLYAGENT_TELEMETRY: "off" } })),
     )
+    await writeFile(marker, "")
+    await Effect.runPromise(recordRun(context()))
+    expect(await files(local)).toEqual([])
+    await rm(marker)
+    await Effect.runPromise(recordRun(context()))
     expect((await records(local)).length).toBe(1)
     expect(await files(join(account, "telemetry"))).toEqual([".git"])
   })
