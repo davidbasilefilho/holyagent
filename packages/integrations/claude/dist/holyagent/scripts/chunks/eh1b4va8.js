@@ -90,7 +90,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./wngb53x7.js";
+} from "./as5vm3np.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
@@ -189,7 +189,7 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./738jg597.js";
+} from "./bc221skb.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions

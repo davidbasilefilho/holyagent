@@ -9,7 +9,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./738jg597.js";
+} from "./bc221skb.js";
 import {
   AGY_ROOT_TEXT,
   AGY_READ_BYTES,
