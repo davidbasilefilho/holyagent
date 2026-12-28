@@ -60,7 +60,7 @@ A development install also sets up the [Git hooks](#git-hooks), through `bun scr
 | `ablation:*`                                              | Measures the instructions ([guide](ablation.md))                                                                 |
 | `prepare`                                                 | Installs the Git hooks, and does nothing outside a Git work tree                                                 |
 
-`check`, `lint` and `test` wait for their turn when other heavy work runs on the machine ([the lease](#heavy-checks-take-turns)). `test:run` is the suite without that wait.
+`test` waits for its turn when other heavy work runs on the machine ([the lease](#heavy-checks-take-turns)). `test:run` is the suite without that wait.
 
 `package.json` has scripts named `check`, `lint` and `fmt`, and since Bun 1.5 a script wins over the built-in command of the same name. That is why the tasks call the built-ins with `--no-script`.
 
@@ -356,7 +356,7 @@ Where the system gives no processor times, an older rule applies: the least of h
 
 ### Heavy checks take turns
 
-`holyagent-cli lease run -- <command>` waits for a free slot, runs the command and exits with its exit code. `check`, `lint` and `test` already run this way, so `mise run verify` in two worktrees takes turns instead of competing.
+`holyagent-cli lease run -- <command>` waits for a free slot, runs the command and exits with its exit code. `test` already runs this way, so the suite in two worktrees takes turns instead of competing. `check` and `lint` take about a second and start at once.
 
 There is one slot for every four cores, limited to what free memory carries at 2 GiB each, and always at least one. A machine with 4 cores runs one heavy check at a time. It tells you on stderr when it starts to wait, what holds the slots and for how long.
 
