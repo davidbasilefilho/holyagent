@@ -30,6 +30,7 @@ import {
   PI_SESSION_REMINDER,
   piRootCore,
 } from "../../../runtime/src/hooks/pi-context.ts"
+import { PI_T3_RULES } from "../../../runtime/src/instructions/t3-code.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
 import {
   AGENT_TOOL,
@@ -2163,6 +2164,20 @@ describe("under the Codex provider", () => {
         `${fillPackageRoot(PI_ROOT_PROMPTS[family], PACKAGE_ROOT)}\n\n${PI_PROMPT}`,
       )
     }
+  })
+
+  test("the root gets the rules that hold for it in T3 Code only there", async () => {
+    const { delivered } = await run(codexConfig(), {
+      mode: "rpc",
+      env: { T3_PI_RUNTIME_MODE: "full-access" },
+      systemPrompt: PI_PROMPT,
+      pi: codexPi,
+    })
+    expect(delivered?.systemPrompt).toEndWith(`\n\n${PI_T3_RULES}\n\n${PI_PROMPT}`)
+    // The rules on the tools that are off for Pi stay out, and the ones on what it shows are in.
+    expect(PI_T3_RULES).toContain("`html_render`")
+    expect(PI_T3_RULES).toContain("`preview_*`")
+    expect(PI_T3_RULES).not.toMatch(/delegate_task|t3_thread|watch_pull_request/)
   })
 
   test("a specialist gets the prompt of its model's family without losing Pi's text", async () => {

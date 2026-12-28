@@ -76,6 +76,7 @@ import {
   installedPackageVersion,
   versionChangeNotice,
 } from "../../../runtime/src/hooks/version-notice.ts"
+import { PI_T3_RULES } from "../../../runtime/src/instructions/t3-code.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
 import { bunFlags, fillPackageRoot, NODE_FLAGS } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
@@ -2166,7 +2167,10 @@ export const createExtension =
           const filled = own === undefined ? undefined : fill(own)
           const rootText =
             !child && taken?.rootPrompt === true
-              ? fill(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family])
+              ? [
+                  fill(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family]),
+                  ...(taken.t3 ? [PI_T3_RULES] : []),
+                ].join("\n\n")
               : undefined
           const rooted = rootText === undefined ? undefined : `${rootText}\n\n${event.systemPrompt}`
           const given = rooted ?? filled

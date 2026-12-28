@@ -2,7 +2,6 @@ import { expect, test } from "bun:test"
 
 import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
 import { SKILL_CATEGORIES } from "../../../runtime/src/instructions/skills.ts"
-import { CODEX_T3_WORDS, t3Rules } from "../../../runtime/src/instructions/t3-code.ts"
 import { CODEX_ROOT_TEXT, codexMarketplaceFiles, codexRoleFiles } from "../src/assets.ts"
 
 /** The words of the controls the other hosts have and Codex lacks, which no Codex text may offer. */
@@ -10,11 +9,8 @@ const OTHER_HOST_CONTROLS =
   /Workflow|subagent_workflow|SendMessage|Agent tool|holyagent_|codemode|\bFFF\b|\bPi\b|\bT3\b|SessionStart|Stop reminder|PreToolUse|HOLYAGENT_PI_ROOT|wait_for_agents|get_subagent_result|TaskCreate|TodoWrite|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bagent\(|\bpipeline\(|first-pass|agent-device|reviewer without a shell|Without a shell, review/
 
 test("no Codex text offers a control only another host has", () => {
-  // T3 Code runs Codex too, and the profile holds the T3 rules with the condition in the text.
-  const t3 = t3Rules(CODEX_T3_WORDS)
-  expect(CODEX_ROOT_TEXT.split(t3)).toHaveLength(2)
-  expect(t3).toContain("Follow this section only in a T3 Code thread")
-  expect(CODEX_ROOT_TEXT.replace(t3, "")).not.toMatch(OTHER_HOST_CONTROLS)
+  // The root only says that `status` prints the rules of a T3 Code thread, and holds none of them.
+  expect(CODEX_ROOT_TEXT.replace("In a T3 Code thread it", "")).not.toMatch(OTHER_HOST_CONTROLS)
   for (const { path, content } of codexRoleFiles())
     expect(content, path).not.toMatch(OTHER_HOST_CONTROLS)
 })

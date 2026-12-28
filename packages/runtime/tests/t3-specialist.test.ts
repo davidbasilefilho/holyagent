@@ -67,6 +67,8 @@ const threads = async () => {
     }
   }
   return {
+    base,
+    call,
     cli,
     dispatch,
     /** What Claude Code's hook says once `delegate_task` returned. */
@@ -151,6 +153,15 @@ test("a thread opened with a request of its own works as a root in T3 Code", asy
   const use = { hook_event_name: "PreToolUse", tool_name: "Agent" }
   expect(await claude("root-rules", use)).toBe("")
 }, 60_000)
+
+test("the status of a Codex thread holds the rules for T3 Code, and a terminal's does not", async () => {
+  const { base, call } = await threads()
+  const codex = { ...base, HOLYAGENT_HOST: "codex" }
+  const rules = async (env: Record<string, string>) =>
+    (decode(await call("agent", env, ["status"])) as { rules?: string }).rules
+  expect(await rules({ ...codex, T3CODE_THREAD_ID: "thread:root" })).toStartWith("## In T3 Code")
+  expect(await rules(codex)).toBeUndefined()
+})
 
 test("an Assignment dispatched to another provider runs as its specialist on agy", async () => {
   const { cli, dispatch, launched, agy } = await threads()
