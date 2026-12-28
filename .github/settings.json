@@ -1,0 +1,211 @@
+{
+  "repository": {
+    "allow_auto_merge": false,
+    "allow_merge_commit": false,
+    "allow_rebase_merge": false,
+    "allow_squash_merge": true,
+    "allow_update_branch": false,
+    "delete_branch_on_merge": true,
+    "merge_commit_message": "PR_BODY",
+    "merge_commit_title": "PR_TITLE",
+    "squash_merge_commit_message": "PR_BODY",
+    "squash_merge_commit_title": "PR_TITLE",
+    "web_commit_signoff_required": false
+  },
+  "rulesets": [
+    {
+      "bypass_actors": [],
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": ["refs/heads/main"]
+        }
+      },
+      "enforcement": "active",
+      "name": "main",
+      "rules": [
+        {
+          "parameters": {
+            "allowed_merge_methods": ["merge", "squash", "rebase"],
+            "dismiss_stale_reviews_on_push": false,
+            "require_code_owner_review": false,
+            "require_extra_approval_for_unattributed_changes": true,
+            "require_last_push_approval": false,
+            "required_approving_review_count": 0,
+            "required_review_thread_resolution": false,
+            "required_reviewers": []
+          },
+          "type": "pull_request"
+        },
+        {
+          "parameters": {
+            "do_not_enforce_on_create": false,
+            "required_status_checks": [
+              {
+                "context": "check"
+              },
+              {
+                "context": "windows"
+              },
+              {
+                "context": "installers"
+              },
+              {
+                "context": "branch-model"
+              },
+              {
+                "context": "version"
+              }
+            ],
+            "strict_required_status_checks_policy": true
+          },
+          "type": "required_status_checks"
+        },
+        {
+          "type": "non_fast_forward"
+        },
+        {
+          "type": "deletion"
+        }
+      ],
+      "target": "branch"
+    },
+    {
+      "bypass_actors": [
+        {
+          "actor_id": 6406838,
+          "actor_type": "Integration",
+          "bypass_mode": "always"
+        }
+      ],
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": ["refs/heads/dev", "refs/heads/next"]
+        }
+      },
+      "enforcement": "active",
+      "name": "HolyAgent dev protection",
+      "rules": [
+        {
+          "type": "deletion"
+        },
+        {
+          "type": "non_fast_forward"
+        },
+        {
+          "parameters": {
+            "allowed_merge_methods": ["squash"],
+            "dismiss_stale_reviews_on_push": false,
+            "require_code_owner_review": false,
+            "require_extra_approval_for_unattributed_changes": true,
+            "require_last_push_approval": false,
+            "required_approving_review_count": 0,
+            "required_review_thread_resolution": false,
+            "required_reviewers": []
+          },
+          "type": "pull_request"
+        },
+        {
+          "parameters": {
+            "do_not_enforce_on_create": false,
+            "required_status_checks": [
+              {
+                "context": "check",
+                "integration_id": 15368
+              },
+              {
+                "context": "windows",
+                "integration_id": 15368
+              },
+              {
+                "context": "installers",
+                "integration_id": 15368
+              },
+              {
+                "context": "branch-model",
+                "integration_id": 15368
+              }
+            ],
+            "strict_required_status_checks_policy": false
+          },
+          "type": "required_status_checks"
+        }
+      ],
+      "target": "branch"
+    },
+    {
+      "bypass_actors": [],
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": ["refs/heads/release/*/integration"]
+        }
+      },
+      "enforcement": "active",
+      "name": "release integration branches",
+      "rules": [
+        {
+          "parameters": {
+            "allowed_merge_methods": ["merge", "squash", "rebase"],
+            "dismiss_stale_reviews_on_push": false,
+            "require_code_owner_review": false,
+            "require_extra_approval_for_unattributed_changes": true,
+            "require_last_push_approval": false,
+            "required_approving_review_count": 0,
+            "required_review_thread_resolution": false,
+            "required_reviewers": []
+          },
+          "type": "pull_request"
+        },
+        {
+          "type": "non_fast_forward"
+        }
+      ],
+      "target": "branch"
+    },
+    {
+      "bypass_actors": [],
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": ["refs/tags/holyagent-*"]
+        }
+      },
+      "enforcement": "active",
+      "name": "release tags",
+      "rules": [
+        {
+          "type": "update"
+        },
+        {
+          "type": "deletion"
+        }
+      ],
+      "target": "tag"
+    },
+    {
+      "bypass_actors": [
+        {
+          "actor_id": 6406838,
+          "actor_type": "Integration",
+          "bypass_mode": "always"
+        }
+      ],
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": ["refs/tags/holyagent-aot-*", "refs/tags/holyagent-aot-*/**/*"]
+        }
+      },
+      "enforcement": "active",
+      "name": "ahead-of-time build tags",
+      "rules": [
+        {
+          "type": "creation"
+        }
+      ],
+      "target": "tag"
+    }
+  ]
+}

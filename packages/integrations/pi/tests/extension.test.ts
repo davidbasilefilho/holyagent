@@ -786,6 +786,29 @@ describe("asking git where the project is", () => {
     ])
   })
 
+  test("a git that speaks another language is believed only where no repository is above", async () => {
+    const root = await mkdtemp(join(tmpdir(), "holyagent-pi-language-"))
+    try {
+      const cwd = join(root, "project")
+      await mkdir(cwd)
+      const asked = async () => {
+        const { delivered } = await run(
+          (call, runtime) =>
+            call.command === "git"
+              ? { code: 128, stderr: "fatal: não é um repositório git\n" }
+              : healthy(cwd)(call, runtime),
+          { cwd },
+        )
+        return delivered?.message?.customType
+      }
+      expect(await asked()).toBeUndefined()
+      await mkdir(join(root, ".git"))
+      expect(await asked()).toBe(NOTICE_MESSAGE)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   test("a failure that does not say the project is no repository fails closed as the notice", async () => {
     for (const [outcome, reason] of [
       [{ killed: true, code: 143 }, "timed out"],
