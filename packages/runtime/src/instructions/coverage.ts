@@ -1094,6 +1094,10 @@ const CONSOLIDATED = {
     section: HILLCLIMB,
     phrase: "shows the present state against the starting one",
   },
+  "R-HILLCLIMB-INSTRUMENT": {
+    section: HILLCLIMB,
+    phrase: "propose the measurement, before the user has to think of it",
+  },
   "R-HILLCLIMB-QUALITY": {
     section: HILLCLIMB,
     phrase: "watch what the change could worsen and a number does not show",
