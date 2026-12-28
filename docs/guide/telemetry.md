@@ -325,7 +325,7 @@ summary.json                      the same totals, for programs
   sessions/<YYYY-MM>/             its sessions, each with a file and a page
 ```
 
-The pages and the session files need sessions, which no version collects yet. Until then a machine's folder has only its notes and its name. Once there are sessions, the sync writes `README.md` and `summary.json` at the root and replaces the ones you keep there, so put your own text in another file. Do not edit a page: the next sync makes it again.
+The pages and the session files need sessions, which no version collects yet. Until then a machine's folder has only its notes and its name. Once there are sessions, the sync writes `README.md` and `summary.json` at the root and replaces the ones you keep there, so put your own text in another file. Do not edit a page: the next sync makes it again. When a machine's folder is close to its limit, the pages of its oldest sessions are left out, and the sessions still count.
 
 - **Claude Code:** `${CLAUDE_PLUGIN_DATA}`, which is `~/.claude/plugins/data/<plugin>-<marketplace>`.
 - **Pi:** `holyagent/telemetry` in `PI_CODING_AGENT_DIR`, or in `~/.pi/agent`.
@@ -357,15 +357,17 @@ Every fetch, push and `gh` call has 60 seconds. The result is kept in `push.json
 
 **What the remote can put on your disk.** Only files with a name and a place from [the list above](#where-the-files-are) are written to the folder, and those under `events/` from older versions. Anything else, such as a `.gitattributes` or a program, stays inside Git. Links are never made. In the same way, only such files leave your machine: anything else you put in the folder is not sent.
 
+**What a remote cannot take away.** If someone removes this machine's notes or sessions from the remote, or shortens a file of notes, the next sync puts back what this machine has and sends it again. To delete them for good, delete the folder on this machine too.
+
 A remote over one of these limits is not merged at all, and the sync says which:
 
 | What                         | Files   | Size    |
 | ---------------------------- | ------- | ------- |
 | One machine's folder         | 40,000  | 256 MiB |
 | `events/`, of older versions | 21,000  | 256 MiB |
-| All of them together         | 100,000 | 1 GiB   |
+| The whole remote             | 100,000 | 1 GiB   |
 
-Nor is one that has a folder where one of these files belongs, such as a folder named `README.md`.
+Every file in the remote counts for the last line, also one that HolyAgent does not know. A remote is not merged either when a link, a submodule or a folder stands where one of these files belongs, or a file stands where a machine's folder belongs. Your own folder is checked the same way before it is sent, so a sync never sends what the next one would refuse. In each case your notes stay on the machine, and the sync goes on once the problem is gone from the remote.
 
 **How Git and `gh` are run.** They are started by absolute path, found only on absolute entries of `PATH`, from a folder the remote cannot write to. They get a short environment and no prompts. Git's hooks, file system monitor, redirects and links are off, and so is the `file` transport.
 

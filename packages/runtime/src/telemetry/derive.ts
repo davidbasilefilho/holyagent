@@ -1,9 +1,15 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { Data, Effect } from "effect"
 
-import { MAX_FILE_BYTES, MAX_MACHINES, MAX_META_BYTES, sizeOf } from "./limits.ts"
+import {
+  MAX_MACHINE_FILES,
+  MAX_META_BYTES,
+  MAX_SUMMARIES_BYTES,
+  MAX_SUMMARY_BYTES,
+  sizeOf,
+} from "./limits.ts"
 import { decodeMachineMeta, machineFolders } from "./runs.ts"
 import { aggregate, decodeSummary, encodeSummary, mergeAll, type Summary } from "./v2/aggregate.ts"
 import {
@@ -15,6 +21,7 @@ import {
   monthReadmePath,
   ROOT_README,
   ROOT_SUMMARY,
+  sessionFilePath,
   sessionReadmePath,
   SESSIONS,
 } from "./v2/layout.ts"
@@ -33,6 +40,9 @@ export class DeriveFailed extends Data.TaggedError("DeriveFailed")<{ readonly de
     return `The telemetry pages could not be made: ${this.detail}`
   }
 }
+
+/** The files of a machine's folder kept free of session pages: its days, months, name and pages. */
+const PAGE_RESERVE = 8_000
 
 const failed = (cause: unknown) => new DeriveFailed({ detail: String(cause) })
 
@@ -53,6 +63,16 @@ const namesIn = (folder: string, kind: "isDirectory" | "isFile"): ReadonlyArray<
     : []
 
 /**
+ * The session a file at `path` of the repository holds, or undefined when the text is no session or
+ * its own fields give another path: a remote can write anything there.
+ */
+export const sessionAt = (path: string, text: string): Effect.Effect<Session | undefined> =>
+  decodeSession(text).pipe(
+    Effect.map((session) => (sessionFilePath(session) === path ? session : undefined)),
+    Effect.orElseSucceed((): Session | undefined => undefined),
+  )
+
+/**
  * The sessions of a machine's folder. A remote can write these files, so one that is too large, is
  * no session or is not at the path its own fields give is left out.
  */
@@ -71,20 +91,11 @@ export const readSessions = (
     })
     const sessions: Array<Session> = []
     for (const { month, name } of paths) {
-      const path = classifyPath(`${machine}/${SESSIONS}/${month}/${name}`)
-      if (path?.kind !== "session") continue
+      const path = `${machine}/${SESSIONS}/${month}/${name}`
+      if (classifyPath(path)?.kind !== "session") continue
       const text = yield* textOf(join(root, month, name), MAX_SESSION_BYTES)
-      const session = yield* decodeSession(text ?? "").pipe(
-        Effect.orElseSucceed((): Session | undefined => undefined),
-      )
-      if (
-        session !== undefined &&
-        session.machine === machine &&
-        session.harness === path.harness &&
-        session.key === path.key &&
-        monthOf(session.startedAt) === month
-      )
-        sessions.push(session)
+      const session = yield* sessionAt(path, text ?? "")
+      if (session !== undefined) sessions.push(session)
     }
     return sessions
   })
@@ -103,7 +114,7 @@ const labelOf = (folder: string, machine: string): Effect.Effect<string | undefi
  * alone.
  */
 const readSummary = (folder: string, machine: string): Effect.Effect<Summary | undefined> =>
-  textOf(join(folder, machineSummaryPath(machine)), MAX_FILE_BYTES).pipe(
+  textOf(join(folder, machineSummaryPath(machine)), MAX_SUMMARY_BYTES).pipe(
     Effect.flatMap((text) => decodeSummary(text ?? "")),
     Effect.map((summary) =>
       summary.scope === "machine" &&
@@ -155,11 +166,23 @@ export const deriveFiles = (folder: string, machine: string): Effect.Effect<void
           monthReadmePath(machine, month),
           renderMonthReadme({ id: machine, label, month, sessions }),
         )
-      for (const session of sessions)
+      // A session's page is a file more in a folder whose files are limited, and the sync would
+      // refuse a folder over the limit, so when they do not all fit the older ones have none.
+      const newest = sessions.toSorted((a, b) => (a.startedAt > b.startedAt ? -1 : 1))
+      const room = Math.max(0, MAX_MACHINE_FILES - PAGE_RESERVE - sessions.length)
+      for (const session of newest.slice(0, room))
         yield* write(folder, sessionReadmePath(session), renderSessionReadme(session))
+      for (const session of newest.slice(room))
+        yield* Effect.try({
+          try: () => rmSync(join(folder, sessionReadmePath(session)), { force: true }),
+          catch: failed,
+        })
     }
     const others = yield* Effect.try({ try: () => machineFolders(folder), catch: failed })
-    for (const id of others.filter((other) => other !== machine).slice(0, MAX_MACHINES)) {
+    let room = MAX_SUMMARIES_BYTES
+    for (const id of others.filter((other) => other !== machine)) {
+      room -= sizeOf(join(folder, machineSummaryPath(id)))
+      if (room < 0) break
       const summary = yield* readSummary(folder, id)
       if (summary !== undefined) summaries.set(id, summary)
     }

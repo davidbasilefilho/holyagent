@@ -55,29 +55,35 @@ const filesIn = (folder: string): ReadonlyArray<string> =>
  * flat day files of the {@link LEGACY_MACHINE}. Only regular files and folders are listed, so a
  * link in the folder is never followed. A folder beyond the limits and a file over
  * {@link MAX_FILE_BYTES} are left out with a warning, so a remote cannot make a reader load without
- * bound.
+ * bound. The files of `own`, this machine, come first and folders with no run file do not count, so
+ * nothing a remote adds pushes this machine's records out.
  */
-export const scanRunFiles = (folder: string): RunFiles => {
+export const scanRunFiles = (folder: string, own?: string): RunFiles => {
   const events = join(folder, EVENTS_FOLDER)
-  const machines = [...new Set([...machineFolders(folder), ...machineFolders(events)])].toSorted()
-  const listed = [
-    ...machines.slice(0, MAX_MACHINES).flatMap((machine) => {
+  const byMachine = [...new Set([...machineFolders(folder), ...machineFolders(events)])]
+    .toSorted((a, b) => Number(b === own) - Number(a === own) || (a < b ? -1 : 1))
+    .map((machine) => {
       const days = new Map<string, Array<string>>()
       const add = (name: string, path: string) => days.set(name, [...(days.get(name) ?? []), path])
       for (const name of filesIn(join(folder, machine)))
         if (classifyPath(`${machine}/${name}`)?.kind === "day")
           add(name, join(folder, machine, name))
       for (const name of filesIn(join(events, machine))) add(name, join(events, machine, name))
-      return [...days].map(([name, paths]) => ({ machine, name, paths }))
-    }),
+      return [...days]
+        .map(([name, paths]) => ({ machine, name, paths }))
+        .toSorted((a, b) => (a.name < b.name ? -1 : 1))
+    })
+    .filter((files) => files.length > 0)
+  const listed = [
+    ...byMachine.slice(0, MAX_MACHINES).flat(),
     ...filesIn(events).map((name) => ({
       machine: LEGACY_MACHINE,
       name,
       paths: [join(events, name)],
     })),
-  ].toSorted((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name))
+  ]
   const kept = listed.slice(0, MAX_RUN_FILES)
-  const left = listed.length - kept.length + Math.max(0, machines.length - MAX_MACHINES)
+  const left = listed.length - kept.length + Math.max(0, byMachine.length - MAX_MACHINES)
   const largest = (file: RunFile) => Math.max(...file.paths.map(sizeOf))
   const large = kept.filter((file) => largest(file) > MAX_FILE_BYTES)
   const small = withinTotal(
@@ -93,6 +99,22 @@ export const scanRunFiles = (folder: string): RunFiles => {
     ],
   }
 }
+
+// Older versions wrote any name below `events`. One Windows reserves for a device (`con`, `nul`,
+// `com1`, with any extension) is refused: writing it there would reach the device, not a file.
+const OLD_RUN_PATH =
+  /^events\/(?:[0-9a-f]{12}\/)?(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[^/\0]+\.jsonl$/i
+
+/** A machine's `meta.json`, in its own folder or below `events`; the group is the machine. */
+export const META_PATH = /^(?:events\/)?([0-9a-f]{12})\/meta\.json$/
+
+/** Whether a path of the repository is a run file, in a machine's folder or below `events`. */
+export const isRunFile = (path: string): boolean =>
+  OLD_RUN_PATH.test(path) || classifyPath(path)?.kind === "day"
+
+/** Whether a path of the repository is a file the sync knows: no other one is written or sent. */
+export const isKnownFile = (path: string): boolean =>
+  isRunFile(path) || META_PATH.test(path) || classifyPath(path) !== undefined
 
 /** The lines of `added` that `text` does not hold yet, blank ones left out. */
 export const newLines = (text: string, added: string): ReadonlyArray<string> => {

@@ -148,66 +148,82 @@ const place = (file: string, id: string, replace = false): Effect.Effect<string,
   )
 }
 
+/** The name of a file that holds a machine's runs of one UTC day. */
+export const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/
+
+/** The ending of a day file that {@link moveDay} has taken and not yet joined to its new place. */
+const MOVING = ".moving"
+
+/** The day files in a folder by name, those that a move cut short has left half way included. */
+export const daysIn = (source: string): ReadonlyArray<string> => [
+  ...new Set(
+    readdirSync(source, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map(({ name }) => (name.endsWith(MOVING) ? name.slice(0, -MOVING.length) : name))
+      .filter((name) => DAY_FILE.test(name)),
+  ),
+]
+
+/**
+ * Moves a day file into another folder and joins it to the one that is there, each line once. The
+ * file is renamed beside itself before it is read, so a run recorded meanwhile makes a file of its
+ * own, which the next move takes, and only lines the target lacks are added, so a move that was cut
+ * short anywhere loses and doubles nothing when it runs again. A file whose join would pass
+ * {@link MAX_FILE_BYTES} stays, and is read, where it is.
+ */
+export const moveDay = (source: string, target: string): Effect.Effect<void, unknown> => {
+  const taken = `${source}${MOVING}`
+  const join = Effect.try(() => {
+    if (!existsSync(taken)) return
+    const text = existsSync(target) ? readFileSync(target, "utf8") : ""
+    const known = new Set(text.split("\n"))
+    const missing = readFileSync(taken, "utf8")
+      .split("\n")
+      .filter((line) => line.trim() !== "" && !known.has(line))
+    mkdirSync(dirname(target), { recursive: true })
+    if (missing.length > 0)
+      appendFileSync(
+        target,
+        `${text === "" || text.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`,
+      )
+    rmSync(taken)
+  }).pipe(
+    // One that could not be joined goes back to where it is read.
+    Effect.ensuring(
+      Effect.try(() => {
+        if (existsSync(taken) && !existsSync(source)) renameSync(taken, source)
+      }).pipe(Effect.ignore),
+    ),
+  )
+  const take = Effect.try(() => {
+    if (existsSync(source) && sizeOf(source) + sizeOf(target) <= MAX_FILE_BYTES)
+      renameSync(source, taken)
+  })
+  return join.pipe(Effect.andThen(take), Effect.andThen(join))
+}
+
 /**
  * Moves the run files a machine id wrote in this telemetry folder, in `<from>/` and, by an older
  * version, in `events/<from>/`, into the folder of the id that replaces it, `<to>/`, so no record
- * is left under an id the machine no longer uses. A day both ids have is joined by appending (the
- * file of `to` keeps its own lines, so a process appending to it meanwhile loses nothing) unless
- * the result would pass {@link MAX_FILE_BYTES}, in which case that file stays where it is. The old
- * `meta.json` goes: the sync writes the new one. Fails when a file cannot be moved, so the caller
- * tries again next run.
+ * is left under an id the machine no longer uses (see {@link moveDay}). The old `meta.json` goes:
+ * the sync writes the new one. Fails when a file cannot be moved, so the caller tries again next
+ * run.
  */
 const moveRuns = (folder: string, from: string, to: string): Effect.Effect<void, unknown> =>
   Effect.forEach(
     [join(folder, from), join(folder, EVENTS_FOLDER, from)],
     (source) =>
-      Effect.try(() => {
-        if (!existsSync(source)) return []
-        mkdirSync(join(folder, to), { recursive: true })
-        return readdirSync(source, { withFileTypes: true })
-          .filter((entry) => entry.isFile())
-          .map((entry) => entry.name)
+      Effect.gen(function* () {
+        if (!existsSync(source)) return
+        for (const name of yield* Effect.try(() => daysIn(source)))
+          yield* moveDay(join(source, name), join(folder, to, name))
+        yield* Effect.try(() => rmSync(join(source, MACHINE_META_FILE), { force: true }))
       }).pipe(
-        Effect.flatMap((names) =>
-          Effect.forEach(names, (name) => moveRun(folder, source, to, name), { discard: true }),
-        ),
         // Removed only when empty: a file left behind keeps its folder.
         Effect.andThen(Effect.try(() => rmdirSync(source)).pipe(Effect.ignore)),
       ),
     { discard: true },
   )
-
-/**
- * Moves one file of {@link moveRuns}. A file joined into another is first claimed by renaming it out
- * of the machine's folder (to a name the sync never commits), so a failure to delete it afterwards
- * cannot leave its lines to be appended a second time on the next run: a claim that cannot be
- * joined goes back where it was, and one that is joined and cannot be deleted is only a stray copy
- * outside the records.
- */
-const moveRun = (
-  folder: string,
-  source: string,
-  to: string,
-  name: string,
-): Effect.Effect<void, unknown> => {
-  const file = join(source, name)
-  const into = join(folder, to, name)
-  if (name === MACHINE_META_FILE) return Effect.try(() => rmSync(file, { force: true }))
-  if (!name.endsWith(".jsonl")) return Effect.void
-  if (!existsSync(into)) return Effect.try(() => renameSync(file, into))
-  if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES) return Effect.void
-  // A short name of its own: one built from `name` can pass a file system's limit for a long one.
-  const claim = join(folder, `.joining-${process.pid}-${newId()}`)
-  return Effect.try(() => renameSync(file, claim)).pipe(
-    Effect.andThen(
-      Effect.try(() => {
-        const text = readFileSync(claim, "utf8")
-        appendFileSync(into, text.endsWith("\n") ? text : `${text}\n`)
-      }).pipe(Effect.tapError(() => Effect.try(() => renameSync(claim, file)).pipe(Effect.ignore))),
-    ),
-    Effect.andThen(Effect.try(() => rmSync(claim, { force: true })).pipe(Effect.ignore)),
-  )
-}
 
 /**
  * This machine's id: a stable random one, made the first time. It is twelve hex digits from a

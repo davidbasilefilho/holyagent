@@ -175,7 +175,7 @@ describe("the telemetry of the built hooks", () => {
     try {
       const pluginBefore = (await readdir(plugin, { recursive: true })).toSorted()
       await sessionStart(project, "session-t")
-      const events = join(data, "telemetry", "events")
+      const events = join(data, "telemetry")
       // One folder for the machine, with the day files in it.
       const [file] = (await readdir(events, { recursive: true })).filter((name) =>
         name.endsWith(".jsonl"),

@@ -13,7 +13,7 @@ import {
   MAX_TREE_FILES,
 } from "../src/telemetry/limits.ts"
 import { treeProblem } from "../src/telemetry/tree.ts"
-import { decodeSummary } from "../src/telemetry/v2/aggregate.ts"
+import { aggregate, decodeSummary, encodeSummary } from "../src/telemetry/v2/aggregate.ts"
 import { buildSession } from "../src/telemetry/v2/build.ts"
 import { sessionFilePath } from "../src/telemetry/v2/layout.ts"
 import { encodeSession, type Session } from "../src/telemetry/v2/session.ts"
@@ -77,6 +77,10 @@ const place = async (folder: string, held: Session) => {
   await writeFile(file, await Effect.runPromise(encodeSession(held)))
 }
 
+/** The summary of one session, as a machine's `summary.json` holds it. */
+const sums = (held: Session) =>
+  Effect.runPromise(encodeSummary(aggregate([held], { scope: "machine" })))
+
 /** What the root summary of main counts. */
 const totalsOnMain = async () => {
   const summary = await Effect.runPromise(
@@ -91,14 +95,19 @@ const totalsOnMain = async () => {
 const linesIn = async (file: string) => (await readFile(file, "utf8")).split("\n").filter(Boolean)
 
 /** Pushes files to main from a repository with a history of its own, as another machine would. */
-const pushed = async (files: Readonly<Record<string, string>>) => {
+const pushed = async (
+  files: Readonly<Record<string, string>>,
+  removed: ReadonlyArray<string> = [],
+) => {
   const clone = join(root, "clone")
   await $`git clone -q ${remote} ${clone}`.quiet().nothrow()
+  await git(clone, "checkout", "-q", "main")
   for (const [name, text] of Object.entries(files)) {
     await mkdir(dirname(join(clone, name)), { recursive: true })
     await writeFile(join(clone, name), text)
   }
-  await git(clone, "add", ".")
+  for (const name of removed) await rm(join(clone, name))
+  await git(clone, "add", "-A", "-f", ".")
   await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "files")
   await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
   await rm(clone, { recursive: true })
@@ -261,6 +270,123 @@ describe("the pages made from the sessions", () => {
   })
 })
 
+describe("what this machine already has", () => {
+  /** The records of 2026-01-02 that main holds for a machine. */
+  const held = async (id: string) =>
+    (await runsOf(remote, "main", id)).filter(({ at }) => String(at).startsWith("2026-01-02"))
+
+  test("a day file that git left out of the folder keeps its lines when a run begins a new one", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    await syncs(desk)
+    const id = await idOf(desk)
+    const file = join(desk.folder, id, "2026-01-02.jsonl")
+    await writeFile(file, `${recordAt(1)}\n${recordAt(2)}\n`)
+    await syncs(desk)
+    // An older version merged the new layout: git holds the files and the folder lacks them.
+    await writeFile(join(desk.folder, ".git", "info", "sparse-checkout"), "/events/\n")
+    await rm(join(desk.folder, ".git", "holyagent-patterns"))
+    await git(desk.folder, "-c", "core.sparseCheckout=true", "read-tree", "-m", "-u", "HEAD")
+    expect(existsSync(file)).toBe(false)
+    await mkdir(join(desk.folder, id), { recursive: true })
+    await writeFile(file, `${recordAt(3)}\n`)
+    await syncs(desk)
+    expect(await held(id)).toHaveLength(3)
+    expect(new Set(await linesIn(file))).toEqual(new Set([1, 2, 3].map((at) => recordAt(at))))
+  })
+
+  test("what a remote removes from this machine's folder comes back, here and there", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = await idOf(desk)
+    const [cut, gone] = [`${id}/2026-01-02.jsonl`, `${id}/2026-01-03.jsonl`]
+    const mine = session("a", id, 2)
+    await place(desk.folder, mine)
+    await writeFile(join(desk.folder, cut), `${recordAt(1)}\n${recordAt(2)}\n`)
+    await writeFile(join(desk.folder, gone), `${recordAt(3)}\n`)
+    await syncs(desk)
+    await pushed({ [cut]: `${recordAt(2)}\n` }, [gone, sessionFilePath(mine)])
+    await syncs(desk)
+    expect(await held(id)).toHaveLength(3)
+    expect(new Set(await linesIn(join(desk.folder, cut)))).toEqual(
+      new Set([recordAt(1), recordAt(2)]),
+    )
+    expect(await totalsOnMain()).toEqual({ sessions: 1, prompts: 2 })
+  })
+
+  test("a copy that is not the session of its path never replaces the real one", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const mine = session("a", await idOf(desk))
+    await place(desk.folder, mine)
+    await pushed({
+      [sessionFilePath(mine)]: await Effect.runPromise(
+        encodeSession(session("b", "0123456789ab", 5)),
+      ),
+    })
+    await syncs(desk)
+    expect(await totalsOnMain()).toEqual({ sessions: 1, prompts: 1 })
+  })
+
+  test("the folders of a thousand other machines do not push this one's records out", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const other = (index: number) => index.toString(16).padStart(12, "0")
+    await pushed(
+      Object.fromEntries(
+        Array.from({ length: 1001 }, (_, index) => [
+          `${other(index)}/2026-01-02.jsonl`,
+          `${recordAt(1)}\n`,
+        ]),
+      ),
+    )
+    await syncs(desk)
+    await record(desk)
+    await syncs(desk)
+    const id = await idOf(desk)
+    const shown = JSON.parse(
+      (await cli(desk, ["telemetry", "report", "--json", "--machine", id])).stdout,
+    ) as { machines: ReadonlyArray<{ count: number }> }
+    expect(shown.machines[0]?.count).toBeGreaterThanOrEqual(3)
+    expect((await runsOf(remote, "main", id)).length).toBeGreaterThanOrEqual(4)
+  })
+
+  test("a merge a kill left without the remote's session is made again, not committed", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    await syncs(desk)
+    const theirs = session("b", "0123456789ab")
+    await pushed({ [sessionFilePath(theirs)]: await Effect.runPromise(encodeSession(theirs)) })
+    // Git's abort puts the index back, then removes the record of the merge.
+    await git(desk.folder, "fetch", "-q", remote, "main")
+    await writeFile(
+      join(desk.folder, ".git", "MERGE_HEAD"),
+      `${await git(remote, "rev-parse", "main")}\n`,
+    )
+    await writeFile(join(desk.folder, ".git", "MERGE_MSG"), "telemetry: merge origin/main\n")
+    await syncs(desk)
+    expect(await filesAt(remote, "main")).toContain(sessionFilePath(theirs))
+  })
+
+  test("conflict markers a killed merge left in a session and a page are not committed", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = await idOf(desk)
+    const [early, late] = [session("a", id), session("a", id, 3)]
+    await place(desk.folder, early)
+    await syncs(desk)
+    const texts = await Promise.all(
+      [early, late].map((copy) => Effect.runPromise(encodeSession(copy))),
+    )
+    const marked = `<<<<<<< HEAD\n${texts.map((text) => text.trimEnd()).join("\n=======\n")}\n>>>>>>> x\n`
+    await writeFile(join(desk.folder, sessionFilePath(early)), marked)
+    await appendFile(join(desk.folder, "README.md"), "<<<<<<< HEAD\n")
+    await syncs(desk)
+    expect(await totalsOnMain()).toEqual({ sessions: 1, prompts: 3 })
+    expect(await git(remote, "show", "main:README.md")).not.toContain("<<<<<<<")
+  })
+})
+
 describe("what a remote holds beside the telemetry", () => {
   test("stray files stay out of the folder, a hostile page is replaced and a false session is not counted", async () => {
     const desk = await machine("desk")
@@ -272,11 +398,21 @@ describe("what a remote holds beside the telemetry", () => {
       "README.md": "# [evil](https://example.com/x)\n",
       "summary.json": "{}",
       "run.sh": "x\n",
+      "events/run.sh": "x\n",
+      "events/node_modules/run.sh": "x\n",
+      // What a remote says of files must not change which ones are committed, or how.
+      ".gitignore": "*\n",
+      ".gitattributes": "*.jsonl working-tree-encoding=UTF-16\n",
       "machine.json": '{"id":"ffffffffffff"}',
       [`${other}/run.sh`]: "x\n",
       [`${other}/sessions/run.sh`]: "x\n",
       [`${other}/sessions/2026-12/run.sh`]: "x\n",
-      [`${other}/summary.json`]: '{"sessions":{"all":999}}',
+      // Sums of another machine than the folder's, and of a day that is on no calendar.
+      [`${other}/summary.json`]: await sums(session("d", id)),
+      "000000000001/summary.json": (await sums(session("e", "000000000001"))).replaceAll(
+        "2026-12-03",
+        "2026-99-99",
+      ),
       [misplaced]: await Effect.runPromise(encodeSession(session("c", id))),
     })
     // What somebody leaves in the folder is theirs, and is not sent.
@@ -302,14 +438,18 @@ describe("what a remote holds beside the telemetry", () => {
       [many(MAX_MACHINE_FILES, (index) => `${id(1)}/${index}`), undefined],
       [many(MAX_MACHINE_FILES + 1, (index) => `${id(1)}/${index}`), "over the limit of 40000"],
       [many(MAX_RUN_FILES + 1001, (index) => `events/${index}`), "over the limit of 21000"],
-      [many(share * 4, (index) => `${id(index % 4)}/${index}`), "over the limit of 100000"],
+      [many(share * 4, (index) => `${id(index % 4)}/${index}`), "the limit of 100000 files"],
       [
         Array.from({ length: 5 }, (_, index) => entry(`${id(index)}/a`, 250 * mebibytes)).join(
           "\0",
         ),
         `over the limit of ${MAX_TREE_BYTES}`,
       ],
-      [many(MAX_TREE_FILES + 1, (index) => `docs/${index}`), undefined],
+      [many(MAX_TREE_FILES + 1, (index) => `docs/${index}`), "the limit of 100000 files"],
+      [many(MAX_MACHINE_FILES + 1, (index) => `${"AB".repeat(6)}/${index}`), "of 40000"],
+      [entry(id(1)), "a file where a telemetry folder belongs"],
+      [entry(`${id(1)}/2026-01-01.jsonl`).replace("100644", "160000"), "it has a link"],
+      [entry("docs/a").replace("100644", "120000"), undefined],
       [entry("README.md/a"), "a folder where a telemetry file belongs"],
       [entry(`${id(1)}/2026-01-01.jsonl/a`), "a folder where a telemetry file belongs"],
     ]

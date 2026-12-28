@@ -7552,6 +7552,8 @@ var MAX_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 var sizeOf = (path) => fileSize(path);
 var MAX_TREE_BYTES = 1024 * 1024 * 1024;
+var MAX_SUMMARY_BYTES = 8 * 1024 * 1024;
+var MAX_SUMMARIES_BYTES = 64 * 1024 * 1024;
 
 var MACHINE_FILE = "machine.json";
 var MACHINE_ID = /^[0-9a-f]{12}$/;
@@ -7597,31 +7599,46 @@ var place = (file, id, replace = false) => {
     catch: (cause) => new MachineFailed({ detail: String(cause) })
   }).pipe(andThen2(replace ? overwrite : put), map4(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed6(known) : existsSync4(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
 };
-var moveRuns = (folder, from, to) => forEach2([join5(folder, from), join5(folder, EVENTS_FOLDER, from)], (source) => try_2(() => {
-  if (!existsSync4(source))
-    return [];
-  mkdirSync(join5(folder, to), { recursive: true });
-  return readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
-}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, source, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(source)).pipe(ignore2))), { discard: true });
-var moveRun = (folder, source, to, name) => {
-  const file = join5(source, name);
-  const into = join5(folder, to, name);
-  if (name === MACHINE_META_FILE)
-    return try_2(() => rmSync(file, { force: true }));
-  if (!name.endsWith(".jsonl"))
-    return void_3;
-  if (!existsSync4(into))
-    return try_2(() => renameSync(file, into));
-  if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
-    return void_3;
-  const claim = join5(folder, `.joining-${process.pid}-${newId()}`);
-  return try_2(() => renameSync(file, claim)).pipe(andThen2(try_2(() => {
-    const text = readFileSync(claim, "utf8");
-    appendFileSync(into, text.endsWith(`
-`) ? text : `${text}
+var DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
+var MOVING = ".moving";
+var daysIn = (source) => [
+  ...new Set(readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name.endsWith(MOVING) ? name.slice(0, -MOVING.length) : name).filter((name) => DAY_FILE.test(name)))
+];
+var moveDay = (source, target) => {
+  const taken = `${source}${MOVING}`;
+  const join = try_2(() => {
+    if (!existsSync4(taken))
+      return;
+    const text = existsSync4(target) ? readFileSync(target, "utf8") : "";
+    const known = new Set(text.split(`
+`));
+    const missing = readFileSync(taken, "utf8").split(`
+`).filter((line) => line.trim() !== "" && !known.has(line));
+    mkdirSync(dirname4(target), { recursive: true });
+    if (missing.length > 0)
+      appendFileSync(target, `${text === "" || text.endsWith(`
+`) ? "" : `
+`}${missing.join(`
+`)}
 `);
-  }).pipe(tapError2(() => try_2(() => renameSync(claim, file)).pipe(ignore2)))), andThen2(try_2(() => rmSync(claim, { force: true })).pipe(ignore2)));
+    rmSync(taken);
+  }).pipe(ensuring2(try_2(() => {
+    if (existsSync4(taken) && !existsSync4(source))
+      renameSync(taken, source);
+  }).pipe(ignore2)));
+  const take = try_2(() => {
+    if (existsSync4(source) && sizeOf(source) + sizeOf(target) <= MAX_FILE_BYTES)
+      renameSync(source, taken);
+  });
+  return join.pipe(andThen2(take), andThen2(join));
 };
+var moveRuns = (folder, from, to) => forEach2([join5(folder, from), join5(folder, EVENTS_FOLDER, from)], (source) => gen2(function* () {
+  if (!existsSync4(source))
+    return;
+  for (const name of yield* try_2(() => daysIn(source)))
+    yield* moveDay(join5(source, name), join5(folder, to, name));
+  yield* try_2(() => rmSync(join5(source, MACHINE_META_FILE), { force: true }));
+}).pipe(andThen2(try_2(() => rmdirSync(source)).pipe(ignore2))), { discard: true });
 var ensureMachineId = (folder, shared, preferred) => gen2(function* () {
   const local = join5(folder, MACHINE_FILE);
   const own = yield* readIdFile(local);

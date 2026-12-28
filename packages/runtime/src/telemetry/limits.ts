@@ -64,7 +64,7 @@ export const withinTotal = <T>(
 /** The most files a remote may hold in one machine's folder: a session is two, a day one. */
 export const MAX_MACHINE_FILES = 40_000
 
-/** The most files a remote may hold in all the folders that are written to disk. */
+/** The most files a remote may hold in all, those that are not written to disk included. */
 export const MAX_TREE_FILES = 100_000
 
 /**
@@ -72,3 +72,9 @@ export const MAX_TREE_FILES = 100_000
  * {@link MAX_TOTAL_BYTES}.
  */
 export const MAX_TREE_BYTES = 1024 * 1024 * 1024
+
+/** The most bytes of the summary of one other machine that is added to the pages at the root. */
+export const MAX_SUMMARY_BYTES = 8 * 1024 * 1024
+
+/** The most bytes of the summaries of all the other machines together. */
+export const MAX_SUMMARIES_BYTES = 64 * 1024 * 1024

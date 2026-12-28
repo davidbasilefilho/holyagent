@@ -151,10 +151,17 @@ describe("what git and gh are given", () => {
     expect(seen).toContain("LC_ALL=C\n")
     expect(seen).toContain("LANGUAGE=C\n")
     expect(seen).toContain(`HOME=${desk.home}\n`)
+    const machineGlob = "[0-9a-f]".repeat(12)
     const attributes = await readFile(join(desk.folder, ".git", "info", "attributes"), "utf8")
     expect(attributes).toStartWith("* -filter -diff -text -ident")
     expect(await readFile(join(desk.folder, ".git", "info", "sparse-checkout"), "utf8")).toBe(
-      ["/events/", ...SPARSE_PATTERNS, ""].join("\n"),
+      [
+        "/events/*.jsonl",
+        `/events/${machineGlob}/*.jsonl`,
+        `/events/${machineGlob}/meta.json`,
+        ...SPARSE_PATTERNS,
+        "",
+      ].join("\n"),
     )
   })
 

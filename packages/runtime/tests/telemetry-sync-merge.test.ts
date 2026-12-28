@@ -142,7 +142,12 @@ describe("a command that records while the sync merges", () => {
   test("a run appended while a conflicted day file is settled is kept in it and reaches the remote", async () => {
     const desk = await machine("desk")
     const { id, file } = await claudePushedFirst(desk)
-    const recording = await gitThatRecords({ before: "cat-file", file, line: probe("settle") })
+    const recording = await gitThatRecords({
+      before: "cat-file",
+      when: join(piFolder(desk), ".git", "MERGE_HEAD"),
+      file,
+      line: probe("settle"),
+    })
     const synced = await sync(desk, { env: { ...piOf(desk), ...recording.env } })
     expect([synced.code, synced.stderr]).toEqual([0, ""])
     // The append landed after git wrote its conflict markers and before the file was replaced.
@@ -182,7 +187,7 @@ describe("a command that records while the sync merges", () => {
     test("the next sync settles the conflicted run file, and every run of both sides reaches the remote without a marker line", async () => {
       const desk = await machine("desk")
       const { id, file } = await claudePushedFirst(desk)
-      const dying = await gitThatDies("cat-file")
+      const dying = await gitThatDies("cat-file", mergeHead(piFolder(desk)))
       const killed = await sync(desk, { ...dying, env: { ...piOf(desk), ...dying.env } })
       expect(killed.code).not.toBe(0)
       // The merge stopped with git's markers in the file, and nothing settled it.
@@ -312,7 +317,7 @@ describe("a command that records while the sync merges", () => {
     test("a merge a kill cut short before git recorded it is concluded too, and no marker line reaches the remote", async () => {
       const desk = await machine("desk")
       const { id, file } = await claudePushedFirst(desk)
-      const dying = await gitThatDies("cat-file")
+      const dying = await gitThatDies("cat-file", mergeHead(piFolder(desk)))
       expect((await sync(desk, { ...dying, env: { ...piOf(desk), ...dying.env } })).code).not.toBe(
         0,
       )

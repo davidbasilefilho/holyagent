@@ -372,6 +372,8 @@ export const gitThatRecords = async (recording: {
   readonly file: string
   readonly line: string
   readonly skip?: number
+  /** Counts only the runs of the command while this file exists. */
+  readonly when?: string
 }): Promise<Options> => {
   const dir = join(root, `recording-git-${recording.before}`)
   await mkdir(dir, { recursive: true })
@@ -385,7 +387,7 @@ export const gitThatRecords = async (recording: {
     join(dir, "git"),
     `#!/bin/sh
 for a; do
-  if [ "$a" = "${recording.before}" ] && [ ! -e "${done}" ]; then
+  if [ "$a" = "${recording.before}" ] && [ ! -e "${done}" ]${recording.when === undefined ? "" : ` && [ -e "${recording.when}" ]`}; then
     passed=$(( $(cat "${seen}" 2>/dev/null || echo 0) + 1 ))
     echo "$passed" > "${seen}"
     [ "$passed" -le ${recording.skip ?? 0} ] && continue

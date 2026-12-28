@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { chmod, lstat, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { $ } from "bun"
@@ -195,15 +195,14 @@ describe("syncing machines through one remote", () => {
     await git(clone, "add", ".")
     await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "link")
     await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
-    await syncs(desk)
+    const refused = await sync(desk)
+    expect(refused.code).toBe(4)
+    expect(refused.stderr).toContain("it has a link where a telemetry file belongs")
+    expect(existsSync(join(desk.folder, "events"))).toBe(false)
     const report = JSON.parse((await cli(desk, ["telemetry", "report", "--json"])).stdout) as {
       machines: ReadonlyArray<{ machine: string }>
     }
-    expect(report.machines.map(({ machine: id }) => id)).not.toContain("0123456789ab")
-    // The link became a plain file holding its target's name: no link is left to follow.
-    const merged = join(desk.folder, "events", "0123456789ab", "2026-01-01.jsonl")
-    expect((await lstat(merged)).isSymbolicLink()).toBe(false)
-    expect(await readFile(merged, "utf8")).toBe("/etc/passwd")
+    expect(report.machines.map(({ machine: id }) => id)).toEqual([await idOf(desk)])
   })
 
   test("a git config that rewrites the remote to a local path is refused", async () => {

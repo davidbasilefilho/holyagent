@@ -61,7 +61,7 @@ export const loadRecords = (
 ): Effect.Effect<LoadedRecords, TelemetryFailed> =>
   Effect.gen(function* () {
     const { files, warnings } = yield* Effect.try({
-      try: () => scanRunFiles(folder),
+      try: () => scanRunFiles(folder, self?.id),
       catch: unreadable,
     })
     const decoded = yield* Effect.forEach(files, (file) =>

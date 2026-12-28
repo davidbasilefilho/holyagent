@@ -1,5 +1,6 @@
 import { isMachineName } from "@holyagent/core/config/machine-name.ts"
 import { BASE_AGENTS, ROUTES } from "@holyagent/core/domain/route.ts"
+import { sha256Hex } from "@holyagent/core/platform/data.ts"
 import { Data, Effect, Schema } from "effect"
 
 import { safeName, UNKNOWN } from "../../usage/event.ts"
@@ -266,8 +267,16 @@ export const IsoTime = Schema.String.check(
 /** The shape of a UTC day. */
 export const DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/** A UTC day, `YYYY-MM-DD`. */
-export const Day = Schema.String.check(Schema.isPattern(DAY))
+/** A UTC day, `YYYY-MM-DD`, that is on the calendar. */
+export const Day = Schema.String.check(
+  Schema.isPattern(DAY),
+  Schema.makeFilter((value: string) => {
+    const time = Date.parse(`${value}T00:00:00.000Z`)
+    return (
+      (!Number.isNaN(time) && new Date(time).toISOString().startsWith(value)) || "not a real day"
+    )
+  }),
+)
 
 /** The shape of a session key: sixteen lowercase hex digits. */
 export const SESSION_KEY = /^[0-9a-f]{16}$/
@@ -643,7 +652,7 @@ const KEY_PREFIX = "holyagent-session-v2"
  * session resumed on a second machine has the same key.
  */
 export const sessionKey = (harness: Harness, hostSessionId: string): string =>
-  Bun.CryptoHasher.hash("sha256", `${KEY_PREFIX}\0${harness}\0${hostSessionId}`, "hex").slice(0, 16)
+  sha256Hex(`${KEY_PREFIX}\0${harness}\0${hostSessionId}`).slice(0, 16)
 
 // --- Encoding -----------------------------------------------------------------------------------
 
