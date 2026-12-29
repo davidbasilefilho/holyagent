@@ -649,6 +649,21 @@ describe("a hook in Blood does what the one in JavaScript does", () => {
     })
 })
 
+test("names the branches that wait only where the person keeps versions small", async () => {
+  const said = async (name: string) => {
+    const item = STARTS[name]!
+    const root = await place(`waiting-${name.length}`)
+    await item.prepare(root)
+    return (await run(root, true, { ...item, hook: "session-start" })).stdout
+  }
+  expect(await said("a start with branches that wait, where versions stay small")).toContain(
+    "main line: next-to-old, old-7, old-6, old-5, old-4 and 3 more. Finish",
+  )
+  expect(
+    await said("a start with branches that wait, where only the project wants small versions"),
+  ).not.toContain("main line")
+})
+
 test("the start of a session has the ahead-of-time builds checked", async () => {
   const root = await place("fetch")
   await start()(root)

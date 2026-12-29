@@ -21,7 +21,7 @@ import"./128agq0v.js";
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./bwx5ykvg.js";
+} from "./zp577s41.js";
 import"./e25gsn98.js";
 import {
   tryPromise,

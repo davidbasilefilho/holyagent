@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { chmod, readFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { FinishedPartWaits, VersionRefused } from "../../../pkg/core/src/domain/errors.ts"
 import { CLAUDE_WORDS } from "../../../pkg/core/src/domain/host.ts"
 import { describeFailure } from "../../../pkg/runtime/src/cli/errors.ts"
 import { cliBundle } from "../../../pkg/runtime/tests/run-cli.ts"
@@ -226,6 +227,66 @@ describe.each(MODES)("in the mode %s", (mode) => {
       ],
       mode,
     ))
+})
+
+const SMALL = '{"intents":{"smallVersions":true}}'
+const PERSON = "../home/.holyagent/config.json"
+/** An Intent with a version and two requirements, and a finished Assignment. */
+const HALF_DONE = [
+  FIRST,
+  call("intent create --objective 'Half done' --ship 0.9.0 --requirement one --requirement two", {
+    as: "half",
+  }),
+  call(`${PLAN} --objective 'Write it'`, { as: "one" }),
+  call("assignment start $one"),
+  call("assignment close $one --outcome success --report-file r.txt", {
+    files: { "r.txt": "Done.\n" },
+  }),
+]
+
+test("where versions stay small, work takes no version and a finished part no new wish", async () => {
+  const { told } = await both(
+    [
+      ...HALF_DONE,
+      handed("intent create --objective 'With a version' --ship 1.0.0", {
+        files: { [PERSON]: SMALL },
+      }),
+      handed("intent update --ship 1.0.0"),
+      handed("intent update --requirement three"),
+      handed("intent update --clear-requirements --requirement 1 --requirement 2 --requirement 3"),
+      call("intent update --replace-requirement '1=in other words' --remove-requirement two"),
+      call("intent update --clear-requirements --requirement 'in yet others'"),
+      call("intent update --requirement three --person-insists"),
+      call("intent update --status 'goes on'"),
+      call("intent show"),
+      call("intent create --objective 'Of its own' --ship future", { as: "own" }),
+      call("intent update --requirement four"),
+      call("intent update --ship whenever"),
+    ],
+    "local",
+  )
+  for (const at of [5, 6]) expect(told[at]?.stdout).toContain("VersionRefused")
+  for (const at of [7, 8]) expect(told[at]?.stdout).toContain("FinishedPartWaits")
+  expect(told[13]?.stdout).toContain("ship: 0.9.0")
+  expect(told[13]?.stdout).toContain("three")
+})
+
+test("a project alone keeps nobody's versions small", () =>
+  both(
+    [
+      ...HALF_DONE,
+      call("intent update --requirement three --ship 1.0.0", {
+        files: { ".holyagent/config.json": SMALL },
+      }),
+      call("intent create --objective 'With a version' --ship 1.0.0"),
+    ],
+    "local",
+  ))
+
+test("both versions refuse to let versions grow in the same words", async () => {
+  const text = await Bun.file(join(import.meta.dir, "../../../pkg/state/refused.blood")).text()
+  for (const refusal of [new VersionRefused(), new FinishedPartWaits()])
+    expect(text).toContain(`"${refusal.message}"`)
 })
 
 test("facts about a person stay out of published records, and an answer says so", async () => {

@@ -139,7 +139,12 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
       SHIP_NOTE,
       ...GOAL_NOTES,
     ],
-    flags: { input: "string", material: "boolean", full: "boolean" },
+    flags: {
+      input: "string",
+      material: "boolean",
+      "person-insists": "boolean",
+      full: "boolean",
+    },
     positionals: 1,
     optional: true,
     core: true,

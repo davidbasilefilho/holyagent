@@ -12,7 +12,7 @@ import {
 } from "./pgq7atbh.js";
 import {
   BUNDLED_VERSION
-} from "./mmfhjef6.js";
+} from "./21vkedar.js";
 import {
   isMachineId2,
   sharedMachineFile2,
@@ -24,7 +24,7 @@ import {
 import {
   inCloud,
   optedOut
-} from "./6bstdxxy.js";
+} from "./q834jp0g.js";
 import {
   telemetryEnabled2
 } from "./ekda8zkv.js";

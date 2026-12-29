@@ -61,6 +61,7 @@ const USAGE_ERRORS = new Set([
   "UnknownCriterion",
   "AdditionWithoutWhy",
   "ShipRequired",
+  "VersionRefused",
   "UnknownHillclimb",
 ])
 
@@ -79,6 +80,7 @@ const REFUSED_ERRORS = new Set([
   "CriteriaChangeNotMaterial",
   "BaselineAlreadyRecorded",
   "NoGoalCriteria",
+  "FinishedPartWaits",
   "SpecialistMismatch",
   "SpecialistNotRecorded",
   "MigrationRefused",
@@ -134,6 +136,8 @@ const HINTS: Readonly<Record<string, string>> = {
     "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired:
     "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
+  VersionRefused: "Nothing was written. In JSON input the field is ship.",
+  FinishedPartWaits: "Nothing was written. In JSON input the flag is personInsists: true.",
   CriterionLocked:
     "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   CriteriaChangeNotMaterial:

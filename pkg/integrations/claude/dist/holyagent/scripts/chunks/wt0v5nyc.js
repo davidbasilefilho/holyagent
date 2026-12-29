@@ -12,7 +12,7 @@ import {
 import {
   managedCtx7Bin,
   integrationEnabled
-} from "./90vcp4wj.js";
+} from "./dn38gtk6.js";
 import {
   isJsonObject,
   readJsonObject,
@@ -20,10 +20,10 @@ import {
   COMPACTION_KEYS,
   compactionAnswered,
   missingSettingKeys
-} from "./0jj2880a.js";
+} from "./vrw9jdq3.js";
 import {
   projectSettingsFiles
-} from "./m9f9jj8e.js";
+} from "./9k61vhwa.js";
 import {
   mainScript
 } from "./801jckyr.js";
@@ -39,7 +39,7 @@ import {
   readSharedRemote,
   hasOrigin,
   optedOut
-} from "./6bstdxxy.js";
+} from "./q834jp0g.js";
 import {
   HARNESSES,
   telemetryFolder,
