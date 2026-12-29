@@ -1,4 +1,5 @@
 import { VCS_COMMANDS } from "../vcs/commands.ts"
+import { AIM_COMMANDS } from "./aim.ts"
 import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
 import { BROWSER_SERVER_COMMANDS } from "./browser-server.ts"
 import { HILLCLIMB_COMMANDS } from "./hillclimb.ts"
@@ -25,6 +26,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...HILLCLIMB_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
+  ...AIM_COMMANDS,
   ...NOTE_COMMANDS,
   ...SESSION_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,

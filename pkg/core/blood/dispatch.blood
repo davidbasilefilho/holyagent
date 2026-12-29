@@ -50,7 +50,8 @@ pub struct Launch {
     pub prompt: str
 }
 
-pub struct Dispatched { pub assignment: state.Assignment, pub launch: Launch }
+/// `aim` says how long the work should take and where that came from.
+pub struct Dispatched { pub assignment: state.Assignment, pub aim: Option<str>, pub launch: Launch }
 
 /// The number of writers that somebody set, when it is one.
 priv fn pinned_budget() -> Option<u64> needs { std.sys.Env } {
@@ -150,14 +151,14 @@ pub fn Context.dispatch(context: Context, input: Dispatch) -> Dispatched
         }
     }
     let launch: Option<Launch> = .None
-    let assignment = context.writer_at(place).dispatch_assignment<NotHere>(work, tree, { project, row, site =>
+    let (assignment, aim) = context.writer_at(place).dispatch_assignment<NotHere>(work, tree, { project, row, site =>
         let (answer, made) = context.prepare(place, project, row, site, input.provider) catch { _ => fail NotHere {} }
         launch = made
         answer
     })?
     let made = launch ?? fail NotHere {}
     if moved { made.why = .Some(MOVED_WHY.clone()) }
-    Dispatched { assignment, launch: made }
+    Dispatched { assignment, aim: aim.map({ move it => it.said }), launch: made }
 }
 
 /// Fails with `NotHere` unless this version can dispatch each of `ids`, or say why it does not start.

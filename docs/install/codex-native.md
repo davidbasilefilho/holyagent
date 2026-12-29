@@ -18,7 +18,7 @@ HolyAgent installs into a single Codex **profile**—the folder named by `CODEX_
 
 3. Apply the setup with `holyagent setup codex --non-interactive`, or apply from the interactive screen.
 4. Start a new Codex session. If you used a custom profile folder, export `CODEX_HOME` in that shell first.
-5. Verify four things in the new session: the HolyAgent plugin is loaded, the root rules appear in `AGENTS.md`, the ten specialist profiles exist under `agents/holyagent-*.toml`, and delegation works. Setup never affects already-running sessions.
+5. Verify four things in the new session: the HolyAgent plugin is loaded, the root rules appear in `AGENTS.md` (or in `config.toml` when `AGENTS.md` is a link), the ten specialist profiles exist under `agents/holyagent-*.toml`, and delegation works. Setup never affects already-running sessions.
 
 To target a specific profile, pass `--codex-home <absolute-path>` to both the preview and apply commands. Setup never chooses `~/.holyagent/codex` automatically, and it leaves Pi, T3 Code, Claude Code, credentials, sandbox, and approval settings untouched.
 
@@ -27,6 +27,8 @@ To target a specific profile, pass `--codex-home <absolute-path>` to both the pr
 Setup preserves your existing `AGENTS.md` and adds one marked HolyAgent section when it can do so safely. In interactive setup, you can also choose to replace the file while keeping a backup.
 
 In non-interactive runs, an unclear `AGENTS.md` conflict stops setup without writing anything. To replace a conflicting file with a backup, pass `--force` (`-f`) after previewing with `--dry-run`. If your profile has a non-empty `AGENTS.override.md`, setup always stops—even with `--force`—because that file would hide HolyAgent's instructions.
+
+**When `AGENTS.md` is a symbolic link**, as on systems where one file serves every coding agent, setup leaves the link and that file untouched. It puts HolyAgent's instructions in `developer_instructions` at the top of the profile's `config.toml` instead. Codex reads both, and because it follows the link itself, a change to the shared file reaches the next session without running setup again. If `developer_instructions` already holds text of your own, setup stops without writing anything, even with `--force`: move that text to the shared file first. A `developer_instructions` set in a project's `.codex/config.toml` or on the command line takes the place of HolyAgent's for those sessions.
 
 Existing delegation settings stay as you set them unless you opt to repair (or pass `--force` for) two older disable keys written by earlier HolyAgent versions.
 
@@ -55,7 +57,7 @@ holyagent settings set codex.enable false             # remove recorded files
 
 This acts on `CODEX_HOME` (or `~/.codex`) and removes unchanged files that setup wrote: `AGENTS.md` (or just HolyAgent's marked section), `agents/holyagent-*.toml`, the root-only catalog, `holyagent/marketplace/**`, and the setup receipt. Any file you edited stays, with a `~` notice naming it.
 
-Because setup does not record edits to `config.toml`, the `HOLYAGENT_HOST` entry, the `holyagent-local` marketplace, the plugin, and its cache stay until you:
+If `AGENTS.md` is a link, HolyAgent's `developer_instructions` line leaves `config.toml` too. Setup does not record its other edits to `config.toml`, so the `HOLYAGENT_HOST` entry, the `holyagent-local` marketplace, the plugin, and its cache stay until you:
 
 1. Remove the HolyAgent plugin and `holyagent-local` marketplace with Codex's plugin commands.
 2. Run `holyagent settings set codex.enable false` once more so the remaining marketplace files are cleaned up.

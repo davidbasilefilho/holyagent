@@ -1,11 +1,11 @@
-import { mkdir, readdir, rm } from "node:fs/promises"
+import { mkdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Clock, Effect, Random, Schema } from "effect"
 
 import type { Env } from "../config/environment.ts"
 import { userConfigFile } from "../config/user-file.ts"
-import { commitFile, encodeJson, hasCode, io, readJson } from "./files.ts"
+import { commitFile, encodeJson, io, readJsonFiles, removeFile } from "./files.ts"
 
 // What only this machine needs to know, such as the folder a piece of work keeps its builds in. The
 // records of the work travel and may be public, so they name no local path; these notes stay in the
@@ -34,22 +34,9 @@ export const notesFolder = (env: Env): string => join(dirname(userConfigFile(env
 
 /** Every note of the machine, the oldest first. */
 export const readNotes = (env: Env) =>
-  Effect.gen(function* () {
-    const folder = notesFolder(env)
-    const names = yield* io(folder, () => readdir(folder)).pipe(
-      Effect.catchIf(
-        (error) => hasCode(error.cause, "ENOENT"),
-        () => Effect.succeed([]),
-      ),
-    )
-    const notes = yield* Effect.forEach(
-      names.filter((name) => NOTE_FILE.test(name)),
-      (name) => readJson(Note, join(folder, name)),
-    )
-    return notes
-      .filter((note) => note !== undefined)
-      .toSorted((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
-  })
+  readJsonFiles(Note, notesFolder(env), NOTE_FILE).pipe(
+    Effect.map((notes) => notes.toSorted((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))),
+  )
 
 /** Writes a note and returns it with its id and time. */
 export const addNote = (env: Env, note: Omit<Note, "id" | "at">) =>
@@ -67,14 +54,7 @@ export const addNote = (env: Env, note: Omit<Note, "id" | "at">) =>
   })
 
 /** Removes the note `id`; false when there is none. */
-export const removeNote = (env: Env, id: string) => {
-  const path = join(notesFolder(env), `${id}.json`)
-  if (!NOTE_FILE.test(`${id}.json`)) return Effect.succeed(false)
-  return io(path, () => rm(path)).pipe(
-    Effect.as(true),
-    Effect.catchIf(
-      (error) => hasCode(error.cause, "ENOENT"),
-      () => Effect.succeed(false),
-    ),
-  )
-}
+export const removeNote = (env: Env, id: string) =>
+  NOTE_FILE.test(`${id}.json`)
+    ? removeFile(join(notesFolder(env), `${id}.json`))
+    : Effect.succeed(false)

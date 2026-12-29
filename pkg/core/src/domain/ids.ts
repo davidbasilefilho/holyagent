@@ -23,7 +23,7 @@ export const PullId = identifier("pull")
 export const AgentId = Schema.String.check(Schema.isPattern(/\S/))
 
 /** A kind of record that has a generated id. */
-export type IdKind = "intent" | "assignment" | "branch" | "pull"
+export type IdKind = "intent" | "assignment" | "branch" | "pull" | "aim"
 
 /**
  * A new id: the kind, the creation time as 9 base36 digits and 4 random base36 digits, as in

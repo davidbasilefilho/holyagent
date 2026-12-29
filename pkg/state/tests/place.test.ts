@@ -137,45 +137,51 @@ const below = async (folder: string) => {
 /** The branches of a repository with every commit and what it changed. */
 const history = async (folder: string) => {
   const names = (await git(folder, "for-each-ref", "--format=%(refname) %(upstream)")).text()
-  const logs: Record<string, string> = {}
-  for (const row of names.trim().split("\n")) {
-    const [name = ""] = row.split(" ")
-    const log = await git(
-      folder,
-      "log",
-      "--first-parent",
-      "-m",
-      "--format=%an %ae %cn %s",
-      "--name-status",
-      name,
-    )
-    logs[row] = log.text()
-  }
-  return logs
+  const logs = await Promise.all(
+    names
+      .trim()
+      .split("\n")
+      .map(async (row) => {
+        const [name = ""] = row.split(" ")
+        const log = await git(
+          folder,
+          "log",
+          "--first-parent",
+          "-m",
+          "--format=%an %ae %cn %s",
+          "--name-status",
+          name,
+        )
+        return [row, log.text()] as const
+      }),
+  )
+  return Object.fromEntries(logs)
+}
+
+const cloneSeen = async (name: string) => {
+  // Alone, since a status may write the index again.
+  const status = (await git(name, "status", "--porcelain")).text()
+  const kept = existsSync(join(world, name, ".git/holyagent"))
+  const [files, own, excluded, config, log] = await Promise.all([
+    below(name),
+    kept ? below(`${name}/.git/holyagent`) : {},
+    readFile(join(world, name, ".git/info/exclude"), "utf8"),
+    readFile(join(world, name, ".git/config"), "utf8"),
+    history(name),
+  ])
+  return { files, kept: own, excluded, config, history: log, status }
 }
 
 const seen = async () => {
-  const clones: Record<string, Input> = {}
-  for (const name of ["a", "b", "lone"]) {
-    clones[name] = {
-      files: await below(name),
-      kept: (await Bun.file(join(world, name, ".git/holyagent"))
-        .stat()
-        .catch(() => undefined))
-        ? await below(`${name}/.git/holyagent`)
-        : {},
-      excluded: await readFile(join(world, name, ".git/info/exclude"), "utf8"),
-      config: await readFile(join(world, name, ".git/config"), "utf8"),
-      history: await history(name),
-      status: (await git(name, "status", "--porcelain")).text(),
-    }
-  }
-  return {
-    ...clones,
-    origin: await history("origin.git"),
-    home: await below("home"),
-    plain: await below("plain"),
-  }
+  const [a, b, lone, origin, home, elsewhere] = await Promise.all([
+    cloneSeen("a"),
+    cloneSeen("b"),
+    cloneSeen("lone"),
+    history("origin.git"),
+    below("home"),
+    below("plain"),
+  ])
+  return { a, b, lone, origin, home, plain: elsewhere }
 }
 
 /** Does the steps in a new world and gives the answers and what they left. */
@@ -197,13 +203,14 @@ const play = async (sideOf: (index: number) => Side, steps: ReadonlyArray<Step>)
     } else {
       const input = rest[0] ?? {}
       const side = sideOf(index)
-      const before = await seen()
+      // Only Blood hands over, and looking at the whole world costs more than most steps.
+      const before = side === "Blood" ? await seen() : undefined
       let answer = await act(side, folder, name, input)
       // JavaScript goes on with what the other shape that it takes would need.
       answer = answer.replace(/; Expected no excess property at .*$/s, "")
       if (answer.startsWith("hand-over ")) {
         // What is left to JavaScript is as it was, so that JavaScript does all of it.
-        expect(await seen()).toEqual(before)
+        expect<unknown>(await seen()).toEqual(before)
         handed.push(`${index} ${name}`)
         answer = await act("JavaScript", folder, name, input)
       }

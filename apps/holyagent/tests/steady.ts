@@ -16,7 +16,7 @@ export const filesIn = async (folder: string): Promise<Record<string, string>> =
 }
 
 /** The ids of records in a text. */
-export const ID = /\b(?:intent|assignment|note)-([0-9a-z]{9}-[0-9a-z]{4}|[0-9a-z]{4,8})\b/g
+export const ID = /\b(?:intent|assignment|note|aim)-([0-9a-z]{9}-[0-9a-z]{4}|[0-9a-z]{4,8})\b/g
 
 /** Puts equal names in place of what is another at each run: ids, times and hashes. */
 export const steady = (value: unknown, ids: ReadonlyArray<string>) => {

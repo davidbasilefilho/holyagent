@@ -5,7 +5,7 @@
   "pkg/integrations/claude/src/setup-skill.md": "2d509795d1087259",
   "pkg/runtime/AGENTS.md": "98fc806dec1b5627",
   "pkg/runtime/src/instructions/shared/reviewing.md": "e1ae53ac4ef7f54d",
-  "pkg/runtime/src/instructions/shared/root.md": "8f172e57aca57c4d",
+  "pkg/runtime/src/instructions/shared/root.md": "ec820b94e2f563dd",
   "pkg/runtime/src/instructions/shared/skills/3d-design/SKILL.md": "eb5dd4c119309a05",
   "pkg/runtime/src/instructions/shared/skills/catch-up/SKILL.md": "50f9e136444c0de4",
   "pkg/runtime/src/instructions/shared/skills/commits-and-pull-requests/SKILL.md": "937e5ff1cbff1343",
@@ -17,7 +17,7 @@
   "pkg/runtime/src/instructions/shared/skills/hillclimb/references/saved-hillclimbs.md": "1c95f109bd3aa67f",
   "pkg/runtime/src/instructions/shared/skills/instruction-writing/SKILL.md": "d81739d140dc875b",
   "pkg/runtime/src/instructions/shared/skills/project-records/SKILL.md": "120f3e50dcb6c70a",
-  "pkg/runtime/src/instructions/shared/skills/running-specialists/SKILL.md": "9e800b13ed06b6d2",
+  "pkg/runtime/src/instructions/shared/skills/running-specialists/SKILL.md": "dad7ec46ee4774c5",
   "pkg/runtime/src/instructions/shared/skills/running-specialists/references/council.md": "848ece02576807c4",
   "pkg/runtime/src/instructions/shared/skills/t3code-design/SKILL.md": "e3f559bc53a217d1",
   "pkg/runtime/src/instructions/shared/skills/tui-design/SKILL.md": "94024978c5f2cf5e",
@@ -25,5 +25,5 @@
   "pkg/runtime/src/instructions/shared/specialist.md": "71c856caf4a02df6",
   "pkg/runtime/src/instructions/t3-code.md": "7e8bf2fb2ca5a878",
   "pkg/runtime/src/setup/agy/setup-skill.md": "5f22e9c66bc3c370",
-  "pkg/runtime/src/setup/codex/setup-skill.md": "751ad1362234478c"
+  "pkg/runtime/src/setup/codex/setup-skill.md": "51911fa46b4eded0"
 }

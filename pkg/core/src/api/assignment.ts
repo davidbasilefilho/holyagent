@@ -6,6 +6,7 @@ import { Clock, Data, Effect, Schema } from "effect"
 
 import { loadConfig, loadConfigWithSource } from "../config/load.ts"
 import { accept as acceptDomain, type AcceptanceInput } from "../domain/acceptance.ts"
+import { aimFor } from "../domain/aim.ts"
 import {
   type Assignment,
   AssignmentDraft,
@@ -532,8 +533,14 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                       },
                     }
               if (asked !== undefined) yield* keepAskedWorkTree(directory, id, workTree)
+              const aim = aimFor(project.assignments, assignment)
+              const aimed =
+                aim === undefined ? assignment : { ...assignment, objective: aim.objective }
               const attempt = yield* dispatchDomain(
-                project,
+                {
+                  ...project,
+                  assignments: project.assignments.map((row) => (row.id === id ? aimed : row)),
+                },
                 id,
                 at,
                 { ...execution, host: launchHost },
@@ -547,6 +554,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   "id" in request ? Effect.fail(over) : Effect.succeed({ over }),
                 ),
               )
+              // It is kept without the aim, which its start takes from what is finished by then.
               if ("over" in attempt) return { over: attempt.over, assignments: [assignment] }
               const started = attempt.started
               const role = routeFor(assignment.roleTask)
@@ -629,6 +637,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   ...(branch === undefined ? {} : { branch }),
                   threadsOwn: known !== undefined,
                 },
+                aim: aim?.said,
                 prompt,
                 agent,
                 target: inThread

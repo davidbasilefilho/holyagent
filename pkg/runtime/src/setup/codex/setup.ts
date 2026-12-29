@@ -47,6 +47,13 @@ import {
   codexTwoCategoryMarketplaceFiles,
 } from "./assets.ts"
 import {
+  CONFIG_LINE_RECEIPT,
+  configLine,
+  ownConfigLine,
+  withConfigLine,
+  withoutConfigLine,
+} from "./config-instructions.ts"
+import {
   auditableCodexQuestionConfig,
   CODEX_STARTUP_MARKETPLACE,
   codexStartupFiles,
@@ -232,6 +239,15 @@ const read = Effect.fn("codexSetupRead")(function* (home: string, entry: string)
   return yield* io(file, () => readFile(file, "utf8"))
 })
 
+// A linked AGENTS.md is never read or written through: setup keeps the link and what it leads to.
+const rootLinked = Effect.fn("codexRootInstructionsLinked")(function* (home: string) {
+  return (yield* statOptional(join(home, "AGENTS.md")))?.isSymbolicLink() === true
+})
+
+const readRoot = Effect.fn("readCodexRootInstructions")(function* (home: string) {
+  return (yield* rootLinked(home)) ? undefined : yield* read(home, "AGENTS.md")
+})
+
 const checkPluginTree = Effect.fn("checkCodexPluginTree")(function* (
   home: string,
   root: string,
@@ -326,8 +342,12 @@ const settledReceipt = Effect.fn("settleCodexSetupReceipt")(function* (
   for (const [key, next] of pending) {
     const path = key.slice(0, -pendingWrite.length)
     if (path === rootBlockReceipt) continue
-    const current = yield* read(home, path)
     const root = path === "AGENTS.md"
+    const current = root
+      ? yield* readRoot(home)
+      : path === CONFIG_LINE_RECEIPT
+        ? ownConfigLine((yield* read(home, "config.toml")) ?? "", [next])
+        : yield* read(home, path)
     const written =
       current !== undefined &&
       (digest(current) === next ||
@@ -664,6 +684,47 @@ export const planCodexHost = Effect.fn("planCodexHostAnnouncement")(function* (b
       } as const satisfies CodexHostPlan)
 })
 
+/** What setup does about the root text in `config.toml`; see {@link CONFIG_LINE_RECEIPT}. */
+type ConfigInstructionsPlan =
+  | { readonly kind: "present"; readonly line: string }
+  | { readonly kind: "write"; readonly line: string; readonly next: string }
+  /** `AGENTS.md` is no longer a link and holds the text again. */
+  | { readonly kind: "remove"; readonly next: string }
+  | { readonly kind: "none" }
+
+// `text` is the root text that belongs in config.toml, or undefined when AGENTS.md holds it. Only a
+// line that setup recorded, or one that already says the same, is replaced or removed.
+const planConfigInstructions = Effect.fn("planCodexConfigInstructions")(function* (
+  before: string,
+  text: string | undefined,
+  recorded: string | undefined,
+) {
+  const settings = yield* parseToml(before)
+  const { developer_instructions: current, ...others } = settings
+  if (text === undefined) {
+    const old = ownConfigLine(before, [recorded])
+    if (old === undefined) return { kind: "none" } as const satisfies ConfigInstructionsPlan
+    const next = withoutConfigLine(before, old)
+    if (!same(yield* parseToml(next), others))
+      return yield* fail("Could not take HolyAgent's instructions out of config.toml safely.")
+    return { kind: "remove", next } as const satisfies ConfigInstructionsPlan
+  }
+  const line = configLine(text)
+  const old = ownConfigLine(before, [recorded, digest(line)])
+  if (current !== undefined && old === undefined)
+    return yield* fail(
+      "This profile's AGENTS.md is a link, which setup leaves alone, so HolyAgent's instructions go in developer_instructions of config.toml. That setting already holds other text. No files changed. Move that text to the file AGENTS.md leads to and remove the setting, or use another --codex-home.",
+    )
+  if (old === line && current === text.trimEnd())
+    return { kind: "present", line } as const satisfies ConfigInstructionsPlan
+  const next = old === undefined ? withConfigLine(before, line) : before.replace(old, () => line)
+  const parsed = yield* parseToml(next)
+  const { developer_instructions: written, ...kept } = parsed
+  if (written !== text.trimEnd() || !same(kept, others))
+    return yield* fail("Could not add HolyAgent's instructions to config.toml safely.")
+  return { kind: "write", line, next } as const satisfies ConfigInstructionsPlan
+})
+
 const lockedText = (path: string) =>
   `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`
 
@@ -854,7 +915,9 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   if (config === undefined) return yield* fail("Missing bundled Codex startup configuration")
   const beforeConfig = yield* read(home, "config.toml")
   const beforeOverride = yield* read(home, "AGENTS.override.md")
-  if (beforeOverride?.trim())
+  const linked = yield* rootLinked(home)
+  // With a link the instructions are in config.toml, which an override does not hide.
+  if (beforeOverride?.trim() && !linked)
     return yield* fail(
       "This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.",
     )
@@ -920,7 +983,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     link.kind === "keep" &&
     plugin.enabled === true
   ) {
-    const existingGuidance = yield* read(home, "AGENTS.md")
+    const existingGuidance = yield* readRoot(home)
     if (
       existingGuidance !== undefined &&
       Object.hasOwn(receipt.files, "AGENTS.md") &&
@@ -947,8 +1010,15 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       ? ["features.multi_agent_v2.disable_native_tools = true"]
       : []),
   ]
+  const configText = linked ? desired.find(({ path }) => path === "AGENTS.md")?.content : undefined
+  const configRecord = receipt.files[CONFIG_LINE_RECEIPT]
+  const instructionsPlan = yield* planConfigInstructions(
+    beforeConfig ?? "",
+    configText,
+    configRecord,
+  )
   const assets = yield* Effect.forEach(
-    desired.filter(({ path }) => path !== "config.toml"),
+    desired.filter(({ path }) => path !== "config.toml" && !(linked && path === "AGENTS.md")),
     (asset) =>
       Effect.gen(function* () {
         const before = yield* read(home, asset.path)
@@ -1078,7 +1148,11 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       null,
       2,
     )}\n`
-  const nextFiles = Object.fromEntries(claimed.flatMap(digests))
+  const lineDigest = "line" in instructionsPlan ? digest(instructionsPlan.line) : undefined
+  const nextFiles = Object.fromEntries([
+    ...claimed.flatMap(digests),
+    ...(lineDigest === undefined ? [] : [[CONFIG_LINE_RECEIPT, lineDigest] as const]),
+  ])
   // What the receipt says from the first write until every step has passed. The profiles that are
   // replaced keep their entries, since they are removed last. A file that is new has no earlier digest
   // to keep, so it goes under its own name, which an earlier version of setup can also read.
@@ -1093,6 +1167,16 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
         next,
       ]),
     ),
+    ...(lineDigest === undefined
+      ? []
+      : [
+          [
+            instructionsPlan.kind === "write"
+              ? CONFIG_LINE_RECEIPT + pendingWrite
+              : CONFIG_LINE_RECEIPT,
+            lineDigest,
+          ] as const,
+        ]),
   ])
   const cache = join("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version)
   const expectedCache = pluginAssets.map(({ path, content }) => ({
@@ -1106,6 +1190,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     JSON.stringify([
       home,
       freshProfile,
+      linked,
       version,
       beforeConfig,
       beforeOverride,
@@ -1177,6 +1262,15 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             ? "+ Codex AGENTS.md: keep user instructions and write one managed block"
             : `+ Codex asset: ${path}`,
       ),
+    ...(linked
+      ? [
+          `${instructionsPlan.kind === "write" ? "+" : "="} Codex instructions: AGENTS.md is a link, so it and the file it leads to stay as they are; HolyAgent's text is in developer_instructions of config.toml, and Codex reads both`,
+        ]
+      : instructionsPlan.kind === "remove"
+        ? [
+            "- Codex instructions: AGENTS.md is no longer a link and holds HolyAgent's text again, so developer_instructions leaves config.toml",
+          ]
+        : []),
     ...replaced.map(({ path, by, owned }) =>
       owned
         ? `- Codex ${path}: replaced by ${by}, since agents are now named by tier and kind and the brief names the role`
@@ -1305,6 +1399,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
         if (
           (yield* canonicalProfile(options.home)) !== home ||
           (freshProfile && (yield* statOptional(home)) !== undefined) ||
+          (yield* rootLinked(home)) !== linked ||
           (yield* read(home, "config.toml")) !== beforeConfig ||
           (yield* read(home, "AGENTS.override.md")) !== beforeOverride ||
           (yield* read(home, receiptFile)) !== beforeReceipt ||
@@ -1517,6 +1612,20 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           },
         ]
       : []),
+    ...(instructionsPlan.kind === "write" || instructionsPlan.kind === "remove"
+      ? [
+          {
+            label: "Codex instructions",
+            run: Effect.gen(function* () {
+              const live = yield* read(home, "config.toml")
+              if (live === undefined)
+                return yield* fail("Codex config.toml disappeared during setup.")
+              const applied = yield* planConfigInstructions(live, configText, configRecord)
+              if ("next" in applied) yield* store(home, "config.toml", live, applied.next)
+            }),
+          },
+        ]
+      : []),
     // Last, so a run that fails or stops before it keeps the profiles an earlier version launches
     // and a receipt that names every file.
     {
@@ -1651,15 +1760,16 @@ const dropOwnedFile = Effect.fn("dropOwnedCodexSetupFile")(function* (
  * user's own instructions, whose text stays. The marketplace folder and the root-only catalog stay
  * while `config.toml` still points at them, so Codex never loses a file it was told to read; the
  * receipt keeps their entries, and turning off again after the registration is gone finishes the
- * job. `config.toml` is never recorded (the Codex CLI and setup's host announcement write it), so
- * the `HOLYAGENT_HOST` entry, the marketplace and plugin registrations and Codex's plugin cache
- * stay, named in a `~` line for the user to remove. An `AGENTS.md` that setup kept as the user
- * wrote it is not in the receipt, so it stays whole; so does one that an older build's receipt
- * claims while it holds the managed markers and the receipt has no block key. The folders it
- * empties are taken only inside `holyagent/`: `agents/` is Codex's, so it stays. Honors `dryRun` by
- * writing nothing. Fails with StartupStageError when the profile or the receipt cannot be read,
- * when the receipt names an unsafe path (checked before anything is removed), or when a file
- * changes while it runs.
+ * job. In `config.toml` only the instructions of a profile with a linked `AGENTS.md` are recorded,
+ * and that line goes while it is as setup wrote it; the Codex CLI and setup's host announcement
+ * write the rest, so the `HOLYAGENT_HOST` entry, the marketplace and plugin registrations and
+ * Codex's plugin cache stay, named in a `~` line for the user to remove. An `AGENTS.md` that setup
+ * kept as the user wrote it is not in the receipt, so it stays whole; so does one that an older
+ * build's receipt claims while it holds the managed markers and the receipt has no block key. The
+ * folders it empties are taken only inside `holyagent/`: `agents/` is Codex's, so it stays. Honors
+ * `dryRun` by writing nothing. Fails with StartupStageError when the profile or the receipt cannot
+ * be read, when the receipt names an unsafe path (checked before anything is removed), or when a
+ * file changes while it runs.
  */
 export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOptions) {
   if (!isAbsolute(options.home)) return yield* fail("--codex-home must be an absolute path")
@@ -1675,7 +1785,7 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
   const notes = () => {
     if (leftInConfig.length === 0) return
     lines.push(
-      `~ Codex config.toml: setup does not record what it writes there, so these stay: ${leftInConfig.join(", ")}; remove them by hand (the Codex CLI's plugin commands list and remove the plugin and marketplace), then turn Codex off again to take the marketplace files`,
+      `~ Codex config.toml: setup does not record these entries, so they stay: ${leftInConfig.join(", ")}; remove them by hand (the Codex CLI's plugin commands list and remove the plugin and marketplace), then turn Codex off again to take the marketplace files`,
     )
   }
   const text = yield* read(home, receiptFile)
@@ -1687,12 +1797,16 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
     return { ok: true, lines }
   }
   const recordedReceipt = yield* receiptFor(text)
+  const linked = yield* rootLinked(home)
   // Every path the receipt names that setup writes is checked before the first removal: an unsafe
   // entry (a `..` piece, a symlinked folder) stops the run with the profile untouched, not halfway.
   yield* Effect.forEach(
     Object.keys(recordedReceipt.files)
       .map((key) => (key.endsWith(pendingWrite) ? key.slice(0, -pendingWrite.length) : key))
-      .filter((path) => path !== rootBlockReceipt && ownedBySetup(path)),
+      .filter(
+        (path) =>
+          path !== rootBlockReceipt && ownedBySetup(path) && !(linked && path === "AGENTS.md"),
+      ),
     (path) => inside(home, path),
     { discard: true },
   ).pipe(
@@ -1701,6 +1815,12 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
     ),
   )
   const receipt = yield* settledReceipt(home, recordedReceipt)
+  const configRecord = receipt.files[CONFIG_LINE_RECEIPT]
+  // Planned here too, since a config.toml that cannot be read must stop the run before a removal.
+  const configPlan: ConfigInstructionsPlan =
+    configRecord === undefined
+      ? { kind: "none" }
+      : yield* planConfigInstructions(config, undefined, configRecord)
   const heldBack = (path: string) =>
     path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`)
       ? config.includes(CODEX_MARKETPLACE)
@@ -1709,6 +1829,23 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
   const blockDigest = receipt.files[rootBlockReceipt]
   for (const [path, recorded] of Object.entries(receipt.files)) {
     if (path === rootBlockReceipt) continue
+    if (path === CONFIG_LINE_RECEIPT) {
+      if (configPlan.kind !== "remove") {
+        lines.push(
+          `~ ${label("config.toml")}: no developer_instructions as setup wrote it; what is there stays`,
+        )
+        continue
+      }
+      if (!options.dryRun) yield* store(home, "config.toml", config, configPlan.next, WHILE_OFF)
+      lines.push(
+        `- ${label("config.toml")}: ${outcome("removed HolyAgent's developer_instructions", "would remove HolyAgent's developer_instructions (dry run, nothing written)")}`,
+      )
+      continue
+    }
+    if (linked && path === "AGENTS.md") {
+      lines.push(`~ ${label(path)}: kept (it is a link now, which setup never writes through)`)
+      continue
+    }
     if (!ownedBySetup(path)) {
       lines.push(`~ ${label(path)}: kept (not a path setup writes; remove it by hand)`)
       continue

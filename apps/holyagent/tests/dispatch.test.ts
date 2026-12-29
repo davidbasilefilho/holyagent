@@ -122,6 +122,105 @@ test("a time aim is in the brief with the time it is read, and beside the time t
   expect(told[5]?.stdout).toContain("--minutes expects a positive whole number")
 })
 
+test("a dispatch without minutes takes its aim from finished work of the same role task", async () => {
+  const env = { ...plugin(), ...AMPLE }
+  const start = Date.parse("2026-01-02T00:00:00Z")
+  const at = (minutes: number) => new Date(start + minutes * 60_000).toISOString()
+  const ran = { model: "opus", effort: "low" }
+  const past = {
+    ".holyagent/intents/past-000000001-aaaa/intent.json": `${JSON.stringify({ id: "intent-000000001-aaaa", slug: "past", objective: "Past", requirements: [], revision: 1, state: "Closed", closeReason: "done", createdAt: at(0) }, null, 2)}\n`,
+  }
+  /** One of an Intent that is closed, which began `day` days in. */
+  const done = (
+    day: number,
+    took: number,
+    { roleTask = "Explorer.trace", ...more }: Readonly<Record<string, unknown>> = {},
+  ) => {
+    const id = `assignment-00000000${day.toString(36)}-aaaa`
+    const row = {
+      id,
+      intentId: "intent-000000001-aaaa",
+      intentRevision: 1,
+      roleTask,
+      slug: "x",
+      objective: "x",
+      state: "Succeeded",
+      scope: [],
+      constraints: [],
+      criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
+      evidence: [],
+      ownershipPaths: [],
+      dependencies: [],
+      independentFrom: [],
+      specialist: { ...ran, startedAt: at(day * 1440), finishedAt: at(day * 1440 + took) },
+      result: "done",
+      createdAt: at(day * 1440),
+      ...more,
+    }
+    return {
+      [`.holyagent/intents/past-000000001-aaaa/assignments/${String(roleTask).toLowerCase().replace(".", "-")}-x-${id.slice(11)}.json`]: `${JSON.stringify(row, null, 2)}\n`,
+    }
+  }
+  const dispatch = (role: string, more = "") => `assignment dispatch ${draft(role, more)}`
+  const direct = { specialist: { ...ran, direct: true, startedAt: at(0), finishedAt: at(1) } }
+  const { told } = await both(
+    [
+      { ...FIRST, files: setUp() },
+      call(dispatch("Explorer.trace"), {
+        env,
+        files: {
+          ...past,
+          ...done(1, 10),
+          ...done(2, 12),
+          ...done(3, 900),
+          ...done(4, 3),
+          ...done(5, 1, { state: "Failed" }),
+          ...done(6, 1, direct),
+        },
+      }),
+      call(dispatch("Explorer.trace"), { env, as: "one", files: done(7, 11.2) }),
+      call("assignment brief $one"),
+      call(dispatch("Explorer.map"), { env }),
+      call(dispatch("Explorer.trace", "--minutes 3"), { env }),
+      call(`assignment create ${draft("Explorer.trace")}`, { as: "two" }),
+      call("assignment dispatch --id $two", { env }),
+      // Only the last 20 count.
+      call(dispatch("Explorer.trace"), {
+        env,
+        files: Object.assign({}, ...Array.from({ length: 20 }, (_, i) => done(8 + i, 40))),
+      }),
+      // A writer the machine has no room for is kept without the aim, which its start takes anew.
+      call(dispatch("Worker.operations"), { env }),
+      call(dispatch("Worker.debugging"), {
+        env: { ...env, HOLYAGENT_WRITER_BUDGET: "1" },
+        files: Object.assign(
+          {},
+          ...Array.from({ length: 5 }, (_, i) =>
+            done(28 + i, 0.1, { roleTask: "Worker.debugging", ownershipPaths: ["src"] }),
+          ),
+        ),
+        as: "three",
+      }),
+      call("assignment show $three --full"),
+      call("assignment dispatch --id $three", { env }),
+    ],
+    "local",
+  )
+  expect(told[1]?.stdout).not.toContain("aim:")
+  expect(told[2]?.stdout).toContain(
+    'aim: "14 min, as the last 5 finished Explorer.trace took about 11 min"',
+  )
+  expect(told[3]?.stdout).toContain("Time aim: about 14 minutes.")
+  expect(told[4]?.stdout).not.toContain("aim:")
+  expect(told[5]?.stdout).toContain("3 min, as the Assignment says")
+  expect(told[7]?.stdout).toContain("14 min, as the last 5")
+  expect(told[8]?.stdout).toContain("50 min, as the last 20")
+  expect(told[11]?.stdout).not.toContain("Time aim")
+  expect(told[12]?.stdout).toContain(
+    "1 min, as the last 5 finished Worker.debugging took about 1 min",
+  )
+})
+
 test("the report that a thread of agy left in its transcript", async () => {
   const env = { ...plugin(), ...AMPLE, ...THREAD }
   const at = new Date(Date.now() + 60_000).toISOString()

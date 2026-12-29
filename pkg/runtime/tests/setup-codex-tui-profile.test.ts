@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
-import { mkdir, readdir, realpath, writeFile } from "node:fs/promises"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { mkdir, readdir, readlink, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join, relative } from "node:path"
 
 import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
@@ -300,6 +300,105 @@ test("a fresh profile sets HOLYAGENT_HOST for the commands Codex runs, and a sec
   expect(second.stdout).toContain("HOLYAGENT_HOST=codex is already set")
   expect(await Bun.file(config).text()).toBe(written)
 }, 40_000)
+
+describe("a profile whose AGENTS.md is a link", () => {
+  const args = ["setup", "codex", "--non-interactive", "--skip-ctx7"]
+  const shared = () => join(fixture.directory, "shared", "AGENTS.md")
+  const link = () => join(nativeHome(), "AGENTS.md")
+  const config = () => join(nativeHome(), "config.toml")
+  const receipt = () => join(nativeHome(), "holyagent", "setup-v1.json")
+  const lineKey = "config.toml#developer-instructions"
+  const text = () => Bun.file(config()).text()
+  const instructions = async () =>
+    (Bun.TOML.parse(await text()) as Record<string, unknown>).developer_instructions
+  const linkedProfile = async (before: string) => {
+    await Bun.write(shared(), marker)
+    await Bun.write(config(), before)
+    await symlink(shared(), link())
+  }
+  const untouched = async () => {
+    expect(await readlink(link())).toBe(shared())
+    expect(await Bun.file(shared()).text()).toBe(marker)
+    expect(await readdir(dirname(shared()))).toEqual(["AGENTS.md"])
+    expect(await Bun.file(join(nativeHome(), "AGENTS.override.md")).exists()).toBe(false)
+  }
+  const ok = async (...command: string[]) => {
+    const output = await child(command)
+    expect(output.code, output.stdout + output.stderr).toBe(0)
+    await untouched()
+    return output.stdout
+  }
+
+  test("setup, a second setup, an update and turning Codex off leave the link and the shared file", async () => {
+    await linkedProfile(originalConfig)
+    expect(await ok(...args, "--dry-run")).toContain("AGENTS.md is a link")
+    expect(await text()).toBe(originalConfig)
+
+    await ok(...args)
+    expect(await instructions()).toBe(CODEX_ROOT_TEXT.trimEnd())
+    const written = await text()
+    expect(written).toContain(originalConfig)
+    await ok(...args)
+    expect(await text()).toBe(written)
+
+    // The text of an earlier version, as its setup recorded it.
+    const old = 'developer_instructions = "earlier text"'
+    await Bun.write(config(), written.replace(/^developer_instructions = .*$/m, old))
+    const record = (await Bun.file(receipt()).json()) as { files: Record<string, string> }
+    record.files[lineKey] = Bun.CryptoHasher.hash("sha256", old, "hex")
+    await Bun.write(receipt(), JSON.stringify(record))
+    await ok(...args)
+    expect(await text()).toBe(written)
+
+    // The settings command looks for the repository it runs in.
+    env["PATH"] = [env["PATH"], dirname(Bun.which("git") ?? "")].join(delimiter)
+    const off = ["settings", "set", "codex.enable", "false"]
+    await ok(...off, "--dry-run")
+    expect(await text()).toBe(written)
+    expect(await ok(...off)).toContain("removed HolyAgent's developer_instructions")
+    expect((await text()).startsWith(originalConfig)).toBe(true)
+    expect(await instructions()).toBeUndefined()
+  }, 60_000)
+
+  test("instructions of the person's own in config.toml stop setup with nothing written", async () => {
+    const own = 'developer_instructions = "mine"\n'
+    await linkedProfile(own)
+    const refused = await child([...args, "--force"])
+    expect(refused.code).toBe(1)
+    expect(refused.stdout + refused.stderr).toContain("already holds other text")
+    expect(await text()).toBe(own)
+    expect(await Bun.file(receipt()).exists()).toBe(false)
+    await untouched()
+  }, 25_000)
+
+  test("a failed plugin check leaves a receipt that a rerun and turning Codex off can use", async () => {
+    await linkedProfile(originalConfig)
+    env["HOLYAGENT_FIXTURE_CODEX_LIST_FAIL"] = "1"
+    expect((await child(args)).code).toBe(1)
+    await untouched()
+    expect(await instructions()).toBeUndefined()
+    delete env["HOLYAGENT_FIXTURE_CODEX_LIST_FAIL"]
+    await ok(...args)
+    expect(await instructions()).toBe(CODEX_ROOT_TEXT.trimEnd())
+  }, 40_000)
+
+  test("the text moves between config.toml and AGENTS.md when the link comes or goes", async () => {
+    await linkedProfile(originalConfig)
+    await ok(...args)
+    await rm(link())
+    expect((await child(args)).code).toBe(0)
+    expect(await instructions()).toBeUndefined()
+    expect(await Bun.file(link()).text()).toContain(CODEX_ROOT_TEXT.trimEnd())
+
+    await rm(link())
+    await symlink(shared(), link())
+    await ok(...args)
+    expect(await instructions()).toBe(CODEX_ROOT_TEXT.trimEnd())
+    const files = ((await Bun.file(receipt()).json()) as { files: Record<string, string> }).files
+    expect(Object.keys(files)).toContain(lineKey)
+    expect(Object.keys(files)).not.toContain("AGENTS.md")
+  }, 60_000)
+})
 
 const initLegacy = async () => {
   const args = ["setup", "codex", "--non-interactive", "--skip-ctx7"]
