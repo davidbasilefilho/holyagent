@@ -1,0 +1,285 @@
+/// The settings of Claude Code: what setup writes into them, and what it takes back.
+namespace setup
+
+/// When setup writes a key.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+priv enum When {
+    Always,
+    /// Everywhere, but the person chooses the value.
+    Lifetime,
+    /// For who drops Claude Code's own instructions about git.
+    Git,
+    /// For who said how long to keep the history, and never for a whole project.
+    History,
+    /// For a whole project only when somebody said so.
+    Compaction,
+    /// Never for a whole project.
+    Personal,
+}
+
+@derive(std.Json)
+priv struct ClaudeKey {
+    path: Vec<str>
+    value: std.json.Value
+    /// Setup sets it again over whatever the file has.
+    forced: bool
+    /// A value that setup wrote and nobody changed gives way to a newer one.
+    renewed: bool
+    when: When
+}
+
+/// The settings of the person, those a project shares, and those of the person in a project.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum ClaudeScope { User, Project, Local }
+
+/// What a setup of Claude Code was asked for.
+pub struct ClaudeSetup {
+    pub scope: ClaudeScope
+    /// How long Claude Code may keep what it reads for a specialist.
+    pub lifetime: str
+    pub git: Option<Choice>
+    pub compaction: Option<Choice>
+    pub history_days: Option<u64>
+    /// The effort that a model has stays.
+    pub keeps_effort: bool
+    /// Nothing is written, and the report says what would be.
+    pub is_dry: bool
+}
+
+/// The file of settings changed and the record of it did not: a later undo does not know what this run added.
+pub struct NotRecorded { pub path: str }
+
+/// The lifetime that setup writes unasked.
+pub fn usual_lifetime() -> str { LIFETIME.clone() }
+
+pub fn is_lifetime(word: str) -> bool { LIFETIMES.any { it => it == word } }
+
+priv fn claude_keys() -> Vec<ClaudeKey> fails { NotHere } { std.json.decode<Vec<ClaudeKey>>(CLAUDE_KEYS) ?? fail NotHere {} }
+
+priv fn plain_value(value: std.json.Value) -> toon.Value fails { NotHere } { toon.Value.from_json(value.encode()) ?? fail NotHere {} }
+
+/// Whether the person chose the effort of the model that `path` is about: there is an entry for it, even one without an
+/// effort.
+priv fn is_chosen_effort(value: toon.Value, path: [str]) -> bool {
+    if path.len() != 3 || path[0] != "modelSettings" || path[2] != "effortLevel" { return false }
+    let .Some(models) = at(value, path[..1]) else { return false }
+    !(models is .Object(_)) || at(value, path[..2]).is_some()
+}
+
+/// What `value` should have, given what setup added to it before.
+priv fn ClaudeSetup.defaults(it: ClaudeSetup, value: toon.Value, recorded: [Recorded]) -> Vec<Default> fails { NotHere } {
+    let is_shared = it.scope == .Project
+    let defaults: Vec<Default> = []
+    for key in claude_keys()? {
+        let is_wanted = match key.when {
+            .Always | .Lifetime => true
+            .Git => it.git == .Some(.Apply)
+            .History => it.history_days.is_some() && !is_shared
+            .Compaction => !is_shared || it.compaction == .Some(.Apply)
+            .Personal => !is_shared
+        }
+        if !is_wanted || (it.keeps_effort && is_chosen_effort(value, key.path)) { continue }
+        let wanted: toon.Value = match key.when {
+            .Lifetime => .Text(it.lifetime.clone())
+            .History => .Number((it.history_days ?? 0).to_f64())
+            _ => plain_value(key.value)?
+        }
+        let is_own = key.renewed && at(value, key.path) is .Some(current)
+            && recorded.any({ other => other.path == key.path && is_equal(other.value, current) })
+        defaults.push(Default { path: key.path.clone(), value: wanted, is_forced: key.forced || is_own })
+    }
+    defaults
+}
+
+/// What a run does to a file of settings.
+priv struct Plan { value: toon.Value, is_changed: bool, change: RecordChange, lines: Vec<str> }
+
+/// `verb` with `count` as a report sums it up.
+priv fn counted(verb: str, count: u64, is_dry: bool) -> str { "${if is_dry { verb.clone() } else if verb.ends_with("e") { "${verb}d" } else { "${verb}ed" }} $count" }
+
+priv fn summary(counts: [(str, u64)], is_dry: bool) -> str {
+    let changes = std.text.join([counted(count.0, count.1, is_dry) for count in counts if count.1 > 0], ", ")
+    if changes.is_empty() { "no changes" } else if is_dry { "dry run: would $changes, nothing written" } else { changes }
+}
+
+/// Takes the window back that an older version wrote for one model. Gives whether it is no longer setup's.
+priv fn retire(mut value: toon.Value, recorded: [Recorded], mut lines: Vec<str>) -> bool {
+    let path = [name.clone() for name in RETIRED_PATH]
+    let wanted: toon.Value = .Number(RETIRED_WINDOW.to_f64())
+    if !recorded.any({ it => it.path == path && is_equal(it.value, wanted) }) { return false }
+    let name = std.text.join(path, ".")
+    match take(mut value, path, wanted) {
+        .Removed(_) => lines.push("- $name: removed ${wanted.to_json()} (the top-level autoCompactWindow applies)")
+        .Changed(current) => lines.push("~ $name: kept ${current.to_json()} (setup added ${wanted.to_json()} earlier and no longer writes it)")
+        .Nothing | .Unrecorded(_) => {}
+    }
+    true
+}
+
+/// The lines about the answers, which say what the settings themselves do not show. `is_answered` is whether an earlier
+/// answer about the compaction is in the record, and `before` what the file had.
+priv fn ClaudeSetup.answer_lines(it: ClaudeSetup, before: toon.Value, is_answered: bool) -> Vec<str> fails { NotHere } {
+    let is_shared = it.scope == .Project
+    let lines: Vec<str> = []
+    if it.git == .Some(.Keep) {
+        lines.push(if it.is_dry { "~ includeGitInstructions: would keep Claude Code's git instructions and record the answer" }
+        else { "= includeGitInstructions: keeping Claude Code's git instructions; answer recorded" })
+    }
+    if it.compaction == .Some(.Keep) {
+        lines.push(if is_shared && it.is_dry { "~ compaction: would leave the shared project settings without it and record the answer" }
+        else if is_shared { "= compaction: not written to the shared project settings; answer recorded" }
+        else if it.is_dry { "~ compaction: would keep a larger window and record the answer" }
+        else { "= compaction: keeping a larger window than HolyAgent's; answer recorded" })
+    } else if is_shared && it.compaction.is_none() && !is_answered {
+        let keys = [key.clone() for key in claude_keys()? if key.when == .Compaction]
+        if keys.any({ key => at(before, key.path).is_none() }) {
+            let wanted: Vec<str> = []
+            for key in keys {
+                let value = plain_value(key.value)?
+                wanted.push("${std.text.join(key.path, ".")} ${if value is .Text(text) { text.clone() } else { value.to_json() }}")
+            }
+            lines.push("~ compaction: recommended ${std.text.join(wanted, " and ")}, not written to the shared project settings that every collaborator reads; answer with --compaction apply|keep")
+        }
+    }
+    if is_shared && it.history_days.is_some() {
+        lines.push("~ cleanupPeriodDays: not written to the shared project settings, where it would decide for everyone who works on the project; run setup with --scope user")
+    }
+    lines
+}
+
+priv fn ClaudeSetup.plan(it: ClaudeSetup, before: toon.Value, records: Records, file: str) -> Plan fails { NotHere } {
+    let recorded = records.keys(file)?
+    let value = before.clone()
+    let retired: Vec<str> = []
+    let forgotten: Vec<Vec<str>> = []
+    if retire(mut value, recorded, mut retired) { forgotten.push([name.clone() for name in RETIRED_PATH]) }
+    let removed: u64 = if is_same(value, before) { 0 } else { 1 }
+    let defaults = it.defaults(value, recorded)?
+    let entries = fill(mut value, defaults)
+    let written = [entry.path.clone() for entry in entries if entry.is_written()]
+    let added = entries.filter({ entry => entry.found is .Nothing }).len()
+    // Another lifetime than the usual one is the person's choice, which no later run may change.
+    if it.lifetime != LIFETIME { for key in claude_keys()? { if key.when == .Lifetime { forgotten.push(key.path.clone()) } } }
+    let lines = [entry.line() for entry in entries]
+    lines.append_cloned(retired)
+    lines.append_cloned(it.answer_lines(before, records.compaction(file).is_some())?)
+    lines.push(summary([("add", added), ("replace", written.len() - added), ("remove", removed)], it.is_dry))
+    Plan {
+        value
+        is_changed: written.len() + removed > 0
+        change: .Update {
+            added: [Recorded { path: key.path.clone(), value: key.value.clone() } for key in defaults if written.contains(std.text.join(key.path, "."))]
+            forgotten
+            git: it.git
+            // Everywhere but in a project that shares them, setup writes these keys unasked.
+            compaction: if it.scope == .Project || it.compaction == .Some(.Keep) { it.compaction } else { .None }
+        }
+        lines
+    }
+}
+
+/// What taking back does to a file of settings.
+priv fn undo_plan(before: toon.Value, records: Records, file: str, is_dry: bool) -> Plan fails { NotHere } {
+    let recorded = records.keys(file)?
+    let value = before.clone()
+    let removals: Vec<Removal> = []
+    for it in recorded {
+        let taken = take(mut value, it.path, it.value)
+        removals.push(Removal { path: std.text.join(it.path, "."), wanted: it.value.clone(), taken })
+    }
+    for key in claude_keys()? {
+        if key.when == .History || recorded.any({ it => it.path == key.path }) { continue }
+        let taken: Taken = if at(value, key.path) is .Some(current) { .Unrecorded(current.clone()) } else { .Nothing }
+        removals.push(Removal { path: std.text.join(key.path, "."), wanted: .Null, taken })
+    }
+    let removed = removals.filter({ it => it.taken is .Removed(_) }).len()
+    let lines = [it.line() for it in removals]
+    lines.push(summary([("remove", removed)], is_dry))
+    Plan { value, is_changed: removed > 0, change: .Clear, lines }
+}
+
+/// Reads settings of Claude Code, which are an object when the file is there.
+priv fn read_settings(file: str) -> Document needs { std.sys.Fs } fails { NotHere } {
+    let document = read_document(file)?
+    if document.value is .Some(value) && !(value is .Object(_)) { fail NotHere {} }
+    document
+}
+
+/// What a run does to settings.
+priv enum Work { Write(ClaudeSetup), Undo { is_dry: bool } }
+
+/// Changes the settings in `file`, then the record. Starts again when somebody else changed the settings meanwhile.
+priv fn Work.run(work: Work, file: str, record: str) -> Vec<str> needs { std.sys.Fs } fails { NotHere, NotRecorded } {
+    for _ in 0..ATTEMPTS {
+        let document = read_settings(file)?
+        let before = document.value ?? .Object(Map.new())
+        // A record that cannot be read ends the run before the settings change.
+        let records = read_records(record)?
+        let (plan, is_dry) = match work {
+            .Write(it) => (it.plan(before, records, file)?, it.is_dry)
+            .Undo { is_dry } => (undo_plan(before, records, file, is_dry)?, is_dry)
+        }
+        if is_dry { return plan.lines }
+        if plan.is_changed && !document.replace(plan.value)? { continue }
+        save_change(record, file, plan.change) catch {
+            NotHere {} => {
+                if plan.is_changed { fail NotRecorded { path: record.clone() } }
+                fail NotHere {}
+            }
+        }
+        return plan.lines
+    }
+    fail NotHere {}
+}
+
+/// Puts into the settings in `file` what is missing, and tells what became of each key. `record` is the file of the record.
+pub fn write_claude(it: ClaudeSetup, file: str, record: str) -> Vec<str> needs { std.sys.Fs } fails { NotHere, NotRecorded } {
+    Work.Write(it.clone()).run(file, record)?
+}
+
+/// Takes out of the settings in `file` what setup added and nobody changed.
+pub fn undo_claude(file: str, record: str, is_dry: bool) -> Vec<str> needs { std.sys.Fs } fails { NotHere, NotRecorded } {
+    Work.Undo { is_dry }.run(file, record)?
+}
+
+/// The tokens that a setting names, as a number or in digits.
+priv fn tokens(value: Option<toon.Value>) -> Option<f64> {
+    let .Some(it) = value else { return .None }
+    match it {
+        .Number(number) => if number >= 0.0 && std.f64.floor(number) == number { .Some(number) } else { .None }
+        .Text(text) => {
+            let digits = state.stripped(text)
+            if digits.is_empty() || !std.bytes.of_str(digits).all({ c => c >= '0' && c <= '9' }) { return .None }
+            (try std.num.parse_f64(digits)).ok()
+        }
+        _ => .None
+    }
+}
+
+/// What the settings in `file`, those of the person, say against the window that setup writes.
+pub fn window_note(file: str) -> Option<str> needs { std.sys.Fs } fails { NotHere } {
+    let settings = read_settings(file)?.value ?? toon.Value.Object(Map.new())
+    let reasons: Vec<str> = []
+    if at(settings, ["modelSettings"]) is .Some(.Object(models)) {
+        for (model, entry) in models.entries() {
+            if tokens(at(entry, ["autoCompactWindow"])) is .Some(window) && window > WINDOW.to_f64() {
+                reasons.push("modelSettings.$model.autoCompactWindow ${toon.Value.Number(window).to_json()}")
+            }
+        }
+    }
+    if at(settings, ["autoCompactEnabled"]) is .Some(.Bool(false)) { reasons.push("autoCompactEnabled false") }
+    let outranks = ""
+    if tokens(at(settings, ["env", WINDOW_VARIABLE])) is .Some(window) && window > WINDOW.to_f64() {
+        reasons.push("env.$WINDOW_VARIABLE ${toon.Value.Number(window).to_json()}")
+        outranks = " and remove env.$WINDOW_VARIABLE, which outranks it"
+    }
+    if reasons.is_empty() { return .None }
+    .Some("~ compaction: HolyAgent's $WINDOW-token window is overridden (${std.text.join(reasons, "; ")}); type /autocompact auto all to restore it$outranks, or answer setup with --compaction keep to keep it and stop the SessionStart notice")
+}
+
+/// Whether the person chose any of the settings of T3 Code in `file` that are not for Pi.
+pub fn Records.has_t3_choice(records: Records, file: str) -> bool fails { NotHere } {
+    records.keys(file)?.any { it => !PI_KEYS.any({ key => key == it.path[0] }) }
+}

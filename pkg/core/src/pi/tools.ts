@@ -9,6 +9,7 @@ import {
   type SettingsPatch,
   SUBAGENTS_ONLY_SPECIALISTS,
   SUBAGENTS_SETTINGS_FILE,
+  SYSTEM_SCREEN_TOOLS,
   T3_PREFIX,
   T3_VISUAL_TOOLS,
 } from "../config/capabilities.ts"
@@ -128,8 +129,10 @@ const INSPECTING: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual", "inspec
  * the computer-use tools and opencode browse's, in the headless form the browser-use server's (a
  * headless machine has no desktop to drive), and, while `pi.features.mcp` is true, T3 Code's
  * preview and render tools in both; every `mcp__` tool needs `pi.features.mcp`, the extension that
- * runs the servers. Without `screen` none of them is granted beyond what its kind gives. The root
- * takes no `screen`. The form defaults to `normal`.
+ * runs the servers. The headless agent file also serves a machine whose system gives agents a
+ * screen, so both forms list the tools of the server that system may have
+ * ({@link SYSTEM_SCREEN_TOOLS}). Without `screen` none of them is granted beyond what its kind
+ * gives. The root takes no `screen`. The form defaults to `normal`.
  *
  * A specialist's allowlist never names `todo`, `ask_user_question` or the process tools: the root
  * alone has them. Tools registered `model-only` (`ask_user_question`) stay directly callable under
@@ -193,6 +196,9 @@ export const toolArgs = (
           .flatMap((capability) => screenTools(capability, options.form ?? "normal"))
           .filter((tool) => features.mcp || !tool.startsWith("mcp__"))
       : []),
+    ...(options.screen === true && (options.form ?? "normal") !== "normal" && systemServerOn(config)
+      ? SYSTEM_SCREEN_TOOLS
+      : []),
   ]
   const unique = [...new Set(tools)]
   return build(
@@ -202,6 +208,13 @@ export const toolArgs = (
     env,
   )
 }
+
+/**
+ * Whether the MCP server of the system's own screen may serve Pi's screen specialists: Pi's MCP
+ * extension runs it, and it stands in for the browser and desktop control the config switches on.
+ */
+export const systemServerOn = ({ pi: { features } }: Config): boolean =>
+  features.mcp && (features.browserUse || features.computerUse)
 
 /**
  * Whether a tool name matches a `--tools` or `--exclude-tools` entry: an exact name, or a pattern

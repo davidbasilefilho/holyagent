@@ -30,9 +30,10 @@ import {
   homeDirectory,
   nativeEnvValue,
   nativeUserHome,
+  hasDisplay,
 } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
-import { DEFAULT_FORM_CHOICE, describeForm, type FormChoice, hasDisplay } from "./form.ts"
+import { DEFAULT_FORM_CHOICE, describeForm, type FormChoice } from "./form.ts"
 import { fileOperation } from "./json-file.ts"
 import { hasPiLauncher, probePiHost } from "./pi-host.ts"
 import { normalizePiProfilePath } from "./pi-profile.ts"

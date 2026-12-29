@@ -72,7 +72,7 @@ export const cloudPluginNote = (channel: string | undefined): string => {
 }
 
 /** The key paths of {@link cloudPluginDefaults}, whatever the channel. */
-const CLOUD_PLUGIN_PATHS: ReadonlySet<string> = new Set([
+export const CLOUD_PLUGIN_PATHS: ReadonlySet<string> = new Set([
   `extraKnownMarketplaces.${MARKETPLACE.name}`,
   `enabledPlugins.${PLUGIN_ID}`,
   `enabledPlugins.${SYNCED_PLUGIN_ID}`,
@@ -140,7 +140,7 @@ export type CacheTtl = (typeof CACHE_TTLS)[number]
 export const DEFAULT_CACHE_TTL: CacheTtl = "1h"
 
 /** Where Claude Code reads the cache lifetime of subagents. */
-const CACHE_TTL_PATH = ["subagentPromptCacheTtl"] as const
+export const CACHE_TTL_PATH = ["subagentPromptCacheTtl"] as const
 
 /**
  * HolyAgent's default compaction window in tokens, written as the top-level `autoCompactWindow`.
@@ -152,7 +152,7 @@ export const COMPACT_WINDOW = 400000
 const COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
 
 /** The environment variable that sets Claude Code's compaction window and outranks every setting. */
-const COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+export const COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 
 /**
  * HolyAgent's default `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, the percent of the effective window at
@@ -395,7 +395,7 @@ const describe = ({ path, status, value, wanted, previous }: Entry): string => {
  * writes it (the top-level {@link COMPACT_WINDOW} replaces it) and takes back the value it recorded
  * adding (docs/reference/decisions.md, "HolyAgent sets the compaction window").
  */
-const RETIRED_WINDOW = {
+export const RETIRED_WINDOW = {
   path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
   value: 450000,
 } as const satisfies Default

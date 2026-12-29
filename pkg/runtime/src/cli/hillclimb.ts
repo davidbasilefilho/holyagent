@@ -2,7 +2,7 @@ import type { Context } from "@holyagent/core"
 import * as hillclimb from "@holyagent/core/api/hillclimb.ts"
 import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
 import type { AgentHost } from "@holyagent/core/domain/host.ts"
-import { detectForm } from "@holyagent/core/setup/form.ts"
+import { screenExecution } from "@holyagent/core/setup/form.ts"
 import { Effect } from "effect"
 
 import { saveWithNotice } from "../native/hillclimb.ts"
@@ -21,7 +21,11 @@ const contextOf = (call: Call) =>
       env: call.env,
       host,
       authorize: () => true,
-      execution: { ...DEFAULT_CONFIG, host, screenForm: detectForm(call.env).form },
+      execution: {
+        ...DEFAULT_CONFIG,
+        host,
+        ...(host === "pi" ? screenExecution(call.env, call.cwd) : {}),
+      },
     } satisfies Context
   })
 

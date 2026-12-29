@@ -50,8 +50,9 @@ pub fn read_document(path: str) -> Document needs { std.sys.Fs } fails { NotHere
 /// The text of a file with `value`, as `JSON.stringify` with an indent of two writes it.
 priv fn text_of(value: toon.Value) -> str fails { NotHere } { "${std.json.format_pretty(value.to_json()) ?? fail NotHere {}}\n" }
 
-/// Puts `value` in the place of what was read. False when the file has changed since, and then it stays as it is.
-pub fn Document.replace(document: Document, value: toon.Value) -> bool needs { std.sys.Fs } fails { NotHere } {
+/// Puts `value` in the place of what was read. False when the file has changed since, and then it stays as it is. The file
+/// gets the permissions `own`, or keeps those it has.
+pub fn Document.replace(document: Document, value: toon.Value, own: Option<u32> = .None) -> bool needs { std.sys.Fs } fails { NotHere } {
     if is_reordered(value) { fail NotHere {} }
     let text = text_of(value)?
     try {
@@ -60,7 +61,7 @@ pub fn Document.replace(document: Document, value: toon.Value) -> bool needs { s
             std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => document.path.clone()
             _ => ?
         }
-        let mode: Option<u32> = if (try std.sys.Fs.stat(target)).ok() is .Some(found) { .Some((found.mode & 0o777).to_u32()) } else { .None }
+        let mode: Option<u32> = if own.is_some() { own } else if (try std.sys.Fs.stat(target)).ok() is .Some(found) { .Some((found.mode & 0o777).to_u32()) } else { .None }
         let folder = std.path.parent(target) ?? "."
         std.sys.Fs.make_dir_all(folder)?
         let (pid, nonce) = std.sys.Fs.temp_seed(target)
@@ -121,3 +122,25 @@ pub fn without(value: toon.Value, path: [str]) -> toon.Value {
 
 /// Whether two values are the same to their last key, in the same order.
 pub fn is_same(a: toon.Value, b: toon.Value) -> bool { a.to_json() == b.to_json() }
+
+/// Whether two values are the same, whatever the order of their keys.
+pub fn is_equal(a: toon.Value, b: toon.Value) -> bool {
+    match a {
+        .Array(items) => {
+            let .Array(others) = b else { return false }
+            if items.len() != others.len() { return false }
+            for i in 0..items.len() { if !is_equal(items[i], others[i]) { return false } }
+            true
+        }
+        .Object(fields) => {
+            let .Object(others) = b else { return false }
+            if fields.len() != others.len() { return false }
+            for (key, inner) in fields.entries() {
+                let .Some(other) = others.get_view(key) else { return false }
+                if !is_equal(inner, other) { return false }
+            }
+            true
+        }
+        _ => is_same(a, b)
+    }
+}

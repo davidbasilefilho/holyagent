@@ -378,13 +378,30 @@ export const HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`
 
 /**
  * The form of the machine a screen specialist runs on, which picks the agent file it is launched
- * as.
+ * as: on a `system` that gives agents a screen of their own it is the headless one, which has none
+ * of the tools for the person's desktop and names the system's screen.
  */
-export type ScreenForm = "headless" | "normal"
+export type ScreenForm = "headless" | "normal" | "system"
+
+/** A screen the system gives agents. */
+export type SystemScreen =
+  | {
+      /** The tools of an MCP server in the settings of these agents. */
+      readonly kind: "server"
+      readonly name: string
+      readonly command: string
+      readonly args: ReadonlyArray<string>
+      readonly agents: ReadonlyArray<string>
+    }
+  | {
+      /** Commands in a shell. */
+      readonly kind: "command"
+      readonly command: string
+    }
 
 /** An agent name as a screen Assignment launches it, in the form of the machine. */
 export const screenAgent = (name: string, form: ScreenForm): string =>
-  `${name}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}`
+  `${name}${form === "normal" ? SCREEN_AGENT_SUFFIX : HEADLESS_SCREEN_AGENT_SUFFIX}`
 
 /** The names `name` may be launched under: itself, or both screen forms of it. */
 const formsOf = (name: string, screen: boolean | undefined): ReadonlyArray<string> =>

@@ -3,34 +3,16 @@ import { posix } from "node:path"
 
 import { Option, Schema } from "effect"
 
-import { type Env, firstNonEmpty, nativeUserHome } from "./environment.ts"
-import { hasDisplay } from "./form.ts"
+import { SYSTEM_SCREEN_SERVER } from "../config/capabilities.ts"
+import type { SystemScreen } from "../domain/route.ts"
+import { type Env, firstNonEmpty, hasDisplay, nativeUserHome } from "./environment.ts"
 import { findCommand } from "./shell.ts"
 
 // The same lookup as `pkg/machine/screen.blood`, for the places the program cannot be counted on,
 // such as the setup and doctor of an npm install. `pkg/machine/tests/both.test.ts` holds them equal.
 
-// A screen the system gives agents.
-type SystemScreen =
-  | {
-      /** The tools of an MCP server in the settings of these agents. */
-      readonly kind: "server"
-      readonly name: string
-      readonly command: string
-      readonly args: ReadonlyArray<string>
-      readonly agents: ReadonlyArray<string>
-    }
-  | {
-      /** Commands in a shell. */
-      readonly kind: "command"
-      readonly command: string
-    }
-
 /** Which screen agents can use here; one the system gives comes before the person's desktop. */
 export type Screen = SystemScreen | { readonly kind: "desktop" | "none" }
-
-// The MCP server by which a system, such as T3 OS, gives agents a screen.
-const SYSTEM_SCREEN_SERVER = "desktop"
 
 // Systems with a screen for agents whose skills do not say so yet in `agent-screen`.
 const KNOWN = [
@@ -172,8 +154,8 @@ const commandScreen = (env: Env, cwd: string): SystemScreen | undefined => {
   return known === undefined ? undefined : { kind: "command", command: known[1] }
 }
 
-// The screen the system gives agents, which needs no display in their environment.
-const systemScreen = (env: Env, cwd: string = process.cwd()): SystemScreen | undefined =>
+/** The screen the system gives agents, which needs no display in their environment. */
+export const systemScreen = (env: Env, cwd: string): SystemScreen | undefined =>
   serverScreen(env, cwd) ?? commandScreen(env, cwd)
 
 /** The screen agents can use here. It reads settings and looks for programs, and starts none. */

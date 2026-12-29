@@ -13,7 +13,7 @@ namespace state
 
 priv const SECTIONS: [str; 10] = ["name", "use when", "objective", "criteria", "additions", "checks", "levers", "frozen", "stop", "record"]
 
-priv const NO_GOALS: str = "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`"
+priv const NO_GOALS: str = "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>]'`"
 
 priv struct TextLine { number: u64, text: str }
 

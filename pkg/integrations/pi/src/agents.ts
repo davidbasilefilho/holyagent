@@ -107,16 +107,17 @@ export const piSkillList = (family: Family, kind: AgentKind): string =>
  * Three agent files for each base agent, for the package `@tintinweb/pi-subagents` loads through
  * `pi.subagents.agents` in the manifest: the agent's own, and two launched for an Assignment that
  * carries the screen capability, one for a machine with a graphical session (`<agent>-screen`) and
- * one for a headless machine (`<agent>-headless-screen`). They have the same prompt and the screen
- * tools of their form added to the agent's (a launcher grants tools only through the agent file, so
- * the Assignments without the capability keep the short tool list, and a headless specialist has no
- * computer-use or browse tool); the headless prompt adds a note that it has a headless browser and
- * no desktop. The body is the family's specialist text, then the skills its kind may need
- * ({@link piSkillList}). The tools come from the default config (see {@link agentTools}). No file
- * names a model: a tier's model is the row of `pi.routes` for the Assignment's role, which dispatch
- * prints and the root passes on each call, so one agent serves every provider. The files go to
- * `folder` of the package, `agents/` by default; the other families' copies go below `families/`
- * (see `familyAgents`), where the extension finds the prompt of the family a provider runs.
+ * one for a headless machine or one whose system gives agents a screen of its own
+ * (`<agent>-headless-screen`). They have the same prompt and the screen tools of their form added
+ * to the agent's (a launcher grants tools only through the agent file, so the Assignments without
+ * the capability keep the short tool list, and a headless specialist has no computer-use or browse
+ * tool); the headless prompt adds a note on what it has instead of the desktop. The body is the
+ * family's specialist text, then the skills its kind may need ({@link piSkillList}). The tools come
+ * from the default config (see {@link agentTools}). No file names a model: a tier's model is the
+ * row of `pi.routes` for the Assignment's role, which dispatch prints and the root passes on each
+ * call, so one agent serves every provider. The files go to `folder` of the package, `agents/` by
+ * default; the other families' copies go below `families/` (see `familyAgents`), where the
+ * extension finds the prompt of the family a provider runs.
  */
 export const agentFiles = async (
   family: Family = PI_FAMILY,

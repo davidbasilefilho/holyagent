@@ -136,10 +136,24 @@ pub fn Context.update_intent(context: Context, update: state.IntentUpdate) -> st
     context.writer()?.update_intent(update)?
 }
 
+/// What an Intent with a baseline is told beside it.
+@derive(Eq, Show, std.Json)
+pub struct GoalStep {
+    /// Whether each run gets a stretch, `on` or `off`.
+    pub stretch: str
+    /// The goals to set now.
+    @std.Json(omit_empty)
+    pub next: Option<str>
+}
+
 /// Records where the work stands before it begins.
-pub fn Context.record_baseline(context: Context, draft: state.BaselineDraft) -> state.Intent
+pub fn Context.record_baseline(context: Context, draft: state.BaselineDraft) -> (state.Intent, GoalStep)
     needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
-    context.writer()?.record_baseline(draft)?
+    let place = context.place()?
+    let intent = context.writer_at(place).record_baseline(draft)?
+    let is_on = requires_stretch(place.root)
+    let next = intent.goals_to_set(is_on).map({ move goals => "Now $goals" })
+    (intent, GoalStep { stretch: if is_on { "on" } else { "off" }, next })
 }
 
 /// Closes the Intent in use, and drops its open work when there is a reason to.

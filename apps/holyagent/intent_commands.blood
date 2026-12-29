@@ -231,7 +231,11 @@ priv fn intent_answer(context: core.Context, name: str, words: Vec<str>) -> Answ
         "resume" => context.resume_intent(core.Choice { id: read_arguments(words, Takes {}, 1)?.first() })?,
         "baseline" => {
             let it = read_arguments(words, Takes { one: ["summary", "evidence", "sha"] }, 1)?
-            context.record_baseline(state.BaselineDraft { id: it.first(), summary: it.said("summary")?, evidence: it.said("evidence")?, sha: it.value("sha") })?
+            let (intent, step) = context.record_baseline(state.BaselineDraft { id: it.first(), summary: it.said("summary")?, evidence: it.said("evidence")?, sha: it.value("sha") })?
+            let view = intent_view(intent)
+            view.stretch = .Some(step.stretch)
+            view.next = step.next
+            return .Printed(toon_of(view))
         },
         "snooze" => {
             let it = read_arguments(words, Takes { one: ["stops", "user-answer"] }, 1)?

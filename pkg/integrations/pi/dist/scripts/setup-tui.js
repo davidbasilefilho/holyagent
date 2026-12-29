@@ -1389,6 +1389,8 @@ var none2 = () => none;
 var some2 = some;
 var isNone2 = isNone;
 var isSome2 = isSome;
+var getOrElse = /* @__PURE__ */ dual(2, (self, onNone) => isNone2(self) ? onNone() : self.value);
+var fromNullishOr = (a) => a == null ? none2() : some2(a);
 
 var ServiceTypeId = "~effect/Context/Service";
 var Service = function() {
@@ -1644,6 +1646,12 @@ var serviceNotFoundError = (service) => {
   }
   return error;
 };
+var getOption = /* @__PURE__ */ dual(2, (self, service) => {
+  const value = lookup(self, service.key);
+  if (value !== notFound)
+    return some2(value);
+  return isReference(service) ? some2(getDefaultValue(service)) : none2();
+});
 var Reference = Service;
 
 var isArrayNonEmpty = (self) => self.length > 0;
@@ -2264,6 +2272,10 @@ var findError = (self) => {
 var hasDies = (self) => self.reasons.some(isDieReason);
 var causeElectDefects = (self) => hasDies(self) && hasFails(self) ? causeFromReasons(self.reasons.map((reason) => reason._tag === "Fail" && !isDone(reason.error) ? new Die(reason.error, reason.annotations) : reason)) : self;
 var findRecoverableError = (self) => hasDies(self) ? fail2(causeElectDefects(self)) : findError(self);
+var findDefect = (self) => {
+  const reason = self.reasons.find(isDieReason);
+  return reason ? succeed2(reason.defect) : fail2(self);
+};
 var hasInterrupts = (self) => self.reasons.some(isInterruptReason);
 var causeMap = /* @__PURE__ */ dual(2, (self, f) => {
   let hasFail = false;
@@ -3105,6 +3117,7 @@ var exitMapError = /* @__PURE__ */ dual(2, (self, f) => {
     return self;
   return exitFailCause(causeMap(self.cause, f));
 });
+var serviceOption = (service) => withFiber((fiber) => succeed3(getOption(fiber.context, service)));
 var catchCause = /* @__PURE__ */ dual(2, (self, f) => catchCauseUnary(self, f.length !== 1 ? (cause) => f(cause) : f));
 var catchCauseUnary = (self, f) => new OnFailureImpl(self, f);
 var OnFailureProto = /* @__PURE__ */ makePrimitiveProto({
@@ -3121,6 +3134,7 @@ var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUn
   return isFailure2(eb) ? failCause(eb.failure) : f(eb.success, cause);
 }));
 var catch_ = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findRecoverableError, (e) => f(e)));
+var catchDefect = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findDefect, f));
 var mapError = /* @__PURE__ */ dual(2, (self, f) => catchCauseUnary(self, (cause) => failCause(causeMap(cause, f))));
 var ignoreCauseLogger = (log) => log === "Unhandled" ? (...message) => withFiber((fiber) => {
   const level = fiber.getRef(UnhandledLogLevel);
@@ -3790,14 +3804,39 @@ var fail4 = exitFail;
 var void_2 = exitVoid;
 var isSuccess3 = exitIsSuccess;
 
+var TypeId5 = "~effect/Layer";
+var LayerProto = {
+  [TypeId5]: {
+    _ROut: identity,
+    _E: identity,
+    _RIn: identity
+  },
+  pipe() {
+    return pipeArguments(this, arguments);
+  }
+};
+var fromBuildUnsafe = (build) => {
+  const self = Object.create(LayerProto);
+  self.build = build;
+  return self;
+};
+var succeed5 = function() {
+  if (arguments.length === 1) {
+    return (resource) => succeedContext(make2(arguments[0], resource));
+  }
+  return succeedContext(make2(arguments[0], arguments[1]));
+};
+var succeedContext = (context) => fromBuildUnsafe(constant(succeed3(context)));
+
 var String2 = globalThis.String;
 var loneSurrogate = /[\uD800-\uDFFF]/u;
 var isWellFormed = (self) => self.isWellFormed?.() ?? !loneSurrogate.test(self);
 
 var tryPromise2 = tryPromise;
-var succeed5 = succeed3;
+var succeed6 = succeed3;
 var suspend2 = suspend;
 var sync2 = sync;
+var void_3 = void_;
 var callback2 = callback;
 var fail5 = fail3;
 var failCauseSync2 = failCauseSync;
@@ -3808,11 +3847,15 @@ var flatMap2 = flatMap;
 var andThen2 = andThen;
 var exit2 = exit;
 var map4 = map2;
+var asVoid2 = asVoid;
 var catch_2 = catch_;
 var catchCause2 = catchCause;
+var catchDefect2 = catchDefect;
 var ignore2 = ignore;
 var timeout2 = timeout;
+var timeoutOption2 = timeoutOption;
 var match4 = match3;
+var serviceOption2 = serviceOption;
 var acquireUseRelease2 = acquireUseRelease;
 var runFork2 = runFork;
 var runPromise2 = runPromise;
@@ -3827,12 +3870,12 @@ var decodeNative = (str, decodedLength, options) => {
     return;
   const NativeUint8Array = Uint8Array;
   if (typeof NativeUint8Array.fromBase64 !== "function") {
-    const Buffer = getBuffer();
-    if (Buffer === undefined)
+    const Buffer2 = getBuffer();
+    if (Buffer2 === undefined)
       return;
     const encoding = options?.alphabet ?? "base64";
     const bytes = new Uint8Array(decodedLength);
-    const buffer = Buffer.from(bytes.buffer);
+    const buffer = Buffer2.from(bytes.buffer);
     const canonical = options !== undefined && str.endsWith("=") ? str.slice(0, str.indexOf("=")) : str;
     return buffer.write(str, encoding) === decodedLength && buffer.toString(encoding) === canonical ? bytes : null;
   }
@@ -3852,13 +3895,13 @@ var getBuffer = () => {
   return typeof global.process?.versions?.node === "string" && typeof global.Buffer === "function" ? global.Buffer : undefined;
 };
 var encodeBuffer = (bytes, encoding) => {
-  const Buffer = getBuffer();
-  if (Buffer === undefined)
+  const Buffer2 = getBuffer();
+  if (Buffer2 === undefined)
     return;
   const byteLength = typedArrayByteLength.call(bytes);
   if (byteLength < 32)
     return;
-  return Buffer.from(typedArrayBuffer.call(bytes), typedArrayByteOffset.call(bytes), byteLength).toString(encoding);
+  return Buffer2.from(typedArrayBuffer.call(bytes), typedArrayByteOffset.call(bytes), byteLength).toString(encoding);
 };
 var stripCrlf = (str) => str.indexOf(`
 `) === -1 && str.indexOf("\r") === -1 ? str : str.replace(/[\n\r]/g, "");
@@ -4011,25 +4054,25 @@ var getExpected = /* @__PURE__ */ memoize((ast) => {
 });
 
 var missing = /* @__PURE__ */ Symbol.for("effect/schema/parser/missing");
-var succeed6 = succeed4;
-var missingExit = /* @__PURE__ */ succeed6(missing);
-var sameExit = /* @__PURE__ */ Object.assign(/* @__PURE__ */ succeed6(missing), {
+var succeed7 = succeed4;
+var missingExit = /* @__PURE__ */ succeed7(missing);
+var sameExit = /* @__PURE__ */ Object.assign(/* @__PURE__ */ succeed7(missing), {
   [missing]: true
 });
 var isSameExit = (result) => result[missing] === true;
 var toOption = (value) => value === missing ? none2() : some2(value);
-var fromOptionExit = (option) => option._tag === "None" ? missingExit : succeed6(option.value);
+var fromOptionExit = (option) => option._tag === "None" ? missingExit : succeed7(option.value);
 
-var TypeId5 = "~effect/SchemaIssue/Issue";
+var TypeId6 = "~effect/SchemaIssue/Issue";
 function isIssue(u) {
-  return hasProperty2(u, TypeId5) && u[TypeId5] === TypeId5;
+  return hasProperty2(u, TypeId6) && u[TypeId6] === TypeId6;
 }
 function hasInput(issue) {
   return Object.hasOwn(issue, "input");
 }
 
 class IssueNodeImpl {
-  [TypeId5] = TypeId5;
+  [TypeId6] = TypeId6;
   constructor(input, options) {
     if (options?.reportInput === true && input !== missing) {
       this.input = input;
@@ -4315,10 +4358,32 @@ function omit() {
 function Number3() {
   return transform(globalThis.Number);
 }
+function parseJson(options) {
+  return transformEffect((input, parseOptions) => try_2({
+    try: () => JSON.parse(input, options?.reviver),
+    catch: () => new InvalidValue({
+      expected: "a valid JSON string"
+    }, input, parseOptions)
+  }));
+}
+function stringifyJson(options) {
+  return transformEffect((input, parseOptions) => try_2({
+    try: () => {
+      const output = JSON.stringify(input, options?.replacer, options?.space);
+      if (output === undefined) {
+        throw new TypeError("Value cannot be represented as JSON");
+      }
+      return output;
+    },
+    catch: () => new InvalidValue({
+      expected: "a JSON-serializable value"
+    }, input, parseOptions)
+  }));
+}
 function encodeWithWellFormedString(encode) {
   return transformEffect((input, options) => typeof input === "string" && !isWellFormed(input) ? fail5(new InvalidValue({
     expected: "a well-formed Unicode string"
-  }, input, options)) : succeed5(encode(input)));
+  }, input, options)) : succeed6(encode(input)));
 }
 function encodeBase64() {
   return encodeWithWellFormedString(encode);
@@ -4329,9 +4394,17 @@ function decodeBase64() {
   }, input, options)));
 }
 
-var TypeId6 = "~effect/SchemaTransformation/Transformation";
+var ContentTypeId = /* @__PURE__ */ Symbol.for("~effect/Schema/content");
+function setContent(operation, content) {
+  Object.defineProperty(operation, ContentTypeId, {
+    value: content
+  });
+  return operation;
+}
+
+var TypeId7 = "~effect/SchemaTransformation/Transformation";
 var Transformation = class extends Class {
-  [TypeId6] = TypeId6;
+  [TypeId7] = TypeId7;
   _tag = "Transformation";
   decode;
   encode;
@@ -4345,7 +4418,7 @@ var Transformation = class extends Class {
   }
 };
 function isTransformation(u) {
-  return hasProperty2(u, TypeId6) && u[TypeId6] === TypeId6;
+  return hasProperty2(u, TypeId7) && u[TypeId7] === TypeId7;
 }
 var makeTransformation = (options) => {
   if (isTransformation(options)) {
@@ -4365,12 +4438,18 @@ function passthrough2() {
 }
 var numberFromString = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Number3(), /* @__PURE__ */ transform((n) => Object.is(n, -0) ? "-0" : globalThis.String(n)));
 var urlFromString = /* @__PURE__ */ transformEffect2({
-  decode: (s, options) => URL.canParse(s) ? succeed5(new URL(s)) : fail5(new InvalidValue({
+  decode: (s, options) => URL.canParse(s) ? succeed6(new URL(s)) : fail5(new InvalidValue({
     expected: "a valid URL string"
   }, s, options)),
-  encode: (url) => succeed5(url.href)
+  encode: (url) => succeed6(url.href)
 });
 var uint8ArrayFromBase64String = /* @__PURE__ */ new Transformation(/* @__PURE__ */ decodeBase64(), /* @__PURE__ */ encodeBase64());
+function fromJsonString(options) {
+  return new Transformation(parseJson(options ?? {}), setContent(stringifyJson(options), {
+    mediaType: "application/json",
+    preserveSchema: options?.reviver === undefined && options?.replacer === undefined
+  }));
+}
 
 function makeGuard(tag) {
   return (ast) => ast._tag === tag;
@@ -4403,10 +4482,10 @@ var Context = class {
     this.annotations = annotations;
   }
 };
-var TypeId7 = "~effect/Schema";
+var TypeId8 = "~effect/Schema";
 
 class ASTNodeImpl {
-  [TypeId7] = TypeId7;
+  [TypeId8] = TypeId8;
   annotations;
   checks;
   encoding;
@@ -4644,7 +4723,7 @@ var Arrays = class extends ASTNodeImpl {
       if (state.issues) {
         return fail5(new Composite(ast, state.issues, input, options));
       }
-      return succeed6(state.output);
+      return succeed7(state.output);
     };
     const parse = (input, options) => {
       const len = input.length;
@@ -4657,7 +4736,7 @@ var Arrays = class extends ASTNodeImpl {
         while (start < len && refinement(item = input[start]))
           output[start++] = item;
         if (start === len)
-          return succeed6(output);
+          return succeed7(output);
       }
       const state = {
         ast,
@@ -5014,7 +5093,7 @@ var Objects = class extends ASTNodeImpl {
         const terminal = stepProperty(state, property, exit);
         if (terminal)
           return terminal;
-        const done = () => succeed6(state.out);
+        const done = () => succeed7(state.out);
         const eff = parseProperties(state, properties.slice(index + 1));
         return eff ? flatMapEager2(eff, done) : done();
       });
@@ -5060,7 +5139,7 @@ var Objects = class extends ASTNodeImpl {
       } catch (error) {
         return die3(error);
       }
-      return succeed6(out);
+      return succeed7(out);
     };
   }
   recur(recur, recurParameter = recur) {
@@ -5500,7 +5579,7 @@ function parseUnionCandidates(ast, parser, candidates, input, options) {
 function resumeUnion(eff, state) {
   return flatMapEager2(eff, (_) => {
     if (state.out)
-      return isSameExit(state.out) ? succeed5(state.input) : state.out;
+      return isSameExit(state.out) ? succeed6(state.input) : state.out;
     return fail5(new AnyOf(state.ast, state.issues ?? [], state.input, state.options));
   });
 }
@@ -6073,16 +6152,16 @@ function compileTransformation(transformation) {
 function compileTransformationUnsafe(transformation) {
   if (transformation._tag === "Middleware") {
     return (result, current, options) => {
-      const transformed = isSameExit(result) ? transformation.decode(succeed6(toOption(current)), options) : transformation.decode(mapEager2(result, toOption), options);
+      const transformed = isSameExit(result) ? transformation.decode(succeed7(toOption(current)), options) : transformation.decode(mapEager2(result, toOption), options);
       return fromOptionalEffect(transformed);
     };
   }
   const getter = transformation.decode;
   switch (getter._tag) {
     case "Passthrough":
-      return (result, current) => isSameExit(result) ? succeed6(current) : result;
+      return (result, current) => isSameExit(result) ? succeed7(current) : result;
     case "Transform": {
-      const transform = (value) => value === missing ? missingExit : succeed6(getter.transform(value));
+      const transform = (value) => value === missing ? missingExit : succeed7(getter.transform(value));
       return (result, current) => flatMapTransformation(result, current, transform);
     }
     case "TransformOptional": {
@@ -6121,7 +6200,7 @@ function withDefault(ast, parser) {
     }
     return flatMapEager2(wrapEncoding(ast, input, options, result), (value) => {
       const local = parser(value, options);
-      return isSameExit(local) ? succeed6(value) : local;
+      return isSameExit(local) ? succeed7(value) : local;
     });
   };
 }
@@ -6166,7 +6245,7 @@ function compile(ast, compile, compileField, base, specialize) {
                 return fail5(new Composite(ast, issues, input, options));
               }
             }
-            return succeed5(value);
+            return succeed6(value);
           });
         }
       }
@@ -6189,7 +6268,7 @@ function compile(ast, compile, compileField, base, specialize) {
                 return fail5(new Composite(ast, issues, value, options));
               }
             }
-            return succeed5(value);
+            return succeed6(value);
           });
         }
       }
@@ -6216,7 +6295,7 @@ function compile(ast, compile, compileField, base, specialize) {
         } else {
           result = flatMapEager2(result, (value) => {
             const nextResult = next(value, options);
-            return isSameExit(nextResult) ? succeed6(value) : nextResult;
+            return isSameExit(nextResult) ? succeed7(value) : nextResult;
           });
         }
       }
@@ -6229,7 +6308,7 @@ function compile(ast, compile, compileField, base, specialize) {
     result = wrapEncoding(ast, input, options, result);
     return flatMapEager2(result, (value) => {
       const local = parseLocal(value, options);
-      return isSameExit(local) ? succeed6(value) : local;
+      return isSameExit(local) ? succeed7(value) : local;
     });
   };
 }
@@ -6310,7 +6389,7 @@ function withDecode(fastDecode, decodeEffect) {
       try {
         const value = fastDecode(input, options);
         if (value !== invalid2)
-          return value === input ? sameExit : succeed6(value);
+          return value === input ? sameExit : succeed7(value);
       } catch (error) {
         return die3(error);
       }
@@ -6351,6 +6430,9 @@ function decodeUnknownEffect(schema, options) {
   const parser = run(schema.ast);
   return withParseOptions(parser, options);
 }
+function decodeUnknownOption(schema, options) {
+  return asOption(decodeUnknownEffect(schema, options));
+}
 function withParseOptions(parse, options) {
   return options === undefined ? parse : (input, overrides) => parse(input, overrides ? {
     ...options,
@@ -6361,14 +6443,14 @@ var getValue = (value) => {
   if (value === missing) {
     return fail5(new InvalidValue);
   }
-  return succeed5(value);
+  return succeed6(value);
 };
 function run(ast) {
   return runWithCompiler(normalCompiler, ast);
 }
 function parserResult(result, input) {
   if (isSameExit(result)) {
-    return succeed5(input);
+    return succeed6(input);
   }
   if (!effectIsExit(result)) {
     return flatMapEager2(result, getValue);
@@ -6379,6 +6461,20 @@ function runWithCompiler(compiler, ast) {
   let parser;
   return (input, options) => {
     return parserResult((parser ??= compiler(ast))(input, options ?? defaultParseOptions), input);
+  };
+}
+function asExit(parser) {
+  return (input, options) => runSyncExit2(parser(input, options));
+}
+function asOption(parser) {
+  const parserExit = asExit(parser);
+  return (input, options) => {
+    const exit = parserExit(input, options);
+    if (isSuccess3(exit)) {
+      return some2(exit.value);
+    }
+    getSchemaIssueOrThrow(exit.cause, "Option adapter can only return none for schema issues");
+    return none2();
   };
 }
 function exitToOption(exit) {
@@ -6433,10 +6529,10 @@ function constructSync(entry, input, options) {
 }
 var normalCompiler = (ast) => resolve2(ast).parser;
 
-var TypeId8 = "~effect/Schema/Schema";
+var TypeId9 = "~effect/Schema/Schema";
 var RebuildOptions = /* @__PURE__ */ Symbol();
 var SchemaProto = {
-  [TypeId8]: TypeId8,
+  [TypeId9]: TypeId9,
   get make() {
     const value = make4(this);
     Object.defineProperty(this, "make", {
@@ -6502,7 +6598,7 @@ function declareConstructor() {
   };
 }
 function declare(is, annotations) {
-  return declareConstructor()([], () => (input, ast, options) => is(input) ? succeed5(input) : fail5(new InvalidType(ast, input, options)), annotations);
+  return declareConstructor()([], () => (input, ast, options) => is(input) ? succeed6(input) : fail5(new InvalidType(ast, input, options)), annotations);
 }
 class SchemaError extends (/* @__PURE__ */ TaggedError2("SchemaError")) {
   [SchemaErrorTypeId] = SchemaErrorTypeId;
@@ -6548,6 +6644,7 @@ function decodeUnknownEffect2(schema, options) {
     return fromIssueEffect(parser(input, options));
   };
 }
+var decodeUnknownOption2 = decodeUnknownOption;
 var make6 = make5;
 var optionalKey2 = /* @__PURE__ */ lambda((schema) => make6(optionalKey(schema.ast), {
   schema
@@ -6641,7 +6738,7 @@ function toIssueEffect(self) {
 }
 function withDecodingDefaultKey(defaultValue, options) {
   const fallback = mapEager2(toIssueEffect(defaultValue), some2);
-  const decode = transformOptionalEffect((input) => isSome2(input) ? succeed5(input) : fallback);
+  const decode = transformOptionalEffect((input) => isSome2(input) ? succeed6(input) : fallback);
   const encode = options?.encodingStrategy === "omit" ? omit() : passthrough();
   return (self) => optionalKey2(toEncoded2(self)).pipe(decodeTo2(self, {
     decode,
@@ -6844,7 +6941,7 @@ var RegExp2 = /* @__PURE__ */ instanceOf(globalThis.RegExp, {
         expected: "valid RegExp source and flags"
       }, e, options)
     }),
-    encode: (regExp) => succeed5({
+    encode: (regExp) => succeed6({
       source: regExp.source,
       flags: regExp.flags
     })
@@ -6861,6 +6958,12 @@ var URL2 = /* @__PURE__ */ instanceOf(globalThis.URL, {
   expected: "URL",
   toCodecJson: () => link()(URLString, urlFromString)
 });
+var JsonString = /* @__PURE__ */ String5.annotate({
+  expected: "a string that will be decoded as JSON"
+});
+function fromJsonString2(schema, options) {
+  return JsonString.pipe(decodeTo2(schema, fromJsonString(options)));
+}
 var File = /* @__PURE__ */ instanceOf(globalThis.File, {
   representation: {
     id: "effect/schema/File",
@@ -6879,7 +6982,7 @@ var File = /* @__PURE__ */ instanceOf(globalThis.File, {
       }, e.data, options)),
       onSuccess: (bytes) => {
         const buffer = new globalThis.Uint8Array(bytes);
-        return succeed5(new globalThis.File([buffer], e.name, {
+        return succeed6(new globalThis.File([buffer], e.name, {
           type: e.type,
           lastModified: e.lastModified
         }));
@@ -7121,14 +7224,14 @@ class ShipRequired extends TaggedError2("ShipRequired") {
     return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
   }
 }
-var VERSION_REFUSED = "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`.";
+var VERSION_REFUSED = "With `intents.smallVersions` on, work gets no version number here because it is published as soon as it is ready. Leave out the version number; `--ship` still accepts `future` and `whenever`.";
 
 class VersionRefused extends TaggedError2("VersionRefused") {
   get message() {
     return VERSION_REFUSED;
   }
 }
-var FINISHED_PART = "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version.";
+var FINISHED_PART = "This Intent already has a finished part, and `intents.smallVersions` publishes completed work right away. Put the new wish in an Intent of its own and publish what is finished now. Even if the person asked for it here, tell them plainly what waiting would cost before delaying what is ready. When they have heard that and still want it in this version, `--person-insists` lets it through.";
 
 class FinishedPartWaits extends TaggedError2("FinishedPartWaits") {
   get message() {
@@ -7195,10 +7298,10 @@ var caseInsensitive = (names, what, reading = () => {
   decode: transformEffect((given) => {
     const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
     if (found !== undefined)
-      return succeed5(found);
+      return succeed6(found);
     const read = reading(given);
     if (read !== undefined && "name" in read)
-      return succeed5(read.name);
+      return succeed6(read.name);
     return fail5(new InvalidValue({
       message: read?.refusal ?? `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
     }, given));
@@ -7818,13 +7921,17 @@ var nodeNeed = (minimum) => ({
   minimum,
   fix: `install Node.js ${minimum.join(".")} or newer from https://nodejs.org, which ships npx`
 });
+var SYSTEM_SCREEN_SERVER = "desktop";
+var SYSTEM_SCREEN_TOOLS = [`mcp__${SYSTEM_SCREEN_SERVER}__*`];
+var SYSTEM_SCREEN = { unavailable: "this system gives agents a screen of their own" };
 var sameForm = (packages) => ({
   headless: { packages, mcpServers: [] },
-  normal: { packages, mcpServers: [] }
+  normal: { packages, mcpServers: [] },
+  system: { packages, mcpServers: [] }
 });
 var providerServerForm = (servers, needs) => {
   const form = { packages: [], mcpServers: [], providerMcpServers: servers, needs };
-  return { headless: form, normal: form };
+  return { headless: form, normal: form, system: form };
 };
 var CAPABILITIES = [
   {
@@ -7916,6 +8023,7 @@ var CAPABILITIES = [
     needs: [{ kind: "display" }],
     forms: {
       headless: { unavailable: "it drives a graphical session and this machine has none" },
+      system: SYSTEM_SCREEN,
       normal: {
         packages: [],
         mcpServers: [CUA_DRIVER_SERVER],
@@ -7970,7 +8078,8 @@ var CAPABILITIES = [
           nodeNeed(BROWSE_MINIMUM_NODE)
         ],
         pairing: true
-      }
+      },
+      system: SYSTEM_SCREEN
     },
     tools: {
       rootExclude: [...BROWSE_TOOLS, ...BROWSER_USE_ALL_TOOLS],
@@ -8152,7 +8261,7 @@ var SYNC_INTERVALS = Array.from({ length: MINUTES_PER_DAY }, (_, index) => index
 var isSyncInterval = (value) => typeof value === "number" && syncCron(value) !== undefined;
 var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux and macOS: ${SYNC_INTERVALS.join(", ")}`;
 
-var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed5(value)));
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value)));
 var VcsSettings = Struct({
   api: optionalKey2(Boolean3),
   allowWords: optionalKey2(ArraySchema(String5)),
@@ -8161,6 +8270,7 @@ var VcsSettings = Struct({
 });
 var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false),
+  requireStretch: defaulted(Boolean3, false),
   smallVersions: defaulted(Boolean3, false)
 });
 var LeftoversSettings = Struct({
@@ -8457,6 +8567,294 @@ var summarizeResult = (result, dryRun) => {
     ...next.length > 0 ? [{ title: "Next steps", lines: next }] : []
   ];
 };
+
+import { homedir } from "os";
+var firstNonEmpty = (...values) => values.find((value) => value !== undefined && value !== "");
+var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
+var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME) ?? fallback();
+
+import { constants, realpathSync as realpathSync2 } from "fs";
+import { delimiter, dirname, isAbsolute, join, posix } from "path";
+import { fileURLToPath } from "url";
+
+var bunRuntime = () => globalThis.Bun;
+var script;
+var startedScript = () => script;
+
+import * as sync3 from "fs";
+import * as promises from "fs/promises";
+var nodeFileSystem = {
+  get chmod() {
+    return promises.chmod;
+  },
+  get lstat() {
+    return promises.lstat;
+  },
+  get mkdir() {
+    return promises.mkdir;
+  },
+  get open() {
+    return promises.open;
+  },
+  get readFile() {
+    return promises.readFile;
+  },
+  get realpath() {
+    return promises.realpath;
+  },
+  get rename() {
+    return promises.rename;
+  },
+  get rm() {
+    return promises.rm;
+  },
+  get stat() {
+    return promises.stat;
+  },
+  get writeFile() {
+    return promises.writeFile;
+  },
+  get accessSync() {
+    return sync3.accessSync;
+  },
+  get existsSync() {
+    return sync3.existsSync;
+  },
+  get readdirSync() {
+    return sync3.readdirSync;
+  },
+  get lstatSync() {
+    return sync3.lstatSync;
+  },
+  get realpathSync() {
+    return sync3.realpathSync;
+  },
+  get statSync() {
+    return sync3.statSync;
+  }
+};
+
+class FileSystem extends Service()("holyagent/host/FileSystem") {
+}
+var fileSystem = serviceOption2(FileSystem).pipe(map4(getOrElse(() => nodeFileSystem)));
+
+import { spawn as spawnChild } from "child_process";
+var killGroup = (child) => {
+  const pid = child.pid ?? 0;
+  const real = Number.isInteger(pid) && pid > 1;
+  const alone = try_2(() => child.kill("SIGKILL")).pipe(ignore2);
+  return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
+};
+var spawn = (program, args, options) => callback2((resume) => {
+  const child = spawnChild(program, args, {
+    cwd: options.cwd,
+    env: options.env,
+    detached: true,
+    stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"]
+  });
+  if (child.pid !== undefined)
+    options.onStart?.(child.pid);
+  const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY;
+  let truncated = false;
+  const keep = (chunks) => {
+    let kept = 0;
+    return (chunk) => {
+      const room = limit - kept;
+      if (chunk.length > room)
+        truncated = true;
+      if (room <= 0)
+        return;
+      const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
+      kept += part.length;
+      chunks.push(part);
+    };
+  };
+  const stdout = [];
+  const stderr = [];
+  child.stdout?.on("data", keep(stdout));
+  child.stderr?.on("data", keep(stderr));
+  child.stdin?.on("error", () => {});
+  child.once("error", (cause) => resume(die3(cause)));
+  child.once(options.discard === true ? "exit" : "close", (code, signal) => resume(succeed6({
+    code: code ?? -1,
+    ...signal === null ? {} : { signal },
+    stdout: Buffer.concat(stdout),
+    stderr: Buffer.concat(stderr).toString("utf8"),
+    ...truncated ? { truncated: true } : {}
+  })));
+  child.stdin?.end(options.stdin);
+  return suspend2(() => {
+    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
+      return void_3;
+    const killed = killGroup(child);
+    const exited = callback2((done) => {
+      const finish = () => done(void_3);
+      child.once("exit", finish);
+      if (child.exitCode !== null || child.signalCode !== null)
+        finish();
+      return sync2(() => {
+        child.removeListener("exit", finish);
+      });
+    });
+    return killed.pipe(andThen2(exited), timeoutOption2(2000), asVoid2);
+  });
+});
+
+var whichInDirectory = (fs, command, directory) => {
+  const candidate = join(directory || ".", command);
+  try {
+    fs.accessSync(candidate, constants.X_OK);
+    if (fs.statSync(candidate).isFile())
+      return candidate;
+  } catch {}
+  return null;
+};
+var whichWith = (fs, command, options) => {
+  for (const directory of options.PATH.split(delimiter)) {
+    const found = whichInDirectory(fs, command, directory);
+    if (found !== null)
+      return found;
+  }
+  return null;
+};
+var which = (command, options) => whichWith(nodeFileSystem, command, options);
+var pathWithBunBin = (env, options) => {
+  const root = options.bunInstall ? options.bunInstall : join(options.home, ".bun");
+  const bunBin = join(root, "bin");
+  return { key: "PATH", value: `${env.PATH ?? ""}${delimiter}${bunBin}`, bunBin };
+};
+var shellRunEnvironment = (env, child, path, searchPath) => ({ ...definedEnv({ ...env, ...child }), [path.key]: searchPath ?? path.value });
+var isInside = (parent, path) => {
+  const relative = posix.relative(parent, path);
+  return relative === "" || relative !== ".." && !relative.startsWith(`..${posix.sep}`) && !posix.isAbsolute(relative);
+};
+var checkoutAncestors = (cwd, fs) => {
+  const roots = [];
+  for (let dir = cwd;; dir = posix.dirname(dir)) {
+    try {
+      const path = posix.join(dir, ".git");
+      const marker = fs.lstatSync(path);
+      if (marker.isDirectory()) {
+        const head = fs.lstatSync(posix.join(path, "HEAD"));
+        if (head.isFile() || head.isSymbolicLink())
+          roots.push(dir);
+      } else if (marker.isFile() && marker.size > 0 || marker.isSymbolicLink()) {
+        roots.push(dir);
+      }
+    } catch (error) {
+      if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
+        throw error;
+    }
+    if (posix.dirname(dir) === dir)
+      return roots;
+  }
+};
+var isOutsideToolCheckouts = (paths) => {
+  try {
+    return paths.every((path) => checkoutAncestors(posix.dirname(path), nodeFileSystem).length === 0);
+  } catch {
+    return false;
+  }
+};
+var toolPathExclusions = (cwd, options = {}, fs = nodeFileSystem) => {
+  if (!posix.isAbsolute(cwd))
+    return;
+  try {
+    const lexical = cwd;
+    const physical = fs.realpathSync(cwd);
+    const roots = new Set([lexical, physical]);
+    if (options.home !== undefined) {
+      const home = options.home;
+      const physicalHome = fs.realpathSync(options.home);
+      for (const root of roots) {
+        if (posix.relative(home, root) === "" || posix.relative(physicalHome, root) === "")
+          roots.delete(root);
+      }
+    }
+    if (options.includeCheckout) {
+      for (const root of [...checkoutAncestors(lexical, fs), ...checkoutAncestors(physical, fs)]) {
+        roots.add(root);
+        roots.add(fs.realpathSync(root));
+      }
+    }
+    return [...roots];
+  } catch {
+    return;
+  }
+};
+var strictWhich = (command, path, strict, lookup = which) => {
+  if (!posix.isAbsolute(strict.cwd))
+    return null;
+  const excluded = strict.which === undefined ? toolPathExclusions(strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  if (excluded === undefined)
+    return null;
+  const excludedPath = (candidate) => excluded.some((root) => isInside(root, candidate));
+  const trusted = path.split(":").filter((entry) => posix.isAbsolute(entry) && !excludedPath(entry));
+  if (trusted.length === 0)
+    return null;
+  const acceptable = (found) => {
+    if (found === null || !posix.isAbsolute(found) || excludedPath(found))
+      return false;
+    if (strict.which === undefined) {
+      try {
+        const physical = realpathSync2(found);
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts([found, physical]))
+          return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (strict.which !== undefined) {
+    const found = strict.which(command, { PATH: trusted.join(":") });
+    return acceptable(found) ? found : null;
+  }
+  for (const directory of trusted) {
+    const found = lookup(command, { PATH: directory });
+    if (acceptable(found))
+      return found;
+  }
+  return null;
+};
+var findCommand = (env, command, options, lookup = which) => {
+  const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory(env), bunInstall: env.BUN_INSTALL });
+  const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
+  return fromNullishOr(options?.directory !== undefined ? isAbsolute(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
+};
+var EMPTY_BUNFIG = join(dirname(startedScript() ?? fileURLToPath(import.meta.url)), "empty-bunfig.toml");
+
+class Shell extends Service()("holyagent/Shell") {
+  static live = (env) => {
+    const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory(env), bunInstall: env.BUN_INSTALL });
+    return succeed5(Shell, Shell.of({
+      which: (command, options) => sync2(() => findCommand(env, command, options)),
+      run: (command, args, options) => {
+        const runEnv = options.replaceEnv === true ? definedEnv(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
+        return spawn(command, args, {
+          cwd: options.cwd,
+          env: runEnv,
+          stdin: options.input,
+          ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
+        }).pipe(map4((result) => ({
+          exitCode: result.code,
+          stdout: new TextDecoder().decode(result.stdout),
+          stderr: result.stderr,
+          ...result.signal === undefined ? {} : { signal: result.signal },
+          ...result.truncated === true ? { truncated: true } : {}
+        })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
+      }
+    }));
+  };
+}
+
+var Server = Struct({
+  command: String5,
+  args: optionalKey2(ArraySchema(String5))
+});
+var claudeServerIn = decodeUnknownOption2(fromJsonString2(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
+var textIn = decodeUnknownOption2(fromJsonString2(String5));
+var wordsIn = decodeUnknownOption2(fromJsonString2(ArraySchema(String5)));
 
 var inCi = (env) => {
   const value = env["CI"]?.trim().toLowerCase();
@@ -9585,11 +9983,11 @@ var SetupApp = (props) => {
 var BACKGROUND_TIMEOUT_MS = 300;
 var detectBackground = (env, renderer, timeoutMs = BACKGROUND_TIMEOUT_MS) => {
   if (!colorEnabled(env, true))
-    return succeed5("dark");
+    return succeed6("dark");
   const named = backgroundFromColorfgbg(env);
   if (named !== undefined)
-    return succeed5(named);
-  return tryPromise2(() => renderer.waitForThemeMode(timeoutMs)).pipe(timeout2(timeoutMs + 50), map4((mode) => mode === "light" ? "light" : "dark"), catch_2(() => succeed5("dark")));
+    return succeed6(named);
+  return tryPromise2(() => renderer.waitForThemeMode(timeoutMs)).pipe(timeout2(timeoutMs + 50), map4((mode) => mode === "light" ? "light" : "dark"), catch_2(() => succeed6("dark")));
 };
 
 // pkg/runtime/src/setup/tui/public-help.tsx
@@ -9607,8 +10005,6 @@ import { For as For2 } from "solid-js";
 
 import { pathToFileURL } from "url";
 import { bold, fg, link as link2, t, TextAttributes } from "@opentui/core";
-
-var bunRuntime = () => globalThis.Bun;
 
 var STRING_END = "(?:\\u001b\\\\|\\u009c)";
 var ANSI = new RegExp([
@@ -9804,7 +10200,7 @@ var renderPublicHelp = (input) => runPromise2(acquireUseRelease2(try_2(() => mem
 
 // pkg/runtime/src/setup/tui/entry.tsx
 var showSetup = (acquire, input) => acquireUseRelease2(acquire, (renderer) => detectBackground(input.env, renderer).pipe(flatMap2((background) => callback2((resume) => {
-  const finish = (outcome) => resume(succeed5(outcome));
+  const finish = (outcome) => resume(succeed6(outcome));
   const destroyed = () => finish({
     _tag: "Interrupted"
   });

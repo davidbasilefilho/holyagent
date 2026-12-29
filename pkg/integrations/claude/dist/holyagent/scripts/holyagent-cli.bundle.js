@@ -8,7 +8,7 @@ import {
   homeDirectory2,
   findCommand,
   Shell
-} from "./chunks/5ch0wvys.js";
+} from "./chunks/htjwfwrc.js";
 import {
   SetupFailure
 } from "./chunks/cc35dj6w.js";
@@ -28,7 +28,7 @@ import {
   roleTaskReading,
   AgentKind,
   LaunchEffort
-} from "./chunks/ra0wyj1a.js";
+} from "./chunks/naakpd5k.js";
 import {
   TRACKED_STATE_PATHSPEC,
   stateDirectory,
@@ -36,7 +36,7 @@ import {
   hillclimbFile,
   localFile,
   userConfigFile
-} from "./chunks/pgq7atbh.js";
+} from "./chunks/29hvprgh.js";
 import {
   inCloudSession,
   compareShip,
@@ -55,7 +55,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/187d9ndg.js";
+} from "./chunks/wr5py9q3.js";
 import"./chunks/128agq0v.js";
 import"./chunks/8w9dhenj.js";
 import {
@@ -64,6 +64,7 @@ import {
   normalizedKey,
   CriterionKind,
   AdditionWhy,
+  goalsToSet,
   IntentId,
   AssignmentId,
   ranOn,
@@ -156,6 +157,7 @@ import {
   list,
   reports,
   schemas2,
+  requiresStretch,
   create2,
   show2,
   list2,
@@ -207,11 +209,14 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/beqdskav.js";
+} from "./chunks/tt7pj0p7.js";
 import {
-  detectForm
-} from "./chunks/9vtdm48s.js";
-import"./chunks/n3zg2wdj.js";
+  agentScreen,
+  describeScreen
+} from "./chunks/j7b2wmva.js";
+import {
+  screenExecution
+} from "./chunks/6dhk0fqq.js";
 import {
   fileExists,
   readStdin,
@@ -219,13 +224,11 @@ import {
   spawnProcessSync,
   which,
   mainScript
-} from "./chunks/yats7a2q.js";
+} from "./chunks/g25e646m.js";
 import {
   Usage
 } from "./chunks/40cr3y0f.js";
 import {
-  agentScreen,
-  describeScreen,
   defaultRoles,
   launchProblem,
   memberCommand,
@@ -236,32 +239,32 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/pb2rg3y3.js";
-import"./chunks/ga7qpbsc.js";
+} from "./chunks/kqx88njn.js";
+import"./chunks/bjbx5rn0.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/b47cbqzq.js";
+} from "./chunks/jhrawk57.js";
 import {
   cliVersion,
   shownVersion
-} from "./chunks/bmt7cakr.js";
+} from "./chunks/wx4frt4j.js";
 import"./chunks/9xenhq6m.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/na06daz7.js";
-import"./chunks/cyfbafda.js";
-import"./chunks/ekda8zkv.js";
+} from "./chunks/6pfjh96p.js";
+import"./chunks/q7cm4n2h.js";
+import"./chunks/8j4rz1de.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/e76rynxw.js";
+} from "./chunks/7npn58hb.js";
 import {
   shellLive
-} from "./chunks/9xf2ve1p.js";
+} from "./chunks/4m3adp38.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -271,12 +274,12 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/e25gsn98.js";
-import"./chunks/g18pngcb.js";
+} from "./chunks/c960ea05.js";
+import"./chunks/081r3d5x.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/zpjn4dhb.js";
+} from "./chunks/ehzyjc6z.js";
 import {
   is,
   decodeUnknownEffect,
@@ -842,7 +845,8 @@ var usages = {
   "intent baseline": {
     usage: "intent baseline [id] --summary <text> --evidence <path-or-label> [--sha <sha>]",
     notes: [
-      "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since."
+      "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since.",
+      "The output says which goals to set now (`next`) and whether every run gets a stretch beside its target (`stretch`, from the setting intents.requireStretch); a stretch that is given is always taken."
     ]
   },
   "assignment create": {
@@ -1369,7 +1373,7 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join as join2 } from "path";
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`\u2014most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit\u2014too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome\u2014above all in another repository\u2014where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable\u2014it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated). Once everything asked for is done and reported, call `t3_thread_organize` last to settle your thread and clear it from the sidebar. Settling takes effect when the turn ends: your final message still arrives, and a reply reopens the thread. Leave it open while anything remains or it waits on the person or something that will wake it. The same tool also snoozes or releases threads; never delete one.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
+var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`\u2014most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit\u2014too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nThe person reads an answer sent during other work just like a final reply and skips long text without a visual. Give that answer its visual right then, not at the end of the turn: call `html_render` first, send a short message with `send_to_user`, and keep working. A short progress line needs no visual.\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome\u2014above all in another repository\u2014where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable\u2014it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated). Active threads stay in T3 Code's sidebar until settled. Call `t3_thread_organize` last to settle yours once everything requested is done and reported. Settling takes effect when your turn ends: your final message still arrives, and a reply reopens the thread. Leave it open while work remains or you await a reply, check, build, or install that wakes it. Threads are never deleted; the tool also snoozes or releases them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n";
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
@@ -1803,7 +1807,11 @@ var coreCommand = (name) => (call) => gen(function* () {
     host,
     authorize: () => true,
     firstPass,
-    execution: { ...DEFAULT_CONFIG, host, screenForm: detectForm(call.env).form }
+    execution: {
+      ...DEFAULT_CONFIG,
+      host,
+      ...host === "pi" ? screenExecution(call.env, call.cwd) : {}
+    }
   };
   const id = call.args.positionals[0] ?? "";
   const full = booleanFlag(call.args, "full");
@@ -1848,7 +1856,12 @@ var coreCommand = (name) => (call) => gen(function* () {
     case "intent baseline": {
       const { id: _id, ...fields } = schemas2.baseline.fields;
       const given = yield* call.input(Struct(fields));
-      return intentView(yield* baseline(context, { ...given, ...id === "" ? {} : { id } }));
+      const recorded = yield* baseline(context, { ...given, ...id === "" ? {} : { id } });
+      return present({
+        ...intentView(recorded),
+        stretch: recorded.stretch,
+        next: recorded.next
+      });
     }
     case "intent close": {
       const reason = yield* requiredFlag(call.args, "reason", USAGES.intentClose);
@@ -2843,7 +2856,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/sd2xv4y6.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/c4c9n4rc.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2866,7 +2879,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/hww15j8t.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/xs5y9cjw.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3027,7 +3040,7 @@ var intentDraftOf = (record) => ({
 });
 var codexGoal = (record, where) => {
   const stops = [
-    "every criterion of the Intent holds and every target and stretch goal in it is reached",
+    "every criterion of the Intent holds and every goal set in it is reached",
     ...record.stop.noGain === undefined ? [] : [`${record.stop.noGain} trials in a row bring no gain`]
   ].join(", or ");
   return [
@@ -3120,7 +3133,7 @@ var items = (section, block) => gen(function* () {
   return found;
 });
 var GOALS = ["threshold", "stretch", "target"];
-var NO_GOALS = "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`";
+var NO_GOALS = "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>]'`";
 var fieldsOf = (item, allowed) => gen(function* () {
   const values = new Map;
   for (const { line, key, value } of item.fields) {
@@ -3242,7 +3255,7 @@ var checkLines = (record) => record.checks.flatMap((check) => [
   ...check.cost === undefined ? [] : [`  Cost: ${flat(check.cost)}`]
 ]);
 var stopLines = (record) => [
-  "- Every criterion holds and every target and stretch goal of this run is reached.",
+  "- Every criterion holds and every goal set for this run is reached.",
   ...record.stop.noGain === undefined ? [] : [`- ${record.stop.noGain} trials in a row bring no gain.`],
   ...record.stop.ceiling === undefined ? [] : [
     `- Ask the user before going on when this ceiling is reached: ${flat(record.stop.ceiling)}`
@@ -3273,7 +3286,7 @@ var body = (record) => [
   "",
   "## Goals of this run",
   "",
-  "Right after recording the baseline, set two goals\u2014a target and a stretch\u2014on each measured or observed criterion with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`, which keeps the criterion text and baseline intact (yes/no checks need neither, and a stretch requires a target). Make the target a clear, realistic gain over the baseline that already makes the run worthwhile, and push the stretch further on the same measure and scope toward the best result achievable without putting the ideal in the target or widening scope. If the person gave only a direction, state how you will judge it in a line or two, record it with the goals, and proceed without waiting\u2014adjusting a self-set goal only if the first real comparison proves it too easy or unreachable, and never changing or loosening a goal the person stated. Reaching the targets does not end the run: keep pushing toward the stretches while a change still has a real chance.",
+  "Right after recording the baseline, run the `next` line's command to set the requested goals; criteria and baseline stay intact. A target is a clear, realistic gain over baseline worth the work, not the ideal. Given only a direction, choose the target, record it with how it is judged, and continue without waiting. Change only goals you chose, and only if the first real comparison shows one too easy or out of reach. Stop when targets are met. With a stretch, continue on the same measure and scope while a change can reach it; missing it is no failure.",
   "",
   "## What a trial may change",
   "",
@@ -3677,10 +3690,16 @@ var start2 = (context, input) => gen(function* () {
     if (!isApproved(yield* readApprovals(placeOf(context, root, directory)), stored))
       return yield* new HillclimbPending({ name: request.name });
     const made = yield* materializeSkills(root, context.env, stored.record, request.force === true);
-    return { record: stored.record, made };
+    return {
+      record: stored.record,
+      made,
+      stretched: yield* requiresStretch(context.env, root)
+    };
   }));
   const created = yield* create2(context, intentDraftOf(found.record));
-  const next = nextStep(context, found.made.files, found.record.name);
+  const step = nextStep(context, found.made.files, found.record.name);
+  const goals = goalsToSet(created.goal, found.stretched);
+  const next = step.next === undefined || goals === undefined ? step : { ...step, next: `${step.next} After recording the baseline, ${goals}` };
   return {
     name: found.record.name,
     revision: found.record.revision,
@@ -3708,7 +3727,11 @@ var contextOf = (call) => gen(function* () {
     env: call.env,
     host,
     authorize: () => true,
-    execution: { ...DEFAULT_CONFIG, host, screenForm: detectForm(call.env).form }
+    execution: {
+      ...DEFAULT_CONFIG,
+      host,
+      ...host === "pi" ? screenExecution(call.env, call.cwd) : {}
+    }
   };
 });
 var nameOf = (call) => call.args.positionals[0] ?? "";
@@ -3923,7 +3946,8 @@ var INTENT_COMMANDS = [
     summary: "Record where the goal criteria stand before the work begins, once per revision, for the Intent named, else the one in use",
     input: "{summary, evidence: path-or-label, sha?}",
     notes: [
-      "refused without goal criteria, and when a baseline is already recorded at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since"
+      "refused without goal criteria, and when a baseline is already recorded at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since",
+      "the output says which goals to set now (next) and whether every run gets a stretch beside its target (stretch: on or off, from the setting intents.requireStretch); a stretch that is given is always taken"
     ],
     flags: { input: "string" },
     positionals: 1,
@@ -4715,7 +4739,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/ym5chv67.js"));
+var detectModule = () => promise(() => import("./chunks/jp4j7dbd.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4754,7 +4778,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/m91fme9a.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/2dv57927.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5230,12 +5254,12 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve4 } from "path";
-var repository = () => promise(() => import("./chunks/g4v8k960.js"));
-var scheduler = () => promise(() => import("./chunks/qkgrqnp2.js"));
+var repository = () => promise(() => import("./chunks/7jwxdvpx.js"));
+var scheduler = () => promise(() => import("./chunks/y4ab5ah6.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/6zsf5x8v.js")),
-  promise(() => import("./chunks/dtxv8qpf.js"))
+  promise(() => import("./chunks/5ceyej3b.js")),
+  promise(() => import("./chunks/bvw18g4z.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5302,8 +5326,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/7as77ykr.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/9x8ecvpd.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6n9rz3j2.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/y5cm5enf.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -5425,7 +5449,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/da2ecv39.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/65j69rvy.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve4(call.cwd, from), resolve4(call.cwd, to)];
         if (!existsSync2(source))
@@ -5482,7 +5506,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/d0n7p3z6.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/kqn5v38g.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5514,10 +5538,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/yc6gbm28.js")),
+  promise(() => import("./chunks/ek374ne7.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/kbrxppyx.js"));
+var meterModule = () => promise(() => import("./chunks/s0k45fz3.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

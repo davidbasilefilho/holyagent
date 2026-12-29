@@ -120,6 +120,26 @@ export const AdditionInput = Schema.Struct({
 /** A decoded addition input. */
 export type AdditionInput = typeof AdditionInput.Type
 
+/**
+ * What a run asks for once its baseline is known: a target for each criterion but the yes/no
+ * checks, and a stretch beside it while `stretched` (`intents.requireStretch`). Undefined when
+ * every goal is there. `goals_to_set` in `pkg/state/goal_change.blood` says the same.
+ */
+export const goalsToSet = (goal: Goal | undefined, stretched: boolean): string | undefined => {
+  const open = (goal?.criteria ?? []).filter(
+    ({ kind, target, stretch }) =>
+      kind !== "check" && (target === undefined || (stretched && stretch === undefined)),
+  )
+  const [first] = open
+  if (first === undefined) return undefined
+  const ids = open.map(({ id }) => id).join(", ")
+  const marker = `${first.id}=[${first.kind}|<target>`
+  const set = "with `holyagent-cli intent update --material --edit-criterion"
+  return stretched
+    ? `set a target and a stretch on ${ids} ${set} '${marker}|<stretch>]'\`: the target a clear, realistic gain worth the work, the stretch further on the same measure and scope.`
+    : `set a target on ${ids} ${set} '${marker}]'\`: a clear, realistic gain worth the work.`
+}
+
 /** A change to one criterion, which at least one of `text`, `kind`, `target` and `stretch` carries. */
 export const CriterionEdit = Schema.Struct({
   id: CriterionId,

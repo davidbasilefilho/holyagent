@@ -15,7 +15,7 @@ Pi host packages (`@earendil-works/pi-*` and `typebox`) are declared in `peerDep
 
 ## Capabilities registry
 
-Every Pi capability is declared once in `CAPABILITIES` (`pkg/core/src/config/capabilities.ts`), defining its kebab-case `name`, `feature` (`pi.features.<key>`), `description`, `applicability` (`root`, `specialists`, or `both`), `defaultOn`, `provider`, `supportedPlatforms` / `nativeHosts`, `needs` (`display`, `command`, `chromium`, `env`, `node`), `forms` (`headless` and `normal` packages and MCP servers), `tools`, `settings`, and `health`.
+Every Pi capability is declared once in `CAPABILITIES` (`pkg/core/src/config/capabilities.ts`), defining its kebab-case `name`, `feature` (`pi.features.<key>`), `description`, `applicability` (`root`, `specialists`, or `both`), `defaultOn`, `provider`, `supportedPlatforms` / `nativeHosts`, `needs` (`display`, `command`, `chromium`, `env`, `node`), `forms` (`headless`, `normal`, and `system` packages and MCP servers; see [the forms](../guide/settings.md#pi-features)), `tools`, `settings`, and `health`.
 
 `pkg/core/src/config/schema.ts` defines the strict configuration schema. `piPackages(config)` resolves packages with minimum ranges from `pkg/core/src/config/pi-packages.json`, and `toolArgs(config, key)` in `pkg/core/src/pi/tools.ts` derives specialist tool lists and root exclusions.
 
@@ -40,7 +40,7 @@ Every Pi capability is declared once in `CAPABILITIES` (`pkg/core/src/config/cap
 
 ## Screen servers and headless launcher
 
-- `registerScreenServers` (`screen.ts`) registers OpenCode Browse and `browser-use` only inside screen-specialist sessions and never edits `~/.pi/agent/mcp.json`.
+- `registerScreenServers` (`screen.ts`) registers OpenCode Browse and `browser-use`, or the MCP server of the system's own screen in their place, only inside screen-specialist sessions and never edits `~/.pi/agent/mcp.json`.
 - Registry pinning prevents project `.npmrc` or `uv.toml` hijacking: npm servers run from `$HOME` with `--registry=https://registry.npmjs.org/ --@<scope>:registry=https://registry.npmjs.org/`, and `browser-use` runs via `uvx --no-config --default-index https://pypi.org/simple`.
 - **`holyagent browser-server`** (`pkg/runtime/src/cli/browser-server.ts`, `pi/browser-launch.ts`): spawns headless Chromium on `127.0.0.1` port `0` (`DevToolsActivePort`, adding `--no-sandbox` only when running as root), waits up to 20 seconds for `/json/version`, launches `uvx browser-use --cli-mcp` with `SERVER_ENVIRONMENT_ALLOWLIST` (stripping API keys, `UV_INDEX`, `PIP_*`, and `PYTHONPATH`) plus temporary config and profile directories, and tears down the server, Chromium, and temporary directory on exit or signal (with a 3-second grace period before kill).
 

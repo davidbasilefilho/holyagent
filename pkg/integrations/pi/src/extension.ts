@@ -25,13 +25,13 @@ import { resolveIntent } from "@holyagent/core/api/context.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import {
   BROWSER_SERVER_COMMAND,
-  type CapabilityForm,
   CUA_DRIVER_NAME,
   type McpServer,
   type ProviderMcpServer,
 } from "@holyagent/core/config/capabilities.ts"
 import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
 import { canonicalPiToolName, wordsFor } from "@holyagent/core/domain/host.ts"
+import type { SystemScreen } from "@holyagent/core/domain/route.ts"
 import { justBashOn } from "@holyagent/core/pi/bash/settings.ts"
 import {
   enabledPiProviders,
@@ -47,7 +47,7 @@ import {
   toolMatches,
 } from "@holyagent/core/pi/tools.ts"
 import { homeDirectory } from "@holyagent/core/setup/environment.ts"
-import { detectForm } from "@holyagent/core/setup/form.ts"
+import { screenExecution, type ScreenExecution } from "@holyagent/core/setup/form.ts"
 import { isSessionId } from "@holyagent/core/state/delivery.ts"
 import { STATE_DIRECTORY } from "@holyagent/core/state/layout.ts"
 import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
@@ -587,6 +587,8 @@ interface Collected {
    * of the machine offers.
    */
   readonly screenServers?: ReadonlyArray<McpServer>
+  /** The screen the system gives agents, which a screen specialist uses instead of HolyAgent's. */
+  readonly systemScreen?: SystemScreen
   /**
    * The official provider MCP servers (MiniMax, Z.ai) a specialist registers for its role, present
    * for a specialist once the config is read and `pi.enable` is true (see
@@ -698,7 +700,7 @@ const settingsFor = (
   config: Config,
   role: PiRole,
   bound: ReadonlyArray<Config> = [],
-  form: CapabilityForm = "normal",
+  { screenForm: form, systemScreen }: ScreenExecution = { screenForm: "normal" },
 ): Collected => {
   const rootArgs = toolArgs(config, "root")
   const codex = codexSettings(config)
@@ -714,7 +716,8 @@ const settingsFor = (
     ...(justBashOn(config) ? { justBash: true as const } : {}),
     ...(role === "specialist"
       ? {
-          screenServers: screenServers(config, form),
+          screenServers: screenServers(config, form, systemScreen),
+          ...(systemScreen === undefined ? {} : { systemScreen }),
           providerServers: providerServers(config, form),
         }
       : {}),
@@ -1358,12 +1361,15 @@ export const createExtension =
     const boundConfigs = (defaults: Config, user: Config | undefined): ReadonlyArray<Config> =>
       user === undefined ? [defaults] : [defaults, user]
 
-    // The form of the machine, from its environment alone, as setup and doctor detect it; a screen
-    // specialist takes the form of the agent file it was launched from instead, so its servers and
-    // its tools agree.
-    const machineForm = (): CapabilityForm => {
+    // The form of the machine, as setup and doctor detect it; without a screen of the system's own,
+    // a screen specialist takes the form of the agent file it was launched from instead, so its
+    // servers and its tools agree.
+    const machineForm = (): ScreenExecution => {
       const agent = childAgent(pi.getSessionName())
-      return isScreenAgent(agent) ? screenFormOf(agent) : detectForm(env, platform).form
+      const detected = screenExecution(env, process.cwd(), platform)
+      return detected.systemScreen === undefined && isScreenAgent(agent)
+        ? { screenForm: screenFormOf(agent) }
+        : detected
     }
 
     // The session's role: a child the package launched is a specialist whatever the flag says, since
@@ -1810,8 +1816,11 @@ export const createExtension =
     const registerScreen = (
       servers: ReadonlyArray<McpServer>,
       session: Held,
+      system: SystemScreen | undefined,
     ): Delivery | undefined => {
       const agent = childAgent(pi.getSessionName())
+      // The system's screen is commands in a shell, which the brief names: no server is missing.
+      if (system?.kind === "command") return undefined
       // No server for a screen specialist: `pi.features.mcp` or the capability is off, so tell it.
       if (isScreenAgent(agent) && screenServersFor(agent, servers).length === 0) {
         if (noServerTold) return undefined
@@ -1951,7 +1960,7 @@ export const createExtension =
           if (result?.screenServers !== undefined)
             taken.specialistNotice = joinOptional(
               taken.specialistNotice,
-              registerScreen(result.screenServers, taken),
+              registerScreen(result.screenServers, taken, result.systemScreen),
             )
           if (result?.providerServers !== undefined && isChild()) {
             const { failures } = registerProviderServers(

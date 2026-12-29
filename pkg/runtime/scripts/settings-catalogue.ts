@@ -4,6 +4,8 @@ import { lockedOffValue } from "@holyagent/core/config/load.ts"
 import { ConfigFile, defaultConfig } from "@holyagent/core/config/schema.ts"
 import * as settings from "@holyagent/core/config/settings.ts"
 import { SYNC_INTERVALS } from "@holyagent/core/config/sync-interval.ts"
+import * as claude from "@holyagent/core/setup/settings.ts"
+import { PI_KEYS } from "@holyagent/core/setup/t3-settings.ts"
 import { Effect } from "effect"
 
 import { helpRecord, menuRecord } from "../src/cli/settings.ts"
@@ -131,5 +133,107 @@ ${[
   ),
   text("What `settings help` gives an agent.", "HELP", JSON.stringify(helpRecord(agent, settings))),
   text("The settings, as `Setting` reads them.", "SETTINGS", `[\n${rows.join(",\n")}\n]`),
+].join("\n")}`,
+)
+
+const keyOf = ({ path }: { readonly path: ReadonlyArray<string> }) => path.join(".")
+const always = claude.userSettingsDefaults(claude.DEFAULT_CACHE_TTL)
+/** The keys that `choices` add to the settings of the person, or to those a project shares. */
+const addedBy = (choices: claude.ClaudeChoices, shared = false) => {
+  const without = new Set(
+    claude.userSettingsDefaults(claude.DEFAULT_CACHE_TTL, {}, false, shared).map(keyOf),
+  )
+  return claude
+    .userSettingsDefaults(claude.DEFAULT_CACHE_TTL, choices, false, shared)
+    .map(keyOf)
+    .filter((key) => !without.has(key))
+}
+const everywhere = new Set(
+  claude.userSettingsDefaults(claude.DEFAULT_CACHE_TTL, {}, false, true).map(keyOf),
+)
+const compaction = addedBy({ compaction: "apply" }, true)
+const git = addedBy({ gitInstructions: "apply" })
+const history = addedBy({ historyDays: claude.HISTORY_DAYS })
+/** When setup writes a key, by the name `When` in pkg/setup/claude.blood has for it. */
+const whenOf = (key: string) => {
+  if (git.includes(key)) return "git"
+  if (history.includes(key)) return "history"
+  if (key === claude.CACHE_TTL_PATH.join(".")) return "lifetime"
+  if (compaction.includes(key)) return "compaction"
+  return everywhere.has(key) ? "always" : "personal"
+}
+const keys = claude
+  .userSettingsDefaults(claude.DEFAULT_CACHE_TTL, {
+    gitInstructions: "apply",
+    historyDays: claude.HISTORY_DAYS,
+  })
+  .map((entry) =>
+    JSON.stringify({
+      path: entry.path,
+      value: entry.value,
+      forced: entry.overwrite === true,
+      renewed: claude.CLOUD_PLUGIN_PATHS.has(keyOf(entry)) || entry.path === claude.CACHE_TTL_PATH,
+      when: whenOf(keyOf(entry)),
+    }),
+  )
+if (keys.length !== always.length + git.length + history.length)
+  throw new Error("userSettingsDefaults: an answer adds a key that Blood does not know of")
+
+await Bun.write(
+  join(import.meta.dir, "../../setup/claude_catalogue.blood"),
+  `/// What setup writes into the settings of Claude Code. \`mise run build\` writes this file from
+/// pkg/core/src/setup/settings.ts, so change that.
+namespace setup
+
+${[
+  text("The keys, as `ClaudeKey` reads them.", "CLAUDE_KEYS", `[\n${keys.join(",\n")}\n]`),
+  constant(
+    "The plugin as Claude Code names it.",
+    "PLUGIN",
+    "str",
+    JSON.stringify(claude.PLUGIN_ID),
+  ),
+  constant(
+    "How long Claude Code may keep what it reads for a specialist.",
+    "LIFETIMES",
+    words(claude.CACHE_TTLS),
+    list(claude.CACHE_TTLS),
+  ),
+  constant(
+    "The one that setup writes unasked.",
+    "LIFETIME",
+    "str",
+    JSON.stringify(claude.DEFAULT_CACHE_TTL),
+  ),
+  constant(
+    "The tokens at which Claude Code sums a session up.",
+    "WINDOW",
+    "u64",
+    String(claude.COMPACT_WINDOW),
+  ),
+  constant(
+    "The variable that counts over every setting of that window.",
+    "WINDOW_VARIABLE",
+    "str",
+    JSON.stringify(claude.COMPACT_WINDOW_VARIABLE),
+  ),
+  constant(
+    "Where older versions wrote a window for one model, which this one takes back.",
+    "RETIRED_PATH",
+    words(claude.RETIRED_WINDOW.path),
+    list(claude.RETIRED_WINDOW.path),
+  ),
+  constant(
+    "The window they wrote there.",
+    "RETIRED_WINDOW",
+    "u64",
+    String(claude.RETIRED_WINDOW.value),
+  ),
+  constant(
+    "The settings of T3 Code that belong to the setup of Pi.",
+    "PI_KEYS",
+    words(PI_KEYS),
+    list(PI_KEYS),
+  ),
 ].join("\n")}`,
 )

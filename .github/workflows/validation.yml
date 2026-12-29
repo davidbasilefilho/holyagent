@@ -14,17 +14,17 @@ name: Validation
 # - An edit that changed the base branch validates in full, with no lookup.
 # - A pull request not into main runs only the tests a change can affect (scripts/test-impact.ts),
 #   and every other run runs the full suite: every push to dev and main, a pull request into main
-#   (the release), and any change the import graph cannot judge. The type check, lint and format
+#   (the release), and any change the graph of what each file uses cannot judge. The type check, lint and format
 #   check always run in full. Each job that runs tests computes the choice from its own checkout,
 #   which needs the parent commits of the merge commit GitHub checks out for a pull request, hence
 #   fetch-depth 2. The process that runs the tests writes the mode of the choice, and only a run of
-#   the full suite for a plain reason (`full`) records the tree it tested, so a push or a release
-#   never reuses a run that chose tests, or one that fell back to the full suite because something
-#   failed.
+#   the full suite for a plain reason (`full`), on Linux and on macOS, records the tree it tested, so
+#   a push or a release never reuses a run that chose tests, or one that fell back to the full suite
+#   because something failed.
 #
-# The work runs in parallel parts, and `check` is the job that waits for them: `static` and the
-# shards of `tests`. It passes only when all of its parts did, so the required name keeps one meaning
-# whatever the split.
+# The work runs in parallel parts, and two jobs wait for them: `check` for `static` and the shards of
+# `tests`, `macos` for the shards of `macos-tests`. Each passes only when all of its parts did, so its
+# name keeps one meaning whatever the split.
 # branch-model and version run on every pull request event.
 on:
   # `edited` also covers a changed base branch, which the branch-model job must see again.
@@ -321,6 +321,8 @@ jobs:
     if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.parts.outputs.mode }}
     steps:
       - name: Require every part to have passed
         id: parts
@@ -332,59 +334,23 @@ jobs:
           test "$RESULTS" = "success success"
           if [ "$MODES" = "full full full full" ]; then echo "mode=full" >> "$GITHUB_OUTPUT"; fi
 
-      # The rest records the tree, so it exists only for a tree whose parts all passed. The tree is
-      # read from the commit GitHub checked out, which for a pull request is the merge with the base,
-      # not the head; the other jobs check out the same commit. A later push, or the release pull
-      # request, finds this run by the artifact name (scripts/validated-tree.ts). Only a run of the
-      # full suite records its tree, by the mode each shard wrote after its tests passed: a run that chose
-      # tests proves less than its tree, and a record would let the lookup skip the full suite a push
-      # to dev or main must run.
-      - name: Check out
-        if: steps.parts.outputs.mode == 'full' || github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up tools
-        if: steps.parts.outputs.mode == 'full' || github.event_name == 'pull_request'
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-
-      - name: Install dependencies
-        if: steps.parts.outputs.mode == 'full' || github.event_name == 'pull_request'
-        run: bun install --frozen-lockfile --ignore-scripts
-
-      - name: Record the tested tree
-        id: tree
-        if: steps.parts.outputs.mode == 'full' || github.event_name == 'pull_request'
-        run: bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"
-
-      - name: Upload the tested tree
-        if: steps.parts.outputs.mode == 'full'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.tree.outputs.name }}
-          path: ${{ runner.temp }}/tested-tree.txt
-          if-no-files-found: error
-          overwrite: true
-
-      # What a pull request tested, whichever tests it chose. Only an edit of its text looks for it.
-      - name: Upload the tested merge
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.tree.outputs.merge }}
-          path: ${{ runner.temp }}/tested-tree.txt
-          if-no-files-found: error
-          overwrite: true
-
   # The type check, lint, format check and generated files do not depend on the OS and run in
-  # `static`, so macOS runs only the OS-sensitive tests.
-  macos:
+  # `static`, so macOS runs only the OS-sensitive tests, chosen as in `tests` and in two parts because
+  # they take longest.
+  macos-tests:
     needs: reuse
     # The same gate as `static`.
     if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 15
+    strategy:
+      # One failure does not hide the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    outputs:
+      mode-1: ${{ steps.tests.outputs.mode-1 }}
+      mode-2: ${{ steps.tests.outputs.mode-2 }}
     steps:
       # Depth 2, as in `tests`.
       - name: Check out
@@ -399,8 +365,98 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # As in `tests`, but a test runs again when a file it can reach has changed, read or not:
+      # nothing on macOS can watch what the programs of the system read (scripts/test-cache.ts).
+      - name: Restore the test results
+        id: results
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: macos-tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: macos-tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-
+
+      # Writes `mode-<shard>` once the tests pass, as in `tests`.
       - name: Test the OS-sensitive files
-        run: mise run test:os
+        id: tests
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: mise run test:os -- --shard "$SHARD" --reuse
+
+      - name: Save the test results
+        if: ${{ !cancelled() && steps.results.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.results.outputs.cache-primary-key }}
+
+  # Passes only when every shard of `macos-tests` did. The npm previews, the recovery of a dev
+  # prerelease and the lookup of a validated tree require it by this name.
+  macos:
+    needs: [reuse, macos-tests]
+    # The same gate as `check`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.parts.outputs.mode }}
+    steps:
+      - name: Require every part to have passed
+        id: parts
+        env:
+          RESULTS: ${{ needs.macos-tests.result }}
+          MODES: ${{ needs.macos-tests.outputs.mode-1 }} ${{ needs.macos-tests.outputs.mode-2 }}
+        run: |
+          echo "macOS tests: $RESULTS; test modes: $MODES"
+          test "$RESULTS" = "success"
+          if [ "$MODES" = "full full" ]; then echo "mode=full" >> "$GITHUB_OUTPUT"; fi
+
+  # Records what a pull request run tested, once Linux and macOS both passed. The tree is read from
+  # the commit GitHub checked out, which is the merge with the base, not the head; the other jobs
+  # check out the same commit. A later push, or the release pull request, finds this run by the
+  # artifact name (scripts/validated-tree.ts). A run that chose tests proves less than its tree, and
+  # recording it would let the lookup skip the full suite a push to dev or main must run. A push
+  # records nothing, since the lookup accepts only pull request runs.
+  record:
+    needs: [reuse, check, macos]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
+      needs.check.result == 'success' && needs.macos.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Read the tested tree
+        id: tree
+        run: bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"
+
+      - name: Upload the tested tree
+        if: needs.check.outputs.mode == 'full' && needs.macos.outputs.mode == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/tested-tree.txt
+          if-no-files-found: error
+          overwrite: true
+
+      # What a pull request tested, whichever tests it chose. Only an edit of its text looks for it.
+      - name: Upload the tested merge
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.tree.outputs.merge }}
+          path: ${{ runner.temp }}/tested-tree.txt
+          if-no-files-found: error
+          overwrite: true
 
   installers:
     needs: reuse

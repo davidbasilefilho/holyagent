@@ -30,7 +30,7 @@ The repository has two toolchains side by side: Bun for TypeScript and [Blood](h
 | `verify:static`                                             | Run `check`, `lint`, `lint:workflows`, `fmt:check`, `test:node`, and `test:blood`                                                          |
 | `check`, `lint`, `lint:fix`, `fmt`, `fmt:check`             | Bun 1.5+ type check (TypeScript 7.1), type-aware lint (`eslint-plugin-jsdoc`), and formatting; `check` and `lint` cover the Blood code too |
 | `lint:workflows`                                            | Check `.github/workflows/*.yml` with `arbitre`                                                                                             |
-| `skill:blood`                                               | Copy the Blood skill of the installed compiler into `.claude/skills/blood`; run it after an upgrade                                        |
+| `skill:blood`                                               | Copy the Blood skill of the installed compiler into `.claude/skills/blood`; `deps:update` runs it                                          |
 | `test` / `test:run`                                         | Run the full parallel test suite (`test` queues via the heavy-check lease; `test:run` runs immediately)                                    |
 | `test:impact`                                               | Run only tests reachable from changed files (`-- --base origin/dev`, with optional `--reuse`)                                              |
 | `test:node`                                                 | Run `*.node.test.ts` on Node.js to verify the Node fallback                                                                                |
@@ -40,7 +40,7 @@ The repository has two toolchains side by side: Bun for TypeScript and [Blood](h
 | `build`                                                     | Rebuild Claude Code, Codex, Antigravity, and Pi outputs from source                                                                        |
 | `bump:patch`, `bump:minor`                                  | Bump the ZeroVer version in root `package.json` and run `build`                                                                            |
 | `deps:update`, `deps:check`                                 | Update pinned dependencies and lockfiles (`-- --dry-run`), or fail when anything is behind                                                 |
-| `bench:speed`, `bench:toon`                                 | Time the hooks and the most used commands, or [compare `pkg/toon`](#the-toon-benchmark) with `@toon-format/toon`                           |
+| `bench:speed`                                               | Time the hooks and the most used commands                                                                                                  |
 | `routing:refresh`, `pricing:refresh`                        | Refresh [routing CSVs](routing-data-refresh.md) and [API prices](pricing-refresh.md)                                                       |
 | `benchmark`, `history:*`, `ablation:*`, `designbench-app:*` | [Benchmark](benchmark.md), [history metrics](history-metrics.md), [ablation](ablation.md), results site                                    |
 | `prepare`                                                   | Install Git hooks via `hk` (skipped automatically outside a Git work tree)                                                                 |
@@ -50,11 +50,10 @@ One check surprises contributors: `scripts/repo-paths.test.ts` fails if any trac
 ## Repository layout
 
 - `apps/holyagent/`: the program written in [Blood](https://github.com/anomalyco/blood), which answers most hooks and commands and hands the rest to `pkg/runtime` ([what it answers](aot-builds.md#what-the-program-in-blood-answers)). Its `tests/` give both versions the same input and compare them. Open the `blood` skill before changing Blood code.
-- `pkg/{state,vcs,lease,route,usage,telemetry,leftovers,toon}/`: the Blood packages behind it, each with a README. `pkg/core/blood/` holds the operations shared by the command line and Pi's tools.
+- `pkg/{state,vcs,lease,route,usage,telemetry,leftovers}/`: the Blood packages behind it, each with a README. The package `toon` comes from [toon-blood](https://github.com/davidbasilefilho/toon-blood), pinned in `package.lock`; `blood` fetches it on the first check or build. `pkg/core/blood/` holds the operations shared by the command line and Pi's tools.
 - `pkg/core/src/`: shared TypeScript domain logic for Intents, Assignments, routing, state, config, setup, pricing, VCS, the Bun/Node layer (`src/platform/`), and machine leases (`src/lease/`).
 - `pkg/runtime/`: CLI commands, hooks, setup flows, telemetry, review prompts, and model instructions (`src/instructions/shared/`, per-family overrides, `t3-code.md`, `families.ts`, `skills.ts`, `skill-catalog.ts`).
 - `pkg/integrations/{claude,codex,agy,pi}/`: per-host generators and generated outputs (`dist/`, `dist-standalone/`).
-- `apps/toon-bench/`: the [TOON benchmark](#the-toon-benchmark).
 - `apps/designbench-app/`: benchmark results site (TanStack Start, Elysia, and Drizzle on Cloudflare Workers and D1).
 - `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`: generated plugin marketplaces.
 - `scripts/`: task scripts, tests, and tooling for benchmarks, ablations, history metrics, pricing, and routing refreshes.
@@ -114,9 +113,10 @@ If setup warns about legacy Lefthook launchers, locate them with `git rev-parse 
 
 All model-facing text starts from one shared source in `pkg/runtime/src/instructions/shared/` (`root.md`, `specialist.md`, and `skills/`), alongside `t3-code.md`. Before editing any model-facing instruction text, open the `instruction-writing` skill and read [pkg/runtime/AGENTS.md](../../pkg/runtime/AGENTS.md).
 
-1. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
-2. Maintain skill discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
-3. Run `mise run build` and compare the generated outputs across Claude Code (`pkg/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `pkg/integrations/codex/dist/`, `pkg/runtime/src/setup/codex/instructions/`), Antigravity (`pkg/runtime/src/setup/agy/instructions/` and deduplicated `pkg/runtime/src/setup/instructions.generated.json`), and Pi (`pkg/integrations/pi/dist/`, `dist-standalone/`).
+1. Have a strong writer draft new or rewritten text in a clean room with `mise run write:clean <brief> <output>`. It needs `bwrap` and a signed-in `agy`, hides HolyAgent and all rules from the writer, and fails when HolyAgent's text reached it. Check the draft fact by fact without rewording it.
+2. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
+3. Maintain skill discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
+4. Run `mise run build` and compare the generated outputs across Claude Code (`pkg/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `pkg/integrations/codex/dist/`, `pkg/runtime/src/setup/codex/instructions/`), Antigravity (`pkg/runtime/src/setup/agy/instructions/` and deduplicated `pkg/runtime/src/setup/instructions.generated.json`), and Pi (`pkg/integrations/pi/dist/`, `dist-standalone/`).
 
 See [Owned skills](owned-skills.md) for standalone skill markers and parity checks, and [Pi integration](pi-integration.md) for Pi bundle details.
 
@@ -151,11 +151,19 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 ## Branches, CI, and releases
 
-| Branch | Purpose                                                     | npm channel |
-| ------ | ----------------------------------------------------------- | ----------- |
-| `dev`  | Next release in development                                 | `dev`       |
-| `next` | Current release being finalized (fixes and required pieces) | `next`      |
-| `main` | Released code                                               | `latest`    |
+| Branch | Purpose                                           | npm channel |
+| ------ | ------------------------------------------------- | ----------- |
+| `dev`  | The newest version                                | `dev`       |
+| `next` | One version behind `dev`; the next stable release | `next`      |
+| `main` | One version behind `next`; the stable release     | `latest`    |
+
+Every new version moves all three branches, in this order, so each stays one version behind the one before it:
+
+1. Merge the release pull request from `next` to `main`, once the version on `next` has been in use and its checks passed.
+2. `next` moves to the version on `dev` by itself (see [Reconciling after a squash](#reconciling-after-a-squash)).
+3. Merge the new version into `dev`.
+
+Merged into `dev` first, the new version would make `next` skip one.
 
 ### Validation
 
@@ -163,20 +171,34 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 - **`static`:** runs `verify:static` plus generated package and plugin drift checks.
 - **`tests` → `check`:** runs the Linux test suite across 4 shards; `check` passes once `static` and every shard pass.
-- **`macos`:** runs OS-sensitive tests on macOS (Apple silicon).
+- **`macos-tests` → `macos`:** runs the OS-sensitive tests on macOS (Apple silicon) across 2 shards; `macos` passes once both do.
+- **`record`:** runs on pull requests only; keeps what the run tested, for [reuse](#reusing-a-validated-tree), once `check` and `macos` pass.
 - **`installers`:** packs `holyagent`, installs it with Bun and npm, and verifies both commands start.
 - **`branch-model`:** runs on pull requests only; rejects forks and bad titles, allows only this repository's `next` into `main`, and blocks work targeting a future version before the bump.
 - **`version`:** runs on pull requests into `main` only; requires a newer version than `main`.
-- **Impacted tests (`scripts/test-impact.ts`):** pull requests into `dev` or `next` run only tests reachable from changed modules, falling back to `full` on pushes, pull requests into `main`, non-module edits, deletions, or renames. Pass `--reuse` to repeat unchanged test results from Vite+'s cache in `node_modules/.vite/task-cache`.
+- **Impacted tests (`scripts/test-impact.ts`):** pull requests into `dev` or `next` run only the tests a change can affect, on Linux and macOS alike; see [Which tests run](#which-tests-run).
 - **Test timings:** workers run slowest-first using `scripts/test-timings.json`. Add any test touching real paths, links, modes, shells, or processes to `scripts/os-sensitive-tests.txt`.
 
-### The TOON benchmark
+### Which tests run
 
-`.github/workflows/toon-bench.yml` runs when a pull request changes `pkg/toon`, `apps/toon-bench`, or the tool versions. It times `pkg/toon` beside `@toon-format/toon` on Node.js and Bun, on Linux and macOS, and puts the tables in the summary of the run. It fails when the three give different text, never because of a time. Run it on your machine with `mise run bench:toon`, which waits until no other heavy work runs.
+`scripts/test-graph.ts` maps what every file uses, and a pull request into `dev` or `next` runs the tests that use a changed file, directly or through others. `mise run test:impact -- --base origin/dev` runs the same choice locally, and `bun scripts/test-impact.ts plan --base origin/dev` only prints it.
+
+- **TypeScript:** a file uses what it imports, and the files, folders, and mise tasks it names.
+- **Blood:** a package uses its sources and the packages in its `deps`. A program built from it reaches the Bun tests that build or run that program. The tests written in Blood (`*_tests.blood`) all run in `static` every time, because choosing among them saves nothing.
+- **Documents and data:** a file reaches the tests that name it, and a document also reaches those that name one linking to it.
+- **Generated files:** they count only for the tests that read them; the sources they are built from count for themselves, and `static` checks that both match.
+- **A new version:** when the root `package.json` changes only its version, the copies of that version elsewhere run only the tests that read it.
+- **`mise.toml`:** a changed task runs the tests that use it.
+- **Always run:** the tests that list the whole repository.
+- **Full suite:** pushes, pull requests into `main`, and any change to what every test runs on: other files at the root, `package.json` and `tsconfig.json` anywhere, `.github/`, tools and test tasks in `mise.toml`, the test runner scripts and what they import. A file outside the map, or a map that cannot be built, does the same.
+
+A test must name what it reads in a way the map can follow: an import, a path, or a folder written in the code. One that builds a path from outside data is not found.
+
+With `--reuse`, a later push of the same pull request repeats the results of the tests that no change reaches. Linux compares the files each test really read, through Vite+'s cache in `node_modules/.vite/task-cache`. macOS cannot watch what system programs read, so it compares every file the map says the test uses.
 
 ### Reusing a validated tree
 
-Full-suite green pull request runs upload a `validated-tree-<tree>` artifact (and `validated-merge-<base>-<head>` for title or body edits). Subsequent pushes to `dev`, `next`, or `main` and release pull requests with an identical Git tree skip re-running `check`, `macos`, and `installers`. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
+Green pull request runs that ran the full suite on both Linux and macOS, with no saved results, upload a `validated-tree-<tree>` artifact; every green one uploads `validated-merge-<base>-<head>`, for title or body edits. Subsequent pushes to `dev`, `next`, or `main` and release pull requests with an identical Git tree skip re-running `check`, `macos`, and `installers`. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
 
 ### Branch protection
 

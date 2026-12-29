@@ -1,0 +1,48 @@
+/// What setup writes into the settings of Claude Code. `mise run build` writes this file from
+/// pkg/core/src/setup/settings.ts, so change that.
+namespace setup
+
+/// The keys, as `ClaudeKey` reads them.
+priv const CLAUDE_KEYS: str = r##"[
+{"path":["attribution","commit"],"value":"","forced":false,"renewed":false,"when":"always"},
+{"path":["attribution","pr"],"value":"","forced":false,"renewed":false,"when":"always"},
+{"path":["attribution","sessionUrl"],"value":false,"forced":false,"renewed":false,"when":"always"},
+{"path":["agent"],"value":"holyagent:holyagent","forced":false,"renewed":false,"when":"always"},
+{"path":["includeGitInstructions"],"value":false,"forced":false,"renewed":false,"when":"git"},
+{"path":["cleanupPeriodDays"],"value":180,"forced":false,"renewed":false,"when":"history"},
+{"path":["subagentPromptCacheTtl"],"value":"1h","forced":false,"renewed":true,"when":"lifetime"},
+{"path":["autoCompactWindow"],"value":400000,"forced":false,"renewed":false,"when":"compaction"},
+{"path":["env","CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"],"value":"97","forced":false,"renewed":false,"when":"compaction"},
+{"path":["env","CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT"],"value":"1","forced":false,"renewed":false,"when":"personal"},
+{"path":["modelSettings","claude-opus-5-6","effortLevel"],"value":"medium","forced":true,"renewed":false,"when":"personal"},
+{"path":["modelSettings","claude-opus-5-5","effortLevel"],"value":"high","forced":true,"renewed":false,"when":"personal"},
+{"path":["modelSettings","claude-fable-5-2","effortLevel"],"value":"high","forced":true,"renewed":false,"when":"personal"},
+{"path":["modelSettings","claude-sonnet-5-6","effortLevel"],"value":"xhigh","forced":true,"renewed":false,"when":"personal"},
+{"path":["modelSettings","claude-sonnet-5-5","effortLevel"],"value":"xhigh","forced":true,"renewed":false,"when":"personal"},
+{"path":["extraKnownMarketplaces","holyagent"],"value":{"source":{"source":"github","repo":"davidbasilefilho/holyagent"}},"forced":false,"renewed":true,"when":"always"},
+{"path":["enabledPlugins","holyagent@holyagent"],"value":true,"forced":false,"renewed":true,"when":"always"}
+]"##
+
+/// The plugin as Claude Code names it.
+priv const PLUGIN: str = "holyagent@holyagent"
+
+/// How long Claude Code may keep what it reads for a specialist.
+priv const LIFETIMES: [str; 2] = ["1h", "5m"]
+
+/// The one that setup writes unasked.
+priv const LIFETIME: str = "1h"
+
+/// The tokens at which Claude Code sums a session up.
+priv const WINDOW: u64 = 400000
+
+/// The variable that counts over every setting of that window.
+priv const WINDOW_VARIABLE: str = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+
+/// Where older versions wrote a window for one model, which this one takes back.
+priv const RETIRED_PATH: [str; 3] = ["modelSettings", "claude-opus-5-5", "autoCompactWindow"]
+
+/// The window they wrote there.
+priv const RETIRED_WINDOW: u64 = 450000
+
+/// The settings of T3 Code that belong to the setup of Pi.
+priv const PI_KEYS: [str; 2] = ["providerInstances", "defaultModelSelection"]

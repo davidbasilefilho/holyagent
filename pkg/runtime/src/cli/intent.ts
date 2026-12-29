@@ -158,6 +158,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     input: "{summary, evidence: path-or-label, sha?}",
     notes: [
       "refused without goal criteria, and when a baseline is already recorded at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since",
+      "the output says which goals to set now (next) and whether every run gets a stretch beside its target (stretch: on or off, from the setting intents.requireStretch); a stretch that is given is always taken",
     ],
     flags: { input: "string" },
     positionals: 1,

@@ -6,7 +6,7 @@ import type { Env } from "../config/environment.ts"
 import { loadConfig, readConfigFile } from "../config/load.ts"
 import { userConfigFile } from "../config/user-file.ts"
 import { FinishedPartWaits, ShipRequired, VersionRefused } from "../domain/errors.ts"
-import { BaselineInput, GoalDraftFields } from "../domain/goal.ts"
+import { BaselineInput, GoalDraftFields, goalsToSet } from "../domain/goal.ts"
 import { IntentId, newId } from "../domain/ids.ts"
 import {
   closeIntent,
@@ -61,6 +61,16 @@ const now = Clock.currentTimeMillis.pipe(Effect.map((millis) => new Date(millis)
 export const requiresShip = (env: Env, root: string) =>
   loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(
     Effect.map((config) => config.intents.requireShip),
+    Effect.orElseSucceed(() => false),
+  )
+
+/**
+ * Whether every hillclimb run gets a stretch beside its target (`intents.requireStretch`, off by
+ * default), read as {@link requiresShip} is.
+ */
+export const requiresStretch = (env: Env, root: string) =>
+  loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(
+    Effect.map((config) => config.intents.requireStretch),
     Effect.orElseSucceed(() => false),
   )
 
@@ -218,7 +228,10 @@ export const update = (context: Context, input: typeof schemas.update.Encoded) =
     )
   })
 
-/** Records the baseline of the goal of the Intent named by `id`, else the active one. */
+/**
+ * Records the baseline of the goal of the Intent named by `id`, else the active one. Beside the
+ * Intent it says whether runs get a stretch and which goals to set now.
+ */
 export const baseline = (context: Context, input: typeof schemas.baseline.Encoded) =>
   Effect.gen(function* () {
     const { id, ...request } = yield* decode(schemas.baseline, input)
@@ -234,7 +247,19 @@ export const baseline = (context: Context, input: typeof schemas.baseline.Encode
             at,
           )
         }),
-      ).pipe(Effect.map(({ intent }) => intent)),
+      ).pipe(
+        Effect.flatMap(({ intent }) =>
+          Effect.gen(function* () {
+            const stretched = yield* requiresStretch(context.env, root)
+            const goals = goalsToSet(intent.goal, stretched)
+            return {
+              ...intent,
+              stretch: stretched ? ("on" as const) : ("off" as const),
+              ...(goals === undefined ? {} : { next: `Now ${goals}` }),
+            }
+          }),
+        ),
+      ),
     )
   })
 

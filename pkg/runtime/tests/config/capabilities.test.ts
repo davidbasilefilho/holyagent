@@ -57,6 +57,7 @@ const SYNTHETIC: CapabilityDefinition = {
   forms: {
     headless: { packages: ["pi-web-kit"], mcpServers: [] },
     normal: { packages: ["billion-context", "pi-web-kit"], mcpServers: [] },
+    system: { packages: ["pi-web-kit"], mcpServers: [] },
   },
   tools: { rootExclude: [], visual: [], screen: [] },
   settings: [],
@@ -64,6 +65,18 @@ const SYNTHETIC: CapabilityDefinition = {
 }
 
 describe("the capability registry", () => {
+  test("a system with a screen for agents gets every capability but the browser and the desktop", () => {
+    const left = CAPABILITIES.filter((entry) => {
+      const headless = unavailableIn(entry, "headless", "linux-x64")
+      return headless === undefined && unavailableIn(entry, "system", "linux-x64") !== undefined
+    }).map(({ name }) => name)
+    expect(left).toEqual(["browser-use"])
+    const features = DEFAULT_CONFIG.pi.features
+    expect(capabilityPackages(features, "system")).toEqual(capabilityPackages(features, "normal"))
+    for (const { name, forms } of CAPABILITIES.filter(({ name }) => name.endsWith("-use")))
+      expect(forms.system, name).toHaveProperty("unavailable")
+  })
+
   test("does not offer the process package on a system it does not support", () => {
     const capability = CAPABILITIES.find(
       (entry) => entry.feature === "processes",

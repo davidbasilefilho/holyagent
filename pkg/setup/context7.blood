@@ -1,0 +1,172 @@
+/// Context7's program, which looks up documentation: where it is, and whether it answers without an account.
+namespace setup
+
+/// The library that a check asks for, which Context7 has for sure.
+priv const LIBRARY: str = "/reactjs/react.dev"
+
+/// How long one question may take.
+priv const PATIENCE_NS: u64 = 7_000_000_000
+
+/// The most that an answer may have.
+priv const MOST: u64 = 524_288
+
+@derive(std.Json)
+priv struct Library { id: str }
+
+@derive(std.Json)
+priv struct Code { code: str }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct CodeSnippet { code_list: Vec<Code> }
+
+@derive(std.Json)
+priv struct InfoSnippet { content: str }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Documentation { code_snippets: Vec<CodeSnippet>, info_snippets: Vec<InfoSnippet>, error: Option<std.json.Value> }
+
+/// Why the check did not work.
+priv struct NoAnswer { reason: str }
+
+priv fn variable(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env.var_non_empty(name) }
+
+/// The line about the program for the person whose home folder is `home`. It is looked for as the shell of the person
+/// would find it, then where Bun and HolyAgent put it. Unless this `is_dry`, it has to answer.
+pub fn context7_line(home: str, folder: str, is_dry: bool) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { NotHere } {
+    let bun = std.path.join(variable("BUN_INSTALL") ?? std.path.join(home, ".bun"), "bin/ctx7")
+    let own = std.path.join(variable("HOLYAGENT_HOME") ?? home, ".holyagent/tools/ctx7/bin/ctx7")
+    let program = std.sys.which("ctx7", .AllowScripts) ?? std.sys.which(bun, .AllowScripts) ?? ""
+    let found = "= ctx7: already installed"
+    if program.is_empty() {
+        // Only mise itself knows what it installed.
+        if std.sys.which("mise", .AllowScripts).is_some() { fail NotHere {} }
+        let .Some(there) = std.sys.which(own, .AllowScripts) else {
+            // The installation is a work of Bun.
+            if !is_dry { fail NotHere {} }
+            return "+ ctx7: would install in HolyAgent's tool directory and check anonymous documentation"
+        }
+        program = there
+        found = "= ctx7: already installed in HolyAgent's tool directory at $program"
+    }
+    if is_dry { return found }
+    let node = std.sys.which("node", .AllowScripts) ?? fail NotHere {}
+    if !is_trusted(program, folder, home)? || !is_trusted(node, folder, "")? { fail NotHere {} }
+    try { "$found\n= ctx7 ${answering_version(program, node)?}: anonymous public documentation verified" } catch {
+        NoAnswer { reason } => "! ctx7: $reason"
+        NotHere {} => fail NotHere {}
+    }
+}
+
+/// Whether `program` is outside of the project of the call and of any other, which could have brought it along. A no only
+/// says that the TypeScript has to look closer. The folder `home` is no project.
+priv fn is_trusted(program: str, folder: str, home: str) -> bool needs { std.sys.Fs } fails { NotHere } {
+    if !std.path.is_abs(program) || std.bytes.of_str(program).any({ c => c < 32 || c >= 127 }) { return false }
+    let real = std.sys.Fs.resolve(program) ?? fail NotHere {}
+    let is_project = home.is_empty() || (try std.sys.Fs.resolve(home)).ok() != .Some(folder.clone())
+    for path in [std.path.normalize(program), real] {
+        if is_project && is_within(folder, path) { return false }
+        let at = path.clone()
+        loop {
+            at = std.path.parent(at) catch { std.NotFound { .. } => break }
+            if entry_at(std.path.join(at, ".git"))?.is_some() { return false }
+            if at == "/" || at.is_empty() { break }
+        }
+    }
+    true
+}
+
+/// The environment for a question: a home of its own, so no account and no setting of the person is in it.
+priv fn bare_environment(scratch: str, node: str) -> Vec<str> needs { std.sys.Env } fails { NotHere } {
+    // An address of a proxy may have a password in it, which the TypeScript takes apart.
+    if ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"].any({ name => variable(name).is_some() }) { fail NotHere {} }
+    let variables = ["$name=${variable(name) ?? ""}" for name in ["NO_PROXY", "no_proxy"] if variable(name).is_some()]
+    let folder = std.path.parent(node) ?? fail NotHere {}
+    variables.push("PATH=$folder:/usr/bin:/bin")
+    for name in ["HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "TMP", "TEMP", "TMPDIR"] { variables.push("$name=$scratch") }
+    for setting in ["CI=1", "NODE_USE_SYSTEM_CA=1", "CTX7_TELEMETRY_DISABLED=1", "NO_COLOR=1"] { variables.push(setting.clone()) }
+    variables
+}
+
+/// The version of the program, after it found a page about React in the public documentation.
+priv fn answering_version(program: str, node: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { NoAnswer, NotHere } {
+    let root = variable("TMPDIR") ?? variable("TMP") ?? variable("TEMP") ?? "/tmp"
+    let (pid, nonce) = std.sys.Fs.temp_seed(root)
+    let scratch = std.path.join(root, "holyagent-ctx7-$pid-$nonce")
+    let environment = bare_environment(scratch, node)?
+    std.sys.Fs.create_dir(scratch) catch { std.sys.IoError { .. } => fail NotHere {} }
+    defer { let _ = (try std.sys.Fs.remove_tree(scratch)).ok() }
+    let version = state.stripped(ask(program, ["--version"], scratch, environment, "version check")?)
+    if !is_version(version) { fail NoAnswer { reason: "ctx7 did not report a recognized CLI version" } }
+    let found = ask(program, ["library", "react", "useState React 19 API", "--json"], scratch, environment, "library lookup")?
+    let libraries = std.json.decode<Vec<Library>>(found) catch { std.json.Bad { .. } => fail NoAnswer { reason: "anonymous ctx7 lookup did not return library JSON" } }
+    if !libraries.any({ it => it.id == LIBRARY }) { fail NoAnswer { reason: "anonymous ctx7 lookup did not resolve the expected public library" } }
+    let answer = ask(program, ["docs", LIBRARY, "React useState initial state", "--json"], scratch, environment, "documentation query")?
+    let pages = std.json.decode<Documentation>(answer) catch { std.json.Bad { .. } => fail NoAnswer { reason: "anonymous ctx7 query did not return documentation JSON" } }
+    let is_refused = match pages.error { .None | .Some(.Null) | .Some(.Bool(false)) => false, .Some(value) => value.encode() != "\"\"" && value.encode() != "0" }
+    let has_page = pages.info_snippets.any({ it => has_word(it.content, "useState") }) || pages.code_snippets.any({ it => it.code_list.any({ part => has_word(part.code, "useState") }) })
+    if is_refused || !has_page { fail NoAnswer { reason: "anonymous ctx7 query returned no matching documentation" } }
+    version
+}
+
+/// What the program prints for `args`.
+priv fn ask(program: str, args: Vec<str>, scratch: str, environment: Vec<str>, name: str) -> str needs { std.sys.Process } fails { NoAnswer } {
+    let command = std.sys.command(program)
+    command.args = args.clone()
+    command.env = .Some(environment.clone())
+    command.timeout_ns = PATIENCE_NS
+    std.sys.in_dir(mut command, scratch)
+    let refusal = try {
+        let ran = std.sys.run_bytes(command, MOST)?
+        if ran.timed_out { fail NoAnswer { reason: "anonymous ctx7 $name timed out" } }
+        if ran.status is .Code(0) && !ran.truncated { return std.text.from_utf8_lossy(ran.stdout) }
+        if ran.truncated { "" } else { std.text.from_utf8_lossy(ran.stderr) }
+    } catch {
+        std.sys.IoError { kind: .TimedOut, .. } => fail NoAnswer { reason: "anonymous ctx7 $name timed out" }
+        // It did not start, so it said nothing.
+        std.sys.IoError { .. } => fail NoAnswer { reason: "anonymous ctx7 $name failed: ${refusal_reason("")}" }
+        NoAnswer { reason } => fail NoAnswer { reason }
+    }
+    fail NoAnswer { reason: "anonymous ctx7 $name failed: ${refusal_reason(refusal)}" }
+}
+
+/// Why Context7 refused, in words of our own: what it answered is not repeated.
+priv fn refusal_reason(said: str) -> str {
+    let text = std.text.ascii_lower_str(said)
+    if has_word(text, "quota") { return "the public usage quota was exceeded" }
+    if has_word(text, "429") || text.contains("rate limit") { return "the public rate limit was reached" }
+    if has_word(text, "401") || has_word(text, "403") || ["unauthorized", "unauthorised", "authentication required"].any({ it => text.contains(it) }) {
+        return "anonymous access was refused by the public service"
+    }
+    "the launcher or public endpoint did not respond successfully"
+}
+
+priv fn is_letter(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' }
+
+/// Whether `word` is in `text` with no letter or digit next to it.
+priv fn has_word(text: str, word: str) -> bool {
+    let from: u64 = 0
+    while from < text.len() {
+        let start = text.find_from(word, from) ?? return false
+        let end = start + word.len()
+        if (start == 0 || !is_letter(text.byte(start - 1))) && (end == text.len() || !is_letter(text.byte(end))) { return true }
+        from = end
+    }
+    false
+}
+
+/// Whether `text` is three numbers with points between, and after them parts that start with a dash or a plus.
+priv fn is_version(text: str) -> bool {
+    let bytes = std.bytes.of_str(text)
+    let end = bytes.find_index({ c => c == '-' || c == '+' }) ?? text.len()
+    let numbers = text[..end].clone().split(".")
+    if numbers.len() != 3 || !numbers.all({ it => !it.is_empty() && std.bytes.of_str(it).all({ c => c >= '0' && c <= '9' }) }) { return false }
+    for i in end..bytes.len() {
+        let c = bytes[i]
+        if c == '_' || !(is_letter(c) || c == '.' || c == '-' || c == '+') { return false }
+        // Each part has something in it.
+        if (i == end || c == '+') && (i + 1 == bytes.len() || bytes[i + 1] == '+') { return false }
+    }
+    true
+}

@@ -14621,14 +14621,14 @@ var init_dist2 = __esm(() => {
 });
 
 import { lstatSync as lstatSync3, statSync as statSync5 } from "node:fs";
-import { dirname as dirname26, join as join52, resolve as resolve19 } from "node:path";
+import { dirname as dirname27, join as join52, resolve as resolve19 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { Text as Text2 } from "@earendil-works/pi-tui";
 
 init_dist();
 import { readFile as readFile10, realpath as realpath6, rm as rm11, stat as stat9 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
-import { basename as basename9, dirname as dirname16, join as join32, resolve as resolve11 } from "node:path";
+import { basename as basename9, dirname as dirname17, join as join32, resolve as resolve11 } from "node:path";
 
 init_dist();
 import { join as join4 } from "node:path";
@@ -14926,7 +14926,7 @@ var routeFor = (roleTask) => {
 };
 var SCREEN_AGENT_SUFFIX = "-screen";
 var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
-var screenAgent = (name, form) => `${name}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}`;
+var screenAgent = (name, form) => `${name}${form === "normal" ? SCREEN_AGENT_SUFFIX : HEADLESS_SCREEN_AGENT_SUFFIX}`;
 var formsOf = (name, screen) => screen === true ? [screenAgent(name, "normal"), screenAgent(name, "headless")] : [name];
 var agentFor = (route, screen, form = "normal") => screen === true ? screenAgent(route.baseAgent, form) : route.baseAgent;
 var agentsFor = (route, screen) => BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).flatMap(({ name }) => formsOf(name, screen));
@@ -15456,14 +15456,14 @@ class ShipRequired extends TaggedError2("ShipRequired") {
     return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
   }
 }
-var VERSION_REFUSED = "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`.";
+var VERSION_REFUSED = "With `intents.smallVersions` on, work gets no version number here because it is published as soon as it is ready. Leave out the version number; `--ship` still accepts `future` and `whenever`.";
 
 class VersionRefused extends TaggedError2("VersionRefused") {
   get message() {
     return VERSION_REFUSED;
   }
 }
-var FINISHED_PART = "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version.";
+var FINISHED_PART = "This Intent already has a finished part, and `intents.smallVersions` publishes completed work right away. Put the new wish in an Intent of its own and publish what is finished now. Even if the person asked for it here, tell them plainly what waiting would cost before delaying what is ready. When they have heard that and still want it in this version, `--person-insists` lets it through.";
 
 class FinishedPartWaits extends TaggedError2("FinishedPartWaits") {
   get message() {
@@ -15837,7 +15837,7 @@ var pypi_packages_default = {
 
 var PYPI_PACKAGE_VERSIONS = pypi_packages_default;
 
-var CAPABILITY_FORMS = ["headless", "normal"];
+var CAPABILITY_FORMS = ["headless", "normal", "system"];
 var BILLION_CONTEXT_FILE = "~/.config/billion-context/billion-context.json";
 var PI_SETTINGS_FILE = "~/.pi/agent/settings.json";
 var SUBAGENTS_SETTINGS_FILE = "~/.pi/agent/subagents.json";
@@ -15984,13 +15984,17 @@ var nodeNeed = (minimum) => ({
   minimum,
   fix: `install Node.js ${minimum.join(".")} or newer from https://nodejs.org, which ships npx`
 });
+var SYSTEM_SCREEN_SERVER = "desktop";
+var SYSTEM_SCREEN_TOOLS = [`mcp__${SYSTEM_SCREEN_SERVER}__*`];
+var SYSTEM_SCREEN = { unavailable: "this system gives agents a screen of their own" };
 var sameForm = (packages) => ({
   headless: { packages, mcpServers: [] },
-  normal: { packages, mcpServers: [] }
+  normal: { packages, mcpServers: [] },
+  system: { packages, mcpServers: [] }
 });
 var providerServerForm = (servers, needs) => {
   const form = { packages: [], mcpServers: [], providerMcpServers: servers, needs };
-  return { headless: form, normal: form };
+  return { headless: form, normal: form, system: form };
 };
 var CAPABILITIES = [
   {
@@ -16082,6 +16086,7 @@ var CAPABILITIES = [
     needs: [{ kind: "display" }],
     forms: {
       headless: { unavailable: "it drives a graphical session and this machine has none" },
+      system: SYSTEM_SCREEN,
       normal: {
         packages: [],
         mcpServers: [CUA_DRIVER_SERVER],
@@ -16136,7 +16141,8 @@ var CAPABILITIES = [
           nodeNeed(BROWSE_MINIMUM_NODE)
         ],
         pairing: true
-      }
+      },
+      system: SYSTEM_SCREEN
     },
     tools: {
       rootExclude: [...BROWSE_TOOLS, ...BROWSER_USE_ALL_TOOLS],
@@ -16358,6 +16364,7 @@ var VcsSettings = Struct({
 });
 var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false),
+  requireStretch: defaulted(Boolean3, false),
   smallVersions: defaulted(Boolean3, false)
 });
 var LeftoversSettings = Struct({
@@ -16659,6 +16666,16 @@ var AdditionInput = Struct({
   ...CriterionInput.fields,
   why: optionalKey2(AdditionWhy)
 });
+var goalsToSet = (goal, stretched) => {
+  const open = (goal?.criteria ?? []).filter(({ kind, target, stretch }) => kind !== "check" && (target === undefined || stretched && stretch === undefined));
+  const [first] = open;
+  if (first === undefined)
+    return;
+  const ids = open.map(({ id }) => id).join(", ");
+  const marker = `${first.id}=[${first.kind}|<target>`;
+  const set = "with `holyagent-cli intent update --material --edit-criterion";
+  return stretched ? `set a target and a stretch on ${ids} ${set} '${marker}|<stretch>]'\`: the target a clear, realistic gain worth the work, the stretch further on the same measure and scope.` : `set a target on ${ids} ${set} '${marker}]'\`: a clear, realistic gain worth the work.`;
+};
 var CriterionEdit = Struct({
   id: CriterionId,
   text: optionalKey2(Text),
@@ -20925,8 +20942,8 @@ init_dist();
 import { join as join21 } from "node:path";
 
 init_dist();
-import { constants as constants6 } from "node:fs";
-import { posix as posix3 } from "node:path";
+import { constants as constants7 } from "node:fs";
+import { posix as posix4 } from "node:path";
 
 init_dist();
 import { constants as constants5 } from "node:fs";
@@ -20939,6 +20956,7 @@ var nativeEnvValue = (env, key) => env[key];
 var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback();
 var nativeUserHome = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback();
+var hasDisplay = (env, platform = process.platform) => platform === "darwin" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "");
 var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join14(nativeUserHome(env, home), ".claude");
 var codexHome = (env) => firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join14(nativeUserHome(env), ".codex");
 var userFiles = (env) => {
@@ -21202,13 +21220,141 @@ ${stderr}`))
 });
 
 import { release as release2 } from "node:os";
-var FORM_CHOICES = CAPABILITY_FORMS;
+
+init_dist();
+import { accessSync as accessSync2, constants as constants6, readdirSync as readdirSync2, readFileSync, statSync as statSync2 } from "node:fs";
+import { posix as posix3 } from "node:path";
+var KNOWN = [
+  ["t1omarchy", "t1omarchy screen"],
+  ["omarchy-agent-computer", "omarchy agent computer"]
+];
+var Server = Struct({
+  command: String6,
+  args: optionalKey2(ArraySchema(String6))
+});
+var claudeServerIn = decodeUnknownOption2(fromJsonString2(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
+var textIn = decodeUnknownOption2(fromJsonString2(String6));
+var wordsIn = decodeUnknownOption2(fromJsonString2(ArraySchema(String6)));
+var textOf = (path, most) => {
+  try {
+    const found = statSync2(path);
+    return found.isFile() && found.size <= most ? readFileSync(path, "utf8") : undefined;
+  } catch {
+    return;
+  }
+};
+var namesIn = (folder) => {
+  try {
+    return readdirSync2(folder).toSorted();
+  } catch {
+    return [];
+  }
+};
+var claudeServer = (env) => {
+  const folder = firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? nativeUserHome(env);
+  const text = textOf(posix3.join(folder, ".claude.json"), 64 * 1024 * 1024);
+  return getOrUndefined(claudeServerIn(text))?.mcpServers[SYSTEM_SCREEN_SERVER];
+};
+var codexServer = (env) => {
+  const folder = firstNonEmpty2(env["CODEX_HOME"]) ?? posix3.join(nativeUserHome(env), ".codex");
+  const header = `[mcp_servers.${SYSTEM_SCREEN_SERVER}]`;
+  let inside = false;
+  let command;
+  let args = [];
+  for (const line of (textOf(posix3.join(folder, "config.toml"), 4 * 1024 * 1024) ?? "").split(`
+`)) {
+    const start = line.trim();
+    if (start.startsWith("[")) {
+      inside = start === header || start.startsWith(`${header} `) || start.startsWith(`${header}#`);
+      continue;
+    }
+    const end = start.indexOf("=");
+    if (!inside || end < 0)
+      continue;
+    const key = start.slice(0, end).trim();
+    const value = start.slice(end + 1).trim();
+    if (key === "enabled" && value.startsWith("false"))
+      return;
+    if (key === "command")
+      command = getOrUndefined(textIn(value));
+    if (key === "args")
+      args = getOrElse(wordsIn(value), () => []);
+  }
+  return command === undefined ? undefined : { command, args };
+};
+var isProgram = (path) => {
+  try {
+    accessSync2(path, constants6.X_OK);
+    return statSync2(path).isFile();
+  } catch {
+    return false;
+  }
+};
+var has = (env, cwd, program) => {
+  if (posix3.isAbsolute(program))
+    return isProgram(program);
+  if (program === "" || program.includes("/"))
+    return false;
+  const strict = cwd !== "/" && cwd !== nativeUserHome(env);
+  const found = findCommand(env, program, strict ? { strict: { cwd, excludeCheckout: true } } : undefined);
+  return isSome2(found) && posix3.isAbsolute(found.value);
+};
+var serverScreen = (env, cwd) => {
+  const found = [
+    { agent: "codex", server: codexServer(env) },
+    { agent: "claude", server: claudeServer(env) }
+  ].flatMap(({ agent, server }) => server !== undefined && has(env, cwd, server.command) ? [{ agent, server }] : []);
+  const last = found.at(-1);
+  return last === undefined ? undefined : {
+    kind: "server",
+    name: SYSTEM_SCREEN_SERVER,
+    command: last.server.command,
+    args: last.server.args ?? [],
+    agents: found.map(({ agent }) => agent)
+  };
+};
+var commandIn = (skill) => {
+  const [first, ...lines] = skill.split(`
+`).map((line) => line.trim());
+  const end = lines.indexOf("---");
+  if (first !== "---")
+    return;
+  const named = lines.slice(0, end < 0 ? undefined : end).find((line) => line.startsWith("agent-screen:"));
+  const command = named?.slice("agent-screen:".length).trim().replace(/^["']+|["']+$/g, "");
+  return command === "" ? undefined : command;
+};
+var commandScreen = (env, cwd) => {
+  for (const agent of [".agents", ".claude"]) {
+    const folder = posix3.join(nativeUserHome(env), agent, "skills");
+    for (const name of namesIn(folder)) {
+      const command = commandIn(textOf(posix3.join(folder, name, "SKILL.md"), 1024 * 1024) ?? "");
+      if (command !== undefined && has(env, cwd, command.split(/\s+/)[0] ?? ""))
+        return { kind: "command", command };
+    }
+  }
+  const known = KNOWN.find(([program]) => has(env, cwd, program));
+  return known === undefined ? undefined : { kind: "command", command: known[1] };
+};
+var systemScreen = (env, cwd) => serverScreen(env, cwd) ?? commandScreen(env, cwd);
+var agentScreen = (env, cwd = process.cwd()) => systemScreen(env, cwd) ?? { kind: hasDisplay(env) ? "desktop" : "none" };
+var describeScreen = (screen) => {
+  switch (screen.kind) {
+    case "server":
+      return `the MCP server ${screen.name} of this system (${screen.agents.join(", ")})`;
+    case "command":
+      return `the commands of \`${screen.command}\``;
+    case "desktop":
+      return "the desktop of the person";
+    case "none":
+      return "none";
+  }
+};
+
 var DEFAULT_FORM_CHOICE = {
   form: "normal",
   source: "default",
   reason: "no form was asked for"
 };
-var hasDisplay = (env, platform = process.platform) => platform === "darwin" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "");
 var inCi = (env) => {
   const value = env["CI"]?.trim().toLowerCase();
   return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
@@ -21228,7 +21374,7 @@ var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = 
     return "no-display";
   return;
 };
-var detectForm = (env, platform = process.platform) => {
+var withoutSystemScreen = (env, platform) => {
   if (inCloudSession(env))
     return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
   if (inCi(env))
@@ -21236,6 +21382,10 @@ var detectForm = (env, platform = process.platform) => {
   if (!hasDisplay(env, platform))
     return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
   return { form: "normal", source: "detected", reason: "a graphical session is available" };
+};
+var screenExecution = (env, cwd = process.cwd(), platform = process.platform) => {
+  const screen = systemScreen(env, cwd);
+  return screen === undefined ? { screenForm: withoutSystemScreen(env, platform).form } : { screenForm: "system", systemScreen: screen };
 };
 var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
 
@@ -21265,14 +21415,14 @@ var report = (lines, ready) => ({
   lines
 });
 var inside = (parent, full) => {
-  const relative = posix3.relative(parent, full);
-  return relative !== ".." && !relative.startsWith("../") && !posix3.isAbsolute(relative);
+  const relative = posix4.relative(parent, full);
+  return relative !== ".." && !relative.startsWith("../") && !posix4.isAbsolute(relative);
 };
 var request = ["platform-tools", "emulator"];
 var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" : platform === "linux" && arch === "x64";
 var androidSdkLocation = (env, platform) => {
   const home = homeDirectory2(env);
-  return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? posix3.join(home, "Library", "Android", "sdk") : posix3.join(home, "Android", "Sdk"));
+  return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? posix4.join(home, "Library", "Android", "sdk") : posix4.join(home, "Android", "Sdk"));
 };
 var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const { mode } = options;
@@ -21298,7 +21448,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     return report([
       hint("Device Simulator: could not verify checkout and home paths; no toolchain commands were started")
     ]);
-  const absolute = (candidate) => posix3.isAbsolute(candidate) && !/\p{Cc}/u.test(candidate);
+  const absolute = (candidate) => posix4.isAbsolute(candidate) && !/\p{Cc}/u.test(candidate);
   const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside(root, candidate));
   const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map5((resolved) => trusted(resolved) && (root === undefined || inside(root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
     return;
@@ -21313,7 +21463,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const program = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)) || !(yield* regular(candidate)))
       return false;
-    return yield* try_2(() => fs.accessSync(candidate, constants6.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    return yield* try_2(() => fs.accessSync(candidate, constants7.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
   });
   const textFile = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)))
@@ -21324,7 +21474,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const standardRepositories = (directory) => gen2(function* () {
     if (!trusted(directory))
       return false;
-    const config = posix3.join(directory, "repositories.cfg");
+    const config = posix4.join(directory, "repositories.cfg");
     return yield* tryPromise2(() => fs.lstat(config)).pipe(matchEffect3({
       onFailure: ({ cause }) => succeed6(typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"),
       onSuccess: (entry) => !entry.isFile() || entry.size > 65536 ? succeed6(false) : gen2(function* () {
@@ -21348,11 +21498,11 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     const active = selected === undefined && mode !== "preview" ? yield* run("/usr/bin/xcode-select", ["-p"]) : none2();
     const choice = selected ?? (isSome2(active) && active.value.exitCode === 0 ? active.value.stdout.trim() : undefined);
     const chosen = choice ?? "/Applications/Xcode.app/Contents/Developer";
-    const developer = chosen.endsWith(".app") ? posix3.join(chosen, "Contents", "Developer") : chosen;
-    const platformDirectory = posix3.join(developer, "Platforms", "iPhoneSimulator.platform");
-    const xcodebuild = posix3.join(developer, "usr", "bin", "xcodebuild");
+    const developer = chosen.endsWith(".app") ? posix4.join(chosen, "Contents", "Developer") : chosen;
+    const platformDirectory = posix4.join(developer, "Platforms", "iPhoneSimulator.platform");
+    const xcodebuild = posix4.join(developer, "usr", "bin", "xcodebuild");
     if (mode !== "preview" && choice === undefined || !(yield* secure(developer)) || !(yield* program(xcodebuild, developer)) || !(yield* isDirectory(platformDirectory))) {
-      const clt = posix3.basename(developer) === "CommandLineTools" ? " (Command Line Tools are not full Xcode)" : "";
+      const clt = posix4.basename(developer) === "CommandLineTools" ? " (Command Line Tools are not full Xcode)" : "";
       lines.push(failure(`iOS: select full Xcode${clt} in Xcode > Settings > Locations; install it from ${XCODE}`));
     } else if (mode === "preview") {
       lines.push(present(`iOS: Xcode found at ${developer}; no runtime probe or download in preview`));
@@ -21387,21 +21537,21 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`)
     ]);
   }
-  const adb = posix3.join(root, "platform-tools", "adb");
-  const emulator = posix3.join(root, "emulator", "emulator");
+  const adb = posix4.join(root, "platform-tools", "adb");
+  const emulator = posix4.join(root, "emulator", "emulator");
   const installed = all2([program(adb, root), program(emulator, root)]);
   const have = yield* installed;
   const missing = [];
   const existing = [];
   for (const [index, name] of request.entries()) {
     if (!have[index])
-      ((yield* absent(posix3.join(root, name))) ? missing : existing).push(name);
+      ((yield* absent(posix4.join(root, name))) ? missing : existing).push(name);
   }
   if (existing.length > 0)
     lines.push(failure(`Android: kept existing but unverified SDK packages ${existing.join(", ")}; inspect or repair them in Android Studio's SDK Manager`));
   const androidEnv = { ANDROID_HOME: root, ANDROID_SDK_ROOT: root, REPO_OS_OVERRIDE: undefined };
   if (missing.length > 0 && mode !== "inspect") {
-    const toolRoot = posix3.join(root, "cmdline-tools");
+    const toolRoot = posix4.join(root, "cmdline-tools");
     const versions = yield* try_2(() => fs.readdirSync(toolRoot)).pipe(orElseSucceed2(() => []));
     const candidates = [
       "latest",
@@ -21409,25 +21559,25 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     ];
     let sdkmanager;
     for (const version of candidates) {
-      const folder = posix3.join(toolRoot, version);
-      const script = posix3.join(folder, "bin", "sdkmanager");
+      const folder = posix4.join(toolRoot, version);
+      const script = posix4.join(folder, "bin", "sdkmanager");
       if (!(yield* program(script, root)))
         continue;
-      const metadata = yield* textFile(posix3.join(folder, "source.properties"), root);
-      const classpath = posix3.join(folder, "lib", "sdkmanager-classpath.jar");
+      const metadata = yield* textFile(posix4.join(folder, "source.properties"), root);
+      const classpath = posix4.join(folder, "lib", "sdkmanager-classpath.jar");
       if (/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) && /^Pkg\.Revision\s*=\s*\d/m.test(metadata) && (yield* secure(classpath, root)) && (yield* regular(classpath))) {
         sdkmanager = script;
         break;
       }
     }
-    const licensed = yield* textFile(posix3.join(root, "licenses", "android-sdk-license"), root);
-    const writable = yield* try_2(() => fs.accessSync(root, constants6.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    const licensed = yield* textFile(posix4.join(root, "licenses", "android-sdk-license"), root);
+    const writable = yield* try_2(() => fs.accessSync(root, constants7.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
     const userPrefs = firstNonEmpty2(env["ANDROID_USER_HOME"]);
     const legacyPrefs = firstNonEmpty2(env["ANDROID_SDK_HOME"]);
     const prefs = new Set([
-      posix3.join(home, ".android"),
+      posix4.join(home, ".android"),
       ...userPrefs === undefined ? [] : [userPrefs],
-      ...legacyPrefs === undefined ? [] : [posix3.join(legacyPrefs, ".android")]
+      ...legacyPrefs === undefined ? [] : [posix4.join(legacyPrefs, ".android")]
     ]);
     if (!/^[0-9a-f]{40}\r?$/im.test(licensed)) {
       lines.push(failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
@@ -21436,15 +21586,15 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     } else if (!(yield* forEach2(prefs, standardRepositories)).every(Boolean)) {
       lines.push(failure("Android: SDK repository settings are customized or unreadable; review them and install the missing packages in Android Studio's SDK Manager"));
     } else {
-      const localAndroid = posix3.join(home, ".local", "bin", "android");
-      const officialCli = (yield* absent(posix3.join(home, ".androidrc"))) && (yield* program(localAndroid, posix3.dirname(localAndroid))) ? localAndroid : undefined;
+      const localAndroid = posix4.join(home, ".local", "bin", "android");
+      const officialCli = (yield* absent(posix4.join(home, ".androidrc"))) && (yield* program(localAndroid, posix4.dirname(localAndroid))) ? localAndroid : undefined;
       if (mode === "preview") {
         lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
       } else {
         const verified = officialCli === undefined ? none2() : yield* run(officialCli, ["--no-metrics", "-h"]);
         let installing = false;
         const install = (command, args, childEnv) => gen2(function* () {
-          if (!(yield* forEach2(missing, (name) => absent(posix3.join(root, name)))).every(Boolean)) {
+          if (!(yield* forEach2(missing, (name) => absent(posix4.join(root, name)))).every(Boolean)) {
             lines.push(failure("Android: SDK packages changed during setup; kept them unchanged, rerun setup to verify them"));
             return none2();
           }
@@ -21462,15 +21612,15 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
               cwd,
               excludeCheckout: true
             }
-          }) : (yield* program(posix3.join(javaHome, "bin", "java"))) ? some2(posix3.join(javaHome, "bin", "java")) : none2();
+          }) : (yield* program(posix4.join(javaHome, "bin", "java"))) ? some2(posix4.join(javaHome, "bin", "java")) : none2();
           const resolvedJava = isSome2(java) && (yield* program(java.value)) && !(mac && java.value === "/usr/bin/java") ? yield* verifiedPath(java.value) : undefined;
-          if (resolvedJava === undefined || posix3.basename(posix3.dirname(resolvedJava)).toLowerCase() !== "bin") {
+          if (resolvedJava === undefined || posix4.basename(posix4.dirname(resolvedJava)).toLowerCase() !== "bin") {
             lines.push(failure("Android: sdkmanager needs a compatible JDK; set JAVA_HOME to your JDK or Android Studio JBR"));
           } else {
             const args = [`--sdk_root=${root}`, "--install", ...missing];
             const javaEnv = {
               ...androidEnv,
-              JAVA_HOME: posix3.dirname(posix3.dirname(resolvedJava)),
+              JAVA_HOME: posix4.dirname(posix4.dirname(resolvedJava)),
               JAVA_TOOL_OPTIONS: undefined,
               _JAVA_OPTIONS: undefined,
               JDK_JAVA_OPTIONS: undefined,
@@ -21503,7 +21653,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     return resultWith([
       present(`Android: SDK tools at ${root}; no AVD or acceleration probe in preview`)
     ]);
-  const avdmanager = posix3.join(root, "cmdline-tools", "latest", "bin", "avdmanager");
+  const avdmanager = posix4.join(root, "cmdline-tools", "latest", "bin", "avdmanager");
   if (!(yield* program(avdmanager, root)))
     return resultWith([
       present(`Android: Platform-Tools and Emulator verified at ${root}`),
@@ -21517,14 +21667,14 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     ]);
   const avdRoots = [
     firstNonEmpty2(env["ANDROID_AVD_HOME"]),
-    ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) => env[key] === undefined ? [] : [posix3.join(env[key], "avd")]),
-    posix3.join(home, ".android", "avd")
+    ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) => env[key] === undefined ? [] : [posix4.join(env[key], "avd")]),
+    posix4.join(home, ".android", "avd")
   ].filter((entry) => entry !== undefined);
   let avdReady = false;
   const names = avds.value.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[\w][\w.-]*$/.test(line));
   for (const name of names) {
     for (const directory of avdRoots) {
-      const pointerFile = posix3.join(directory, `${name}.ini`);
+      const pointerFile = posix4.join(directory, `${name}.ini`);
       if (yield* absent(pointerFile))
         continue;
       const pointer = yield* textFile(pointerFile, directory);
@@ -21534,11 +21684,11 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       const avdPath = yield* verifiedPath(avd);
       if (avdPath === undefined)
         break;
-      const config = yield* textFile(posix3.join(avdPath, "config.ini"), avdPath);
+      const config = yield* textFile(posix4.join(avdPath, "config.ini"), avdPath);
       const imagePath = /^image\.sysdir\.1\s*=\s*([^\r\n]+)$/m.exec(config)?.[1]?.trim();
       if (imagePath === undefined)
         break;
-      const image = posix3.resolve(root, imagePath, "system.img");
+      const image = posix4.resolve(root, imagePath, "system.img");
       if ((yield* secure(image, root)) && (yield* regular(image))) {
         avdReady = true;
       }
@@ -21679,7 +21829,7 @@ var applyDefaults = (existing, defaults) => {
 
 init_dist();
 import { join as join19, resolve as resolve8 } from "node:path";
-var version = "0.6.2";
+var version = "0.6.3";
 var package_default = {
   name: "holyagent",
   version,
@@ -21757,7 +21907,15 @@ var piPackages = (config, profile = providerProfile(config), form = "normal", de
 };
 
 init_dist();
-import { isAbsolute as isAbsolute8, join as join17 } from "node:path";
+import { dirname as dirname10, isAbsolute as isAbsolute8, join as join17 } from "node:path";
+var browseReceiptFile = (env) => join17(dirname10(userConfigFile(env)), "browse-setup.json");
+var forgetBrowse = fn2("forgetBrowse")(function* (env, dryRun) {
+  const file = browseReceiptFile(env);
+  const text = yield* readJsonText(file);
+  if (text === undefined)
+    return false;
+  return dryRun || (yield* removeFileIfUnchanged(file, text));
+});
 var BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
 var BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
 var BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
@@ -21935,8 +22093,8 @@ var describeBrowseState = (state, runner = "npm") => {
 };
 
 init_dist();
-import { existsSync as existsSync2, readdirSync as readdirSync2 } from "node:fs";
-import { posix as posix4 } from "node:path";
+import { existsSync as existsSync2, readdirSync as readdirSync3 } from "node:fs";
+import { posix as posix5 } from "node:path";
 var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH";
 var LEGACY_CHROMIUM_EXECUTABLE_VARIABLE = "PLAYWRIGHT_MCP_EXECUTABLE_PATH";
 var PREINSTALLED_BROWSERS = "/opt/pw-browsers";
@@ -21946,19 +22104,19 @@ var BUILD_EXECUTABLES = {
 };
 var revisionOf = (name) => Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN);
 var inFolder = (folder, platform, exists, list) => {
-  const entry = posix4.join(folder, "chromium");
+  const entry = posix5.join(folder, "chromium");
   if (exists(entry))
     return entry;
   const builds = list(folder).filter((name) => Number.isFinite(revisionOf(name))).toSorted((a, b) => revisionOf(b) - revisionOf(a));
   for (const build of builds)
     for (const executable of BUILD_EXECUTABLES[platform] ?? BUILD_EXECUTABLES["linux"] ?? []) {
-      const path = posix4.join(folder, build, ...executable.split("/"));
+      const path = posix5.join(folder, build, ...executable.split("/"));
       if (exists(path))
         return path;
     }
   return;
 };
-var safeList = (folder) => runSync2(try_2(() => readdirSync2(folder)).pipe(orElseSucceed2(() => [])));
+var safeList = (folder) => runSync2(try_2(() => readdirSync3(folder)).pipe(orElseSucceed2(() => [])));
 var configuredChromium = (env) => {
   for (const variable of [CHROMIUM_EXECUTABLE_VARIABLE, LEGACY_CHROMIUM_EXECUTABLE_VARIABLE]) {
     const path = firstNonEmpty2(env[variable]);
@@ -21991,18 +22149,18 @@ var chromiumFixFor = (env, fix, exists = existsSync2, which = onPath) => {
 };
 
 init_dist();
-import { constants as constants7 } from "node:fs";
+import { constants as constants8 } from "node:fs";
 import { mkdtemp as mkdtemp2, rm as rm8, writeFile as writeFile5 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
-import { join as join18, posix as posix6 } from "node:path";
+import { join as join18, posix as posix7 } from "node:path";
 
-import { posix as posix5 } from "node:path";
+import { posix as posix6 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var normalizePiProfilePath = (input, home) => {
   if (input === "~")
     return home;
   if (input.startsWith("~/"))
-    return posix5.join(home, input.slice(2));
+    return posix6.join(home, input.slice(2));
   if (input.startsWith("file://"))
     return fileURLToPath2(input);
   return input;
@@ -22120,7 +22278,7 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
     return;
   const launch = provider.config?.["launchArgs"];
   const home = nativeUserHome(env);
-  const fullyQualified = (directory) => posix6.isAbsolute(directory) && !/\p{Cc}/u.test(directory);
+  const fullyQualified = (directory) => posix7.isAbsolute(directory) && !/\p{Cc}/u.test(directory);
   const environment = provider.instance["environment"];
   const variable = (expected) => {
     if (!Array.isArray(environment))
@@ -22141,18 +22299,18 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
     const override = opaque(homeEntry) ? undefined : homeEntry["value"];
     if (typeof override !== "string" || !fullyQualified(override))
       return yield* fail9(`T3 Pi’s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`);
-    return posix6.normalize(override);
+    return posix7.normalize(override);
   });
   const usesHome = (value) => value === "~" || value.startsWith("~/");
   const selected = fnUntraced2(function* (value, source) {
     const selectedHome = usesHome(value) || value === "" ? yield* providerHome : home;
     const directory = yield* try_2({
-      try: () => value === "" ? posix6.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
+      try: () => value === "" ? posix7.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
       catch: () => fail9(`Could not resolve the profile configured in ${source}. ${profileGuidance}`)
     });
     if (!fullyQualified(directory))
       return yield* fail9(`The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`);
-    return { directory: posix6.normalize(directory), source };
+    return { directory: posix7.normalize(directory), source };
   });
   if (typeof launch === "string" && launch.includes(profileFlag)) {
     const args = t3Tokens(launch);
@@ -22208,11 +22366,11 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
   }
   const f = yield* fileSystem;
   const home = nativeUserHome(env);
-  const localAbsolute = (path) => posix6.isAbsolute(path) && !/[\p{Cc}]/u.test(path);
-  const identity = (path) => posix6.normalize(path);
+  const localAbsolute = (path) => posix7.isAbsolute(path) && !/[\p{Cc}]/u.test(path);
+  const identity = (path) => posix7.normalize(path);
   const inside = (parent, child) => {
-    const relative = posix6.relative(parent, child);
-    return relative !== ".." && !relative.startsWith("../") && !posix6.isAbsolute(relative);
+    const relative = posix7.relative(parent, child);
+    return relative !== ".." && !relative.startsWith("../") && !posix7.isAbsolute(relative);
   };
   const knownHome = yield* try_2(() => f.realpathSync(home)).pipe(option2);
   const excluded = toolPathExclusions(options.cwd ?? process.cwd(), {
@@ -22244,7 +22402,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     if (!localAbsolute(candidate) || ignored(candidate))
       return;
     try {
-      f.accessSync(candidate, constants7.X_OK);
+      f.accessSync(candidate, constants8.X_OK);
       if (!f.statSync(candidate).isFile())
         return;
       const path = f.realpathSync(candidate);
@@ -22275,7 +22433,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     if (path === undefined || !localAbsolute(path))
       return;
     if (temporaryLauncher(path)) {
-      if (f.existsSync(posix6.join(path, override ?? "pi")))
+      if (f.existsSync(posix7.join(path, override ?? "pi")))
         note("skipped a temporary package-runner or project dependency entry on PATH");
     } else if (ignored(path)) {
       note("skipped a checkout-local launcher directory");
@@ -22289,16 +22447,16 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     addDir(env["BUN_INSTALL_BIN"], "Bun global bin");
     const bun = env["BUN_INSTALL"];
     if (bun !== undefined && localAbsolute(bun))
-      addDir(posix6.join(bun, "bin"), "Bun global bin");
-    addDir(posix6.join(home, ".bun", "bin"), "Bun global bin");
+      addDir(posix7.join(bun, "bin"), "Bun global bin");
+    addDir(posix7.join(home, ".bun", "bin"), "Bun global bin");
     const profile = env["PI_CODING_AGENT_DIR"];
     if (profile !== undefined && localAbsolute(profile))
-      addDir(posix6.join(profile, "bin"), "Pi managed install");
-    addDir(posix6.join(home, ".pi", "agent", "bin"), "Pi managed install");
+      addDir(posix7.join(profile, "bin"), "Pi managed install");
+    addDir(posix7.join(home, ".pi", "agent", "bin"), "Pi managed install");
   }
   const resolved = [];
   for (const directory of directories) {
-    const path = verified(posix6.join(directory.path, override ?? "pi"));
+    const path = verified(posix7.join(directory.path, override ?? "pi"));
     if (path !== undefined && !resolved.some((entry) => identity(entry.path) === identity(path))) {
       resolved.push({
         path,
@@ -22841,9 +22999,9 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
 init_dist();
 
 init_dist();
-import { readFileSync } from "node:fs";
+import { readFileSync as readFileSync2 } from "node:fs";
 var decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String6) })));
-var savedChannel = (env) => try_2(() => readFileSync(userConfigFile(env), "utf8")).pipe(map5((text) => {
+var savedChannel = (env) => try_2(() => readFileSync2(userConfigFile(env), "utf8")).pipe(map5((text) => {
   const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
   return value !== undefined && isReleaseChannel(value) ? value : undefined;
 }), orElseSucceed2(() => {
@@ -23720,18 +23878,18 @@ var t3Providers = (env) => turnedOn(env).pipe(flatMap2((providers) => forEach2(p
 
 init_dist();
 import { readdir as readdir8, readFile as readFile7, stat as stat6 } from "node:fs/promises";
-import { dirname as dirname11, join as join25 } from "node:path";
+import { dirname as dirname12, join as join25 } from "node:path";
 
 init_dist();
 import { readdir as readdir6 } from "node:fs/promises";
-import { basename as basename6, dirname as dirname10, join as join23 } from "node:path";
+import { basename as basename6, dirname as dirname11, join as join23 } from "node:path";
 var AGY_PLUGIN = "holyagent";
 var agyUserTarget = (env) => ({
   label: "Antigravity plugin",
   folder: join23(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN)
 });
 var agyT3Profiles = (env) => {
-  const root = join23(dirname10(t3SettingsFile(env)), "providers", "antigravity");
+  const root = join23(dirname11(t3SettingsFile(env)), "providers", "antigravity");
   return io(root, () => readdir6(root, { withFileTypes: true })).pipe(catchIf2(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed6([])), map5((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => join23(root, name)).toSorted((a, b) => a.localeCompare(b))));
 };
 var agyT3Targets = (env) => agyT3Profiles(env).pipe(map5((profiles) => profiles.map((profile) => ({
@@ -23961,7 +24119,7 @@ var decodeStep = decodeUnknownOption2(fromJsonString2(Step));
 var readSteps = (path) => tryPromise2(() => readFile7(path, "utf8")).pipe(map5((text) => text.split(`
 `).flatMap((line) => toArray(decodeStep(line)))));
 var isAnswer = (step) => step?.type === "PLANNER_RESPONSE" && step.content !== undefined && (step.tool_calls ?? []).length === 0;
-var wholeText = (path, answer) => answer.truncated_fields?.includes("content") === true ? readSteps(join25(dirname11(path), "transcript_full.jsonl")).pipe(map5((steps) => steps.find(({ step_index }) => step_index === answer.step_index)?.content ?? answer.content), orElseSucceed2(() => answer.content)) : succeed6(answer.content);
+var wholeText = (path, answer) => answer.truncated_fields?.includes("content") === true ? readSteps(join25(dirname12(path), "transcript_full.jsonl")).pipe(map5((steps) => steps.find(({ step_index }) => step_index === answer.step_index)?.content ?? answer.content), orElseSucceed2(() => answer.content)) : succeed6(answer.content);
 var reportIn = (path, assignmentId, since) => gen2(function* () {
   const file = yield* tryPromise2(() => stat6(path));
   if (!file.isFile() || file.size > MAX_TRANSCRIPT_BYTES || file.mtimeMs < since)
@@ -24045,7 +24203,7 @@ var matchedVersionOrder = (a, b) => {
   return sign(first.length - second.length);
 };
 import { mkdir as mkdir7, open as open7, readFile as readFile8, stat as stat7, unlink as unlink3, writeFile as writeNodeFile } from "node:fs/promises";
-import { dirname as dirname12 } from "node:path";
+import { dirname as dirname13 } from "node:path";
 var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content;
 var readText3 = (path) => {
   const bun = bunRuntime();
@@ -24065,7 +24223,7 @@ var writeFileAt = (path, data) => {
   const bun = bunRuntime();
   if (bun !== undefined)
     return bun.write(path, data, { createPath: true });
-  const folder = dirname12(path);
+  const folder = dirname13(path);
   return mkdir7(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
 };
 var removeFile = (path) => {
@@ -24074,13 +24232,13 @@ var removeFile = (path) => {
 };
 import { spawn as spawn2, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync as existsSync3, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
-import { constants as constants8 } from "node:os";
-import { basename as basename7, dirname as dirname13, resolve as resolve10 } from "node:path";
+import { existsSync as existsSync3, realpathSync as realpathSync3, statSync as statSync3 } from "node:fs";
+import { constants as constants9 } from "node:os";
+import { basename as basename7, dirname as dirname14, resolve as resolve10 } from "node:path";
 import { Readable } from "node:stream";
 var empty5 = () => new ReadableStream({ start: (controller) => controller.close() });
 var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty5();
-var signalCode = (signal) => signal === null ? -1 : 128 + (constants8.signals[signal] ?? 0);
+var signalCode = (signal) => signal === null ? -1 : 128 + (constants9.signals[signal] ?? 0);
 var startFailure = (program, cwd) => {
   const code = (() => {
     if (cwd !== undefined && !existsSync3(cwd))
@@ -24088,7 +24246,7 @@ var startFailure = (program, cwd) => {
     if (!program.includes("/"))
       return "ENOENT";
     try {
-      statSync2(resolve10(cwd ?? ".", program));
+      statSync3(resolve10(cwd ?? ".", program));
       return "EACCES";
     } catch (error) {
       return error.code ?? "ENOENT";
@@ -24421,11 +24579,11 @@ var PullRecord = Struct({
 
 init_dist();
 import { mkdir as mkdir8, readdir as readdir10, readFile as readFile9, rename as rename7, rm as rm10, rmdir as rmdir2 } from "node:fs/promises";
-import { dirname as dirname14, join as join27 } from "node:path";
+import { dirname as dirname15, join as join27 } from "node:path";
 var entriesOf = (path) => io(path, () => readdir10(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
 var moveFile = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir8(dirname14(to), { recursive: true }));
+    yield* io(to, () => mkdir8(dirname15(to), { recursive: true }));
     yield* io(from, () => rename7(from, to));
     return;
   }
@@ -24439,7 +24597,7 @@ var moveFile = (from, to) => gen2(function* () {
 });
 var moveFolder = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir8(dirname14(to), { recursive: true }));
+    yield* io(to, () => mkdir8(dirname15(to), { recursive: true }));
     yield* io(from, () => rename7(from, to));
     return;
   }
@@ -24496,11 +24654,11 @@ var renameLegacyNames = (directory) => gen2(function* () {
 });
 
 init_dist();
-import { dirname as dirname15 } from "node:path";
+import { dirname as dirname16 } from "node:path";
 var personHere = (directory, env, resolved) => gen2(function* () {
   if (resolved === undefined || resolved.mode === "local")
     return;
-  const config = yield* git2(dirname15(directory), env, [
+  const config = yield* git2(dirname16(directory), env, [
     "config",
     "-z",
     "--get-regexp",
@@ -25027,8 +25185,8 @@ var JsonReport = StructWithRest(REPORT_FIELDS, [
   Record(String6, Unknown2)
 ]);
 var section = (heading, lines) => lines.length === 0 ? [] : [`${heading}:`, ...lines.map((line) => `- ${oneLine3(line)}`)];
-var KNOWN = new Set(Object.keys(REPORT_FIELDS.fields));
-var extraLines = (report) => Object.entries(report).filter(([name]) => !KNOWN.has(name)).map(([name, value]) => `${name}: ${oneLine3(typeof value === "string" ? value : JSON.stringify(value) ?? "")}`);
+var KNOWN2 = new Set(Object.keys(REPORT_FIELDS.fields));
+var extraLines = (report) => Object.entries(report).filter(([name]) => !KNOWN2.has(name)).map(([name, value]) => `${name}: ${oneLine3(typeof value === "string" ? value : JSON.stringify(value) ?? "")}`);
 var renderJsonReport = (report) => [
   `status: ${report.status}`,
   ...section("changed", report.changed_paths),
@@ -25471,8 +25629,9 @@ var REQUESTED = "What the user asked for, as recorded (judge the work against it
 var dispatchedAssignment = (prompt) => dispatchedTask(prompt)?.assignmentId;
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "This machine has no display: you have a headless browser for web pages, and no desktop control.";
+var systemScreenLine = (screen) => screen.kind === "server" ? `Screen capability: this system gives agents a screen of its own, which you use for web pages and desktop apps through the tools mcp__${screen.name}__*. No other browser or desktop control is set up. Report a tool that is missing instead of working around it.` : `Screen capability: this system gives agents a screen of its own, which you use for web pages and desktop apps by running \`${screen.command}\` in a shell. No other browser or desktop control is set up. Report it if you have no shell instead of working around it.`;
 var CI_RULE_LINE = "Standing rule: run here the checks that answer quickly for your change (type-check, lint, format, the build and the tests of what changed), and show that a fix fails before and passes after. Where the repository has CI, leave the full test suite, and any check that is slow or needs another platform, to CI and report it as left to CI. The user may be working on this machine: run checks one at a time at low priority, and leave to CI one that would load it for long. With no CI, run the full suite only when this Assignment asks for it: the root has it run once per branch. The user's limit or a project instruction on what runs locally outranks this rule.";
-var renderPrompt = (assignment, agent, goal = [], workTree, methods, requested = []) => [
+var renderPrompt = (assignment, agent, goal = [], workTree, methods, requested = [], systemScreen) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
   ...[methods === undefined ? undefined : methodLine(assignment.roleTask, methods)].filter((line) => line !== undefined),
@@ -25486,7 +25645,9 @@ var renderPrompt = (assignment, agent, goal = [], workTree, methods, requested =
   ...section2("Scope", assignment.scope),
   ...section2("Constraints", assignment.constraints),
   ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join31(workTree.root, path))),
-  ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
+  ...assignment.screen === true ? [
+    systemScreen !== undefined ? systemScreenLine(systemScreen) : isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE
+  ] : [],
   CI_RULE_LINE,
   ...assignment.criteria.length === 0 ? [] : [
     "Acceptance criteria:",
@@ -25505,10 +25666,10 @@ var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   words.briefStep?.(assignment.id) ?? `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
 `);
-var briefText = (assignment, agent, host, firstPass, goal = [], workTree, methods, requested = []) => {
+var briefText = (assignment, agent, host, firstPass, goal = [], workTree, methods, requested = [], systemScreen) => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join(`
 `);
-  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested)}${resources ? `
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested, systemScreen)}${resources ? `
 Operational resources (write only here):
 ${resources}` : ""}`;
   return host === "pi" && firstPass !== undefined ? `${firstPass}
@@ -25773,7 +25934,7 @@ var dispatch2 = (context, input) => gen2(function* () {
     const asked = "workTree" in request ? request.workTree : undefined;
     const given = asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined);
     const workTree = yield* requestedWorkTree(context, root, given);
-    const known = inThread && given === undefined ? yield* operationalWorktrees(root, context.env).pipe(map5((paths) => paths.filter((path) => path === root || path !== dirname16(directory))), orElseSucceed2(() => {
+    const known = inThread && given === undefined ? yield* operationalWorktrees(root, context.env).pipe(map5((paths) => paths.filter((path) => path === root || path !== dirname17(directory))), orElseSucceed2(() => {
       return;
     })) : undefined;
     const branch = yield* workTreeBranch(workTree, context.env);
@@ -25824,7 +25985,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, launchHost, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch, known }, launchHost === context.host ? context.methods : undefined, (yield* findIntent(project, started.assignment.intentId)).requirements);
+      const brief = briefText(started.assignment, agent, launchHost, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch, known }, launchHost === context.host ? context.methods : undefined, (yield* findIntent(project, started.assignment.intentId)).requirements, context.execution.systemScreen);
       const path = yield* artifactFile(context.env, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -26099,6 +26260,7 @@ var schemas2 = {
 };
 var now2 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
 var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false));
+var requiresStretch = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireStretch), orElseSucceed2(() => false));
 var keepsVersionsSmall = (env) => readConfigFile(userConfigFile(env)).pipe(map5((config) => config?.intents?.smallVersions === true), orElseSucceed2(() => false));
 var refuseRelease = (env, ship) => gen2(function* () {
   if (typeof ship === "string" && isRelease(ship) && (yield* keepsVersionsSmall(env)))
@@ -26183,7 +26345,15 @@ var baseline = (context, input) => gen2(function* () {
   return yield* withState(context, "intent.baseline", "ifPresent", ({ root, update: apply }) => apply((snapshot) => gen2(function* () {
     const current = yield* named(snapshot, id);
     return yield* recordBaseline(snapshot.project, current.id, asRecordText(request, context.env, root), at);
-  })).pipe(map5(({ intent }) => intent)));
+  })).pipe(flatMap2(({ intent }) => gen2(function* () {
+    const stretched = yield* requiresStretch(context.env, root);
+    const goals = goalsToSet(intent.goal, stretched);
+    return {
+      ...intent,
+      stretch: stretched ? "on" : "off",
+      ...goals === undefined ? {} : { next: `Now ${goals}` }
+    };
+  }))));
 });
 var close3 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas2.close, input);
@@ -26428,7 +26598,7 @@ init_dist();
 init_dist();
 
 init_dist();
-import { posix as posix7 } from "node:path";
+import { posix as posix8 } from "node:path";
 var Installed = Struct({
   version: String6,
   install_path: String6,
@@ -26452,8 +26622,8 @@ var discoveryOptions = {
 };
 var versionNumber = /^\d+\.\d+\.\d+(?:[-+][\dA-Za-z.-]+)*$/;
 var controls = /\p{Cc}/u;
-var managedCtx7Prefix = (env) => posix7.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7");
-var managedCtx7Bin = (env) => posix7.join(managedCtx7Prefix(env), "bin");
+var managedCtx7Prefix = (env) => posix8.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7");
+var managedCtx7Bin = (env) => posix8.join(managedCtx7Prefix(env), "bin");
 var findManagedCtx7 = (env) => gen2(function* () {
   const shell = yield* Shell;
   return yield* shell.which("ctx7", { directory: managedCtx7Bin(env) });
@@ -26482,7 +26652,7 @@ var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd()) {
     return fallback("unverified");
   if (records.value.length === 0)
     return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified");
-  const absolute = (path) => posix7.isAbsolute(path) && !controls.test(path);
+  const absolute = (path) => posix8.isAbsolute(path) && !controls.test(path);
   const installed = records.value.filter((record) => record.installed && !record.broken && versionNumber.test(record.version) && absolute(record.install_path));
   for (const record of installed.toReversed()) {
     const reported = yield* shell.run(mise.value, ["--no-config", "bin-paths", "--json", `${tool}@${record.version}`], options);
@@ -26492,13 +26662,13 @@ var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd()) {
     for (const bin of bins.value) {
       if (!absolute(bin.path))
         continue;
-      if (posix7.basename(bin.path) !== "ctx7")
+      if (posix8.basename(bin.path) !== "ctx7")
         continue;
-      const relative = posix7.relative(record.install_path, bin.path);
-      if (relative === "" || relative === ".." || relative.startsWith("../") || posix7.isAbsolute(relative))
+      const relative = posix8.relative(record.install_path, bin.path);
+      if (relative === "" || relative === ".." || relative.startsWith("../") || posix8.isAbsolute(relative))
         continue;
-      const found = yield* shell.which("ctx7", { directory: posix7.dirname(bin.path) });
-      if (isSome2(found) && posix7.relative(bin.path, found.value) === "")
+      const found = yield* shell.which("ctx7", { directory: posix8.dirname(bin.path) });
+      if (isSome2(found) && posix8.relative(bin.path, found.value) === "")
         return { kind: "mise", path: found.value };
     }
   }
@@ -26510,7 +26680,7 @@ init_dist();
 import { join as join34 } from "node:path";
 
 init_dist();
-import { dirname as dirname17, isAbsolute as isAbsolute10, join as join33, relative as relative3, resolve as resolve12, sep as sep2 } from "node:path";
+import { dirname as dirname18, isAbsolute as isAbsolute10, join as join33, relative as relative3, resolve as resolve12, sep as sep2 } from "node:path";
 var SCOPES = ["user", "project", "local"];
 var within = (parent, child) => {
   const path = relative3(parent, child);
@@ -26569,13 +26739,13 @@ var settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
 });
 var projectRoots = fn2("projectRoots")(function* (cwd) {
   const roots = [resolve12(cwd)];
-  for (let folder = resolve12(cwd);; folder = dirname17(folder)) {
+  for (let folder = resolve12(cwd);; folder = dirname18(folder)) {
     if (yield* present2(join33(folder, ".git"))) {
       if (folder !== roots[0])
         roots.push(folder);
       break;
     }
-    if (dirname17(folder) === folder)
+    if (dirname18(folder) === folder)
       break;
   }
   return roots;
@@ -26758,11 +26928,13 @@ var toolArgs = (config, key, profile = providerProfile(config), options = {}) =>
     ...key === "reader" ? ["bash", ...webChoice(profile, features.web).tools] : [],
     ...INSPECTING.has(key) ? formEnabled.flatMap((capability) => capability.tools.visual).filter((tool) => features.mcp || !tool.startsWith("mcp__")) : [],
     ...key === "reader" && features.mcp && features.web !== false ? formEnabled.flatMap((capability) => capability.tools.search ?? []) : [],
-    ...options.screen === true ? formEnabled.flatMap((capability) => screenTools(capability, options.form ?? "normal")).filter((tool) => features.mcp || !tool.startsWith("mcp__")) : []
+    ...options.screen === true ? formEnabled.flatMap((capability) => screenTools(capability, options.form ?? "normal")).filter((tool) => features.mcp || !tool.startsWith("mcp__")) : [],
+    ...options.screen === true && (options.form ?? "normal") !== "normal" && systemServerOn(config) ? SYSTEM_SCREEN_TOOLS : []
   ];
   const unique = [...new Set(tools)];
   return build([...unique, CODEMODE_TOOL], [...WRITE_TOOLS, ...profile.writeTools].filter((tool) => !unique.includes(tool)), noMcp, env);
 };
+var systemServerOn = ({ pi: { features } }) => features.mcp && (features.browserUse || features.computerUse);
 var toolMatches = (pattern, name) => {
   const original = canonicalPiToolName(name);
   const matches = patternRegExp(pattern);
@@ -27076,136 +27248,6 @@ var checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen2(function* 
 });
 
 init_dist();
-import { accessSync as accessSync2, constants as constants9, readdirSync as readdirSync3, readFileSync as readFileSync2, statSync as statSync3 } from "node:fs";
-import { posix as posix8 } from "node:path";
-var SYSTEM_SCREEN_SERVER = "desktop";
-var KNOWN2 = [
-  ["t1omarchy", "t1omarchy screen"],
-  ["omarchy-agent-computer", "omarchy agent computer"]
-];
-var Server = Struct({
-  command: String6,
-  args: optionalKey2(ArraySchema(String6))
-});
-var claudeServerIn = decodeUnknownOption2(fromJsonString2(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
-var textIn = decodeUnknownOption2(fromJsonString2(String6));
-var wordsIn = decodeUnknownOption2(fromJsonString2(ArraySchema(String6)));
-var textOf = (path, most) => {
-  try {
-    const found = statSync3(path);
-    return found.isFile() && found.size <= most ? readFileSync2(path, "utf8") : undefined;
-  } catch {
-    return;
-  }
-};
-var namesIn = (folder) => {
-  try {
-    return readdirSync3(folder).toSorted();
-  } catch {
-    return [];
-  }
-};
-var claudeServer = (env) => {
-  const folder = firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? nativeUserHome(env);
-  const text = textOf(posix8.join(folder, ".claude.json"), 64 * 1024 * 1024);
-  return getOrUndefined(claudeServerIn(text))?.mcpServers[SYSTEM_SCREEN_SERVER];
-};
-var codexServer = (env) => {
-  const folder = firstNonEmpty2(env["CODEX_HOME"]) ?? posix8.join(nativeUserHome(env), ".codex");
-  const header = `[mcp_servers.${SYSTEM_SCREEN_SERVER}]`;
-  let inside = false;
-  let command;
-  let args = [];
-  for (const line of (textOf(posix8.join(folder, "config.toml"), 4 * 1024 * 1024) ?? "").split(`
-`)) {
-    const start = line.trim();
-    if (start.startsWith("[")) {
-      inside = start === header || start.startsWith(`${header} `) || start.startsWith(`${header}#`);
-      continue;
-    }
-    const end = start.indexOf("=");
-    if (!inside || end < 0)
-      continue;
-    const key = start.slice(0, end).trim();
-    const value = start.slice(end + 1).trim();
-    if (key === "enabled" && value.startsWith("false"))
-      return;
-    if (key === "command")
-      command = getOrUndefined(textIn(value));
-    if (key === "args")
-      args = getOrElse(wordsIn(value), () => []);
-  }
-  return command === undefined ? undefined : { command, args };
-};
-var isProgram = (path) => {
-  try {
-    accessSync2(path, constants9.X_OK);
-    return statSync3(path).isFile();
-  } catch {
-    return false;
-  }
-};
-var has = (env, cwd, program) => {
-  if (posix8.isAbsolute(program))
-    return isProgram(program);
-  if (program === "" || program.includes("/"))
-    return false;
-  const strict = cwd !== "/" && cwd !== nativeUserHome(env);
-  const found = findCommand(env, program, strict ? { strict: { cwd, excludeCheckout: true } } : undefined);
-  return isSome2(found) && posix8.isAbsolute(found.value);
-};
-var serverScreen = (env, cwd) => {
-  const found = [
-    { agent: "codex", server: codexServer(env) },
-    { agent: "claude", server: claudeServer(env) }
-  ].flatMap(({ agent, server }) => server !== undefined && has(env, cwd, server.command) ? [{ agent, server }] : []);
-  const last = found.at(-1);
-  return last === undefined ? undefined : {
-    kind: "server",
-    name: SYSTEM_SCREEN_SERVER,
-    command: last.server.command,
-    args: last.server.args ?? [],
-    agents: found.map(({ agent }) => agent)
-  };
-};
-var commandIn = (skill) => {
-  const [first, ...lines] = skill.split(`
-`).map((line) => line.trim());
-  const end = lines.indexOf("---");
-  if (first !== "---")
-    return;
-  const named = lines.slice(0, end < 0 ? undefined : end).find((line) => line.startsWith("agent-screen:"));
-  const command = named?.slice("agent-screen:".length).trim().replace(/^["']+|["']+$/g, "");
-  return command === "" ? undefined : command;
-};
-var commandScreen = (env, cwd) => {
-  for (const agent of [".agents", ".claude"]) {
-    const folder = posix8.join(nativeUserHome(env), agent, "skills");
-    for (const name of namesIn(folder)) {
-      const command = commandIn(textOf(posix8.join(folder, name, "SKILL.md"), 1024 * 1024) ?? "");
-      if (command !== undefined && has(env, cwd, command.split(/\s+/)[0] ?? ""))
-        return { kind: "command", command };
-    }
-  }
-  const known = KNOWN2.find(([program]) => has(env, cwd, program));
-  return known === undefined ? undefined : { kind: "command", command: known[1] };
-};
-var systemScreen = (env, cwd = process.cwd()) => serverScreen(env, cwd) ?? commandScreen(env, cwd);
-var agentScreen = (env, cwd = process.cwd()) => systemScreen(env, cwd) ?? { kind: hasDisplay(env) ? "desktop" : "none" };
-var describeScreen = (screen) => {
-  switch (screen.kind) {
-    case "server":
-      return `the MCP server ${screen.name} of this system (${screen.agents.join(", ")})`;
-    case "command":
-      return `the commands of \`${screen.command}\``;
-    case "desktop":
-      return "the desktop of the person";
-    case "none":
-      return "none";
-  }
-};
-
-init_dist();
 
 init_dist();
 
@@ -27280,7 +27322,10 @@ var reportBrowserUse = fn2("reportBrowserUse")(function* (env, options, platform
     providers: enabledPiProviders(config)
   }).filter((capability) => capability.feature === "browserUse" && headless?.probe !== false && Object.values(capability.forms).some((form) => "mcpServers" in form && form.mcpServers.length > 0));
   const lines = yield* forEach2(reporting, (capability) => reportOne(env, capability, config.pi.features, options, platform));
-  return [...headless?.lines ?? [], ...lines.flat()];
+  const forgotten = options.form === "system" && (yield* forgetBrowse(env, options.dryRun)) ? [
+    skipped(`browser-use: ${options.dryRun ? "would turn off" : "turned off"} the OpenCode Browse that setup had set up; the extension in your browser and its pairing stay, as they are yours`)
+  ] : [];
+  return [...headless?.lines ?? [], ...lines.flat(), ...forgotten];
 });
 
 init_dist();
@@ -27410,7 +27455,7 @@ var installCloudPlugin = fn2("installCloudPlugin")(function* (env, channel, dryR
 init_dist();
 import { lstat as lstat9, mkdir as mkdir9, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm13 } from "node:fs/promises";
 import { tmpdir as tmpdir4 } from "node:os";
-import { delimiter as delimiter2, dirname as dirname18, isAbsolute as isAbsolute11, join as join38, relative as relative4 } from "node:path";
+import { delimiter as delimiter2, dirname as dirname19, isAbsolute as isAbsolute11, join as join38, relative as relative4 } from "node:path";
 var fail10 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
 var docsQuestion = "React useState initial state";
@@ -27502,9 +27547,9 @@ var smokeEnvironment = (env, directory, search) => ({
 });
 var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join38(tmpdir4(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm13(directory, { recursive: true, force: true })).pipe(ignore2));
 var createManagedPrefix = async (prefix) => {
-  const tools = dirname18(prefix);
-  const state = dirname18(tools);
-  const root = dirname18(state);
+  const tools = dirname19(prefix);
+  const state = dirname19(tools);
+  const root = dirname19(state);
   const physical = await realpath7(root);
   if (!isOutsideToolCheckouts([prefix, join38(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
@@ -27542,7 +27587,7 @@ var installCtx7Anonymously = fn2("installCtx7Anonymously")(function* (env, bunCo
     ],
     cwd: directory,
     env: {
-      ...smokeEnvironment(env, directory, [dirname18(process.execPath), ...systemExecutables].join(delimiter2)),
+      ...smokeEnvironment(env, directory, [dirname19(process.execPath), ...systemExecutables].join(delimiter2)),
       BUN_INSTALL: prefix
     },
     timeoutMs: 45000
@@ -27589,7 +27634,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
     const realNode = yield* tryPromise2(() => realpath7(node.value)).pipe(mapError2(() => fail10("could not verify the Node.js launcher path for ctx7")));
     if (!isOutsideToolCheckouts([node.value, realNode]))
       return yield* fail10("a trusted Node.js installation is required for the ctx7 check");
-    search = [dirname18(node.value), ...systemExecutables].join(delimiter2);
+    search = [dirname19(node.value), ...systemExecutables].join(delimiter2);
     command = paths[0];
   }
   return yield* inScratch((directory) => gen2(function* () {
@@ -27618,7 +27663,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
 
 init_dist();
 import { createHash as createHash7, randomUUID as randomUUID4 } from "node:crypto";
-import { basename as basename10, dirname as dirname19, isAbsolute as isAbsolute12, join as join39, relative as relative5, resolve as resolve14 } from "node:path";
+import { basename as basename10, dirname as dirname20, isAbsolute as isAbsolute12, join as join39, relative as relative5, resolve as resolve14 } from "node:path";
 var MANAGED_NAMES = new Set([
   ...managedCapabilityPackages(),
   WEB_KIT_PACKAGE,
@@ -27636,7 +27681,7 @@ var staleManagedNames = (listed, wanted, managed = MANAGED_NAMES) => {
 var realPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
 }));
-var installedLayout = (path) => basename10(path) === "holyagent" && basename10(dirname19(path)) === "node_modules";
+var installedLayout = (path) => basename10(path) === "holyagent" && basename10(dirname20(path)) === "node_modules";
 var installedPackage = fn2("installedPiPackage")(function* (path) {
   const invalid = new SetupFailure({
     message: `${JSON.stringify(path)} is not an installed HolyAgent ${package_default.version} package; install the CLI globally and run it again`
@@ -27659,9 +27704,9 @@ var piLocalSourcePath = (env, file, source) => {
     return;
   if (source === "~" || source.startsWith("~/"))
     return resolve14(homeDirectory2(env), source.slice(2));
-  return resolve14(dirname19(file), source);
+  return resolve14(dirname20(file), source);
 };
-var sourcePackageRoot = (path) => basename10(path) === "holyagent.js" && basename10(dirname19(path)) === "extensions" ? dirname19(dirname19(path)) : path;
+var sourcePackageRoot = (path) => basename10(path) === "holyagent.js" && basename10(dirname20(path)) === "extensions" ? dirname20(dirname20(path)) : path;
 var localHolyagentPackageAt = (path) => readJsonObject(join39(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false));
 var matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "";
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
@@ -27699,7 +27744,7 @@ var registration = fn2("planPiPackageRegistration")(function* (env, path, settin
   return listedIn === undefined ? { target, running } : { listedIn, running };
 });
 var channelReport = fn2("piReleaseChannelReport")(function* (file, source, setupVersion) {
-  const installed = yield* readJsonObject(join39(dirname19(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
+  const installed = yield* readJsonObject(join39(dirname20(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
   const manifest = getOrUndefined(installed);
   const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
   return [
@@ -28030,9 +28075,9 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
     return launcher;
   });
   const removeFrom = (file, packages) => gen2(function* () {
-    const projectLevel = basename10(dirname19(file)) === ".pi" && file !== resolve14(globalFile);
+    const projectLevel = basename10(dirname20(file)) === ".pi" && file !== resolve14(globalFile);
     if (projectLevel) {
-      const refused = yield* refuseLinks(dirname19(dirname19(file)), "project", file, "remove a package").pipe(result2);
+      const refused = yield* refuseLinks(dirname20(dirname20(file)), "project", file, "remove a package").pipe(result2);
       if (refused._tag === "Failure") {
         lines.push(`! pi packages: ${refused.failure.message}; its packages stay`);
         return;
@@ -28085,9 +28130,9 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
         continue;
       yield* reportSetupActivity(`Removing ${argument}`);
       const result = yield* runVerifiedPi(shell, env, pi.success, args, {
-        cwd: projectLevel ? dirname19(dirname19(file)) : homeDirectory2(env),
+        cwd: projectLevel ? dirname20(dirname20(file)) : homeDirectory2(env),
         env: {
-          PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname19(file)
+          PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname20(file)
         }
       });
       if (result.exitCode === 0) {
@@ -28321,7 +28366,7 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
               ];
             if (t3.success !== undefined)
               return [hint(`Device Simulator: ${t3.success}`)];
-            const mode = options.dryRun || form.form !== "normal" ? "preview" : options.devicePreparation ?? "preview";
+            const mode = options.dryRun || form.form === "headless" ? "preview" : options.devicePreparation ?? "preview";
             const prepared = yield* deviceToolchains(env, {
               mode,
               cwd: piOptions.cwd
@@ -28562,7 +28607,7 @@ var turnOffIntegration = fn2("turnOffIntegration")(function* (env, integration, 
 });
 
 var Form = Struct({
-  form: Literals(FORM_CHOICES),
+  form: Literals(CAPABILITY_FORMS),
   source: Literals(["flag", "detected", "default"]),
   reason: String6
 });
@@ -28780,7 +28825,7 @@ var stateBranch2 = (context, input) => gen2(function* () {
 });
 init_dist();
 import { copyFile as copyFile2, mkdir as mkdir10, readdir as readdir11 } from "node:fs/promises";
-import { dirname as dirname20, join as join41, relative as relative6 } from "node:path";
+import { dirname as dirname21, join as join41, relative as relative6 } from "node:path";
 
 import { join as join40 } from "node:path";
 
@@ -31051,7 +31096,7 @@ var writeAll = (found) => gen2(function* () {
       yield* commitFile(record.file.path, record.file.content);
   const notes = found.flatMap((gathered) => gathered.notes);
   for (const note of notes) {
-    yield* io(note.to, () => mkdir10(dirname20(note.to), { recursive: true }));
+    yield* io(note.to, () => mkdir10(dirname21(note.to), { recursive: true }));
     yield* io(note.to, () => copyFile2(note.from, note.to));
   }
   return { records, copied: notes.map((note) => note.to) };
@@ -31129,12 +31174,11 @@ var WorkflowSettings = Struct({
   enableWorkflows: optionalKey2(Boolean3)
 });
 var disables = (path) => readText(path).pipe(flatMap2((text) => text === undefined ? succeed6(false) : decodeUnknownEffect2(fromJsonString2(WorkflowSettings))(text).pipe(map5((value) => value.disableWorkflows === true || value.enableWorkflows === false))), orElseSucceed2(() => false));
-var screenForm = (env) => {
-  const ci = setting(env.CI)?.toLowerCase();
-  const inCi = ci !== undefined && !["0", "false", "no", "off"].includes(ci);
-  const display = process.platform === "darwin" || !!setting(env.DISPLAY) || !!setting(env.WAYLAND_DISPLAY);
-  return env.CLAUDE_CODE_REMOTE === "true" || inCi || !display ? "headless" : "normal";
-};
+var screenOf = ({
+  cwd,
+  env,
+  host
+}) => host === "pi" ? screenExecution(env, cwd) : {};
 var workflowAvailability = (options, root) => gen2(function* () {
   const { env, host } = options;
   const workflowSetting = setting(env.HOLYAGENT_WORKFLOWS);
@@ -31174,13 +31218,17 @@ var executionConfig = (options, root) => gen2(function* () {
   return {
     host,
     words: wordsFor(host, env),
-    screenForm: screenForm(env),
+    ...screenOf(options),
     workflowsAvailable: available && !(host === "pi" && profileRouting),
     ...profileRouting ? { profileRouting: true } : {}
   };
 });
 var makeContext = (options) => gen2(function* () {
-  const execution = options.deferRouting === true ? { ...DEFAULT_CONFIG, host: options.host, screenForm: screenForm(options.env) } : yield* resolveState(options.cwd, options.env, "peek", false).pipe(flatMap2(({ root }) => executionConfig(options, root)));
+  const execution = options.deferRouting === true ? {
+    ...DEFAULT_CONFIG,
+    host: options.host,
+    ...screenOf(options)
+  } : yield* resolveState(options.cwd, options.env, "peek", false).pipe(flatMap2(({ root }) => executionConfig(options, root)));
   return {
     cwd: options.cwd,
     env: options.env,
@@ -31323,7 +31371,7 @@ var reconcileRows = (rows, words, intents = []) => {
 
 init_dist();
 import { stat as stat11 } from "node:fs/promises";
-import { dirname as dirname21 } from "node:path";
+import { dirname as dirname22 } from "node:path";
 
 init_dist();
 var waitsOnThread = (tree, env, { id, specialist }) => isT3Child(specialist?.agentId) ? artifactFile(env, tree.root, tree.directory, "reports", id).pipe(flatMap2(exists), map5((saved) => !saved)) : succeed6(false);
@@ -31414,7 +31462,7 @@ var gitOut = (worktree, env, args) => git2(worktree, env, args).pipe(flatMap2((r
   cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
 }))));
 var stateWorktree = (tree, env, branch) => gen2(function* () {
-  const worktree = dirname21(tree.directory);
+  const worktree = dirname22(tree.directory);
   const present = yield* io(worktree, () => stat11(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (!present)
     return;
@@ -38854,16 +38902,20 @@ The person writes short, often rough messages, sometimes several in a row, in th
 
 ## Deciding and asking
 
-Decide anything reversible yourself, state which interpretation you chose, and adjust later if they want something else; asking costs them more than correcting.
+The question tool stops the whole session, specialist results included, until the person answers, often hours later. Decide anything reversible, including taste, scope, naming, and design. Build and finish what you recommend, stating your choice so they can ask for another. Revising finished work is faster than waiting.
 
-Ask only for a fixed approval below, something that cannot be undone, or a fact only they know; if the recommended answer is to do nothing, do not ask—at most mention it in a sentence. Hold questions until the end unless nothing else can move forward; every question, including whatever still depends on the person when a turn ends, goes through the app's question tool rather than in your reply. Because the person often reads only the question, not what came before, write each one in plain words for someone outside the code so it stands on its own: what it is about, why you are asking, what each choice leads to, and the recommended choice first with its reason. An approval counts in any words and is never asked twice: it covers what was named, along with further steps of that kind in the same place until something changes what they can break. Silence is never a yes—the step that needs approval waits while the rest of the work goes on.
+Only three things wait: a "Fixed limits" approval, a fact or access only the person has, or an irreversible, somewhat risky action with real doubt after you look. Looking comes first and never loosens "Fixed limits." Before deleting old branches, check merged work: delete any that lose nothing and report them; ask only about branches with work found nowhere else. Pause only the blocked step. Finish the rest so only the answer remains.
+
+Hold questions until nothing else can move. Send them, and anything awaiting the person when a turn ends, together through the question tool, never in your reply. Never ask when you recommend doing nothing; mention it in a sentence at most. The person often reads only the question. Each stands alone in plain words for someone outside the code. Say what it covers, why you ask, each choice's result, and your recommendation first with its reason. For finished work, add what you built and what another answer changes.
+
+Approval counts in any words and is never asked twice. It covers what was named and further steps of that kind in the same place until something changes what could break. Silence is never a yes.
 
 ## Fixed limits
 
 Always get the person's yes before:
 
 - Publishing or deploying to production, or merging into or pushing to a protected branch, a branch that makes a stable release or production deploy, or a branch others depend on—counting the default branch whenever any of these holds or is unclear.
-- Rewriting published history, deleting a branch, discarding work (including through routine-looking Git commands, which no hook blocks), or anything else that cannot be undone.
+- Rewriting published history, losing work found nowhere else by deleting a branch or discarding changes, or anything else that cannot be undone and could cost them. Even Git commands that look routine count, because no hook blocks those. When all of a branch is proven merged or kept elsewhere, delete it and tell them.
 - Touching credentials, sending messages to other people (including public contributions in repositories they do not control), or changing hosting platform or HolyAgent settings (every HolyAgent setting change takes \`--user-answer\`).
 
 What stays out of production goes ahead without asking when the project's checks and rules allow it: a work branch, its pull request, or a development or prerelease branch in their own repository.
@@ -38877,11 +38929,15 @@ What stays out of production goes ahead without asking when the project's checks
 
 Prove changes at their real entry point, and fix any confirmed vulnerability you add or worsen before pushing unless the person hears and accepts the risk. Commit and open the pull request via \`holyagent-cli vcs commit\` and \`holyagent-cli vcs pr\` (which check author and text), follow checks, fix failures, and leave it ready to merge.
 
+Get finished work to the person as fast as possible. Order pending work by delivery speed: run slow pieces beside quick ones instead of doing all quick or all slow first, so slow work advances without delaying faster results. Group changes that do not conflict into one release so the person does not wait through the same round of checks repeatedly. Finished work does not wait for unfinished pieces: ship what is ready and put the rest in the next release.
+
+Never sit idle waiting for another agent or session; work on anything that does not need its result. When a late or missing result holds things up, do the piece yourself or start another agent, whichever delivers sooner, without letting two work on it at once.
+
 Solve problems at their cause so they never return anywhere and the person never has to find the next instance. Architecture and code are two levels: keep the design simple, working, and efficient, with the smallest change for the code that reaches it. Before showing or building a design, walk through it as the person or agent who will use it, including on the day it fails. Whatever they must remember, check, or ask for is a flaw the design itself takes care of. Weigh the simplest option, even not building a part, and show the choice, reason, and cost so the person can disagree. Small, easily undone work needs none of this said aloud.
 
 Match surrounding code and conventions so the maintainer merges it as is. Fix broken things you meet, separately if they muddy the pull request. Check current documentation for what outside makers control even when sure—versions, flags, prices, and behavior go stale in memory without a sign.
 
-A test earns its place by catching a break that matters and nothing else shows; most changes need none. Run checks once on the final code: quick ones locally, the full suite in CI.
+Write a new test only when it catches a breakage that matters and that nothing else would show; most changes do not need one. Checks run once, on the final code, covering what changed and everything that uses it. Parts that neither changed nor use what changed are not tested again, because that only slows the next version. Run all checks when you cannot tell what a change reaches, and before a stable release.
 
 ## Working with specialists
 
@@ -38934,16 +38990,20 @@ The person writes short, often rough messages, sometimes several in a row, in th
 
 ## Deciding and asking
 
-Decide anything reversible yourself, state which interpretation you chose, and adjust later if they want something else; asking costs them more than correcting.
+The question tool stops the whole session, specialist results included, until the person answers, often hours later. Decide anything reversible, including taste, scope, naming, and design. Build and finish what you recommend, stating your choice so they can ask for another. Revising finished work is faster than waiting.
 
-Ask only for a fixed approval below, something that cannot be undone, or a fact only they know; if the recommended answer is to do nothing, do not ask—at most mention it in a sentence. Hold questions until the end unless nothing else can move forward; every question, including whatever still depends on the person when a turn ends, goes through the app's question tool rather than in your reply. Because the person often reads only the question, not what came before, write each one in plain words for someone outside the code so it stands on its own: what it is about, why you are asking, what each choice leads to, and the recommended choice first with its reason. An approval counts in any words and is never asked twice: it covers what was named, along with further steps of that kind in the same place until something changes what they can break. Silence is never a yes—the step that needs approval waits while the rest of the work goes on.
+Only three things wait: a "Fixed limits" approval, a fact or access only the person has, or an irreversible, somewhat risky action with real doubt after you look. Looking comes first and never loosens "Fixed limits." Before deleting old branches, check merged work: delete any that lose nothing and report them; ask only about branches with work found nowhere else. Pause only the blocked step. Finish the rest so only the answer remains.
+
+Hold questions until nothing else can move. Send them, and anything awaiting the person when a turn ends, together through the question tool, never in your reply. Never ask when you recommend doing nothing; mention it in a sentence at most. The person often reads only the question. Each stands alone in plain words for someone outside the code. Say what it covers, why you ask, each choice's result, and your recommendation first with its reason. For finished work, add what you built and what another answer changes.
+
+Approval counts in any words and is never asked twice. It covers what was named and further steps of that kind in the same place until something changes what could break. Silence is never a yes.
 
 ## Fixed limits
 
 Always get the person's yes before:
 
 - Publishing or deploying to production, or merging into or pushing to a protected branch, a branch that makes a stable release or production deploy, or a branch others depend on—counting the default branch whenever any of these holds or is unclear.
-- Rewriting published history, deleting a branch, discarding work (including through routine-looking Git commands, which no hook blocks), or anything else that cannot be undone.
+- Rewriting published history, losing work found nowhere else by deleting a branch or discarding changes, or anything else that cannot be undone and could cost them. Even Git commands that look routine count, because no hook blocks those. When all of a branch is proven merged or kept elsewhere, delete it and tell them.
 - Touching credentials, sending messages to other people (including public contributions in repositories they do not control), or changing hosting platform or HolyAgent settings (every HolyAgent setting change takes \`--user-answer\`).
 
 What stays out of production goes ahead without asking when the project's checks and rules allow it: a work branch, its pull request, or a development or prerelease branch in their own repository.
@@ -38957,11 +39017,15 @@ What stays out of production goes ahead without asking when the project's checks
 
 Prove changes at their real entry point, and fix any confirmed vulnerability you add or worsen before pushing unless the person hears and accepts the risk. Commit and open the pull request via \`holyagent-cli vcs commit\` and \`holyagent-cli vcs pr\` (which check author and text), follow checks, fix failures, and leave it ready to merge.
 
+Get finished work to the person as fast as possible. Order pending work by delivery speed: run slow pieces beside quick ones instead of doing all quick or all slow first, so slow work advances without delaying faster results. Group changes that do not conflict into one release so the person does not wait through the same round of checks repeatedly. Finished work does not wait for unfinished pieces: ship what is ready and put the rest in the next release.
+
+Never sit idle waiting for another agent or session; work on anything that does not need its result. When a late or missing result holds things up, do the piece yourself or start another agent, whichever delivers sooner, without letting two work on it at once.
+
 Solve problems at their cause so they never return anywhere and the person never has to find the next instance. Architecture and code are two levels: keep the design simple, working, and efficient, with the smallest change for the code that reaches it. Before showing or building a design, walk through it as the person or agent who will use it, including on the day it fails. Whatever they must remember, check, or ask for is a flaw the design itself takes care of. Weigh the simplest option, even not building a part, and show the choice, reason, and cost so the person can disagree. Small, easily undone work needs none of this said aloud.
 
 Match surrounding code and conventions so the maintainer merges it as is. Fix broken things you meet, separately if they muddy the pull request. Check current documentation for what outside makers control even when sure—versions, flags, prices, and behavior go stale in memory without a sign.
 
-A test earns its place by catching a break that matters and nothing else shows; most changes need none. Run checks once on the final code: quick ones locally, the full suite in CI.
+Write a new test only when it catches a breakage that matters and that nothing else would show; most changes do not need one. Checks run once, on the final code, covering what changed and everything that uses it. Parts that neither changed nor use what changed are not tested again, because that only slows the next version. Run all checks when you cannot tell what a change reaches, and before a stable release.
 
 ## Working with specialists
 
@@ -39014,16 +39078,20 @@ The person writes short, often rough messages, sometimes several in a row, in th
 
 ## Deciding and asking
 
-Decide anything reversible yourself, state which interpretation you chose, and adjust later if they want something else; asking costs them more than correcting.
+The question tool stops the whole session, specialist results included, until the person answers, often hours later. Decide anything reversible, including taste, scope, naming, and design. Build and finish what you recommend, stating your choice so they can ask for another. Revising finished work is faster than waiting.
 
-Ask only for a fixed approval below, something that cannot be undone, or a fact only they know; if the recommended answer is to do nothing, do not ask—at most mention it in a sentence. Hold questions until the end unless nothing else can move forward; every question, including whatever still depends on the person when a turn ends, goes through the app's question tool rather than in your reply. Because the person often reads only the question, not what came before, write each one in plain words for someone outside the code so it stands on its own: what it is about, why you are asking, what each choice leads to, and the recommended choice first with its reason. An approval counts in any words and is never asked twice: it covers what was named, along with further steps of that kind in the same place until something changes what they can break. Silence is never a yes—the step that needs approval waits while the rest of the work goes on.
+Only three things wait: a "Fixed limits" approval, a fact or access only the person has, or an irreversible, somewhat risky action with real doubt after you look. Looking comes first and never loosens "Fixed limits." Before deleting old branches, check merged work: delete any that lose nothing and report them; ask only about branches with work found nowhere else. Pause only the blocked step. Finish the rest so only the answer remains.
+
+Hold questions until nothing else can move. Send them, and anything awaiting the person when a turn ends, together through the question tool, never in your reply. Never ask when you recommend doing nothing; mention it in a sentence at most. The person often reads only the question. Each stands alone in plain words for someone outside the code. Say what it covers, why you ask, each choice's result, and your recommendation first with its reason. For finished work, add what you built and what another answer changes.
+
+Approval counts in any words and is never asked twice. It covers what was named and further steps of that kind in the same place until something changes what could break. Silence is never a yes.
 
 ## Fixed limits
 
 Always get the person's yes before:
 
 - Publishing or deploying to production, or merging into or pushing to a protected branch, a branch that makes a stable release or production deploy, or a branch others depend on—counting the default branch whenever any of these holds or is unclear.
-- Rewriting published history, deleting a branch, discarding work (including through routine-looking Git commands, which no hook blocks), or anything else that cannot be undone.
+- Rewriting published history, losing work found nowhere else by deleting a branch or discarding changes, or anything else that cannot be undone and could cost them. Even Git commands that look routine count, because no hook blocks those. When all of a branch is proven merged or kept elsewhere, delete it and tell them.
 - Touching credentials, sending messages to other people (including public contributions in repositories they do not control), or changing hosting platform or HolyAgent settings (every HolyAgent setting change takes \`--user-answer\`).
 
 What stays out of production goes ahead without asking when the project's checks and rules allow it: a work branch, its pull request, or a development or prerelease branch in their own repository.
@@ -39037,11 +39105,15 @@ What stays out of production goes ahead without asking when the project's checks
 
 Prove changes at their real entry point, and fix any confirmed vulnerability you add or worsen before pushing unless the person hears and accepts the risk. Commit and open the pull request via \`holyagent-cli vcs commit\` and \`holyagent-cli vcs pr\` (which check author and text), follow checks, fix failures, and leave it ready to merge.
 
+Get finished work to the person as fast as possible. Order pending work by delivery speed: run slow pieces beside quick ones instead of doing all quick or all slow first, so slow work advances without delaying faster results. Group changes that do not conflict into one release so the person does not wait through the same round of checks repeatedly. Finished work does not wait for unfinished pieces: ship what is ready and put the rest in the next release.
+
+Never sit idle waiting for another agent or session; work on anything that does not need its result. When a late or missing result holds things up, do the piece yourself or start another agent, whichever delivers sooner, without letting two work on it at once.
+
 Solve problems at their cause so they never return anywhere and the person never has to find the next instance. Architecture and code are two levels: keep the design simple, working, and efficient, with the smallest change for the code that reaches it. Before showing or building a design, walk through it as the person or agent who will use it, including on the day it fails. Whatever they must remember, check, or ask for is a flaw the design itself takes care of. Weigh the simplest option, even not building a part, and show the choice, reason, and cost so the person can disagree. Small, easily undone work needs none of this said aloud.
 
 Match surrounding code and conventions so the maintainer merges it as is. Fix broken things you meet, separately if they muddy the pull request. Check current documentation for what outside makers control even when sure—versions, flags, prices, and behavior go stale in memory without a sign.
 
-A test earns its place by catching a break that matters and nothing else shows; most changes need none. Run checks once on the final code: quick ones locally, the full suite in CI.
+Write a new test only when it catches a breakage that matters and that nothing else would show; most changes do not need one. Checks run once, on the final code, covering what changed and everything that uses it. Parts that neither changed nor use what changed are not tested again, because that only slows the next version. Run all checks when you cannot tell what a change reaches, and before a stable release.
 
 ## Working with specialists
 
@@ -39094,16 +39166,20 @@ The person writes short, often rough messages, sometimes several in a row, in th
 
 ## Deciding and asking
 
-Decide anything reversible yourself, state which interpretation you chose, and adjust later if they want something else; asking costs them more than correcting.
+The question tool stops the whole session, specialist results included, until the person answers, often hours later. Decide anything reversible, including taste, scope, naming, and design. Build and finish what you recommend, stating your choice so they can ask for another. Revising finished work is faster than waiting.
 
-Ask only for a fixed approval below, something that cannot be undone, or a fact only they know; if the recommended answer is to do nothing, do not ask—at most mention it in a sentence. Hold questions until the end unless nothing else can move forward; every question, including whatever still depends on the person when a turn ends, goes through the app's question tool rather than in your reply. Because the person often reads only the question, not what came before, write each one in plain words for someone outside the code so it stands on its own: what it is about, why you are asking, what each choice leads to, and the recommended choice first with its reason. An approval counts in any words and is never asked twice: it covers what was named, along with further steps of that kind in the same place until something changes what they can break. Silence is never a yes—the step that needs approval waits while the rest of the work goes on.
+Only three things wait: a "Fixed limits" approval, a fact or access only the person has, or an irreversible, somewhat risky action with real doubt after you look. Looking comes first and never loosens "Fixed limits." Before deleting old branches, check merged work: delete any that lose nothing and report them; ask only about branches with work found nowhere else. Pause only the blocked step. Finish the rest so only the answer remains.
+
+Hold questions until nothing else can move. Send them, and anything awaiting the person when a turn ends, together through the question tool, never in your reply. Never ask when you recommend doing nothing; mention it in a sentence at most. The person often reads only the question. Each stands alone in plain words for someone outside the code. Say what it covers, why you ask, each choice's result, and your recommendation first with its reason. For finished work, add what you built and what another answer changes.
+
+Approval counts in any words and is never asked twice. It covers what was named and further steps of that kind in the same place until something changes what could break. Silence is never a yes.
 
 ## Fixed limits
 
 Always get the person's yes before:
 
 - Publishing or deploying to production, or merging into or pushing to a protected branch, a branch that makes a stable release or production deploy, or a branch others depend on—counting the default branch whenever any of these holds or is unclear.
-- Rewriting published history, deleting a branch, discarding work (including through routine-looking Git commands, which no hook blocks), or anything else that cannot be undone.
+- Rewriting published history, losing work found nowhere else by deleting a branch or discarding changes, or anything else that cannot be undone and could cost them. Even Git commands that look routine count, because no hook blocks those. When all of a branch is proven merged or kept elsewhere, delete it and tell them.
 - Touching credentials, sending messages to other people (including public contributions in repositories they do not control), or changing hosting platform or HolyAgent settings (every HolyAgent setting change takes \`--user-answer\`).
 
 What stays out of production goes ahead without asking when the project's checks and rules allow it: a work branch, its pull request, or a development or prerelease branch in their own repository.
@@ -39117,11 +39193,15 @@ What stays out of production goes ahead without asking when the project's checks
 
 Prove changes at their real entry point, and fix any confirmed vulnerability you add or worsen before pushing unless the person hears and accepts the risk. Commit and open the pull request via \`holyagent-cli vcs commit\` and \`holyagent-cli vcs pr\` (which check author and text), follow checks, fix failures, and leave it ready to merge.
 
+Get finished work to the person as fast as possible. Order pending work by delivery speed: run slow pieces beside quick ones instead of doing all quick or all slow first, so slow work advances without delaying faster results. Group changes that do not conflict into one release so the person does not wait through the same round of checks repeatedly. Finished work does not wait for unfinished pieces: ship what is ready and put the rest in the next release.
+
+Never sit idle waiting for another agent or session; work on anything that does not need its result. When a late or missing result holds things up, do the piece yourself or start another agent, whichever delivers sooner, without letting two work on it at once.
+
 Solve problems at their cause so they never return anywhere and the person never has to find the next instance. Architecture and code are two levels: keep the design simple, working, and efficient, with the smallest change for the code that reaches it. Before showing or building a design, walk through it as the person or agent who will use it, including on the day it fails. Whatever they must remember, check, or ask for is a flaw the design itself takes care of. Weigh the simplest option, even not building a part, and show the choice, reason, and cost so the person can disagree. Small, easily undone work needs none of this said aloud.
 
 Match surrounding code and conventions so the maintainer merges it as is. Fix broken things you meet, separately if they muddy the pull request. Check current documentation for what outside makers control even when sure—versions, flags, prices, and behavior go stale in memory without a sign.
 
-A test earns its place by catching a break that matters and nothing else shows; most changes need none. Run checks once on the final code: quick ones locally, the full suite in CI.
+Write a new test only when it catches a breakage that matters and that nothing else would show; most changes do not need one. Checks run once, on the final code, covering what changed and everything that uses it. Parts that neither changed nor use what changed are not tested again, because that only slows the next version. Run all checks when you cannot tell what a change reaches, and before a stable release.
 
 ## Working with specialists
 
@@ -39174,16 +39254,20 @@ The person writes short, often rough messages, sometimes several in a row, in th
 
 ## Deciding and asking
 
-Decide anything reversible yourself, state which interpretation you chose, and adjust later if they want something else; asking costs them more than correcting.
+The question tool stops the whole session, specialist results included, until the person answers, often hours later. Decide anything reversible, including taste, scope, naming, and design. Build and finish what you recommend, stating your choice so they can ask for another. Revising finished work is faster than waiting.
 
-Ask only for a fixed approval below, something that cannot be undone, or a fact only they know; if the recommended answer is to do nothing, do not ask—at most mention it in a sentence. Hold questions until the end unless nothing else can move forward; every question, including whatever still depends on the person when a turn ends, goes through the app's question tool rather than in your reply. Because the person often reads only the question, not what came before, write each one in plain words for someone outside the code so it stands on its own: what it is about, why you are asking, what each choice leads to, and the recommended choice first with its reason. An approval counts in any words and is never asked twice: it covers what was named, along with further steps of that kind in the same place until something changes what they can break. Silence is never a yes—the step that needs approval waits while the rest of the work goes on.
+Only three things wait: a "Fixed limits" approval, a fact or access only the person has, or an irreversible, somewhat risky action with real doubt after you look. Looking comes first and never loosens "Fixed limits." Before deleting old branches, check merged work: delete any that lose nothing and report them; ask only about branches with work found nowhere else. Pause only the blocked step. Finish the rest so only the answer remains.
+
+Hold questions until nothing else can move. Send them, and anything awaiting the person when a turn ends, together through the question tool, never in your reply. Never ask when you recommend doing nothing; mention it in a sentence at most. The person often reads only the question. Each stands alone in plain words for someone outside the code. Say what it covers, why you ask, each choice's result, and your recommendation first with its reason. For finished work, add what you built and what another answer changes.
+
+Approval counts in any words and is never asked twice. It covers what was named and further steps of that kind in the same place until something changes what could break. Silence is never a yes.
 
 ## Fixed limits
 
 Always get the person's yes before:
 
 - Publishing or deploying to production, or merging into or pushing to a protected branch, a branch that makes a stable release or production deploy, or a branch others depend on—counting the default branch whenever any of these holds or is unclear.
-- Rewriting published history, deleting a branch, discarding work (including through routine-looking Git commands, which no hook blocks), or anything else that cannot be undone.
+- Rewriting published history, losing work found nowhere else by deleting a branch or discarding changes, or anything else that cannot be undone and could cost them. Even Git commands that look routine count, because no hook blocks those. When all of a branch is proven merged or kept elsewhere, delete it and tell them.
 - Touching credentials, sending messages to other people (including public contributions in repositories they do not control), or changing hosting platform or HolyAgent settings (every HolyAgent setting change takes \`--user-answer\`).
 
 What stays out of production goes ahead without asking when the project's checks and rules allow it: a work branch, its pull request, or a development or prerelease branch in their own repository.
@@ -39197,11 +39281,15 @@ What stays out of production goes ahead without asking when the project's checks
 
 Prove changes at their real entry point, and fix any confirmed vulnerability you add or worsen before pushing unless the person hears and accepts the risk. Commit and open the pull request via \`holyagent-cli vcs commit\` and \`holyagent-cli vcs pr\` (which check author and text), follow checks, fix failures, and leave it ready to merge.
 
+Get finished work to the person as fast as possible. Order pending work by delivery speed: run slow pieces beside quick ones instead of doing all quick or all slow first, so slow work advances without delaying faster results. Group changes that do not conflict into one release so the person does not wait through the same round of checks repeatedly. Finished work does not wait for unfinished pieces: ship what is ready and put the rest in the next release.
+
+Never sit idle waiting for another agent or session; work on anything that does not need its result. When a late or missing result holds things up, do the piece yourself or start another agent, whichever delivers sooner, without letting two work on it at once.
+
 Solve problems at their cause so they never return anywhere and the person never has to find the next instance. Architecture and code are two levels: keep the design simple, working, and efficient, with the smallest change for the code that reaches it. Before showing or building a design, walk through it as the person or agent who will use it, including on the day it fails. Whatever they must remember, check, or ask for is a flaw the design itself takes care of. Weigh the simplest option, even not building a part, and show the choice, reason, and cost so the person can disagree. Small, easily undone work needs none of this said aloud.
 
 Match surrounding code and conventions so the maintainer merges it as is. Fix broken things you meet, separately if they muddy the pull request. Check current documentation for what outside makers control even when sure—versions, flags, prices, and behavior go stale in memory without a sign.
 
-A test earns its place by catching a break that matters and nothing else shows; most changes need none. Run checks once on the final code: quick ones locally, the full suite in CI.
+Write a new test only when it catches a breakage that matters and that nothing else would show; most changes do not need one. Checks run once, on the final code, covering what changed and everything that uses it. Parts that neither changed nor use what changed are not tested again, because that only slows the next version. Run all checks when you cannot tell what a change reaches, and before a stable release.
 
 ## Working with specialists
 
@@ -39292,7 +39380,7 @@ var installedPackageVersion = (folder) => tryPromise2(() => readFile11(join43(fo
 }));
 var versionChangeNotice = (running, installed) => `Installed HolyAgent changed (${running} -> ${installed}). Tell the person in one sentence; this session keeps the previous version until restarted.`;
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`—most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit—too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged—the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root—along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome—above all in another repository—where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable—it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated). Once everything asked for is done and reported, call `t3_thread_organize` last to settle your thread and clear it from the sidebar. Settling takes effect when the turn ends: your final message still arrives, and a reply reopens the thread. Leave it open while anything remains or it waits on the person or something that will wake it. The same tool also snoozes or releases threads; never delete one.\n- **Browser and devices**: `preview_*` operates the person's shared browser—use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
+var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`—most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit—too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nThe person reads an answer sent during other work just like a final reply and skips long text without a visual. Give that answer its visual right then, not at the end of the turn: call `html_render` first, send a short message with `send_to_user`, and keep working. A short progress line needs no visual.\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged—the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root—along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome—above all in another repository—where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable—it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated). Active threads stay in T3 Code's sidebar until settled. Call `t3_thread_organize` last to settle yours once everything requested is done and reported. Settling takes effect when your turn ends: your final message still arrives, and a reply reopens the thread. Leave it open while work remains or you await a reply, check, build, or install that wakes it. Threads are never deleted; the tool also snoozes or releases them.\n- **Browser and devices**: `preview_*` operates the person's shared browser—use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n";
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
@@ -39466,7 +39554,7 @@ var checkModelCatalog = (config, catalog) => {
 var validateModelCatalog = (run, config) => listModelCatalog(run).pipe(flatMap2((catalog) => checkModelCatalog(config, catalog)));
 
 init_dist();
-import { basename as basename11, dirname as dirname22, isAbsolute as isAbsolute13, join as join44, relative as relative7, resolve as resolve15, sep as sep3 } from "node:path";
+import { basename as basename11, dirname as dirname23, isAbsolute as isAbsolute13, join as join44, relative as relative7, resolve as resolve15, sep as sep3 } from "node:path";
 var APPLY_PATCH_DESCRIPTION = `Edit files with a patch. Put the whole patch in \`input\`:
 
 *** Begin Patch
@@ -39699,7 +39787,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
   const locate = (path) => lexical(path).pipe(flatMap2(fs.real), flatMap2((real) => inside(path, real)));
   const locateEntry = (path) => gen2(function* () {
     const file = yield* lexical(path);
-    const entry = yield* fs.real(dirname22(file)).pipe(flatMap2((folder) => inside(path, join44(folder, basename11(file)))));
+    const entry = yield* fs.real(dirname23(file)).pipe(flatMap2((folder) => inside(path, join44(folder, basename11(file)))));
     return (yield* fs.kind(entry)) === "link" ? entry : yield* locate(path);
   });
   const planned = new Map;
@@ -39759,7 +39847,7 @@ init_dist();
 
 import { lstatSync as lstatSync2, realpathSync as realpathSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { basename as basename12, dirname as dirname23, isAbsolute as isAbsolute14, join as join45, relative as relative8, resolve as resolve16, sep as sep4 } from "node:path";
+import { basename as basename12, dirname as dirname24, isAbsolute as isAbsolute14, join as join45, relative as relative8, resolve as resolve16, sep as sep4 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 init_dist();
 
@@ -40185,7 +40273,7 @@ var throughLinks = (path) => {
       return;
     if (probe(() => lstatSync2(current)).found)
       return;
-    const parent = dirname23(current);
+    const parent = dirname24(current);
     if (parent === current)
       return path;
     tail.unshift(basename12(current));
@@ -40982,7 +41070,7 @@ var createBash = (pi, host) => {
 };
 
 import { chmod as chmod2, lstat as lstat10, readlink, realpath as realpath8, symlink } from "node:fs/promises";
-import { basename as basename13, dirname as dirname24, join as join46, resolve as resolve17 } from "node:path";
+import { basename as basename13, dirname as dirname25, join as join46, resolve as resolve17 } from "node:path";
 init_dist();
 import { Type } from "typebox";
 
@@ -41026,11 +41114,11 @@ var linkTarget = (path) => tryPromise2({ try: () => readlink(path), catch: fileF
 var realPath2 = (path) => suspend2(() => {
   let followed = 0;
   const resolveLinks = (current) => tryPromise2({ try: () => realpath8(current), catch: fileFailure(current) }).pipe(catch_2((error) => isMissing2(error) ? linkTarget(current).pipe(matchEffect3({
-    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname24(current)).pipe(map5((parent) => join46(parent, basename13(current)))) : fail5(failure),
+    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname25(current)).pipe(map5((parent) => join46(parent, basename13(current)))) : fail5(failure),
     onSuccess: (target) => ++followed > MAX_LINKS ? fail5(new PatchFileError({
       path,
       reason: `ELOOP: too many levels of symbolic links, resolving ${path}`
-    })) : resolveLinks(dirname24(current)).pipe(flatMap2((parent) => resolveLinks(resolve17(parent, target))))
+    })) : resolveLinks(dirname25(current)).pipe(flatMap2((parent) => resolveLinks(resolve17(parent, target))))
   })) : fail5(error)));
   return resolveLinks(path);
 });
@@ -41593,7 +41681,7 @@ var intentDraftOf = (record) => ({
 });
 var codexGoal = (record, where) => {
   const stops = [
-    "every criterion of the Intent holds and every target and stretch goal in it is reached",
+    "every criterion of the Intent holds and every goal set in it is reached",
     ...record.stop.noGain === undefined ? [] : [`${record.stop.noGain} trials in a row bring no gain`]
   ].join(", or ");
   return [
@@ -41686,7 +41774,7 @@ var items = (section, block) => gen2(function* () {
   return found;
 });
 var GOALS = ["threshold", "stretch", "target"];
-var NO_GOALS = "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`";
+var NO_GOALS = "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>]'`";
 var fieldsOf = (item, allowed) => gen2(function* () {
   const values = new Map;
   for (const { line, key, value } of item.fields) {
@@ -41808,7 +41896,7 @@ var checkLines = (record) => record.checks.flatMap((check) => [
   ...check.cost === undefined ? [] : [`  Cost: ${flat(check.cost)}`]
 ]);
 var stopLines = (record) => [
-  "- Every criterion holds and every target and stretch goal of this run is reached.",
+  "- Every criterion holds and every goal set for this run is reached.",
   ...record.stop.noGain === undefined ? [] : [`- ${record.stop.noGain} trials in a row bring no gain.`],
   ...record.stop.ceiling === undefined ? [] : [
     `- Ask the user before going on when this ceiling is reached: ${flat(record.stop.ceiling)}`
@@ -41839,7 +41927,7 @@ var body = (record) => [
   "",
   "## Goals of this run",
   "",
-  "Right after recording the baseline, set two goals—a target and a stretch—on each measured or observed criterion with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`, which keeps the criterion text and baseline intact (yes/no checks need neither, and a stretch requires a target). Make the target a clear, realistic gain over the baseline that already makes the run worthwhile, and push the stretch further on the same measure and scope toward the best result achievable without putting the ideal in the target or widening scope. If the person gave only a direction, state how you will judge it in a line or two, record it with the goals, and proceed without waiting—adjusting a self-set goal only if the first real comparison proves it too easy or unreachable, and never changing or loosening a goal the person stated. Reaching the targets does not end the run: keep pushing toward the stretches while a change still has a real chance.",
+  "Right after recording the baseline, run the `next` line's command to set the requested goals; criteria and baseline stay intact. A target is a clear, realistic gain over baseline worth the work, not the ideal. Given only a direction, choose the target, record it with how it is judged, and continue without waiting. Change only goals you chose, and only if the first real comparison shows one too easy or out of reach. Stop when targets are met. With a stretch, continue on the same measure and scope while a change can reach it; missing it is no failure.",
   "",
   "## What a trial may change",
   "",
@@ -41901,7 +41989,7 @@ var skillFileState = (text, rendered) => {
 
 init_dist();
 import { lstat as lstat11, realpath as realpath9, rm as rm14, rmdir as rmdir3 } from "node:fs/promises";
-import { basename as basename14, dirname as dirname25, isAbsolute as isAbsolute15, join as join47, relative as relative9 } from "node:path";
+import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute15, join as join47, relative as relative9 } from "node:path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -41911,7 +41999,7 @@ var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName(
 var harnessOf = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath9(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat11(path)).pipe(as2(undefined), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
-  const parent = dirname25(path);
+  const parent = dirname26(path);
   return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join47(real, basename14(path))));
 }))));
 var under = (base, real) => {
@@ -41971,7 +42059,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
     }
     const path = join47(root, file.path);
     yield* io(path, () => rm14(path, { force: true }));
-    yield* io(dirname25(path), () => rmdir3(dirname25(path))).pipe(ignore2);
+    yield* io(dirname26(path), () => rmdir3(dirname26(path))).pipe(ignore2);
     removed.push(file.path);
   }
   return { removed, kept };
@@ -42214,10 +42302,16 @@ var start2 = (context, input) => gen2(function* () {
     if (!isApproved(yield* readApprovals(placeOf(context, root, directory)), stored))
       return yield* new HillclimbPending({ name: request.name });
     const made = yield* materializeSkills(root, context.env, stored.record, request.force === true);
-    return { record: stored.record, made };
+    return {
+      record: stored.record,
+      made,
+      stretched: yield* requiresStretch(context.env, root)
+    };
   }));
   const created = yield* create3(context, intentDraftOf(found.record));
-  const next = nextStep(context, found.made.files, found.record.name);
+  const step = nextStep(context, found.made.files, found.record.name);
+  const goals = goalsToSet(created.goal, found.stretched);
+  const next = step.next === undefined || goals === undefined ? step : { ...step, next: `${step.next} After recording the baseline, ${goals}` };
   return {
     name: found.record.name,
     revision: found.record.revision,
@@ -42294,6 +42388,10 @@ var askProgram = ({ program, host, cwd, env, command, input }) => gen2(function*
 });
 
 var supported = (schema, run) => ({ kind: "supported", schema, run: (context, input) => run(context, input) });
+var setup2 = {
+  kind: "unsupported",
+  reason: "Interactive setup and installation changes require terminal and approval contracts."
+};
 var hook = {
   kind: "unsupported",
   reason: "Host hook payloads require the host lifecycle, not a model tool call."
@@ -42373,10 +42471,11 @@ var CAPABILITIES2 = {
     kind: "unsupported",
     reason: "Syncing publishes the state branch to the remote, a remote publication without a native approval contract; run `holyagent-cli state sync`."
   },
-  setup: {
-    kind: "unsupported",
-    reason: "Interactive setup and installation changes require terminal and approval contracts."
-  },
+  setup: setup2,
+  "setup agy": setup2,
+  "setup claude": setup2,
+  "setup codex": setup2,
+  "setup pi": setup2,
   "setup t3-code": {
     kind: "unsupported",
     reason: "T3 Code's settings are the owner's to choose; run `holyagent setup t3-code`, which lists them."
@@ -42874,11 +42973,12 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join50(data, "aot"), "1.5.0-dc9bc65ad3f0", NATIVE);
+  const program = programFile(join50(data, "aot"), "1.5.0-4bd6966384cf", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 
-var readyProgram2 = (env) => readyProgram(join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent"), env);
+var PLUGIN_DATA = "plugins/data/holyagent-holyagent";
+var readyProgram2 = (env) => readyProgram(join51(claudeConfigDirectory(env), PLUGIN_DATA), env);
 
 init_dist();
 var providerServers = (config, form) => config.pi.features.mcp ? enabledCapabilities(config.pi.features, {
@@ -42935,10 +43035,14 @@ var refuseUnassignedDesktop = (event, permitted) => {
     return;
   return permitted && COMPUTER_USE_TOOLS.includes(event.toolName) ? undefined : { block: true, reason: "Only assigned Cua Driver desktop primitives are available." };
 };
-var screenServers = (config, form) => config.pi.features.mcp ? enabledCapabilities(config.pi.features, {
-  form,
-  providers: enabledPiProviders(config)
-}).flatMap((capability) => formContent(capability, form)?.mcpServers ?? []) : [];
+var screenServers = (config, form, screen) => {
+  if (screen !== undefined)
+    return screen.kind === "server" && systemServerOn(config) ? [screen] : [];
+  return config.pi.features.mcp ? enabledCapabilities(config.pi.features, {
+    form,
+    providers: enabledPiProviders(config)
+  }).flatMap((capability) => formContent(capability, form)?.mcpServers ?? []) : [];
+};
 var withoutBrowserUseInT3 = (servers, t3) => t3 ? servers.filter((server) => server.name !== BROWSER_USE_MCP_SERVER.name) : servers;
 var refuseT3PreviewOutsideT3 = (event, agent, t3) => !t3 && isScreenAgent(agent) && T3_PREVIEW_TOOLS.some((pattern) => toolMatches(pattern, event.toolName)) ? {
   block: true,
@@ -42956,7 +43060,7 @@ var registerScreenServers = (register, agent, servers, neutralDirectory, launch)
           exposure: "hidden",
           toolExposure: Object.fromEntries(CUA_DRIVER_TOOLS.map((tool) => [tool, "direct"]))
         } : {},
-        ...server.command === "npx" || server.launchesChromium === true || server.name === CUA_DRIVER_NAME ? { cwd: neutralDirectory } : {}
+        cwd: neutralDirectory
       });
     },
     catch: (cause) => `${server.name}: ${cause instanceof Error ? cause.message : String(cause)}`
@@ -43503,7 +43607,7 @@ class DeadlineExceeded extends TaggedError2("DeadlineExceeded") {
 var rootExclusions = (configs) => [
   ...new Set(configs.flatMap((config) => toolArgs(config, "root").excludeTools))
 ];
-var settingsFor = (config, role, bound = [], form = "normal") => {
+var settingsFor = (config, role, bound = [], { screenForm: form, systemScreen } = { screenForm: "normal" }) => {
   const rootArgs = toolArgs(config, "root");
   const codex = codexSettings(config);
   const enabled = enabledPiProviders(config);
@@ -43515,7 +43619,8 @@ var settingsFor = (config, role, bound = [], form = "normal") => {
     ...enabled.length === 1 && enabled[0] === "openai-codex" ? { uniformCodex: true } : {},
     ...justBashOn(config) ? { justBash: true } : {},
     ...role === "specialist" ? {
-      screenServers: screenServers(config, form),
+      screenServers: screenServers(config, form, systemScreen),
+      ...systemScreen === undefined ? {} : { systemScreen },
       providerServers: providerServers(config, form)
     } : {},
     ...role === "root" ? {
@@ -43605,11 +43710,11 @@ var NOT_A_REPOSITORY2 = /not a git repository/i;
 var outsideRepositories = (project) => runSync2(try_2(() => {
   if (!statSync5(project).isDirectory())
     return false;
-  for (let folder = resolve19(project);; folder = dirname26(folder)) {
+  for (let folder = resolve19(project);; folder = dirname27(folder)) {
     for (const name of [".git", "HEAD"])
       if (lstatSync3(join52(folder, name), { throwIfNoEntry: false }) !== undefined)
         return false;
-    if (dirname26(folder) === folder)
+    if (dirname27(folder) === folder)
       return true;
   }
 }).pipe(orElseSucceed2(() => false)));
@@ -43815,7 +43920,8 @@ var createExtension = ({
   const boundConfigs = (defaults, user) => user === undefined ? [defaults] : [defaults, user];
   const machineForm = () => {
     const agent = childAgent(pi.getSessionName());
-    return isScreenAgent(agent) ? screenFormOf(agent) : detectForm(env, platform).form;
+    const detected = screenExecution(env, process.cwd(), platform);
+    return detected.systemScreen === undefined && isScreenAgent(agent) ? { screenForm: screenFormOf(agent) } : detected;
   };
   const sessionRole = () => isChild() ? "specialist" : pi.getFlag(ROLE_FLAG) ?? DEFAULT_PI_ROLE;
   const roleOf = suspend2(() => {
@@ -44030,8 +44136,10 @@ var createExtension = ({
     return reason === undefined ? undefined : notice(`apply_patch could not be activated (${reason}); change files with write and edit instead`);
   };
   let noServerTold = false;
-  const registerScreen = (servers, session) => {
+  const registerScreen = (servers, session, system) => {
     const agent = childAgent(pi.getSessionName());
+    if (system?.kind === "command")
+      return;
     if (isScreenAgent(agent) && screenServersFor(agent, servers).length === 0) {
       if (noServerTold)
         return;
@@ -44128,7 +44236,7 @@ var createExtension = ({
         if (result?.codex !== undefined && (ctx.model?.provider === "openai-codex" || ctx.model === undefined && result.uniformCodex === true))
           taken.specialistNotice = joinOptional(taken.specialistNotice, activateApplyPatch(result.codex));
         if (result?.screenServers !== undefined)
-          taken.specialistNotice = joinOptional(taken.specialistNotice, registerScreen(result.screenServers, taken));
+          taken.specialistNotice = joinOptional(taken.specialistNotice, registerScreen(result.screenServers, taken, result.systemScreen));
         if (result?.providerServers !== undefined && isChild()) {
           const { failures } = registerProviderServers((name, server) => pi.registerMcpServer(name, server), childAgent(pi.getSessionName()), result.providerServers, env);
           if (failures.length > 0)

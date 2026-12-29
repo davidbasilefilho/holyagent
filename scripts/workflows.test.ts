@@ -765,77 +765,96 @@ describe("validation.yml", () => {
     return { exitCode: result.exitCode, written }
   }
 
-  test("check passes only when every part passed, and only a full run of every shard records", async () => {
-    expect(validation.jobs["check"]?.needs).toEqual(["reuse", "static", "tests"])
-    const full = "full full full full"
-    expect(await requireParts("check", { RESULTS: "success success", MODES: full })).toEqual({
-      exitCode: 0,
-      written: "mode=full\n",
-    })
-    // A run that chose tests, fell back after a failure, or wrote no mode proves less.
-    for (const MODES of [
-      "impact impact impact impact",
-      "full full fallback full",
-      "full full  full",
-    ])
-      expect(await requireParts("check", { RESULTS: "success success", MODES })).toEqual({
+  /** The jobs that wait for parts, with the matrix of each and the results that let it pass. */
+  const GATES = [
+    {
+      gate: "check",
+      needs: ["reuse", "static", "tests"],
+      shards: "tests",
+      passed: "success success",
+    },
+    { gate: "macos", needs: ["reuse", "macos-tests"], shards: "macos-tests", passed: "success" },
+  ] as const
+
+  test.each(GATES)(
+    "$gate passes only when every part passed, and calls only a full run of every shard full",
+    async ({ gate, needs, shards, passed }) => {
+      expect(validation.jobs[gate]?.needs).toEqual([...needs])
+      expect(validation.jobs[gate]?.outputs).toEqual({ mode: "${{ steps.parts.outputs.mode }}" })
+      const count = validation.jobs[shards]?.strategy?.matrix.shard.length ?? 0
+      const full = Array.from({ length: count }, () => "full")
+      expect(await requireParts(gate, { RESULTS: passed, MODES: full.join(" ") })).toEqual({
         exitCode: 0,
-        written: "",
+        written: "mode=full\n",
       })
-    for (const RESULTS of [
-      "success failure",
-      "failure success",
-      "success cancelled",
-      "success skipped",
-    ])
-      expect(await requireParts("check", { RESULTS, MODES: full }), RESULTS).toEqual({
-        exitCode: 1,
-        written: "",
-      })
-  })
+      // A run that chose tests, replayed results, fell back after a failure, or wrote no mode
+      // proves less.
+      for (const mode of ["impact", "reused", "fallback", ""])
+        expect(
+          await requireParts(gate, { RESULTS: passed, MODES: full.with(-1, mode).join(" ") }),
+          mode,
+        ).toEqual({ exitCode: 0, written: "" })
+      const results = passed.split(" ")
+      for (const at of results.keys())
+        for (const result of ["failure", "cancelled", "skipped"]) {
+          const RESULTS = results.with(at, result).join(" ")
+          expect(await requireParts(gate, { RESULTS, MODES: full.join(" ") }), RESULTS).toEqual({
+            exitCode: 1,
+            written: "",
+          })
+        }
+    },
+  )
 
-  test("saved test results are restored only for a pull request that is not into main, from its own pushes", () => {
-    const id = "tests"
-    const steps = validation.jobs[id]?.steps ?? []
-    const [restore, ...others] = steps.filter((step) => step.uses?.includes("actions/cache"))
-    expect(restore?.if, id).toBe("github.event_name == 'pull_request' && github.base_ref != 'main'")
-    expect(restore?.with?.["restore-keys"], id).toBe(
-      `${id}-\${{ matrix.shard }}-\${{ github.event.pull_request.number }}-`,
-    )
-    expect(
-      others.map((step) => step.with?.["key"]),
-      id,
-    ).toEqual(["${{ steps.results.outputs.cache-primary-key }}"])
-  })
-
-  test("the shards count from 1 without a gap, and check reads the mode of each", () => {
-    const id = "tests"
-    const { matrix, "fail-fast": failFast } = validation.jobs[id]?.strategy ?? {}
-    expect(matrix?.shard, id).toEqual((matrix?.shard ?? []).map((_, index) => index + 1))
-    expect(failFast, id).toBe(false)
-    const run = validation.jobs[id]?.steps?.find((step) => step.run?.includes("--reuse"))
-    expect(run?.env, id).toEqual({ SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" })
-    const shards = validation.jobs["tests"]?.strategy?.matrix.shard ?? []
-    expect(validation.jobs["tests"]?.outputs).toEqual(
-      Object.fromEntries(
-        shards.map((shard) => [`mode-${shard}`, `\${{ steps.tests.outputs.mode-${shard} }}`]),
-      ),
-    )
-    expect(validation.jobs["check"]?.steps?.[0]?.env?.["MODES"]).toBe(
-      shards.map((shard) => `\${{ needs.tests.outputs.mode-${shard} }}`).join(" "),
-    )
-  })
-
-  test("check records the tree the parts tested, last, under a name the lookup derives from the same code", () => {
-    const steps = validation.jobs["check"]?.steps ?? []
-    const [record, upload, merge] = steps.slice(-3)
-    for (const step of steps.slice(1, -2))
-      expect(step.if).toBe(
-        "steps.parts.outputs.mode == 'full' || github.event_name == 'pull_request'",
+  test.each(["tests", "macos-tests"])(
+    "%s restores saved results only for a pull request that is not into main, from its own pushes",
+    (id) => {
+      const steps = validation.jobs[id]?.steps ?? []
+      const [restore, ...others] = steps.filter((step) => step.uses?.includes("actions/cache"))
+      expect(restore?.if).toBe("github.event_name == 'pull_request' && github.base_ref != 'main'")
+      expect(restore?.with?.["restore-keys"]).toBe(
+        `${id}-\${{ matrix.shard }}-\${{ github.event.pull_request.number }}-`,
       )
+      expect(others.map((step) => step.with?.["key"])).toEqual([
+        "${{ steps.results.outputs.cache-primary-key }}",
+      ])
+    },
+  )
+
+  test.each(GATES)(
+    "the shards of $shards count from 1 without a gap, and $gate reads the mode of each",
+    ({ gate, shards: id }) => {
+      const { matrix, "fail-fast": failFast } = validation.jobs[id]?.strategy ?? {}
+      const shards = matrix?.shard ?? []
+      expect(shards).toEqual(shards.map((_, index) => index + 1))
+      expect(failFast).toBe(false)
+      const run = validation.jobs[id]?.steps?.find((step) => step.run?.includes("--reuse"))
+      expect(run?.id).toBe("tests")
+      expect(run?.env).toEqual({ SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" })
+      expect(validation.jobs[id]?.outputs).toEqual(
+        Object.fromEntries(
+          shards.map((shard) => [`mode-${shard}`, `\${{ steps.tests.outputs.mode-${shard} }}`]),
+        ),
+      )
+      expect(validation.jobs[gate]?.steps?.[0]?.env?.["MODES"]).toBe(
+        shards.map((shard) => `\${{ needs.${id}.outputs.mode-${shard} }}`).join(" "),
+      )
+    },
+  )
+
+  test("a tree is recorded once Linux and macOS passed, and only when both ran the full suite", () => {
+    const job = validation.jobs["record"]
+    expect(job?.needs).toEqual(["reuse", "check", "macos"])
+    expect(job?.if).toBe(
+      "${{ !cancelled() && github.event_name == 'pull_request' && " +
+        "needs.check.result == 'success' && needs.macos.result == 'success' }}",
+    )
+    const [record, upload, merge] = job?.steps?.slice(-3) ?? []
     // The tree lets a push skip the full suite, so only a full run may record it.
-    expect(upload?.if).toBe("steps.parts.outputs.mode == 'full'")
-    expect(merge?.if).toBe("github.event_name == 'pull_request'")
+    expect(upload?.if).toBe(
+      "needs.check.outputs.mode == 'full' && needs.macos.outputs.mode == 'full'",
+    )
+    expect(merge?.if).toBeUndefined()
     expect(merge?.with).toEqual({ ...upload?.with, name: "${{ steps.tree.outputs.merge }}" })
     expect(record?.id).toBe("tree")
     expect(record?.run).toBe('bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"')
@@ -849,7 +868,7 @@ describe("validation.yml", () => {
     const writers = Object.entries(validation.jobs).filter(([, job]) =>
       job.steps?.some((step) => step.uses?.startsWith("actions/upload-artifact@")),
     )
-    expect(writers.map(([id]) => id)).toEqual(["check"])
+    expect(writers.map(([id]) => id)).toEqual(["record"])
   })
 
   test("branch-model refuses forks and lets only next into main before it checks out PR code", () => {

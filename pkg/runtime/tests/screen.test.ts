@@ -7,11 +7,11 @@ import {
   setDefaultTimeout,
   test,
 } from "bun:test"
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { HEADLESS_SCREEN_LINE } from "@holyagent/core/api/report.ts"
+import { HEADLESS_SCREEN_LINE, systemScreenLine } from "@holyagent/core/api/report.ts"
 import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { bindSpecialist } from "@holyagent/core/domain/specialists.ts"
 import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
@@ -170,6 +170,39 @@ describe("dispatching a screen Assignment under the pi host", () => {
       await cli(["assignment", "dispatch"], draft("Worker.implementation"), HEADLESS),
     )
     expect(plain["agent"]).toBe("default-writer")
+  })
+
+  test("where the system gives agents a screen, the brief names that screen and how to use it", async () => {
+    await createIntent()
+    const bin = join(home, "bin")
+    await mkdir(bin)
+    const program = join(bin, "t1omarchy")
+    await writeFile(program, "#!/bin/sh\n")
+    await chmod(program, 0o755)
+    const env = { ...PI, PATH: `${bin}:${process.env.PATH ?? ""}` }
+    const briefOf = async (objective: string) => {
+      const dispatched = data(
+        await cli(
+          ["assignment", "dispatch"],
+          draft("Worker.implementation", { objective, screen: true }),
+          env,
+        ),
+      )
+      expect(dispatched["agent"]).toBe("default-writer-headless-screen")
+      const path = String(dispatched["prompt"]).match(/Read the brief at (\S+) with/)?.[1] ?? ""
+      return readFile(path, "utf8")
+    }
+
+    const command = await briefOf("Through its commands")
+    expect(command).toContain(systemScreenLine({ kind: "command", command: "t1omarchy screen" }))
+    expect(command).toContain("`t1omarchy screen`")
+    expect(command).not.toContain(HEADLESS_SCREEN_LINE)
+
+    await writeFile(
+      join(home, ".claude.json"),
+      JSON.stringify({ mcpServers: { desktop: { command: program, args: ["serve"] } } }),
+    )
+    expect(await briefOf("Through its server")).toContain("mcp__desktop__*")
   })
 })
 

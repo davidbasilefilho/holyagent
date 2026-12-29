@@ -1,11 +1,9 @@
-import { dirname, join } from "node:path"
-
 import { BROWSE_PACKAGE } from "@holyagent/core/config/capabilities.ts"
-import { userConfigFile } from "@holyagent/core/config/load.ts"
 import {
   type BrowsePairing,
   type BrowseProfile,
   type BrowseState,
+  browseReceiptFile,
   browserDirectories,
   browseRunnerCommand,
   BROWSE_SPECIFIER,
@@ -33,7 +31,6 @@ const PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`
 // The receipt holds the exact release the runner resolved when setup verified it, which is inside
 // the range of `pi-packages.json`.
 const Receipt = Schema.Struct({ version: Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+$/)) })
-const receiptFile = (env: Env) => join(dirname(userConfigFile(env)), "browse-setup.json")
 const browseEnv = { OPENCODE_BROWSER_AUTO_UPDATE: "off" } satisfies Env
 
 /** One selected browser's reviewed profile and next step. */
@@ -81,7 +78,7 @@ export const planBrowse = Effect.fn("planBrowse")(function* (
           ? { state: "installed", installs }
           : { state: "missing", scanned: browserDirectories(env, platform).map(({ name }) => name) }
     const status = describeBrowseState(state, runner)
-    const snapshot = yield* readJsonObjectSnapshot(receiptFile(env))
+    const snapshot = yield* readJsonObjectSnapshot(browseReceiptFile(env))
     const receipt =
       snapshot.text === undefined
         ? undefined
@@ -361,7 +358,7 @@ export const configureBrowse = Effect.fn("configureBrowse")(
           `! ${NAME}: the CLI exited with stored pairing records, but no single fresh connection was confirmed. The records were kept.`,
         ],
       }
-    const file = receiptFile(env)
+    const file = browseReceiptFile(env)
     const { text } = plan.receipt
     const record = { version: resolved }
     const saved =
