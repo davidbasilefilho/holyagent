@@ -1,7 +1,7 @@
 namespace holyagent
 
-/// How to work in a thread of T3 Code: pkg/runtime/src/instructions/t3-code.md, which the hook in TypeScript sends.
-/// tests/hooks.test.ts fails when they differ.
+/// How to work in a thread of T3 Code. `mise run build` writes this file from
+/// pkg/runtime/src/instructions/t3-code.md.
 priv const T3_RULES: str = r#"# T3 Code
 
 You are working inside a T3 Code thread.
@@ -27,7 +27,7 @@ Call `watch_pull_request` instead of polling or sleeping while waiting on checks
 ## Secrets, threads, browser, and worktrees
 
 - **Secrets**: ask with `request_secret`, never through chat or the question tool.
-- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` leaving `mode` out so it follows the person's T3 Code setting (steer or queue); if the target thread is waiting on a question and refuses with `thread_not_sendable`, treat queueing (`mode: "queue"`) as a last resort rather than a routine choice—it leaves the message unread behind a whole turn, and `t3_queue` with `promote_to_steer` delivers it as soon as the thread runs again.
+- **Threads**: route a request on another subject with its own outcome—above all in another repository—where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: "queue"`) unless unavoidable—it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.
 - **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`—never delete them.
 - **Browser and devices**: `preview_*` operates the person's shared browser—use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.
 - **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.
