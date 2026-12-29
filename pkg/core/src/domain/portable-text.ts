@@ -7,7 +7,7 @@ const AFTER = String.raw`(?![\w-]|\.[\w-])`
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 
 /** An absolute home directory with something below its root, else nothing worth replacing. */
-const usableHome = (home: string | undefined): string | undefined => {
+export const usableHome = (home: string | undefined): string | undefined => {
   const trimmed = (home ?? "").replace(/\/+$/, "")
   return trimmed.startsWith("/") ? trimmed : undefined
 }

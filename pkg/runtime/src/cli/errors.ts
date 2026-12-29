@@ -56,6 +56,7 @@ const USAGE_ERRORS = new Set([
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
+  "PersonalFact",
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
@@ -106,6 +107,8 @@ const HINTS: Readonly<Record<string, string>> = {
   InvalidPath: "Use relative portable paths such as pkg/runtime/src.",
   MissingOwnership:
     "Give a writing role task an ownershipPaths entry or operationalResources entry.",
+  PersonalFact:
+    "Nothing was written. Change that text and run the command again; what only this machine needs to know goes into `holyagent-cli note add`.",
   UnknownRecord:
     "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",

@@ -115,6 +115,15 @@ change commits. The records say the same as those that TypeScript writes, byte f
 | `Damaged`  | A record cannot be read                                                                                                                                                        |
 | `NoCommit` | The records are written, at least in part, but did not get into a commit: `path` and `reason` say where and why. The next change commits them                                  |
 
+## Facts about people
+
+Where the records are published (`Home.Work` and `Home.Branch`), each change is judged before its first file is written:
+text it adds with a home folder, an email address or the name git has for the person fails with
+`Refused.PersonalFact`, which has the field and the kind but never the text. The result of a report, its evidence and
+what a council member said get neutral words instead, and `close_assignment` and `accept_assignment` say so in
+`Ended.notice`. Text that was in the record before is not judged. `fact.blood` has the rule and the words that are
+nobody's; `pkg/core/src/domain/personal-fact.ts` is the same in TypeScript, and `tests/facts.json` tests both.
+
 `Writer.acceptance_from` reads the evidence at the end of a report into an `AcceptanceDraft`. It fails with `Unclear` where
 a criterion has no line or is named in other words, which TypeScript matches by meaning.
 

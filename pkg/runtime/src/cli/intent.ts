@@ -1,5 +1,9 @@
 import { resolveIntent } from "@holyagent/core/api/context.ts"
-import { addIntentCouncilStep, CouncilStep } from "@holyagent/core/domain/council.ts"
+import {
+  addIntentCouncilStep,
+  CouncilStep,
+  withNeutralResult,
+} from "@holyagent/core/domain/council.ts"
 import { findIntent } from "@holyagent/core/domain/project.ts"
 import {
   MAX_SNOOZE_STOPS,
@@ -314,13 +318,17 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
       Effect.gen(function* () {
         const step = yield* call.input(CouncilStep)
         const id = call.args.positionals[0]
-        const { intent } = yield* call.update((snapshot) =>
+        const { intent } = yield* call.update((snapshot, reports) =>
           Effect.gen(function* () {
             const target =
               id === undefined
                 ? yield* resolveIntent(snapshot)
                 : yield* findIntent(snapshot.project, id)
-            return yield* addIntentCouncilStep(snapshot.project, target.id, step)
+            return yield* addIntentCouncilStep(
+              snapshot.project,
+              target.id,
+              withNeutralResult(step, reports),
+            )
           }),
         )
         return present({

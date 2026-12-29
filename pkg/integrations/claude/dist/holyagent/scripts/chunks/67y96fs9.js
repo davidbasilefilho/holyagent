@@ -60,7 +60,7 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./nyxtawag.js";
+} from "./ar7w5xe1.js";
 import"./128agq0v.js";
 import"./8w9dhenj.js";
 import {
@@ -88,10 +88,10 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./xs29pn7a.js";
+} from "./xc9ea6ew.js";
 import {
   enabledPiProviders
-} from "./h656jdt6.js";
+} from "./tzrd9f9w.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -128,7 +128,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./4vysy1bg.js";
+} from "./j1ybzq3c.js";
 import {
   SetupFailure,
   errorMessage,
@@ -158,13 +158,13 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./gm0f67qb.js";
+} from "./rxdxd5fk.js";
 import {
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./beskvyjc.js";
+} from "./d5cp5y9a.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -193,10 +193,10 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./1brb6s32.js";
+} from "./7tkdjsnx.js";
 import {
   reconcileSchedule2
-} from "./8cj9sqwb.js";
+} from "./x5ef3srh.js";
 import"./9xenhq6m.js";
 import {
   telemetryDecided,
@@ -205,7 +205,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./sq7xg229.js";
+} from "./x7y0ex6x.js";
 import {
   shellLive
 } from "./63r6f3x2.js";
@@ -213,9 +213,6 @@ import {
   DEFAULT_CONFIG,
   launchedAgent
 } from "./n5080mvy.js";
-import {
-  inCloudSession
-} from "./9hmxey9x.js";
 import {
   HARNESSES,
   harnessOf,
@@ -225,6 +222,9 @@ import {
 import {
   version
 } from "./yj4j2j7z.js";
+import {
+  inCloudSession
+} from "./9hmxey9x.js";
 import {
   is,
   decodeUnknownEffect,
@@ -5215,7 +5215,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./t668s065.js"));
+var repository = () => promise(() => import("./bmh2mw6v.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

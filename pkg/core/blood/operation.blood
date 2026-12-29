@@ -207,8 +207,14 @@ pub fn Context.operate(context: Context, name: str, input: str) -> str
         "assignment record" => std.json.encode(context.record_launch(request<LaunchRecord>(given)?)?.assignment)
         "assignment show" => std.json.encode(context.show_assignment(request<Reference>(given)?)?)
         "assignment list" => std.json.encode(context.list_assignments(request<AssignmentFilter>(given)?)?)
-        "assignment close" => std.json.encode(context.close_assignment(request<AssignmentClosing>(given)?)?)
-        "assignment accept" => std.json.encode(context.accept_assignment(request<Accepting>(given)?)?)
+        "assignment close" => {
+            let ended = context.close_assignment(request<AssignmentClosing>(given)?)?
+            joined(ended.assignment, Noticed { notice: ended.notice })
+        }
+        "assignment accept" => {
+            let ended = context.accept_assignment(request<Accepting>(given)?)?
+            joined(ended.assignment, Noticed { notice: ended.notice })
+        }
         "assignment reports" => std.json.encode(context.save_reports(request<Journal>(given)?)?)
         "hillclimb save" => {
             let (source, is_forced) = hillclimb_to_save(given)?

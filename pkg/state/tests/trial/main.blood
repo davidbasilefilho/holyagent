@@ -98,10 +98,10 @@ priv fn change(
             let asked = std.json.decode<Raise>(input)?
             w.raise_assignment(asked.id, asked.reason)?.id
         }
-        "assignment.close" => w.close_assignment(std.json.decode<state.Closing>(input)?)?.id
+        "assignment.close" => w.close_assignment(std.json.decode<state.Closing>(input)?)?.assignment.id
         "assignment.accept" => {
             let asked = std.json.decode<Accept>(input)?
-            w.accept_assignment(asked.id, asked.draft)?.id
+            w.accept_assignment(asked.id, asked.draft)?.assignment.id
         }
         "assignment.snooze" => {
             let asked = std.json.decode<Remind>(input)?

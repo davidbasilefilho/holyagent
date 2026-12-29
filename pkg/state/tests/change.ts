@@ -50,14 +50,15 @@ const apply = (name: string, input: Input, cwd: string, env: Env) =>
         snapshot: Snapshot,
         id: string,
         say: (text: string) => string,
+        neutral: (text: string) => string,
       ) => Effect.Effect<A, E>,
     ) =>
       withState(context, name as Capability, "ifPresent", ({ root, update }) =>
-        update((snapshot) =>
+        update((snapshot, reports) =>
           Effect.gen(function* () {
             const id: string =
               input.id ?? (name.startsWith("intent.") ? (yield* resolveIntent(snapshot)).id : "")
-            return yield* transition(snapshot, id, recordSwapper(env, root))
+            return yield* transition(snapshot, id, recordSwapper(env, root), reports.neutral)
           }),
         ),
       ).pipe(
@@ -69,19 +70,37 @@ const apply = (name: string, input: Input, cwd: string, env: Env) =>
           return (intent ?? assignment)?.id
         }),
       )
-    const acceptance = (draft: Input, say: (text: string) => string) => ({
+    const acceptance = (
+      draft: Input,
+      say: (text: string) => string,
+      neutral: (text: string) => string,
+    ) => ({
       rationale: say(draft.rationale),
-      criteria: (draft.criteria ?? []).map((row: Input) => ({ ...row, support: say(row.support) })),
-      evidence: (draft.evidence ?? []).map((row: Input) => ({ ...row, support: say(row.support) })),
+      criteria: (draft.criteria ?? []).map((row: Input) => ({
+        ...row,
+        support: neutral(say(row.support)),
+      })),
+      evidence: (draft.evidence ?? []).map((row: Input) => ({
+        ...row,
+        support: neutral(say(row.support)),
+      })),
       ...(draft.goal === undefined
         ? {}
-        : { goal: draft.goal.map((row: Input) => ({ ...row, support: say(row.support) })) }),
+        : {
+            goal: draft.goal.map((row: Input) => ({ ...row, support: neutral(say(row.support)) })),
+          }),
       ...(draft.carryForward === undefined ? {} : { carryForward: draft.carryForward }),
     })
     const linked = (link: typeof recordBranch | typeof recordPull) =>
       withState(context, "vcs.commit", "ifPresent", ({ directory, update }) =>
         link({ directory, update }, input),
-      ).pipe(Effect.map((done) => ("intent" in done ? done.intent : undefined)))
+      ).pipe(
+        Effect.flatMap((done) =>
+          "intent" in done
+            ? Effect.succeed(done.intent)
+            : Effect.fail({ message: done.unrecorded }),
+        ),
+      )
     switch (name) {
       case "intent.create":
       case "intent.update":
@@ -104,7 +123,12 @@ const apply = (name: string, input: Input, cwd: string, env: Env) =>
       case "intent.resume":
         return yield* rule(({ project }, id) => resumeIntent(project, id))
       case "intent.council":
-        return yield* rule(({ project }, id) => addIntentCouncilStep(project, id, input.step))
+        return yield* rule(({ project }, id, _say, neutral) =>
+          addIntentCouncilStep(project, id, {
+            ...input.step,
+            result: neutral(input.step.result),
+          }),
+        )
       case "assignment.create":
       case "assignment.update":
       case "assignment.start": {
@@ -126,8 +150,8 @@ const apply = (name: string, input: Input, cwd: string, env: Env) =>
       case "assignment.raise":
         return yield* rule(({ project }, id) => raiseTier(project, id, { reason: input.reason }))
       case "assignment.close":
-        return yield* rule(({ project, specialists }, id, say) => {
-          const said = say(input.report ?? "")
+        return yield* rule(({ project, specialists }, id, say, neutral) => {
+          const said = neutral(say(input.report ?? ""))
           const result = said === "" ? input.outcome : `${input.outcome}: ${said}`
           return closeAssignment(
             project,
@@ -136,22 +160,29 @@ const apply = (name: string, input: Input, cwd: string, env: Env) =>
             {
               outcome: OUTCOMES[input.outcome] as "Succeeded",
               result: input.outcome === "success" ? said : result,
-              ...(input.accept === undefined ? {} : { accept: acceptance(input.accept, say) }),
+              ...(input.accept === undefined
+                ? {}
+                : { accept: acceptance(input.accept, say, neutral) }),
               ...(input.usage === undefined ? {} : { usage: input.usage }),
             },
             now,
           )
         })
       case "assignment.accept":
-        return yield* rule(({ project }, id, say) =>
-          accept(project, id, acceptance(input.draft, say)),
+        return yield* rule(({ project }, id, say, neutral) =>
+          accept(project, id, acceptance(input.draft, say, neutral)),
         )
       case "assignment.snooze":
         return yield* rule(({ project }, id) =>
           snoozeAssignment(project, id, { stops: input.stops, userAnswer: input.userAnswer }, now),
         )
       case "assignment.council":
-        return yield* rule(({ project }, id) => addAssignmentCouncilStep(project, id, input.step))
+        return yield* rule(({ project }, id, _say, neutral) =>
+          addAssignmentCouncilStep(project, id, {
+            ...input.step,
+            result: neutral(input.step.result),
+          }),
+        )
       case "commit":
         return yield* linked(recordBranch)
       case "pull":

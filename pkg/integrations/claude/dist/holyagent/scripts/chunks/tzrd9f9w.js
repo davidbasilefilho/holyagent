@@ -7,7 +7,7 @@ import {
   OPENCODE_GO_PROVIDER_ID,
   defaultRootRoute,
   profileRoute
-} from "./nyxtawag.js";
+} from "./ar7w5xe1.js";
 import {
   CODEX_PROVIDER_ID,
   screenRoute
