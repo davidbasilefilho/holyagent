@@ -27290,7 +27290,7 @@ var codexAgent = (route, env) => {
     };
   }).pipe(orElseSucceed2(() => ({ agent })));
 };
-var decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })));
+var decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })), { onExcessProperty: "ignore" });
 var codexRoute = (launched, env) => gen2(function* () {
   const text = yield* codexProfile(launched, env);
   if (text === undefined)

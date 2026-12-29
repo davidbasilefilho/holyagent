@@ -24706,7 +24706,7 @@ var init_host_route = __esm(() => {
     model: optionalKey2(Text),
     model_reasoning_effort: optionalKey2(Text)
   });
-  decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })));
+  decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })), { onExcessProperty: "ignore" });
 });
 
 var oneLine3 = (text) => text.replace(/\s+/g, " ").trim(), REPORT_FIELDS, JsonReport, section = (heading, lines) => lines.length === 0 ? [] : [`${heading}:`, ...lines.map((line) => `- ${oneLine3(line)}`)], KNOWN2, extraLines = (report) => Object.entries(report).filter(([name]) => !KNOWN2.has(name)).map(([name, value]) => `${name}: ${oneLine3(typeof value === "string" ? value : JSON.stringify(value) ?? "")}`), renderJsonReport = (report) => [
@@ -53149,7 +53149,7 @@ import { join as join80 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join80(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join80(data, "aot"), "1.5.0-20c6ccfc1294", NATIVE);
+  const program = programFile(join80(data, "aot"), "1.5.0-aa0b464fb8b0", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {

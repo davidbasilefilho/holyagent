@@ -113,6 +113,7 @@ export const readyForSpecialists = (
 /** The part of the plugin's own file that says its version. */
 const decodePlugin = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ version: Text })),
+  { onExcessProperty: "ignore" },
 )
 
 /** The version of the plugin whose hook hands a specialist its brief, prereleases included. */

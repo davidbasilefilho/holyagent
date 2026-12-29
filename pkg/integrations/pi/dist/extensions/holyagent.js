@@ -25283,7 +25283,7 @@ var readyForSpecialists = (providers, route, env) => {
   const present = (path) => readText(path).pipe(map5((text) => text !== undefined));
   return filter2(providers, ({ driver }) => (driver === T3_DRIVERS.agy ? agyT3Targets(env).pipe(flatMap2((targets) => forEach2(targets, ({ folder }) => present(join31(folder, "agents", `${launchedAgent("agy", route.baseAgent)}.md`)))), map5((found) => found.includes(true))) : driver === T3_DRIVERS.codex ? present(codexProfileFile(launchedAgent("codex", route.baseAgent), env)) : succeed6(true)).pipe(orElseSucceed2(() => false)));
 };
-var decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })));
+var decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })), { onExcessProperty: "ignore" });
 var AGY_BRIEF_SINCE = "0.6.5-0";
 var agyGivesBrief = (env) => agyT3Targets(env).pipe(flatMap2((targets) => forEach2(targets, ({ folder }) => readText(join31(folder, "plugin.json")))), flatMap2((texts) => forEach2(texts.filter((text) => text !== undefined), (text) => decodePlugin(text))), map5((plugins) => plugins.length > 0 && plugins.every(({ version }) => isSemver(version) && semverOrder(version, AGY_BRIEF_SINCE) >= 0)), orElseSucceed2(() => false));
 var codexRoute = (launched, env) => gen2(function* () {
@@ -43184,7 +43184,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join52(data, "aot"), "1.5.0-20c6ccfc1294", NATIVE);
+  const program = programFile(join52(data, "aot"), "1.5.0-aa0b464fb8b0", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

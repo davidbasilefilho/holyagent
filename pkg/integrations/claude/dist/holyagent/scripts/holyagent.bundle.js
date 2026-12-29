@@ -24471,7 +24471,7 @@ var init_host_route = __esm(() => {
     model: optionalKey2(Text),
     model_reasoning_effort: optionalKey2(Text)
   });
-  decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })));
+  decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })), { onExcessProperty: "ignore" });
 });
 
 var oneLine3 = (text) => text.replace(/\s+/g, " ").trim(), REPORT_FIELDS, JsonReport, section = (heading, lines) => lines.length === 0 ? [] : [`${heading}:`, ...lines.map((line) => `- ${oneLine3(line)}`)], KNOWN2, extraLines = (report) => Object.entries(report).filter(([name]) => !KNOWN2.has(name)).map(([name, value]) => `${name}: ${oneLine3(typeof value === "string" ? value : JSON.stringify(value) ?? "")}`), renderJsonReport = (report) => [
