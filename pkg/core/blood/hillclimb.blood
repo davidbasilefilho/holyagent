@@ -221,8 +221,12 @@ pub fn Context.remove_hillclimb(context: Context, input: HillclimbChange) -> Rem
 /// Starts a run of an approved hillclimb: an Intent with its criteria.
 pub fn Context.start_hillclimb(context: Context, input: HillclimbChange) -> MadeHillclimb
     needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Obstacle, state.Refused, state.NoCommit } {
-    let (ready, intent) = context.writer()?.start_hillclimb(input.name, input.force)?
+    let place = context.place()?
+    let (ready, intent) = context.writer_at(place).start_hillclimb(input.name, input.force)?
     let run = MadeHillclimb { intent: .Some(StartedIntent { id: intent.id.clone(), revision: intent.revision }), ..made(ready, context.host) }
+    if run.next is .Some(step) && intent.goals_to_set(requires_stretch(place.root)) is .Some(goals) {
+        run.next = .Some("$step After recording the baseline, $goals")
+    }
     if context.host == .Codex && run.read is .Some(path) {
         run.goal = .Some(ready.record.goal_text(intent.id, path))
         run.goal_note = .Some("Codex only: paste the goal after /goal (or /persistent where Persistent mode is available) to run the hillclimb to its stop rule. HolyAgent cannot turn the mode on.")

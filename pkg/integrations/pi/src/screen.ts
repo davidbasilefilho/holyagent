@@ -13,9 +13,13 @@ import {
   T3_PREVIEW_TOOLS,
 } from "@holyagent/core/config/capabilities.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
-import { isHeadlessScreenAgent, SCREEN_AGENT_SUFFIX } from "@holyagent/core/domain/route.ts"
+import {
+  isHeadlessScreenAgent,
+  SCREEN_AGENT_SUFFIX,
+  type SystemScreen,
+} from "@holyagent/core/domain/route.ts"
 import { enabledPiProviders } from "@holyagent/core/pi/provider.ts"
-import { toolMatches } from "@holyagent/core/pi/tools.ts"
+import { systemServerOn, toolMatches } from "@holyagent/core/pi/tools.ts"
 import { Effect } from "effect"
 
 import { kindOfAgent } from "./specialists.ts"
@@ -30,18 +34,19 @@ export const SCREEN_DESCRIPTION =
   "Launched for an Assignment that carries the screen capability on a machine with a graphical session: it also has the computer-use, browser-use and T3 preview tools."
 
 /**
- * What the description of a headless screen specialist adds to the agent's: the machine has no
- * desktop, so the file lists the headless browser's tools and no computer-use or browse tools.
+ * What the description of a headless screen specialist adds to the agent's: its file is for a
+ * machine with no desktop and for one whose system gives agents a screen of its own, so it lists no
+ * computer-use or browse tools.
  */
 export const HEADLESS_SCREEN_DESCRIPTION =
-  "Launched for an Assignment that carries the screen capability on a headless machine: it has a headless browser (browser-use, or T3's preview tools in a session T3 hosts, where browser-use is not started) and no desktop."
+  "Launched for an Assignment that carries the screen capability on a headless machine, or on one whose system gives agents a screen of its own: it uses the system's screen where there is one, and otherwise a headless browser (browser-use, or T3's preview tools in a session T3 hosts, where browser-use is not started), with no other desktop control."
 
 /**
- * What the prompt of a headless screen specialist adds after the agent's: it has a headless browser
- * and no desktop, and says so when a tool is missing instead of working around it.
+ * What the prompt of a headless screen specialist adds after the agent's. The file is the same on
+ * every machine, so it sends the specialist to the brief for the system's screen.
  */
 export const HEADLESS_SCREEN_NOTE =
-  "This machine has no display: you have a headless browser for web pages, and no desktop control."
+  "You have a headless browser for web pages and no desktop control. Where the system gives agents a screen of its own, that screen takes the browser's place, and the brief names it and how to reach it."
 
 /** Whether an agent name is a screen specialist's: a specialist's, with {@link SCREEN_AGENT_SUFFIX}. */
 export const isScreenAgent = (agent: string | undefined): boolean =>
@@ -90,15 +95,22 @@ export const refuseUnassignedDesktop = (
  * screen capability: those of the enabled capabilities the form offers (opencode browse in the
  * normal form, the browser-use MCP server in the headless one), none while `pi.features.mcp` is
  * false (Pi's MCP extension, which runs them, is not loaded then), and none for a capability the
- * config switches off.
+ * config switches off. Where the system's own `screen` is an MCP server, it is that server alone.
  */
-export const screenServers = (config: Config, form: CapabilityForm): ReadonlyArray<McpServer> =>
-  config.pi.features.mcp
+export const screenServers = (
+  config: Config,
+  form: CapabilityForm,
+  screen?: SystemScreen,
+): ReadonlyArray<McpServer> => {
+  if (screen !== undefined)
+    return screen.kind === "server" && systemServerOn(config) ? [screen] : []
+  return config.pi.features.mcp
     ? enabledCapabilities(config.pi.features, {
         form,
         providers: enabledPiProviders(config),
       }).flatMap((capability) => formContent(capability, form)?.mcpServers ?? [])
     : []
+}
 
 /**
  * The screen servers a session registers: `servers` without the browser-use server when T3 hosts
@@ -138,14 +150,13 @@ export const refuseT3PreviewOutsideT3 = (
  * (see {@link isScreenAgent}): every other process, the root included, would start a server it
  * never calls, since Pi starts the servers of each session, a child's too. `register` is
  * `pi.registerMcpServer`; its failure for one server is returned as a reason and the others still
- * register. A server launched through `npx`, or through the browser launcher, starts in
- * `neutralDirectory`, not in the project: npx runs a package it finds in a `node_modules` of its
- * working directory or above without fetching it, so a repository's own `node_modules` could stand
- * in for the pinned package of a server with browser control, and the launcher's `uvx` would read
- * the project's files the same way. A server that launches a Chromium (see
- * {@link McpServer.launchesChromium}) is registered as the command `launch` returns for it, which
- * throws when there is none. The result lists the servers registered and the reasons for those that
- * were not.
+ * register. A server starts in `neutralDirectory`, not in the project: npx runs a package it finds
+ * in a `node_modules` of its working directory or above without fetching it, so a repository's own
+ * `node_modules` could stand in for the pinned package of a server with browser control, and the
+ * launcher's `uvx` would read the project's files the same way. A server that launches a Chromium
+ * (see {@link McpServer.launchesChromium}) is registered as the command `launch` returns for it,
+ * which throws when there is none. The result lists the servers registered and the reasons for
+ * those that were not.
  */
 export const registerScreenServers = (
   register: (
@@ -180,11 +191,7 @@ export const registerScreenServers = (
                   ),
                 }
               : {}),
-            ...(server.command === "npx" ||
-            server.launchesChromium === true ||
-            server.name === CUA_DRIVER_NAME
-              ? { cwd: neutralDirectory }
-              : {}),
+            cwd: neutralDirectory,
           })
         },
         catch: (cause) =>

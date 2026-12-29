@@ -14,7 +14,7 @@ Sync state (`holyagent-cli state sync`), fetch the repository, inspect open Inte
 
 Glance briefly at the outside projects whose changes matter to this one, taking only those already named in this project's files, remotes, or records. Look only at what changed since the last catch-up through release notes and merged pull requests, and only for what helps, breaks, or makes open work here unnecessary, keeping it a quick check rather than a study. Record what you checked and up to which version or date so the next catch-up starts there, turn anything useful into recorded work or a suggestion to the person, and get the person's yes before sending anything to another project.
 
-Compare pinned languages, tools, and packages with the newest releases without upgrading. Read release notes since the pinned version for needed project changes, record what is behind and what moving it takes, and continue catching up. Ask once at the end whether to upgrade them, with what each gains and costs, so no work stops. After approval, each upgrade with its migration is a small, separate change the checks prove.
+Compare pinned languages, tools, and packages with their newest releases without updating them. Read release notes from each pinned version onward for what the project must change, record what is behind and what updating takes, and continue. To keep work moving, ask once at the very end whether to update them, stating what each gains and costs. After approval, make each update and its code edits a separate small change verified by project checks.
 
 Leave parked work, stopped work, and anything with recent activity from another live session alone so you do not collide with active work or reverse a deliberate pause.
 

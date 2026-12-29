@@ -128,7 +128,7 @@ const items = (section: string, block: Block | undefined) =>
 /** The fields that held a goal of one run, up to 0.5.1. */
 const GOALS: ReadonlyArray<string> = ["threshold", "stretch", "target"]
 const NO_GOALS =
-  "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`"
+  "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>]'`"
 
 /** The fields of an item, refusing a key the section does not take and a key given twice. */
 const fieldsOf = (item: Item, allowed: ReadonlyArray<string>) =>

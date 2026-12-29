@@ -14,7 +14,7 @@ Vendor documentation: [Codex browser](https://learn.chatgpt.com/docs/browser), [
 
 ## Setting up browser control in Pi and Codex
 
-- **Pi (`holyagent setup pi`):** on a desktop machine, open **browser-use** in setup to enable it and select your Chromium browser (defaults to your system default Chromium browser when HTTP and HTTPS match; pass `--browser-executable <path>` for a portable browser). OpenCode Browse pairs after you apply and close the screen; existing pairings are preserved, and dry-run, non-interactive, or WSL runs never open browser windows ([Giving a specialist a screen](screen.md)).
+- **Pi (`holyagent setup pi`):** where the system gives agents [a screen of their own](screen.md#a-screen-the-system-gives), Pi uses that one and setup offers no browser or desktop control. On another desktop machine, open **browser-use** in setup to enable it and select your Chromium browser (defaults to your system default Chromium browser when HTTP and HTTPS match; pass `--browser-executable <path>` for a portable browser). OpenCode Browse pairs after you apply and close the screen; existing pairings are preserved, and dry-run, non-interactive, or WSL runs never open browser windows ([Giving a specialist a screen](screen.md)).
 - **Codex (`holyagent setup codex`):** when ChatGPT desktop is detected on a desktop machine, choose **ChatGPT browser extension → Open store in** to open the Chrome Web Store or Edge Add-ons after applying, then confirm **Manage** in ChatGPT desktop **Settings → Computer Use**.
 
 ## Cloud setup commands by host

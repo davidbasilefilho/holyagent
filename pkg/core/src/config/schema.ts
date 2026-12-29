@@ -51,6 +51,11 @@ export const IntentSettings = Schema.Struct({
    */
   requireShip: defaulted(Schema.Boolean, false),
   /**
+   * Whether every hillclimb run gets a stretch beside its target. Off by default: a run then asks
+   * for a target only. A stretch that is given is always taken.
+   */
+  requireStretch: defaulted(Schema.Boolean, false),
+  /**
    * Whether versions stay small: an Intent takes no version number, one with a finished part takes
    * no new requirement, and the start of a session names branches that wait. Off by default, and
    * the person's own file alone decides it.

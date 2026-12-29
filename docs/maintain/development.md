@@ -40,7 +40,7 @@ The repository has two toolchains side by side: Bun for TypeScript and [Blood](h
 | `build`                                                     | Rebuild Claude Code, Codex, Antigravity, and Pi outputs from source                                                                        |
 | `bump:patch`, `bump:minor`                                  | Bump the ZeroVer version in root `package.json` and run `build`                                                                            |
 | `deps:update`, `deps:check`                                 | Update pinned dependencies and lockfiles (`-- --dry-run`), or fail when anything is behind                                                 |
-| `bench:speed`, `bench:toon`                                 | Time the hooks and the most used commands, or [compare `pkg/toon`](#the-toon-benchmark) with `@toon-format/toon`                           |
+| `bench:speed`                                               | Time the hooks and the most used commands                                                                                                  |
 | `routing:refresh`, `pricing:refresh`                        | Refresh [routing CSVs](routing-data-refresh.md) and [API prices](pricing-refresh.md)                                                       |
 | `benchmark`, `history:*`, `ablation:*`, `designbench-app:*` | [Benchmark](benchmark.md), [history metrics](history-metrics.md), [ablation](ablation.md), results site                                    |
 | `prepare`                                                   | Install Git hooks via `hk` (skipped automatically outside a Git work tree)                                                                 |
@@ -50,11 +50,10 @@ One check surprises contributors: `scripts/repo-paths.test.ts` fails if any trac
 ## Repository layout
 
 - `apps/holyagent/`: the program written in [Blood](https://github.com/anomalyco/blood), which answers most hooks and commands and hands the rest to `pkg/runtime` ([what it answers](aot-builds.md#what-the-program-in-blood-answers)). Its `tests/` give both versions the same input and compare them. Open the `blood` skill before changing Blood code.
-- `pkg/{state,vcs,lease,route,usage,telemetry,leftovers,toon}/`: the Blood packages behind it, each with a README. `pkg/core/blood/` holds the operations shared by the command line and Pi's tools.
+- `pkg/{state,vcs,lease,route,usage,telemetry,leftovers}/`: the Blood packages behind it, each with a README. The package `toon` comes from [toon-blood](https://github.com/davidbasilefilho/toon-blood), pinned in `package.lock`; `blood` fetches it on the first check or build. `pkg/core/blood/` holds the operations shared by the command line and Pi's tools.
 - `pkg/core/src/`: shared TypeScript domain logic for Intents, Assignments, routing, state, config, setup, pricing, VCS, the Bun/Node layer (`src/platform/`), and machine leases (`src/lease/`).
 - `pkg/runtime/`: CLI commands, hooks, setup flows, telemetry, review prompts, and model instructions (`src/instructions/shared/`, per-family overrides, `t3-code.md`, `families.ts`, `skills.ts`, `skill-catalog.ts`).
 - `pkg/integrations/{claude,codex,agy,pi}/`: per-host generators and generated outputs (`dist/`, `dist-standalone/`).
-- `apps/toon-bench/`: the [TOON benchmark](#the-toon-benchmark).
 - `apps/designbench-app/`: benchmark results site (TanStack Start, Elysia, and Drizzle on Cloudflare Workers and D1).
 - `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`: generated plugin marketplaces.
 - `scripts/`: task scripts, tests, and tooling for benchmarks, ablations, history metrics, pricing, and routing refreshes.
@@ -114,9 +113,10 @@ If setup warns about legacy Lefthook launchers, locate them with `git rev-parse 
 
 All model-facing text starts from one shared source in `pkg/runtime/src/instructions/shared/` (`root.md`, `specialist.md`, and `skills/`), alongside `t3-code.md`. Before editing any model-facing instruction text, open the `instruction-writing` skill and read [pkg/runtime/AGENTS.md](../../pkg/runtime/AGENTS.md).
 
-1. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
-2. Maintain skill discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
-3. Run `mise run build` and compare the generated outputs across Claude Code (`pkg/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `pkg/integrations/codex/dist/`, `pkg/runtime/src/setup/codex/instructions/`), Antigravity (`pkg/runtime/src/setup/agy/instructions/` and deduplicated `pkg/runtime/src/setup/instructions.generated.json`), and Pi (`pkg/integrations/pi/dist/`, `dist-standalone/`).
+1. Have a strong writer draft new or rewritten text in a clean room with `mise run write:clean <brief> <output>`. It needs `bwrap` and a signed-in `agy`, hides HolyAgent and all rules from the writer, and fails when HolyAgent's text reached it. Check the draft fact by fact without rewording it.
+2. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
+3. Maintain skill discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
+4. Run `mise run build` and compare the generated outputs across Claude Code (`pkg/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `pkg/integrations/codex/dist/`, `pkg/runtime/src/setup/codex/instructions/`), Antigravity (`pkg/runtime/src/setup/agy/instructions/` and deduplicated `pkg/runtime/src/setup/instructions.generated.json`), and Pi (`pkg/integrations/pi/dist/`, `dist-standalone/`).
 
 See [Owned skills](owned-skills.md) for standalone skill markers and parity checks, and [Pi integration](pi-integration.md) for Pi bundle details.
 
@@ -169,10 +169,6 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 - **`version`:** runs on pull requests into `main` only; requires a newer version than `main`.
 - **Impacted tests (`scripts/test-impact.ts`):** pull requests into `dev` or `next` run only tests reachable from changed modules, falling back to `full` on pushes, pull requests into `main`, non-module edits, deletions, or renames. Pass `--reuse` to repeat unchanged test results from Vite+'s cache in `node_modules/.vite/task-cache`.
 - **Test timings:** workers run slowest-first using `scripts/test-timings.json`. Add any test touching real paths, links, modes, shells, or processes to `scripts/os-sensitive-tests.txt`.
-
-### The TOON benchmark
-
-`.github/workflows/toon-bench.yml` runs when a pull request changes `pkg/toon`, `apps/toon-bench`, or the tool versions. It times `pkg/toon` beside `@toon-format/toon` on Node.js and Bun, on Linux and macOS, and puts the tables in the summary of the run. It fails when the three give different text, never because of a time. Run it on your machine with `mise run bench:toon`, which waits until no other heavy work runs.
 
 ### Reusing a validated tree
 

@@ -319,6 +319,32 @@ describe("holyagent setup on browse", () => {
     ])
   })
 
+  test("where the system gives agents a screen, it turns off the Browse that setup had set up and keeps what is the person's", async () => {
+    const receipt = join(home, ".holyagent", "browse-setup.json")
+    await write(receipt, JSON.stringify({ version: "0.3.0" }))
+    await writeBrowsePairing(home)
+    const inForm = (dryRun: boolean) =>
+      Effect.runPromise(
+        reportBrowserUse(
+          { HOME: home, DISPLAY: ":0" },
+          { dryRun, cwd: project, scope: "user", form: "system" },
+          "linux",
+        ).pipe(Effect.provide(shell().layer)),
+      )
+    const none =
+      "~ browser-use: not offered in the system form (this system gives agents a screen of their own); screen specialists get no tools of it here"
+    const dry = await inForm(true)
+    expect(dry).toEqual([none, expect.stringContaining("would turn off the OpenCode Browse")])
+    expect(await Bun.file(receipt).exists()).toBe(true)
+    expect(await inForm(false)).toEqual([
+      none,
+      expect.stringContaining("- browser-use: turned off the OpenCode Browse"),
+    ])
+    expect(await Bun.file(receipt).exists()).toBe(false)
+    expect(await inForm(false)).toEqual([none])
+    expect((await report("normal"))[1]).toContain("1 browser paired with browse")
+  })
+
   test("headless T3 reports its Preview tools without probing a standalone browser", async () => {
     const env = { HOLYAGENT_CHROMIUM_PATH: join(home, "missing") }
     const commands = ["bun", "ctx7", "pi", "node"]

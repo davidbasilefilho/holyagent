@@ -149,14 +149,6 @@ run = [
 # Blood builds for processors of 2013 and newer unless told otherwise.
 env = { BLOOD_CPU = "generic", BLOOD_DB = "{{xdg_cache_home}}/holyagent-blood/{{config_root | basename}}" }
 
-[tasks."bench:toon"]
-description = "Compare pkg/toon with @toon-format/toon on Node.js and Bun, and print the times as Markdown"
-run = [
-  "mkdir -p dist && blood build toon_bench.main -o dist/toon-bench",
-  "bun pkg/runtime/src/cli/main.ts lease run --measure --minutes 4 -- bun apps/toon-bench/run.ts",
-]
-env = { BLOOD_CPU = "generic", BLOOD_DB = "{{xdg_cache_home}}/holyagent-blood/{{config_root | basename}}" }
-
 # Keeps every core busy for part of its run, so it waits for the machine and is not part of verify.
 [tasks."bench:speed"]
 description = "Time the hooks and the most used commands, on the machine as it is and with every core busy, and print them as Markdown"
@@ -164,6 +156,11 @@ run = [
   "mise run build:blood",
   "bun pkg/runtime/src/cli/main.ts lease run --measure --minutes 4 -- bun scripts/speed.ts",
 ]
+
+[tasks."write:clean"]
+# Hides HolyAgent and the projects from the writer with bwrap, and needs `agy` signed in, so it is not part of verify.
+description = "Have the writer of instruction text answer a brief in a clean room, and fail when it saw any of HolyAgent's text; takes the brief and the output file"
+run = "bun scripts/write-clean.ts"
 
 [tasks."routing:refresh"]
 # Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.

@@ -269,7 +269,7 @@ export class ShipRequired extends Data.TaggedError("ShipRequired")<{
 }
 
 const VERSION_REFUSED =
-  "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`."
+  "With `intents.smallVersions` on, work gets no version number here because it is published as soon as it is ready. Leave out the version number; `--ship` still accepts `future` and `whenever`."
 
 /** The person keeps versions small (`intents.smallVersions`), and the ship timing names a release. */
 export class VersionRefused extends Data.TaggedError("VersionRefused")<Record<never, never>> {
@@ -280,7 +280,7 @@ export class VersionRefused extends Data.TaggedError("VersionRefused")<Record<ne
 }
 
 const FINISHED_PART =
-  "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version."
+  "This Intent already has a finished part, and `intents.smallVersions` publishes completed work right away. Put the new wish in an Intent of its own and publish what is finished now. Even if the person asked for it here, tell them plainly what waiting would cost before delaying what is ready. When they have heard that and still want it in this version, `--person-insists` lets it through."
 
 /** The person keeps versions small, and an Intent with a finished part was given a new requirement. */
 export class FinishedPartWaits extends Data.TaggedError("FinishedPartWaits")<Record<never, never>> {

@@ -51,7 +51,7 @@ const checkLines = (record: Hillclimb): ReadonlyArray<string> =>
   ])
 
 const stopLines = (record: Hillclimb): ReadonlyArray<string> => [
-  "- Every criterion holds and every target and stretch goal of this run is reached.",
+  "- Every criterion holds and every goal set for this run is reached.",
   ...(record.stop.noGain === undefined
     ? []
     : [`- ${record.stop.noGain} trials in a row bring no gain.`]),
@@ -89,7 +89,7 @@ const body = (record: Hillclimb): string =>
     "",
     "## Goals of this run",
     "",
-    "Right after recording the baseline, set two goals—a target and a stretch—on each measured or observed criterion with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`, which keeps the criterion text and baseline intact (yes/no checks need neither, and a stretch requires a target). Make the target a clear, realistic gain over the baseline that already makes the run worthwhile, and push the stretch further on the same measure and scope toward the best result achievable without putting the ideal in the target or widening scope. If the person gave only a direction, state how you will judge it in a line or two, record it with the goals, and proceed without waiting—adjusting a self-set goal only if the first real comparison proves it too easy or unreachable, and never changing or loosening a goal the person stated. Reaching the targets does not end the run: keep pushing toward the stretches while a change still has a real chance.",
+    "Right after recording the baseline, set the goals its `next` line asks for, with the command that line gives, which keeps the criterion text and the baseline as they are. Make a target a clear, realistic gain worth the work, not the ideal. Given only a direction, set and record one, note how to judge it, and proceed without waiting; revise yours only if the first real comparison shows it too easy or unreachable, never replacing or loosening the person's. Stop once the targets are met. With a stretch, continue toward it on the same measure without widening the scope while a change can plausibly reach it; missing it is no failure.",
     "",
     "## What a trial may change",
     "",

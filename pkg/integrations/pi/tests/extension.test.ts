@@ -2370,6 +2370,43 @@ describe("the MCP servers of the screen capability", () => {
     })
   })
 
+  test("where the system gives agents a screen, specialists get that screen and none of ours", async () => {
+    const home = await mkdtemp(join(tmpdir(), "holyagent-pi-screen-"))
+    try {
+      const program = join(home, "t1omarchy")
+      await writeFile(program, "#!/bin/sh\n", { mode: 0o755 })
+      const env = { ...DISPLAY, HOME: home, PATH: home }
+      const names = [...SPECIALIST_NAMES, ...SCREEN_SPECIALIST_NAMES]
+      // Commands in a shell, which the brief names: there is no server, and none is missed.
+      for (const name of names) {
+        const { api, delivered } = await run(configWith({}), {
+          sessionName: `${name}#a1b2c3d4`,
+          env: { ...env },
+        })
+        expect(api.mcpServers, name).toEqual([])
+        expect(delivered?.message?.content ?? "", name).not.toContain("MCP server")
+      }
+      await writeFile(
+        join(home, ".claude.json"),
+        JSON.stringify({ mcpServers: { desktop: { command: program, args: ["serve"] } } }),
+      )
+      for (const name of names)
+        expect(await registered(`${name}#a1b2c3d4`, { env: { ...env } }), name).toEqual(
+          name.endsWith("-screen")
+            ? [{ name: "desktop", config: { command: program, args: ["serve"], cwd: home } }]
+            : [],
+        )
+      expect(
+        await registered("default-writer-headless-screen#a1b2c3d4", {
+          env: { ...env },
+          features: { browserUse: false, computerUse: false },
+        }),
+      ).toEqual([])
+    } finally {
+      await removeTemporary(home)
+    }
+  })
+
   const NO_BUN: BunSearch = { env: { PATH: "/stub/bin" }, exists: () => false }
 
   test("with no Bun and no Node (Pi runs on Bun) no server is registered and the specialist is told why", async () => {

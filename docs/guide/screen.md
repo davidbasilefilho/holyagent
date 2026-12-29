@@ -33,7 +33,7 @@ On desktop machines, OpenCode Browse connects a local CLI to a Chromium browser 
 
 ## Asking for a screen (`screen: true`)
 
-- Dispatches with `screen: true` launch `<agent>-screen` on desktop machines, or `<agent>-headless-screen` on headless machines. Launching a screen Assignment with a non-screen agent (or vice versa) is refused.
+- Dispatches with `screen: true` launch `<agent>-screen` on desktop machines, or `<agent>-headless-screen` on headless machines and where the system gives agents a screen. Launching a screen Assignment with a non-screen agent (or vice versa) is refused.
 - Under Codex on Pi, screen Assignments run on `gpt-6.3-astra` at `medium` or higher effort. Under Kimi, the role keeps its normal route.
 - Screen Assignments work on Pi only; Claude Code refuses `screen: true`.
 
@@ -44,7 +44,7 @@ On desktop machines, OpenCode Browse connects a local CLI to a Chromium browser 
 | `computer-use` | `cua-driver mcp` (needs a display and `mcp`)                    | Not offered                                                       |
 | `browser-use`  | OpenCode Browse (needs display, `npx`, Node.js 22.19+, pairing) | `browser-use` MCP (needs `uvx` and Chromium)                      |
 
-`holyagent doctor` checks the detected machine form (override with `--form headless` or `--form normal`), checks `node`, `uvx`, and Chromium, and inspects Chromium profiles read-only for the OpenCode Browse extension and pairing file.
+`holyagent doctor` checks the detected machine form (override it for that run with `--form headless` or `--form normal`), checks `node`, `uvx`, and Chromium, and inspects Chromium profiles read-only for the OpenCode Browse extension and pairing file.
 
 ## A screen the system gives
 
@@ -56,6 +56,11 @@ Some systems give agents a screen of their own, which needs no `DISPLAY`. Such a
 | t1omarchy | `t1omarchy screen` in a shell                      |
 | Omarchy   | `omarchy agent computer` in a shell                |
 | Others    | `agent-screen: <command>` in the header of a skill |
+
+On such a machine Pi uses that screen, and HolyAgent neither sets up nor offers Cua Driver, OpenCode Browse, or `browser-use`:
+
+- The brief of a screen Assignment names the screen. An MCP server is registered for screen specialists while `pi.features.mcp` and either `pi.features.browserUse` or `pi.features.computerUse` are on. A command needs a shell, which inspectors do not have, so give that work to another specialist.
+- `holyagent setup pi` turns off the OpenCode Browse it had set up. The extension in your browser, its pairing, and your `pi.features` stay, so everything works as before if the screen goes away.
 
 `holyagent-cli machine` (with `--json` for programs) shows the screen agents will use, with the agents, browsers, and device toolchains it found. `holyagent doctor` and `holyagent-cli setup status` name the screen too.
 

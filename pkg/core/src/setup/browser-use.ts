@@ -11,7 +11,7 @@ import {
 } from "../config/capabilities.ts"
 import { enabledPiProviders } from "../pi/provider.ts"
 import { fileSystem } from "../ports/filesystem.ts"
-import { describeBrowseState, readBrowseState } from "./browse.ts"
+import { describeBrowseState, forgetBrowse, readBrowseState } from "./browse.ts"
 import { findChromiumWith } from "./chromium.ts"
 import type { Env } from "./environment.ts"
 import { packageRunner } from "./package-runner.ts"
@@ -23,7 +23,7 @@ import {
   unmetNeed,
 } from "./pi-check.ts"
 import type { PiInstallOptions } from "./pi-install.ts"
-import { hint, present } from "./report.ts"
+import { hint, present, skipped } from "./report.ts"
 
 type BrowserReportOptions = PiInstallOptions & {
   readonly surface?: PiExecutionSurface | undefined
@@ -102,18 +102,19 @@ const reportOne = (
   })
 
 /**
- * The browser-use step of `holyagent setup`: one report, and no change, for each enabled capability
- * that registers an MCP server for screen specialists (opencode browse in the normal form, the
- * browser-use MCP server for standalone headless Pi). Headless T3 uses its Preview tools and an
- * unknown surface gets conditional prerequisites. It says the form in force, the MCP server the
- * extension registers (or that `pi.features.mcp` is false, so none is), each system need that is
- * not met, in the headless form the Chromium the browser runs on, and in the normal form where
- * browse stands: paired with a browser, installed in one but not paired, or not installed
+ * The browser-use step of `holyagent setup`: one report for each enabled capability that registers
+ * an MCP server for screen specialists (opencode browse in the normal form, the browser-use MCP
+ * server for standalone headless Pi). Headless T3 uses its Preview tools and an unknown surface
+ * gets conditional prerequisites. It says the form in force, the MCP server the extension registers
+ * (or that `pi.features.mcp` is false, so none is), each system need that is not met, in the
+ * headless form the Chromium the browser runs on, and in the normal form where browse stands:
+ * paired with a browser, installed in one but not paired, or not installed
  * ({@link readBrowseState}). A form the capability does not offer says why, as a `~` line, and
- * nothing is dropped silently. With `pi.enable` false, or the capability off, there are no lines.
- * The config is the one the Pi steps read at the scope ({@link loadPiConfig}). The `platform` (the
- * machine's by default) decides the graphical-session need, the Chromium paths and the browsers'
- * folders.
+ * nothing is dropped silently, and in the system form the record of a Browse that setup had set up
+ * is removed ({@link forgetBrowse}). With `pi.enable` false, or the capability off, there are no
+ * lines. The config is the one the Pi steps read at the scope ({@link loadPiConfig}). The
+ * `platform` (the machine's by default) decides the graphical-session need, the Chromium paths and
+ * the browsers' folders.
  */
 export const reportBrowserUse = Effect.fn("reportBrowserUse")(function* (
   env: Env,
@@ -145,5 +146,13 @@ export const reportBrowserUse = Effect.fn("reportBrowserUse")(function* (
   const lines = yield* Effect.forEach(reporting, (capability) =>
     reportOne(env, capability, config.pi.features, options, platform),
   )
-  return [...(headless?.lines ?? []), ...lines.flat()]
+  const forgotten =
+    options.form === "system" && (yield* forgetBrowse(env, options.dryRun))
+      ? [
+          skipped(
+            `browser-use: ${options.dryRun ? "would turn off" : "turned off"} the OpenCode Browse that setup had set up; the extension in your browser and its pairing stay, as they are yours`,
+          ),
+        ]
+      : []
+  return [...(headless?.lines ?? []), ...lines.flat(), ...forgotten]
 })

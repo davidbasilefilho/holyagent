@@ -518,7 +518,7 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                           if (t3.success !== undefined)
                             return [hint(`Device Simulator: ${t3.success}`)]
                           const mode =
-                            options.dryRun || form.form !== "normal"
+                            options.dryRun || form.form === "headless"
                               ? "preview"
                               : (options.devicePreparation ?? "preview")
                           const prepared = yield* deviceToolchains(env, {

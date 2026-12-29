@@ -9,6 +9,7 @@ import { type AgentHost, pinsAgents, wordsFor } from "../domain/host.ts"
 import type { RoleTask } from "../domain/route.ts"
 import { inT3Thread } from "../domain/t3.ts"
 import { claudeConfigDirectory } from "../setup/environment.ts"
+import { screenExecution, type ScreenExecution } from "../setup/form.ts"
 import { readText } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { resolveState } from "../state/tree.ts"
@@ -50,13 +51,13 @@ const disables = (path: string) =>
     ),
     Effect.orElseSucceed(() => false),
   )
-const screenForm = (env: ContextOptions["env"]): "headless" | "normal" => {
-  const ci = setting(env.CI)?.toLowerCase()
-  const inCi = ci !== undefined && !["0", "false", "no", "off"].includes(ci)
-  const display =
-    process.platform === "darwin" || !!setting(env.DISPLAY) || !!setting(env.WAYLAND_DISPLAY)
-  return env.CLAUDE_CODE_REMOTE === "true" || inCi || !display ? "headless" : "normal"
-}
+// Only Pi has the screen capability, so nothing is looked up for another host.
+const screenOf = ({
+  cwd,
+  env,
+  host,
+}: Pick<ContextOptions, "cwd" | "env" | "host">): Partial<ScreenExecution> =>
+  host === "pi" ? screenExecution(env, cwd) : {}
 
 /** Resolves the host's workflow availability without reading unrelated routing settings. */
 export const workflowAvailability = (
@@ -113,7 +114,7 @@ export const executionConfig = (options: ContextOptions, root: string) =>
     return {
       host,
       words: wordsFor(host, env),
-      screenForm: screenForm(env),
+      ...screenOf(options),
       workflowsAvailable: available && !(host === "pi" && profileRouting),
       ...(profileRouting ? { profileRouting: true as const } : {}),
     } satisfies ExecutionConfig
@@ -124,7 +125,11 @@ export const makeContext = (options: ContextOptions) =>
   Effect.gen(function* () {
     const execution =
       options.deferRouting === true
-        ? { ...DEFAULT_CONFIG, host: options.host, screenForm: screenForm(options.env) }
+        ? {
+            ...DEFAULT_CONFIG,
+            host: options.host,
+            ...screenOf(options),
+          }
         : yield* resolveState(options.cwd, options.env, "peek", false).pipe(
             Effect.flatMap(({ root }) => executionConfig(options, root)),
           )

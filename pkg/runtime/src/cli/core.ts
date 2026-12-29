@@ -24,7 +24,7 @@ import { AgentKind, LaunchEffort } from "@holyagent/core/domain/route.ts"
 import type { T3Place } from "@holyagent/core/domain/t3-room.ts"
 import { inT3Thread } from "@holyagent/core/domain/t3.ts"
 import { usageView } from "@holyagent/core/domain/usage.ts"
-import { detectForm } from "@holyagent/core/setup/form.ts"
+import { screenExecution } from "@holyagent/core/setup/form.ts"
 import { StateMode } from "@holyagent/core/state/mode.ts"
 import { readNotes } from "@holyagent/core/state/notes.ts"
 import { Effect, Schema } from "effect"
@@ -199,7 +199,11 @@ export const coreCommand = (name: string) => (call: Call) =>
           host,
           authorize: () => true,
           firstPass,
-          execution: { ...DEFAULT_CONFIG, host, screenForm: detectForm(call.env).form },
+          execution: {
+            ...DEFAULT_CONFIG,
+            host,
+            ...(host === "pi" ? screenExecution(call.env, call.cwd) : {}),
+          },
         }
     const id = call.args.positionals[0] ?? ""
     const full = booleanFlag(call.args, "full")
@@ -250,9 +254,12 @@ export const coreCommand = (name: string) => (call: Call) =>
       case "intent baseline": {
         const { id: _id, ...fields } = intent.schemas.baseline.fields
         const given = yield* call.input(Schema.Struct(fields))
-        return intentView(
-          yield* intent.baseline(context, { ...given, ...(id === "" ? {} : { id }) }),
-        )
+        const recorded = yield* intent.baseline(context, { ...given, ...(id === "" ? {} : { id }) })
+        return present({
+          ...intentView(recorded),
+          stretch: recorded.stretch,
+          next: recorded.next,
+        })
       }
       case "intent close": {
         const reason = yield* requiredFlag(call.args, "reason", USAGES.intentClose)

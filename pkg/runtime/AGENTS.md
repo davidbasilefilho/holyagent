@@ -4,7 +4,9 @@ Open the `instruction-writing` skill before creating, editing, moving, or removi
 
 ## Authoring model and rewrites
 
-Assign every new or rewritten instruction text to a strong writer in a clean room, giving only the facts, aim, and limits, never the current text; seeing it keeps old phrasing. Check the result fact by fact without rewording it. Today use Gemini 4 Neon at high effort through `agy`, chosen by the maintainer on 2026-12-28 for the clearest writing. Keep this date and reason here so a later model can be compared against it.
+A strong writer agent drafts every new or rewritten instruction in a clean room from the facts, aim, and limits, never the current text, because writers keep wording they see. Asking it not to look fails: an agent with HolyAgent installed receives current instructions before its brief. Only `bunx --no-install mise run write:clean <brief> <output>` counts: it starts the writer in an empty folder without HolyAgent, project, or personal rules and fails if HolyAgent text leaks in.
+
+Check the draft fact by fact without rewording it; address missing or wrong facts in the brief for another run. Today the writer is Gemini 4 Neon at high effort through `agy`, chosen by the maintainer on 2026-12-28 for the clearest writing. Keep that date and reason here to compare later models.
 
 ## Workflow and layout
 

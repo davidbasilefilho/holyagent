@@ -34,6 +34,15 @@ export const nativeUserHome = (env: Env, fallback: () => string = homedir): stri
   firstNonEmpty(env.HOME) ?? fallback()
 
 /**
+ * Whether the machine has a graphical session: `DISPLAY` or `WAYLAND_DISPLAY` set on Linux and the
+ * other Unix systems; macOS has one unless it is reached some other way (a cloud session or CI,
+ * which `detectForm` checks first).
+ */
+export const hasDisplay = (env: Env, platform: string = process.platform): boolean =>
+  platform === "darwin" ||
+  [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "")
+
+/**
  * The folder of the user's Claude Code settings: `CLAUDE_CONFIG_DIR` when set, else `.claude` in
  * the home directory.
  */

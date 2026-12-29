@@ -395,7 +395,7 @@ pub fn Hillclimb.goal_text(it: Hillclimb, intent: str, path: str) -> str {
         "Run the saved hillclimb ${skill_name(it.name)} to its stop rule, without stopping to ask while work remains.",
         "Read $path completely first. Its criteria and checks are the definition of success; do not redefine them. The Intent is $intent, which holds the same criteria.",
         "Record the baseline with `holyagent-cli intent baseline` before the first trial, and log every trial in ${it.record}.",
-        "The goal is complete when every criterion of the Intent holds and every target and stretch goal in it is reached$trials, and each criterion has evidence in the record set against the baseline. \"No obvious work left\" is not completion.",
+        "The goal is complete when every criterion of the Intent holds and every goal set in it is reached$trials, and each criterion has evidence in the record set against the baseline. \"No obvious work left\" is not completion.",
         "Stop and report when $limit.",
     ], "\n")
 }

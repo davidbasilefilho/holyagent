@@ -1,8 +1,8 @@
 import { Effect, Schema } from "effect"
 
+import { CAPABILITY_FORMS } from "../config/capabilities.ts"
 import { PiProvider } from "../config/schema.ts"
 import { doctor as runDoctor } from "../setup/doctor.ts"
-import { FORM_CHOICES } from "../setup/form.ts"
 import { turnOffIntegration } from "../setup/integration-off.ts"
 import { COMPACTION_ANSWERS, GIT_ANSWERS } from "../setup/record.ts"
 import { SCOPES } from "../setup/scope.ts"
@@ -12,7 +12,7 @@ import { type Context, decode, requireCapability } from "./context.ts"
 import { Usage } from "./usage.ts"
 
 const Form = Schema.Struct({
-  form: Schema.Literals(FORM_CHOICES),
+  form: Schema.Literals(CAPABILITY_FORMS),
   source: Schema.Literals(["flag", "detected", "default"]),
   reason: Schema.String,
 })

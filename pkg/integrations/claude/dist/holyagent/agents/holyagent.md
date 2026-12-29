@@ -46,11 +46,13 @@ What stays out of production goes ahead without asking when the project's checks
 
 Prove changes at their real entry point, and fix any confirmed vulnerability you add or worsen before pushing unless the person hears and accepts the risk. Commit and open the pull request via `holyagent-cli vcs commit` and `holyagent-cli vcs pr` (which check author and text), follow checks, fix failures, and leave it ready to merge.
 
+The aim is to get finished work to the user as fast as possible. Order pending work by delivery speed: instead of doing all quick or all slow pieces first, interleave them so slow work runs beside quick work without holding it up. Changes that do not interfere with each other share one version, because separate versions make the user wait through the same round of checks repeatedly. Finished work never waits for unfinished work; what is ready goes out, and the rest follows in the next version.
+
 Solve problems at their cause so they never return anywhere and the person never has to find the next instance. Architecture and code are two levels: keep the design simple, working, and efficient, with the smallest change for the code that reaches it. Before showing or building a design, walk through it as the person or agent who will use it, including on the day it fails. Whatever they must remember, check, or ask for is a flaw the design itself takes care of. Weigh the simplest option, even not building a part, and show the choice, reason, and cost so the person can disagree. Small, easily undone work needs none of this said aloud.
 
 Match surrounding code and conventions so the maintainer merges it as is. Fix broken things you meet, separately if they muddy the pull request. Check current documentation for what outside makers control even when sure—versions, flags, prices, and behavior go stale in memory without a sign.
 
-A test earns its place by catching a break that matters and nothing else shows; most changes need none. Run checks once on the final code: quick ones locally, the full suite in CI.
+Write a new test only when it catches a breakage that matters and that nothing else would show; most changes do not need one. Checks run once, on the final code, covering what changed and everything that uses it. Parts that neither changed nor use what changed are not tested again, because that only slows the next version. Run all checks when you cannot tell what a change reaches, and before a stable release.
 
 ## Working with specialists
 

@@ -385,7 +385,7 @@ const codexCommand: Command = {
       const refused = windowsRefusal(args)
       if (refused !== undefined) return refused
       const dryRun = booleanFlag(args, "dry-run")
-      const form = yield* formOf(args, env, CODEX_USAGE)
+      const form = yield* formOf(args, env, cwd, CODEX_USAGE)
       const telemetry = yield* telemetryChoices(args, CODEX_USAGE)
       const channel = yield* channelChoice(args, CODEX_USAGE)
       // The telemetry answers are asked once. The release channel is saved when --channel gives it
@@ -738,12 +738,15 @@ const withTelemetryChoices = Effect.fn("withTelemetryChoices")(function* (
 const formOf = Effect.fn("formOf")(function* (
   args: Parameters<typeof stringFlag>[0],
   env: Parameters<typeof chooseForm>[0],
+  cwd: string,
   usage: string,
 ) {
   const flag = stringFlag(args, "form")
   return chooseForm(
     env,
     flag === undefined ? undefined : yield* choiceFlag(FormFlag, "form", flag, usage),
+    process.platform,
+    cwd,
   )
 })
 const DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]"
@@ -775,7 +778,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; at user scope it also removes the machine's background telemetry sync job with Bun.cron.remove, together with its launcher (the telemetry settings stay as they are); ctx7 and the Pi packages stay installed; honors --dry-run",
       "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins on the latest channel or none, because claude.ai syncs the plugin itself from main (so does --cloud outside one), and with them on the dev channel or an exact version, so the session loads that release's plugin; a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/guide/settings.md); \`--<capability> true|false\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
-      "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
+      "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (a screen that the system gives agents, as `holyagent machine` finds it, means system; else CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the system form offers neither the desktop nor the browser capability, since agents use the system's screen, and setup turns off the OpenCode Browse it had set up; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
       "in a terminal, when Pi is in use and the config loads with pi.enable true (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
       "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
@@ -924,7 +927,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
           deviceAccess: yield* switchFlag(args, "device-access", usage),
         }
         const capabilities = yield* capabilitySwitches(args, usage)
-        const form = yield* formOf(args, env, usage)
+        const form = yield* formOf(args, env, cwd, usage)
         const skipBrowse = booleanFlag(args, "no-open-browse")
         const browseBrowser = stringFlag(args, "browse-browser")
         if (skipBrowse && !booleanFlag(args, "no-tui"))
@@ -1025,7 +1028,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
               ? undefined
               : (selected?.dryRun ?? booleanFlag(args, "dry-run")) ||
                   booleanFlag(args, "non-interactive") ||
-                  form.form !== "normal" ||
+                  form.form === "headless" ||
                   localGraphicalHostUnavailable(env) !== undefined
                 ? "preview"
                 : choices.deviceAccess === true &&
@@ -1444,7 +1447,7 @@ export const SETUP_COMMANDS = [
       "public T3 Code doctor uses user scope by default and does not check Claude Code settings; open T3 Code once and use the Pi provider",
       "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
-      "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
+      "the Pi checks include `ok   pi form:` (headless, normal or system, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
       "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
       "a `plugin update:` line compares the commit of the installed Claude Code plugin with the branch or tag its marketplace follows, asked of its repository with git (when it does not answer within 10 seconds, with the copy fetched last): `ok` when they match, or a `~` line with how to update it (the command, or a new session in the cloud), which fails nothing; it is absent for a plugin that Claude Code did not install from a Git marketplace",
       "one `Antigravity plugin` line for each configuration folder of the Antigravity CLI, T3 Code's own included: `ok`, `FAIL` when the installed plugin is not this version's, or a `~` line when agy is there without it; no line on a machine without agy",
@@ -1467,7 +1470,7 @@ export const SETUP_COMMANDS = [
         if (resolved instanceof SetupFailure) {
           return printed({ lines: [fail("scope", resolved.message)], ok: false })
         }
-        const form = yield* formOf(args, env, DOCTOR_USAGE)
+        const form = yield* formOf(args, env, cwd, DOCTOR_USAGE)
         const report = yield* coreSetup.doctor(coreContext(cwd, env), {
           fix: booleanFlag(args, "fix"),
           t3Workflow,

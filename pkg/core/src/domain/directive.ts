@@ -7,6 +7,7 @@ import {
   type IntendedLaunch,
   routeFor,
   type ScreenForm,
+  type SystemScreen,
 } from "./route.ts"
 
 /** What the commands need to know of the session they run in. */
@@ -22,6 +23,8 @@ export interface ExecutionConfig {
    * means `normal`.
    */
   readonly screenForm?: ScreenForm
+  /** The screen the system gives agents, which the brief of a screen Assignment names. */
+  readonly systemScreen?: SystemScreen
   /** A profile launch requested now; it is not proof of an agent's observed model. */
   readonly intendedLaunch?: IntendedLaunch
   /** Whether a routing profile selects the model and effort of each launch. */

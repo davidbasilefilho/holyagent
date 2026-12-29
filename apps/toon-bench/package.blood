@@ -1,7 +1,0 @@
-/// Times `toon` against `@toon-format/toon` on Node.js and Bun. `mise run bench:toon` runs the three.
-Package {
-    name: "toon_bench"
-    entry: "toon_bench.main"
-    deps: [Dep { name: "toon" }]
-    caps: [.Env, .Fs, .Stdio]
-}

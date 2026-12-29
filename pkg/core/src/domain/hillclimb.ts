@@ -332,7 +332,7 @@ export const codexGoal = (
   where: { readonly intentId: string; readonly skillPath: string },
 ): string => {
   const stops = [
-    "every criterion of the Intent holds and every target and stretch goal in it is reached",
+    "every criterion of the Intent holds and every goal set in it is reached",
     ...(record.stop.noGain === undefined
       ? []
       : [`${record.stop.noGain} trials in a row bring no gain`]),
