@@ -1,0 +1,262 @@
+/// The choice of where a project keeps its records, and what goes with a change of it.
+namespace state
+
+/// Who a choice is for.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Whose {
+    /// The person, for this project in all clones of it: in git's global configuration.
+    User
+    /// This clone.
+    Clone
+}
+
+/// Why a choice was not taken. Nothing was changed.
+@derive(Eq, Show)
+pub enum ModeRefused {
+    Rule(str)
+    /// The configuration cannot be written. `place` says whose it is.
+    ReadOnly { place: str, key: str, reason: str }
+}
+
+/// The refusal in the words of the TypeScript version.
+pub fn ModeRefused.message(it: ModeRefused) -> str {
+    match it {
+        .Rule(reason) => "The state mode stays as it is: $reason"
+        .ReadOnly { place, key, reason } =>
+            "$place is read-only here, so $key cannot be recorded ($reason); set it where git config is writable, or choose local, which needs no record"
+    }
+}
+
+/// What is in effect, who chose it and the state folder that goes with it.
+@derive(Eq, Show, std.Json)
+pub struct ModeView { pub mode: Mode, pub configured: bool, pub source: Layer, pub directory: str }
+
+@derive(Eq, Show, std.Json)
+pub struct BranchView { pub branch: str, pub source: Layer, pub mode: Mode }
+
+/// A choice that was written. It changes nothing in effect where the clone has one of its own, which counts before
+/// the person's.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct ModeChange {
+    pub previous: Mode
+    pub mode: Mode
+    pub scope: Whose
+    pub overridden: bool
+    /// Why the choice could not be written though it holds, as `local` is what a project without one has.
+    @std.Json(omit_empty)
+    pub not_persisted: Option<str>
+}
+
+@derive(Eq, Show, std.Json)
+pub struct BranchChange { pub previous: str, pub branch: str, pub scope: Whose, pub overridden: bool }
+
+fn Mode.word(mode: Mode) -> str { word_of(mode) }
+
+priv const NO_REPOSITORY: str = "not a git repository; the state modes apply inside one, and outside it the state is the .holyagent folder of the project"
+
+priv fn repository(folder: str) -> (str, str) needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace, Obstacle } {
+    let .Some(found) = locate(folder)? else { fail Obstacle { path: folder.clone(), reason: NO_REPOSITORY.clone() } }
+    found
+}
+
+/// The mode of the project that `folder` is in. Changes nothing.
+pub fn read_mode(folder: str) -> ModeView needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, NoPlace, Obstacle } {
+    let settings = settings_of(repository(folder)?.0)?
+    ModeView {
+        mode: settings.mode ?? .Local, configured: settings.mode.is_some(), source: settings.mode_from, directory: find_place(folder)?.directory,
+    }
+}
+
+/// The branch that the project's records are on in the mode `branch`. Changes nothing.
+pub fn read_branch(folder: str) -> BranchView needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace, Obstacle } {
+    let root = repository(folder)?.0.clone()
+    let settings = settings_of(root)?
+    let branch = settings.branch.clone() ?? DEFAULT_BRANCH.clone()
+    check_branch(root, branch)?
+    BranchView { branch, source: settings.branch_from, mode: settings.mode ?? .Local }
+}
+
+/// Where git keeps a choice.
+priv struct Setting { flag: str, key: str, place: str }
+
+priv fn setting_for(
+    root: str, scope: Whose, name: str,
+) -> Setting needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, ModeRefused } {
+    if scope == .Clone { return Setting { flag: "--local", key: "holyagent.$name", place: "this clone's git config" } }
+    let project = project_name(answer(root, ["remote", "get-url", "origin"])? ?? "")
+    if project.is_empty() {
+        fail ModeRefused.Rule("this clone has no origin remote, so there is no project to keep a user-wide setting for; use --scope clone for this clone only")
+    }
+    Setting { flag: "--global", key: "holyagent.$project.$name", place: "your global git config" }
+}
+
+/// Writes a choice, or says why git did not.
+priv fn Setting.write(it: Setting, root: str, value: str) -> Option<str> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let args: Vec<str> = ["config", it.flag.clone(), it.key.clone(), value.clone()]
+    let ran = git(root, args)?
+    if ran.status is .Code(0) { .None } else { .Some(why_failed(args, ran)) }
+}
+
+/// The value the scope has now, for `put_back`.
+priv fn Setting.read(it: Setting, root: str) -> Option<str> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    if answer(root, ["config", it.flag.clone(), "--get", it.key.clone()])? is .Some(value) { .Some(value.trim().clone()) } else { .None }
+}
+
+priv fn Setting.put_back(it: Setting, root: str, value: Option<str>) -> () needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle } {
+    let args: Vec<str> = if value is .Some(text) { ["config", it.flag.clone(), it.key.clone(), text.clone()] } else { ["config", it.flag.clone(), "--unset", it.key.clone()] }
+    let _ = asked(root, args)?
+}
+
+/// Fails unless the way from a state folder to one of its files has plain folders and at most a plain file at its end: a
+/// link there would lead the write somewhere else.
+priv fn require_plain(directory: str, path: str) -> () needs { std.sys.Fs } fails { std.sys.IoError, Obstacle } {
+    let at = directory.clone()
+    let parts = path.split("/")
+    for i in 0..parts.len() + 1 {
+        if i > 0 { at = std.path.join(at, parts[i - 1]) }
+        if !std.sys.Fs.exists(at)? { return }
+        let kind = std.sys.Fs.lstat(at)?.kind
+        if kind == (if i == parts.len() { std.sys.FileKind.File } else { std.sys.FileKind.Dir }) { continue }
+        let named = match kind { .Symlink => "link", .File => "file", .Dir => "directory", _ => "other" }
+        fail Obstacle { path: at, reason: "a $named stands where state is to be written; the state worktree must hold only plain files and folders, so remove it" }
+    }
+}
+
+/// Copies the records of the branch into the work tree at `root`. The branch keeps its own. A record that is there and
+/// says something else stops it before the first is written, unless git has that one.
+priv fn copy_records(
+    root: str, tree: str,
+) -> () needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle, ModeRefused } {
+    let from = std.path.join(tree, ".holyagent")
+    let to = std.path.join(root, ".holyagent")
+    if !is_folder(from) { return }
+    let paths = [path.clone() for path in record_files(from)? if path != "config.json"]
+    paths.append_move([
+        path.clone() for path in files_below(from)?
+        if path == "local/specialists.json" || path == "local/work-trees.json" || (path.starts_with("local/active-intent/") && path.ends_with(".json"))
+    ])
+    paths.sort_by { a, b => std.Ord.cmp(a, b) }
+    let kept = asked(root, ["ls-files", "-z", "--", ".holyagent"])?.split("\0")
+    let changed = asked(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--", ".holyagent"])?.split("\0")
+    let drafts: Vec<Draft> = []
+    for path in paths {
+        require_plain(to, path)?
+        let text = std.sys.Fs.read_text(std.path.join(from, path)) catch {
+            std.Malformed { .. } => fail Obstacle { path: std.path.join(from, path), reason: "it is no text" }
+            _ => ?
+        }
+        let target = std.path.join(to, path)
+        let name = ".holyagent/$path"
+        let is_in_git = kept.contains(name) && !changed.any { row => row.ends_with(" $name") }
+        if !is_in_git && !path.starts_with("local/") && std.sys.Fs.exists(target)? && (std.sys.Fs.read_text(target) ?? "") != text {
+            fail ModeRefused.Rule("$name of this work tree differs from the record on the state branch; keep the one that is right, then change the mode")
+        }
+        drafts.push(Draft { path: target, text })
+    }
+    for draft in drafts {
+        std.sys.Fs.make_dir_all(std.path.parent(draft.path) ?? ".")?
+        std.sys.Fs.write_atomic(draft.path, draft.text)?
+    }
+}
+
+/// Writes the mode and does what goes with it, under the lock that the work tree of the branch is made under.
+priv fn change_mode(
+    root: str, common: str, mode: Mode, scope: Whose,
+) -> ModeChange needs { Disk } fails { std.sys.IoError, NoPlace, Locked, HandOver, Obstacle, ModeRefused } {
+    std.sys.Fs.make_dir_all(std.path.join(common, "holyagent"))?
+    let lock = std.path.join(common, "holyagent/worktree.lock")
+    let token = take_lock(lock, .Long)?
+    defer give_lock(lock, token)
+    let is_clone = scope == .Clone
+    let settings = settings_of(root, is_clone)?
+    let previous = settings.mode ?? .Local
+    let setting = setting_for(root, scope, "stateMode")?
+    let effective = if !is_clone && settings.mode_from == .Clone { previous } else { mode }
+    let branch = settings.branch.clone() ?? DEFAULT_BRANCH.clone()
+    let is_usable = try { check_branch(root, branch)?; true } catch {
+        NoPlace { reason } => { if !is_clone { fail NoPlace { reason } }; false }
+        _ => ?
+    }
+    let trees = work_trees(root)?
+    if effective == .Local && !asked(root, ["ls-files", "--", ".holyagent", ":(exclude).holyagent/config.json"])?.is_empty() {
+        fail ModeRefused.Rule("the repository tracks state in .holyagent/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/guide/usage.md")
+    }
+    let is_joining = previous != .Branch && effective == .Branch && is_usable && trees.any { tree => has_state(tree.path) ?? true }
+    if is_joining {
+        // What was moved before may have changed since, so no mark says that a work tree has nothing to move.
+        for from in (Branched { root: root.clone(), common: common.clone(), branch: branch.clone() }).sources()? {
+            if !records_in(from)?.is_empty() { fail HandOver { path: std.path.join(from, ".holyagent"), reason: "the records of a work tree have to be moved into the branch" } }
+        }
+    }
+    if effective == .Local { exclude(root, common, .Hide)? }
+    if previous == .Branch && effective != .Branch && is_usable && trees.find({ tree => tree.branch == "refs/heads/$branch" }) is .Some(tree) {
+        copy_records(root, tree.path)?
+    }
+    if is_joining {
+        let moved = std.path.join(common, "holyagent/migrated")
+        if std.sys.Fs.exists(moved)? { std.sys.Fs.remove_tree(moved)? }
+        begin_sweep(common, branch)?
+    }
+    let before = setting.read(root)?
+    if setting.write(root, mode.word())? is .Some(reason) {
+        if mode == .Local && previous == .Local {
+            let why = "the choice was not persisted: ${setting.place} cannot be written ($reason); state stays local, as it is when no layer names a mode"
+            return ModeChange { previous, mode: effective, scope, overridden: false, not_persisted: .Some(why) }
+        }
+        if effective == .Local && (previous != .Local || settings.mode.is_none()) { let _ = (try exclude(root, common, .Show)).ok() }
+        fail ModeRefused.ReadOnly { place: setting.place.clone(), key: setting.key.clone(), reason }
+    }
+    if effective != .Local {
+        // Without the change of that file the records would be hidden though they are to be committed.
+        errdefer { let _ = (try setting.put_back(root, before)).ok() }
+        exclude(root, common, .Show)?
+    }
+    ModeChange { previous, mode: effective, scope, overridden: effective != mode, not_persisted: .None }
+}
+
+/// Chooses how the project that `folder` is in keeps its records. They go with the choice: from the branch into this
+/// work tree, where the branch keeps its own as well. Records of work trees that have to go into the branch are for
+/// the TypeScript version, which `HandOver` says before anything is changed.
+pub fn set_mode(
+    folder: str, mode: Mode, scope: Whose,
+) -> ModeChange needs { Disk } fails { std.sys.IoError, NoPlace, Locked, HandOver, Obstacle, ModeRefused } {
+    let (root, common) = repository(folder)?
+    let now = settings_of(root, scope == .Clone)?.mode ?? .Local
+    if mode != .Branch && now == .Branch { let _ = make_place(folder, .IfKept)? }
+    let change = change_mode(root, common, mode, scope)?
+    if change.mode == .Branch && change.previous != .Branch { let _ = make_place(folder, .IfKept)? }
+    change
+}
+
+/// Chooses the branch for the records of the project that `folder` is in. A project that has records on one already
+/// keeps it.
+pub fn set_branch(
+    folder: str, name: str, scope: Whose,
+) -> BranchChange needs { Disk } fails { std.sys.IoError, NoPlace, Locked, Obstacle, ModeRefused } {
+    let (root, common) = repository(folder)?
+    let branch = name.trim().clone()
+    if !is_branch_name(root, branch)? { fail ModeRefused.Rule("\"$name\" is not a branch name") }
+    if branch != DEFAULT_BRANCH && is_work_branch(root, branch)? {
+        fail ModeRefused.Rule("\"$branch\" is an existing branch that holds no state records, so state would land on a work branch")
+    }
+    std.sys.Fs.make_dir_all(std.path.join(common, "holyagent"))?
+    let lock = std.path.join(common, "holyagent/worktree.lock")
+    let token = take_lock(lock, .Long)?
+    defer give_lock(lock, token)
+    let settings = settings_of(root, scope == .Clone)?
+    let previous = settings.branch.clone() ?? DEFAULT_BRANCH.clone()
+    let is_usable = try { check_branch(root, previous)?; true } catch {
+        NoPlace { reason } => { if scope == .User { fail NoPlace { reason } }; false }
+        _ => ?
+    }
+    if !is_usable { previous = DEFAULT_BRANCH.clone() }
+    let setting = setting_for(root, scope, "stateBranch")?
+    if is_usable && previous != branch && settings.mode is .Some(.Branch) && (has_ref(root, "refs/heads/$previous")? || has_ref(root, "refs/remotes/origin/$previous")?) {
+        fail ModeRefused.Rule("this project already keeps its records on the $previous branch, and they are not moved to $branch")
+    }
+    if setting.write(root, branch)? is .Some(reason) { fail ModeRefused.ReadOnly { place: setting.place.clone(), key: setting.key.clone(), reason } }
+    let is_overridden = scope == .User && settings.branch_from == .Clone
+    BranchChange { branch: if is_overridden { previous.clone() } else { branch }, previous, scope, overridden: is_overridden }
+}

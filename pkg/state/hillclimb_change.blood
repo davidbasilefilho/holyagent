@@ -1,0 +1,375 @@
+/// How the saved hillclimbs change. A record travels with the others and its text becomes instructions, so each clone
+/// says for itself which ones it approved, in its git directory, where no commit can put a file.
+namespace state
+
+/// What a hillclimb says, as a person gives it.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct HillclimbDraft {
+    pub name: str
+    pub title: str
+    pub trigger: str
+    pub objective: str
+    pub criteria: Vec<HillclimbCriterion>
+    pub checks: Vec<Check>
+    pub levers: Vec<str>
+    pub frozen: Vec<str>
+    pub stop: StopRule
+    pub record: str
+}
+
+/// A saved hillclimb and whether this clone approved it as it is now.
+pub struct SavedHillclimb { pub record: Hillclimb, pub is_approved: bool, hash: str }
+
+/// A hillclimb with its skill in the work tree.
+pub struct HillclimbReady {
+    pub record: Hillclimb
+    /// Whether the record changed, and whether a file of the skill was written.
+    pub is_changed: bool
+    pub is_skill_changed: bool
+    pub skills: Vec<SkillFile>
+    /// How many hillclimbs this clone approved. Every session lists a skill for each.
+    pub approved: u64
+}
+
+/// The files of a skill that went with its hillclimb, and those that stay as they are not the ones made here.
+pub struct HillclimbGone { pub removed: Vec<str>, pub kept: Vec<SkillFile> }
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "lowercase")
+priv enum ApprovedBy { Saved, Approved }
+
+/// The approval of the exact bytes of a record. `answer` is what the person said to one from elsewhere.
+@derive(Eq, std.Json)
+@std.Json(deny_unknown_fields)
+priv struct Approval {
+    hash: str
+    how: ApprovedBy
+    at: str
+    @std.Json(omit_empty)
+    answer: Option<str>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct Approvals { approved: Map<str, Approval> }
+
+impl Record for Approvals {
+    fn fault(it: Approvals) -> Option<str> {
+        for name in it.approved.keys_view() {
+            if !is_hillclimb_name(name) { return .Some("a name is not valid") }
+        }
+        for row in it.approved.values_view() {
+            let is_hash = row.hash.len() == 64 && row.hash.skip_bytes(0, { c => std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'f') }) == 64
+            if !is_hash || !is_moment(row.at) { return .Some("a hash or a time is not valid") }
+            if row.answer is .Some(answer) && is_blank(answer) { return .Some("an answer is blank") }
+        }
+        .None
+    }
+}
+
+/// The name of a hillclimb: part of a file's name and of a skill's, which an agent may refuse with the name of its maker.
+priv fn is_hillclimb_name(name: str) -> bool { is_words(name) && name.len() <= 54 && !name.contains("claude") && !name.contains("anthropic") }
+
+/// Whether `text` is a line of at most `most` characters, as JavaScript counts them.
+priv fn is_line(text: str, most: u64) -> bool {
+    let units: u64 = 0
+    for c in text.chars() {
+        if c == '\n' || c == '\r' { return false }
+        units += if c > 0xFFFF { 2 } else { 1 }
+    }
+    units <= most && !is_blank(text)
+}
+
+priv fn are_lines(texts: Vec<str>, most: u64) -> bool {
+    for text in texts {
+        if !is_line(text, 1000) { return false }
+    }
+    texts.len() <= most
+}
+
+/// Whether `text` is the name of a folder that a person has: characters up to the next one that ends it.
+priv fn has_name(chars: Vec<std.text.Char>, at: u64) -> bool { at < chars.len() && !is_space(chars[at]) && chars[at] != '/' && chars[at] != '\\' }
+
+/// Whether `text` names a folder in somebody's home, which a record that others read may not.
+priv fn names_home(text: str) -> bool {
+    let chars = [c for c in text.chars()]
+    for i in 0..chars.len() {
+        if i > 0 && !is_space(chars[i - 1]) && !is_one_of(chars[i - 1], "\"'`(=") { continue }
+        let rest = text_of(chars.slice(i, std.num.min(i + 9, chars.len())))
+        if (rest.starts_with("/home/") && has_name(chars, i + 6)) || (rest.starts_with("/Users/") && has_name(chars, i + 7)) { return true }
+        let is_drive = rest.len() == 9 && i + 9 <= chars.len() && std.text.is_ascii_alpha(rest.byte(0)) && rest.byte(1) == ':'
+        if is_drive && is_one_of(chars[i + 2], "/\\") && rest[3..8] == "Users" && is_one_of(chars[i + 8], "/\\") && has_name(chars, i + 9) { return true }
+    }
+    false
+}
+
+fn HillclimbDraft.texts(it: HillclimbDraft) -> Vec<str> {
+    let texts = [it.title.clone(), it.trigger.clone(), it.objective.clone(), it.record.clone()]
+    for criterion in it.criteria { texts.push(criterion.text.clone()) }
+    for check in it.checks {
+        texts.push(check.judges.clone())
+        if check.command is .Some(command) { texts.push(command.clone()) }
+        if check.cost is .Some(cost) { texts.push(cost.clone()) }
+    }
+    texts.append_cloned(it.levers)
+    texts.append_cloned(it.frozen)
+    if it.stop.ceiling is .Some(limit) { texts.push(limit.clone()) }
+    texts
+}
+
+/// What a single field has to be.
+priv fn HillclimbDraft.field_fault(it: HillclimbDraft) -> Option<str> {
+    if !is_hillclimb_name(it.name) { return .Some("the name is not lower-case words of at most 54 characters without claude or anthropic") }
+    if !is_line(it.title, 80) || !is_line(it.trigger, 500) || !is_line(it.objective, 2000) {
+        return .Some("the title, the trigger and the objective are each one line of at most 80, 500 and 2000 characters")
+    }
+    if it.criteria.is_empty() || it.criteria.len() > 20 || it.checks.is_empty() || it.checks.len() > 20 { return .Some("it has 1 to 20 criteria and 1 to 20 checks") }
+    if it.levers.is_empty() || !are_lines(it.levers, 30) || !are_lines(it.frozen, 30) { return .Some("it has 1 to 30 levers and up to 30 frozen parts, each one line") }
+    if !is_portable(it.record) || !is_line(it.record, 200) { return .Some("the record is no path of at most 200 characters inside the project") }
+    for check in it.checks {
+        let is_command = check.how == .Command
+        if !is_numbered('k', check.id) || !is_line(check.judges, 1000) || is_command != check.command.is_some() { return .Some("a check has an id such as k1, says what it judges and names its command if it is one") }
+        if !is_line(check.command ?? "x", 1000) || !is_line(check.cost ?? "x", 1000) || !is_trials(check.repeat) { return .Some("a check repeats 1 to 50 times and has one line for its command and its cost") }
+    }
+    for criterion in it.criteria {
+        if !is_line(criterion.text, 1000) || (criterion.source == .Addition) != criterion.why.is_some() { return .Some("a criterion is one line, and only an addition says why it was added") }
+        if criterion.checks.is_empty() || criterion.checks.len() > 20 || criterion.threshold.is_some() || criterion.stretch.is_some() {
+            return .Some("a criterion names 1 to 20 checks and no target, which each run sets")
+        }
+        for id in criterion.checks {
+            if !is_numbered('k', id) { return .Some("a criterion names a check by its id, such as k1") }
+        }
+    }
+    if !is_trials(it.stop.no_gain) || !is_line(it.stop.ceiling ?? "x", 1000) || it.stop.target.is_some() {
+        return .Some("it stops after 1 to 50 trials without a gain or at a ceiling of one line, and has no target, which each run sets")
+    }
+    .None
+}
+
+priv fn is_trials(count: Option<u64>) -> bool { count is .None || (count is .Some(times) && times >= 1 && times <= 50) }
+
+/// What the fields have to be together, in the words of the TypeScript version.
+priv fn HillclimbDraft.fault(it: HillclimbDraft) -> Option<str> {
+    let ids: Set<str> = Set.new()
+    for check in it.checks {
+        if !ids.insert(check.id.clone()) { return .Some("check ${check.id} is listed twice") }
+    }
+    for criterion in it.criteria {
+        for id in criterion.checks {
+            if !ids.contains(id) { return .Some("criterion \"${criterion.text}\" names check $id, which the record does not list") }
+        }
+    }
+    let after_addition = false
+    for criterion in it.criteria {
+        if criterion.source == .User && after_addition { return .Some("the user's criteria come before the additions, so their ids are the ones an Intent gives them") }
+        after_addition = after_addition || criterion.source == .Addition
+    }
+    let keys: Set<str> = Set.new()
+    for criterion in it.criteria {
+        if !keys.insert(normalized_key(criterion.text)) { return .Some("criterion \"${criterion.text}\" is listed twice") }
+    }
+    for text in it.texts() {
+        if names_home(text) {
+            return .Some("\"$text\" names a folder in a user's home, which a saved hillclimb may not hold because it can be shared; write a path inside the repository or a command on the PATH")
+        }
+    }
+    .None
+}
+
+priv fn Hillclimb.draft(move it: Hillclimb) -> HillclimbDraft {
+    HillclimbDraft {
+        name: it.name, title: it.title, trigger: it.trigger, objective: it.objective, criteria: it.criteria, checks: it.checks,
+        levers: it.levers, frozen: it.frozen, stop: it.stop, record: it.record,
+    }
+}
+
+priv fn HillclimbDraft.saved(move it: HillclimbDraft, revision: u64, created_at: str, updated_at: str) -> Hillclimb {
+    Hillclimb {
+        version: 1, name: it.name, title: it.title, trigger: it.trigger, objective: it.objective, criteria: it.criteria, checks: it.checks,
+        levers: it.levers, frozen: it.frozen, stop: it.stop, record: it.record, revision,
+        created_at: created_at.clone(), updated_at: updated_at.clone(),
+    }
+}
+
+fn Place.approvals_path(place: Place) -> str {
+    match place.git {
+        .Some(common) => std.path.join(common, "holyagent/hillclimb-approvals.json")
+        .None => local_path(place.directory, "hillclimb-approvals.json")
+    }
+}
+
+priv fn read_approvals(place: Place) -> Map<str, Approval> needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    read_record<Approvals>(place.approvals_path())?.map({ move it => it.approved }) ?? Map.new()
+}
+
+/// The saved hillclimbs of a project, by name, and which of them this clone approved.
+pub fn Place.hillclimbs(place: Place) -> Vec<SavedHillclimb> needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let folder = std.path.join(place.directory, "hillclimbs")
+    if std.sys.Fs.exists(folder)? && std.sys.Fs.lstat(folder)?.kind != .Dir {
+        fail std.sys.IoError { kind: .NotDir, path: folder }
+    }
+    let approvals = read_approvals(place)?
+    let saved: Vec<SavedHillclimb> = []
+    for record in read_hillclimbs(place.directory)? {
+        let path = std.path.join(folder, "${record.name}.json")
+        let hash = sha256_text(std.sys.Fs.read_text(path) catch { std.Malformed { .. } => fail Damaged { path, reason: "it is no text" }, _ => ? })
+        let is_approved = approvals.get_view(record.name) is .Some(row) && row.hash == hash
+        saved.push(SavedHillclimb { record: record.clone(), is_approved, hash })
+    }
+    saved.sort_by { a, b => std.Ord.cmp(a.record.name, b.record.name) }
+    saved
+}
+
+priv fn named(saved: Vec<SavedHillclimb>, name: str) -> SavedHillclimb fails { Refused } {
+    let .Some(found) = saved.find({ row => row.record.name == name }) else {
+        fail Refused.UnknownHillclimb { name: name.clone(), known: [row.record.name.clone() for row in saved] }
+    }
+    found
+}
+
+/// The locks that a change of the hillclimbs holds: that of the records, and that of the approvals, which all work
+/// trees of the clone share.
+priv struct Held { records: str, approvals: Option<str> }
+
+priv fn Place.approvals_lock(place: Place) -> str { std.path.join(place.git ?? place.directory, "holyagent/hillclimb-approvals.lock") }
+
+priv fn Writer.hold(w: Writer) -> Held needs { Disk } fails { std.sys.IoError, Locked, HandOver } {
+    let directory = w.place.directory
+    if !w.place.is_prepared()? { fail HandOver { path: directory.clone(), reason: "the place of the records is not prepared" } }
+    ensure_local(directory)?
+    let records = take_lock(w.lock_path())?
+    errdefer give_lock(w.lock_path(), records)
+    if w.place.git.is_none() { return Held { records: records.clone(), approvals: .None } }
+    let lock = w.place.approvals_lock()
+    std.sys.Fs.make_dir_all(std.path.parent(lock) ?? ".")?
+    Held { records: records.clone(), approvals: .Some(take_lock(lock)?) }
+}
+
+priv fn Writer.let_go(w: Writer, held: Held) -> () needs { std.sys.Fs } {
+    if held.approvals is .Some(token) { give_lock(w.place.approvals_lock(), token) }
+    give_lock(w.lock_path(), held.records)
+}
+
+priv fn Writer.ready(
+    w: Writer, record: Hillclimb, is_changed: bool, is_forced: bool,
+) -> HillclimbReady needs { Disk } fails { std.sys.IoError, NoPlace, Damaged, Locked, Obstacle, Refused } {
+    let (skills, is_skill_changed) = make_skill(w.place, record, is_forced)?
+    let approved = w.place.hillclimbs()?.count({ row => row.is_approved })
+    HillclimbReady { record: record.clone(), is_changed, is_skill_changed, skills, approved }
+}
+
+/// Saves a hillclimb, approves it for this clone and makes its skill. One that is saved as it is stays as it is. With
+/// `is_forced` a skill that was changed by hand is replaced, and else nothing is changed then.
+pub fn Writer.save_hillclimb(
+    w: Writer, draft: HillclimbDraft, is_forced: bool,
+) -> HillclimbReady needs { Disk } fails { std.sys.IoError, NoPlace, Damaged, Locked, HandOver, Obstacle, Refused, NoCommit } {
+    if draft.field_fault() is .Some(reason) { fail Refused.InvalidDraft("the input is no hillclimb: $reason") }
+    if draft.fault() is .Some(reason) { fail Refused.InvalidDraft(reason) }
+    let (record, is_changed) = w.write_hillclimb(draft, is_forced)?
+    w.ready(record, is_changed, is_forced)?
+}
+
+priv fn Writer.write_hillclimb(
+    w: Writer, draft: HillclimbDraft, is_forced: bool,
+) -> (Hillclimb, bool) needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Obstacle, Refused, NoCommit } {
+    let held = w.hold()?
+    defer w.let_go(held)
+    let now = now_text()
+    let earlier = w.place.hillclimbs()?.find({ row => row.record.name == draft.name })
+    let is_same = earlier is .Some(saved) && saved.record.clone().draft() == draft
+    let record = match earlier {
+        .Some(saved) => if is_same { saved.record.clone() } else { draft.clone().saved(saved.record.revision + 1, saved.record.created_at, now) }
+        .None => draft.clone().saved(1, now, now)
+    }
+    require_ours(skill_files(w.place.root, record)?, is_forced)?
+    if is_same {
+        if earlier is .Some(saved) && !saved.is_approved { w.approve(record.name, .Some(Approval { hash: saved.hash.clone(), how: .Saved, at: now, answer: .None }))? }
+        return (record, false)
+    }
+    let text = text_in_file(record)
+    let folder = std.path.join(w.place.directory, "hillclimbs")
+    std.sys.Fs.make_dir_all(folder)?
+    std.sys.Fs.write_atomic(std.path.join(folder, "${record.name}.json"), text)?
+    w.approve(record.name, .Some(Approval { hash: sha256_text(text), how: .Saved, at: record.updated_at.clone(), answer: .None }))?
+    w.place.commit("chore(state): record hillclimb ${record.name}")?
+    (record, true)
+}
+
+/// Writes the approval of a name, or takes it away.
+priv fn Writer.approve(w: Writer, name: str, approval: Option<Approval>) -> () needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let approved = read_approvals(w.place)?
+    if approval is .Some(row) { let _ = approved.insert(name.clone(), row.clone()) } else { let _ = approved.shift_remove(name) }
+    write_json(w.place.approvals_path(), Approvals { approved })?
+}
+
+/// Approves a hillclimb from elsewhere for this clone, with what the person said to it, and makes its skill.
+pub fn Writer.approve_hillclimb(
+    w: Writer, name: str, answer: str, is_forced: bool,
+) -> HillclimbReady needs { Disk } fails { std.sys.IoError, NoPlace, Damaged, Locked, HandOver, Obstacle, Refused } {
+    if is_blank(answer) { fail Refused.InvalidDraft("the input has no answer of the person") }
+    let record = w.write_approval(name, answer, is_forced)?
+    w.ready(record, false, is_forced)?
+}
+
+priv fn Writer.write_approval(
+    w: Writer, name: str, answer: str, is_forced: bool,
+) -> Hillclimb needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Obstacle, Refused } {
+    let held = w.hold()?
+    defer w.let_go(held)
+    let saved = named(w.place.hillclimbs()?, name)?
+    require_ours(skill_files(w.place.root, saved.record)?, is_forced)?
+    if !saved.is_approved { w.approve(name, .Some(Approval { hash: saved.hash.clone(), how: .Approved, at: now_text(), answer: .Some(answer.clone()) }))? }
+    saved.record
+}
+
+/// Removes a hillclimb, the approval of this clone and the skill in this work tree.
+pub fn Writer.remove_hillclimb(
+    w: Writer, name: str, is_forced: bool,
+) -> HillclimbGone needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let record = w.drop_hillclimb(name)?
+    let (removed, kept) = remove_skill(w.place.root, record, is_forced)?
+    HillclimbGone { removed, kept }
+}
+
+priv fn Writer.drop_hillclimb(w: Writer, name: str) -> Hillclimb needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let held = w.hold()?
+    defer w.let_go(held)
+    let saved = named(w.place.hillclimbs()?, name)?
+    let _ = remove(std.path.join(w.place.directory, "hillclimbs/$name.json"))?
+    w.approve(name, .None)?
+    w.place.commit("chore(state): record remove hillclimb $name")?
+    saved.record
+}
+
+priv fn Hillclimb.criteria_of(it: Hillclimb, source: Source) -> Vec<NewCriterion> {
+    [NewCriterion { text: row.text.clone(), why: row.why, kind: row.kind, target: .None, stretch: .None } for row in it.criteria if row.source == source]
+}
+
+/// Makes the Intent of a run of an approved hillclimb, and its skill where it is missing.
+pub fn Writer.start_hillclimb(
+    w: Writer, name: str, is_forced: bool,
+) -> (HillclimbReady, Intent) needs { Disk } fails { std.sys.IoError, NoPlace, Damaged, Locked, HandOver, Obstacle, Refused, NoCommit } {
+    let saved = named(w.place.hillclimbs()?, name)?
+    if !saved.is_approved { fail Refused.HillclimbPending { name: name.clone() } }
+    let ready = w.ready(saved.record, false, is_forced)?
+    let record = saved.record
+    let intent = w.create_intent(IntentDraft {
+        objective: record.objective.clone(), ship: .None, criteria: record.criteria_of(.User), additions: record.criteria_of(.Addition),
+        requirements: ["Run the saved hillclimb ${record.name} (revision ${record.revision}) as its skill ${skill_name(record.name)} defines it."],
+    })?
+    (ready, intent)
+}
+
+/// What a person gives Codex after `/goal` for a run that goes on by itself. `path` is where the skill is.
+pub fn Hillclimb.goal_text(it: Hillclimb, intent: str, path: str) -> str {
+    let trials = if it.stop.no_gain is .Some(count) { ", or $count trials in a row bring no gain" } else { "" }
+    let limit = if it.stop.ceiling is .Some(ceiling) { "this ceiling is reached or a decision only the user can make is needed: $ceiling" } else { "a decision only the user can make is needed" }
+    std.text.join([
+        "Run the saved hillclimb ${skill_name(it.name)} to its stop rule, without stopping to ask while work remains.",
+        "Read $path completely first. Its criteria and checks are the definition of success; do not redefine them. The Intent is $intent, which holds the same criteria.",
+        "Record the baseline with `holyagent-cli intent baseline` before the first trial, and log every trial in ${it.record}.",
+        "The goal is complete when every criterion of the Intent holds and every target and stretch goal in it is reached$trials, and each criterion has evidence in the record set against the baseline. \"No obvious work left\" is not completion.",
+        "Stop and report when $limit.",
+    ], "\n")
+}
