@@ -1,0 +1,74 @@
+/// The rules that decide which work is spoken of. What the files look like is in apps/holyagent/tests, against the
+/// reader in TypeScript.
+namespace state
+
+priv const AT: str = "2026-01-02T03:04:05.000Z"
+
+/// An open Intent with `extra` as more fields.
+priv fn intent(id: str, extra: str = "") -> Intent fails { std.json.Bad } {
+    std.json.decode<Intent>("{\"id\":\"$id\",\"slug\":\"\",\"objective\":\"o\",\"requirements\":[],\"revision\":1,\"createdAt\":\"$AT\",${if extra.is_empty() { "\"state\":\"Open\"" } else { extra }}}")?
+}
+
+/// A Running Assignment, snoozed for `stops` idle stops unless that is 0.
+priv fn running(id: str, intent_id: str, stops: u64 = 0) -> Assignment fails { std.json.Bad } {
+    let snooze = if stops == 0 { "" } else { ",\"snooze\":{\"stops\":$stops,\"userAnswer\":\"yes\",\"at\":\"$AT\"}" }
+    std.json.decode<Assignment>("{\"id\":\"$id\",\"intentId\":\"$intent_id\",\"intentRevision\":1,\"roleTask\":\"Worker.mechanical\",\"slug\":\"\",\"objective\":\"o\",\"state\":\"Running\",\"scope\":[],\"constraints\":[],\"criteria\":[],\"evidence\":[],\"ownershipPaths\":[],\"dependencies\":[],\"independentFrom\":[],\"createdAt\":\"$AT\"$snooze}")?
+}
+
+priv fn ids(due: Due) -> str { std.text.join([row.id.clone() for row in due.assignments], " ") }
+
+test "only touched Running work of an open Intent is due, in the order of the ids" {
+    let project = Project.new()
+    project.intents.push(intent("intent-a")?)
+    project.intents.push(intent("intent-p", "\"state\":\"Open\",\"parked\":{\"reason\":\"r\",\"userAnswer\":\"y\",\"at\":\"$AT\"}")?)
+    for id in ["assignment-3", "assignment-1", "assignment-2"] { project.assignments.push(running(id, "intent-a")?) }
+    project.assignments.push(running("assignment-4", "intent-p")?)
+    let done = running("assignment-5", "intent-a")?
+    done.state = .Succeeded
+    project.assignments.push(done)
+    let touched = Touched { intents: [], assignments: ["assignment-5", "assignment-4", "assignment-3", "assignment-1"] }
+    assert ids(project.due(touched, Map.new())) == "assignment-1 assignment-3"
+}
+
+test "a snooze leaves work out for its number of stops, and a new one starts again" {
+    let project = Project.new()
+    project.intents.push(intent("intent-a")?)
+    project.assignments.push(running("assignment-1", "intent-a", 2)?)
+    let touched = Touched { intents: [], assignments: ["assignment-1"] }
+    let counts: Map<str, i64> = Map.new()
+    counts.insert("assignment-1@2025-01-01T00:00:00.000Z", 9)
+    for _ in 0..2 {
+        let due = project.due(touched, counts)
+        assert due.assignments.is_empty()
+        counts = project.count_stop(counts, due.snoozed)
+    }
+    assert counts.len() == 1
+    assert ids(project.due(touched, counts)) == "assignment-1"
+}
+
+test "a child session is running until its last sign is twelve hours old" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed } {
+        let now = now_ms()
+        std.sys.Fs.make_dir_all("/s/local/reminders/children/me")?
+        std.sys.write_text("/s/local/reminders/children/me/a.json", "{\"at\":${now - CHILD_MS}}")?
+        assert !has_running_child("/s", "me")?
+        std.sys.write_text("/s/local/reminders/children/me/b.json", "{\"at\":${now - CHILD_MS + 1}}")?
+        assert has_running_child("/s", "me")?
+    }
+}
+
+test "every address of a repository gives one name" {
+    for address in [
+        "git@GitHub.com:Acme/App.git", "https://sam:x@github.com:443/acme/app", "ssh://git@github.com/acme/app.git/",
+        "https://github.com//acme/app.git",
+    ] { assert project_name(address) == "github.com/acme/app" }
+}
+
+test "a text of the wrong kind is no record" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("/a.json", "{\"at\":null}")?
+        let refused = try { read_json<Mark>("/a.json")?; false } catch { Damaged { .. } => true, _ => ? }
+        assert refused
+        assert read_json<Mark>("/b.json")?.is_none()
+    }
+}

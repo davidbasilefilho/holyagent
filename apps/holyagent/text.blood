@@ -37,3 +37,43 @@ priv fn short_hash(text: str, length: u64) -> str {
     let whole = hex.to_str() ?? ""
     whole[..length].clone()
 }
+
+/// The characters that show nothing and can hide or turn round what is around them (Unicode's category Cf), as the
+/// first and the last of each run.
+priv const UNSEEN: [(u32, u32); 20] = [
+    (0xAD, 0xAD), (0x600, 0x605), (0x61C, 0x61C), (0x6DD, 0x6DD), (0x70F, 0x70F), (0x890, 0x891), (0x8E2, 0x8E2),
+    (0x180E, 0x180E), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x2064), (0x2066, 0x206F), (0xFEFF, 0xFEFF),
+    (0xFFF9, 0xFFFB), (0x110BD, 0x110BD), (0x110CD, 0x110CD), (0x13430, 0x1343F), (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A), (0xE0000, 0xE007F),
+]
+
+priv fn is_unseen(c: u32) -> bool {
+    if c < 32 || (c >= 127 && c < 160) { return true }
+    for (first, last) in UNSEEN {
+        if c >= first && c <= last { return true }
+    }
+    false
+}
+
+/// Whether `c` is space, as `\s` is in JavaScript.
+priv fn is_any_space(c: u32) -> bool {
+    (c >= 9 && c <= 13) || c == 32 || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A)
+        || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000
+}
+
+/// A text of a record as a model is shown it: one line without unseen characters, of at most `most` characters as
+/// JavaScript counts them, where one past U+FFFF is two.
+priv fn short_line(text: str, most: u64) -> str {
+    let seen = ""
+    for c in text.chars() {
+        if is_any_space(c) { seen.push(" ") } else if !is_unseen(c) { seen.push_scalar(c) }
+    }
+    let line = std.text.join(seen.split_whitespace(), " ")
+    let short = ""
+    let length: u64 = 0
+    for c in line.chars() {
+        length += if c > 0xFFFF { 2 } else { 1 }
+        if length < most { short.push_scalar(c) }
+    }
+    if length > most { "$short…" } else { line }
+}

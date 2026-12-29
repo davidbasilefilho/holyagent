@@ -1,0 +1,115 @@
+/// A saved way to make something better, which an Intent can start from.
+namespace state
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum CheckMethod { Command, Rubric, Observation }
+
+/// One thing that tells a better trial from a worse one.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Check {
+    pub id: str
+    pub judges: str
+    pub how: CheckMethod
+    @std.Json(omit_empty)
+    pub command: Option<str>
+    @std.Json(omit_empty)
+    pub repeat: Option<u64>
+    @std.Json(omit_empty)
+    pub cost: Option<str>
+}
+
+/// A criterion with the checks that judge it. Up to 0.5.1 it could hold the goal of one run in `threshold` and
+/// `stretch`, which `read_hillclimbs` leaves out.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct HillclimbCriterion {
+    pub text: str
+    pub source: Source
+    @std.Json(omit_empty)
+    pub why: Option<Why>
+    pub kind: Judged
+    pub checks: Vec<str>
+    @std.Json(omit_empty)
+    priv threshold: Option<std.json.Value>
+    @std.Json(omit_empty)
+    priv stretch: Option<std.json.Value>
+}
+
+/// When to stop: after `no_gain` trials in a row without a gain, or to ask at the `ceiling` of cost or time.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct StopRule {
+    @std.Json(omit_empty)
+    pub no_gain: Option<u64>
+    @std.Json(omit_empty)
+    pub ceiling: Option<str>
+    /// As `threshold` in a criterion.
+    @std.Json(omit_empty)
+    priv target: Option<std.json.Value>
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Hillclimb {
+    pub version: u64
+    pub name: str
+    pub title: str
+    pub trigger: str
+    pub objective: str
+    pub criteria: Vec<HillclimbCriterion>
+    pub checks: Vec<Check>
+    pub levers: Vec<str>
+    pub frozen: Vec<str>
+    pub stop: StopRule
+    pub record: str
+    pub revision: u64
+    pub created_at: str
+    pub updated_at: str
+}
+
+/// The lengths of the texts, equal criteria and paths in a home folder are for whoever saves one to refuse.
+impl Record for Hillclimb {
+    fn fault(it: Hillclimb) -> Option<str> {
+        if it.version != 1 || !is_words(it.name) { return .Some("the version or the name is not valid") }
+        if is_blank(it.title) || is_blank(it.trigger) || is_blank(it.objective) || is_any_blank(it.levers) || is_any_blank(it.frozen) {
+            return .Some("a text is blank")
+        }
+        if !is_portable(it.record) || it.revision < 1 || !is_moment(it.created_at) || !is_moment(it.updated_at) {
+            return .Some("the record's path, revision or a time is not valid")
+        }
+        if it.criteria.is_empty() || it.checks.is_empty() || it.levers.is_empty() { return .Some("it needs criteria, checks and levers") }
+        let ids: Set<str> = Set.new()
+        for check in it.checks {
+            if !is_numbered('k', check.id) || !ids.insert(check.id.clone()) { return .Some("the id of a check is not valid or not its own") }
+            if is_blank(check.judges) || (check.how == .Command) != check.command.is_some() { return .Some("only a check by command names one") }
+        }
+        for criterion in it.criteria {
+            if is_blank(criterion.text) || (criterion.source == .Addition) != criterion.why.is_some() { return .Some("only an addition says why it was added") }
+            if criterion.checks.is_empty() { return .Some("a criterion has no check") }
+            for id in criterion.checks {
+                if !ids.contains(id) { return .Some("a criterion names a check that is not there") }
+            }
+        }
+        .None
+    }
+}
+
+/// The saved hillclimbs of the state folder `directory`, by name.
+pub fn read_hillclimbs(directory: str) -> Vec<Hillclimb> needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let folder = std.path.join(directory, "hillclimbs")
+    let found: Vec<Hillclimb> = []
+    for name in json_files(folder)? {
+        let path = std.path.join(folder, name)
+        let .Some(saved) = read_record<Hillclimb>(path)? else { continue }
+        if name != "${saved.name}.json" { fail Damaged { path, reason: "its name is ${saved.name}" } }
+        for criterion in mut saved.criteria {
+            criterion.threshold = .None
+            criterion.stretch = .None
+        }
+        saved.stop.target = .None
+        found.push(saved)
+    }
+    found
+}

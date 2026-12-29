@@ -1,0 +1,172 @@
+/// Who does the work of an Assignment, and on what.
+namespace state
+
+/// The programs HolyAgent runs in that have their own models.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Host { Pi, Codex, Agy }
+
+/// The programs whose models can be asked for.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Member { Claude, Pi, Codex }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Tier { Light, Default, Heavy }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum AgentKind { Reader, Writer, Visual, Inspector }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Profile { Normal, Fast }
+
+/// The model and effort that were asked for, which the host may not have run.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct IntendedLaunch {
+    pub host: Member
+    pub provider: str
+    pub model: str
+    pub effort: str
+    pub profile: Profile
+    @std.Json(omit_empty)
+    pub evidence_revision: Option<str>
+}
+
+/// The specialist an Assignment runs on: `direct` when the root does the work itself. `model` and `effort` are Claude
+/// Code's unless `host` names another program.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Specialist {
+    @std.Json(omit_empty)
+    pub agent_id: Option<str>
+    @std.Json(omit_empty)
+    pub direct: Option<bool>
+    @std.Json(omit_empty)
+    pub host: Option<Host>
+    @std.Json(omit_empty)
+    pub model: Option<str>
+    @std.Json(omit_empty)
+    pub effort: Option<str>
+    @std.Json(omit_empty)
+    pub tier: Option<Tier>
+    @std.Json(omit_empty)
+    pub kind: Option<AgentKind>
+    @std.Json(omit_empty)
+    pub dispatched_tier: Option<Tier>
+    @std.Json(omit_empty)
+    pub raise_reason: Option<str>
+    @std.Json(omit_empty)
+    pub intended_launch: Option<IntendedLaunch>
+    pub started_at: str
+    @std.Json(omit_empty)
+    pub finished_at: Option<str>
+    @std.Json(omit_empty)
+    pub work_tree: Option<str>
+}
+
+/// A specialist this clone knows, with all it worked on.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct KnownSpecialist {
+    pub agent_id: str
+    pub role_task: RoleTask
+    @std.Json(omit_empty)
+    pub host: Option<Host>
+    @std.Json(omit_empty)
+    pub model: Option<str>
+    @std.Json(omit_empty)
+    pub effort: Option<str>
+    @std.Json(omit_empty)
+    pub tier: Option<Tier>
+    @std.Json(omit_empty)
+    pub intended_launch: Option<IntendedLaunch>
+    pub assignments: Vec<str>
+    pub related: Vec<str>
+    pub paths: Vec<str>
+    /// Only in files of earlier versions.
+    @std.Json(omit_empty)
+    pub domains: Option<Vec<str>>
+    @std.Json(omit_empty)
+    pub last_finished_at: Option<str>
+    pub running: bool
+    @std.Json(omit_empty)
+    pub screen: Option<bool>
+}
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum CouncilRole { Delegate, Review, Opine }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum CouncilOutcome { Accepted, Rejected, Failed, Stopped }
+
+/// One run of another program's model that the root asked for work, a review or an opinion.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct CouncilStep {
+    pub member: Member
+    pub role: CouncilRole
+    pub launch: IntendedLaunch
+    pub started_at: str
+    @std.Json(omit_empty)
+    pub finished_at: Option<str>
+    pub outcome: CouncilOutcome
+    pub result: str
+}
+
+/// Whether the model and effort of a launch can be: without a host both are Claude Code's own names.
+priv fn is_launched_on(host: Option<Host>, model: Option<str>, effort: Option<str>) -> bool {
+    if (model is .Some(name) && is_blank(name)) || (effort is .Some(level) && is_blank(level)) { return false }
+    if host.is_some() { return true }
+    let knows_model = model is .Some(name) && (name == "haiku" || name == "sonnet" || name == "opus")
+    let knows_effort = effort is .Some(level)
+        && (level == "low" || level == "medium" || level == "high" || level == "xhigh" || level == "max")
+    knows_model && knows_effort
+}
+
+priv fn specialist_fault(it: Specialist) -> Option<str> {
+    if it.direct is .Some(direct) && !direct { return .Some("direct is true or absent") }
+    if !is_launched_on(it.host, it.model, it.effort) { return .Some("a launch without a host has a Claude model and effort") }
+    if !is_moment(it.started_at) || (it.finished_at is .Some(at) && !is_moment(at)) { return .Some("a time of the specialist is no moment in UTC") }
+    for text in [it.agent_id.clone(), it.raise_reason.clone(), it.work_tree.clone()] {
+        if text is .Some(said) && is_blank(said) { return .Some("a text of the specialist is blank") }
+    }
+    .None
+}
+
+priv fn known_fault(it: KnownSpecialist) -> Option<str> {
+    if !is_launched_on(it.host, it.model, it.effort) { return .Some("a launch without a host has a Claude model and effort") }
+    if it.last_finished_at is .Some(at) && !is_moment(at) { return .Some("lastFinishedAt is no moment in UTC") }
+    if is_blank(it.agent_id) || is_any_blank(it.paths) || (it.domains is .Some(names) && is_any_blank(names)) { return .Some("a text is blank") }
+    if !are_ids("assignment", it.assignments) || !are_ids("assignment", it.related) { return .Some("an id is no Assignment's") }
+    .None
+}
+
+priv fn are_ids(kind: str, ids: [str]) -> bool {
+    for id in ids {
+        if !is_id(kind, id) { return false }
+    }
+    true
+}
+
+priv fn council_fault(council: Option<Vec<CouncilStep>>) -> Option<str> {
+    let .Some(steps) = council else { return .None }
+    for step in steps {
+        if step.launch.host != step.member { return .Some("a council member runs in its own program") }
+        if is_blank(step.launch.provider) || is_blank(step.launch.model) || is_blank(step.launch.effort) || is_blank(step.result) {
+            return .Some("a text of a council step is blank")
+        }
+        if !is_moment(step.started_at) { return .Some("a council step starts at no moment in UTC") }
+        if step.finished_at is .Some(at) {
+            let .Some(end) = (try std.time.parse_rfc3339(at)).ok() else { return .Some("a council step ends at no moment in UTC") }
+            let start = std.time.parse_rfc3339(step.started_at) ?? end
+            if !is_moment(at) || end.ns < start.ns { return .Some("a council step ends before it starts") }
+        }
+    }
+    .None
+}

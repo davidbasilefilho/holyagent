@@ -1,0 +1,90 @@
+/// What only this clone keeps, in `local/` of the state folder, out of version control.
+namespace state
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+priv struct ChosenIntent { intent_id: str }
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct KnownSpecialists { specialists: Vec<KnownSpecialist> }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+priv struct WorkTrees { work_trees: Map<str, str> }
+
+impl Record for ChosenIntent {
+    fn fault(it: ChosenIntent) -> Option<str> { if is_id("intent", it.intent_id) { .None } else { .Some("the id is no Intent's") } }
+}
+
+impl Record for KnownSpecialists {
+    fn fault(it: KnownSpecialists) -> Option<str> {
+        for known in it.specialists {
+            if known_fault(known) is .Some(why) { return .Some(why) }
+        }
+        .None
+    }
+}
+
+impl Record for WorkTrees {
+    fn fault(it: WorkTrees) -> Option<str> {
+        let is_valid = are_ids("assignment", it.work_trees.keys_view()) && !is_any_blank(it.work_trees.values_view())
+        if is_valid { .None } else { .Some("an id or a work tree is not valid") }
+    }
+}
+
+pub struct Local {
+    /// The Intent chosen in the work tree, which may be closed by now.
+    pub intent: Option<str>
+    /// The Intent the session chose last, in any work tree.
+    pub session_intent: Option<str>
+    pub specialists: Vec<KnownSpecialist>
+    /// The work tree each Running Assignment was given out from, by its id.
+    pub work_trees: Map<str, str>
+}
+
+priv fn local_path(directory: str, name: str) -> str { std.path.join(directory, "local/$name") }
+
+priv fn chosen(directory: str, name: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    match read_record<ChosenIntent>(local_path(directory, name))? {
+        .Some(choice) => .Some(choice.intent_id.clone())
+        .None => .None
+    }
+}
+
+/// What the clone keeps for the work tree `work_tree` and for a session.
+pub fn read_local(
+    directory: str, work_tree: str, session: Option<str>,
+) -> Local needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let own = chosen(directory, "active-intent/${sha1_start(work_tree, 16)}.json")?
+    // One choice for the whole clone, from before each work tree had its own.
+    let intent = if own.is_some() { own } else { chosen(directory, "active-intent.json")? }
+    let session_intent = if session is .Some(id) { chosen(directory, "active-intent/session-$id.json")? } else { Option<str>.None }
+    let known = read_record<KnownSpecialists>(local_path(directory, "specialists.json"))?
+    let given = read_record<WorkTrees>(local_path(directory, "work-trees.json"))?
+    Local {
+        intent
+        session_intent
+        specialists: known.map({ move it => it.specialists }) ?? []
+        work_trees: given.map({ move it => it.work_trees }) ?? Map.new()
+    }
+}
+
+/// Whether a hook left a note of who was launched for an Assignment, which the next writer puts into the record.
+pub fn has_launch_note(directory: str, assignment: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.exists(local_path(directory, "launches/$assignment.json"))?
+}
+
+/// The start of the SHA-1 of `text`, in hexadecimal digits.
+priv fn sha1_start(text: str, digits: u64) -> str { std.enc.hex_str(std.crypto.sha1(text))[..digits].clone() }
+
+/// Makes `local/` with the file that keeps it out of version control. The folder can come from a remote, so one that
+/// is a link is refused: every write into it would go where the link leads.
+priv fn ensure_local(directory: str) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let folder = std.path.join(directory, "local")
+    if std.sys.Fs.exists(folder)? && std.sys.Fs.lstat(folder)?.kind != .Dir { fail std.sys.IoError { kind: .NotDir, path: folder } }
+    let ignore = std.path.join(folder, ".gitignore")
+    if std.sys.Fs.exists(ignore)? { return }
+    std.sys.Fs.make_dir_all(folder)?
+    std.sys.Fs.write_atomic(ignore, "*\n")?
+}
