@@ -71,13 +71,14 @@ const setSliceCeiling = (systemctl: string, env: Readonly<Record<string, string>
 }
 
 /**
- * Whether this `systemd-run` may put variables into the words of a command, where `$$` becomes `$`.
- * Versions from 254 on can be told to leave them, and the later ones change them when they are
- * not.
+ * Keeps `systemd-run` from putting variables into the words of a command, which are its own to
+ * read: `$$` would become `$`. Only version 254 and later has the option, and an earlier one leaves
+ * the words of a scope alone.
  */
-const expandsWords = (systemd: string, env: Readonly<Record<string, string>>): boolean => {
-  const { stdout } = spawnProcessSync([systemd, "--version"], { env })
-  return Number(/^systemd (\d+)/.exec(stdout.toString())?.[1] ?? 0) >= 254
+const literalWords = (systemd: string, argv: ReadonlyArray<string>): ReadonlyArray<string> => {
+  if (!argv.some((word) => word.includes("$"))) return []
+  const said = new TextDecoder().decode(spawnProcessSync([systemd, "--version"]).stdout)
+  return Number(/^systemd (\d+)/.exec(said)?.[1]) >= 254 ? ["--expand-environment=no"] : []
 }
 
 /**
@@ -122,9 +123,7 @@ export const withCeiling = (
       "-p",
       limit,
     ]),
-    ...(argv.some((word) => word.includes("$")) && expandsWords(systemd, call.env)
-      ? ["--expand-environment=no"]
-      : []),
+    ...literalWords(systemd, argv),
     "--",
     ...argv,
   ]

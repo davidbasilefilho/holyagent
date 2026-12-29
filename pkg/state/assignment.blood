@@ -44,7 +44,7 @@ pub enum RoleTask {
 
 /// The role as the name of a file has it: `worker-implementation`.
 priv fn file_word(role: RoleTask) -> str {
-    std.text.lower(std.json.encode(role).replace("\"", "").replace(".", "-"))
+    std.text.lower(word_of(role).replace(".", "-"))
 }
 
 /// The role in the root's own words.
@@ -169,6 +169,24 @@ pub struct Assignment {
     @std.Json(omit_empty)
     pub council: Option<Vec<CouncilStep>>
     pub created_at: str
+}
+
+/// The role as the root said it, or `unknown` in a record from before it was kept.
+pub fn Assignment.role_name(it: Assignment) -> str {
+    let .Some(role) = it.role else { return "unknown" }
+    if role.focus is .Some(focus) { "${role.name} for $focus" } else { role.name.clone() }
+}
+
+/// Who runs it: the id of the agent, or `direct` for the root.
+pub fn Assignment.runner(it: Assignment) -> Option<str> {
+    let .Some(who) = it.specialist else { return .None }
+    if who.agent_id.is_some() { who.agent_id.clone() } else if who.direct is .Some(true) { .Some("direct") } else { .None }
+}
+
+/// What it was launched as: `heavy-writer opus high`, `direct` for the root, or nothing before it starts.
+pub fn Assignment.launch_name(it: Assignment) -> Option<str> {
+    let .Some(who) = it.specialist else { return .None }
+    .Some(launch_of(who))
 }
 
 /// What the state asks of the other fields.

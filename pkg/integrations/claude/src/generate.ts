@@ -241,7 +241,7 @@ const hooks = (): GeneratedFile => ({
       SessionStart: [
         {
           matcher: "startup|resume|clear|compact",
-          hooks: [hookCommand("session-start")],
+          hooks: [nativeHookCommand("session-start")],
         },
       ],
       UserPromptSubmit: [{ hooks: [nativeHookCommand("root-rules", {}, "root-rules.js")] }],

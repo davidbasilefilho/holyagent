@@ -11,14 +11,36 @@ priv enum Recording {
 }
 
 @derive(Copy, std.Json)
-priv struct Switch { enable: Option<bool> }
+@std.Json(rename_all: "camelCase")
+priv struct Sharing { enable: Option<bool>, autosync: Option<bool>, sync_interval: Option<f64> }
 
 @derive(Copy, std.Json)
-priv struct Integration { telemetry: Option<Switch> }
+priv struct Integration { enable: Option<bool>, telemetry: Option<Sharing> }
 
-/// What the user's config says about the telemetry: for Claude Code, and for every integration.
-@derive(Copy, std.Json)
-priv struct Config { claude: Option<Integration>, telemetry: Option<Switch> }
+/// What the user's config says of the integrations and of the telemetry: for each of them, and for all.
+@derive(std.Json)
+priv struct Config {
+    claude: Option<Integration>,
+    pi: Option<Integration>,
+    codex: Option<Integration>,
+    agy: Option<Integration>,
+    telemetry: Option<Sharing>,
+}
+
+/// What a config says of the telemetry, wherever it does.
+priv fn Config.sharing(config: Config) -> Vec<Sharing> {
+    let said: Vec<Sharing> = []
+    if config.telemetry is .Some(shared) { said.push(shared) }
+    for integration in [config.claude, config.pi, config.codex, config.agy] {
+        if integration is .Some(it) && it.telemetry is .Some(own) { said.push(own) }
+    }
+    said
+}
+
+/// Whether the person chose what happens with the telemetry.
+priv fn has_telemetry_choice(config: Config) -> bool {
+    config.sharing().any { it => it.enable.is_some() || it.autosync.is_some() }
+}
 
 /// Whether a config records the runs under Claude Code: its own setting, else the shared one, else yes.
 priv fn is_enabled(config: str) -> bool fails { std.json.Bad } {
@@ -52,18 +74,53 @@ priv fn is_kept_apart(start: str) -> bool needs { std.sys.Fs } {
     }
 }
 
+/// The folder of the person's own settings and state.
+priv fn user_folder() -> Option<str> needs { std.sys.Env } {
+    let home = env_trimmed("HOLYAGENT_HOME") ?? env_text("HOME") ?? return .None
+    .Some(std.path.join(home, ".holyagent"))
+}
+
+/// The person's config, empty when there is none and nothing when it cannot be read.
+priv fn user_config() -> Option<Config> needs { std.sys.Env, std.sys.Fs } {
+    let file = std.path.join(user_folder() ?? return .None, "config.json")
+    if !is_there(file) { return .Some(Config { claude: .None, pi: .None, codex: .None, agy: .None, telemetry: .None }) }
+    json_of<Config>(file)
+}
+
+priv fn is_opted_out() -> bool needs { std.sys.Env } {
+    env_text("HOLYAGENT_TELEMETRY") is .Some(value) && std.text.eq_ignore_ascii_case(value.trim(), "off")
+}
+
+/// The job that sends the telemetry, as its registration wrote it down.
+@derive(std.Json)
+priv struct Schedule { minutes: f64, bun: str }
+
+/// Whether nothing of the telemetry waits for the start of a session: the job that sends it runs as often as `config`
+/// says and did not fail, and the runs go where the person chose.
+priv fn is_synced(config: Config, to: Recording) -> bool needs { std.sys.Env, std.sys.Fs } {
+    let shared = std.path.join(user_folder() ?? "", "telemetry")
+    let has_job = config.sharing().any { it => it.autosync == .Some(true) }
+    if has_job && !is_opted_out() && is_there(std.path.join(shared, "schedule-failed")) { return false }
+    let .On { folder, .. } = to else { return true }
+    let git = text_of(std.path.join(folder, ".git/config")) ?? ""
+    let has_origin = git.lines().any { line => line.starts_with("[remote \"origin\"]") }
+    if !has_origin && is_there(std.path.join(shared, "remote.json")) { return false }
+    if !has_job { return true }
+    let .Some(job) = json_of<Schedule>(std.path.join(shared, "schedule.json")) else { return false }
+    let wanted = if config.telemetry is .Some(it) && it.sync_interval is .Some(minutes) { minutes } else { 30.0 }
+    job.minutes == wanted && is_there(job.bun)
+}
+
 /// How this run is recorded, decided before it does anything, so that a run this program cannot
 /// record goes to the one that can as if it had never started here. `plugin_data` is the folder
 /// the plugin keeps its data in.
 priv fn recording(plugin_data: Option<str>) -> Recording needs { std.sys.Env, std.sys.Fs } {
-    if env_text("HOLYAGENT_TELEMETRY") is .Some(value) && std.text.eq_ignore_ascii_case(value.trim(), "off") { return .Off }
+    if is_opted_out() { return .Off }
     let .Some(data) = plugin_data else { return .Unready }
     if !data.starts_with("/") { return .Unready }
     let folder = std.path.join(data, "telemetry")
     if is_there(std.path.join(folder, "off")) { return .Off }
-    let home = env_trimmed("HOLYAGENT_HOME") ?? env_text("HOME") ?? ""
-    if home.is_empty() { return .Unready }
-    let settings = std.path.join(home, ".holyagent")
+    let settings = user_folder() ?? return .Unready
     if text_of(std.path.join(settings, "config.json")) is .Some(config) {
         // A config that cannot be read may say no, so the other program decides.
         let enabled = is_enabled(config) catch { std.json.Bad { .. } => return .Unready }

@@ -6,6 +6,8 @@ import { join, resolve } from "node:path"
 // host starts them, on the machine as it is and with every core busy, and the size of what runs.
 import { $ } from "bun"
 
+import { start } from "../apps/holyagent/tests/starts.ts"
+
 const RUNS = Number(process.argv[2] ?? 30)
 /** Claude Code goes on without a hook that takes longer. */
 const HOOK_LIMIT_MS = 10_000
@@ -44,9 +46,15 @@ const env = {
   CLAUDE_PLUGIN_DATA: data,
   CLAUDE_PROJECT_DIR: project,
   HOLYAGENT_TELEMETRY: "off",
+  HOLYAGENT_AOT: "",
   HOME: join(place, "home"),
   XDG_CONFIG_HOME: join(place, "home/.config"),
   XDG_DATA_HOME: join(place, "home/.local/share"),
+  CLAUDE_CONFIG_DIR: join(place, "home/.claude"),
+  PATH: `${join(place, "bin")}:${process.env["PATH"] ?? ""}`,
+  // What the session this runs in says of itself would change the answers.
+  CLAUDE_CODE_REMOTE: "",
+  T3CODE_THREAD_ID: "",
 }
 
 const input = (event: string) =>
@@ -100,8 +108,9 @@ const time = async (work: Work) => {
   const start = Bun.nanoseconds()
   await $`${work.command} < ${new Response(work.input)}`
     .cwd(project)
-    // The start of a session takes back a program that was never published, as this one.
-    .env({ ...env, HOLYAGENT_AOT: work.name.startsWith("SessionStart") ? "off" : "" })
+    // The start of a session has the builds checked, which takes back one that was never published,
+    // as this one. With options for Bun that a build cannot take, it leaves them alone.
+    .env({ ...env, ...(work.name.startsWith("SessionStart") && { BUN_OPTIONS: "--no-install" }) })
     .quiet()
   return (Bun.nanoseconds() - start) / 1e6
 }
@@ -128,7 +137,7 @@ const withEveryCoreBusy = async <A>(run: () => Promise<A>) => {
 }
 
 try {
-  await $`git init -q ${project}`.quiet()
+  await start()(place)
   await installProgram()
   const quiet = await measure()
   const busy = await withEveryCoreBusy(measure)

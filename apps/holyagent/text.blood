@@ -68,12 +68,25 @@ priv fn short_line(text: str, most: u64) -> str {
     for c in text.chars() {
         if is_any_space(c) { seen.push(" ") } else if !is_unseen(c) { seen.push_scalar(c) }
     }
-    let line = std.text.join(seen.split_whitespace(), " ")
+    clip(std.text.join(seen.split_whitespace(), " "), most)
+}
+
+/// `text` with at most `most` characters, the last one an ellipsis when some are cut.
+priv fn clip(text: str, most: u64) -> str {
     let short = ""
     let length: u64 = 0
-    for c in line.chars() {
-        length += if c > 0xFFFF { 2 } else { 1 }
+    for c in text.chars() {
+        length += units(c)
         if length < most { short.push_scalar(c) }
     }
-    if length > most { "$short…" } else { line }
+    if length > most { "$short…" } else { text.clone() }
 }
+
+/// How many characters JavaScript counts in `text`.
+priv fn length_of(text: str) -> u64 {
+    let length: u64 = 0
+    for c in text.chars() { length += units(c) }
+    length
+}
+
+priv fn units(c: u32) -> u64 { if c > 0xFFFF { 2 } else { 1 } }

@@ -20,13 +20,12 @@ export const programSource = bundleModule(join(REPOSITORY, PROGRAM), {
 /** The options of `bun build` that every system compiles with. */
 export const COMPILE_OPTIONS = ["--compile", "--aot", "--no-compile-runtime"] as const
 
-/**
- * The files the program in Blood is made from. One pattern for each place, as Bun 1.5.0 finds
- * nothing for a pattern with a `/` inside braces.
- */
+/** The Blood sources, one pattern each: Bun's scan finds no file through braces that hold a `/`. */
+const NATIVE_SOURCES = ["workspace.blood", "apps/holyagent/*.blood", "pkg/*/*.blood"]
+
+/** The paths of the sources the program in Blood is made from, in a fixed order. */
 export const nativePaths = (): ReadonlyArray<string> =>
-  ["workspace.blood", "apps/holyagent/*.blood", "pkg/*/*.blood"]
-    .flatMap((pattern) => [...new Glob(pattern).scanSync(REPOSITORY)])
+  NATIVE_SOURCES.flatMap((pattern) => [...new Glob(pattern).scanSync(REPOSITORY)])
     .filter((path) => !path.endsWith("_tests.blood"))
     .toSorted()
 

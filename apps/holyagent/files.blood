@@ -17,6 +17,12 @@ priv fn text_of(path: str) -> Option<str> needs { std.sys.Fs } {
     }
 }
 
+/// The JSON value in a file as `T`, or nothing when it is missing or something else.
+priv fn json_of<T: std.Json>(path: str) -> Option<T> needs { std.sys.Fs } {
+    let .Some(text) = text_of(path) else { return .None }
+    (try std.json.decode<T>(text)).ok()
+}
+
 /// The last `most` bytes of a file as text, a character cut at the start replaced.
 priv fn tail_of(path: str, most: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?

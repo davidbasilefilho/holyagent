@@ -2,7 +2,7 @@
 
 Claude Code hooks and CLI calls start a new Bun process each time. Ahead-of-time (AOT) builds compile those bundles to native machine code via [Bun AOT](https://bun.com/docs/compiler/aot), cutting startup time roughly 2–4× on Linux (median of 30 runs on Bun 1.5.0: `holyagent-cli help` 144 → 33 ms, `hook stop-reminder` 168 → 43 ms, `hook root-rules` 54 → 28 ms, `holyagent state mode` 447 → 99 ms; macOS not yet measured).
 
-A build also holds the program written in Blood (`apps/holyagent`), which needs no Bun and answers the hooks `root-rules`, `push-check` and `stop-reminder` in about a millisecond.
+A build also holds the program written in Blood (`apps/holyagent`), which needs no Bun. It answers the hooks `root-rules`, `push-check`, `stop-reminder` and `session-start` in a few milliseconds, and `holyagent-cli lease`, where a command that waits its turn holds about 4 MB of memory in place of 40.
 
 When no matching AOT build is ready, scripts fall back transparently to JavaScript with identical output. Pi, Codex, and the npm CLI always run JavaScript.
 
@@ -10,7 +10,7 @@ When no matching AOT build is ready, scripts fall back transparently to JavaScri
 
 `pkg/integrations/claude/src/launch.ts` generates the small launcher for `scripts/hook.js`, `root-rules.js`, `workflow-hook.js`, `holyagent.js`, and `holyagent-cli.js`. It checks local file stats only (no network, no reads), replacing itself with `bun --aot-program-file <build>` when a verified `.ok` build exists, and otherwise loading `<name>.bundle.js`.
 
-The hooks that the program in Blood answers start with `scripts/start-hook.sh`, which looks at local files only and forks nothing. When the program for this system has its `.ok` file, it runs and is given the command of the JavaScript for what it cannot answer; otherwise that command runs. It does not depend on the version of Bun, on `BUN_OPTIONS` or on the size and time of its file: a damaged program is found, and taken back, at the next session start.
+The hooks that the program in Blood answers start with `scripts/start-hook.sh`, and `lease` starts with the wrapper `scripts/holyagent-cli`. Both find the program with `scripts/native.sh`, which looks at local files only and forks nothing. When the program for this system has its `.ok` file, it runs and is given the command of the JavaScript for what it cannot answer; otherwise that command runs. It does not depend on the version of Bun, on `BUN_OPTIONS` or on the size and time of its file: a damaged program is found, and taken back, at the next session start.
 
 The scripts run as JavaScript whenever:
 

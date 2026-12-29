@@ -119,6 +119,33 @@ pub struct CouncilStep {
     pub result: str
 }
 
+/// Whether `id` has the form Codex gives: the id of a thread, or the path of a named agent.
+priv fn is_codex_agent(id: str) -> bool {
+    let lower = std.text.lower(id)
+    if lower.starts_with("/root/") && lower.len() > 6 { return true }
+    let parts = lower.split("-")
+    let is_hex = lower.replace("-", "").skip_bytes(0, |c| std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'f')) == 32
+    is_hex && lower.len() == 36 && [part.len() for part in parts] == [8, 4, 4, 4, 12]
+}
+
+/// Whether a record from before `host` was kept shows by its other fields that another program than Claude Code ran it.
+priv fn is_early_elsewhere(who: Specialist) -> bool {
+    if who.host.is_some() { return false }
+    if who.intended_launch is .Some(wanted) && wanted.host != .Claude { return true }
+    who.agent_id is .Some(id) && (id.starts_with("pi:") || id.starts_with("pi-workflow:") || is_codex_agent(id))
+}
+
+/// A launch in words. A record from before `host` was kept has a Claude model for every program, so the model of
+/// another one is unknown there.
+priv fn launch_of(who: Specialist) -> str {
+    if who.direct is .Some(true) { return "direct" }
+    let is_early = is_early_elsewhere(who)
+    let is_known = !is_early && (who.model.is_some() || who.effort.is_some())
+    let ran = if is_known { "${who.model.clone() ?? "unknown"} ${who.effort.clone() ?? "unknown"}" } else { "unknown" }
+    if who.tier is .Some(tier) && who.kind is .Some(kind) { return "${word_of(tier)}-${word_of(kind)} $ran" }
+    if who.host.is_some() || is_early { ran } else { "unknown" }
+}
+
 /// Whether the model and effort of a launch can be: without a host both are Claude Code's own names.
 priv fn is_launched_on(host: Option<Host>, model: Option<str>, effort: Option<str>) -> bool {
     if (model is .Some(name) && is_blank(name)) || (effort is .Some(level) && is_blank(level)) { return false }
