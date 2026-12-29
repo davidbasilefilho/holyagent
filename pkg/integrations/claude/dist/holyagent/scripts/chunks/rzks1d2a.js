@@ -271,7 +271,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./3f7zegmh.js";
+} from "./9twfk345.js";
 import {
   DEFAULT_CONFIG,
   PI_WORKFLOW_AGENT_PREFIX,
@@ -290,7 +290,7 @@ import {
   wordsFor,
   pinsAgents,
   launchedAgent
-} from "./skjc76cm.js";
+} from "./n5080mvy.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -10892,7 +10892,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./vb06pddn.js"));
+var setupCommands = () => promise(() => import("./s882pe3k.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
