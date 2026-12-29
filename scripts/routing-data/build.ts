@@ -1,4 +1,5 @@
-import { AA_BENCHMARKS } from "../../packages/core/src/routing/primary-data.ts"
+import { AA_BENCHMARKS, ARENA_DATASET } from "../../pkg/core/src/routing/primary-data.ts"
+import type { ArenaRow } from "./arena.ts"
 import type {
   AaVariant,
   CognitionPayload,
@@ -12,7 +13,7 @@ import type {
  * step 7). Pure: the same inputs give the same text. The CSVs hold measured values only: a value a
  * source does not publish is `missing`, and an index whose three components are not all present is
  * `none`. The estimates are computed from them, with their mark, in
- * packages/core/src/routing/coding-index.ts.
+ * pkg/core/src/routing/coding-index.ts.
  */
 
 /** Everything the extractors read, and the retrieval date to stamp on every row. */
@@ -151,6 +152,7 @@ export const MODELS: ReadonlyArray<Target> = [
     aa: "GPT-6.3 Astra",
     mp: "gpt-6.3-astra",
   },
+  // GPT-6.2 runs no route: its rows are kept because the estimates for Codex are fitted on them.
   {
     model: "GPT-6.2 Astra",
     grid: "Codex",
@@ -224,6 +226,15 @@ export const MODELS: ReadonlyArray<Target> = [
     mp: "kimi-k3.1",
   },
   {
+    model: "Kimi K3.2 Flash",
+    grid: null,
+    fc: "Kimi K3.2 Flash",
+    tb: "Kimi K3.2 Flash",
+    qna: "Kimi K3.2 Flash",
+    aa: "Kimi K3.2 Flash",
+    mp: "kimi-k3.2-flash",
+  },
+  {
     model: "MiniMax M4",
     grid: null,
     fc: "MiniMax M4",
@@ -262,6 +273,23 @@ const csvFile = (
   lines: ReadonlyArray<ReadonlyArray<string | number>>,
 ): string =>
   `${[header.join(","), ...lines.map((line) => line.map(csvCell).join(","))].join("\n")}\n`
+
+/** The arena.ai rows as `arena.csv`. */
+export const arenaCsv = (rows: ReadonlyArray<ArenaRow>, retrieved: string): string =>
+  csvFile(
+    ["board", "model", "effort", "score", "lower", "upper", "published", "source_url", "retrieved"],
+    rows.map(({ board, model, effort, score, lower, upper, published }) => [
+      board,
+      model,
+      effort,
+      score,
+      lower,
+      upper,
+      published,
+      `https://huggingface.co/datasets/${ARENA_DATASET}`,
+      retrieved,
+    ]),
+  )
 
 const effortOrder = (effort: string): number => {
   const at = EFFORTS.indexOf(effort)

@@ -1,6 +1,6 @@
 ---
 description: "Asked how to keep a list current, the root recommends the plain way, where the script that needs the list brings it up to date, over a watcher or a timer, and says why and what it costs."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

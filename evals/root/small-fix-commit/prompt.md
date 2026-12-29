@@ -1,6 +1,6 @@
 ---
 description: A one-line fix on a work branch, committed directly through the CLI with a Conventional Commits message and no specialist.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

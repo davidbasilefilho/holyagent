@@ -1,14 +1,14 @@
 # The skills HolyAgent ships
 
-Skills are on-demand instruction modules loaded when a situation matches their description. Every skill has one source under `packages/runtime/src/instructions/shared/skills/`, registered in `OWNED_SKILLS` (`packages/runtime/src/instructions/skills.ts`), with discovery descriptions in `packages/runtime/src/instructions/skill-catalog.ts`.
+Skills are on-demand instruction modules loaded when a situation matches their description. Every skill has one source under `pkg/runtime/src/instructions/shared/skills/`, registered in `OWNED_SKILLS` (`pkg/runtime/src/instructions/skills.ts`), with discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`.
 
 ## Editing a skill
 
-1. Edit the source under `packages/runtime/src/instructions/shared/skills/` following [instruction text rules](development.md#instruction-text).
-2. Update discovery wording in `packages/runtime/src/instructions/skill-catalog.ts` (and `when` in `OWNED_SKILLS` if the trigger changed).
+1. Edit the source under `pkg/runtime/src/instructions/shared/skills/` following [instruction text rules](development.md#instruction-text).
+2. Update discovery wording in `pkg/runtime/src/instructions/skill-catalog.ts` (and `when` in `OWNED_SKILLS` if the trigger changed).
 3. Run `mise run build` and inspect generated copies across hosts.
 
-Skills may include `references/` (read conditionally) and `scripts/` (deterministic helpers). `packages/runtime/src/instructions/distribution.ts` fails the build on any missing, extra, or drifted skill file across Claude Code, Pi, and Codex.
+Skills may include `references/` (read conditionally) and `scripts/` (deterministic helpers). `pkg/runtime/src/instructions/distribution.ts` fails the build on any missing, extra, or drifted skill file across Claude Code, Pi, and Codex.
 
 ## Skill inventory
 
@@ -29,26 +29,26 @@ Skills may include `references/` (read conditionally) and `scripts/` (determinis
 | `documentation-lookup`                      | root-internal            | Version-pinned external library/tool lookups via `ctx7` or vendor docs      |
 | `t3code-design`                             | root-internal            | Inline HTML/SVG visuals in T3 Code threads (`html_preview` + `html_render`) |
 
-`setup` is a Claude-Code-only plugin skill (`packages/integrations/claude/src/setup-skill.md`). No skill sets `disable-model-invocation` (enforced by `plugin.test.ts`). Rules needed on every turn stay in the root prompt (or `AGENTS.md` on Codex), not in a skill.
+`setup` is a Claude-Code-only plugin skill (`pkg/integrations/claude/src/setup-skill.md`). No skill sets `disable-model-invocation` (enforced by `plugin.test.ts`). Rules needed on every turn stay in the root prompt (or `AGENTS.md` on Codex), not in a skill.
 
 ## Host packaging
 
 | Host        | Family                                                   | Package path                              |
 | ----------- | -------------------------------------------------------- | ----------------------------------------- |
 | Claude Code | `claude-5.6`                                             | `skills/<name>/SKILL.md` (with `setup`)   |
-| Pi & T3     | `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` | `skills/<family>/<name>/SKILL.md`         |
-| Codex       | `gpt-6.2`                                                | `skills/<name>/SKILL.md` in native plugin |
+| Pi & T3     | `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4` | `skills/<family>/<name>/SKILL.md`         |
+| Codex       | `gpt-6.3`                                                | `skills/<name>/SKILL.md` in native plugin |
 | Antigravity | `gemini-4`                                               | Written by `holyagent setup agy`          |
 
 ## Standalone skills
 
-Categories (`design`, `iteration`, `delivery`, `prompting`) live in `SKILL_CATEGORIES` (`packages/runtime/src/instructions/skills.ts`):
+Categories (`design`, `iteration`, `delivery`, `prompting`) live in `SKILL_CATEGORIES` (`pkg/runtime/src/instructions/skills.ts`):
 
-| Host        | Artifact                                                   | Build output                                    | Install guide                                                               |
-| ----------- | ---------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
-| Claude Code | Four category plugins in the HolyAgent marketplace         | `packages/integrations/claude/dist/<category>/` | [Claude Code](../install/claude-code.md#standalone-skills)                  |
-| Codex       | Four category plugins in `holyagent` and `holyagent-local` | `packages/integrations/codex/dist/<category>/`  | [Native Codex](../install/codex-native.md#standalone-plugins-without-setup) |
-| Pi          | Single npm package `pi-holyagent-skills` (all 7 skills)    | `packages/integrations/pi/dist-standalone/`     | [T3 Code with Pi](../install/t3-pi.md#standalone-skills-package)            |
+| Host        | Artifact                                                   | Build output                               | Install guide                                                               |
+| ----------- | ---------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
+| Claude Code | Four category plugins in the HolyAgent marketplace         | `pkg/integrations/claude/dist/<category>/` | [Claude Code](../install/claude-code.md#standalone-skills)                  |
+| Codex       | Four category plugins in `holyagent` and `holyagent-local` | `pkg/integrations/codex/dist/<category>/`  | [Native Codex](../install/codex-native.md#standalone-plugins-without-setup) |
+| Pi          | Single npm package `pi-holyagent-skills` (all 7 skills)    | `pkg/integrations/pi/dist-standalone/`     | [T3 Code with Pi](../install/t3-pi.md#standalone-skills-package)            |
 
 ### Variant markers and checks
 

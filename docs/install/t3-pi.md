@@ -38,7 +38,7 @@ holyagent update --dry-run   # preview what will update
 holyagent update             # update the CLI and Pi package together
 ```
 
-To install a specific stable release instead of the latest one, pass `--version <0.x.y>`.
+To install a specific stable release that is newer than yours, pass `--version <0.x.y>`.
 
 ## What setup configures
 
@@ -102,7 +102,7 @@ It includes seven skills (`common-design`, `gui-design`, `tui-design`, `dev-serv
 
 ## Official Pi installers and common notes
 
-- **Pi installers:** you can install Pi with `curl -fsSL https://pi.dev/install.sh | sh` on macOS or Linux, `powershell -c "irm https://pi.dev/install.ps1 | iex"` on Windows, `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest`, or `nix profile add github:earendil-works/pi/stable`.
+- **Pi installers:** you can install Pi with `curl -fsSL https://pi.dev/install.sh | sh` on macOS or Linux, `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest`, or `nix profile add github:earendil-works/pi/stable`.
 - **Updating or removing Pi:** run `pi update`, `pi update --extensions`, or `pi update --models`. Uninstall with `npm uninstall -g @earendil-works/pi-coding-agent` or the installer script (your `~/.pi/agent/` folder stays).
 - **Bun and Pi:** Pi itself runs on Node.js even if installed with Bun. HolyAgent needs Bun for its own CLI, not to run Pi.
 - **Migrating from standalone Pi:** run the installation steps above; your user settings and provider logins carry over. Remove any old `git:` HolyAgent package source before adding the `npm:` package.
@@ -112,7 +112,7 @@ It includes seven skills (`common-design`, `gui-design`, `tui-design`, `dev-serv
 
 ### Package version pins
 
-HolyAgent keeps minimum compatible ranges for third-party Pi packages in `packages/core/src/config/pi-packages.json` (updated only through `mise run deps:update`). Setup passes the lower bound without a leading caret—for example `npm:@juicesharp/rpiv-todo@2`—so Windows `cmd.exe` does not treat `^` as an escape character. Your own `pi` version is never pinned.
+HolyAgent keeps minimum compatible ranges for third-party Pi packages in `pkg/core/src/config/pi-packages.json` (updated only through `mise run deps:update`). Setup passes the lower bound without a leading caret—for example `npm:@juicesharp/rpiv-todo@2`. Your own `pi` version is never pinned.
 
 - **Pi binary and agent-dir resolution:** setup checks T3 Code's configured **Binary path** when set, otherwise verifies the `pi` on `PATH` offline (skipping temporary package-runner copies and repo checkouts). It resolves Pi's agent directory in order: an absolute `--agent-dir` in T3 launch arguments, T3's `PI_CODING_AGENT_DIR`, your shell's `PI_CODING_AGENT_DIR`, and finally `~/.pi/agent`.
 - **Undo records:** setup stores recorded keys in `holyagent/setup-records.json` inside your Claude Code config folder, and refuses symlinked `.pi/` paths at project scope.

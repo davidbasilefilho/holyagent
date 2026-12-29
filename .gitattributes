@@ -2,12 +2,13 @@
 
 # What `mise run build` writes. GitHub folds these files in a diff, and the reconcile workflow leaves
 # them out of its comment on the lines that dev kept.
-packages/integrations/*/dist/** linguist-generated
-packages/integrations/pi/dist-standalone/** linguist-generated
-packages/runtime/src/setup/codex/*.generated.json linguist-generated
-packages/runtime/src/setup/codex/instructions/** linguist-generated
-packages/runtime/src/setup/agy/*.generated.json linguist-generated
-packages/runtime/src/setup/agy/instructions/** linguist-generated
-packages/runtime/src/setup/instructions.generated.json linguist-generated
+pkg/integrations/*/dist/** linguist-generated
+pkg/integrations/pi/dist-standalone/** linguist-generated
+pkg/runtime/src/setup/codex/*.generated.json linguist-generated
+pkg/runtime/src/setup/codex/instructions/** linguist-generated
+pkg/runtime/src/setup/agy/*.generated.json linguist-generated
+pkg/runtime/src/setup/agy/instructions/** linguist-generated
+pkg/runtime/src/setup/instructions.generated.json linguist-generated
 .agents/plugins/marketplace.json linguist-generated
 .claude-plugin/marketplace.json linguist-generated
+apps/holyagent/t3_rules.blood linguist-generated

@@ -1,0 +1,39 @@
+/// The work of a project at a glance.
+namespace core
+
+priv const LEFT_NEXT: str = "close stale Ready Assignments (planned against an older revision, they cannot start): holyagent-cli assignment close <id> --outcome stopped, then plan a new one if still needed"
+
+/// The open Intents, what they spent, and the work of the one in use.
+pub fn Context.status(context: Context) -> state.Status
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
+    let place = context.place()?
+    let found = context.read(place, .Open)?
+    let status = found.project.status(found.local, requires_ship(place.root))
+    for row in mut status.intents { row.spend = found.project.spend(row.id) }
+    if !status.stale_ready.is_empty() { status.next = .Some(LEFT_NEXT) }
+    status
+}
+
+/// The work that may have nobody at it any more, and what to do about it.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Unsettled {
+    pub running: Vec<state.ReconcileRow>
+    @std.Json(omit_empty)
+    pub stale_ready: Vec<state.LeftRow>
+    @std.Json(omit_empty)
+    pub next: Option<str>
+}
+
+pub fn Context.reconcile(context: Context) -> Unsettled
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
+    let project = context.place()?.read(context.session, .Open)?.project
+    let view = Unsettled { running: project.reconcile_rows(), stale_ready: project.left_rows(), next: .None }
+    let steps: Vec<str> = []
+    if !view.running.is_empty() {
+        steps.push("close as interrupted only an agent confirmed gone (${context.host.sign_of_end()}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted")
+    }
+    if !view.stale_ready.is_empty() { steps.push(LEFT_NEXT.clone()) }
+    if !steps.is_empty() { view.next = .Some(std.text.join(steps, "; ")) }
+    view
+}

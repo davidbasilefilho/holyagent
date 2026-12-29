@@ -1,0 +1,292 @@
+/// What the records say of the work in hand, as the command `status` and a new session show it.
+namespace state
+
+/// What the agents of an Intent spent, as far as it was measured. `api_equivalent_usd` is what the calls would cost
+/// through the API.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Spend {
+    pub agents: u64
+    pub input: u64
+    pub cache_read: u64
+    pub cache_write: u64
+    pub output: u64
+    pub calls: u64
+    @std.Json(omit_empty)
+    pub api_equivalent_usd: Option<f64>
+    @std.Json(omit_empty)
+    pub unpriced_calls: Option<u64>
+}
+
+/// An open Intent. The one in use has its status and how much there is to read in it, and each other one how much of
+/// its work waits.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct IntentRow {
+    pub id: str
+    pub revision: u64
+    @std.Json(omit_empty)
+    pub status: Option<str>
+    pub objective: str
+    @std.Json(omit_empty)
+    pub ship: Option<str>
+    @std.Json(omit_empty)
+    pub spend: Option<Spend>
+    @std.Json(omit_empty)
+    pub requirements: Option<u64>
+    @std.Json(omit_empty)
+    pub assumptions: Option<u64>
+    @std.Json(omit_empty)
+    pub parked: Option<str>
+    @std.Json(omit_empty)
+    pub running: Option<u64>
+    @std.Json(omit_empty)
+    pub unaccepted: Option<u64>
+    @std.Json(omit_empty)
+    pub stale_ready: Option<u64>
+}
+
+@derive(Eq, Show, std.Json)
+pub struct CriterionRow {
+    pub id: str
+    pub source: str
+    pub kind: Judged
+    @std.Json(omit_empty)
+    pub target: Option<str>
+    @std.Json(omit_empty)
+    pub stretch: Option<str>
+    pub text: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct BaselineView {
+    pub rev: u64
+    pub summary: str
+    pub evidence: str
+    @std.Json(omit_empty)
+    pub sha: Option<str>
+    pub at: str
+}
+
+/// What the work is judged against.
+@derive(Eq, Show, std.Json)
+pub struct GoalView {
+    @std.Json(omit_empty)
+    pub criteria: Vec<CriterionRow>
+    @std.Json(omit_empty)
+    pub assumptions: Vec<str>
+    /// A `BaselineView`, or a text that says there is none yet.
+    @std.Json(omit_empty)
+    pub baseline: Option<std.json.Value>
+}
+
+/// A Running Assignment. `agent` and `launch` are null when nobody knows them.
+@derive(Eq, Show, std.Json)
+pub struct RunningRow { pub id: str, pub role: str, pub agent: Option<str>, pub launch: Option<str>, pub objective: str }
+
+@derive(Eq, Show, std.Json)
+pub struct UnacceptedRow { pub id: str, pub role: str, pub rev: u64, pub launch: Option<str>, pub objective: str }
+
+/// A Ready Assignment that was planned against an earlier revision of its Intent, so it cannot start.
+@derive(Eq, Show, std.Json)
+pub struct StaleRow { pub id: str, pub role: str, pub rev: u64, pub objective: str }
+
+/// The open Intents and the work of the one in use.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Status {
+    pub intents: Vec<IntentRow>
+    @std.Json(omit_empty)
+    pub in_use: Option<str>
+    @std.Json(omit_empty)
+    pub goal: Option<GoalView>
+    @std.Json(omit_empty)
+    pub running: Vec<RunningRow>
+    @std.Json(omit_empty)
+    pub unaccepted: Vec<UnacceptedRow>
+    @std.Json(omit_empty)
+    pub stale_ready: Vec<StaleRow>
+    /// What to do about those.
+    @std.Json(omit_empty)
+    pub next: Option<str>
+}
+
+/// A Running Assignment for whoever checks that its agent is still there.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct ReconcileRow { pub id: str, pub role: str, pub agent: Option<str>, pub launch: Option<str>, pub started_at: Option<str> }
+
+/// An Assignment that cannot start any more, as its Intent moved on to the revision `live_rev`.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct LeftRow { pub id: str, pub role: str, pub rev: u64, pub live_rev: u64, pub intent: str }
+
+/// An open Intent and when anything was last recorded for it.
+@derive(Eq, Show)
+pub struct Activity { pub id: str, pub last: str, pub ship: Option<str>, pub is_parked: bool }
+
+/// The Intent in use: the one chosen in the work tree, else the one the session chose, else the only one open.
+pub fn Project.in_use(project: Project, local: Local) -> Option<Intent> {
+    for chosen in [local.intent.clone(), local.session_intent.clone()] {
+        if chosen is .Some(id) && project.open_intent(id) is .Some(intent) { return .Some(intent) }
+    }
+    let open = [intent.clone() for intent in project.intents if intent.state == .Open]
+    if open.len() == 1 { .Some(open[0].clone()) } else { .None }
+}
+
+pub fn Project.open_intent(project: Project, id: str) -> Option<Intent> {
+    project.intents.find { intent => intent.id == id && intent.state == .Open }
+}
+
+/// The place of a ship timing in a list: releases from the earliest, then `future`, `whenever` and none.
+priv fn ship_order(ship: Option<str>) -> (u64, u64, u64, u64) {
+    let .Some(name) = ship else { return (3, 0, 0, 0) }
+    if name == "whenever" { return (2, 0, 0, 0) }
+    if name == "future" { return (1, 0, 0, 0) }
+    let numbers = [std.num.parse_u64(part) ?? std.u64.MAX for part in name.split(".")]
+    if numbers.len() == 3 { (0, numbers[0], numbers[1], numbers[2]) } else { (3, 0, 0, 0) }
+}
+
+/// A goal as the commands show it, with all it assumes.
+pub fn Goal.view(goal: Goal) -> GoalView {
+    let criteria: Vec<CriterionRow> = []
+    for it in goal.criteria {
+        let source = if it.source == .User { "user" } else { "addition: ${it.why.map({ move why => word_of(why) }) ?? ""}" }
+        criteria.push(CriterionRow { id: it.id.clone(), source, kind: it.kind, target: it.target.clone(), stretch: it.stretch.clone(), text: it.text.clone() })
+    }
+    let baseline: Option<std.json.Value> = match goal.baseline {
+        .Some(it) => {
+            let view = BaselineView { rev: it.revision, summary: it.summary.clone(), evidence: it.evidence.clone(), sha: it.sha.clone(), at: it.at.clone() }
+            (try std.json.Value.parse(std.json.encode(view))).ok()
+        }
+        .None => if criteria.is_empty() { .None } else { .Some(.Str { value: "no baseline yet" }) }
+    }
+    GoalView { criteria, assumptions: goal.assumptions.clone(), baseline }
+}
+
+priv fn some_count(n: u64) -> Option<u64> { if n == 0 { .None } else { .Some(n) } }
+
+/// Dollars to a millionth, as every record has them.
+pub fn in_millionths(usd: f64) -> f64 { std.f64.round(usd * 1_000_000.0) / 1_000_000.0 }
+
+priv fn sum_of(a: Option<f64>, b: Option<f64>) -> Option<f64> {
+    if a.is_none() && b.is_none() { return .None }
+    .Some(in_millionths((a ?? 0.0) + (b ?? 0.0)))
+}
+
+/// What the agents of the Intent `id` spent, or none before the first was measured.
+pub fn Project.spend(project: Project, id: str) -> Option<Spend> {
+    let all = Spend { agents: 0, input: 0, cache_read: 0, cache_write: 0, output: 0, calls: 0, api_equivalent_usd: .None, unpriced_calls: .None }
+    for row in project.assignments {
+        if row.intent_id != id { continue }
+        let .Some(own) = row.usage else { continue }
+        all = Spend {
+            agents: all.agents + 1, input: all.input + own.input, cache_read: all.cache_read + own.cache_read,
+            cache_write: all.cache_write + own.cache_write, output: all.output + own.output, calls: all.calls + own.calls,
+            api_equivalent_usd: sum_of(all.api_equivalent_usd, own.api_equivalent_usd),
+            unpriced_calls: some_count((all.unpriced_calls ?? 0) + (own.unpriced_calls ?? 0)),
+        }
+    }
+    if all.agents == 0 { .None } else { .Some(all) }
+}
+
+/// The open Intents by when they ship, and the work of the one in use, by id. `requires_ship` is whether the project
+/// wants a ship timing on each Intent. What they spent and what to do next are for the caller to add.
+pub fn Project.status(project: Project, local: Local, requires_ship: bool) -> Status {
+    let in_use = project.in_use(local)
+    let status = Status { intents: [], in_use: .None, goal: .None, running: [], unaccepted: [], stale_ready: [], next: .None }
+    let work = project.assignments.clone()
+    work.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    let open = [intent.clone() for intent in project.intents if intent.state == .Open]
+    open.sort_by { a, b => std.Ord.cmp((ship_order(a.ship), a.id.clone()), (ship_order(b.ship), b.id.clone())) }
+    for intent in open {
+        let rows = [row.clone() for row in work if row.intent_id == intent.id]
+        let running = [row.clone() for row in rows if row.state == .Running]
+        let unaccepted = [row.clone() for row in rows if row.state == .Succeeded && row.acceptance.is_none()]
+        let stale = [row.clone() for row in rows if row.state == .Ready && row.intent_revision != intent.revision]
+        let shown = IntentRow {
+            id: intent.id.clone()
+            revision: intent.revision
+            status: .None
+            objective: one_line(intent.objective)
+            ship: intent.ship.clone()
+            spend: .None
+            requirements: .None
+            assumptions: .None
+            parked: .None
+            running: .None
+            unaccepted: .None
+            stale_ready: .None
+        }
+        if intent.parked is .Some(parked) { shown.parked = .Some(one_line(parked.reason)) }
+        if requires_ship && shown.ship.is_none() { shown.ship = .Some("missing (required by intents.requireShip)") }
+        if in_use is .Some(mine) && mine.id == intent.id {
+            if intent.status is .Some(text) { shown.status = .Some(one_line(text)) }
+            shown.requirements = some_count(intent.requirements.len())
+            status.in_use = .Some(intent.id.clone())
+            if intent.goal is .Some(goal) {
+                shown.assumptions = some_count(goal.assumptions.len())
+                // The assumptions grow with the work, so their number says enough.
+                status.goal = .Some(GoalView { assumptions: [], ..goal.view() })
+            }
+            status.running = [RunningRow { id: row.id.clone(), role: row.role_name(), agent: row.runner(), launch: row.launch_name(), objective: one_line(row.objective) } for row in running]
+            status.unaccepted = [UnacceptedRow { id: row.id.clone(), role: row.role_name(), rev: row.intent_revision, launch: row.launch_name(), objective: one_line(row.objective) } for row in unaccepted]
+            status.stale_ready = [StaleRow { id: row.id.clone(), role: row.role_name(), rev: row.intent_revision, objective: one_line(row.objective) } for row in stale]
+        } else {
+            shown.running = .Some(running.len())
+            shown.unaccepted = .Some(unaccepted.len())
+            shown.stale_ready = some_count(stale.len())
+        }
+        status.intents.push(shown)
+    }
+    status
+}
+
+/// Every Running Assignment, by id.
+pub fn Project.reconcile_rows(project: Project) -> Vec<ReconcileRow> {
+    let rows = [
+        ReconcileRow { id: row.id.clone(), role: row.role_name(), agent: row.runner(), launch: row.launch_name(), started_at: row.specialist.clone().map({ move who => who.started_at.clone() }) }
+        for row in project.assignments if row.state == .Running
+    ]
+    rows.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    rows
+}
+
+/// The Ready Assignments of the open Intents that were planned at an earlier revision, by id.
+pub fn Project.left_rows(project: Project) -> Vec<LeftRow> {
+    let rows: Vec<LeftRow> = []
+    for row in project.assignments {
+        if row.state != .Ready { continue }
+        let .Some(intent) = project.open_intent(row.intent_id) else { continue }
+        if row.intent_revision == intent.revision { continue }
+        rows.push(LeftRow { id: row.id.clone(), role: row.role_name(), rev: row.intent_revision, live_rev: intent.revision, intent: intent.id.clone() })
+    }
+    rows.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    rows
+}
+
+priv fn moment_ns(at: str) -> i64 { (try std.time.parse_rfc3339(at)).ok().map({ move time => time.ns }) ?? 0 }
+
+/// The open Intents not in `used`, the one worked on last first.
+pub fn Project.others(project: Project, used: Vec<str>) -> Vec<Activity> {
+    let found: Vec<Activity> = []
+    for intent in project.intents {
+        if intent.state != .Open || used.contains(intent.id) { continue }
+        let moments: Vec<str> = [intent.created_at.clone()]
+        for row in project.assignments {
+            if row.intent_id != intent.id { continue }
+            moments.push(row.created_at.clone())
+            if row.specialist is .Some(who) {
+                moments.push(who.started_at.clone())
+                if who.finished_at is .Some(at) { moments.push(at.clone()) }
+            }
+        }
+        for row in project.branches { if row.intent_id == intent.id { moments.push(row.committed_at.clone()) } }
+        for row in project.pulls { if row.intent_id == intent.id { moments.push(row.recorded_at.clone()) } }
+        let last = moments[0].clone()
+        for at in moments { if moment_ns(at) > moment_ns(last) { last = at.clone() } }
+        found.push(Activity { id: intent.id.clone(), last, ship: intent.ship.clone(), is_parked: intent.parked.is_some() })
+    }
+    found.sort_by { a, b => std.Ord.cmp(moment_ns(b.last), moment_ns(a.last)) }
+    found
+}

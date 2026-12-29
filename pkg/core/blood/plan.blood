@@ -1,0 +1,80 @@
+/// What to start next.
+namespace core
+
+/// The same work with agents that are started one by one, for a host that cannot run the workflow after all.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Fallback {
+    pub assignment_ids: Vec<str>
+    /// Those to start once the others are closed.
+    pub afterwards: Vec<str>
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Plan {
+    /// `workflow`, `subagent` or `none`.
+    pub action: str
+    /// For writers with the reviews of their work, writer and review in turn.
+    @std.Json(omit_empty)
+    pub assignment_ids: Vec<str>
+    @std.Json(omit_empty)
+    pub fallback: Option<Fallback>
+    pub reason: str
+}
+
+/// The settings of Claude Code that turn its workflows off.
+@derive(Copy, std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct WorkflowSettings { disable_workflows: Option<bool>, enable_workflows: Option<bool> }
+
+priv fn turns_workflows_off(path: str) -> bool needs { std.sys.Fs } {
+    let settings = try { std.json.decode<WorkflowSettings>(std.sys.Fs.read_text(path)?)? } catch {
+        std.sys.IoError { .. } => return false
+        std.Malformed { .. } => return false
+        std.json.Bad { .. } => return false
+    }
+    settings.disable_workflows == .Some(true) || settings.enable_workflows == .Some(false)
+}
+
+/// Whether the agent can start others by a workflow now.
+priv fn Context.can_run_workflows(context: Context, root: str, pi: route.PiSettings) -> bool needs { std.sys.Env, std.sys.Fs } fails { NotHere } {
+    let said = (variable("HOLYAGENT_WORKFLOWS") ?? "").trim()
+    if !said.is_empty() && said != "0" && said != "1" { fail NotHere {} }
+    // The choice of a profile is in each launch of Pi, which its workflows do not take.
+    if context.host.names_models() || (context.host == .Pi && pi.is_on && pi.profile.is_some()) { return false }
+    if !said.is_empty() { return said == "1" }
+    if context.host == .Pi || context.host.is_in_thread() || variable("CLAUDE_CODE_DISABLE_WORKFLOWS") == .Some("1") { return false }
+    let own = variable("CLAUDE_CONFIG_DIR") ?? std.path.join(variable("HOME") ?? "", ".claude")
+    let files = [std.path.join(own, "settings.json"), std.path.join(root, ".claude/settings.json"), std.path.join(root, ".claude/settings.local.json")]
+    !files.any { path => turns_workflows_off(path) }
+}
+
+/// How to start the Ready work of the Intent in use.
+pub fn Context.plan(context: Context) -> Plan
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    let place = context.place()?
+    let has_workflows = context.can_run_workflows(place.root, context.config(place.root)?.pi)?
+    let found = context.read(place, .Open)?
+    let intent = found.project.chosen(found.local, .None)?
+    // Where work outside the repository collides is looked up there.
+    if found.project.assignments.any({ row => row.intent_id == intent.id && row.operational_resources.is_some() }) { fail NotHere {} }
+    let .Some(advice) = found.project.next_work(intent, place.root, has_workflows) else {
+        return Plan { action: "none", assignment_ids: [], fallback: .None, reason: "no Ready Assignment can start now" }
+    }
+    let ids = advice.ids.clone()
+    match advice.shape {
+        .Reviewed { reviews } => Plan {
+            action: "workflow", reason: "a writer and the review of its work are both ready"
+            fallback: .Some(Fallback { assignment_ids: [id.clone() for id in ids if !reviews.contains(id)], afterwards: reviews.clone() }), assignment_ids: ids
+        }
+        .Together => Plan {
+            action: "workflow", reason: "independent Assignments can start together"
+            fallback: .Some(Fallback { assignment_ids: ids.clone(), afterwards: [] }), assignment_ids: ids
+        }
+        .Direct => Plan {
+            action: "subagent", fallback: .None, reason: if ids.len() > 1 { context.host.no_workflows() } else { "one Assignment can start" }
+            assignment_ids: ids
+        }
+    }
+}

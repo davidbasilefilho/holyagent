@@ -1,6 +1,6 @@
 # Hooks
 
-In Claude Code, HolyAgent runs small automatic hook programs at key moments in a session—for example when a session starts, when a specialist launches, before a `git push`, or when the main agent stops. Hooks require [Bun](../install/requirements.md) on Claude Code's `PATH`.
+In Claude Code, HolyAgent runs small automatic hook programs at key moments in a session—for example when a session starts, when a specialist launches, before a `git push`, or when the main agent stops. [HolyAgent's native program](components.md#the-native-program) answers most of them; the rest need [Bun](../install/requirements.md) on Claude Code's `PATH`.
 
 | Hook                                   | When it runs                                                  | What it does                                                                       |
 | -------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -10,6 +10,7 @@ In Claude Code, HolyAgent runs small automatic hook programs at key moments in a
 | [`workflow`](#workflow)                | Before an inline `Workflow` runs                              | Auto-approves safe inline specialist scripts without prompting you every time      |
 | [`push-check`](#push-check)            | Before `git push`                                             | Pauses once if the open GitHub PR has labels, auto-merge, or collaborator comments |
 | [`root-rules`](#root-rules)            | When you send a prompt (and before tools in cloud/T3 threads) | Delivers late rules, update notices, pause timestamps, and T3 specialist guards    |
+| [`work-tree`](#work-tree)              | After `git worktree add`                                      | Writes down the work tree, so the daily cleanup knows an agent made it             |
 | [`cloud-child`](#child-cloud-sessions) | After remote Claude cloud session tools run                   | Tracks active child cloud sessions so `stop-reminder` waits for them               |
 
 Only `push-check` (once per unchanged pull request state) and T3 specialist tool guards ever block a tool call. Every hook has a 10-second timeout and exits quietly when nothing applies. A separate Git hook, [`commit-msg`](#commit-msg), checks plain `git commit` messages.
@@ -58,6 +59,15 @@ If a script contains anything outside those bounds—or if the hook itself fails
 
 Before `git push` runs on a branch with an open GitHub pull request, `push-check` checks GitHub via `gh` (with an 8-second timeout). If the pull request has labels, auto-merge enabled, or recent comments from another collaborator (up to the last 3), the hook pauses the push once per session for that PR state so the agent reads them before pushing again. It stays silent on non-GitHub remotes, when `gh` is absent, or on timeouts.
 
+## `work-tree`
+
+After an agent's `git worktree add`, `work-tree` notes the new work tree in `~/.holyagent/leftovers/`. Once a day, `session-start` then starts a cleanup in the background, on by default, that removes:
+
+- such a work tree, once GitHub merged its pull request and nothing exists only there. Its branch stays.
+- folders that tools make again, such as `node_modules`, in the scratch folders of ended sessions and in those merged work trees.
+
+Nothing goes that changed in the last 3 days, and work trees in T3 Code's own folder (`~/.t3`) are left to T3 Code. `~/.holyagent/leftovers/log.jsonl` lists what was removed, and `holyagent settings set leftovers.enable false` turns the cleanup off ([every rule and limit](../../pkg/leftovers/README.md)). Without the native program, nothing is removed.
+
 ## `root-rules`
 
 - **Late rule delivery:** delivers the root rules once if `session-start` missed or arrived late in cloud sessions.
@@ -83,15 +93,13 @@ HolyAgent installs no Codex hooks because Codex requires manual `/hooks` approva
 
 ## Under the hood: how the hooks start
 
-### How the hooks start
-
-Claude Code invokes `bun` directly without a shell, so hooks work natively on Windows as well as macOS and Linux:
+`session-start`, `root-rules`, `push-check`, `work-tree`, and `stop-reminder` start with `sh scripts/start-hook.sh`, which runs the native program when it is ready and JavaScript otherwise. The program hands some cases to JavaScript: for `session-start`, those are cloud sessions, an unfinished setup or telemetry setup, and records that are damaged or must first be moved, renamed, or hidden from Git. The check before each tool starts with `sh scripts/rules-gate.sh`, which ends at once outside a cloud session or a specialist's thread. Claude Code starts the other hooks with `bun` directly:
 
 ```text
 bun --no-env-file --config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml ${CLAUDE_PLUGIN_ROOT}/scripts/<script>.js hook <name>
 ```
 
-`--no-env-file` and `empty-bunfig.toml` keep a repository's `.env` or `bunfig.toml` from altering hook behavior. High-frequency hooks use small dedicated entry bundles (`root-rules.js`, `cloud-gate.js`, `workflow-hook.js`), and downloaded ahead-of-time builds speed up startup when available (`HOLYAGENT_AOT=off` disables them; see [AOT builds](../maintain/aot-builds.md)).
+`--no-env-file` and `empty-bunfig.toml` keep a repository's `.env` or `bunfig.toml` from altering hook behavior. High-frequency hooks use small dedicated entry bundles (`root-rules.js`, `workflow-hook.js`), and [ahead-of-time builds](../maintain/aot-builds.md) of them start faster once downloaded.
 
 To invoke the plugin's bundled agent CLI manually:
 
@@ -101,4 +109,4 @@ bun --no-env-file --config="<plugin>/scripts/empty-bunfig.toml" "<plugin>/script
 
 - **Context budget:** `session-start` caps its output at 9,400 characters (below Claude Code's 10,000-character silent truncation), trimming other-session rows, long objectives, and requirements in order while reserving at least 1,000 characters for current status.
 - **Session files:** `session-start` exports `holyagent-cli` and `holyagent` to `CLAUDE_ENV_FILE` and stores session markers in `holyagent-sessions-<uid>/` inside the OS temp directory (mode `0700`). `agent-launch` writes lock-free notes to `.holyagent/local/launches/<id>.json`, and snooze/cloud-child markers live under `.holyagent/local/reminders/`.
-- **Missing Bun:** if `bun` is missing from Claude Code's `PATH`, hooks fail with OS errors and `Workflow` blocks. Every hook run also appends one local [telemetry](telemetry.md) line.
+- **Missing Bun:** if `bun` is missing from Claude Code's `PATH`, the hooks that start with it fail with OS errors and `Workflow` blocks. Every hook run also appends one local [telemetry](telemetry.md) line.

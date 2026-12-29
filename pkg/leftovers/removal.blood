@@ -1,0 +1,73 @@
+/// How something is removed so that whoever comes to it meanwhile loses nothing: it gets another name, so that nobody
+/// can reach it any more, is looked at again, and gets its own name back when anything changed. Only then its removal is
+/// certain, and a run that is stopped, or cannot remove all of it, leaves the rest to the next.
+namespace leftovers
+
+/// The end of that name.
+priv const ASIDE: str = ".holyagent-removing"
+
+/// Something that can go, written down before it gets the other name, since a name alone says nothing of who gave it.
+@derive(std.Json)
+priv struct Item {
+    path: str
+    /// The folder git keeps for it when it is a work tree, or empty.
+    own: str
+    extent: Extent
+    is_certain: bool = false
+}
+
+priv fn note_of(place: str, item: Item) -> str { record_path(std.path.join(place, "removing"), item.path) }
+
+/// On the disk before anything else happens, as the machine can lose power.
+priv fn write_note(place: str, item: Item) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.join(place, "removing"))?
+    std.sys.Fs.write_durable(note_of(place, item), std.json.encode(item), .Stable)?
+}
+
+/// Gives something its own name again, unless something new has it.
+priv fn put_back(place: str, item: Item) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let is_there = kind_at(item.path).is_some()
+    if is_there == kind_at("${item.path}$ASIDE").is_some() { return }
+    if !is_there { std.sys.Fs.rename("${item.path}$ASIDE", item.path)? }
+    std.sys.Fs.remove(note_of(place, item))?
+}
+
+/// Removes what is left of something whose removal is certain.
+priv fn finish(place: str, item: Item) -> () needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    std.sys.Fs.remove_tree("${item.path}$ASIDE")?
+    if !item.own.is_empty() {
+        // Git gives the name of its folder to a new work tree once the old one is gone.
+        let link = std.sys.Fs.read_text(std.path.join(item.own, "gitdir")) ?? ""
+        if !link.is_empty() && kind_at(std.path.join(item.own, link.trim())).is_none() { std.sys.Fs.remove_tree(item.own)? }
+    }
+    write_down(place, item)
+    std.sys.Fs.remove(note_of(place, item))?
+}
+
+/// Ends what the runs before this one could not. Another container can have something else at the same path, so what it
+/// began is touched only where its folder with the other name is seen.
+priv fn end_started(place: str, is_here: bool) -> () needs { std.sys.Fs, std.sys.Clock } {
+    for text in texts_in(std.path.join(place, "removing")) {
+        let item = std.json.decode<Item>(text) catch { std.json.Bad { .. } => continue }
+        if !is_here && kind_at("${item.path}$ASIDE").is_none() { continue }
+        let _ = (try { if item.is_certain { finish(place, item)? } else { put_back(place, item)? } }).ok()
+    }
+}
+
+/// Removes `items`, but for those that changed. `is_free` says whether still nobody needs them.
+priv fn remove(place: str, move items: Vec<Item>, is_free: () -> bool) -> () needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    items.retain { item => kind_at("${item.path}$ASIDE").is_none() }
+    for item in items {
+        write_note(place, item)?
+        let _ = (try std.sys.Fs.rename(item.path, "${item.path}$ASIDE")).ok()
+    }
+    let is_still_free = !items.is_empty() && is_free()
+    for item in mut items {
+        item.is_certain = is_still_free && (try extent_of("${item.path}$ASIDE")).ok() == .Some(item.extent)
+        if item.is_certain {
+            write_note(place, item)?
+            // One that cannot be removed keeps its note, and the next has nothing to do with it.
+            let _ = (try finish(place, item)).ok()
+        } else { put_back(place, item)? }
+    }
+}

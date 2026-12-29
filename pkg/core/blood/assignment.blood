@@ -1,0 +1,126 @@
+/// What is done with Assignments, up to their end.
+namespace core
+
+/// Where the root starts to work on an Assignment itself. `work_tree` is relative to the folder of the call.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct DirectStart { pub id: str, pub work_tree: Option<str> }
+
+/// Who was launched for an Assignment, or that the launch `failed`.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct LaunchRecord { pub id: str, pub agent: Option<str>, pub failed: bool = false }
+
+/// `is_known` is whether that agent was recorded before, so that nothing was written.
+@derive(Eq, Show, std.Json)
+pub struct RecordedLaunch { pub assignment: state.Assignment, pub is_known: bool }
+
+/// Why a specialist is launched above the tier of its role.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Raise { pub id: str, pub reason: str }
+
+/// Which Assignments to list: those of the Intent in use, or of `all`.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct AssignmentFilter {
+    pub state: Option<state.AssignmentState>
+    pub all: bool = false
+    /// Words in the name or the focus of the role, in any case.
+    pub role: Option<str>
+    pub kind: Option<state.AgentKind>
+}
+
+/// How T3 Code names a thread that another one opened.
+priv const THREAD: str = "thread:delegated-task:"
+
+/// The ids of a thread that T3 Code opened for an agent and of an agent of a workflow or of Pi, whose launches say more
+/// than this version reads.
+priv const OTHER_AGENTS: [str; 4] = [THREAD, "workflow:", "pi-workflow:", "pi:"]
+
+/// Refuses a role that was given and says nothing, in the words of the TypeScript version.
+priv fn check_role(role: Option<str>) -> () fails { NotHere } {
+    if role is .Some(said) && state.stripped(said).is_empty() { fail NotHere {} }
+}
+
+/// Plans an Assignment, which is Ready then.
+pub fn Context.create_assignment(context: Context, draft: state.AssignmentDraft) -> state.Assignment
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    check_role(draft.role)?
+    context.writer()?.create_assignment(draft)?
+}
+
+/// Changes an Assignment that has not started, or the words of one that ended.
+pub fn Context.update_assignment(context: Context, update: state.AssignmentUpdate) -> state.Assignment
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    check_role(update.role)?
+    context.writer()?.update_assignment(update)?
+}
+
+/// Starts an Assignment as the root's own work.
+pub fn Context.start_assignment(context: Context, input: DirectStart) -> state.Assignment
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let tree = input.work_tree.clone().map({ move path => std.path.join(context.folder, path) })
+    context.writer()?.start_assignment(input.id, tree)?
+}
+
+/// Records who was launched for a Running Assignment. After a launch that failed it is Ready again. The same agent
+/// again changes nothing.
+pub fn Context.record_launch(context: Context, input: LaunchRecord) -> RecordedLaunch
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    if input.agent.is_some() == input.failed || context.host != .Claude { fail NotHere {} }
+    let place = context.place()?
+    let launch: Option<state.Launch> = .None
+    if input.agent is .Some(agent) {
+        if OTHER_AGENTS.any({ start => agent.starts_with(start) }) { fail NotHere {} }
+        let found = context.read(place)?
+        let row = found.project.assignment(input.id)?
+        let is_same = row.specialist is .Some(who) && who.agent_id == .Some(agent.clone())
+        // A noted launch is laid over the record, which it has to get into yet.
+        if row.state == .Running && is_same && !state.has_launch_note(place.directory, input.id)? { return RecordedLaunch { assignment: row, is_known: true } }
+        let tier = row.role_task.tier()
+        launch = .Some(state.Launch { agent_id: agent.clone(), host: .None, model: .Some(tier.model()), effort: .Some(tier.effort()), tier: .None, kind: .None })
+        if found.local.specialists.find({ known => known.agent_id == agent }) is .Some(known) {
+            launch = .Some(state.Launch {
+                agent_id: agent.clone(), host: known.host, model: known.model.clone(), effort: known.effort.clone(), tier: known.tier,
+                kind: if known.tier.is_some() { .Some(row.role_task.kind()) } else { .None },
+            })
+        }
+    }
+    RecordedLaunch { assignment: context.writer_at(place).record_launch(input.id, launch)?, is_known: false }
+}
+
+pub fn Context.raise_assignment(context: Context, input: Raise) -> state.Assignment
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.raise_assignment(input.id, input.reason)?
+}
+
+/// Leaves an Assignment out of the reminders for some idle stops.
+pub fn Context.snooze_assignment(context: Context, input: Snoozing) -> state.Assignment
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.snooze_assignment(input.id ?? fail NotHere {}, input.stops, input.user_answer)?
+}
+
+pub fn Context.show_assignment(context: Context, input: Reference) -> state.Assignment
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    context.read(context.place()?)?.project.assignment(input.id)?
+}
+
+/// Whether the role of `row` is one that `filter` asks for. A record without a role is of no kind.
+priv fn is_asked(row: state.Assignment, filter: AssignmentFilter) -> bool {
+    if filter.state is .Some(wanted) && row.state != wanted { return false }
+    if filter.kind.is_none() && filter.role.is_none() { return true }
+    let .Some(role) = row.role else { return false }
+    if filter.kind is .Some(kind) && role.kind != kind { return false }
+    filter.role is .None || (filter.role is .Some(words) && std.text.lower(row.role_name()).contains(std.text.lower(state.stripped(words))))
+}
+
+/// The Assignments that `filter` asks for, by id.
+pub fn Context.list_assignments(context: Context, filter: AssignmentFilter) -> Vec<state.Assignment>
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    let found = context.read(context.place()?)?
+    let intent: Option<str> = if filter.all { .None } else { .Some(found.project.chosen(found.local, .None)?.id) }
+    let rows = [row.clone() for row in found.project.assignments if (intent.is_none() || intent == .Some(row.intent_id.clone())) && is_asked(row, filter)]
+    rows.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    rows
+}

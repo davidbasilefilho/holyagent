@@ -1,0 +1,34 @@
+/// The commands of `holyagent-cli hillclimb`.
+namespace holyagent
+
+/// `value` without the fields that are an empty list, which only the list of all hillclimbs says.
+priv fn without_empty(value: toon.Value) -> toon.Value {
+    value.replace { _, part, path => if path.len() == 1 && part is .Array(rows) && rows.is_empty() { .Omit } else { .Keep } }
+}
+
+/// Answers a call of `holyagent-cli hillclimb`. `words` are the ones after `name`.
+priv fn hillclimb_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, std.Malformed, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Obstacle, state.Refused, state.NoCommit } {
+    let told = match name {
+        "list" => {
+            let _ = read_arguments(words, Takes {})?
+            return .Printed(toon_of(context.list_hillclimbs()?))
+        },
+        "save" => {
+            let it = read_arguments(words, Takes { one: ["from"], switches: ["force"] })?
+            toon_of(context.save_hillclimb(.File(it.said("from")?), it.has("force"))?)
+        },
+        "show" => toon_of(context.show_hillclimb(core.HillclimbName { name: read_arguments(words, Takes {}, 1)?.id()? })?),
+        "approve" => {
+            let it = read_arguments(words, Takes { one: ["user-answer"], switches: ["force"] }, 1)?
+            toon_of(context.approve_hillclimb(core.HillclimbApproval { name: it.id()?, user_answer: state.stripped(it.said("user-answer")?), force: it.has("force") })?)
+        },
+        "remove" | "start" => {
+            let it = read_arguments(words, Takes { switches: ["force"] }, 1)?
+            let change = core.HillclimbChange { name: it.id()?, force: it.has("force") }
+            if name == "remove" { toon_of(context.remove_hillclimb(change)?) } else { toon_of(context.start_hillclimb(change)?) }
+        },
+        _ => fail core.NotHere {},
+    }
+    .Printed(without_empty(told))
+}

@@ -1,6 +1,6 @@
 /**
  * Refreshes the API price table (docs/maintain/pricing-refresh.md): reads each provider's own
- * pricing page, checks it and writes `packages/core/src/pricing/data/api-prices.csv`. Never run by
+ * pricing page, checks it and writes `pkg/core/src/pricing/data/api-prices.csv`. Never run by
  * `verify`: it needs the network.
  *
  * The refresh refuses a page that is not the provider's own pricing page, and stops without writing
@@ -10,7 +10,7 @@
  *
  * Usage: bun scripts/pricing/refresh.ts <workdir> [outdir] workdir a new or empty scratch directory
  * for the page dumps (untrusted downloaded content) outdir where api-prices.csv goes (default
- * packages/core/src/pricing/data)
+ * pkg/core/src/pricing/data)
  */
 import { readdir } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
@@ -26,7 +26,7 @@ import {
   PROVIDERS,
   type PriceRow,
   type Provider,
-} from "../../packages/core/src/pricing/prices.ts"
+} from "../../pkg/core/src/pricing/prices.ts"
 import { READERS } from "./extract.ts"
 
 /** The command line is not `<workdir> [outdir]`, or the scratch directory is not new or empty. */
@@ -236,10 +236,7 @@ export interface Steps {
   ) => Effect.Effect<ReadonlyArray<LoadedPage>, FetchError | FileError | NonPrimarySource>
 }
 
-const DEFAULT_OUT = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../packages/core/src/pricing/data",
-)
+const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), "../../pkg/core/src/pricing/data")
 
 /**
  * Runs `<workdir> [outdir]`: loads the pages into the new or empty `workdir`, then

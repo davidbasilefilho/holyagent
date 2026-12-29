@@ -1,6 +1,6 @@
 ---
 description: "Asked to design a command that another agent runs against a service that drops orders while answering that all is well, the root has the command find out what happened and say so, and leaves no check to its caller."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

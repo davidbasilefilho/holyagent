@@ -1,0 +1,280 @@
+/// The place of the records, made where it is missing.
+namespace state
+
+/// Something outside the records keeps a change from being made: git did not do what it was asked, or a link stands
+/// where a file is to be written.
+@derive(Eq, Show)
+pub struct Obstacle { pub path: str, pub reason: str }
+
+pub fn Obstacle.message(it: Obstacle) -> str { "State I/O failed for ${it.path}: ${it.reason}" }
+
+/// When to make a place that is not there.
+@derive(Copy, Eq, Show)
+pub enum Make {
+    Always
+    /// Only for a project that has records, here or on a branch that the clone knows.
+    IfKept
+}
+
+/// How long a checkout of the whole repository may take, in nanoseconds.
+priv const CHECKOUT_NS: u64 = 600_000_000_000
+
+/// How long git may take to ask `origin` for the branch when a work tree is made, in nanoseconds.
+priv const ASK_NS: u64 = 8_000_000_000
+
+/// What a commit or a merge of the records leaves out: the hooks of the project and signing, which are for its work.
+priv fn bookkeeping(args: Vec<str>) -> Vec<str> {
+    let all: Vec<str> = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"]
+    all.append_cloned(args)
+    all
+}
+
+/// What a command of git that failed said, by its last lines.
+priv fn why_failed(args: Vec<str>, ran: std.sys.Output) -> str {
+    let code = match ran.status { .Code(code) => "$code", _ => "by a signal" }
+    "git ${std.text.join(args, " ")} exited $code: ${last_lines("${ran.stderr}\n${ran.stdout}", 10)}"
+}
+
+priv fn last_lines(text: str, most: u64) -> str {
+    let lines = text.trim().split("\n")
+    let from = if lines.len() > most { lines.len() - most } else { 0 }
+    std.text.join(lines.slice(from, lines.len()), "\n")
+}
+
+/// What git prints when it does what it is asked, without the space around it.
+priv fn asked(
+    folder: str, args: Vec<str>, limit_ns: u64 = COMMIT_NS, more: Vec<str> = [],
+) -> str needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle } {
+    let ran = std.sys.Process.run_status(git_command(folder, args, limit_ns, more))?
+    if !(ran.status is .Code(0)) { fail Obstacle { path: folder.clone(), reason: why_failed(args, ran) } }
+    ran.stdout.trim().clone()
+}
+
+priv fn has_ref(root: str, name: str) -> bool needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    answer(root, ["show-ref", "--verify", "--quiet", name.clone()])?.is_some()
+}
+
+/// Runs git on `origin` without anybody to ask: no terminal, no window for a password, and SSH that gives up. How a
+/// person reaches the remote stays as it is set up. Past the limit git is killed with all it started, and that is an
+/// `IoError` with the kind `TimedOut`.
+priv fn over_network(
+    folder: str, args: Vec<str>, limit_ns: u64,
+) -> std.sys.Output needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let configured = (answer(folder, ["config", "--get", "core.sshCommand"])? ?? "").trim().clone()
+    let is_chosen = std.sys.Env.var("GIT_SSH_COMMAND").is_some() || (configured.is_empty() && std.sys.Env.var("GIT_SSH").is_some())
+    let quiet: Vec<str> = ["GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GCM_INTERACTIVE=never"]
+    if !is_chosen { quiet.push("GIT_SSH_COMMAND=${if configured.is_empty() { "ssh" } else { configured }} -o BatchMode=yes -o ConnectTimeout=5") }
+    let all: Vec<str> = ["-c", "core.askPass="]
+    all.append_cloned(args)
+    let command = git_command(folder, all, limit_ns, [])
+    let set = ["GIT_TERMINAL_PROMPT=", "GIT_ASKPASS=", "GCM_INTERACTIVE=", "SSH_ASKPASS=", "SSH_ASKPASS_REQUIRE="]
+    let variables = [row.clone() for row in command.env ?? [] if !set.any { name => row.starts_with(name) }]
+    variables.append_cloned(quiet)
+    command.env = .Some(variables)
+    std.sys.spawn_io(command, std.sys.SpawnOptions {
+        stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: true, reset_sigpipe: false,
+    })?.close()?
+}
+
+/// The commit `origin` has the branch at, fetched into the copy of it here. False when the remote cannot be reached or
+/// has no such branch.
+priv fn is_fetched(root: str, branch: str, limit_ns: u64) -> bool needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let args: Vec<str> = ["fetch", "-q", "--no-tags", "origin", "+refs/heads/$branch:refs/remotes/origin/$branch"]
+    let ran = try { over_network(root, args, limit_ns)? } catch {
+        std.sys.IoError { kind: std.sys.IoKind.TimedOut, .. } => return false
+        _ => ?
+    }
+    ran.status is .Code(0) && has_ref(root, "refs/remotes/origin/$branch")?
+}
+
+/// Where a new branch of records starts: the head of the branch the project's work goes to, so a merge of one into the
+/// other takes in records only. None before the first commit.
+priv fn base_of(root: str) -> Option<str> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let named = (answer(root, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"])? ?? "").trim().replace("refs/remotes/origin/", "")
+    let configured = (answer(root, ["config", "--get", "init.defaultBranch"])? ?? "").trim().clone()
+    for name in [named, configured, "main", "master"] {
+        if name.is_empty() { continue }
+        for at in ["refs/heads/$name", "refs/remotes/origin/$name"] {
+            if has_ref(root, at)? { return .Some(at.clone()) }
+        }
+    }
+    .None
+}
+
+/// Whether a work tree has something in its state folder besides the settings of the project.
+priv fn has_state(root: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    entries(std.path.join(root, ".holyagent"))?.any { entry => entry.name != "config.json" }
+}
+
+/// The records in a work tree, which a clone with the mode `branch` has to move: every file but the settings of the
+/// project and most of what only the clone keeps.
+priv fn records_in(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let folder = std.path.join(root, ".holyagent")
+    // A link in place of the folder leads somewhere else, and what is there is not the project's.
+    if !std.sys.Fs.exists(folder)? || std.sys.Fs.lstat(folder)?.kind != .Dir { return [] }
+    [path.clone() for path in files_below(folder)? if path != "config.json" && (!path.starts_with("local/") || path == "local/specialists.json")]
+}
+
+/// Every plain file below a folder, in order, by its path from there.
+priv fn files_below(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let found: Vec<str> = []
+    let waiting: Vec<str> = [""]
+    let at: u64 = 0
+    while at < waiting.len() {
+        let within = waiting[at].clone()
+        at += 1
+        for entry in entries(std.path.join(folder, within))? {
+            let path = if within.is_empty() { entry.name.clone() } else { "$within/${entry.name}" }
+            if entry.kind == .Dir { waiting.push(path) } else if entry.kind == .File { found.push(path) }
+        }
+    }
+    found.sort_by { a, b => std.Ord.cmp(a, b) }
+    found
+}
+
+/// Fails with `HandOver` when a work tree has records that were never moved into the branch: only the TypeScript
+/// version moves them, with a journal that survives its end at any point.
+priv fn require_moved(common: str, root: str) -> () needs { std.sys.Fs } fails { std.sys.IoError, HandOver } {
+    let real = std.sys.Fs.resolve(root)?
+    if std.sys.Fs.exists(moved_mark(common, real))? || records_in(real)?.is_empty() { return }
+    fail HandOver { path: std.path.join(root, ".holyagent"), reason: "the records of a work tree have to be moved into the branch" }
+}
+
+/// A clone with a branch for its records: the top folder of the work tree a command runs in, the git directory all work
+/// trees share, and the branch.
+struct Branched { root: str, common: str, branch: str }
+
+/// The work trees whose records belong in the branch: all but the one that has them there.
+fn Branched.sources(
+    it: Branched,
+) -> Vec<str> needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, NoPlace } {
+    let own = "${std.sys.Fs.resolve(it.common)?}/holyagent/"
+    [tree.path.clone() for tree in work_trees(it.root)? if tree.branch != "refs/heads/${it.branch}" && !tree.path.starts_with(own)]
+}
+
+/// Leaves the mark that every work tree has to be looked at for records. It is on the disk before a work tree is made,
+/// so a process that ends on the way leaves the next one to look.
+priv fn begin_sweep(common: str, branch: str) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = sweep_path(common, branch)
+    if std.sys.Fs.exists(path)? { return }
+    let fd = try { std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 0o600)? } catch {
+        std.sys.IoError { kind: std.sys.IoKind.Exists, .. } => return
+        _ => ?
+    }
+    std.sys.Fs.close(fd)?
+    std.sys.Fs.sync_dir_os(std.path.OsPath.from_str(std.path.join(common, "holyagent")))?
+}
+
+/// Finds the work tree of the branch or makes it, under the lock that all versions make it under. It starts from the
+/// branch here, else from the one on `origin`, else from the base of the project. None where there is nothing to start
+/// from, or where the mode changed while the lock was waited for.
+priv fn Branched.made_tree(
+    it: Branched,
+) -> Option<str> needs { Disk } fails { std.sys.IoError, NoPlace, Locked, Obstacle } {
+    let Branched { root, common, branch } = it.clone()
+    let own = own_tree(common, branch)
+    std.sys.Fs.make_dir_all(std.path.join(common, "holyagent"))?
+    let lock = std.path.join(common, "holyagent/worktree.lock")
+    let token = take_lock(lock, .Long)?
+    defer give_lock(lock, token)
+    if work_trees(root)?.find({ tree => tree.branch == "refs/heads/$branch" }) is .Some(tree) {
+        if is_same(tree.path, own) && !std.sys.Fs.exists("$own.ready")? { std.sys.Fs.write_atomic("$own.ready", "")? }
+        return .Some(tree.path.clone())
+    }
+    if !(settings_of(root)?.mode is .Some(.Branch)) { return .None }
+    let _ = git(root, ["worktree", "prune"])?
+    for tree in work_trees(root)? {
+        if !is_same(tree.path, own) { continue }
+        let on = if tree.branch.is_empty() { "a detached head" } else { tree.branch.replace("refs/heads/", "") }
+        fail Obstacle { path: own.clone(), reason: "this work tree is registered with git but is on $on, not on $branch; switch it back with `git -C $own switch $branch` or remove it with `git worktree remove`" }
+    }
+    let is_here = has_ref(root, "refs/heads/$branch")?
+    let is_there = !is_here && (has_ref(root, "refs/remotes/origin/$branch")? || is_fetched(root, branch, ASK_NS)?)
+    let add = bookkeeping(["worktree", "add", "-q"])
+    if is_here { add.append_cloned([own.clone(), branch.clone()]) } else {
+        let start = if is_there { "origin/$branch" } else { base_of(root)? ?? return .None }
+        add.append_cloned(["--no-track", "-b", branch.clone(), own.clone(), start])
+    }
+    begin_sweep(common, branch)?
+    // The folder is HolyAgent's own and no work tree has it, so what is there was left by one that was not finished.
+    let _ = remove("$own.ready")?
+    if std.sys.Fs.exists(own)? { std.sys.Fs.remove_tree(own)? }
+    let _ = asked(root, add, CHECKOUT_NS)?
+    if is_there {
+        // A clone of one branch does not fetch this one, and git then refuses to track it by itself.
+        let _ = asked(root, ["config", "branch.$branch.remote", "origin"])?
+        let _ = asked(root, ["config", "branch.$branch.merge", "refs/heads/$branch"])?
+    }
+    std.sys.Fs.write_atomic("$own.ready", "")?
+    .Some(own)
+}
+
+/// Marks the work trees that have no records to move, and ends the search for some when all are marked. Fails with
+/// `HandOver` when one has.
+priv fn Branched.settle(it: Branched, tree: str) -> () needs { Disk } fails { std.sys.IoError, NoPlace, Locked, HandOver } {
+    let Branched { root, common, branch } = it.clone()
+    let is_sweeping = std.sys.Fs.exists(sweep_path(common, branch))?
+    let own = std.sys.Fs.resolve(root)?
+    if !is_sweeping && (own == std.sys.Fs.resolve(tree)? || std.sys.Fs.exists(moved_mark(common, own))?) { return }
+    let lock = std.path.join(common, "holyagent/migration-sweep.lock")
+    let token = take_lock(lock)?
+    defer give_lock(lock, token)
+    if std.sys.Fs.exists(std.path.join(common, JOURNAL))? { fail HandOver { path: std.path.join(common, JOURNAL), reason: "a move of records was not finished" } }
+    let directory = std.path.join(tree, ".holyagent")
+    let from_all: Vec<str> = if is_sweeping { it.sources()? } else { [root.clone()] }
+    for from in from_all {
+        let real = std.sys.Fs.resolve(from)?
+        let mark = moved_mark(common, real)
+        if std.sys.Fs.exists(mark)? { continue }
+        require_moved(common, from)?
+        ensure_local(directory)?
+        let held = take_lock(local_path(directory, "lock"))?
+        defer give_lock(local_path(directory, "lock"), held)
+        // Another version may have written some since.
+        require_moved(common, from)?
+        std.sys.Fs.make_dir_all(std.path.join(common, "holyagent/migrated"))?
+        std.sys.Fs.write_atomic(mark, "")?
+    }
+    if is_sweeping { let _ = remove(sweep_path(common, branch))? }
+}
+
+/// Finds the records of the project that `folder` is in and makes their place ready: it keeps the state folder out of
+/// git in the mode `local`, and makes the work tree of the branch in the mode `branch`. With `Make.IfKept` a project
+/// without records gets no work tree, and the place says so. Fails with `HandOver`, before it changes anything, where
+/// records have to be moved into the branch.
+pub fn make_place(
+    folder: str, make: Make,
+) -> Place needs { Disk } fails { std.sys.IoError, NoPlace, Locked, HandOver, Obstacle } {
+    let .Some((root, common)) = locate(folder)? else { return find_place(folder)? }
+    let settings = settings_of(root)?
+    let mode = settings.mode ?? .Local
+    if mode == .Local { exclude(root, common, .HideInLocal)? }
+    if mode != .Branch { return find_place(folder)? }
+    let branch = settings.branch.clone() ?? DEFAULT_BRANCH.clone()
+    check_branch(root, branch)?
+    if std.sys.Fs.exists(std.path.join(common, JOURNAL))? { fail HandOver { path: std.path.join(common, JOURNAL), reason: "a move of records was not finished" } }
+    let trees = work_trees(root)?
+    let found = trees.find({ tree => tree.branch == "refs/heads/$branch" })
+    let is_begun = std.sys.Fs.exists(sweep_path(common, branch))?
+    let own = own_tree(common, branch)
+    let it = Branched { root: root.clone(), common: common.clone(), branch: branch.clone() }
+    let is_ready = found is .Some(tree) && (!is_same(tree.path, own) || std.sys.Fs.exists("$own.ready")?)
+    if found.is_none() && make == .IfKept && !is_begun {
+        let is_kept = has_ref(root, "refs/heads/$branch")? || has_ref(root, "refs/remotes/origin/$branch")? || has_state(root)?
+        for tree in trees { is_kept = is_kept || has_state(tree.path)? }
+        if !is_kept { return find_place(folder)? }
+    }
+    if found.is_none() || is_begun {
+        for from in it.sources()? { require_moved(common, from)? }
+    } else if !(found is .Some(tree) && is_same(tree.path, root)) { require_moved(common, root)? }
+    let tree = if is_ready && found is .Some(tree) { tree.path.clone() } else {
+        it.made_tree()? ?? return Place {
+            directory: std.path.join(root, ".holyagent"), root, git: .Some(common), home: .Branch(.None), is_chosen: true, branch,
+        }
+    }
+    it.settle(tree)?
+    // Not looked for again: a branch that was just made has no records, by which another search would know it.
+    Place {
+        directory: std.path.join(tree, ".holyagent"), root, git: .Some(common), home: .Branch(.Some(tree)), is_chosen: true, branch,
+    }
+}

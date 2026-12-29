@@ -8,7 +8,7 @@ Driving a clean browser, connecting to a browser you are already signed in to, a
 | Native Codex CLI           | No built-in browser; you can add an MCP server such as [OpenCode Browse](https://github.com/anomalyco/browse)                      | Setup configures the Codex profile only; does not configure desktop Computer Use                   |
 | ChatGPT desktop with Codex | **Codex In-App Browser** (`@Browser`) and a separate **ChatGPT browser extension** for existing profiles                           | **Computer Use** managed in ChatGPT desktop **Settings → Computer Use**                            |
 | Claude Code CLI            | Claude in Chrome (`claude --chrome` or `/chrome`), plus any external MCP servers you add                                           | `computer-use` documented for macOS via `/mcp`; HolyAgent does not configure it                    |
-| Claude Code desktop        | Built-in Browser pane (clean profile) plus optional Claude in Chrome                                                               | Managed inside the desktop app (macOS and Windows)                                                 |
+| Claude Code desktop        | Built-in Browser pane (clean profile) plus optional Claude in Chrome                                                               | Managed inside the desktop app (macOS)                                                             |
 
 Vendor documentation: [Codex browser](https://learn.chatgpt.com/docs/browser), [ChatGPT browser extension](https://learn.chatgpt.com/docs/chrome-extension), [Codex Computer Use](https://developers.openai.com/codex/computer-use), [Claude in Chrome](https://code.claude.com/docs/en/chrome), [Claude Computer Use](https://code.claude.com/docs/en/computer-use), and [T3 devices](https://github.com/pingdotgg/t3code/blob/main/docs/user/devices.md).
 
@@ -41,4 +41,4 @@ Running `holyagent settings set <integration>.enable false` turns that integrati
 Interactive setup shows replaceable conflicts before writing anything, letting you choose between **Apply and replace conflicts** and **Keep current files**:
 
 - **Pi packages:** backs up replaced package entries to `.holyagent-package.*.bak` next to `settings.json`, preserves package filters, and rolls back cleanly if an install fails. Channel installs (such as `npm:holyagent@dev`) stay on their channel tag.
-- **Codex files:** backs up conflicting HolyAgent root and agent files under `CODEX_HOME/holyagent/setup-backups` and cleans up unchanged pre-0.5.2 per-role agent profiles while keeping any file you edited.
+- **Codex files:** backs up conflicting HolyAgent root and agent files under `CODEX_HOME/holyagent/setup-backups`.

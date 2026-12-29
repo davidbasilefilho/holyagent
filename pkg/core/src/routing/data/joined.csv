@@ -1,0 +1,116 @@
+harness,model,effort,index,cost,points_per_dollar
+Claude Code,Fable 5.2,low,none,0.0760177,none
+Claude Code,Fable 5.2,medium,none,0.092987,none
+Claude Code,Fable 5.2,high,none,0.223639,none
+Claude Code,Fable 5.2,xhigh,none,0.370382,none
+Claude Code,Fable 5.2,max,65.95,0.664039,99
+Claude Code,Opus 5.6,low,none,0.0123537,none
+Claude Code,Opus 5.6,medium,none,0.0138883,none
+Claude Code,Opus 5.6,high,none,0.0188191,none
+Claude Code,Opus 5.6,xhigh,none,0.0297595,none
+Claude Code,Opus 5.6,max,none,0.0987475,none
+Claude Code,Sonnet 5.6,low,none,0.00660548,none
+Claude Code,Sonnet 5.6,medium,none,0.00880005,none
+Claude Code,Sonnet 5.6,high,none,0.0169188,none
+Claude Code,Sonnet 5.6,xhigh,none,0.0337495,none
+Claude Code,Sonnet 5.6,max,none,0.0945586,none
+Claude Code,Opus 5.5,low,none,0.0101598,none
+Claude Code,Opus 5.5,medium,none,0.0254075,none
+Claude Code,Opus 5.5,high,none,0.036358,none
+Claude Code,Opus 5.5,xhigh,none,0.0645552,none
+Claude Code,Opus 5.5,max,63.51,0.10665,595
+Claude Code,Sonnet 5.5,low,none,0.00746325,none
+Claude Code,Sonnet 5.5,medium,none,0.0111784,none
+Claude Code,Sonnet 5.5,high,none,0.0235106,none
+Claude Code,Sonnet 5.5,xhigh,none,0.0586832,none
+Claude Code,Sonnet 5.5,max,60.12,0.145414,413
+Claude Code,Haiku 5.5,low,none,0.00197456,none
+Claude Code,Haiku 5.5,medium,none,0.00495257,none
+Claude Code,Haiku 5.5,high,none,0.00895561,none
+Claude Code,Haiku 5.5,xhigh,none,0.0142277,none
+Claude Code,Haiku 5.5,max,43.68,0.0243587,1793
+Codex,GPT-6.3 Astra,low,none,0.00778082,none
+Codex,GPT-6.3 Astra,medium,none,0.0229892,none
+Codex,GPT-6.3 Astra,high,none,0.045675,none
+Codex,GPT-6.3 Astra,xhigh,none,0.0644184,none
+Codex,GPT-6.3 Astra,max,none,0.166128,none
+Codex,GPT-6.2 Astra,low,none,0.0373842,none
+Codex,GPT-6.2 Astra,medium,none,0.0913955,none
+Codex,GPT-6.2 Astra,high,none,0.117169,none
+Codex,GPT-6.2 Astra,xhigh,none,0.142435,none
+Codex,GPT-6.2 Astra,max,58.02,0.22587,257
+Codex,GPT-6.2 Sol,low,none,0.00982668,none
+Codex,GPT-6.2 Sol,medium,none,0.0211445,none
+Codex,GPT-6.2 Sol,high,none,0.0289432,none
+Codex,GPT-6.2 Sol,xhigh,none,0.0327062,none
+Codex,GPT-6.2 Sol,max,55.52,0.0509864,1089
+Codex,GPT-6.1 Sol,low,none,missing,none
+Codex,GPT-6.1 Sol,medium,none,missing,none
+Codex,GPT-6.1 Sol,high,none,missing,none
+Codex,GPT-6.1 Sol,xhigh,none,missing,none
+Codex,GPT-6.1 Sol,max,57.18,missing,none
+Codex,GPT-6.1 Terra,low,none,0.00349424,none
+Codex,GPT-6.1 Terra,medium,none,0.00909235,none
+Codex,GPT-6.1 Terra,high,none,0.0139315,none
+Codex,GPT-6.1 Terra,xhigh,none,0.0204994,none
+Codex,GPT-6.1 Terra,max,none,0.0480819,none
+Bob Shell,GPT-6 Luna,max,none,0.0202531,none
+Claude Code,GPT-6 Luna,max,none,0.0202531,none
+Codex,GPT-6 Luna,low,none,0.000357324,none
+Codex,GPT-6 Luna,medium,none,0.00387097,none
+Codex,GPT-6 Luna,high,none,0.0078298,none
+Codex,GPT-6 Luna,xhigh,none,0.0118287,none
+Codex,GPT-6 Luna,max,29.57,0.0202531,1460
+Devin CLI,GPT-6 Luna,max,none,0.0202531,none
+DSH,GPT-6 Luna,max,none,0.0202531,none
+GitHub Copilot,GPT-6 Luna,max,none,0.0202531,none
+Grok Build,GPT-6 Luna,max,none,0.0202531,none
+Kimi Code CLI,GPT-6 Luna,max,none,0.0202531,none
+mini-swe-agent,GPT-6 Luna,max,none,0.0202531,none
+Mistral Vibe,GPT-6 Luna,max,none,0.0202531,none
+Muse Code,GPT-6 Luna,max,none,0.0202531,none
+OpenCode,GPT-6 Luna,max,none,0.0202531,none
+Pi,GPT-6 Luna,max,none,0.0202531,none
+Qwen Code,GPT-6 Luna,max,none,0.0202531,none
+ZCode,GPT-6 Luna,max,none,0.0202531,none
+Claude Code,GLM-5.3,max,none,missing,none
+Devin CLI,GLM-5.3,low,none,missing,none
+Devin CLI,GLM-5.3,high,none,missing,none
+Devin CLI,GLM-5.3,max,none,missing,none
+mini-swe-agent,GLM-5.3,max,none,missing,none
+OpenCode,GLM-5.3,max,none,missing,none
+Bob Shell,GLM-5.3-Flash,max,none,0.209207,none
+Claude Code,GLM-5.3-Flash,max,none,0.209207,none
+Claude Code,GLM-5.3-Flash,none,none,missing,none
+Codex,GLM-5.3-Flash,max,none,0.209207,none
+Devin CLI,GLM-5.3-Flash,low,none,missing,none
+Devin CLI,GLM-5.3-Flash,high,none,missing,none
+Devin CLI,GLM-5.3-Flash,max,none,0.209207,none
+Devin CLI,GLM-5.3-Flash,unstated,none,missing,none
+DSH,GLM-5.3-Flash,max,none,0.209207,none
+GitHub Copilot,GLM-5.3-Flash,max,none,0.209207,none
+Grok Build,GLM-5.3-Flash,max,none,0.209207,none
+Kimi Code CLI,GLM-5.3-Flash,max,none,0.209207,none
+mini-swe-agent,GLM-5.3-Flash,max,none,0.209207,none
+Mistral Vibe,GLM-5.3-Flash,max,none,0.209207,none
+Muse Code,GLM-5.3-Flash,max,none,0.209207,none
+OpenCode,GLM-5.3-Flash,max,none,0.209207,none
+Pi,GLM-5.3-Flash,max,none,0.209207,none
+Qwen Code,GLM-5.3-Flash,max,none,0.209207,none
+ZCode,GLM-5.3-Flash,max,none,0.209207,none
+Claude Code,Kimi K3.1 Pro,max,none,missing,none
+Devin CLI,Kimi K3.1 Pro,low,none,missing,none
+Devin CLI,Kimi K3.1 Pro,high,none,missing,none
+Devin CLI,Kimi K3.1 Pro,max,none,missing,none
+Kimi Code CLI,Kimi K3.1 Pro,high,none,missing,none
+Kimi Code CLI,Kimi K3.1 Pro,max,none,missing,none
+none found,Kimi K3.2 Flash,low,none,0.231712,none
+none found,Kimi K3.2 Flash,medium,none,0.390027,none
+none found,Kimi K3.2 Flash,high,none,0.533263,none
+none found,Kimi K3.2 Flash,xhigh,none,0.642663,none
+none found,Kimi K3.2 Flash,max,none,1.09257,none
+none found,MiniMax M4,low,none,0.796443,none
+none found,MiniMax M4,medium,none,missing,none
+none found,MiniMax M4,high,none,missing,none
+none found,MiniMax M4,xhigh,none,missing,none
+none found,MiniMax M4,max,none,1.19878,none

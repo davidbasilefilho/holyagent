@@ -4,8 +4,8 @@ Merges publish automatically through GitHub Actions OIDC trusted publishing. Nev
 
 Two packages publish together at the same ZeroVer version:
 
-- **`holyagent`** (`packages/integrations/pi/dist`): the Pi extension, specialists, prompts, skills, and the `holyagent` and `holyagent-cli` binaries.
-- **`pi-holyagent-skills`** (`packages/integrations/pi/dist-standalone`): standalone Pi skills only, with no extension or CLI.
+- **`holyagent`** (`pkg/integrations/pi/dist`): the Pi extension, specialists, prompts, skills, and the `holyagent` and `holyagent-cli` binaries.
+- **`pi-holyagent-skills`** (`pkg/integrations/pi/dist-standalone`): standalone Pi skills only, with no extension or CLI.
 
 The workspace root is private and internal packages are never published.
 

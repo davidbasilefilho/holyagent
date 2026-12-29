@@ -10,7 +10,7 @@ import {
   type GeneratedFile,
   jsonText,
   PLUGIN_NAME,
-} from "../../packages/integrations/claude/src/files.ts"
+} from "../../pkg/integrations/claude/src/files.ts"
 import { hashDirectory } from "../benchmark/assets.ts"
 import { ArmFailed } from "./errors.ts"
 import { type Filter, FILTERS } from "./schema.ts"

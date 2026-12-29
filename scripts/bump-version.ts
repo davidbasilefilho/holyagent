@@ -93,10 +93,10 @@ export const VERSION_SOURCE = "package.json"
  * `--version` reads it too.
  */
 export const VERSION_COPIES: ReadonlyArray<string> = [
-  "packages/core/package.json",
-  "packages/runtime/package.json",
-  "packages/integrations/claude/package.json",
-  "packages/integrations/pi/package.json",
+  "pkg/core/package.json",
+  "pkg/runtime/package.json",
+  "pkg/integrations/claude/package.json",
+  "pkg/integrations/pi/package.json",
 ]
 
 /** The lockfile of a Bun workspace repository, relative to the repository root. */

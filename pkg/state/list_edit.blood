@@ -1,0 +1,79 @@
+/// Changes to single items of a list in a record.
+namespace state
+
+/// An item to put in the place of another, counted from 1.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Replacement<T> {
+    pub at: u64
+    @std.Json(rename: "with")
+    pub item: T
+}
+
+/// Changes to one list, made together or not at all. Every place counts from 1 in the list as it was.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ListEdit<T> {
+    /// Items for the end of the list.
+    pub add: Vec<T> = []
+    /// Items to drop, each by its place or by its exact text.
+    pub remove: Vec<std.json.Value> = []
+    pub replace: Vec<Replacement<T>> = []
+}
+
+priv fn refuse_edit(what: str, why: str) -> Refused { Refused.InvalidDraft("$what: $why") }
+
+/// The index of the place `at` in a list of `len` items.
+priv fn index_of_place(what: str, at: u64, len: u64) -> u64 fails { Refused } {
+    if at < 1 { fail refuse_edit(what, "a position counts from 1") }
+    if at <= len { return at - 1 }
+    let size = if len == 0 { "is empty" } else if len == 1 { "has 1 item" } else { "has $len items" }
+    fail refuse_edit(what, "position $at is outside the list, which $size")
+}
+
+/// The index of the item that `wanted` names, by its place or by its text in `keys`.
+priv fn index_of_item(what: str, wanted: std.json.Value, keys: Vec<str>) -> u64 fails { Refused } {
+    if wanted.as_u64() is .Some(at) { return index_of_place(what, at, keys.len())? }
+    let .Some(text) = wanted.as_str() else { fail refuse_edit(what, "an item is removed by its position or its text") }
+    let matches = [i for i in 0..keys.len() if keys[i] == text]
+    if matches.is_empty() { fail refuse_edit(what, "no item reads \"$text\"") }
+    if matches.len() > 1 {
+        let places = std.text.join(["${i + 1}" for i in matches], ", ")
+        fail refuse_edit(what, "\"$text\" matches ${matches.len()} items (positions $places); remove them by position")
+    }
+    matches[0]
+}
+
+/// The list after `edit`, or the list itself without one. `what` names it in a refusal, and `key_of` gives the text an
+/// item is removed by.
+priv fn edited<T: Eq + std.Clone>(what: str, current: Vec<T>, edit: Option<ListEdit<T>>, key_of: fn(T) -> str) -> Vec<T> fails { Refused } {
+    let .Some(wanted) = edit else { return current.clone() }
+    let keys = [key_of(item) for item in current]
+    let removed: Vec<u64> = []
+    for item in wanted.remove { removed.push(index_of_item(what, item, keys)?) }
+    let next = current.clone()
+    let replaced: Vec<u64> = []
+    for swap in wanted.replace {
+        let i = index_of_place(what, swap.at, current.len())?
+        if replaced.contains(i) { fail refuse_edit(what, "item ${swap.at} is replaced more than once") }
+        replaced.push(i)
+        next[i] = swap.item.clone()
+    }
+    for i in removed {
+        if removed.filter({ other => other == i }).len() > 1 { fail refuse_edit(what, "item ${i + 1} is removed more than once") }
+    }
+    for i in removed {
+        if replaced.contains(i) { fail refuse_edit(what, "item ${i + 1} is both replaced and removed in one edit") }
+    }
+    let result = [next[i].clone() for i in 0..next.len() if !removed.contains(i)]
+    for item in wanted.add { result.push(item.clone()) }
+    if result == current { fail refuse_edit(what, "the edit changes nothing") }
+    result
+}
+
+priv fn itself(text: str) -> str { text.clone() }
+
+/// `edited` for a list of texts.
+priv fn edited_texts(what: str, current: Vec<str>, edit: Option<ListEdit<str>>) -> Vec<str> fails { Refused } {
+    edited<str>(what, current, edit, itself)?
+}

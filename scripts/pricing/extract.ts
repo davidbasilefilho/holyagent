@@ -13,7 +13,7 @@ import {
   type Price,
   type PriceRow,
   type Provider,
-} from "../../packages/core/src/pricing/prices.ts"
+} from "../../pkg/core/src/pricing/prices.ts"
 
 /** A page no longer has the table, header or sentence a reader depends on. */
 export class SourceChanged extends Data.TaggedError("SourceChanged")<{
@@ -482,10 +482,57 @@ export const minimaxRows = (
     return rows
   })
 
+// ---------------------------------------------------------------------------------------------
+// Moonshot: https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart
+
+const MOONSHOT = "Moonshot K3.2 Flash page"
+
+/**
+ * The K3.2 Flash row, from the sentence of its own page that states the price. Moonshot's price
+ * list draws its numbers with a script, so its Markdown has none and the other models stay out.
+ */
+export const moonshotRows = (
+  text: string,
+  retrieved: string,
+): Effect.Effect<ReadonlyArray<PriceRow>, SourceChanged> => {
+  const price = String.raw`\\?\$(\d+(?:\.\d+)?) / MTok`
+  const match = new RegExp(
+    `^\`(kimi-k3\\.2-flash)\` uses flat pay-as-you-go pricing .*?: ${price} for input, ${price} for output, and ${price} for cached input\\b`,
+    "m",
+  ).exec(text)
+  if (match === null)
+    return Effect.fail(
+      new SourceChanged({
+        source: MOONSHOT,
+        detail: "the sentence with the K3.2 Flash price is not in the page",
+      }),
+    )
+  const [, model = "", input, output, cached] = match
+  return Effect.succeed([
+    {
+      ...baseRow(
+        "moonshot",
+        canonicalModel(model),
+        retrieved,
+        `Performance and cost efficiency, the price sentence of "${model}"; it gives no cache write price`,
+      ),
+      input: Number(input),
+      output: Number(output),
+      cacheRead: Number(cached),
+    },
+  ])
+}
+
 /** The reader of each provider's page. */
 export const READERS: Readonly<
   Record<
     Provider,
     (text: string, retrieved: string) => Effect.Effect<ReadonlyArray<PriceRow>, SourceChanged>
   >
-> = { anthropic: anthropicRows, openai: openaiRows, zai: zaiRows, minimax: minimaxRows }
+> = {
+  anthropic: anthropicRows,
+  openai: openaiRows,
+  zai: zaiRows,
+  minimax: minimaxRows,
+  moonshot: moonshotRows,
+}

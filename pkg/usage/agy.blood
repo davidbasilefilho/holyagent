@@ -1,0 +1,129 @@
+/// The transcript that `agy` keeps of a conversation that T3 Code opened: a line of JSON for each step.
+namespace usage
+
+/// A message of the user or of the agent. `is_answer` is whether it ends the turn of the agent, and `is_cut` whether only
+/// the full transcript has all of `content`.
+priv struct Step { index: Option<f64>, is_from_user: bool, content: Option<str>, at: Option<str>, is_answer: bool, is_cut: bool }
+
+/// The message that a line has, or none for any other step.
+priv fn step_in(line: std.json.DocNode) -> Option<Step> fails { Odd } {
+    let kind = kind_of(line)?
+    if !(kind is "PLANNER_RESPONSE" | "USER_INPUT") { return .None }
+    let index: Option<f64> = .None
+    if line.get("step_index") is .Some(node) {
+        let number = node.as_f64() ?? fail Odd {}
+        if std.f64.trunc(number) != number { fail Odd {} }
+        index = .Some(number)
+    }
+    let content = text_at(line, "content")?
+    let calls = if list_at(line, "tool_calls")? is .Some(list) { list.len() } else { 0 }
+    let is_cut = false
+    if list_at(line, "truncated_fields")? is .Some(names) {
+        let each = names.elems()
+        while each.next(names) is .Some(name) { if (name.as_str() ?? fail Odd {}) == "content" { is_cut = true } }
+    }
+    let is_answer = kind == "PLANNER_RESPONSE" && content.is_some() && calls == 0
+    .Some(Step { index, is_from_user: kind == "USER_INPUT", content, at: text_at(line, "created_at")?, is_answer, is_cut })
+}
+
+/// Gives `take` each message of a transcript of at most `most` bytes.
+priv fn each_step(path: str, most: u64, take: Step -> () fails E) -> () needs { std.sys.Fs } fails { Unreadable, E } {
+    let doc = std.json.Doc.new()
+    each_line(path, most) { line =>
+        if !has(line, b"PLANNER_RESPONSE") && !has(line, b"USER_INPUT") { return }
+        let found = try {
+            read_line(mut doc, line)?
+            step_in(doc.root())?
+        } catch { Odd {} => return }
+        if found is .Some(step) { take(step)? }
+    }?
+}
+
+/// Whether T3 Code or `agy` put `line` before the task of a thread.
+priv fn is_before_task(line: str) -> bool {
+    let text = std.text.lower(state.stripped(line))
+    let start = "act as the "
+    let end = " sub-agent for this task."
+    if text.starts_with(start) && text.ends_with(end) && text.len() > start.len() + end.len() { return !text[start.len()..text.len() - end.len()].contains(" ") }
+    text.is_empty() || text == "<user_request>" || (text.starts_with("[t3 code: ") && text.ends_with("]"))
+}
+
+/// The Assignment that a thread was opened for, which `assignment dispatch` names in the first line of the prompt.
+priv fn assignment_in(message: str) -> Option<str> {
+    for line in message.split("\n") {
+        if is_before_task(line) { continue }
+        let words = line.trim_start().split(" ")
+        if words.len() != 5 || words[0] != "Role:" || words[1].is_empty() || words[3] != "Assignment:" { return .None }
+        let is_agent = words[2].len() > 3 && words[2].starts_with("(") && words[2].ends_with(").")
+        if !words[4].ends_with(".") { return .None }
+        let id = words[4][..words[4].len() - 1].clone()
+        return if is_agent && state.is_id("assignment", id) { .Some(id) } else { .None }
+    }
+    .None
+}
+
+/// Replaces what was cut of `answers` by what the full transcript beside `path` has, where that can be read.
+priv fn complete(mut answers: Vec<Step>, path: str) -> () needs { std.sys.Fs } {
+    if !answers.any({ answer => answer.is_cut }) { return }
+    let whole: Vec<Option<str>> = [.None for _ in 0..answers.len()]
+    let seen: Vec<bool> = [false for _ in 0..answers.len()]
+    try {
+        each_step(path.replace("transcript.jsonl", "transcript_full.jsonl"), std.u64.MAX) { step =>
+            for i in 0..answers.len() {
+                if !answers[i].is_cut || seen[i] || answers[i].index != step.index { continue }
+                seen[i] = true
+                whole[i] = step.content.clone()
+            }
+        }?
+    } catch { Unreadable {} => return }
+    for i in 0..answers.len() { if whole[i].is_some() { answers[i].content = whole[i].clone() } }
+}
+
+/// The report in the transcript `path`, when its first message gave the thread the Assignment `id` at `since` or later and
+/// the agent is not at work. An answer with evidence is the report, though the person wrote something afterwards that has
+/// an answer without.
+priv fn report_in(path: str, id: str, since: i64) -> Option<str> needs { std.sys.Fs } fails { Unclear } {
+    let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { std.sys.IoError { .. } => return .None }
+    if info.modified.ns < since { return .None }
+    let is_ours = false
+    let has_ended = false
+    let answers: Vec<Step> = []
+    try {
+        each_step(path, MAX_TRANSCRIPT) { step =>
+            if step.is_from_user && !is_ours {
+                // The thread of another task: nothing more of it is read.
+                if assignment_in(step.content.clone() ?? "") != .Some(id.clone()) { fail Unreadable {} }
+                let .Some(said) = step.at else { fail Unreadable {} }
+                let at = std.time.parse_rfc3339(said) catch { std.Malformed { .. } => fail Unclear {} }
+                if at.ns < since { fail Unreadable {} }
+                is_ours = true
+            }
+            has_ended = step.is_answer
+            if step.is_answer { answers.push(step.clone()) }
+        }?
+    } catch { Unreadable {} => return .None, Unclear {} => fail Unclear {} }
+    if !is_ours || !has_ended { return .None }
+    complete(mut answers, path)
+    let last: Option<str> = .None
+    for answer in answers {
+        let text = answer.content.clone() ?? ""
+        if last.is_none() || state.has_evidence(text) || !state.has_evidence(last.clone() ?? "") { last = .Some(text) }
+    }
+    last
+}
+
+/// The report of the thread of `agy` that T3 Code opened for the Assignment `id`, which started at `started_at`. It serves
+/// a thread that saved none, as its account has no HolyAgent plugin or an older one.
+pub fn thread_report(id: str, started_at: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } fails { Unclear } {
+    let started = std.time.parse_rfc3339(started_at) catch { std.Malformed { .. } => fail Unclear {} }
+    // `agy` may write its times in whole seconds.
+    let since = started.ns / 1_000_000_000 * 1_000_000_000
+    for account in route.agy_accounts() {
+        let brain = std.path.join(account, "antigravity-acp/brain")
+        for conversation in listed(brain) {
+            let path = std.path.join(brain, "${conversation.name}/.system_generated/logs/transcript.jsonl")
+            if report_in(path, id, since)? is .Some(report) { return .Some(exact(report)?) }
+        }
+    }
+    .None
+}

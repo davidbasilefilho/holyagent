@@ -1,0 +1,121 @@
+/// A failure as an agent reads it.
+namespace core
+
+/// `code` is the exit code of a command that ends with it: 2 for a wrong request, 3 for a refusal, 4 for the rest.
+@derive(Eq, Show, std.Json)
+pub struct Failure { pub tag: str, pub message: str, pub hint: str, pub code: u8 }
+
+priv const MATERIAL: str = "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes."
+
+/// What to do about a refusal that the records gave.
+priv fn hint_of(refused: state.Refused, host: route.AgentHost) -> str needs { std.sys.Env } {
+    match refused {
+        .UnknownRecord { .. } => "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`."
+        .InvalidDraft(_) => "Check the typed flags in the command's --help. Unknown fields are refused."
+        .InvalidPath { .. } => "Use relative portable paths such as pkg/runtime/src."
+        .MissingOwnership { .. } => "Give a writing role task an ownershipPaths entry or operationalResources entry."
+        .PersonalFact { .. } => "Nothing was written. Change that text and run the command again; what only this machine needs to know goes into `holyagent-cli note add`."
+        .StaleRevision { .. } => "Reread with `holyagent-cli intent show` and reassess the work at the live revision. Finished work that still holds is accepted with `holyagent-cli assignment accept <id> --carry-forward --rationale <why it holds>`, after a close without `--accept`. Work that has not started is closed with `holyagent-cli assignment close <id> --outcome stopped` and created again."
+        .IntentClosed { .. } => "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent."
+        .IntentHasOpenWork { .. } => "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones."
+        .InvalidTransition { .. } => "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it."
+        .DirectStartRefused { .. } => "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing."
+        .OwnershipConflict { .. } => "Wait for the Running writer to close, or narrow the ownership paths."
+        .DependencyNotAccepted { .. } => "Close and accept the dependency first (`holyagent-cli assignment accept <id>`), then dispatch."
+        .OverBudget { .. } => "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it."
+        .InsufficientAcceptance { id, .. } => {
+            let again = if host.has_workflows() { " For a workflow agent, draft a follow-up with followUpOf." } else { "" }
+            "Nothing was recorded. Get the missing support for the report, then run `holyagent-cli assignment close $id --outcome success --report-file <path> --accept <rationale>` with the corrected report. For a succeeded, unaccepted Assignment, run `holyagent-cli assignment accept $id --rationale <text> --report-file <path>`.$again"
+        }
+        .SpecialistMismatch { .. } => "Record the agent that was actually launched, or dispatch again."
+        .SpecialistNotRecorded { .. } => "Run `holyagent-cli assignment record <id> --agent <agentId>` first, or close with another outcome."
+        .CriterionLocked { .. } | .CriteriaChangeNotMaterial => MATERIAL.clone()
+        .AdditionWithoutWhy { .. } => "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm)."
+        .UnknownCriterion { .. } => "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none."
+        .BaselineAlreadyRecorded { .. } => "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one."
+        .NoGoalCriteria { .. } => "Give the Intent goal criteria first, with `holyagent-cli intent update --criterion <text> --material`."
+        .ShipRequired { .. } => "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json."
+        .NoActiveIntent { .. } => "Pick one with `holyagent-cli intent use <id>`, or start one with `holyagent-cli intent create`."
+        .NoReopenTarget => "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids."
+        .UnknownHillclimb { .. } => "List the saved hillclimbs with `holyagent-cli hillclimb list`."
+        .HillclimbPending { .. } => "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <what they answered>`."
+        .SkillKept { .. } => "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again."
+    }
+}
+
+/// The name every version gives a refusal.
+priv fn tag_of(refused: state.Refused) -> str {
+    match refused {
+        .UnknownRecord { .. } => "UnknownRecord"
+        .InvalidDraft(_) => "InvalidDraft"
+        .InvalidPath { .. } => "InvalidPath"
+        .MissingOwnership { .. } => "MissingOwnership"
+        .PersonalFact { .. } => "PersonalFact"
+        .StaleRevision { .. } => "StaleRevision"
+        .IntentClosed { .. } => "IntentClosed"
+        .IntentHasOpenWork { .. } => "IntentHasOpenWork"
+        .InvalidTransition { .. } => "InvalidTransition"
+        .DirectStartRefused { .. } => "DirectStartRefused"
+        .OwnershipConflict { .. } => "OwnershipConflict"
+        .DependencyNotAccepted { .. } => "DependencyNotAccepted"
+        .OverBudget { .. } => "OverBudget"
+        .InsufficientAcceptance { .. } => "InsufficientAcceptance"
+        .SpecialistMismatch { .. } => "SpecialistMismatch"
+        .SpecialistNotRecorded { .. } => "SpecialistNotRecorded"
+        .CriterionLocked { .. } => "CriterionLocked"
+        .CriteriaChangeNotMaterial => "CriteriaChangeNotMaterial"
+        .AdditionWithoutWhy { .. } => "AdditionWithoutWhy"
+        .UnknownCriterion { .. } => "UnknownCriterion"
+        .BaselineAlreadyRecorded { .. } => "BaselineAlreadyRecorded"
+        .NoGoalCriteria { .. } => "NoGoalCriteria"
+        .ShipRequired { .. } => "ShipRequired"
+        .NoActiveIntent { .. } => "NoActiveIntent"
+        .NoReopenTarget => "NoReopenTarget"
+        .UnknownHillclimb { .. } => "UnknownHillclimb"
+        .HillclimbPending { .. } => "HillclimbPending"
+        .SkillKept { .. } => "HillclimbSkillRefused"
+    }
+}
+
+priv fn is_wrong_request(refused: state.Refused) -> bool {
+    refused is .UnknownRecord { .. } | .InvalidDraft(_) | .InvalidPath { .. } | .MissingOwnership { .. } | .PersonalFact { .. } | .UnknownCriterion { .. }
+        | .AdditionWithoutWhy { .. } | .ShipRequired { .. } | .NoActiveIntent { .. } | .NoReopenTarget | .UnknownHillclimb { .. }
+}
+
+/// A change that the rules of the records refuse. Nothing was written.
+pub fn Failure.from_refusal(refused: state.Refused, host: route.AgentHost) -> Failure needs { std.sys.Env } {
+    Failure { tag: tag_of(refused), message: refused.message(), hint: hint_of(refused, host), code: if is_wrong_request(refused) { 2 } else { 3 } }
+}
+
+/// Somebody else changes the records.
+pub fn Failure.from_lock(locked: state.Locked) -> Failure {
+    Failure { tag: "StateLocked", message: locked.message(), hint: "Another process holds the state lock; retry in a moment.", code: 4 }
+}
+
+/// Files or git did not do their part, which may have left something half done.
+pub fn Failure.from_state(path: str, reason: str) -> Failure {
+    Failure {
+        tag: "StateIo", message: "State I/O failed for $path: $reason", code: 4
+        hint: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry."
+    }
+}
+
+/// A choice of where the records are that cannot be taken. Nothing was changed.
+pub fn Failure.from_choice(it: state.ModeRefused) -> Failure {
+    let (tag, hint) = match it {
+        .Rule(_) => ("StateModeRefused", "Nothing was moved or changed. Settle what the message names, then run the command again. A user-wide write needs an origin; without one, add --scope clone.")
+        .ReadOnly { .. } => ("StateConfigReadOnly", "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.")
+    }
+    Failure { tag: tag.clone(), message: it.message(), hint: hint.clone(), code: 3 }
+}
+
+pub fn Failure.from_sync(it: state.NotSynced) -> Failure {
+    Failure {
+        tag: "StateSyncRefused", message: it.message(), code: 3
+        hint: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again."
+    }
+}
+
+pub fn Failure.from_vcs(it: vcs.Error) -> Failure {
+    Failure { tag: it.tag(), message: it.message(), hint: it.hint(), code: it.exit_code() }
+}

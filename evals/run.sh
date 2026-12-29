@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the root eval suite against the Claude plugin built at
-# packages/integrations/claude/dist/holyagent (run `mise run build` first).
+# pkg/integrations/claude/dist/holyagent (run `mise run build` first).
 #
 #   evals/run.sh [<checkout>] [claude plugin eval options...]
 #

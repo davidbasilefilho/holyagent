@@ -1,5 +1,7 @@
 node_modules/
 *.tsbuildinfo
+# The program that `mise run build:blood` writes.
+/dist/
 # HolyAgent state lives on the holyagent/state branch; only the project settings are tracked here.
 /.holyagent/*
 !/.holyagent/config.json

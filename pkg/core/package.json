@@ -1,0 +1,30 @@
+{
+  "name": "@holyagent/core",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Portable HolyAgent domain and application operations.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./domain/*": "./src/domain/*",
+    "./lease/*": "./src/lease/*",
+    "./state/*": "./src/state/*",
+    "./config/*": "./src/config/*",
+    "./council/*": "./src/council/*",
+    "./pi/*": "./src/pi/*",
+    "./api/*": "./src/api/*",
+    "./routing/*": "./src/routing/*",
+    "./pricing/*": "./src/pricing/*",
+    "./setup/*": "./src/setup/*",
+    "./usage/*": "./src/usage/*",
+    "./vcs/*": "./src/vcs/*",
+    "./platform/*": "./src/platform/*",
+    "./ports/*": "./src/ports/*"
+  },
+  "dependencies": {
+    "@toon-format/toon": "^4.0.0",
+    "effect": "^4.0.0",
+    "smol-toml": "^1.0.0"
+  }
+}

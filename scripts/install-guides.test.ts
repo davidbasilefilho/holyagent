@@ -13,7 +13,7 @@ const guides = {
 const section = (markdown: string, heading: string) =>
   markdown.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? ""
 const agentCliDoc = "docs/guide/agent-cli-output.md"
-const codexReadme = "packages/integrations/codex/README.md"
+const codexReadme = "pkg/integrations/codex/README.md"
 
 const anchor = (heading: string) =>
   heading

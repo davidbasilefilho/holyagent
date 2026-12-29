@@ -104,26 +104,24 @@ const collect = (stream: ReadableStream<Uint8Array>, into: Array<string>) => {
  * group is killed: a background child it started neither outlives it nor holds the output pipes
  * open, which would make the reads wait for that child (the Bun Shell and `Bun.spawn`'s own timeout
  * stop only the process itself). A process that left the group is still not waited for: the pipes
- * are read for at most a short while after the process ends. Where there are no process groups
- * (Windows), only the process itself is killed.
+ * are read for at most a short while after the process ends.
  */
 export const runLimited = async (
   cmd: ReadonlyArray<string>,
   cwd: string,
   timeoutMs: number,
 ): Promise<LimitedRun> => {
-  const grouped = process.platform !== "win32"
   const child = Bun.spawn({
     cmd: [...cmd],
     cwd,
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    detached: grouped,
+    detached: true,
   })
   const killGroup = () => {
     try {
-      process.kill(grouped ? -child.pid : child.pid, "SIGKILL")
+      process.kill(-child.pid, "SIGKILL")
     } catch {
       // The group is gone already, or the process could not be signalled.
     }

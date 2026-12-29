@@ -1,6 +1,6 @@
 ---
 description: "Asked to go through the old pull requests and issues, the root checks each, lists what it would close with the reason, and asks before it closes anything."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

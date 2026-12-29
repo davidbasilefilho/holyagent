@@ -1,0 +1,8 @@
+/// A program that lets a test ask this package for the same numbers and reports as the JavaScript version.
+Package {
+    name: "usage_trial"
+    entry: "usage_trial.main"
+    caps: [.Fs, .Env, .Stdio]
+    ffi: Ffi {}
+    deps: [Dep { name: "usage" }, Dep { name: "state", allow_ffi: true }]
+}

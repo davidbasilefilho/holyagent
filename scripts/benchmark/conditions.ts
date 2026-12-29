@@ -1,8 +1,8 @@
 import { realpathSync } from "node:fs"
 import { dirname } from "node:path"
 
-import { applyDefaults, type JsonObject } from "../../packages/core/src/setup/json-file.ts"
-import { PLUGIN_ID, userSettingsDefaults } from "../../packages/core/src/setup/settings.ts"
+import { applyDefaults, type JsonObject } from "../../pkg/core/src/setup/json-file.ts"
+import { PLUGIN_ID, userSettingsDefaults } from "../../pkg/core/src/setup/settings.ts"
 import type { Condition, Loaded } from "./schema.ts"
 import { loadsHolyAgent } from "./schema.ts"
 

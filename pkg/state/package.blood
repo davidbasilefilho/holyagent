@@ -1,0 +1,6 @@
+/// The records of a project's work, and where they live.
+Package {
+    name: "state"
+    caps: []
+    test_caps: [.Fs, .Clock]
+}

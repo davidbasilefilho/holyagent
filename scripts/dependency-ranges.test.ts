@@ -96,7 +96,7 @@ const peerNarrows = (specifier: string, requirements: ReadonlyArray<string>): bo
  * every release. The results site builds its Worker with it as a development dependency.
  */
 const nitroPrerelease = (file: string, field: string, name: string, range: string): boolean =>
-  file === "packages/designbench-app/package.json" &&
+  file === "apps/designbench-app/package.json" &&
   field === "devDependencies" &&
   name === "nitro" &&
   /^\^3\.0\.\d+-rc(?:\.\d+)?$/.test(range)
@@ -210,14 +210,14 @@ describe("the rule", () => {
     const nitro = "^3.0.261211-rc"
     expect(Bun.semver.satisfies("3.0.261211-rc", nitro)).toBe(true)
     expect(Bun.semver.satisfies("3.0.261211-rc", "^3.0.0-rc")).toBe(false)
-    const site = "packages/designbench-app/package.json"
+    const site = "apps/designbench-app/package.json"
     expect(problems(site, { devDependencies: { nitro } }, workspaces)).toEqual([])
     expect(problems(site, { dependencies: { nitro } }, workspaces)).toHaveLength(1)
     expect(
       problems(site, { devDependencies: { nitro: "3.0.261211-rc" } }, workspaces),
     ).toHaveLength(1)
     expect(
-      problems("packages/core/package.json", { devDependencies: { nitro } }, workspaces),
+      problems("pkg/core/package.json", { devDependencies: { nitro } }, workspaces),
     ).toHaveLength(1)
     expect(problems(site, { devDependencies: { other: nitro } }, workspaces)).toHaveLength(1)
   })
@@ -276,14 +276,14 @@ describe("mise.toml", () => {
     const tools = parseMiseTools(await Bun.file(join(repository, "mise.toml")).text())
     // A channel such as `lts` is not a version; every tool that is one is a prefix at a line boundary.
     const versioned = tools.filter(({ version }) => /^\d/.test(version))
-    expect(versioned.map(({ name }) => name)).toEqual(["bun", "hk", "arbitre"])
+    expect(versioned.map(({ name }) => name)).toEqual(["bun", "hk", "arbitre", "blood"])
     expect(versioned.filter(({ version }) => !isMiseVersion(version))).toEqual([])
   })
 })
 
 describe("mise.lock", () => {
-  // The runners of the validation workflow: ubuntu-latest, macos-latest and windows-latest.
-  const CI_PLATFORMS = ["linux-x64", "macos-arm64", "windows-x64"]
+  // The runners of the validation workflow: ubuntu-latest and macos-latest (Apple silicon).
+  const CI_PLATFORMS = ["linux-x64", "macos-arm64"]
   const read = async (file: string) => Bun.TOML.parse(await Bun.file(join(repository, file)).text())
 
   test("is enabled for exactly the platforms CI runs on, so no machine adds its own", async () => {

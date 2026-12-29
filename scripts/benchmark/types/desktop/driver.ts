@@ -225,14 +225,13 @@ const play = async (app: ElectronApplication, page: Page): Promise<Array<StepRes
 
 /**
  * Kills Electron's whole process group (Playwright starts it in one of its own), so its renderer,
- * GPU and helper processes go with the main process. Where there are no groups (Windows), only the
- * main process is killed.
+ * GPU and helper processes go with the main process.
  */
 const killApp = (app: ElectronApplication) => {
   const { pid } = app.process()
   try {
     if (pid === undefined) app.process().kill("SIGKILL")
-    else process.kill(process.platform === "win32" ? pid : -pid, "SIGKILL")
+    else process.kill(-pid, "SIGKILL")
   } catch {
     // The app is gone already.
   }

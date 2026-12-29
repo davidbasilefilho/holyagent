@@ -1,0 +1,126 @@
+/// The ids and the readable names of new records.
+namespace state
+
+/// What letters with accents and other forms of ASCII letters are in a slug, by what they become. A test compares it
+/// with the Unicode rules that the TypeScript version applies.
+priv const FOLDED: [(str, str); 53] = [
+    ("-n", "ŉ"),
+    ("0", "⁰₀"),
+    ("1", "¹₁"),
+    ("1-2", "½"),
+    ("1-4", "¼"),
+    ("2", "²₂"),
+    ("3", "³₃"),
+    ("3-4", "¾"),
+    ("4", "⁴₄"),
+    ("5", "⁵₅"),
+    ("6", "⁶₆"),
+    ("7", "⁷₇"),
+    ("8", "⁸₈"),
+    ("9", "⁹₉"),
+    ("a", "ªÀÁÂÃÄÅàáâãäåĀāĂăĄąǍǎǞǟǠǡǺǻȀȁȂȃȦȧḀḁẠạẢảẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặₐ"),
+    ("a-", "ẚ"),
+    ("b", "ḂḃḄḅḆḇ"),
+    ("c", "ÇçĆćĈĉĊċČčḈḉ"),
+    ("d", "ĎďḊḋḌḍḎḏḐḑḒḓ"),
+    ("dz", "ǄǅǆǱǲǳ"),
+    ("e", "ÈÉÊËèéêëĒēĔĕĖėĘęĚěȄȅȆȇȨȩḔḕḖḗḘḙḚḛḜḝẸẹẺẻẼẽẾếỀềỂểỄễỆệₑ"),
+    ("f", "Ḟḟ"),
+    ("ff", "ﬀ"),
+    ("ffi", "ﬃ"),
+    ("ffl", "ﬄ"),
+    ("fi", "ﬁ"),
+    ("fl", "ﬂ"),
+    ("g", "ĜĝĞğĠġĢģǦǧǴǵḠḡ"),
+    ("h", "ĤĥȞȟḢḣḤḥḦḧḨḩḪḫẖₕ"),
+    ("i", "ÌÍÎÏìíîïĨĩĪīĬĭĮįİǏǐȈȉȊȋḬḭḮḯỈỉỊịⁱ"),
+    ("ij", "Ĳĳ"),
+    ("j", "Ĵĵǰ"),
+    ("k", "ĶķǨǩḰḱḲḳḴḵₖ"),
+    ("l", "ĹĺĻļĽľḶḷḸḹḺḻḼḽₗ"),
+    ("l-", "Ŀŀ"),
+    ("lj", "Ǉǈǉ"),
+    ("m", "ḾḿṀṁṂṃₘ"),
+    ("n", "ÑñŃńŅņŇňǸǹṄṅṆṇṈṉṊṋⁿₙ"),
+    ("nj", "Ǌǋǌ"),
+    ("no", "№"),
+    ("o", "ºÒÓÔÕÖòóôõöŌōŎŏŐőƠơǑǒǪǫǬǭȌȍȎȏȪȫȬȭȮȯȰȱṌṍṎṏṐṑṒṓỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợₒ"),
+    ("p", "ṔṕṖṗₚ"),
+    ("r", "ŔŕŖŗŘřȐȑȒȓṘṙṚṛṜṝṞṟ"),
+    ("s", "ŚśŜŝŞşŠšſȘșṠṡṢṣṤṥṦṧṨṩẛₛ"),
+    ("st", "ﬅﬆ"),
+    ("t", "ŢţŤťȚțṪṫṬṭṮṯṰṱẗₜ"),
+    ("tm", "™"),
+    ("u", "ÙÚÛÜùúûüŨũŪūŬŭŮůŰűŲųƯưǓǔǕǖǗǘǙǚǛǜȔȕȖȗṲṳṴṵṶṷṸṹṺṻỤụỦủỨứỪừỬửỮữỰự"),
+    ("v", "ṼṽṾṿ"),
+    ("w", "ŴŵẀẁẂẃẄẅẆẇẈẉẘ"),
+    ("x", "ẊẋẌẍₓ"),
+    ("y", "ÝýÿŶŷŸȲȳẎẏẙỲỳỴỵỶỷỸỹ"),
+    ("z", "ŹźŻżŽžẐẑẒẓẔẕ"),
+]
+
+/// Whether `c` is a mark on the character before it.
+priv fn is_mark(c: std.text.Char) -> bool { (c >= 0x300 && c <= 0x36F) || (c >= 0x20D0 && c <= 0x20F0) || (c >= 0xFE00 && c <= 0xFE0F) }
+
+/// The lower-case ASCII letters and digits of a character, with other characters as hyphens.
+priv fn folded(c: std.text.Char) -> str {
+    let text = ""
+    text.push_scalar(c)
+    if c < 128 { return if is_lower_or_digit(std.text.ascii_lower(text.byte(0))) { std.text.lower(text) } else { "-" } }
+    for (to, from) in FOLDED {
+        if from.contains(text) { return to.clone() }
+    }
+    "-"
+}
+
+/// How much of an objective its slug is made of, in UTF-16 units.
+priv const SLUG_READS: u64 = 512
+priv const SLUG_LENGTH: u64 = 40
+
+/// The readable part of the name of a record: words of its objective, up to 40 characters. A letter that stands for an
+/// ASCII one outside the Latin blocks, such as a mathematical letter, counts as a space.
+priv fn slug_of(objective: str) -> str {
+    let plain = ""
+    let units: u64 = 0
+    for c in objective.chars() {
+        units += if c > 0xFFFF { 2 } else { 1 }
+        if units > SLUG_READS { break }
+        if !is_mark(c) { plain.push(folded(c)) }
+    }
+    let slug = ""
+    for word in plain.split("-") {
+        if word.is_empty() { continue }
+        if slug.is_empty() && word.len() > SLUG_LENGTH { return word[..SLUG_LENGTH].clone() }
+        if !slug.is_empty() && slug.len() + 1 + word.len() > SLUG_LENGTH { break }
+        if !slug.is_empty() { slug.push("-") }
+        slug.push(word)
+    }
+    slug
+}
+
+priv const DIGITS: str = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+/// A new id of a kind of record: the time in 9 digits of base 36, so the order of ids is that of their making, and 4
+/// random ones.
+priv fn new_id(kind: str) -> str needs { std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    let time = ""
+    let rest = now_ms().to_u64()
+    for _ in 0..9 {
+        time = "${DIGITS[rest % 36..rest % 36 + 1]}$time"
+        rest = rest / 36
+    }
+    let end = ""
+    for _ in 0..4 {
+        let digit = try { std.rand.below(36)? } catch { std.os.Errno { code } => fail std.sys.io_of(code, "random bytes") }
+        end.push(DIGITS[digit..digit + 1])
+    }
+    "$kind-$time-$end"
+}
+
+/// A moment as every record has it: `2026-01-02T03:04:05.000Z`.
+pub fn moment_text(at: std.time.Timestamp) -> str {
+    let ms = "${1000 + at.ns / 1_000_000 % 1000}"
+    "${std.time.format_civil(std.time.at_offset(at, 0), "%Y-%m-%dT%H:%M:%S")}.${ms[1..]}Z"
+}
+
+priv fn now_text() -> str needs { std.sys.Clock } { moment_text(std.sys.Clock.wall()) }

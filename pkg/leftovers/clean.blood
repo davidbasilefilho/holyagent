@@ -1,0 +1,73 @@
+/// The daily run. `folder` below is where it keeps its records: `last-run`, `log.jsonl`, and a folder for each place.
+namespace leftovers
+
+priv const DAY_NS: i64 = 86_400_000_000_000
+
+/// After so long without a run the clock may be wrong, and what was just made would look old.
+priv const LONG_NS: i64 = 2_592_000_000_000_000
+
+/// At this size the log starts again, and the one before it is kept.
+priv const LOG_BYTES: u64 = 1_048_576
+
+@derive(std.Json)
+priv struct Removal { at: str, what: str, path: str, bytes: u64 }
+
+/// Adds something that was removed to the log.
+priv fn write_down(place: str, item: Item) -> () needs { std.sys.Fs, std.sys.Clock } {
+    let log = std.path.join(std.path.parent(place) ?? return, "log.jsonl")
+    let line = std.json.encode(Removal { at: std.time.format_rfc3339(std.sys.Clock.wall()), what: if item.own.is_empty() { "dependencies" } else { "work tree" }, path: item.path.clone(), bytes: item.extent.bytes })
+    if (try std.sys.Fs.lstat(log)).ok() is .Some(now) && now.len > LOG_BYTES { let _ = (try std.sys.Fs.rename(log, "$log.old")).ok() }
+    let fd = std.sys.Fs.open(log, .Append) catch { std.sys.IoError { .. } => return }
+    defer std.sys.Fs.close_quiet(move fd)
+    let _ = (try std.sys.Fs.write_all(fd, "$line\n")).ok()
+}
+
+/// How long ago the last run began, by the clock, or less than nothing when nobody knows.
+priv fn since_last(folder: str) -> i64 needs { std.sys.Fs, std.sys.Clock } {
+    let last = (try std.sys.Fs.lstat(std.path.join(folder, "last-run"))).ok() ?? return -1
+    std.sys.Clock.wall().ns - last.modified.ns
+}
+
+/// The file that is there while a run works, and stays after one that was stopped.
+priv fn mark_in(folder: str) -> str { std.path.join(folder, "started") }
+
+/// Whether the last run did not begin in the day before now, or was stopped. Looks at two files.
+pub fn is_due(folder: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    let since = since_last(folder)
+    since < 0 || since >= DAY_NS || kind_at(mark_in(folder)).is_some()
+}
+
+/// Removes what sessions left, once a day however many ask for it. `scratch` is the folder with the scratch folders of
+/// Claude Code and `transcripts` the one with its transcripts; both are empty when the host did not say.
+pub fn clean_daily(
+    folder: str, scratch: str, transcripts: str,
+) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(folder)?
+    // The system gives the lock back when this process ends in any way.
+    let .Some(lock) = std.sys.Fs.try_lock_path(std.path.join(folder, "lock"))? else { return }
+    defer std.sys.Fs.Lock.release(move lock)
+    if !is_due(folder) { return }
+    std.sys.Fs.write_atomic(mark_in(folder), "")?
+    // What another place began is ended here too, as a container may never come back with the same processes.
+    let here = (try place_of(folder)).ok() ?? ""
+    for entry in entries_of(folder)? {
+        let place = std.path.join(folder, entry.name)
+        if entry.kind == .Dir { end_started(place, here == place) }
+    }
+    let since = since_last(folder)
+    if since < 0 || since >= DAY_NS {
+        std.sys.Fs.write_atomic(std.path.join(folder, "last-run"), "")?
+        // Without a last run that makes sense this one only starts the count.
+        if since >= 0 && since <= LONG_NS { clean_all(folder, scratch, transcripts)? }
+    }
+    std.sys.Fs.remove(mark_in(folder))?
+}
+
+priv fn clean_all(
+    folder: str, scratch: str, transcripts: str,
+) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let place = place_of(folder) catch { Unknown {} => return }
+    clean_trees(place)
+    // A link in the place of the folder could lead anywhere.
+    if is_folder(scratch) { clean_scratch(place, std.sys.Fs.resolve(scratch)?, transcripts)? }
+}

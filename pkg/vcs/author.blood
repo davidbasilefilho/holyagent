@@ -1,0 +1,67 @@
+/// Who a commit is by.
+namespace vcs
+
+@derive(Eq, Show)
+pub struct Author { pub name: str, pub email: str }
+
+priv const AUTHOR_HINT: str = "Usage: holyagent vcs identity --name <name> --email <email>"
+
+priv fn is_plain(text: str) -> bool { !text.contains("<") && !text.contains(">") && !has_control(text) }
+
+/// Whether `text` is one `@` with something on both sides and no space.
+priv fn is_address(text: str) -> bool {
+    let sides = text.split("@")
+    sides.len() == 2 && !sides[0].is_empty() && !sides[1].is_empty() && is_plain(text) && !letters_of(text).any({ c => is_space(c) })
+}
+
+/// Sets the author of the commits of this clone, in its own Git settings and no file of the project. The committer stays.
+/// It is for a cloud session of Claude Code; the caller refuses every other host.
+pub fn set_author(root: str, name: str, email: str) -> Author needs { std.sys.Process, std.sys.Env } fails { Error } {
+    let author = Author { name: trimmed(name), email: trimmed(email) }
+    if author.name.is_empty() || !is_plain(author.name) {
+        fail .Usage { message: "--name needs the user's name, without angle brackets or control characters", hint: AUTHOR_HINT.clone() }
+    }
+    if !is_address(author.email) {
+        fail .Usage { message: "--email needs an email address such as 1234+login@users.noreply.github.com", hint: AUTHOR_HINT.clone() }
+    }
+    if is_agent(author.name, author.email) {
+        fail .Usage { message: "${author.name} <${author.email}> is the agent's own identity, not the user's", hint: AUTHOR_HINT.clone() }
+    }
+    git(root, ["config", "--local", "author.name", author.name.clone()])?
+    git(root, ["config", "--local", "author.email", author.email.clone()])?
+    author
+}
+
+/// The name and the address in `Name <address> 1700000000 +0000`, as `git var` gives them.
+priv fn author_in(line: str) -> Option<Author> {
+    let words = line.split(" ")
+    if words.len() < 4 { return .None }
+    let zone = words[words.len() - 1].clone()
+    let seconds = words[words.len() - 2].clone()
+    let is_time = (zone.starts_with("+") || zone.starts_with("-")) && zone.len() == 5 && is_digits(zone[1..]) && is_digits(seconds)
+    let who = std.text.join(words.slice(0, words.len() - 2), " ")
+    let open = who.find(" <") ?? return .None
+    let address = who[open + 2..].clone()
+    if !is_time || !address.ends_with(">") { return .None }
+    let email = address[..address.len() - 1].clone()
+    if !is_plain(email) { return .None }
+    .Some(Author { name: who[..open].clone(), email })
+}
+
+priv fn is_digits(text: str) -> bool { !text.is_empty() && !std.bytes.of_str(text).any({ c => !std.text.is_ascii_digit(c) }) }
+
+/// Refuses to commit as an agent. In a cloud session the committer is the platform's and only the author counts, which
+/// Git finds in the environment or its settings.
+priv fn check_identity(root: str, is_cloud: bool) -> () needs { std.sys.Process, std.sys.Env } fails { Error } {
+    if is_cloud {
+        let .Some(line) = answer(root, ["var", "GIT_AUTHOR_IDENT"]) else { fail .CloudAuthor("(none set)") }
+        let .Some(author) = author_in(line) else { fail .CloudAuthor("(none set)") }
+        if author.name.is_empty() || author.email.is_empty() || is_agent(author.name, author.email) {
+            fail .CloudAuthor("${author.name} <${author.email}>")
+        }
+        return
+    }
+    let name = answer(root, ["config", "user.name"]) ?? ""
+    let email = answer(root, ["config", "user.email"]) ?? ""
+    if is_agent(name, email) { fail .AgentIdentity("$name <$email>") }
+}

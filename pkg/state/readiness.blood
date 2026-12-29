@@ -1,0 +1,92 @@
+/// When the work of an Assignment can start.
+namespace state
+
+/// Where an Assignment is worked on: a work tree by its key, and by its folder when that is known.
+struct Tree { key: str, root: Option<str> }
+
+priv fn tree_key(folder: str) -> str { sha1_start(folder, 16) }
+
+/// The work tree a Running Assignment was given out from. The key is before the first `@`.
+priv fn tree_of(value: str) -> Tree {
+    match try value.find("@") {
+        .Ok(at) => Tree { key: value[..at].clone(), root: .Some(value[at + 1..].clone()) }
+        .Err(_) => Tree { key: value.clone(), root: .None }
+    }
+}
+
+priv fn without_slash(path: str) -> str {
+    let end = path.len()
+    while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
+    path[..end].clone()
+}
+
+/// Whether two paths are one or one is in the other, in any case, as file systems differ in that.
+priv fn is_overlap(a: str, b: str) -> bool {
+    let left = std.text.lower(a)
+    let right = std.text.lower(b)
+    left == "." || right == "." || left == right || left.starts_with("$right/") || right.starts_with("$left/")
+}
+
+/// The first of `targets`, which are absolute, that overlaps one of `others`.
+priv fn overlapping(targets: Vec<str>, others: Vec<str>) -> Option<str> {
+    targets.find { target => others.any { other => is_overlap(without_slash(target), without_slash(other)) } }
+}
+
+/// The first of `targets` that overlaps one of `paths` in the folder `root`. Without the folder nobody can tell, so
+/// the first counts as one that does.
+priv fn against(targets: Vec<str>, paths: Vec<str>, root: Option<str>) -> Option<str> {
+    if targets.is_empty() || paths.is_empty() { return .None }
+    let .Some(top) = root else { return .Some(targets[0].clone()) }
+    overlapping(targets, [if path == "." { top.clone() } else { "${without_slash(top)}/$path" } for path in paths])
+}
+
+priv fn targets_of(row: Assignment) -> Vec<str> {
+    if row.operational_resources is .Some(resources) { [resource.target.clone() for resource in resources] } else { [] }
+}
+
+/// The path that a new writer in the folder `root` and a Running one would both change. Two work trees have their own
+/// files, so ownership counts within one; what is outside the repository counts everywhere.
+priv fn collision(row: Assignment, running: Assignment, root: str) -> Option<str> {
+    let there = if running.specialist is .Some(who) && who.work_tree is .Some(value) { Option.Some(tree_of(value)) } else { Option<Tree>.None }
+    let is_same_tree = there is .None || (there is .Some(tree) && tree.key == tree_key(root))
+    let theirs = targets_of(running)
+    let shared = overlapping(targets_of(row), theirs)
+    if shared.is_some() { return shared }
+    if is_same_tree {
+        let owned = row.ownership_paths.find { path => running.ownership_paths.any { other => is_overlap(path, other) } }
+        if owned.is_some() { return owned }
+    }
+    let known = if there is .Some(tree) { tree.root.clone() } else { Option<str>.None }
+    let their_root = if known.is_some() { known } else if is_same_tree { Option.Some(root.clone()) } else { Option<str>.None }
+    either(against(targets_of(row), running.ownership_paths, their_root), against(theirs, row.ownership_paths, .Some(root.clone())))
+}
+
+/// Refuses to start `row` in the work tree `root` unless it is Ready at the revision of its open Intent, everything it
+/// depends on is accepted there, and no Running writer has its paths.
+fn Project.check_start(project: Project, row: Assignment, root: str) -> () fails { Refused } {
+    if row.state != .Ready { fail Refused.InvalidTransition { id: row.id.clone(), state: word_of(row.state), action: "dispatch" } }
+    let intent = project.intent(row.intent_id)?
+    require_open(intent)?
+    if intent.revision != row.intent_revision { fail Refused.StaleRevision { given: row.intent_revision, live: intent.revision } }
+    if row.role_task.is_writer() && row.ownership_paths.is_empty() && targets_of(row).is_empty() {
+        fail Refused.MissingOwnership { role_task: word_of(row.role_task) }
+    }
+    for id in row.dependencies {
+        let needed = project.assignment(id)?
+        let reason = if needed.state != .Succeeded { "is ${word_of(needed.state)}, not Succeeded" } else {
+            match needed.acceptance {
+                .None => "is not accepted"
+                .Some(it) if it.revision != row.intent_revision => "was accepted at revision ${it.revision}, not ${row.intent_revision}"
+                .Some(_) => ""
+            }
+        }
+        if !reason.is_empty() { fail Refused.DependencyNotAccepted { id: row.id.clone(), dependency: id.clone(), reason } }
+    }
+    if !row.role_task.is_writer() { return }
+    for running in project.assignments {
+        if running.state != .Running || !running.role_task.is_writer() { continue }
+        if collision(row, running, root) is .Some(path) {
+            fail Refused.OwnershipConflict { id: row.id.clone(), running_id: running.id.clone(), path }
+        }
+    }
+}

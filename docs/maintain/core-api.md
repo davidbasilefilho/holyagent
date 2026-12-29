@@ -1,6 +1,6 @@
 # The shared core (`@holyagent/core`)
 
-`@holyagent/core` is the private workspace package shared by every HolyAgent integration. It runs on both Bun and Node.js, never spawns `holyagent-cli`, and exposes Effect operations taking `(context, input)` and returning typed values or tagged errors.
+`@holyagent/core` is the private workspace package shared by every HolyAgent integration. It runs on both Bun and Node.js, never spawns `holyagent-cli`, and exposes Effect operations taking `(context, input)` and returning typed values or tagged errors. `pkg/core/blood` holds the same operations for [the program in Blood](aot-builds.md); a request it does not know comes back to this package, so a change to behavior goes into both.
 
 ```ts
 const context =

@@ -8,7 +8,7 @@ holyagent-cli hillclimb list                          # list saved hillclimbs an
 holyagent-cli hillclimb start faster-build            # start a new run and create its Intent
 ```
 
-This repository ships two examples: [`benchmark/hillclimb.md`](../../benchmark/hillclimb.md) for the frontend [benchmark](../maintain/benchmark.md) and [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md) for instruction [ablation](../maintain/ablation.md).
+This repository ships four examples: [`benchmark/hillclimb.md`](../../benchmark/hillclimb.md) for the frontend [benchmark](../maintain/benchmark.md), [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md) for instruction [ablation](../maintain/ablation.md), and [`benchmark/speed-hillclimb.md`](../../benchmark/speed-hillclimb.md) and [`benchmark/cleanup-hillclimb.md`](../../benchmark/cleanup-hillclimb.md), which run before a stable release.
 
 ## Built-in codebase cleanup and past conversations
 

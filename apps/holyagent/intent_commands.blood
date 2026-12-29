@@ -1,0 +1,247 @@
+/// The commands of `holyagent-cli intent`.
+namespace holyagent
+
+/// What `intent update` changed: the fields that were given and how long each list is now.
+@derive(std.Json)
+priv struct IntentChange {
+    id: str,
+    revision: u64,
+    state: state.IntentState,
+    @std.Json(omit_empty)
+    changed: Vec<str>,
+    requirements: u64,
+    @std.Json(omit_empty)
+    assumptions: Option<u64>,
+    @std.Json(omit_empty)
+    criteria: Option<u64>,
+}
+
+/// An Intent in a list.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct IntentRow {
+    id: str,
+    state: state.IntentState,
+    revision: u64,
+    in_use: bool,
+    objective: str,
+    @std.Json(omit_empty)
+    ship: Option<str>,
+    @std.Json(omit_empty)
+    parked: Option<str>,
+}
+
+@derive(std.Json)
+priv struct IntentRows { intents: Vec<IntentRow> }
+
+/// A criterion as it is typed: `[metric|target|stretch] text`, where everything before the text may be missing.
+priv struct Typed { text: Option<str>, kind: Option<state.Judged>, target: Option<str>, stretch: Option<str> }
+
+priv fn typed(raw: str) -> Typed {
+    let plain = Typed { text: .Some(raw.clone()), kind: .None, target: .None, stretch: .None }
+    if !raw.starts_with("[") { return plain }
+    let close = raw.find("]") ?? return plain
+    let marker = raw[1..close].clone()
+    let parts = marker.split("|")
+    let .Some(kind) = (try named_as<state.Judged>(parts[0])).ok() else { return plain }
+    let rest = raw[close + 1..].clone()
+    let words = state.stripped(rest)
+    Typed {
+        // What follows the text is part of it.
+        text: if words.is_empty() { .None } else { .Some(rest[rest.find(words) ?? 0..].clone()) },
+        kind: .Some(kind),
+        target: if parts.len() > 1 { .Some(state.stripped(parts[1])) } else { .None },
+        stretch: if parts.len() > 2 { .Some(state.stripped(std.text.join(parts.slice(2, parts.len()), "|"))) } else { .None },
+    }
+}
+
+priv fn new_criterion(raw: str, why: Option<state.Why>) -> state.NewCriterion fails { core.NotHere } {
+    let it = typed(raw)
+    state.NewCriterion { text: it.text ?? fail core.NotHere {}, why, kind: it.kind ?? .Check, target: it.target, stretch: it.stretch }
+}
+
+/// `text` up to its last word.
+priv fn without_end(text: str) -> str {
+    let words = state.stripped(text)
+    if words.is_empty() { "" } else { text[..(text.find(words) ?? 0) + words.len()].clone() }
+}
+
+/// A criterion the root adds, which ends with `:checkable` or `:guardrail`.
+priv fn addition(raw: str) -> state.NewCriterion fails { core.NotHere } {
+    let mark = without_end(raw)
+    for why in ["checkable", "guardrail"] {
+        if !mark.ends_with(why) { continue }
+        let head = without_end(mark[..mark.len() - why.len()])
+        if !head.ends_with(":") { continue }
+        return new_criterion(without_end(head[..head.len() - 1]), .Some(named_as<state.Why>(why)?))?
+    }
+    fail core.NotHere {}
+}
+
+/// Other values for a criterion: `c1=[metric|p95 -20%] text`.
+priv fn criterion_edit(raw: str) -> state.CriterionEdit fails { core.NotHere } {
+    let mark = raw.find("=") ?? fail core.NotHere {}
+    let id = raw[..mark].clone()
+    if !id.starts_with("c") { fail core.NotHere {} }
+    let _ = count_in(id[1..])?
+    let it = typed(raw[mark + 1..].clone())
+    let is_unsaid = it.text is .None || (it.text is .Some(text) && state.stripped(text).is_empty())
+    if is_unsaid && it.kind.is_none() { fail core.NotHere {} }
+    state.CriterionEdit { id, text: it.text, kind: it.kind, target: it.target, stretch: it.stretch }
+}
+
+priv fn criteria_in(it: Arguments) -> Vec<state.NewCriterion> fails { core.NotHere } {
+    let all: Vec<state.NewCriterion> = []
+    for raw in it.all("criterion") { all.push(new_criterion(raw, .None)?) }
+    all
+}
+
+priv fn additions_in(it: Arguments) -> Vec<state.NewCriterion> fails { core.NotHere } {
+    let all: Vec<state.NewCriterion> = []
+    for raw in it.all("addition") { all.push(addition(raw)?) }
+    all
+}
+
+priv const GOAL_FLAGS: [str; 4] = ["requirement", "criterion", "addition", "assumption"]
+
+priv fn create_intent(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let it = read_arguments(words, Takes { one: ["objective", "ship"], many: [flag.clone() for flag in GOAL_FLAGS] })?
+    let draft = state.IntentDraft {
+        objective: it.said("objective")?, requirements: it.all("requirement"), ship: it.value("ship"), criteria: criteria_in(it)?,
+        additions: additions_in(it)?, assumptions: it.all("assumption"),
+    }
+    let created = context.create_intent(draft)?
+    let view = intent_view(created.intent)
+    view.notice = created.notice
+    .Printed(toon_of(view))
+}
+
+/// The update that the flags of `intent update` ask for, and the names of the fields they change.
+priv fn intent_update(it: Arguments) -> (state.IntentUpdate, Vec<str>) fails { core.NotHere } {
+    let requirements: Option<Vec<str>> = .None
+    let edit = it.edit("requirement")?
+    let asked = it.all("requirement")
+    if it.has("clear-requirements") {
+        if edit.is_some() { fail core.NotHere {} }
+        requirements = .Some(asked)
+    } else if !asked.is_empty() {
+        // What somebody asked for is added to the list, before the other new items.
+        let whole = edit ?? state.ListEdit<str> { add: [], remove: [], replace: [] }
+        asked.append_cloned(whole.add)
+        edit = .Some(state.ListEdit<str> { add: asked, ..whole })
+    }
+    let edits: Vec<state.CriterionEdit> = []
+    for raw in it.all("edit-criterion") { edits.push(criterion_edit(raw)?) }
+    let clears_ship = it.has("clear-ship")
+    if clears_ship && it.value("ship").is_some() { fail core.NotHere {} }
+    let update = state.IntentUpdate {
+        id: it.first(), objective: it.value("objective"), status: it.value("status"), edit_status: it.edit("status-line")?, ship: it.value("ship"),
+        clears_ship, requirements, edit_requirements: edit, criteria: criteria_in(it)?, additions: additions_in(it)?, edit_criteria: edits,
+        remove_criteria: it.all("remove-criterion"), assumptions: it.all("assumption"), edit_assumptions: it.edit("assumption")?,
+        material: it.has("material"),
+    }
+    let changed = named_changes([
+        ("objective", update.objective.is_some()), ("status", update.status.is_some()), ("editStatus", update.edit_status.is_some()),
+        ("ship", update.ship.is_some() || clears_ship), ("requirements", update.requirements.is_some()),
+        ("editRequirements", update.edit_requirements.is_some()),
+        ("criteria", !update.criteria.is_empty()), ("additions", !update.additions.is_empty()), ("assumptions", !update.assumptions.is_empty()),
+        ("editCriteria", !update.edit_criteria.is_empty()), ("removeCriteria", !update.remove_criteria.is_empty()),
+        ("editAssumptions", update.edit_assumptions.is_some()),
+    ])
+    if changed.is_empty() && !update.material { fail core.NotHere {} }
+    (update, changed)
+}
+
+priv fn update_intent(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let many = [flag.clone() for flag in GOAL_FLAGS]
+    many.append_cloned(["edit-criterion", "remove-criterion"])
+    for list in ["status-line", "requirement"] { many.append_move(move item_flags(list)) }
+    many.append_cloned(["remove-assumption", "remove-assumption-at", "replace-assumption"])
+    let switches: Vec<str> = ["clear-ship", "material", "full", "clear-requirements"]
+    let it = read_arguments(words, Takes { one: ["objective", "ship", "status"], many, switches }, 1)?
+    let (update, changed) = intent_update(it)?
+    let intent = context.update_intent(update)?
+    if it.has("full") { return .Printed(toon_of(intent_view(intent))) }
+    let goal = intent.goal
+    .Printed(toon_of(IntentChange {
+        id: intent.id.clone(), revision: intent.revision, state: intent.state, changed, requirements: intent.requirements.len(),
+        assumptions: goal.clone().map({ move it => it.assumptions.len() }), criteria: goal.clone().map({ move it => it.criteria.len() }),
+    }))
+}
+
+priv fn show_intent(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    let it = read_arguments(words, Takes { switches: ["status"] }, 1)?
+    let found = context.show_intent(core.Choice { id: it.first() })?
+    let intent = found.intent
+    if it.has("status") { return .Plain(if intent.status is .Some(text) { without_end(text) } else { "no status recorded" }) }
+    let view = intent_view(intent)
+    view.spend = found.spend
+    view.branches = found.branches
+    view.pulls = found.pulls
+    view.notes_on_this_machine = found.notes
+    .Printed(toon_of(view))
+}
+
+priv fn list_intents(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
+    let _ = read_arguments(words, Takes {})?
+    let found = context.list_intents()?
+    let rows: Vec<IntentRow> = []
+    for it in found.intents {
+        rows.push(IntentRow {
+            id: it.id.clone(), state: it.state, revision: it.revision, in_use: found.active_intent == .Some(it.id.clone()),
+            objective: state.one_line(it.objective), ship: it.ship.clone(),
+            parked: it.parked.clone().map({ move parked => state.one_line(parked.reason) }),
+        })
+    }
+    .Printed(toon_of(IntentRows { intents: rows }))
+}
+
+priv fn close_intent(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let it = read_arguments(words, Takes { one: ["reason", "cancel"] })?
+    let closed = context.close_intent(core.IntentClosing { reason: it.said("reason")?, cancel: it.value("cancel") })?
+    let view = intent_view(closed.intent)
+    view.dropped = [row.id.clone() for row in closed.dropped]
+    view.unremoved = closed.unremoved
+    .Printed(toon_of(view))
+}
+
+/// How many idle stops a snooze lasts, and what the person said to it.
+priv fn snoozing(it: Arguments) -> core.Snoozing fails { core.NotHere } {
+    let stops = count_in(it.said("stops")?)?
+    if stops > 100 { fail core.NotHere {} }
+    core.Snoozing { id: it.first(), stops, user_answer: state.stripped(it.said("user-answer")?) }
+}
+
+/// Answers a call of `holyagent-cli intent`. `words` are the ones after `name`.
+priv fn intent_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let changed = match name {
+        "create" => return create_intent(context, words)?,
+        "update" => return update_intent(context, words)?,
+        "show" => return show_intent(context, words)?,
+        "list" => return list_intents(context, words)?,
+        "close" => return close_intent(context, words)?,
+        "use" => context.use_intent(core.Reference { id: read_arguments(words, Takes {}, 1)?.id()? })?,
+        "reopen" => context.reopen_intent(core.Choice { id: read_arguments(words, Takes {}, 1)?.first() })?,
+        "resume" => context.resume_intent(core.Choice { id: read_arguments(words, Takes {}, 1)?.first() })?,
+        "baseline" => {
+            let it = read_arguments(words, Takes { one: ["summary", "evidence", "sha"] }, 1)?
+            context.record_baseline(state.BaselineDraft { id: it.first(), summary: it.said("summary")?, evidence: it.said("evidence")?, sha: it.value("sha") })?
+        },
+        "snooze" => {
+            let it = read_arguments(words, Takes { one: ["stops", "user-answer"] }, 1)?
+            context.snooze_intent(snoozing(it)?)?
+        },
+        "park" => {
+            let it = read_arguments(words, Takes { one: ["reason", "user-answer"] }, 1)?
+            context.park_intent(core.Parking { id: it.first(), reason: it.said("reason")?, user_answer: state.stripped(it.said("user-answer")?) })?
+        },
+        _ => fail core.NotHere {},
+    }
+    .Printed(toon_of(intent_view(changed)))
+}

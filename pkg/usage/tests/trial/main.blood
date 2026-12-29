@@ -1,0 +1,26 @@
+/// Reads transcripts with this package, for a test that reads the same with the JavaScript version.
+namespace usage_trial
+
+@derive(std.Json)
+struct Read { spent: Option<state.Usage>, report: Option<str> }
+
+priv fn answers(words: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Env } fails { usage.Unclear } {
+    match words[0] {
+        "agents" => {
+            let lines: Vec<str> = []
+            for agent in words.slice(1, words.len()) { lines.push(std.json.encode(Read { spent: usage.spent_by(agent)?, report: usage.report_by(agent)? })) }
+            lines
+        }
+        "thread" => [std.json.encode(usage.thread_report(words[1], words[2])?)]
+        "json" => [std.json.encode(std.json.encode_pretty(usage.overview()?))]
+        _ => [std.json.encode(usage.overview()?.text())]
+    }
+}
+
+/// `agents <ids…>`, `thread <assignment> <start>`, `json` or `text`: a line of JSON for each answer, or `"unclear"`.
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let unclear: Vec<str> = ["\"unclear\""]
+    let lines = answers(std.os.args()) catch { usage.Unclear {} => unclear }
+    for line in lines { std.sys.Stdio.write_out("$line\n")? }
+    0
+}

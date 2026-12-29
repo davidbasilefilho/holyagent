@@ -274,7 +274,7 @@ describe("the historical dev publication is bound to its first, signed attempt",
     repository,
     head_repository: repository,
   }
-  const rows = ["check", "windows", "macos", "installers"].map((job) => ({
+  const rows = ["check", "macos", "installers"].map((job) => ({
     name: `validation / ${job}`,
     head_sha: commit,
     status: "completed",
@@ -286,7 +286,7 @@ describe("the historical dev publication is bound to its first, signed attempt",
     status: "completed",
     conclusion: "failure",
   }
-  const jobs = { total_count: 5, jobs: [...rows, publish] }
+  const jobs = { total_count: 4, jobs: [...rows, publish] }
 
   test("authorizes a late publication after independently verified provenance and validation", async () => {
     expect(
@@ -321,18 +321,18 @@ describe("the historical dev publication is bound to its first, signed attempt",
 
   test("no skipped, duplicated, failed validation, wrong SHA or incomplete job list is accepted", async () => {
     for (const changedJobs of [
-      { total_count: 7, jobs: jobs.jobs },
-      { total_count: 4, jobs: rows },
-      { total_count: 6, jobs: [...jobs.jobs, publish] },
-      { total_count: 5, jobs: [...rows, { ...publish, conclusion: "skipped" }] },
+      { total_count: 6, jobs: jobs.jobs },
+      { total_count: 3, jobs: rows },
+      { total_count: 5, jobs: [...jobs.jobs, publish] },
+      { total_count: 4, jobs: [...rows, { ...publish, conclusion: "skipped" }] },
       ...["failure", "skipped", null].map((conclusion) => ({
-        total_count: 5,
+        total_count: 4,
         jobs: [
-          ...rows.map((row) => (row.name.endsWith("windows") ? { ...row, conclusion } : row)),
+          ...rows.map((row) => (row.name.endsWith("macos") ? { ...row, conclusion } : row)),
           publish,
         ],
       })),
-      { total_count: 5, jobs: [...rows, { ...publish, head_sha: other }] },
+      { total_count: 4, jobs: [...rows, { ...publish, head_sha: other }] },
     ]) {
       expect(
         Exit.isFailure(

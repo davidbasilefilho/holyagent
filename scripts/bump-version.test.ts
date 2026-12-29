@@ -6,8 +6,8 @@ import { dirname, join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { PLUGIN_VERSION_FILE } from "../packages/core/src/setup/plugin-copy.ts"
-import { SKILL_CATEGORIES } from "../packages/runtime/src/instructions/skills.ts"
+import { PLUGIN_VERSION_FILE } from "../pkg/core/src/setup/plugin-copy.ts"
+import { SKILL_CATEGORIES } from "../pkg/runtime/src/instructions/skills.ts"
 import {
   type BumpKind,
   bumpVersion,
@@ -25,12 +25,12 @@ import {
 
 const repository = join(import.meta.dir, "..")
 /** The version file of the built Claude Code plugin, whose manifest names none. */
-const CLAUDE_VERSION = `packages/integrations/claude/dist/holyagent/${PLUGIN_VERSION_FILE}`
+const CLAUDE_VERSION = `pkg/integrations/claude/dist/holyagent/${PLUGIN_VERSION_FILE}`
 /**
  * The Pi package that holds the standalone skills, which the Pi build writes as a sibling of the
  * main package's `dist`.
  */
-const PI_STANDALONE_MANIFEST = "packages/integrations/pi/dist-standalone/package.json"
+const PI_STANDALONE_MANIFEST = "pkg/integrations/pi/dist-standalone/package.json"
 /**
  * The versions of every Codex plugin manifest (the HolyAgent plugin and each category plugin) that
  * the sources below `root` generate, which read the root package.json when they load, so a fresh
@@ -38,7 +38,7 @@ const PI_STANDALONE_MANIFEST = "packages/integrations/pi/dist-standalone/package
  */
 const codexManifestVersions = async (root: string): Promise<ReadonlyArray<string>> => {
   const printed = await $`${process.execPath} -e ${`
-    const { codexMarketplaceFiles } = await import(${JSON.stringify(join(root, "packages/runtime/src/setup/codex/assets.ts"))})
+    const { codexMarketplaceFiles } = await import(${JSON.stringify(join(root, "pkg/runtime/src/setup/codex/assets.ts"))})
     const versions = codexMarketplaceFiles().filter(({ path }) => path.endsWith(".codex-plugin/plugin.json")).map(({ content }) => JSON.parse(content).version)
     console.log(JSON.stringify(versions))
   `}`
@@ -63,7 +63,7 @@ const publishedCodexVersions = async (root: string): Promise<ReadonlyArray<strin
         async (file) =>
           (
             (await Bun.file(
-              join(root, `packages/integrations/codex/dist/${name}`, file),
+              join(root, `pkg/integrations/codex/dist/${name}`, file),
             ).json()) as Versioned
           ).version,
       ),
@@ -141,14 +141,14 @@ const lockfile = (version: string) => `{
         "effect": "^4.0.0",
       },
     },
-    "packages/integrations/claude": {
+    "pkg/integrations/claude": {
       "name": "@scope/claude",
       "version": "${version}",
       "dependencies": {
         "effect": "^4.0.0",
       },
     },
-    "packages/runtime": {
+    "pkg/runtime": {
       "name": "@scope/runtime",
       "version": "${version}",
     },
@@ -275,7 +275,7 @@ describe("the repository's versions", () => {
         ),
       ],
       "Claude Code version.txt": await Bun.file(join(repository, CLAUDE_VERSION)).text(),
-      "Pi package.json": (await readJson<Versioned>("packages/integrations/pi/dist/package.json"))
+      "Pi package.json": (await readJson<Versioned>("pkg/integrations/pi/dist/package.json"))
         .version,
       "Pi standalone package.json": (await readJson<Versioned>(PI_STANDALONE_MANIFEST)).version,
       "Codex plugin.json": await codexManifestVersions(repository),
@@ -295,10 +295,7 @@ describe("the repository's versions", () => {
 
   test("the bundled plugin CLI reports the version in the root package.json", async () => {
     const source = (await readJson<Versioned>(VERSION_SOURCE)).version
-    const bundle = join(
-      repository,
-      "packages/integrations/claude/dist/holyagent/scripts/holyagent.js",
-    )
+    const bundle = join(repository, "pkg/integrations/claude/dist/holyagent/scripts/holyagent.js")
     expect((await $`${process.execPath} ${bundle} --version`.quiet()).text()).toBe(`${source}\n`)
   })
 })

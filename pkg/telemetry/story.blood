@@ -1,0 +1,83 @@
+/// What happened in a session, told in the same words for every host. A reader of the files of a host tells a story, and
+/// everything after it is the same for all of them. A story holds no text of a session: what has a name is told by its name
+/// in a closed list, and what has an id by a hash of it.
+namespace telemetry
+
+/// How a message reached the agent. One that came while it was `Idle` starts a prompt, one that came while it was `Running`
+/// steers that prompt, and what a host or an agent started by itself is `Autonomous` work in the latest one.
+@derive(Copy, Eq, Show)
+enum Delivery { Idle, Running, Autonomous }
+
+@derive(Copy, Eq, Show)
+enum Outcome { Completed, Failed, Stopped }
+
+/// A request to a model, of a subagent or of the main thread.
+struct Asked { model: str, tokens: usage.Tokens, kept_an_hour: u64, is_agent: bool, charge: usage.Charge }
+
+/// What happened. Times come from the files themselves where no other `origin` is told.
+enum What {
+    Input(Delivery)
+    Request(Asked)
+    ToolStart { id: u64, kind: str }
+    /// `ms` is how long the tool ran where the host tells it.
+    ToolEnd { id: u64, is_error: bool, ms: Option<u64>, origin: Option<Origin> }
+    Hook { event: str, ms: u64, origin: Option<Origin> }
+    AgentStart { id: u64, kind: str }
+    AgentEnd { id: u64, outcome: Outcome }
+    Compaction
+    Interrupt
+    /// The agent is done. `ms` is how long it worked and `first_token_ms` how long it was until the model answered, where
+    /// the host tells them.
+    Stop { ms: Option<u64>, first_token_ms: Option<u64> }
+}
+
+/// Something that happened at `at`. A message and a request have an `id`, by which a copy in another session is known.
+struct Event { at: u64, id: u64, what: What }
+
+struct Story { events: Vec<Event>, requests: Map<u64, u64>, messages: Set<u64>, version: Option<str> }
+
+priv fn new_story() -> Story { Story { events: [], requests: Map.new(), messages: Set.new(), version: .None } }
+
+/// A hash of an id of a host, never zero.
+priv fn id_of(text: str) -> u64 {
+    let hash = std.crypto.sha256(text)
+    let id: u64 = 1
+    for i in 0..8 { id = if i == 0 { hash[0].to_u64() } else { id * 256 + hash[i].to_u64() } }
+    std.num.max(id, 1)
+}
+
+fn Story.tell(mut it: Story, at: u64, move what: What) { it.events.push(Event { at, id: 0, what: move what }) }
+
+/// Tells of the message `id`, once, or of one that has none, for which it is zero.
+fn Story.hear(mut it: Story, at: u64, id: u64, delivery: Delivery) { if id == 0 || it.messages.insert(id) { it.events.push(Event { at, id, what: .Input(delivery) }) } }
+
+/// Tells of the request `id`. A host may write it more than once, of which the last one counts.
+fn Story.ask(mut it: Story, at: u64, id: u64, move asked: Asked) {
+    let event = Event { at, id, what: .Request(move asked) }
+    if it.requests.get_cloned(id) is .Some(place) {
+        it.events[place] = move event
+    } else {
+        it.requests.insert(id, it.events.len())
+        it.events.push(move event)
+    }
+}
+
+/// The version of the host, which its last word on it is.
+fn Story.name_version(mut it: Story, said: str) { if is_version(said) { it.version = .Some(said.clone()) } }
+
+/// The ids of the messages and requests.
+fn Story.ids(it: Story) -> Vec<u64> { [event.id for event in it.events if event.id != 0] }
+
+/// Drops what another session has already, as the sessions that were made from it start with a copy of it. `is_taken` says
+/// whether that is so for an id. What has none goes with the message or request of the main thread before it.
+fn Story.drop_copies(mut it: Story, is_taken: u64 -> bool) {
+    let is_copy = false
+    let own: Vec<Event> = []
+    for event in move std.mem.take(mut it.events) {
+        let is_agents = event.what is .Request(asked) && asked.is_agent
+        let drops = if event.id == 0 { is_copy } else { is_taken(event.id) }
+        if event.id != 0 && !is_agents { is_copy = drops }
+        if !drops { own.push(move event) }
+    }
+    it.events = move own
+}

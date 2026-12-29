@@ -120,7 +120,7 @@ repository() {
 state_branch() {
   local seed="$PWD/.remote/seed" bare="$PWD/.remote/widget.git"
   local plugin
-  plugin="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../packages/integrations/claude/dist/holyagent" && pwd)"
+  plugin="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../pkg/integrations/claude/dist/holyagent" && pwd)"
   cli() { bun --no-env-file --config="$plugin/scripts/empty-bunfig.toml" "$plugin/scripts/holyagent-cli.js" "$@"; }
   git config --unset holyagent.stateMode
   mkdir -p .holyagent

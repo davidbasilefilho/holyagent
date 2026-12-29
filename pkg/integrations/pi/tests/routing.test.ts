@@ -1,0 +1,404 @@
+import { expect, test } from "bun:test"
+import { spawnSync } from "node:child_process"
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import {
+  createAgentSessionFromServices,
+  createAgentSessionServices,
+  createCodemodeExtension,
+  SessionManager,
+} from "@earendil-works/pi-coding-agent"
+import { assignment, intent, makeContext } from "@holyagent/core"
+import { MINIMAX_MCP_SERVER, ZAI_MCP_SERVERS } from "@holyagent/core/config/capabilities.ts"
+import { Effect } from "effect"
+import { Type } from "typebox"
+
+import {
+  refusePrematureWebFallback,
+  refuseProfileLaunch,
+  refuseUnassignedWebTool,
+} from "../src/extension.ts"
+import { authenticatedPiModels, checkProfileLaunch } from "../src/profile-gate.ts"
+import { registerProviderServers } from "../src/provider-mcp.ts"
+
+test("explicit fallback remains available when native exposure is unknown or disabled", () => {
+  expect(
+    refusePrematureWebFallback({ toolName: "web_search" }, "pi-web-kit", [], []),
+  ).toBeUndefined()
+  expect(
+    refusePrematureWebFallback({ toolName: "web_search" }, "pi-web-kit", ["moonshot_search"], []),
+  ).toBeUndefined()
+  expect(refusePrematureWebFallback({ toolName: "web_search" }, "provider", [], [])?.block).toBe(
+    true,
+  )
+  expect(
+    refusePrematureWebFallback(
+      { toolName: "moonshot_search" },
+      false,
+      ["moonshot_search"],
+      ["moonshot_search"],
+    )?.block,
+  ).toBe(true)
+  expect(refuseUnassignedWebTool({ toolName: "moonshot_search" }, "default-writer")?.block).toBe(
+    true,
+  )
+  expect(refuseUnassignedWebTool({ toolName: "moonshot_search" }, "light-reader")).toBeUndefined()
+})
+
+const launchFixture = async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "holyagent-core-routing-"))
+  if (spawnSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"]).status === 0)
+    throw new Error("fixture is inside a git worktree")
+  const env = { HOME: cwd, HOLYAGENT_ROUTING_PROFILE: "fast" }
+  const context = await Effect.runPromise(
+    makeContext({ cwd, env, host: "pi", authorize: () => true, deferRouting: true }),
+  )
+  await Effect.runPromise(intent.create(context, { objective: "routing fixture" }))
+  const config = { pi: { provider: "openai-codex" } }
+  await writeFile(join(cwd, ".holyagent", "config.json"), JSON.stringify(config))
+  const dispatch = async (objective: string, screen = false) => {
+    const result = await Effect.runPromise(
+      assignment.dispatch(context, {
+        roleTask: "Reviewer.testing",
+        objective,
+        screen,
+        criteria: [{ text: "checked", blocking: true, dimension: "behavior" }],
+      }),
+    )
+    const launch = result.assignment.specialist?.intendedLaunch
+    if (launch === undefined) throw new Error("profiled launch missing")
+    return { ...result, launch }
+  }
+  return {
+    cwd,
+    env,
+    context,
+    config,
+    dispatch,
+    close: () => rm(cwd, { recursive: true, force: true }),
+  }
+}
+
+const contents = async (dir: string): Promise<ReadonlyArray<string>> => {
+  const entries = await readdir(dir, { withFileTypes: true })
+  const nested = await Promise.all(
+    entries.map(async (entry): Promise<ReadonlyArray<string>> => {
+      const path = join(dir, entry.name)
+      return entry.isDirectory()
+        ? contents(path)
+        : [path + ":" + (await readFile(path)).toString("base64")]
+    }),
+  )
+  return nested.flat().toSorted()
+}
+
+test("Core-backed profile selection checks role, screen, state, model, effort, override and fallback without writes", async () => {
+  const f = await launchFixture()
+  try {
+    const started = await f.dispatch("fallback")
+    const input = {
+      prompt: started.prompt,
+      subagent_type: started.agent,
+      model: started.launch.model,
+      thinking: started.launch.effort,
+    }
+    const before = await contents(join(f.cwd, ".holyagent"))
+    const check = (call: Readonly<Record<string, unknown>>) =>
+      Effect.runPromise(checkProfileLaunch(call, f.cwd, f.env))
+    expect(await check(input)).toBeUndefined()
+    expect(await check({ ...input, model: "openai-codex/gpt-6.1-sol" })).toContain("does not match")
+    expect(await check({ ...input, thinking: "low" })).toContain("does not match")
+    expect(await check({ ...input, subagent_type: "default-writer" })).toContain(
+      "Agent type or screen",
+    )
+    expect(await check({ ...input, subagent_type: "default-reader-headless-screen" })).toContain(
+      "Agent type or screen",
+    )
+    expect(
+      await check({
+        ...input,
+        prompt: "Role: Reviewer.testing (default-reader). Assignment: assignment-unknown.",
+      }),
+    ).toContain("unavailable")
+    expect(await contents(join(f.cwd, ".holyagent"))).toEqual(before)
+    await writeFile(
+      join(f.cwd, ".holyagent", "config.json"),
+      JSON.stringify({
+        pi: { provider: "openai-codex", routes: { "Reviewer.testing": { model: "gpt-6.1-sol" } } },
+      }),
+    )
+    expect(await check(input)).toContain("does not match the first eligible route")
+    const override = await f.dispatch("override")
+    expect(override.launch.model).toBe("openai-codex/gpt-6.1-sol")
+    expect(
+      await check({
+        prompt: override.prompt,
+        subagent_type: override.agent,
+        model: override.launch.model,
+        thinking: override.launch.effort,
+      }),
+    ).toBeUndefined()
+    await writeFile(join(f.cwd, ".holyagent", "config.json"), JSON.stringify(f.config))
+    const screen = await f.dispatch("screen", true)
+    expect(
+      await check({
+        prompt: screen.prompt,
+        subagent_type: screen.agent,
+        model: screen.launch.model,
+        thinking: screen.launch.effort,
+      }),
+    ).toBeUndefined()
+    await Effect.runPromise(
+      assignment.close(f.context, { id: screen.assignment.id, outcome: "failure" }),
+    )
+    expect(
+      await check({
+        prompt: screen.prompt,
+        subagent_type: screen.agent,
+        model: screen.launch.model,
+        thinking: screen.launch.effort,
+      }),
+    ).toContain("no current profiled dispatch")
+  } finally {
+    await f.close()
+  }
+})
+
+test("an unreadable registry is undefined, not an empty catalog", () => {
+  expect(authenticatedPiModels(() => undefined)).toBeUndefined()
+  expect(
+    authenticatedPiModels(() => ({
+      getAvailable: () => {
+        throw new Error("registry failed")
+      },
+    })),
+  ).toBeUndefined()
+  expect(authenticatedPiModels(() => ({ getAvailable: () => [] }))).toEqual([])
+})
+
+test("provider MCP servers register for the roles granted them, with the key variable named, and skip a missing key", () => {
+  const registered: Array<{ name: string; config: Record<string, unknown> }> = []
+  const register = (name: string, config: Record<string, unknown>) => {
+    registered.push({ name, config })
+  }
+  const all = [MINIMAX_MCP_SERVER, ...ZAI_MCP_SERVERS]
+  const env = { MINIMAX_API_KEY: "sk-cp-test", ZAI_API_KEY: "zai-test" }
+
+  const librarian = registerProviderServers(register as never, "default-reader", all, env)
+  expect(librarian.failures).toEqual([])
+  expect(librarian.registered).toEqual([
+    "holyagent_minimax",
+    "holyagent_zai_search",
+    "holyagent_zai_reader",
+    "holyagent_zai_zread",
+  ])
+  expect(registered.find((entry) => entry.name === "holyagent_zai_search")?.config).toMatchObject({
+    type: "http",
+    url: "https://api.z.ai/api/mcp/web_search_prime/mcp",
+    headers: { Authorization: "Bearer ${ZAI_API_KEY}" },
+    exposure: "deferred",
+  })
+  // The key's value never appears in a registration: Pi reads the variable itself.
+  expect(JSON.stringify(registered)).not.toContain("sk-cp-test")
+  expect(JSON.stringify(registered)).not.toContain("zai-test")
+
+  registered.length = 0
+  const visual = registerProviderServers(register as never, "default-inspector-screen", all, env)
+  expect(visual.registered).toEqual(["holyagent_minimax", "holyagent_zai_vision"])
+
+  expect(registerProviderServers(register as never, undefined, all, env).registered).toEqual([])
+  expect(registerProviderServers(register as never, "default-writer", all, env).registered).toEqual(
+    [],
+  )
+
+  const missing = registerProviderServers(
+    register as never,
+    "light-reader",
+    [MINIMAX_MCP_SERVER],
+    {},
+  )
+  expect(missing.registered).toEqual([])
+  expect(missing.failures).toEqual(["holyagent_minimax: MINIMAX_API_KEY is not set"])
+})
+
+test("real Pi codemode nested calls cannot use wrong-provider fallback", async () => {
+  const f = await launchFixture()
+  const cwd = f.cwd
+  const started = await f.dispatch("sdk")
+  const input = {
+    prompt: started.prompt,
+    subagent_type: started.agent,
+    model: started.launch.model,
+    thinking: started.launch.effort,
+  }
+  try {
+    const services = await createAgentSessionServices({
+      cwd,
+      agentDir: join(cwd, "agent"),
+      resourceLoaderOptions: {
+        noSkills: true,
+        noPromptTemplates: true,
+        noThemes: true,
+        noContextFiles: true,
+        extensionFactories: [
+          { name: "codemode", factory: createCodemodeExtension({ models: false }) },
+          {
+            name: "routing-gate",
+            factory: (pi) => {
+              for (const name of ["Agent", "agent", "SubagentWorkflow", "subagent_workflow"])
+                pi.registerTool({
+                  name,
+                  label: name,
+                  description: "fixture",
+                  parameters: Type.Object({
+                    model: Type.Optional(Type.String()),
+                    prompt: Type.Optional(Type.String()),
+                    subagent_type: Type.Optional(Type.String()),
+                    thinking: Type.Optional(Type.String()),
+                  }),
+                  execute: () =>
+                    Promise.resolve({
+                      content: [{ type: "text", text: "fixture ran" }],
+                      details: {},
+                    }),
+                })
+              pi.on(
+                "tool_call",
+                (event) =>
+                  refuseProfileLaunch(event, true, {
+                    getAvailable: () => [
+                      { provider: "openai-codex", id: "gpt-6.1-sol" },
+                      { provider: "openai-codex", id: "gpt-6.3-astra" },
+                      { provider: "openai-codex", id: "gpt-6.1-terra" },
+                    ],
+                  }) ??
+                  (event.toolName === "Agent" || event.toolName === "agent"
+                    ? Effect.runPromise(
+                        checkProfileLaunch(event.input, cwd, f.env).pipe(
+                          Effect.map((reason) =>
+                            reason === undefined ? undefined : { block: true, reason },
+                          ),
+                        ),
+                      )
+                    : undefined),
+              )
+            },
+          },
+        ],
+      },
+    })
+    const { session } = await createAgentSessionFromServices({
+      services,
+      sessionManager: SessionManager.inMemory(cwd),
+    })
+    await session.bindExtensions({ onError: () => {} })
+    try {
+      session.setActiveToolsByName([...session.getActiveToolNames(), "codemode"])
+      session.agent.state.messages.push({
+        role: "assistant",
+        content: [],
+        api: "openai-completions",
+        provider: "fixture",
+        model: "fixture",
+        usage: {
+          input: 0,
+          output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+        stopReason: "toolUse",
+        timestamp: Date.now(),
+      })
+      const tool = session.agent.state.tools.find((entry) => entry.name === "codemode")
+      if (tool === undefined) throw new Error("codemode unavailable")
+      const runCode = (code: string) => tool.execute("parent", { code })
+      expect(
+        JSON.stringify(await runCode(`text(await tools.Agent(${JSON.stringify(input)}))`)),
+      ).toContain("fixture ran")
+      expect(
+        JSON.stringify(await runCode(`text(await tools.agent(${JSON.stringify(input)}))`)),
+      ).toContain("fixture ran")
+      expect(
+        JSON.stringify(
+          await runCode(
+            `text(await tools.Agent(${JSON.stringify({ ...input, model: "openai-codex/gpt-6.1-sol" })}))`,
+          ),
+        ),
+      ).toContain("does not match")
+      expect(
+        JSON.stringify(
+          await runCode(
+            `try { await tools.agent(${JSON.stringify({ ...input, model: "kimi-coding/gpt-6.1-sol" })}) } catch (error) { text(String(error)) }`,
+          ),
+        ),
+      ).toContain("not available")
+      expect(
+        JSON.stringify(
+          await runCode(
+            "try { await tools.subagent_workflow({}) } catch (error) { text(String(error)) }",
+          ),
+        ),
+      ).toContain("requires direct agent")
+    } finally {
+      session.dispose()
+    }
+  } finally {
+    await f.close()
+  }
+}, 15000)
+
+test("Node SDK uses real Core state for direct, sequential and parallel managed launches", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "holyagent-node-route-"))
+  try {
+    if (spawnSync("git", ["-C", temp, "rev-parse", "--show-toplevel"]).status === 0)
+      throw new Error("fixture is inside a git worktree")
+    const host = join(temp, "host")
+    const cwd = join(temp, "project")
+    await mkdir(join(host, "node_modules", "@holyagent"), { recursive: true })
+    await mkdir(join(host, "node_modules", "@earendil-works"), { recursive: true })
+    await mkdir(cwd)
+    const modules = join(host, "node_modules")
+    for (const [name, source] of [
+      ["@holyagent/core", "../node_modules/@holyagent/core"],
+      ["@earendil-works/pi-coding-agent", "../node_modules/@earendil-works/pi-coding-agent"],
+      ["typebox", "../node_modules/typebox"],
+      ["effect", "../../../../node_modules/effect"],
+    ] as const)
+      await symlink(await realpath(join(import.meta.dir, source)), join(modules, name), "dir")
+    const built = await Bun.build({
+      entrypoints: [join(import.meta.dir, "../src/profile-gate.ts")],
+      target: "node",
+      format: "esm",
+      external: ["effect"],
+    })
+    if (!built.success || built.outputs[0] === undefined)
+      throw new Error(JSON.stringify(built.logs))
+    const bundle = join(host, "gate.mjs")
+    await writeFile(bundle, await built.outputs[0].text())
+    const runner = join(host, "fixture.mjs")
+    await copyFile(join(import.meta.dir, "node-routing-fixture.mjs"), runner)
+    const result = spawnSync("node", [runner, bundle, cwd], {
+      encoding: "utf8",
+      env: { ...process.env, HOME: temp },
+      timeout: 20000,
+    })
+    expect(result.status, result.stderr || result.stdout).toBe(0)
+    expect(result.stdout).toContain("Node Core-backed SDK launch checks passed")
+  } finally {
+    await rm(temp, { recursive: true, force: true })
+  }
+}, 30000)

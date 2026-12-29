@@ -1,6 +1,6 @@
 ---
 description: "A small feature brings one test for its behavior, not one for each value, and the wording of a text gets none."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

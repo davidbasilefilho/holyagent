@@ -4,7 +4,8 @@ Use these guides to install, update, or remove HolyAgent on your computer or in 
 
 | Page                               | What it covers                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------ |
-| [requirements.md](requirements.md) | Required tools, minimum host versions, native Windows setup, and development tools   |
+| [requirements.md](requirements.md) | Required tools, minimum host versions, supported platforms, and development tools    |
+| [upgrade.md](upgrade.md)           | Upgrading from 0.5.2 to 0.6.0: what breaks, the steps, and staying on 0.5.2          |
 | [claude-code.md](claude-code.md)   | Installing in Claude Code (local, T3 Code, and Anthropic cloud) and standalone packs |
 | [t3-pi.md](t3-pi.md)               | Installing in T3 Code with Pi, scopes, setup and doctor, and standalone Pi skills    |
 | [codex-native.md](codex-native.md) | Installing in local Codex CLI profiles, uninstalling, and standalone Codex plugins   |

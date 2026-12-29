@@ -522,7 +522,7 @@ describe("the command", () => {
 
 describe("a file name printed in the log", () => {
   // A line that starts with `::` is a workflow command, and a pull request can name a file with a
-  // line break in it. Windows cannot hold such a name.
+  // line break in it.
   const NAME = "\n::error::injected"
   const lines = (text: string) => text.split("\n")
   const startsCommand = (text: string) => lines(text).some((line) => line.startsWith("::"))

@@ -1,0 +1,80 @@
+/// The end of an Assignment, and the check of what its specialist reports.
+namespace core
+
+/// How the work on an Assignment ended, and why its report is accepted when it is. `from_agent` takes the report its
+/// agent ended with in the place of `report`.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct AssignmentClosing {
+    pub id: str
+    pub outcome: state.Outcome
+    pub accept: Option<str>
+    pub report: Option<str>
+    pub from_agent: bool = false
+}
+
+/// Why work that succeeded is accepted, with a better `report` when there is one.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Accepting { pub id: str, pub rationale: str, pub carry_forward: bool = false, pub report: Option<str> }
+
+/// What the agent of `row` used, where its end has to say so. Only Claude Code tells it for each agent.
+priv fn spend_at_end(context: Context, row: state.Assignment) -> Option<state.Usage> needs { std.sys.Fs, std.sys.Env } fails { NotHere } {
+    let who = row.specialist?
+    let agent = who.agent_id?
+    if context.host != .Claude || row.usage.is_some() { return .None }
+    usage.spent_by(agent) catch { usage.Unclear {} => fail NotHere {} }
+}
+
+/// The report that the agent of `row` ended with: the one its thread in T3 Code saved, or the end of its transcript.
+priv fn report_of_agent(context: Context, place: state.Place, row: state.Assignment) -> Option<str>
+    needs { std.sys.Fs, std.sys.Env } fails { NotHere, std.sys.IoError } {
+    let who = row.specialist?
+    let agent = who.agent_id?
+    if !agent.starts_with(THREAD) {
+        if context.host != .Claude { return .None }
+        return usage.report_by(agent) catch { usage.Unclear {} => fail NotHere {} }
+    }
+    try { Option.Some(std.sys.Fs.read_text(place.report_path(row.id))?) } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => {
+            if who.host != .Some(.Agy) { return .None }
+            usage.thread_report(row.id, who.started_at) catch { usage.Unclear {} => fail NotHere {} }
+        }
+        std.Malformed { .. } => fail NotHere {}
+        _ => ?
+    }
+}
+
+/// Ends an Assignment, and accepts it in the same step when asked. Fails with `NotHere` where only the meaning of the
+/// report tells what it is evidence for, and where evidence or the report of a success is missing.
+pub fn Context.close_assignment(context: Context, input: AssignmentClosing) -> state.Ended
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let place = context.place()?
+    let found = context.read(place)?
+    let row = found.project.assignment(input.id)?
+    if input.from_agent && input.report.is_some() { fail NotHere {} }
+    let given = if input.from_agent { report_of_agent(context, place, row)? } else { input.report.clone() }
+    let report = given ?? ""
+    if input.outcome == .Success && state.stripped(report).is_empty() { fail NotHere {} }
+    let writer = context.writer_at(place)
+    let accept: Option<state.AcceptanceDraft> = .None
+    if input.accept is .Some(why) {
+        accept = .Some(writer.acceptance_from(found.project, row, report, why) catch { state.Unclear {} => fail NotHere {} })
+    }
+    writer.close_assignment(state.Closing { id: input.id.clone(), outcome: input.outcome, report, accept, usage: spend_at_end(context, row)? })?
+}
+
+/// Accepts work that succeeded, by the report it has or a better one.
+pub fn Context.accept_assignment(context: Context, input: Accepting) -> state.Ended
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    if input.report.is_some() && !input.carry_forward {
+        return context.close_assignment(AssignmentClosing { id: input.id.clone(), outcome: .Success, accept: .Some(input.rationale.clone()), report: input.report.clone() })?
+    }
+    if input.report.is_some() { fail NotHere {} }
+    let place = context.place()?
+    let found = context.read(place)?
+    let row = found.project.assignment(input.id)?
+    let writer = context.writer_at(place)
+    let draft = writer.acceptance_from(found.project, row, row.result.clone() ?? "", input.rationale, input.carry_forward) catch { state.Unclear {} => fail NotHere {} }
+    writer.accept_assignment(input.id, draft)?
+}

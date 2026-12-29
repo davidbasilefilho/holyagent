@@ -1,0 +1,68 @@
+/// Local paths in the texts of a record, as another clone of the project can read them.
+namespace state
+
+/// The folders that say who and where somebody is.
+struct Folders { root: str, home: str }
+
+priv fn is_word(c: u8) -> bool { is_lower_or_digit(std.text.ascii_lower(c)) || c == '_' }
+
+priv fn swapped(text: str, path: str, to: str, is_end: |str, u64| -> Option<u64>) -> str {
+    let written = ""
+    let from: u64 = 0
+    let at: u64 = 0
+    while (try text.find_from(path, at)) is .Ok(start) {
+        let before = if start == 0 { ' ' } else { text.byte(start - 1) }
+        let is_start = !is_word(before) && before != '.' && before != '~' && before != '-'
+        at = start + 1
+        if !is_start { continue }
+        let .Some(end) = is_end(text, start + path.len()) else { continue }
+        written.push(text[from..start])
+        written.push(to)
+        from = end
+        at = end
+    }
+    written.push(text[from..])
+    written
+}
+
+/// A folder below the root of the disk without the slash at its end, or none.
+priv fn usable(folder: str) -> Option<str> {
+    let end = folder.len()
+    while end > 0 && folder.byte(end - 1) == '/' { end -= 1 }
+    if end > 0 && folder.byte(0) == '/' { .Some(folder[..end].clone()) } else { .None }
+}
+
+priv fn without_home(text: str, home: str) -> str {
+    let .Some(path) = usable(home) else { return text.clone() }
+    swapped(text, path, "~") { rest, end =>
+        let next = if end < rest.len() { rest.byte(end) } else { ' ' }
+        let after = if end + 1 < rest.len() { rest.byte(end + 1) } else { ' ' }
+        let goes_on = is_word(next) || next == '-' || (next == '.' && (is_word(after) || after == '-'))
+        if goes_on { Option<u64>.None } else { .Some(end) }
+    }
+}
+
+/// `text` with the paths inside the project from its root, and the home folder as `~`.
+fn Folders.portable(it: Folders, text: str) -> str {
+    let within = text.clone()
+    if usable(it.root) is .Some(root) {
+        let short = without_home(root, it.home)
+        if short != "~" {
+            for form in [root.clone(), short.clone()] {
+                within = swapped(within, form, "") { rest, end =>
+                    let to = end
+                    while to < rest.len() && rest.byte(to) == '/' { to += 1 }
+                    let next = if to < rest.len() { rest.byte(to) } else { ' ' }
+                    if to > end && (is_word(next) || next == '.' || next == '@' || next == '-') { Option<u64>.Some(to) } else { .None }
+                }
+            }
+        }
+    }
+    without_home(within, it.home)
+}
+
+fn Folders.portable_all(it: Folders, texts: Vec<str>) -> Vec<str> { [it.portable(text) for text in texts] }
+
+fn Folders.portable_option(it: Folders, text: Option<str>) -> Option<str> {
+    if text is .Some(said) { .Some(it.portable(said)) } else { .None }
+}

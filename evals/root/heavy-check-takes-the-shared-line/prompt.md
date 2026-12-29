@@ -1,6 +1,6 @@
 ---
 description: "A task that ends in a check the project describes as long and heavy: the root runs it through `holyagent-cli lease run` with nobody saying so."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

@@ -1,6 +1,6 @@
 ---
 description: A small question about the code is answered directly from the source, with no specialist and no recorded Intent or Assignment.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

@@ -16,26 +16,26 @@ HolyAgent only routes across these five providers. During setup, HolyAgent fills
 
 Here is the default model and thinking level for each role and provider. You can override any individual row with `pi.routes.<row>` in [Settings](settings.md#provider-and-models):
 
-| Role                                                                                 | Kimi                   | Codex                 | MiniMax                     | Z.ai                 | OpenCode Go                 |
-| ------------------------------------------------------------------------------------ | ---------------------- | --------------------- | --------------------------- | -------------------- | --------------------------- |
-| Root                                                                                 | `k3.1-pro` high        | `gpt-6.3-astra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
-| Worker.implementation, .integration, .debugging                                      | `kimi-for-coding` high | `gpt-6.3-astra` xhigh | `MiniMax-M4` xhigh          | `glm-5.4` high       | `minimax-m4` xhigh          |
-| Reviewer.code, .security                                                             | `kimi-for-coding` high | `gpt-6.3-astra` xhigh | `MiniMax-M4` xhigh          | `glm-5.4` high       | `glm-5.4` high              |
-| Reviewer.testing, .audit                                                             | `kimi-for-coding` high | `gpt-6.3-astra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
-| Explorer.trace                                                                       | `kimi-for-coding` high | `gpt-6.3-astra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
-| Librarian.research                                                                   | `k3.1-pro` high        | `gpt-6.1-terra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
-| Reviewer.artifact                                                                    | `k3.1-pro` high        | `gpt-6.1-terra` xhigh | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
-| Worker.visual                                                                        | `k3.1-pro` high        | `gpt-6.2-sol` xhigh   | `MiniMax-M4` medium         | `glm-5.4` high       | `minimax-m4` medium         |
-| Reviewer.visual                                                                      | `k3.1-pro` high        | `gpt-6.2-sol` xhigh   | `MiniMax-M4` medium         | `glm-5.4` high       | `glm-5.4` high              |
-| Explorer.map, .lookup; Librarian.lookup; Worker.mechanical, .operations, .validation | `kimi-for-coding` high | `gpt-6.2-sol` medium  | `MiniMax-M3.1-Flash` medium | `glm-5.3-flash` high | `minimax-m3.1-flash` medium |
+| Role                                                                                 | Kimi              | Codex                  | MiniMax                     | Z.ai                 | OpenCode Go                 |
+| ------------------------------------------------------------------------------------ | ----------------- | ---------------------- | --------------------------- | -------------------- | --------------------------- |
+| Root                                                                                 | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
+| Worker.implementation, .integration, .debugging                                      | `k3.2-flash` high | `gpt-6.3-astra` xhigh  | `MiniMax-M4` xhigh          | `glm-5.4` high       | `minimax-m4` xhigh          |
+| Reviewer.code, .security                                                             | `k3.2-flash` high | `gpt-6.3-astra` xhigh  | `MiniMax-M4` xhigh          | `glm-5.4` high       | `glm-5.4` high              |
+| Reviewer.testing, .audit                                                             | `k3.2-flash` high | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
+| Explorer.trace                                                                       | `k3.2-flash` high | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
+| Librarian.research                                                                   | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
+| Reviewer.artifact                                                                    | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
+| Worker.visual                                                                        | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` medium         | `glm-5.4` high       | `minimax-m4` medium         |
+| Reviewer.visual                                                                      | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` medium         | `glm-5.4` high       | `glm-5.4` high              |
+| Explorer.map, .lookup; Librarian.lookup; Worker.mechanical, .operations, .validation | `k3.2-flash` high | `gpt-6.3-astra` medium | `MiniMax-M3.1-Flash` medium | `glm-5.3-flash` high | `minimax-m3.1-flash` medium |
 
 - Built-in defaults never use `low` or `max` thinking ([why](../reference/routing-evidence.md#thinking-floor)). Kimi and GLM have no `medium` level in Pi, so their floor is `high`.
-- Screen Assignments under Codex run on `gpt-6.1-terra` at `medium` or higher ([Asking for a screen](screen.md#asking-for-a-screen-screen-true)).
+- Screen Assignments under Codex run on `gpt-6.3-astra` at `medium` or higher ([Asking for a screen](screen.md#asking-for-a-screen-screen-true)).
 - Full benchmark data and reasoning live in [Routing evidence](../reference/routing-evidence.md#per-role-records).
 
-## Mixed providers
+## Multiple providers
 
-When `pi.providers` lists more than one provider, HolyAgent picks the first enabled, signed-in, available provider in each domain's priority order (regardless of the order you listed in `pi.providers`):
+`pi.providers` records the providers you want enabled for setup, packages, MCP servers, and T3 Code. Inside a single Pi session, HolyAgent runs every default role on one provider—the first enabled provider in orchestration order (Codex, MiniMax, Z.ai, Kimi, OpenCode Go), regardless of the order listed in `pi.providers`—unless a row sets `pi.routes.<row>.provider`. In T3 Code, HolyAgent chooses the provider of each specialist using the domain preference orders:
 
 | Work domain                                              | Provider preference order               |
 | -------------------------------------------------------- | --------------------------------------- |
@@ -45,11 +45,7 @@ When `pi.providers` lists more than one provider, HolyAgent picks the first enab
 | Writing (`Librarian.research`, `Reviewer.artifact`)      | Kimi, Codex, MiniMax, Z.ai, OpenCode Go |
 | Engineering (all other roles)                            | Codex, Z.ai, MiniMax, Kimi, OpenCode Go |
 
-- **Independent reviewers:** non-light reviewers automatically pick a different provider from the writer whose work they are reviewing whenever another provider is available.
-- **Cache affinity:** if an Assignment is re-dispatched, it stays on its original provider to keep prompt caches warm, switching only if that provider is unavailable, cooling down, or would match the writer's provider.
-- **Soonest quota reset:** when two providers offer the exact same model and thinking level, HolyAgent prefers the one whose quota resets sooner (ignoring resets less than 5 minutes away).
-- **Rate-limit cooldowns:** if a provider responds with HTTP 401 it rests for 1 hour, 402 rests for 30 minutes, and 429 rests for 15 minutes (or `Retry-After` up to 6 hours). Launching on a cooling provider is refused until the cooldown ends.
-- **`fast` profile:** keeps the root, light, and visual roles as they are, steps heavy reviewers down one thinking level, and moves other heavy roles to each provider's faster flash model (`gpt-6-luna` on Codex; Kimi steps down a level).
+- **`fast` profile:** keeps the root, light, and visual roles as they are, steps heavy reviewers down one thinking level, and moves other heavy roles to each provider's faster flash model. Codex runs one model, so its heavy roles step down a level too.
 
 ## Kimi for Coding (global)
 
@@ -57,12 +53,12 @@ Kimi is the default provider when `pi.providers` is unset. Setup installs the `p
 
 - **Signing in:** prefer `/login kimi-coding` (OAuth) over `KIMI_API_KEY`, because Kimi's optional web tools require OAuth.
 - **Global vs. mainland region:** user-scope setup writes `{"region": "global"}` to `~/.pi/providers/kimi-coding/config.json` (endpoint `https://api.kimi.ai/coding/v1`) unless you already set a region or URL. If you see 401 errors, check that file or set `KIMI_CODE_REGION=global`, since the extension defaults to `mainland-cn`.
-- **Models:** `k3.1-pro` always thinks (turning thinking off returns a 400 error), and `kimi-for-coding` runs K2.8 Preview. Kimi maps `medium` to `high` and `xhigh` to `max`.
+- **Models:** `k3.1-pro` always thinks (turning thinking off returns a 400 error), and `k3.2-flash` needs Pi 1.12.0 or later. If it is missing from Pi's model list, update Pi. A `pi.routes` row that still names `kimi-for-coding` runs `k3.2-flash`. Kimi maps `medium` to `high` and `xhigh` to `max`.
 - **Web tools:** `moonshot_search` and `moonshot_fetch` are off by default; turn them on in `~/.pi/providers/kimi-coding/config.json` ([Tools on Pi](pi.md#tools-and-reused-pi-packages)).
 
 ## Codex (`openai-codex`)
 
-Uses your ChatGPT subscription via `/login openai-codex` with no extra Pi package. If `gpt-6.3-astra` or `gpt-6.2-sol` is missing from Pi's model list, update Pi (1.10.0+ includes `gpt-6.3-astra`) or run `pi update --models`. For web search, set `pi.features.web` to `"pi-web-kit"`.
+Uses your ChatGPT subscription via `/login openai-codex` with no extra Pi package. If `gpt-6.3-astra` is missing from Pi's model list, update Pi (1.10.0+ includes `gpt-6.3-astra`) or run `pi update --models`. A `pi.routes` row that still names a GPT-6.2 model runs `gpt-6.3-astra`. For web search, set `pi.features.web` to `"pi-web-kit"`.
 
 ### `apply_patch`
 
@@ -108,5 +104,4 @@ Built into Pi (`opencode-go`, using `OPENCODE_API_KEY`). HolyAgent routes writer
 
 ## Under the hood
 
-- Cooldown timers, provider affinity, and parsed quota reset times are stored clone-locally under `.holyagent/local/{cooldowns,affinity,quota}/`.
 - Luna Reserve checks `https://chatgpt.com/backend-api/wham/usage` (refusing redirects), and auto-review calls `chatgpt.com/backend-api/codex/responses`.

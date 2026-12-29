@@ -1,0 +1,53 @@
+/// What was read already: a line for each session, written after its record, so that a run that was stopped goes on where it
+/// was. It has no path and no id of a session. The last line of a session counts, and a part of one is none.
+namespace telemetry
+
+/// How far a session was read.
+@derive(Eq, Show)
+struct Reading {
+    /// A hash of the sizes and times of its files.
+    mark: str
+    /// The month whose folder has its record, or `0000-00` where it has none.
+    month: str
+    /// When it has to be read again although no file changed, as it is final from then on. Zero for never.
+    due_at: u64
+}
+
+priv const NO_MONTH: str = "0000-00"
+
+struct Progress { file: str, readings: Map<str, Reading> }
+
+/// `number` in thirteen digits.
+priv fn in_thirteen(number: u64) -> str {
+    let digits = "${10_000_000_000_000 + number}"
+    digits[1..].clone()
+}
+
+priv fn line_of(key: str, it: Reading) -> str { "$key ${it.mark} ${it.month} ${in_thirteen(it.due_at)}\n" }
+
+priv fn reading_in(line: str) -> Option<(str, Reading)> {
+    let words = line.split(" ")
+    if words.len() != 4 || !is_hex(words[0], 16, 16) || !is_hex(words[1], 16, 16) || !has_form(words[2], "0000-00") || !is_number(words[3], 13, 13) { return .None }
+    let due_at = std.num.parse_u64(words[3]) catch { std.Malformed { .. } | std.Overflow { .. } => return .None }
+    .Some((words[0].clone(), Reading { mark: words[1].clone(), month: words[2].clone(), due_at }))
+}
+
+priv fn read_progress(file: str) -> Progress needs { std.sys.Fs } fails { std.sys.IoError } {
+    let it = Progress { file: file.clone(), readings: Map.new() }
+    if !std.sys.Fs.exists(file)? { return it }
+    let text = std.text.from_utf8_lossy(std.sys.Fs.read(file)?)
+    let lines = text.lines()
+    for line in lines { if reading_in(line) is .Some((key, reading)) { it.readings.insert(key, reading) } }
+    // What was replaced goes, and so does a part of a line that the next one would be added to.
+    if lines.len() > 2 * it.readings.len() || !text.is_empty() && !text.ends_with("\n") {
+        let kept = ""
+        it.readings.for_each { key, reading => kept.push(line_of(key, reading)) }
+        std.sys.Fs.write_atomic(file, kept)?
+    }
+    it
+}
+
+fn Progress.note(mut it: Progress, key: str, move reading: Reading) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    append_to(it.file, std.bytes.of_str(line_of(key, reading)))?
+    it.readings.insert(key.clone(), move reading)
+}

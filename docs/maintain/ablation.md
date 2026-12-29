@@ -16,7 +16,7 @@ mise run ablation:report -- --registration <file> [--key <file>]
 
 ## Arms and filters
 
-Each arm pairs a Git ref (read via `git archive` from `packages/integrations/claude/dist`, never the working tree) with a filter:
+Each arm pairs a Git ref (read via `git archive` from `pkg/integrations/claude/dist`, never the working tree) with a filter:
 
 - `full`: complete generated root plugin (agents, hooks, scripts, skills).
 - `domain-only`: standalone category skills (`design`, `iteration`, `delivery`, `prompting`) only—no root, hooks, CLI, or state skills.

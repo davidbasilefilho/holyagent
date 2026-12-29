@@ -1,0 +1,117 @@
+/// The arguments of the commands about the records and version control. What is wrong with them is for the JavaScript
+/// to say, so a call that is not right to the letter is none for this program.
+namespace holyagent
+
+/// The flags a command takes, without their dashes.
+priv struct Takes {
+    /// Those with a value, which are given once.
+    one: Vec<str> = [],
+    /// Those with a value for each time they are given.
+    many: Vec<str> = [],
+    switches: Vec<str> = [],
+}
+
+struct Arguments { values: Map<str, Vec<str>>, switches: Vec<str>, positionals: Vec<str> }
+
+/// Whether the call asks for help, which it may do anywhere before `--`.
+priv fn asks_for_help(words: Vec<str>) -> bool {
+    for word in words {
+        if word == "--" { return false }
+        if word == "--help" || word == "-h" { return true }
+    }
+    false
+}
+
+/// Reads `words` as `--name value`, `--name=value`, `-m value` for `--message`, and positionals, of which at most
+/// `most` are taken. Every word after `--` is a positional.
+priv fn read_arguments(words: Vec<str>, takes: Takes, most: u64 = 0) -> Arguments fails { core.NotHere } {
+    let read = Arguments { values: Map.new(), switches: [], positionals: [] }
+    let at: u64 = 0
+    while at < words.len() {
+        let word = words[at]
+        at += 1
+        if word == "--" {
+            read.positionals.append_cloned(words.slice(at, words.len()))
+            break
+        }
+        if !word.starts_with("-") || word == "-" {
+            read.positionals.push(word.clone())
+            continue
+        }
+        let end = if word.starts_with("--") { word.find("=") ?? word.len() } else { word.len() }
+        let name = if word == "-m" { "message" } else if word.starts_with("--") { word[2..end].clone() } else { "" }
+        if takes.switches.contains(name) {
+            if end < word.len() { fail core.NotHere {} }
+            if !read.switches.contains(name) { read.switches.push(name) }
+            continue
+        }
+        let is_one = takes.one.contains(name)
+        if !is_one && !takes.many.contains(name) { fail core.NotHere {} }
+        let value = if end < word.len() { word[end + 1..].clone() } else {
+            // A flag in the place of a value is a value that was forgotten.
+            if at == words.len() || words[at].starts_with("--") { fail core.NotHere {} }
+            at += 1
+            words[at - 1].clone()
+        }
+        let given = read.values.get_cloned(name) ?? []
+        if is_one && !given.is_empty() { fail core.NotHere {} }
+        given.push(value)
+        read.values.insert(name, given)
+    }
+    if read.positionals.len() > most { fail core.NotHere {} }
+    read
+}
+
+fn Arguments.all(it: Arguments, name: str) -> Vec<str> { it.values.get_cloned(name) ?? [] }
+
+fn Arguments.value(it: Arguments, name: str) -> Option<str> { it.all(name).get_cloned(0) }
+
+fn Arguments.has(it: Arguments, name: str) -> bool { it.switches.contains(name) }
+
+/// The text of a flag that has to be there and say something.
+fn Arguments.said(it: Arguments, name: str) -> str fails { core.NotHere } {
+    let text = it.value(name) ?? fail core.NotHere {}
+    if state.stripped(text).is_empty() { fail core.NotHere {} }
+    text
+}
+
+/// The positional a command may have.
+fn Arguments.first(it: Arguments) -> Option<str> { it.positionals.get_cloned(0) }
+
+/// The positional a command needs.
+fn Arguments.id(it: Arguments) -> str fails { core.NotHere } { it.first() ?? fail core.NotHere {} }
+
+/// The value of a type without fields that `word` is the name of in a record.
+priv fn named_as<T: std.Json>(word: str) -> T fails { core.NotHere } {
+    (try std.json.decode<T>(std.json.encode(word))).ok() ?? fail core.NotHere {}
+}
+
+/// A number from 1 on in plain digits.
+priv fn count_in(text: str) -> u64 fails { core.NotHere } {
+    if !is_digits(text) || text.starts_with("0") || text.len() > 15 { fail core.NotHere {} }
+    std.num.parse_u64(text) ?? fail core.NotHere {}
+}
+
+/// The flags that change single items of the list `name`.
+priv fn item_flags(name: str) -> Vec<str> { ["add-$name", "remove-$name", "remove-$name-at", "replace-$name"] }
+
+/// `text` cut at its commas when `has_commas`, each part without the space around it.
+priv fn parts_of(text: str, has_commas: bool) -> Vec<str> {
+    if has_commas { [state.stripped(part) for part in text.split(",")] } else { [text.clone()] }
+}
+
+/// What the item flags of the list `name` say, or none when no one is given.
+fn Arguments.edit(it: Arguments, name: str, has_commas: bool = false) -> Option<state.ListEdit<str>> fails { core.NotHere } {
+    let edit = state.ListEdit<str> { add: [], remove: [], replace: [] }
+    for given in it.all("add-$name") { edit.add.append_move(move parts_of(given, has_commas)) }
+    for given in it.all("remove-$name") { for part in parts_of(given, has_commas) { edit.remove.push(.Str { value: part.clone() }) } }
+    for given in it.all("remove-$name-at") { edit.remove.push(std.json.Value.parse("${count_in(given)?}") ?? .Null) }
+    for given in it.all("replace-$name") {
+        let mark = given.find("=") ?? fail core.NotHere {}
+        edit.replace.push(state.Replacement<str> { at: count_in(given[..mark])?, item: given[mark + 1..].clone() })
+    }
+    if edit.add.len() + edit.remove.len() + edit.replace.len() == 0 { .None } else { .Some(edit) }
+}
+
+/// The names of the fields that were given.
+priv fn named_changes(fields: Vec<(str, bool)>) -> Vec<str> { [field.0.clone() for field in fields if field.1] }

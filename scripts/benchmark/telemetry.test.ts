@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import type { ReportRecord } from "../../packages/runtime/src/telemetry/report.ts"
+import type { ReportRecord } from "../../pkg/runtime/src/telemetry/report.ts"
 import { decodeRunTelemetry, encodeRunTelemetry } from "./schema.ts"
 import { BASELINE_REASON, buildRunTelemetry, summarizeRecords } from "./telemetry.ts"
 import { aMetrics } from "./testing.ts"
@@ -92,7 +92,7 @@ describe("the telemetry of a run", () => {
       commit: "a".repeat(40),
       ref: "dev",
       channel: "release" as const,
-      source: "packages/integrations/claude/dist/holyagent",
+      source: "pkg/integrations/claude/dist/holyagent",
       pluginHash: "b".repeat(64),
     },
     startedAtMs: START,

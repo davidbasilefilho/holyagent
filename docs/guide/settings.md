@@ -37,19 +37,19 @@ Keys use dot notation (`<group>.<key>`). Every key is optional, so an empty `{}`
 | `agy`       | `agy.enable` (`true`); no telemetry keys                                                                                                                                                         |
 | `vcs`       | `vcs.allowWords`, `vcs.stateMode`, `vcs.stateBranch`                                                                                                                                             |
 | `intents`   | `intents.requireShip` (`false`): require `--ship` on every new Intent ([state](state.md#when-an-intent-is-meant-to-ship))                                                                        |
+| `leftovers` | `leftovers.enable` (`true`): once a day, remove merged work trees that agents made and folders that tools make again ([the daily cleanup](hooks.md#work-tree))                                   |
 | `council`   | `council.enable` (`false`), `council.members` (unset)                                                                                                                                            |
 | `t3`        | `t3.plans` (empty object): monthly price per plan (for example `{"claude": 100, "agy": 20}`) so smaller plans take less work in T3 Code ([t3-code](t3-code.md#which-provider-a-specialist-uses)) |
-| `routing`   | Optional custom benchmark evidence and candidate list (`routing.candidates`, `routing.benchmarks`, `routing.evidence`; [routing](routing.md#rank-models-with-your-own-evidence))                 |
 
 Setting any `<integration>.enable` key to `false` also undoes the unchanged settings that setup recorded for that integration ([turning an integration off](usage.md#turning-an-integration-off)).
 
-Two environment variables act as immediate off switches: `HOLYAGENT_TELEMETRY=off` stops telemetry recording and syncing ([telemetry](telemetry.md#with-an-environment-variable)), and `HOLYAGENT_AOT=off` keeps Claude Code hooks and CLI on JavaScript and skips ahead-of-time binary downloads ([AOT builds](../maintain/aot-builds.md#turn-it-off)).
+Two environment variables act as immediate off switches: `HOLYAGENT_TELEMETRY=off` stops telemetry recording and syncing ([telemetry](telemetry.md#with-an-environment-variable)), and `HOLYAGENT_AOT=off` keeps everything on JavaScript and downloads no [native program](components.md#the-native-program) ([AOT builds](../maintain/aot-builds.md#turn-it-off)).
 
 ## Precedence and safety
 
 A project's `.holyagent/config.json` overrides your personal `~/.holyagent/config.json` key by key. Nested objects merge recursively, while arrays replace the entire array.
 
-- **Keys a project cannot change (user-only):** `releaseChannel`, all `telemetry.*` and per-integration telemetry keys, `council.*`, `t3.*`, `claude.enable`, `codex.enable`, `agy.enable`, `pi.features.autoReview`, and `pi.autoReview.*`. Project values for these keys are ignored, and `settings set --scope project` refuses them.
+- **Keys a project cannot change (user-only):** `releaseChannel`, all `telemetry.*` and per-integration telemetry keys, `council.*`, `t3.*`, `leftovers.*`, `claude.enable`, `codex.enable`, `agy.enable`, `pi.features.autoReview`, and `pi.autoReview.*`. Project values for these keys are ignored, and `settings set --scope project` refuses them.
 - **Off switches a project cannot turn back on:** if your personal config sets `pi.enable`, `pi.features.computerUse`, `pi.features.web`, or `pi.t3.deviceAccess` to `false`, a project config cannot re-enable them.
 - **Per-integration telemetry:** `<integration>.telemetry.enable` and `<integration>.telemetry.autosync` override the shared `telemetry.*` setting for that host. Pass `--integration claude|pi|codex|agy` to `list` or `get` to check effective values for another host.
 - **Confirming agent changes:** when an agent edits settings through `holyagent-cli settings set` or `unset` (or `telemetry on`/`off`), it must pass `--user-answer "<your words>"` unless `--dry-run` is set. Your own `holyagent settings` command does not require that flag.
@@ -58,15 +58,15 @@ A project's `.holyagent/config.json` overrides your personal `~/.holyagent/confi
 
 ### Provider and models
 
-| Key                        | Allowed values                                                                          | Default                | What it controls                                                                                                                        |
-| -------------------------- | --------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `pi.enable`                | `true` or `false`                                                                       | `true`                 | Enables or disables the Pi integration                                                                                                  |
-| `pi.providers`             | Non-empty list of `kimi-coding-global`, `openai-codex`, `minimax`, `zai`, `opencode-go` | unset                  | Providers HolyAgent may route to; the root follows HolyAgent's orchestration order ([mixed providers](pi-providers.md#mixed-providers)) |
-| `pi.provider`              | One of the same five providers                                                          | `"kimi-coding-global"` | Older single-provider key, read only when `pi.providers` is unset                                                                       |
-| `pi.profile`               | `"normal"` or `"fast"`                                                                  | unset                  | Routing profile (`HOLYAGENT_ROUTING_PROFILE` overrides it; defaults to `"normal"` when `pi.providers` is set; [routing](routing.md))    |
-| `pi.routes.<row>.model`    | Valid model id                                                                          | Per role and provider  | Model for one role (`root` or any of the 18 specialist role tasks)                                                                      |
-| `pi.routes.<row>.thinking` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`                               | Per role and provider  | Thinking level for one role (built-in defaults never use `low` or `max`)                                                                |
-| `pi.routes.<row>.provider` | One of the five provider ids                                                            | unset                  | Pins one role to a specific provider                                                                                                    |
+| Key                        | Allowed values                                                                          | Default                | What it controls                                                                                                                                                                   |
+| -------------------------- | --------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pi.enable`                | `true` or `false`                                                                       | `true`                 | Enables or disables the Pi integration                                                                                                                                             |
+| `pi.providers`             | Non-empty list of `kimi-coding-global`, `openai-codex`, `minimax`, `zai`, `opencode-go` | unset                  | Enabled providers for setup, packages, MCP servers, and T3 Code; in one Pi session the root follows orchestration order ([multiple providers](pi-providers.md#multiple-providers)) |
+| `pi.provider`              | One of the same five providers                                                          | `"kimi-coding-global"` | Older single-provider key, read only when `pi.providers` is unset                                                                                                                  |
+| `pi.profile`               | `"normal"` or `"fast"`                                                                  | unset                  | Routing profile (`HOLYAGENT_ROUTING_PROFILE` overrides it; [routing](routing.md))                                                                                                  |
+| `pi.routes.<row>.model`    | Valid model id                                                                          | Per role and provider  | Model for one role (`root` or any of the 18 specialist role tasks)                                                                                                                 |
+| `pi.routes.<row>.thinking` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`                               | Per role and provider  | Thinking level for one role (built-in defaults never use `low` or `max`)                                                                                                           |
+| `pi.routes.<row>.provider` | One of the five provider ids                                                            | unset                  | Pins one role to a specific provider                                                                                                                                               |
 
 ### Pi features
 
@@ -116,9 +116,9 @@ Available flags: `--subagents`, `--context-compression`, `--todo`, `--ask`, `--p
 Setup and doctor automatically detect whether your machine has a desktop display (override with `--form headless` or `--form normal`):
 
 - **`headless`:** claude.ai cloud sessions, CI environments, or Unix shells without `DISPLAY` or `WAYLAND_DISPLAY`.
-- **`normal`:** desktop environments (macOS and Windows always count as desktop machines).
+- **`normal`:** desktop environments (macOS always counts as a desktop machine).
 
-Capabilities that do not apply to your machine or enabled providers—such as `computer-use` on a headless machine, `processes` on Windows, `fff` on an unsupported OS or CPU, or provider-specific MCP servers for providers you did not enable—are skipped automatically without failing `doctor`, and your saved preference is kept.
+Capabilities that do not apply to your machine or enabled providers—such as `computer-use` on a headless machine, `fff` on an unsupported OS or CPU, or provider-specific MCP servers for providers you did not enable—are skipped automatically without failing `doctor`, and your saved preference is kept.
 
 ## Council keys
 
@@ -145,7 +145,7 @@ All telemetry keys live in your personal config only ([Telemetry](telemetry.md))
 
 ## Under the hood
 
-- **Schema and compatibility:** setting paths and types are validated against `packages/core/src/config/schema.ts`. Legacy `"vcs": null`, unlisted `vcs.api`, and legacy `pi.features.web: "off"` remain accepted.
+- **Schema and compatibility:** setting paths and types are validated against `pkg/core/src/config/schema.ts`. Legacy `"vcs": null`, unlisted `vcs.api`, and legacy `pi.features.web: "off"` remain accepted.
 - **Safe writes:** invalid changes are rejected before writing, writes are atomic to avoid corrupting concurrent edits, control characters are escaped in output, and symlinked project config files are refused.
 - **Agent CLI:** agents run `holyagent-cli settings`, which prints TOON records ([Agent CLI](agent-cli-output.md)).
 - **Pi capability implementation:** see [Capabilities registry](../maintain/pi-integration.md#capabilities-registry).

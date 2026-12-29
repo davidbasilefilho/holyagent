@@ -319,44 +319,40 @@ describe("a project script as a gate", () => {
     }
   })
 
-  test.skipIf(process.platform === "win32")(
-    "a script that never ends fails its gate when the limit runs out, and its background child is killed",
-    async () => {
-      const { workspace, logs, cleanup } = await project(
-        { hang: "bun hang.ts" },
-        {
-          "hang.ts": `import { spawn } from "node:child_process"
+  test("a script that never ends fails its gate when the limit runs out, and its background child is killed", async () => {
+    const { workspace, logs, cleanup } = await project(
+      { hang: "bun hang.ts" },
+      {
+        "hang.ts": `import { spawn } from "node:child_process"
 import { writeFileSync } from "node:fs"
 const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)"], { stdio: "inherit" })
 writeFileSync("child.pid", String(child.pid))
 console.log("started")
 setInterval(() => {}, 1000)
 `,
-        },
+      },
+    )
+    try {
+      const started = performance.now()
+      const result = await gate(workspace, logs, "hang", 3000)
+      expect(performance.now() - started).toBeLessThan(15_000)
+      expect(result.status).toBe("fail")
+      expect(result.summary).toBe(
+        "bun run hang was stopped after 3 s, the time limit for a command",
       )
-      try {
-        const started = performance.now()
-        const result = await gate(workspace, logs, "hang", 3000)
-        expect(performance.now() - started).toBeLessThan(15_000)
-        expect(result.status).toBe("fail")
-        expect(result.summary).toBe(
-          "bun run hang was stopped after 3 s, the time limit for a command",
-        )
-        expect(result.findings).toContain("started")
-        const pid = Number(await readFile(join(workspace, "child.pid"), "utf8"))
-        // Gone, or a zombie nothing has reaped yet. A killed process closes its files (which ends
-        // the reads the gate waits for) a moment before it becomes a zombie, so it may still be
-        // exiting when the gate returns.
-        const ended = async () => {
-          const stat = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => "")
-          return stat === "" || /^\d+ \(.*\) [ZX]/.test(stat)
-        }
-        for (let waited = 0; waited < 40 && !(await ended()); waited++) await Bun.sleep(25)
-        expect(await ended()).toBe(true)
-      } finally {
-        await cleanup()
+      expect(result.findings).toContain("started")
+      const pid = Number(await readFile(join(workspace, "child.pid"), "utf8"))
+      // Gone, or a zombie nothing has reaped yet. A killed process closes its files (which ends
+      // the reads the gate waits for) a moment before it becomes a zombie, so it may still be
+      // exiting when the gate returns.
+      const ended = async () => {
+        const stat = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => "")
+        return stat === "" || /^\d+ \(.*\) [ZX]/.test(stat)
       }
-    },
-    60_000,
-  )
+      for (let waited = 0; waited < 40 && !(await ended()); waited++) await Bun.sleep(25)
+      expect(await ended()).toBe(true)
+    } finally {
+      await cleanup()
+    }
+  }, 60_000)
 })

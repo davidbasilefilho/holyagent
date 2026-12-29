@@ -1,0 +1,242 @@
+/// The record of a session: counts, times, numbers of tokens, names from closed lists, and nothing else of its transcript.
+/// Its fields are in the order of their names, so that the same session always gives the same bytes.
+namespace telemetry
+
+/// The version of a record and of a summary.
+priv const SCHEMA: u64 = 2
+
+/// The most prompts that a record lists one by one. The others are counted.
+priv const MAX_PROMPT_ROWS: u64 = 1000
+
+/// The most bytes of a record.
+priv const MAX_RECORD: u64 = 524_288
+
+/// How long after its last entry a session is final (24 hours).
+priv const FINAL_AFTER: u64 = 86_400_000
+
+/// The bytes are no record or no summary.
+@derive(Copy, Eq, Show)
+priv struct Unsound {}
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+enum State { Open, Final }
+
+fn State.name(it: State) -> str { if it == .Final { "final" } else { "open" } }
+
+/// A prompt is the first one of its session or a later one. What is sent to an agent at work is none.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+priv enum PromptKind { First, FollowUp }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct Agents { by_type: Map<str, u64>, completed: u64, failed: u64, spawned: u64, stopped: u64, unfinished: u64 }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct Counts {
+    compactions: u64, hook_runs: Map<str, u64>, interrupts: u64, tool_calls: Map<str, u64>, tool_errors: Map<str, u64>
+}
+
+/// How the prompts of a session spread.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct Spreads {
+    prompt_autonomous_turns: Histogram, prompt_cache_hit: Histogram, prompt_cost_micros: Histogram, prompt_ms: Histogram
+    prompt_tokens: Histogram, prompt_tool_calls: Histogram
+}
+
+/// How long things took. What the host does not tell is missing and never zero.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct Latency {
+    @std.Json(omit_empty)
+    agent: Option<Times>
+    @std.Json(omit_empty)
+    first_token: Option<Times>
+    @std.Json(omit_empty)
+    hook: Option<Times>
+    hook_by_event: Map<str, Times>
+    @std.Json(omit_empty)
+    prompt: Option<Times>
+    @std.Json(omit_empty)
+    tool: Option<Times>
+    tool_by_kind: Map<str, Times>
+}
+
+/// The day of the newest price that was used, none where no request has one.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+priv struct PriceDate { retrieved: Option<str> }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+priv struct PromptCounts { autonomous_turns: u64, first: u64, follow_up: u64, steering: u64 }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+priv struct RowTokens { cache_read: u64, cache_write: u64, output: u64, uncached_input: u64 }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+priv struct PromptRow {
+    at: str, autonomous_turns: u64, calls: u64, cost_micros: u64, kind: PromptKind, ms: u64, steering: u64, tokens: RowTokens, tool_calls: u64
+}
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+priv struct TotalsByKind { first: PromptTotals, follow_up: PromptTotals }
+
+/// The version of HolyAgent that made a record, and that of the host where it is known.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+priv struct Versions {
+    holyagent: str
+    @std.Json(omit_empty)
+    host: Option<str>
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct Session {
+    agent_usage: Spent
+    agents: Agents
+    by_day: Map<str, DayTotals>
+    collected_at: str
+    counts: Counts
+    environment: Environment
+    harness: Harness
+    histograms: Spreads
+    key: str
+    last_at: str
+    latency: Latency
+    machine: str
+    main_usage: Spent
+    models: Map<str, Spent>
+    os: Os
+    prices: PriceDate
+    prompt_rows: Vec<PromptRow>
+    prompt_rows_dropped: u64
+    prompt_totals: TotalsByKind
+    prompts: PromptCounts
+    schema: u64
+    started_at: str
+    state: State
+    usage: Spent
+    versions: Versions
+}
+
+priv const NO_AGENTS: Agents = Agents { by_type: Map.new(), completed: 0, failed: 0, spawned: 0, stopped: 0, unfinished: 0 }
+
+priv const NO_COUNTS: Counts = Counts { compactions: 0, hook_runs: Map.new(), interrupts: 0, tool_calls: Map.new(), tool_errors: Map.new() }
+
+priv const NO_LATENCY: Latency = Latency {
+    agent: .None, first_token: .None, hook: .None, hook_by_event: Map.new(), prompt: .None, tool: .None, tool_by_kind: Map.new()
+}
+
+priv fn empty_spreads() -> Spreads {
+    Spreads {
+        prompt_autonomous_turns: empty_histogram(.Count), prompt_cache_hit: empty_histogram(.Ratio), prompt_cost_micros: empty_histogram(.Usd)
+        prompt_ms: empty_histogram(.Ms), prompt_tokens: empty_histogram(.Tokens), prompt_tool_calls: empty_histogram(.Count)
+    }
+}
+
+/// The entries of `map` in the order of their names.
+priv fn in_order<V: std.Clone>(map: Map<str, V>) -> Map<str, V> {
+    let entries = map.entries()
+    entries.sort_by { a, b => a.0.cmp(b.0) }
+    let sorted: Map<str, V> = Map.new()
+    for entry in move entries { sorted.insert(entry.0.clone(), entry.1.clone()) }
+    sorted
+}
+
+fn Agents.sort(mut it: Agents) { it.by_type = in_order(it.by_type) }
+
+fn Counts.sort(mut it: Counts) {
+    it.hook_runs = in_order(it.hook_runs)
+    it.tool_calls = in_order(it.tool_calls)
+    it.tool_errors = in_order(it.tool_errors)
+}
+
+fn Latency.sort(mut it: Latency) {
+    it.hook_by_event = in_order(it.hook_by_event)
+    it.tool_by_kind = in_order(it.tool_by_kind)
+}
+
+fn Session.sort(mut it: Session) {
+    it.agents.sort()
+    it.by_day = in_order(it.by_day)
+    it.counts.sort()
+    it.latency.sort()
+    it.models = in_order(it.models)
+}
+
+/// Whether every name of `map` is one that `is_known` takes.
+priv fn has_only<V>(map: Map<str, V>, is_known: str -> bool) -> bool { map.keys_view().all(is_known) }
+
+priv fn is_model(name: str) -> bool { model_id(.Some(name.clone())) == name }
+
+fn Agents.is_sound(it: Agents) -> bool {
+    has_only(it.by_type, is_agent_type) && it.spawned == it.completed + it.failed + it.stopped + it.unfinished
+}
+
+fn Counts.is_sound(it: Counts) -> bool {
+    has_only(it.hook_runs, is_hook_event) && has_only(it.tool_calls, is_tool_kind) && has_only(it.tool_errors, is_tool_kind)
+}
+
+priv fn are_sound(times: Option<Times>) -> bool { if times is .Some(known) { known.is_sound() } else { true } }
+
+fn Latency.is_sound(it: Latency) -> bool {
+    are_sound(it.agent) && are_sound(it.first_token) && are_sound(it.hook) && are_sound(it.prompt) && are_sound(it.tool)
+        && has_only(it.hook_by_event, is_hook_event) && has_only(it.tool_by_kind, is_tool_kind)
+        && it.hook_by_event.values_view().all(Times.is_sound) && it.tool_by_kind.values_view().all(Times.is_sound)
+}
+
+fn Spreads.is_sound(it: Spreads) -> bool {
+    it.prompt_autonomous_turns.is_of(.Count) && it.prompt_cache_hit.is_of(.Ratio) && it.prompt_cost_micros.is_of(.Usd)
+        && it.prompt_ms.is_of(.Ms) && it.prompt_tokens.is_of(.Tokens) && it.prompt_tool_calls.is_of(.Count)
+}
+
+priv fn are_days(days: Map<str, DayTotals>) -> bool { has_only(days, is_day) && days.values_view().all { day => day.usage.is_sound() } }
+
+priv fn are_models(models: Map<str, Spent>) -> bool { has_only(models, is_model) && models.values_view().all(Spent.is_sound) }
+
+/// Whether every text in a record is one that a record may hold and its numbers agree. Another machine can write anything
+/// in the repository, so this holds for what is read as for what is written.
+fn Session.is_sound(it: Session) -> bool {
+    let has_names = it.schema == SCHEMA && is_hex(it.key, 16, 16) && is_machine(it.machine) && is_version(it.versions.holyagent)
+        && (it.versions.host is .None || it.versions.host is .Some(host) && is_version(host))
+        && (it.prices.retrieved is .None || it.prices.retrieved is .Some(day) && is_day(day))
+    let has_times = is_moment(it.started_at) && is_moment(it.last_at) && is_moment(it.collected_at) && it.started_at <= it.last_at
+    let prompts = it.prompts.first + it.prompts.follow_up
+    let adds_up = it.usage == it.main_usage.plus(it.agent_usage) && it.main_usage.is_sound() && it.agent_usage.is_sound()
+        && it.prompt_totals.first.usage.is_sound() && it.prompt_totals.follow_up.usage.is_sound()
+        && it.prompts.first <= 1 && it.prompt_rows.len() <= MAX_PROMPT_ROWS && it.prompt_rows.len() + it.prompt_rows_dropped == prompts
+        && it.prompt_totals.first.count == it.prompts.first && it.prompt_totals.follow_up.count == it.prompts.follow_up
+    has_names && has_times && adds_up && it.prompt_rows.all { row => is_moment(row.at) } && are_models(it.models) && are_days(it.by_day)
+        && it.latency.is_sound() && it.counts.is_sound() && it.agents.is_sound() && it.histograms.is_sound()
+}
+
+/// Whether `text` has a backslash, which no record has, or a number of more than fifteen digits. No sum of smaller ones, of
+/// as many machines as are read, is too large for a `u64`.
+priv fn is_odd_text(text: [u8]) -> bool {
+    let run: u64 = 0
+    let is_in_text = false
+    for c in text {
+        if c == '\\' { return true }
+        if c == '"' { is_in_text = !is_in_text }
+        run = if !is_in_text && std.text.is_ascii_digit(c) { run + 1 } else { 0 }
+        if run > 15 { return true }
+    }
+    false
+}
+
+fn Session.text(it: Session) -> str { "${std.json.encode(it)}\n" }
+
+/// The record in `text`.
+priv fn session_in(text: [u8]) -> Session fails { Unsound } {
+    if text.len > MAX_RECORD || is_odd_text(text) { fail Unsound {} }
+    let it = std.json.decode_bytes<Session>(text) catch { std.json.Bad { .. } => fail Unsound {} }
+    if it.is_sound() { it } else { fail Unsound {} }
+}

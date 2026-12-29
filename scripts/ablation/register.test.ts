@@ -9,7 +9,7 @@ import { stageOneArms } from "./arms.ts"
 import { KEY_FILE, register, registrationPath, verify } from "./register.ts"
 import { evalFiles, pluginFiles, type Repo, withRepo, withScratch } from "./testing.ts"
 
-const DIST = "packages/integrations/claude/dist"
+const DIST = "pkg/integrations/claude/dist"
 const PATH = registrationPath("demo")
 const RESULTS = "benchmark/ablation/demo/results/scores.json"
 

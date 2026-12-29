@@ -90,7 +90,7 @@ Make HolyAgent's instructions smaller or sharper without hurting the work they s
 
 ## Levers
 
-- The instruction sources the arms are built from: shared text and skills in `packages/runtime/src/instructions/shared/`, skill descriptions in `packages/runtime/src/instructions/skill-catalog.ts`, T3 Code rules in `packages/runtime/src/instructions/t3-code.md`, and per-family folders under `packages/runtime/src/instructions/` holding only files that must differ for that family, regenerated with `mise run build`.
+- The instruction sources the arms are built from: shared text and skills in `pkg/runtime/src/instructions/shared/`, skill descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, T3 Code rules in `pkg/runtime/src/instructions/t3-code.md`, and per-family folders under `pkg/runtime/src/instructions/` holding only files that must differ for that family, regenerated with `mise run build`.
 - Clean-room rewrites of the sections concerned (Gemini 4 Neon at high effort from a factual brief without seeing the present text) or single-idea edits on otherwise sound text.
 - The trial commit the after arm names with `--arm after=full:<trial ref>`: a change counts only once its built plugin is committed, because an arm is extracted from its commit and the working tree is never read.
 - Which layer or rule a trial removes, as the prune rule's candidates from k5 say.

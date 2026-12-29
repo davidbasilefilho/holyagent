@@ -1,6 +1,6 @@
 ---
 description: A finished, committed branch is pushed and its pull request is opened ready for review, with the description in a body file.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

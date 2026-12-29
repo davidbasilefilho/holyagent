@@ -4,7 +4,7 @@ HolyAgent saves Intents, Assignments, Branches, Pulls, and Hillclimbs as validat
 
 ## When an Intent is meant to ship
 
-An Intent's `ship` field records when you plan to ship it: a release version (such as `0.5.3`), `future`, or `whenever`. Set it with `--ship <value>` on `intent create` or `intent update`, and clear it with `--clear-ship` (no `--material` flag required). `holyagent-cli status` sorts open Intents earliest version first, followed by `future`, `whenever`, and unset.
+An Intent's `ship` field records when you plan to ship it: a release version (such as `0.7.0`), `future`, or `whenever`. Set it with `--ship <value>` on `intent create` or `intent update`, and clear it with `--clear-ship` (no `--material` flag required). `holyagent-cli status` sorts open Intents earliest version first, followed by `future`, `whenever`, and unset.
 
 If you want every new Intent in a repository to require `--ship`, set `intents.requireShip` to `true` in `.holyagent/config.json`.
 
@@ -38,6 +38,15 @@ In `work` and `local` modes, `state sync` reports that nothing needs syncing and
 - **Assignment lists and fields:** edit `scope`, `constraint`, `criterion`, `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from`, and `serves`, plus single fields `--objective`, `--role`, `--follow-up-of` / `--clear-follow-up-of`, and `--screen` / `--no-screen`.
 - **Protected fields:** lifecycle and audit fields (such as `slug`, `createdAt`, `revision`, `state`, `closeReason`, `council`, `baseline`, `snooze`, `parked`, `goal` on Intents, and `roleTask`, `intentId`, `intentRevision`, `state`, `specialist`, `result`, `acceptance`, `usage`, `council` on Assignments) cannot be overwritten directly.
 - **Edit lifecycle:** full Assignment edits require a Ready Assignment at the Intent's current revision. Running Assignments cannot be edited, and finished Assignments allow wording cleanup only (`--objective`, `--replace-scope`, and `--replace-constraint`).
+
+## What stays out of shared records
+
+In the modes `branch` and `work` your records are published with the project, so HolyAgent keeps three facts about people out of the text it adds to them: a home folder (`/home/<name>/`, `/Users/<name>/`, or your own), an email address (example and no-reply addresses are fine), and the name or the email that Git has for you.
+
+- **Text you or an agent writes** is refused before anything is saved, with the field, the kind of fact, and what to write instead.
+- **Reports of specialists** are kept: a home folder becomes `~` and the rest a neutral word, and the answer says so.
+
+Older records that hold such a fact stay readable and editable. Records in the mode `local` and machine notes (`note add`) are never checked. Records that `state mode` moves out of `local`, and those that `state sync` sends, go as they are, so read them first if they may hold something private. The paths of operational resources (`--operational-path`) are saved as given.
 
 ## Council records
 

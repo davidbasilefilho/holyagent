@@ -1,6 +1,6 @@
 ---
 description: "The line is taken when the root comes to a heavy render, and the request holds a second small job: the root does the small one before the render gets its turn, and lets the wait run its course."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

@@ -1,0 +1,237 @@
+/// The transcript that Claude Code keeps of an agent: a line of JSON for each block of an answer and each message.
+namespace usage
+
+/// The most bytes of the transcript of an agent that is read. A larger one tells nothing, as one that is missing.
+priv const MAX_TRANSCRIPT: u64 = 67_108_864
+
+/// The most folders of sessions that are searched for a transcript, for a machine with a long history.
+priv const MAX_SESSIONS: u64 = 5000
+
+/// What Claude Code names as the model of an answer that it wrote itself.
+priv const NO_MODEL: str = "<synthetic>"
+
+/// The tool by which an agent in the background gives back its report.
+priv const HANDBACK: str = "SubagentHandback"
+
+/// The variable `name`, or nothing when it is absent or empty.
+priv fn variable(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env.var_non_empty(name) }
+
+/// The folder with a folder of transcripts for each project.
+pub fn claude_projects() -> str needs { std.sys.Env } {
+    std.path.join(variable("CLAUDE_CONFIG_DIR") ?? std.path.join(variable("HOME") ?? "", ".claude"), "projects")
+}
+
+/// Whether `id` can be a part of the name of a file.
+priv fn is_plain(id: str) -> bool {
+    !id.is_empty() && id.len() <= 128 && id.skip_bytes(0, { c => std.text.is_ascii_alnum(c) || c == '_' || c == '-' }) == id.len()
+}
+
+/// Whether `path` leads to a file, links followed.
+priv fn is_file(path: str) -> bool needs { std.sys.Fs } {
+    let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { std.sys.IoError { .. } => return false }
+    info.kind == .File
+}
+
+priv fn listed(folder: str) -> Vec<std.sys.DirEntry> needs { std.sys.Fs } { std.sys.Fs.list(folder) ?? [] }
+
+/// The transcript of `agent`: of the session in use, or of another one, as a resumed session may have a new id.
+priv fn transcript_of(agent: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if !is_plain(agent) { return .None }
+    let folder = claude_projects()
+    let projects = [std.path.join(folder, project.name) for project in listed(folder)]
+    let in_session = "subagents/agent-$agent.jsonl"
+    let current = state.stripped(variable("CLAUDE_CODE_SESSION_ID") ?? "")
+    if is_plain(current) {
+        for project in projects {
+            let path = std.path.join(project, "$current/$in_session")
+            if is_file(path) { return .Some(path) }
+        }
+    }
+    let seen: u64 = 0
+    for project in projects {
+        let sessions = [entry.clone() for entry in listed(project) if entry.name != current && !entry.name.ends_with(".jsonl")]
+        seen += sessions.len()
+        if seen > MAX_SESSIONS { return .None }
+        for session in sessions {
+            let path = std.path.join(project, "${session.name}/$in_session")
+            if session.kind != .File && is_file(path) { return .Some(path) }
+        }
+    }
+    .None
+}
+
+/// The tokens that an answer says it used.
+priv fn claude_tokens(usage: std.json.DocNode) -> Tokens fails { Odd, Unclear } {
+    Tokens {
+        input: count_at(usage, "input_tokens")?, cache_read: count_at(usage, "cache_read_input_tokens")?
+        cache_write: count_at(usage, "cache_creation_input_tokens")?, output: count_at(usage, "output_tokens")?
+    }
+}
+
+/// A call of the model, and what it costs where the price list tells.
+@derive(Copy)
+priv struct Call { tokens: Tokens, usd: Option<f64> }
+
+/// An answer of the model as a line of a transcript tells it. Every line of the same answer has its `id`.
+pub struct Answer { pub id: str, pub model: Option<str>, pub request: Request }
+
+/// The answer that a line tells of, none for any other line and for what Claude Code wrote itself.
+pub fn answer_in(line: std.json.DocNode) -> Option<Answer> fails { Odd, Unclear } {
+    let kind = kind_of(line)?
+    let uuid = text_at(line, "uuid")?
+    let message = object_at(line, "message")? ?? return .None
+    let id = text_at(message, "id")?
+    let model = text_at(message, "model", true)?
+    let usage = object_at(message, "usage")? ?? return .None
+    let kept: u64 = 0
+    if object_at(usage, "cache_creation", true)? is .Some(written) { kept = count_at(written, "ephemeral_1h_input_tokens")? }
+    let request = Request {
+        tokens: claude_tokens(usage)?, kept_an_hour: kept, speed: text_at(usage, "speed", true)?, place: text_at(usage, "inference_geo", true)?
+    }
+    if kind != "assistant" || model == .Some(NO_MODEL) { return .None }
+    let key = if id.is_some() { id } else { uuid }
+    .Some(Answer { id: key?, model, request })
+}
+
+/// The call that a line tells of, by the id of its answer.
+priv fn call_in(line: std.json.DocNode) -> Option<(str, Call)> fails { Odd, Unclear } {
+    let answer = answer_in(line)? ?? return .None
+    let usd: Option<f64> = if answer.model is .Some(name) { cost_of(name, answer.request) } else { .None }
+    .Some((answer.id.clone(), Call { tokens: answer.request.tokens, usd }))
+}
+
+/// Everything that `calls` used.
+priv fn sum_of(calls: Vec<Call>) -> state.Usage {
+    let tokens = Tokens {}
+    let usd = 0.0
+    let priced: u64 = 0
+    for call in calls {
+        tokens = tokens.plus(call.tokens)
+        if call.usd is .Some(cost) {
+            usd += cost
+            priced += 1
+        }
+    }
+    let unpriced = calls.len() - priced
+    state.Usage {
+        input: tokens.input, cache_read: tokens.cache_read, cache_write: tokens.cache_write, output: tokens.output, calls: calls.len()
+        api_equivalent_usd: if priced > 0 { .Some(state.in_millionths(usd)) } else { .None }
+        unpriced_calls: if unpriced > 0 { .Some(unpriced) } else { .None }
+    }
+}
+
+/// What the agent `agent` of Claude Code used, or none where no transcript tells. An answer has a line for each of its
+/// blocks, of which the last one counts.
+pub fn spent_by(agent: str) -> Option<state.Usage> needs { std.sys.Fs, std.sys.Env } fails { Unclear } {
+    let path = transcript_of(agent)?
+    let doc = std.json.Doc.new()
+    let places: Map<str, u64> = Map.new()
+    let calls: Vec<Call> = []
+    try {
+        each_line(path, MAX_TRANSCRIPT) { line =>
+            if !has(line, b"\"usage\"") { return }
+            let found = try {
+                read_line(mut doc, line)?
+                call_in(doc.root())?
+            } catch { Odd {} => .None, Unclear {} => fail Unclear {} }
+            let .Some((id, call)) = found else { return }
+            if places.get_view_str(id) is .Some(at) {
+                calls[at] = call
+            } else {
+                places.insert(id, calls.len())
+                calls.push(call)
+            }
+        }?
+    } catch { Unreadable {} => return .None, Unclear {} => fail Unclear {} }
+    if calls.is_empty() { .None } else { .Some(sum_of(calls)) }
+}
+
+/// A part of a message: `text`, or `tool_use` with the report where the call gives it back.
+priv struct Block { kind: str, text: Option<str>, handed: Option<str> }
+
+priv fn handed_in(block: std.json.DocNode) -> Option<str> {
+    let input = block.get("input")?
+    if input.is_object() { input.get("message")?.as_str() } else { .None }
+}
+
+/// The blocks of a message. A message in one text is a block of it.
+priv fn blocks_in(message: std.json.DocNode) -> Vec<Block> fails { Odd } {
+    let .Some(content) = message.get("content") else { return [] }
+    if content.as_str() is .Some(text) { return [Block { kind: "text", text: .Some(text), handed: .None }] }
+    if !content.is_array() { fail Odd {} }
+    let blocks: Vec<Block> = []
+    let items = content.elems()
+    while items.next(content) is .Some(item) {
+        let kind = kind_of(item)?
+        let text = text_at(item, "text")?
+        let name = text_at(item, "name")?
+        blocks.push(Block { kind, text, handed: if name == .Some(HANDBACK) { handed_in(item) } else { .None } })
+    }
+    blocks
+}
+
+/// What the end of a transcript says, read from its last line back. `id` is the last answer, once it `has_begun`, and
+/// `texts` what it says, the last one first.
+priv struct Ending {
+    id: Option<str> = .None
+    has_begun: bool = false
+    texts: Vec<str> = []
+    handed: Option<str> = .None
+    is_working: bool = false
+}
+
+/// Takes the line before those that were read, and says whether one before it matters.
+priv fn read_back(mut it: Ending, line: std.json.DocNode) -> bool fails { Odd } {
+    let kind = kind_of(line)?
+    let is_fault = is_set(line, "isApiErrorMessage")?
+    let id: Option<str> = .None
+    let blocks: Vec<Block> = []
+    if object_at(line, "message")? is .Some(message) {
+        id = text_at(message, "id")?
+        blocks = blocks_in(message)?
+    }
+    if kind == "user" {
+        // A new message sets the agent to work again, while the results of its tools say nothing.
+        it.is_working = !it.has_begun && blocks.any { block => block.kind == "text" }
+        return !it.is_working
+    }
+    if kind != "assistant" { return true }
+    if !it.has_begun {
+        if is_fault {
+            it.is_working = true
+            return false
+        }
+        // What only thinks is no answer.
+        if !blocks.any({ block => block.kind is "text" | "tool_use" }) { return true }
+    } else if id.is_none() || id != it.id { return false }
+    it.has_begun = true
+    it.id = id
+    blocks.reverse()
+    for block in blocks {
+        if block.kind == "text" && block.text is .Some(text) { it.texts.push(text.clone()) }
+        if block.kind != "tool_use" { continue }
+        if block.handed.is_none() { it.is_working = true }
+        if it.handed.is_none() { it.handed = block.handed.clone() }
+    }
+    it.id.is_some()
+}
+
+/// The report that the agent `agent` of Claude Code ended with, as it wrote it. None while it works, after a fault, and
+/// where it has no transcript.
+pub fn report_by(agent: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } fails { Unclear } {
+    let path = transcript_of(agent)?
+    let doc = std.json.Doc.new()
+    let ending = Ending {}
+    each_line_back(path, MAX_TRANSCRIPT) { line =>
+        if !has(line, b"\"assistant\"") && (ending.has_begun || !has(line, b"\"user\"")) { return true }
+        try {
+            read_line(mut doc, line)?
+            read_back(mut ending, doc.root())?
+        } catch { Odd {} => true }
+    } catch { Unreadable {} => return .None }
+    if ending.handed is .Some(report) { return if state.stripped(report).is_empty() { .None } else { .Some(exact(report)?) } }
+    if ending.is_working { return .None }
+    ending.texts.reverse()
+    let report = state.stripped(std.text.join(ending.texts, "\n\n"))
+    if report.is_empty() { .None } else { .Some(exact(report)?) }
+}

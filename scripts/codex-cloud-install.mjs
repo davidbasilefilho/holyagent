@@ -509,7 +509,6 @@ export function installCloud(env = process.env, localCandidate, annotate = () =>
     }
     const context7Env = {
       ...safeEnv,
-      USERPROFILE: home,
       XDG_CONFIG_HOME: join(home, ".config"),
       XDG_STATE_HOME: join(home, ".local", "state"),
       XDG_CACHE_HOME: join(home, ".cache"),
@@ -549,7 +548,9 @@ export function installCloud(env = process.env, localCandidate, annotate = () =>
         55_000,
         label,
       )
-      return JSON.parse(answer)
+      // npm 12 answers with a list, older ones and Bun with the version alone.
+      const found = JSON.parse(answer)
+      return Array.isArray(found) && found.length === 1 ? found[0] : found
     }
     // Resolve a moving tag once and pin both package managers to its verified exact version.
     const requested = ["latest", "next", "dev"].includes(selection)

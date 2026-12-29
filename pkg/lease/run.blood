@@ -1,0 +1,229 @@
+/// Running a command under the line, the ceiling and the signals.
+namespace lease
+
+/// Set for a command to the slot it runs under. A repository may wrap its own checks in `lease run`: one that starts in
+/// another runs under the slot of that one, since it would wait for it forever.
+priv const HELD_VARIABLE: str = "HOLYAGENT_LEASE_HELD"
+
+/// How often the memory of a command is read.
+priv const SAMPLE_NS: u64 = 1_000_000_000
+
+/// A command shorter than this is not worth remembering for whoever waits.
+priv const KEPT_FROM_MINUTES: f64 = 0.1
+
+/// The processor priority of heavy work, below that of the person's own programs.
+priv const LOW_PRIORITY: i32 = 10
+
+pub extern service Priorities {
+    fn priority(kind: i32, pid: u32) -> i32 = "getpriority"
+    fn set_priority(kind: i32, pid: u32, priority: i32) -> i32 = "setpriority"
+}
+
+/// The program of a command could not start.
+@derive(Eq, Show)
+pub struct NoStart { pub program: str, pub reason: str }
+
+/// The command started, and then the system would not say how it goes, so it was stopped.
+@derive(Eq, Show)
+pub struct Lost { pub reason: str }
+
+/// The exit code of a command that could not start, as a shell gives it.
+pub const NO_START: u8 = 127
+
+/// A command to run in `folder`, which is the current one.
+pub struct Call {
+    pub command: Vec<str>
+    pub folder: str
+    pub request: Request
+    pub from: Conversation
+    /// Whether the command reads what this process is given. The open pipe of an agent never ends.
+    pub has_input: bool
+    /// Variables the command gets beside those of this process, or in their place: names and values.
+    pub variables: Vec<(str, str)>
+}
+
+/// How a run ended, with the exit code that says so.
+@derive(Copy, Eq, Show)
+pub enum Outcome {
+    /// The command ended by itself, or as something else made it.
+    Ended(u8)
+    /// A signal to this process ended the run.
+    Stopped(u8)
+}
+
+pub fn Outcome.code(outcome: Outcome) -> u8 {
+    match outcome { .Ended(code) | .Stopped(code) => code }
+}
+
+/// A command as the others in line see it, on one line and short. What it took is kept under this name.
+pub fn job_name(command: Vec<str>) -> str {
+    let name = ""
+    let short: u64 = 0
+    // As JavaScript counts, where a character beyond the first 65,536 is two.
+    let length: u64 = 0
+    let is_after_space = false
+    for letter in std.text.join(command, " ").chars() {
+        let is_space = std.text.is_whitespace(letter)
+        if is_space && is_after_space { continue }
+        is_after_space = is_space
+        std.text.push_scalar(mut name, if is_space { 32 } else { letter })
+        length += if letter > 0xffff { 2 } else { 1 }
+        if length <= 119 { short = name.len() }
+    }
+    if length > 120 { "${name[..short]}…" } else { name }
+}
+
+/// The programs that install dependencies, and how they are told to.
+priv const INSTALLERS: [str; 13] = [
+    "npm", "pnpm", "yarn", "bun", "deno", "vp", "pip", "pip3", "uv", "cargo", "composer", "bundle", "poetry",
+]
+priv const INSTALLS: [str; 6] = ["i", "ci", "install", "add", "sync", "fetch"]
+
+/// Whether a command installs dependencies, which writes tens of thousands of files.
+priv fn is_install(name: str) -> bool {
+    let words = name.split_whitespace()
+    for i in 0..words.len() {
+        let program = std.path.file_name(words[i]) ?? ""
+        let next = if words.get_cloned(i + 1) == .Some("pip") { i + 2 } else { i + 1 }
+        if INSTALLERS.any({ it => it == program }) && INSTALLS.any({ it => it == (words.get_cloned(next) ?? "") }) { return true }
+    }
+    false
+}
+
+/// Whether this process runs under a slot of `directory` already. One that outlived its slot keeps the variable, and a
+/// file elsewhere may have the name of one.
+priv fn is_inside(directory: str) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process } {
+    let held = std.path.normalize(std.sys.Env.var(HELD_VARIABLE) ?? "")
+    (std.path.parent(held) ?? "") == directory && is_held(held)
+}
+
+/// The environment of a command, which names the slot at `slot` if it runs under one of its own.
+priv fn environment(variables: Vec<(str, str)>, slot: Option<str>) -> Vec<str> needs { System } {
+    let own = variables.clone()
+    if slot is .Some(path) { own.push((HELD_VARIABLE.clone(), path.clone())) }
+    let entries = std.sys.inherited_env().filter { entry => !own.any({ it => entry.starts_with("${it.0}=") }) }
+    for it in own { entries.push("${it.0}=${it.1}") }
+    entries
+}
+
+/// How a command ended: the exit code to end with, and the most memory it held where that is known.
+@derive(Copy)
+priv struct End { code: u8, memory: Option<u64>, is_stopped: bool }
+
+priv fn outcome_of(end: End) -> Outcome { if end.is_stopped { .Stopped(end.code) } else { .Ended(end.code) } }
+
+priv fn code_of(exit: std.sys.Exit) -> u8 {
+    match exit {
+        .Code(code) => code
+        .Signal(number) => 128 + number
+        .Unknown => 1
+    }
+}
+
+priv fn code_after(signal: std.sys.Signal) -> u8 { 128 + std.sys.Signal.number(signal).to_u8() }
+
+/// Follows a command to its end, keeps its slot alive and reads the memory it holds under its ceiling. A signal ends
+/// the command and all it started, whose group it leads, and is not waited for.
+priv fn attend(
+    mut sleeper: Sleeper, mut child: std.sys.IoChild, slot: Option<str>, has_ceiling: bool,
+) -> End needs { std.sys.Fs, std.sys.Clock, std.sys.Poll, std.sys.Signals, System } fails { std.sys.IoError } {
+    let pid = child.pid()
+    // One that has ended already may have nothing left to watch.
+    let bell = watch_process(pid) catch {
+        _ => return End { code: code_of(child.try_wait()? ?? .Unknown), memory: .None, is_stopped: false }
+    }
+    defer close_bell(move bell)
+    Sleeper.hear(mut sleeper, bell)?
+    defer { let _ = (try Sleeper.forget(mut sleeper, bell)).ok() }
+    let group: Option<str> = .None
+    let most: Option<u64> = .None
+    let beat_at = std.sys.Clock.now() + BEAT_NS
+    loop {
+        match Sleeper.sleep(mut sleeper, if has_ceiling { SAMPLE_NS } else { BEAT_NS })? {
+            .Bell => if child.try_wait()? is .Some(exit) { return End { code: code_of(exit), memory: most, is_stopped: false } }
+            .Signal(signal) => {
+                // SIGTERM for every signal: what a script starts in the background ignores SIGINT.
+                let _ = (try std.sys.ProcSys.send_signal(-pid.to_i32(), std.os.SIGTERM)).ok()
+                return End { code: code_after(signal), memory: .None, is_stopped: true }
+            }
+            .Time => {}
+        }
+        if slot is .Some(path) && std.sys.Clock.now() >= beat_at {
+            beat(path)
+            beat_at = std.sys.Clock.now() + BEAT_NS
+        }
+        if has_ceiling && group.is_none() { group = ceiling_group(pid, SLICE) }
+        if group is .Some(own) { most = .Some(std.num.max(most ?? 0, held_by(own))) }
+    }
+}
+
+/// Starts a command and follows it. Under a slot it has the ceiling.
+priv fn follow(
+    mut sleeper: Sleeper, call: Call, slot: Option<str>,
+) -> End needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Poll, std.sys.Signals, Machine, System } fails { NoStart, Lost } {
+    let capped: Option<Vec<str>> = if slot.is_some() { under_ceiling(call.command, call.request.measure, SLICE) } else { .None }
+    let command = std.sys.argv_command(capped ?? call.command)
+    command.cwd = call.folder.clone()
+    command.env = .Some(environment(call.variables, slot))
+    let input: std.sys.StdinMode = if call.has_input { .Inherit } else { .Null }
+    let options = std.sys.SpawnOptions {
+        stdin: input, stdout: .Inherit, stderr: .Inherit, own_group: true, reset_sigpipe: true, detached: true,
+    }
+    let child = std.sys.spawn_io(command, options) catch {
+        std.sys.IoError { kind, .. } => fail NoStart { program: call.command[0].clone(), reason: kind.message() }
+    }
+    errdefer std.sys.IoChild.abort(move child)
+    let is_urgent = call.request.first || call.request.measure
+    if !is_urgent && Priorities.priority(0, child.pid()) < LOW_PRIORITY { let _ = Priorities.set_priority(0, child.pid(), LOW_PRIORITY) }
+    let end = attend(mut sleeper, mut child, slot, capped.is_some()) catch {
+        std.sys.IoError { kind, .. } => fail Lost { reason: kind.message() }
+    }
+    if std.sys.IoChild.detach(move child) is .Err(std.sys.IoDetachError { child: left, .. }) { std.sys.IoChild.abort(move left) }
+    end
+}
+
+/// Runs a command under the line of this user and answers how it ended. It waits for its turn, and `on_wait` hears why
+/// when there is none at first. The slot is given back when the command ends, or when SIGINT, SIGTERM or SIGHUP ends it.
+/// After an `IoError` the command has not started and no slot is held, so the caller may still run it in another way.
+pub fn run(
+    call: Call, on_wait: str -> (),
+) -> Outcome needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Poll, std.sys.Signals, Machine, System } fails { std.sys.IoError, NoStart, Lost } {
+    let directory = line_folder()
+    let sleeper = Sleeper.open()?
+    defer Sleeper.close(move sleeper)
+    if is_inside(directory) { return outcome_of(follow(mut sleeper, call, .None)?) }
+    let name = job_name(call.command)
+    let took = last_took(directory, call.folder, name)?
+    let asked = call.request
+    let job = Job {
+        command: name.clone()
+        folder: call.folder.clone()
+        since: now_ms()
+        first: asked.first
+        measure: asked.measure
+        card: asked.card
+        disk: asked.disk || is_install(name)
+        minutes: if asked.minutes.is_some() { asked.minutes } else { took.minutes }
+        as_last_time: asked.minutes.is_none() && took.minutes.is_some()
+        memory: took.memory
+        turn: .None
+        until: .None
+        from: .Some(call.from.clone())
+    }
+    let path = match wait_turn(mut sleeper, directory, move job, on_wait)? {
+        .Taken(path) => path.clone()
+        .Stopped(signal) => return .Stopped(code_after(signal))
+    }
+    defer { let _ = (try release(path)).ok() }
+    let start = std.sys.Clock.now()
+    let end = follow(mut sleeper, call, .Some(path.clone()))?
+    let minutes = (std.sys.Clock.now() - start).to_f64() / 60_000_000_000.0
+    if minutes >= KEPT_FROM_MINUTES && !end.is_stopped {
+        // One that failed says nothing of its length, but the memory it reached was needed.
+        let spent: Option<f64> = if end.code == 0 { .Some(std.f64.round(minutes * 10.0) / 10.0) } else { took.minutes }
+        let held = if end.memory.is_some() { end.memory } else { took.memory }
+        // The command is done, so its code counts and not what is remembered of it.
+        let _ = (try put(directory, took_name(call.folder, name), Took { minutes: spent, memory: held })).ok()
+    }
+    outcome_of(end)
+}
