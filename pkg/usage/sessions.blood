@@ -69,5 +69,7 @@ priv fn count_session(mut tally: Tally, source: Source, file: str) -> () needs {
 priv fn count_sessions(mut tally: Tally, source: Source, folder: str) -> () needs { std.sys.Fs } fails { Unclear } {
     let files: Vec<str> = []
     find_sessions(folder, mut files)
+    // The last file that tells of a request counts, so the order must not be the one the disk happens to give.
+    files.sort()
     for file in files { count_session(mut tally, source, file) catch { Unreadable {} => tally.unreadable += 1, Unclear {} => fail Unclear {} } }
 }

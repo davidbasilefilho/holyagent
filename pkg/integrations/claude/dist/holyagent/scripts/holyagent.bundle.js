@@ -41159,7 +41159,7 @@ var sessionFolders = (env) => ({
   claude: join79(claudeConfigDirectory(env), "projects"),
   pi: join79(piAgentDirectory(env), "sessions"),
   codex: join79(codexHome(env), "sessions")
-}), MAX_SESSION_BYTES, files = (folder) => existsSync16(folder) ? try_2(() => globPaths("**/*.jsonl", folder)).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync9(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText4 = (file, maxBytes) => gen2(function* () {
+}), MAX_SESSION_BYTES, files = (folder) => existsSync16(folder) ? try_2(() => [...globPaths("**/*.jsonl", folder)].sort()).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync9(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText4 = (file, maxBytes) => gen2(function* () {
   const stat = yield* tryPromise2(() => fileStat(file));
   if (!stat.isFile() || stat.size > maxBytes)
     return;

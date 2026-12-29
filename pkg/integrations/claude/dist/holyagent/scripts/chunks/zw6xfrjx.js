@@ -344,7 +344,7 @@ var sessionFolders2 = (env) => ({
   codex: join(codexHome(env), "sessions")
 });
 var MAX_SESSION_BYTES2 = 128 * 1024 * 1024;
-var files = (folder) => existsSync(folder) ? try_(() => globPaths("**/*.jsonl", folder)).pipe(orElseSucceed(() => []), flatMap((found) => filter(found, (file) => try_(() => statSync(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed(() => true))))) : succeed3([]);
+var files = (folder) => existsSync(folder) ? try_(() => [...globPaths("**/*.jsonl", folder)].sort()).pipe(orElseSucceed(() => []), flatMap((found) => filter(found, (file) => try_(() => statSync(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed(() => true))))) : succeed3([]);
 var readText = (file, maxBytes) => gen(function* () {
   const stat = yield* tryPromise(() => fileStat(file));
   if (!stat.isFile() || stat.size > maxBytes)

@@ -22,7 +22,7 @@ const trees = listed
 
 if (trees.length > 0)
   for (const name of await readdir(stores).catch(() => [])) {
-    if (trees.includes(name.replace(/-state-trial$/, ""))) continue
+    if (trees.includes(name)) continue
     const store = join(stores, name)
     // One that changed today may be of another clone, whose work trees are not in this list.
     const { mtimeMs } = await stat(store)
